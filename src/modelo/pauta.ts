@@ -792,21 +792,24 @@ export interface ClaqueteParaEscolher {
 /**
  * As claquetes que a coordenação escolhe no Montar a pauta (#199, ADR 0008): as das Produções que entraram perto do dia
  * (a mesma janela do cruzamento), sem as arquivadas, uma por chave (as praças juntas), da data mais perto do dia para a
- * mais longe (sem data, no fim; no empate, a que entrou por último). Fica de fora a que já está no dia (`noDia`: as Produções que as demandas e "Para distribuir" já casam).
+ * mais longe (sem data, no fim; no empate, a que entrou por último). Fica de fora a que já está no dia (`noDia`: as
+ * Produções que as demandas e "Para distribuir" já casam), pela chave: a arquivada também conta, porque o cruzamento
+ * casa a que entrou por último, e a viva de antes não pode voltar para a lista.
  * @param comCard os ids das Produções com card no Trello
  */
 export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia: string, semPraca: (chave: string) => string, { comCard = new Set<string>(), noDia = new Set<string>() }: { comCard?: ReadonlySet<string>; noDia?: ReadonlySet<string> } = {}): ClaqueteParaEscolher[] {
   const perto = pertoDoDia(dia);
   const grupos = new Map<string, ProducaoNaPauta[]>();
   for (const p of producoes) {
-    if (p.etapa === 'arquivada' || !perto(p)) continue;
+    if (!perto(p)) continue;
     const chave = semPraca(chaveDaClaqueteNoPadrao(p.claquete));
     if (!chave) continue;
     grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
   }
   const lista: ClaqueteParaEscolher[] = [];
-  for (const [chave, ps] of grupos) {
-    if (ps.some((p) => noDia.has(p.id))) continue;
+  for (const [chave, todas] of grupos) {
+    const ps = todas.filter((p) => p.etapa !== 'arquivada');
+    if (!ps.length || todas.some((p) => noDia.has(p.id))) continue;
     const ultima = [...ps].sort((a, b) => (b.entradaEm ?? '').localeCompare(a.entradaEm ?? ''))[0];
     const resumo = resumoDaProducao(ps)!;
     lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: producaoDaLinha(ultima.claquete, ps)! });

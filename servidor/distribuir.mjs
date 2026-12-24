@@ -66,9 +66,10 @@ export function criarDistribuicao(db, escala, chaveDe) {
 
     /**
      * Escolhe uma claquete da lista das Produções (#199, ADR 0008): no fim de "Para distribuir" ou, com `posicao`, nas
-     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve o id,
-     * ou null, sem gravar, quando ela já está no dia: a lista não a oferece, e o pedido veio de um clique repetido ou de
-     * outra pessoa ao mesmo tempo (ler e gravar aqui não esperam nada, então dois pedidos não se cruzam).
+     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve o id.
+     * A que já está no dia não é gravada outra vez (a lista não a oferece: outra pessoa a pôs, ou o pedido se repetiu) e
+     * o retorno é { jaNoDia: { editor } }, com o editor dela ('' sem editor). Se ela só está em "Para distribuir" e o
+     * pedido é para uma posição, vai para a posição. Ler e gravar aqui não esperam nada: dois pedidos não se cruzam.
      */
     escolher(dia, claquete, { posicao = null, antesDe = null, id = null } = {}, por) {
       const texto = demandaNoPadrao(String(claquete ?? '').trim().slice(0, LIMITES.texto), dia);
@@ -76,7 +77,14 @@ export function criarDistribuicao(db, escala, chaveDe) {
       const posicoes = posicoesDe(dia);
       if (posicao !== null && posicao !== undefined && !posicoes.some((p) => p.id === umId(posicao, 'a posição'))) throw erro('Essa posição não existe mais.');
       const chave = chaveDe(texto);
-      if (chave && [...posicoes.flatMap((p) => p.demandas), ...q.lista.all(dia)].some((d) => chaveDe(d.texto) === chave)) return null;
+      const mesma = (d) => chave && chaveDe(d.texto) === chave;
+      const comEla = posicoes.find((p) => p.demandas.some(mesma));
+      if (comEla) return { jaNoDia: { editor: comEla.editor } };
+      const naLista = q.lista.all(dia).find(mesma);
+      if (naLista) {
+        if (posicao !== null && posicao !== undefined) this.levar(dia, naLista.id, posicao, antesDe, por);
+        return { jaNoDia: { editor: '' } };
+      }
       const usados = new Set([...posicoes.flatMap((p) => [p.id, ...p.demandas.map((d) => d.id), ...(p.avisos ?? []).map((a) => a.id)]), ...q.lista.all(dia).map((l) => l.id)]);
       const novo = typeof id === 'string' && ID.test(id) && !usados.has(id) && !q.usado.get(id) ? id : `d-${randomUUID().slice(0, 24)}`;
       if (posicao === null || posicao === undefined) {

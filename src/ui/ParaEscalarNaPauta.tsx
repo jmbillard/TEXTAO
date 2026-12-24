@@ -8,7 +8,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { BuscaNoMontar, ClaquetesDasProducoes, type Destino } from './ColunaDaPauta';
-import { diaEscrito, useReleitura, versoesDaClaqueteNaPauta } from './pecasDaPauta';
+import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import './montarPauta.css';
 
 /* "Para escalar" na Pauta da edição (#424, ADR 0013): as Produções sem dia, só para quem monta a pauta. É a mesma lista
@@ -88,10 +88,11 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     setAviso('');
     try {
       // só no rascunho (decisão do usuário): a publicação não muda; a Pauta mostra a claquete "no rascunho"
-      const { demanda } = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      const { demanda, jaNoDia } = await escalarNaPauta(c.claquete, diaAlvo, editor);
       levadas.current.set(c.chave, true);
       reler();
-      // já estava no dia: nada foi gravado, então não há o que desfazer
+      // já estava no dia: nada de novo foi gravado, então não há o que desfazer
+      if (jaNoDia) setAviso(jaEstaNoDia(jaNoDia.editor));
       if (!demanda) return;
       const fechar = () => setCaixinha((x) => (x?.id === demanda.id ? null : x));
       const desfazer = () => {

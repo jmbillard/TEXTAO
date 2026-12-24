@@ -4315,6 +4315,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const turnos = turnosDaConfiguracao(configuracao.valores());
     let repetido;
     let distribuidas;
+    let escolhida;
     try {
       if (req.method === 'PUT') {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -4405,7 +4406,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!casamNoDia([corpo.claquete], dia)[0]) throw Object.assign(new Error('Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.'), { status: 422 });
         const recusa = recusaNasClaquetes(eu, [corpo.claquete], dia);
         if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
-        naPracaDe(eu, () => distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
+        escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
       }
       if (['para-distribuir', 'levar', 'mover', 'devolver', 'escalar'].includes(acao)) {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -4442,6 +4443,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o que cada opção do Repetir traz (#129), só no dia vazio
       repetir: lido.estado === 'vazio' ? await opcoesDoDiaVazio(dia, semana) : null,
       ...(repetido ? { repetido } : {}),
+      // a escolhida que já estava no dia: com quem, para a tela avisar
+      ...(escolhida?.jaNoDia ? { jaNoDia: escolhida.jaNoDia } : {}),
       // depois de distribuir (#151): cada claquete com a posição, o editor, o motivo e de quem era (para o desfazer)
       ...(distribuidas ? { distribuidas } : {}),
       turnos: turnosDoDia(turnos, lido.posicoes),
@@ -8031,7 +8034,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // claquete entra no fim da posição do editor, só no rascunho do dia (o mesmo "escolher" do Montar a pauta): a
       // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
       // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
-      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer; null quando a claquete já estava no dia)
+      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer). A claquete que já estava no dia vem com demanda
+      // null e jaNoDia { editor }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8047,7 +8051,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       let demanda;
       try {
         const id = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
-        if (id === null) return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null });
+        if (typeof id !== 'string') {
+          mudouOMontar();
+          return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null, ...id });
+        }
         demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === id);
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });

@@ -55,6 +55,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
   let servidor: Server;
   let base = '';
   let teable: ReturnType<typeof teableFalso>;
+  let db: unknown;
   let app: { fechar: () => Promise<void>; tabelasProntas: Promise<void> };
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const chefe = como(CHEFE);
@@ -65,7 +66,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
 
   beforeAll(async () => {
     teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: PAUTA_DO_TEABLE } });
-    const db = abrirBanco(':memory:');
+    db = abrirBanco(':memory:');
     app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: criarCadastros(ENV_CADASTROS, { buscar: buscarOsCadastros }) });
     await app.tabelasProntas;
     porProducoes(db, ['Noite de Gala 27/11', 'Corujão 28/11'], { perto: SEXTA });
@@ -164,7 +165,6 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       const antes = await dia();
       for (const corpo of [
         { claquete: 'Noite de Gala 27/11' },
-        { claquete: 'Noite de Gala 27/11', posicao: 'pos-1' },
         { claquete: 'Mundo Animal 30/11' },
         { claquete: 'Mundo Animal 30/11 SP', id: 'd-outro' },
         { claquete: 'Corujão 28/11', posicao: 'pos-1' },
@@ -174,6 +174,21 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
         const d: Dia = await r.json();
         expect([d.posicoes, d.paraDistribuir], corpo.claquete).toEqual([antes.posicoes, antes.paraDistribuir]);
       }
+    });
+
+    it('diz com quem ela está, ou que está sem editor', async () => {
+      expect((await (await escolher({ claquete: 'Mundo Animal 30/11' })).json()).jaNoDia).toEqual({ editor: 'Rui Teixeira' });
+      expect((await (await escolher({ claquete: 'Noite de Gala 27/11' })).json()).jaNoDia).toEqual({ editor: '' });
+    });
+
+    it('a que está em "Para distribuir", escolhida para uma posição, vai para ela, sem gravar outra', async () => {
+      const outro = '2026-11-30';
+      const em = (corpo: unknown) => bia(`/api/montar-pauta/escolher?dia=${outro}`, { method: 'POST', body: JSON.stringify(corpo) });
+      const posicoes = [{ id: 'pos-30', turno: 'manha', editor: 'Rui Teixeira', horario: '6h às 15h', demandas: [] }];
+      expect((await bia(`/api/montar-pauta?dia=${outro}`, { method: 'PUT', body: JSON.stringify({ posicoes }) })).status).toBe(200);
+      expect((await em({ claquete: 'Noite de Gala 27/11' })).status).toBe(200);
+      const d = await (await em({ claquete: 'Noite de Gala 27/11', posicao: 'pos-30' })).json();
+      expect([d.posicoes[0].demandas.map((x: { texto: string }) => x.texto), d.paraDistribuir, d.jaNoDia]).toEqual([['Noite de Gala 27/11'], [], { editor: '' }]);
     });
 
     it('duas pessoas escolhendo a mesma ao mesmo tempo: entra uma vez', async () => {
@@ -187,8 +202,9 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       const antes = await dia();
       const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Noite de Gala 27/11', dia: SEXTA, editor: 'Rui Teixeira' }) });
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, demanda: null });
-      expect((await dia()).posicoes).toEqual(antes.posicoes);
+      expect(await r.json()).toMatchObject({ ok: true, demanda: null, jaNoDia: { editor: '' } });
+      // estava em "Para distribuir": vai para o editor escolhido
+      expect(textos(await dia()).sort()).toEqual(textos(antes).sort());
     });
 
     it('pôr a mesma em dois editores pela grade continua valendo, e o que já está duplicado fica', async () => {
@@ -199,6 +215,29 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       expect(r.status).toBe(200);
       expect(textos(await dia(outro))).toEqual(['Noite de Gala 27/11', 'Noite de Gala 27/11']);
     });
+  });
+
+  it('a Produção mais nova arquivada: a claquete do dia sai da lista, e a de outra data fica', async () => {
+    const outra = '2026-12-02';
+    porProducoes(db, ['Sessão Pipoca 2/12'], { perto: '2026-11-28' });
+    porProducoes(db, ['Sessão Pipoca 2/12'], { perto: '2026-11-30', etapa: 'arquivada' });
+    porProducoes(db, ['Sessão Pipoca 9/12'], { perto: '2026-11-28' });
+    const nomes = async () => (await lista(outra)).claquetes.map((c) => c.claquete).filter((c) => c.startsWith('Sessão'));
+    expect((await nomes()).sort()).toEqual(['Sessão Pipoca 2/12', 'Sessão Pipoca 9/12']);
+    expect((await bia(`/api/montar-pauta/escolher?dia=${outra}`, { method: 'POST', body: JSON.stringify({ claquete: 'Sessão Pipoca 2/12' }) })).status).toBe(200);
+    expect(await nomes()).toEqual(['Sessão Pipoca 9/12']);
+  });
+
+  it('o "para escalar" também não mostra a que já tem dia só pela Produção arquivada', async () => {
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const nome = `Tela Quente ${Number(hoje.slice(8))}/${Number(hoje.slice(5, 7))}`;
+    const antes = (n: number) => new Date(Date.parse(`${hoje}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    porProducoes(db, [nome], { perto: hoje });
+    porProducoes(db, [nome], { perto: antes(-1), etapa: 'arquivada' });
+    const paraEscalar = async () => ((await (await bia('/api/pauta/para-escalar')).json()).claquetes as Escolha[]).map((c) => c.claquete).filter((c) => c === nome);
+    expect(await paraEscalar()).toEqual([nome]);
+    expect((await bia(`/api/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', body: JSON.stringify({ claquete: nome }) })).status).toBe(200);
+    expect(await paraEscalar()).toEqual([]);
   });
 
   it('só a coordenação', async () => {

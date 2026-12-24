@@ -2523,13 +2523,15 @@ export interface ClaquetesDoMontar {
  * Escolhe uma claquete das Produções (#199): no fim de "Para distribuir" ou, com `posicao`, nela (antes de `antesDe`, ou
  * no fim), com o `id` que a tela já mostrou. O servidor recusa (422) a que não casa com uma Produção.
  */
-export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}) => naColuna(dia, 'escolher', { claquete, ...onde });
+export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}): Promise<DiaDaEscala & { jaNoDia?: JaNoDia }> => naColuna(dia, 'escolher', { claquete, ...onde });
+/** A escolhida que já estava no dia: com que editor ('' sem editor). */
+export type JaNoDia = { editor: string };
 /** As claquetes das Produções perto do dia que ainda não estão nele e o que o Teable tem no dia e não casa (#199). */
 export const lerAsClaquetesDoMontar = (dia: string) => pedir<ClaquetesDoMontar>(`/api/montar-pauta/claquetes?dia=${dia}`);
 /** "Para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta. */
 export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[] }>('/api/pauta/para-escalar').then((r) => r.claquetes);
 /** Leva a claquete do "para escalar" para o dia e o editor (#424): só no rascunho do dia (publica-se no Montar). */
-export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } | null }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
+export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } | null; jaNoDia?: JaNoDia }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
 /** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar". */
 export const desfazerEscalarNaPauta = (dia: string, demanda: string) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda }) });
 /** Quais destes textos casam com uma Produção no dia (#199): o colar da planilha só põe no rascunho o que casa. */
