@@ -1139,7 +1139,10 @@ do login liga a pessoa ao cadastro (o designer só pega um card com ele), e o **
 designer (só com o Trello conectado) é o que o Pegar põe no card (#432). Com o Teable conectado, a **carga inicial** é
 feita uma vez: a tabela vazia recebe a de lá; a já preenchida junta pelo nome (os campos daqui mandam, e o que só um
 lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falha entra na **fila de reenvio** e vai
-sozinha quando o Teable volta, e a presa acende o Sistema (#432). O que muda no Teable por fora não volta. Remover um
+sozinha quando o Teable volta, e a presa acende o Sistema (#432). A mudança **recusada** (o Teable respondeu, mas não
+aceitou o dado, como uma key que lá já é de outra atração) fica na fila com o motivo e não segura as outras: só espera
+por ela o que depende dela (o mesmo cadastro, ou a key da atração recusada). O PROMeiro a tenta de novo a cada ciclo, e
+o Sistema diz qual é e por quê. O que muda no Teable por fora não volta. Remover um
 designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
 Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
 (e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das

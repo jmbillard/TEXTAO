@@ -1822,12 +1822,15 @@ export interface SecoesDaConfiguracao {
   /** a fila de reenvio da cópia dos cadastros para o Teable (#432): só com o Teable conectado (ou com algo na fila) */
   copiaDosCadastros?: CopiaDosCadastros;
 }
-/** A fila de reenvio da cópia dos cadastros (#432): quantas esperam, se a primeira está presa, desde quando e o erro. */
+/** A fila de reenvio da cópia dos cadastros (#432): quantas há ao todo. `presa`, `desde` e `erro` são das que esperam o
+    Teable; `recusados`, as que ele respondeu que não aceita; `esperandoRecusados`, quantas dependem de uma recusada. */
 export interface CopiaDosCadastros {
   pendentes: number;
   presa: boolean;
   desde: string | null;
   erro: string;
+  recusados: { item: string; motivo: string; desde: string }[];
+  esperandoRecusados: number;
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
 export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams' | 'versoes'> & { parcial?: true };
