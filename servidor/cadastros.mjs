@@ -18,6 +18,7 @@ import { chaveDaPasta, chaveDoNome } from './projeto-do-padeiro.mjs';
 import { criarCadastroComCopia, criarCopiaNoTeable } from './cadastro-do-promeiro.mjs';
 import { areaDaPasta, camposQuePodeMudar, conflitosDasKeys, keyComparavel } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { PASTAS_DAS_ATRACOES, pastasCalculadas } from '../src/modelo/pastasDasAtracoes.ts';
+import { servidoresDosCaminhos } from '../src/modelo/caminhosDaArte.ts';
 
 const POR_PAGINA = 1000;
 const texto = (v) => (Array.isArray(v) ? v.map(texto).filter(Boolean).join(', ') : v == null ? '' : String(typeof v === 'object' ? (v.title ?? v.name ?? '') : v)).trim();
@@ -85,16 +86,36 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
   const teableLigado = !!(base && leitura && (tt.atracoes || tt.redatores || tt.editores));
   /* O cadastro do PROMeiro (#423, ADR 0013): com o armazém (`local`), as tabelas são as do SQLite, sempre ligadas, e o
      Teable conectado recebe a cópia (e faz a carga inicial, uma vez). Sem ele, o de antes: lê e grava no Teable. */
-  /** Os servidores das pastas (#432): máquinas de verdade, só na configuração (sem eles, o Windows fica com o servidor
-      do caminho digitado). */
-  const servidoresDasPastas = { vfx: String(env.PASTAS_SERVIDOR_VFX ?? '').trim(), promoBer: String(env.PASTAS_SERVIDOR_PROMO_BER ?? '').trim() };
-  /** As pastas das atrações calculadas pelo PROMeiro (#432), com a regra das fórmulas do Teable: as digitadas que
-      mudaram dão o Windows, o Mac e o ano. */
+  /** Os servidores das pastas da configuração (#432): máquinas de verdade, nunca no código. */
+  const daConfiguracao = { vfx: String(env.PASTAS_SERVIDOR_VFX ?? '').trim(), promoBer: String(env.PASTAS_SERVIDOR_PROMO_BER ?? '').trim() };
+  const caminhosDasAtracoes = () => local.registros('atracoes').flatMap((l) => PASTAS_DAS_ATRACOES.flatMap((p) => [texto(l.f[p.win]), texto(l.f[p.campo])]));
+  /** Os campos calculados de uma pasta digitada, com a regra das fórmulas do Teable: o Windows, o Mac e o ano. O
+      servidor é o da configuração; sem ele, o da própria pasta ou o que os `caminhos` já usam no mesmo volume. */
+  function calcularPasta({ area, campo }, digitada, caminhos) {
+    const { vfx, promo_ber: promoBer, edit_in_place: editInPlace } = servidoresDosCaminhos([texto(digitada), ...caminhos]);
+    return pastasCalculadas({ [campo]: digitada }, {
+      vfx: daConfiguracao.vfx || (area === 'output' ? (editInPlace ?? vfx) : (vfx ?? editInPlace)),
+      promoBer: daConfiguracao.promoBer || promoBer,
+    });
+  }
+  /** As pastas das atrações calculadas pelo PROMeiro (#432), só as das digitadas que mudaram. */
   const calcularPastas = (tabela, mudados) => {
-    if (tabela !== 'atracoes') return {};
-    const vieram = Object.fromEntries(PASTAS_DAS_ATRACOES.filter((p) => p.campo in (mudados ?? {})).map((p) => [p.campo, mudados[p.campo] ?? '']));
-    return Object.keys(vieram).length ? pastasCalculadas(vieram, servidoresDasPastas) : {};
+    const vieram = tabela === 'atracoes' ? PASTAS_DAS_ATRACOES.filter((p) => p.campo in (mudados ?? {})) : [];
+    if (!vieram.length) return {};
+    const caminhos = caminhosDasAtracoes();
+    return Object.assign({}, ...vieram.map((p) => calcularPasta(p, mudados[p.campo] ?? '', caminhos)));
   };
+  /** As atrações gravadas quando nenhum servidor era conhecido ficaram com o caminho do Mac no Windows
+      (`\Volumes\VFX\…`): ganham o servidor, só aqui, sem ir para a cópia no Teable. */
+  function porOServidorNasPastas() {
+    const caminhos = caminhosDasAtracoes();
+    for (const { id, f } of local.registros('atracoes'))
+      for (const p of PASTAS_DAS_ATRACOES) {
+        if (!texto(f[p.campo]) || !/^\\Volumes\\/i.test(texto(f[p.win]))) continue;
+        const win = calcularPasta(p, f[p.campo], caminhos)[p.win];
+        if (win?.startsWith('\\\\')) local.mudar('atracoes', id, { [p.win]: win });
+      }
+  }
   const doPROMeiro = local
     ? criarCadastroComCopia({
         armazem: local,
@@ -303,11 +324,16 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     /** A carga inicial (#423), na subida: as tabelas do PROMeiro ainda não carregadas recebem as do Teable, uma vez. */
     carregar: async () => {
       if (!doPROMeiro) return {};
-      const feitas = doPROMeiro.faltaCarga() ? await doPROMeiro.carregar() : {};
-      // #432: os cadastros de antes da fila que nunca chegaram ao Teable vão para lá, uma vez
-      await doPROMeiro.varrer();
-      lidoEm = 0;
-      return feitas;
+      try {
+        const feitas = doPROMeiro.faltaCarga() ? await doPROMeiro.carregar() : {};
+        // #432: os cadastros de antes da fila que nunca chegaram ao Teable vão para lá, uma vez
+        await doPROMeiro.varrer();
+        return feitas;
+      } finally {
+        // também com o Teable fora do ar
+        porOServidorNasPastas();
+        lidoEm = 0;
+      }
     },
     /** O cadastro do PROMeiro com a cópia (null sem o armazém): juntar atrações grava nele (#432). */
     doPROMeiro,
