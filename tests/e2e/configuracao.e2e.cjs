@@ -1546,6 +1546,10 @@ async function conexoes(navegador, url, app, teable, tema) {
   await p.locator(`${CONEXOES} .prod-grupo-chev`).click();
   await p.locator(`${CONEXOES} .cfg-con-l`).first().waitFor();
   await capturar(p, `41-conexoes-aberta-${nome}`);
+  // no cartão estreito, o nome da tabela cede lugar ao código
+  await naLargura(p, 768);
+  assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${CONEXOES} .cfg-tabelas code`)), [], `conexões ${nome}, 768 px: o código numa linha`);
+  await naLargura(p, 1440);
 
   // trocar o quadro: escolher o novo e digitar o nome dele; o nome errado não deixa
   await p.locator(`${CONEXOES} .cfg-con-l`, { hasText: 'Quadro do Trello' }).locator('.botao', { hasText: 'Trocar' }).click();
@@ -1653,6 +1657,23 @@ const lupa = (p) => p.locator('.lupa-do-topo .busca.lupa input');
 /** Espera as vagas que fecham sumirem da tabela. */
 const semVagasSaindo = (p) => p.waitForFunction(() => !document.querySelector('.cfg-tp-corpo > .vaga-y.saindo'));
 
+/** Muda a largura da janela e espera a barra do topo assentar: ela recolhe os nomes aos poucos até caber. */
+async function naLargura(p, largura) {
+  await p.setViewportSize({ width: largura, height: 1000 });
+  await p.waitForFunction((largura) => innerWidth === largura && [...document.querySelectorAll('.barra-topo, .barra-topo *')].every((x) => !x.getClientRects().length || x.closest('.caminhos-do-topo') || x.getBoundingClientRect().right <= largura + 1), largura);
+}
+/** Os textos (com o seletor) que quebram em mais de uma linha. */
+const emMaisDeUmaLinha = (alvo) =>
+  alvo.evaluateAll((xs) => xs.filter((x) => x.getClientRects().length).filter((x) => {
+    const r = document.createRange();
+    r.selectNodeContents(x);
+    return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1;
+  }).map((x) => x.textContent.trim()));
+/** A data em que cada pessoa entrou, à vista uma vez em cada linha: na coluna Entrou ou ao lado do e-mail. */
+async function cadaUmComAData(p, onde) {
+  const datas = await p.locator(`${TABELA} .cfg-tp-linha`).evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('.c-entrou, .c-entrou-junto')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())));
+  assert.ok(datas.length && datas.every((d) => d.length === 1 && /\d\d\/\d\d\/\d\d|ainda não/.test(d[0])), `${onde}: a data em que entrou em cada linha (${JSON.stringify(datas)})`);
+}
 /** A cabeça de um grupo: a ação na ponta não fica por cima do título, e nada passa da cabeça. */
 async function cabecaSemEncosto(p, secao, onde) {
   const m = await p.locator(`${secao} > .hoje-bloco-cabeca`).evaluate((c) => {
@@ -1671,10 +1692,11 @@ async function colunasDaTabela(p, tabela, onde) {
     const linhas = [...t.querySelectorAll('.cfg-tp-linha')].map((l) => ({ fim: l.getBoundingClientRect().right, celulas: [...l.children].map((c) => {
       const conteudo = document.createRange();
       conteudo.selectNodeContents(c);
-      return { classe: c.className, x: Math.round(c.getBoundingClientRect().left), largura: c.getBoundingClientRect().width, fim: Math.max(0, ...[...c.querySelectorAll('*')].map((x) => x.getBoundingClientRect().right), conteudo.getBoundingClientRect().right) };
+      const { left, top, bottom } = c.getBoundingClientRect();
+      return { classe: c.className, x: Math.round(left), topo: top, base: bottom, largura: c.getBoundingClientRect().width, fim: Math.max(0, ...[...c.querySelectorAll('*')].map((x) => x.getBoundingClientRect().right), conteudo.getBoundingClientRect().right) };
     }).filter((c) => c.largura > 0) }));
     return linhas.flatMap((l, i) => l.celulas.flatMap((c, j) => {
-      const limite = l.celulas[j + 1] && l.celulas[j + 1].x > c.x ? l.celulas[j + 1].x : l.fim;
+      const limite = Math.min(l.fim, ...l.celulas.filter((v) => v.x > c.x && v.topo < c.base && c.topo < v.base).map((v) => v.x));
       return [c.x !== linhas[0].celulas[j].x && `linha ${i + 1}, ${c.classe}: começa em ${c.x}, e na primeira em ${linhas[0].celulas[j].x}`, c.fim > limite + 1 && `linha ${i + 1}, ${c.classe}: passa ${Math.round(c.fim - limite)} px`].filter(Boolean);
     }));
   });
@@ -1767,10 +1789,18 @@ async function pessoas(navegador, url, app, tema) {
   await p.locator(TABELA).scrollIntoViewIfNeeded();
   await capturar(p, `54-pessoas-tabela-${nome}`);
   // com a coluna da Configuração aberta, o cartão é estreito no tablet e no notebook: a cabeça e a tabela se arrumam nele
-  for (const largura of [768, 1024, 1440]) {
-    await p.setViewportSize({ width: largura, height: 1000 });
+  for (const largura of [601, 768, 901, 1024, 1140, 1440]) {
+    await naLargura(p, largura);
     await cabecaSemEncosto(p, PESSOAS, `pessoas ${nome}, ${largura} px`);
     await colunasDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
+    await cadaUmComAData(p, `pessoas ${nome}, ${largura} px`);
+    const foraDoRotulo = await p.locator(TABELA).evaluate((t) => ['.c-papel', '.c-pracas'].filter((classe, i) => {
+      const [rotulo, celula] = ['.cfg-tp-cabeca', '.cfg-tp-linha'].map((l) => t.querySelector(`${l} ${classe}`).getBoundingClientRect());
+      return Math.abs(rotulo.left - celula.left) > 1 || (i && celula.left < t.querySelector('.cfg-tp-linha .c-papel').getBoundingClientRect().right);
+    }));
+    assert.deepEqual(foraDoRotulo, [], `pessoas ${nome}, ${largura} px: o papel e as praças lado a lado, cada um embaixo do rótulo`);
+    assert.equal(await p.locator(`${TABELA} .cfg-tp-cabeca .c-entrou button`).isVisible(), largura > 900, `pessoas ${nome}, ${largura} px: ordenar pela data`);
+    assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${TABELA} .c-email > span`)), [], `pessoas ${nome}, ${largura} px: o e-mail numa linha`);
     await semRolagemDeLado(p, `pessoas ${nome}, ${largura} px`);
   }
 
@@ -2212,8 +2242,10 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal(await p.locator(`${PESSOAS} .cfg-papel-da-pessoa:not([disabled])`).count(), 0);
   // a tabela no celular: o nome com o e-mail embaixo, o papel e as praças
   await linhaNaTabela(p, OTAVIO).waitFor();
-  assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email').isVisible(), false);
-  assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email-junto').isVisible(), true);
+  const caixaDe = (classe) => linhaNaTabela(p, OTAVIO).locator(classe).boundingBox();
+  assert.ok((await caixaDe('.c-email')).y >= (await caixaDe('.c-nome')).y + (await caixaDe('.c-nome')).height, 'o e-mail embaixo do nome');
+  assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${TABELA} .c-email > span`)), [], `pessoas no celular ${nome}: o e-mail numa linha`);
+  await cadaUmComAData(p, `pessoas no celular ${nome}`);
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
   // os papéis, um por vez: as abas escolhem qual
@@ -2225,6 +2257,9 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal((await p.locator(`${PAPEIS} [data-permissao="editar"] .cfg-do-papel`).textContent()).trim(), 'do Editor');
   assert.equal(await p.locator(`${PAPEIS} .interruptor:not([aria-disabled="true"])`).count(), 0);
   assert.equal(await p.locator(`${PAPEIS} .cfg-matriz`).count(), 0);
+  // cada grupo de permissões se separa do anterior, e o rótulo, da primeira linha dele
+  const vaos = await p.locator(`${PAPEIS} .cfg-papel .cfg-grupo`).evaluateAll((gs) => gs.map((g) => { const r = (x) => x.getBoundingClientRect(); return { antes: Math.round(r(g).top - r(g.previousElementSibling).bottom), depois: Math.round(r(g.nextElementSibling).top - r(g).bottom) }; }));
+  assert.ok(vaos.length > 2 && vaos.every((v) => v.antes >= 24 && v.depois >= 14), `papéis no celular ${nome}: os grupos separados (${JSON.stringify(vaos)})`);
   await semRolagemDeLado(p, `papéis no celular ${nome}`);
   await capturar(p, `73-papeis-celular-${nome}`);
   assert.deepEqual(erros, [], `pessoas no celular ${nome}: erros na página`);
@@ -3625,6 +3660,33 @@ const segundaDesta = () => {
 };
 /** A escala do design abre na semana de segunda a domingo, como no protótipo; o dia dela (0 segunda a 6 domingo). */
 const diaDaJanela = (k) => maisDias(segundaDesta(), k);
+/** A semana no cartão: a separação e a linha de base do rótulo; os dias sem encostar; e, rolando até o fim, a pessoa à vista. */
+async function semanaDoCartao(secao, onde) {
+  const m = await secao.evaluate(async (s) => {
+    const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
+    const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
+    const [supervisao, semana] = [s.querySelector('.cfg-supervisao'), s.querySelector('.cfg-arte-semana')];
+    const doFio = (parte) => texto(parte.querySelector('h3')).top - parte.getBoundingClientRect().top;
+    const grade = s.querySelector('.cfg-arte-grade');
+    const cabecas = [...grade.querySelectorAll('.cabeca .sanfona-celula')].map((c) => ({ caixa: c.getBoundingClientRect(), textos: [...c.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim()).map(texto) }));
+    const rolava = grade.scrollWidth > grade.clientWidth;
+    grade.scrollLeft = grade.scrollWidth;
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    grade.scrollIntoView({ block: 'center' });
+    const esquerda = grade.getBoundingClientRect().left;
+    const escondidas = [...grade.querySelectorAll('.cfg-arte-quem')].filter((q) => { const t = texto(q); return Math.abs(q.getBoundingClientRect().left - esquerda) > 1 || !q.contains(document.elementFromPoint(t.left + 2, t.top + t.height / 2)); }).map((q) => q.textContent);
+    const fundo = getComputedStyle(grade.querySelector('.cfg-arte-linha:not(.cabeca) .cfg-arte-quem')).backgroundColor;
+    const esmaece = getComputedStyle(grade).maskImage;
+    grade.scrollLeft = 0;
+    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
+  });
+  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
+  assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
+  assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
+  assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
+  assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
+  if (m.rolava) assert.deepEqual([m.fundo, m.esmaece !== 'none'], [m.cartao, true], `${onde}: o nome no fundo do cartão, e a borda esmaece enquanto há mais dias`);
+}
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -3680,8 +3742,9 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal((await noDia(maisDias(segunda, 5))).motivo, 'fora-do-padrao');
 
   // com a coluna da Configuração aberta, no tablet e no notebook, nada passa do cartão: a semana que não cabe rola nele
-  for (const largura of [768, 1024, 1440]) {
-    await p.setViewportSize({ width: largura, height: 1000 });
+  for (const largura of [601, 700, 768, 1024, 1440]) {
+    await naLargura(p, largura);
+    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`);
     const passam = await secao.evaluate((s) => {
       const fim = s.getBoundingClientRect().right;
       return [...s.querySelectorAll('.cfg-tp-linha, .c-dias button, .cfg-supervisao, .cfg-arte-grade')].filter((x) => x.getBoundingClientRect().right > fim).map((x) => x.className);
