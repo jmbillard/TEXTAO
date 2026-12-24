@@ -10,7 +10,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:troca-de-semana
 // Com MEDIR=arquivo.json, só mede todos os casos e grava as medidas, sem conferir. Com FILME=pasta, grava os quadros da
-// mesma troca na Pauta e na Agenda.
+// mesma troca na Pauta e na Agenda. Com CASO=expressão, só os casos (a tela e a largura) que batem com ela.
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -54,7 +54,7 @@ function semanaDaPauta(segunda) {
         const texto = `Atração ${'ABCDEFGH'[(d + k) % 8]}${e + 1} ${diaMes(mais(dia, 2))}`;
         linhas.push({
           id: `l-${dia}-${e}-${k}`, dia, editor, tipo: 'claquete', texto, semVersao: texto, versoes: [], chave: `c-${dia}-${e}-${k}`,
-          turno: { inicio: `${dia}T${ini}:00-03:00`, fim: `${fim < ini ? mais(dia, 1) : dia}T${fim}:00-03:00` },
+          turno: { inicio: ini, fim },
           producoes: [{ id: `p-${dia}-${e}-${k}`, claquete: texto, praca: 'G5', etapa: ['entrada', 'produzindo', 'entregue'][(d + k) % 3], artes: 3, prontas: k % 3, designers: ['Dora Lima'], alta: false, entradaEm: null, entregaEm: null }],
         });
       }
@@ -259,6 +259,9 @@ const TROCAS = {
   'clique num dia': (p, tela) => (tela === 'pauta' || p.viewportSize().width < 700) && p.locator(`${TELAS[tela].sanfona} :is(.sanfona-cab, .sanfona-celula)`).nth(1).click(),
 };
 
+/** Com CASO=expressão, só os casos que batem com ela ("^pauta 1440$"). */
+const doCaso = (caso) => new RegExp(process.env.CASO || '').test(caso);
+
 async function medirTudo(navegador, s, arquivo) {
   const casos = [];
   for (const largura of [1440, 1920, 1024, 390]) casos.push(['pauta', largura, {}]);
@@ -266,9 +269,9 @@ async function medirTudo(navegador, s, arquivo) {
   for (const largura of [1440, 1920, 1024, 390]) for (const criterio of largura === 1440 ? ['exibicao', 'entrada', 'entrega'] : ['exibicao']) casos.push(['agenda', largura, { criterio }]);
   const medidas = [];
   for (const [tela, largura, o] of casos) {
-    if (process.env.CASO && !`${tela} ${largura}`.match(process.env.CASO)) continue;
-    const t = await abrir(navegador, s, tela, largura, o);
     const caso = `${tela} ${largura}${o.criterio ? ` ${o.criterio}` : ''}${o.atraso ? ` servidor ${o.atraso} ms` : ''}`;
+    if (!doCaso(caso)) continue;
+    const t = await abrir(navegador, s, tela, largura, o);
     for (const [nome, agir] of Object.entries(TROCAS)) {
       const quadros = await quadrosDe(t.p, tela, () => agir(t.p, tela), { espera: 1100 + 2 * (o.atraso ?? 0) });
       const m = movimentos(quadros);
@@ -311,6 +314,7 @@ async function conferirTudo(navegador, s) {
   const casos = [['pauta', 1440, {}], ['pauta', 390, {}], ['pauta', 1440, { atraso: 1500 }], ['agenda', 1440, { criterio: 'exibicao' }], ['agenda', 1440, { criterio: 'entrada' }], ['agenda', 390, { criterio: 'exibicao' }], ['pauta', 1440, { reduzido: true }]];
   for (const [tela, largura, o] of casos) {
     const caso = `${tela} ${largura}${o.criterio ? ` ${o.criterio}` : ''}${o.atraso ? ' servidor lento' : ''}${o.reduzido ? ' movimento reduzido' : ''}`;
+    if (!doCaso(caso)) continue;
     const t = await abrir(navegador, s, tela, largura, o);
     const espera = 1100 + 2 * (o.atraso ?? 0);
     // a primeira volta pelas semanas: o que cresce vai ao lugar novo num movimento só
@@ -338,12 +342,17 @@ async function filmar(navegador, s, pasta) {
     // cada quadro leva no nome o instante em que foi pintado, para o filme sair na velocidade de verdade
     const cdp = await t.p.context().newCDPSession(t.p);
     cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-      writeFileSync(join(destino, `${Math.round(metadata.timestamp * 1000)}.png`), Buffer.from(data, 'base64'));
+      writeFileSync(join(destino, `${Math.round(metadata.timestamp * 1000)}.jpg`), Buffer.from(data, 'base64'));
       cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
     });
-    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, everyNthFrame: 1 });
     await t.p.waitForTimeout(500);
+    await t.p.evaluate(() => {
+      window.__toques = [];
+      addEventListener('click', () => window.__toques.push(performance.timeOrigin + performance.now()), true);
+    });
     for (const sentido of [1, 1, -1, -1]) (await seta(t.p, sentido), await t.p.waitForTimeout(1200));
+    writeFileSync(join(destino, 'toques.json'), JSON.stringify(await t.p.evaluate(() => window.__toques)));
     await cdp.send('Page.stopScreencast');
     await t.fechar({ conferir: false });
   }
