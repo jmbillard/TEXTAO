@@ -27,3 +27,10 @@
 }
 /* o "+ Nova atração" ao lado da contagem, no topo do banco */
 .banco-na-agenda .banco-nova-atracao { margin-left: 14px; }
+/* no celular, a troca Grade · Tabela fica na linha da contagem, até a margem da página: ao lado do título ela não cabe
+   na letra do Retrô. A linha tem 44 px e a troca, 36: com os 12, ficam 16 até o bloco de baixo */
+@media (max-width: 600px) {
+  .banco-na-agenda .secao-trello-topo { margin-bottom: 12px; }
+  .banco-na-agenda .semana-nav { grid-area: conta; margin: 0; }
+  .banco-na-agenda .secao-trello-conta { justify-self: start; }
+}

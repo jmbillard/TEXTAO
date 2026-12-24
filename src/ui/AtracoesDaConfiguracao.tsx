@@ -519,23 +519,27 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
             {!dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
             {/* a key em duas atrações: um aviso por conflito, no topo; no celular, onde não se resolve, numa linha recolhida (S8) */}
             {celular ? (
-              !!conflitos.length && (
-                <LinhaQueRecolhe id="banco-conflitos" aberta={conflitosAbertos} alternar={() => setConflitosAbertos((x) => !x)} titulo={plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração')} sub="resolve no computador">
-                  {avisosDosConflitos}
-                </LinhaQueRecolhe>
-              )
+              <Vagas itens={conflitos.length ? [conflitos] : []} chave={() => 'conflitos'}>
+                {(l) => (
+                  <LinhaQueRecolhe id="banco-conflitos" aberta={conflitosAbertos} alternar={() => setConflitosAbertos((x) => !x)} titulo={plural(l.length, 'key em duas atrações', 'keys em mais de uma atração')} sub="resolve no computador">
+                    {avisosDosConflitos}
+                  </LinhaQueRecolhe>
+                )}
+              </Vagas>
             ) : (
               avisosDosConflitos
             )}
 
             {/* as claquetes que nenhuma atração reconhece, recolhidas */}
-            {!!semVisiveis.length && (
-              <LinhaQueRecolhe id="cfg-atr-sem" aberta={semAberto} alternar={() => setSemAberto((x) => !x)} titulo={plural(semVisiveis.length, 'key de claquete sem atração', 'keys de claquete sem atração')} sub="ligar a uma atração, criar uma nova ou ignorar">
-                <Vagas itens={semVisiveis} chave={(k) => k.key}>
-                  {(k) => <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />}
-                </Vagas>
-              </LinhaQueRecolhe>
-            )}
+            <Vagas itens={semVisiveis.length ? [semVisiveis] : []} chave={() => 'sem'}>
+              {(keys) => (
+                <LinhaQueRecolhe id="cfg-atr-sem" aberta={semAberto} alternar={() => setSemAberto((x) => !x)} titulo={plural(keys.length, 'key de claquete sem atração', 'keys de claquete sem atração')} sub="ligar a uma atração, criar uma nova ou ignorar">
+                  <Vagas itens={keys} chave={(k) => k.key}>
+                    {(k) => <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />}
+                  </Vagas>
+                </LinhaQueRecolhe>
+              )}
+            </Vagas>
 
             {!atracoes.length ? (
               <Vazio className="nada">nenhuma atração no cadastro</Vazio>

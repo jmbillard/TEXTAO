@@ -535,7 +535,7 @@ async function noCelular(navegador, s) {
 const medidasDoBanco = (p) =>
   p.evaluate(() => {
     const caixa = (e) => e.getBoundingClientRect();
-    const blocos = [document.querySelector('.banco-atracoes > .secao-trello-topo'), ...document.querySelectorAll('.banco-atracoes-corpo > .vaga-y .cfg-conflito, .banco-atracoes-corpo > :not(.vaga-y)')].filter((e) => caixa(e).height);
+    const blocos = [document.querySelector('.banco-atracoes > .secao-trello-topo'), ...document.querySelectorAll('.banco-atracoes-corpo > .vaga-y > .vaga-dentro > *, .banco-atracoes-corpo > :not(.vaga-y)')].filter((e) => caixa(e).height);
     const grupos = [...document.querySelectorAll('.cfg-ta-grupo')];
     return {
       vaos: blocos.slice(1).map((e, i) => Math.round(caixa(e).top - caixa(blocos[i]).bottom)),
@@ -548,6 +548,36 @@ const medidasDoBanco = (p) =>
     };
   });
 
+/** O x em que começam o título e o conteúdo de cada coluna à vista na Tabela, com a pasta de uma linha mais larga. */
+const colunasDaTabela = (p) =>
+  p.evaluate(() => {
+    const larga = document.querySelector('.cfg-ta-grupo:nth-of-type(3) .cfg-atr-pasta');
+    const antes = larga.lastChild.data;
+    larga.lastChild.data = 'projeto comprido';
+    const xis = (e) => Math.round(e.getBoundingClientRect().left * 10) / 10;
+    const r = [...document.querySelectorAll('.cfg-ta-cabeca > span')]
+      .filter((t) => t.getBoundingClientRect().width)
+      .map((t, i) => ({ titulo: t.textContent, x: xis(t), linhas: [...new Set([...document.querySelectorAll('.cfg-ta-linha')].map((l) => xis([...l.children].filter((c) => c.getBoundingClientRect().width)[i])))] }));
+    larga.lastChild.data = antes;
+    return r;
+  });
+
+/** Clica e acompanha a faixa quadro a quadro: a animação da vaga dela e os títulos que ela mostrou. */
+const vagaDaFaixa = (p, seletor) =>
+  p.evaluate(async (alvo) => {
+    const animacoes = new Set();
+    const titulos = new Set();
+    document.querySelector(alvo).click();
+    for (const comeco = performance.now(); performance.now() - comeco < 900; ) {
+      await new Promise(requestAnimationFrame);
+      const faixa = document.querySelector('#cfg-atr-sem');
+      if (!faixa) continue;
+      titulos.add(faixa.querySelector('b').textContent);
+      for (const a of faixa.closest('.banco-atracoes-corpo > .vaga-y')?.getAnimations() ?? []) animacoes.add(a.animationName);
+    }
+    return { animacoes: [...animacoes], titulos: [...titulos] };
+  }, seletor);
+
 /** A faixa das keys sem atração, os filtros e as categorias: o mesmo respiro entre os blocos, com a faixa fechada,
     aberta e no meio do caminho, e cada categoria da Tabela na caixa dela. */
 async function osEspacos(navegador, s) {
@@ -555,23 +585,41 @@ async function osEspacos(navegador, s) {
   const p = await ctx.newPage();
   await p.goto(`${s.url}#/designer`);
   await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
-  const convite = p.getByRole('button', { name: 'Agora não' });
-  if (await convite.count()) await convite.click();
-  await p.waitForTimeout(400);
   await abrirOBanco(p);
   const faixa = p.locator('.cfg-atr-sem-topo');
   await faixa.waitFor();
   for (const vista of ['Grade', 'Tabela']) {
+    // a troca se toca também no celular, onde divide a linha com a contagem
+    await p.setViewportSize({ width: 390, height: 900 });
     await p.locator(`.banco-na-agenda [role=radio][aria-label="${vista}"]`).click();
     await p.locator(vista === 'Grade' ? '.banco-pasta' : '.cfg-ta-grupo').first().waitFor();
-    for (const largura of [390, 768, 1024, 1440, 1920]) {
+    for (const largura of [360, 390, 640, 768, 1024, 1440, 1920]) {
       await p.setViewportSize({ width: largura, height: 900 });
       await p.waitForTimeout(400);
       const onde = `${vista}, ${largura} px`;
       const { vaos } = await medidasDoBanco(p);
       assert.deepEqual(vaos.slice(1), vaos.slice(1).map(() => 16), `${onde}: 16 px entre os blocos (${vaos})`);
-      assert.equal(vaos[0], largura === 390 ? 4 : 16, `${onde}: o respiro do topo, o mesmo da semana da Agenda`);
+      const doSeletor = await p.evaluate(() => Math.round(document.querySelector('.cfg-atr-sem').getBoundingClientRect().top - document.querySelector('.banco-na-agenda .segmento').getBoundingClientRect().bottom));
+      assert.equal(largura <= 600 ? doSeletor : vaos[0], 16, `${onde}: 16 px do topo até a faixa`);
       await semRolagemDeLado(p, onde);
+      if (vista === 'Tabela') for (const c of await colunasDaTabela(p)) assert.deepEqual(c.linhas, [c.x], `${onde}: ${c.titulo} começa onde começa o conteúdo da coluna`);
+      // o seletor na margem da página e longe do título, também na letra larga do Retrô
+      for (const estilo of ['', 'retro']) {
+        const { longe, sobra } = await p.evaluate(async (e) => {
+          if (e) document.documentElement.dataset.estilo = e;
+          await document.fonts.ready;
+          const topo = document.querySelector('.banco-atracoes > .secao-trello-topo').getBoundingClientRect();
+          const seletor = document.querySelector('.banco-na-agenda .segmento').getBoundingClientRect();
+          const titulo = document.createRange();
+          titulo.selectNodeContents(document.querySelector('.banco-na-agenda .secao-trello-topo h2'));
+          const t = titulo.getBoundingClientRect();
+          const r = { longe: seletor.left - t.right >= 12 || seletor.top >= t.bottom, sobra: topo.right - seletor.right };
+          delete document.documentElement.dataset.estilo;
+          return r;
+        }, estilo);
+        assert.ok(sobra >= 0, `${onde} ${estilo}: o seletor passa ${-sobra} px da margem`);
+        assert.ok(longe, `${onde} ${estilo}: o seletor encosta no título`);
+      }
     }
   }
   await p.setViewportSize({ width: 1440, height: 900 });
@@ -597,7 +645,19 @@ async function osEspacos(navegador, s) {
     });
     assert.equal(await faixa.getAttribute('aria-expanded'), aberta);
     assert.deepEqual(vaos, [16], `a faixa ${aberta === 'true' ? 'abre' : 'fecha'}: o vão não salta`);
+    if (aberta === 'true') assert.equal(await p.locator('.cfg-atr-sem .item-cad').first().evaluate((i) => getComputedStyle(i).borderTopWidth), '0px', 'um fio só em cima do primeiro item');
   }
+  // a última key sai: a faixa fecha a vaga dela, com o título de antes; o desfazer abre a vaga de novo
+  await faixa.click();
+  await p.waitForTimeout(400);
+  await p.locator('.ignorar-key').first().click();
+  await p.waitForFunction(() => document.querySelectorAll('.cfg-atr-sem .item-cad').length === 1);
+  const saiu = await vagaDaFaixa(p, '.ignorar-key');
+  assert.deepEqual(saiu, { animacoes: ['vaga-fechar-y'], titulos: ['1 key de claquete sem atração'] }, 'a faixa sai com a vaga');
+  await faixa.waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal((await medidasDoBanco(p)).vaos[0], 16, 'sem a faixa, os filtros ficam a 16 px do topo');
+  const voltou = await vagaDaFaixa(p, '.desfazer .desfazer-botao');
+  assert.deepEqual(voltou.animacoes, ['vaga-abrir-y'], 'a faixa entra com a vaga');
   await p.locator('.banco-na-agenda .cfg-filtro', { hasText: 'Esporte' }).click();
   await p.waitForTimeout(400);
   await separadas('com uma categoria escolhida', 1);

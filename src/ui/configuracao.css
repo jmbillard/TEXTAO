@@ -765,13 +765,16 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 /* as claquetes sem atração: uma linha que abre a lista (as linhas do Sem cadastro de antes) */
 .cfg-atr-sem { padding: 0; overflow: hidden; }
 /* cada aviso do banco leva o respiro até o bloco de baixo: a vaga que fecha leva o respiro junto */
-.banco-atracoes-corpo > :is(.cfg-atr-sem, .cfg-falha), .banco-atracoes-corpo > .vaga-y .cfg-conflito { margin-bottom: 16px; }
+.banco-atracoes-corpo > .cfg-falha, .banco-atracoes-corpo > .vaga-y > .vaga-dentro > * { margin-bottom: 16px; }
 .cfg-atr-sem-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 18px; border: 0; background: none; text-align: left; font: 400 13.5px var(--sans); color: var(--tinta2); cursor: pointer; }
 .cfg-atr-sem-topo b { font-weight: 600; color: var(--tinta); }
 .cfg-atr-sem-topo span { flex: 1; color: var(--tinta3); }
 .cfg-atr-sem-topo svg { transition: transform var(--medio) var(--suave); color: var(--tinta3); }
 .cfg-atr-sem-topo:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .cfg-atr-sem-lista { padding: 0 12px 8px; border-top: 1px solid var(--regua); animation: cfg-atr-abre 0.22s var(--suave); }
+.cfg-atr-sem-lista > .vaga-y:first-child .item-cad { border-top: 0; }
+/* os cartões dos conflitos (no celular) a 12 px da borda, em cima e embaixo; o último já traz os 10 px dele */
+.cfg-atr-sem-lista:has(> .vaga-y .cfg-conflito) { padding-block: 12px 2px; }
 @keyframes cfg-atr-abre { from { opacity: 0; transform: translateY(-4px); } }
 
 /* a página Atrações (só de leitura): as categorias, as raízes, as bases e os compartilhamentos, em linhas com régua */
@@ -789,10 +792,13 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-atr-regra .bases-da-edicao { margin: 0; }
 
 /* a tabela das atrações: os nomes das colunas em cima e cada categoria no cartão dela, com as medidas dos grupos da
-   Lista das Produções (.prod-grupos, .prod-grupo, .prod-grupo-topo e .prod-grupo-nome, em producoes.css) */
-.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; display: flex; flex-direction: column; gap: 12px; }
+   Lista das Produções (.prod-grupos, .prod-grupo, .prod-grupo-topo e .prod-grupo-nome, em producoes.css). As colunas são
+   da tabela, e tudo dentro dela as herda (subgrid): os nomes começam onde começa o conteúdo, em todas as categorias */
+.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; display: grid; grid-template-columns: var(--colunas); gap: 12px; }
+.cfg-ta-cabeca, .cfg-ta-grupo, .cfg-ta-titulo, .cfg-ta-grupo > .vaga-y, .cfg-ta-grupo > .vaga-y > .vaga-dentro, .cfg-ta-linha { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.cfg-ta-titulo > span { grid-column: 1 / -1; }
 .cfg-ta-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
-.cfg-ta-cabeca, .cfg-ta-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 16px; }
+.cfg-ta-cabeca, .cfg-ta-linha { align-items: center; padding: 0 16px; }
 .cfg-ta-cabeca { border-inline: 1px solid transparent; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-ta-titulo { padding: 10px 16px; font: 400 22px/1.15 var(--serifa); color: var(--tinta); border-bottom: 1px solid var(--regua); overflow-wrap: anywhere; }
 .cfg-ta-titulo b { margin-left: 4px; font: 500 12.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }
@@ -849,9 +855,9 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-atracoes .c-acervo { display: none; }
 }
 @media (max-width: 760px) {
-  .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; }
+  .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; column-gap: 8px; }
   .cfg-tabela-atracoes .c-keys, .cfg-tabela-atracoes .c-acervo { display: none; }
-  .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; column-gap: 8px; }
+  .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; }
   .cfg-ta-titulo { padding-inline: 12px; }
   .cfg-ta-linha { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
   .cfg-ficha-atracao { padding: 18px 16px 20px; }
