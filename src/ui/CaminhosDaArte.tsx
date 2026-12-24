@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { BotaoDeIncluir } from './pecas';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { nomeNoFim, pastaDoProjeto, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
 import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
+import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type Sistema, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import type { CaminhosDoFilme as CaminhosDeUmFilme, QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
 import { CampoDeCaminho } from './CampoDeCaminho';
+import { SUAVE } from './cena';
 import { depoisDoClique } from './depoisDoClique';
 import { Icone, type NomeIcone } from './icones';
-import { copiarTexto, SISTEMA_DE_QUEM_VE } from './util';
+import { msDoToken } from './msDoToken';
+import { copiarTexto, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
 import { Vagas } from './vagas';
 import './caminhosDaArte.css';
 
@@ -90,15 +92,30 @@ function UmCaminho({ tipo, caminho, sistema, ordem }: { tipo: 'saida' | 'projeto
   );
 }
 
+/** A troca EDIT RJ / EDIT SP do exemplo das bases (a pastilha desliza). */
+function TrocaDaPraca({ praca, trocar }: { praca: string; trocar: (praca: 'RJ' | 'SP') => void }) {
+  const pasta = pastaDaEdicao(praca);
+  return (
+    <div className="segmento cda-sistema bde-praca" role="radiogroup" aria-label="A pasta da edição" data-sistema={pasta === 'EDIT SP' ? 'mac' : 'win'}>
+      <span className="cda-pastilha" aria-hidden="true" />
+      {(['RJ', 'SP'] as const).map((p) => (
+        <button key={p} type="button" role="radio" aria-checked={pastaDaEdicao(p) === pasta} onClick={() => trocar(p)}>
+          EDIT {p}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * As bases da edição (#220): a pasta por onde a edição manda as bases para o design, pela regra
  * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP; a claquete sem o código das versões), com o
  * copiar, no sistema de quem vê. O PROMeiro
- * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. A mesma
- * peça na ficha da claquete da Pauta, no card aberto de Produções e, com `exemplo`, na ficha da atração.
+ * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. Com
+ * `exemplo`, na página Atrações da Configuração (no card aberto e na ficha da atração, as bases vão nos Caminhos).
  * @param categoria sem ela, a do cadastro da atração (o vocabulário)
- * @param trocarPraca na ficha da atração: a troca EDIT RJ / EDIT SP do exemplo
- * @param exemplo a claquete é de exemplo (a ficha da atração): o rótulo diz
+ * @param trocarPraca a troca EDIT RJ / EDIT SP do exemplo
+ * @param exemplo a claquete é de exemplo: o rótulo diz
  */
 export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca, exemplo = false }: { praca: string; atracao: string; claquete: string; categoria?: string; trocarPraca?: (praca: 'RJ' | 'SP') => void; exemplo?: boolean }) {
   const sistema = SISTEMA_DE_QUEM_VE;
@@ -109,16 +126,7 @@ export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca
     <section className="bases-da-edicao" aria-label="Bases da edição">
       <div className="cda-cabeca">
         <span className="cda-titulo">Bases da edição</span>
-        {trocarPraca ? (
-          <div className="segmento cda-sistema bde-praca" role="radiogroup" aria-label="A pasta da edição" data-sistema={pasta === 'EDIT SP' ? 'mac' : 'win'}>
-            <span className="cda-pastilha" aria-hidden="true" />
-            {(['RJ', 'SP'] as const).map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={pastaDaEdicao(p) === pasta} onClick={() => trocarPraca(p)}>
-                EDIT {p}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {trocarPraca && <TrocaDaPraca praca={praca} trocar={trocarPraca} />}
       </div>
       <div className="cda-caminho cda-base" data-caminho="base" data-completa={b.completa || undefined}>
         <div className="cda-cabeca-do-caminho">
@@ -180,18 +188,20 @@ type OrigemDasPastas = 'atração' | 'filme' | 'regra';
     são os do campo de caminho (#244). */
 interface EditarOCaminho {
   valor: string;
-  gravar: (v: string) => void;
+  /** `aoAbrir`: o valor de quando o campo abriu (uma releitura pode trocar o `valor` com o campo aberto) */
+  gravar: (v: string, aoAbrir?: string) => void;
   referencias: readonly string[];
   contexto: ContextoDosTokens;
 }
 
 /** O campo de caminho aberto no lugar do caminho: Enter ou sair do campo grava; o Esc desiste (o card continua). */
-function CaminhoEmEdicao({ rotulo, editar, fechar, voltar, de = 'atração' }: { rotulo: string; editar: EditarOCaminho; fechar: () => void; /** #254: o caminho ajustado à mão volta ao da atração daqui (com o desfazer de quem usa) */ voltar?: () => void; /** #304: de onde vem o caminho de antes do ajuste: no card do filme (e no da sessão ligado a ele, #312), do filme */ de?: OrigemDasPastas }) {
-  const [texto, setTexto] = useState(editar.valor);
+function CaminhoEmEdicao({ rotulo, editar, fechar, voltar, de = 'atração', emLinhas = false }: { /** o caminho inteiro à vista enquanto se edita, em várias linhas */ emLinhas?: boolean; rotulo: string; editar: EditarOCaminho; fechar: () => void; /** #254: o caminho ajustado à mão volta ao da atração daqui (com o desfazer de quem usa) */ voltar?: () => void; /** #304: de onde vem o caminho de antes do ajuste: no card do filme (e no da sessão ligado a ele, #312), do filme */ de?: OrigemDasPastas }) {
+  const [aoAbrir] = useState(editar.valor);
+  const [texto, setTexto] = useState(aoAbrir);
   const desistiu = useRef(false);
   const lugar = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const e = lugar.current?.querySelector('input');
+    const e = lugar.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
     e?.focus();
     e?.setSelectionRange(e.value.length, e.value.length);
   }, []);
@@ -213,10 +223,11 @@ function CaminhoEmEdicao({ rotulo, editar, fechar, voltar, de = 'atração' }: {
         mudar={setTexto}
         referencias={editar.referencias}
         contexto={editar.contexto}
+        emLinhas={emLinhas}
         gravar={() => {
           if (desistiu.current) return;
           fechar();
-          if (texto.trim() !== editar.valor.trim()) editar.gravar(texto.trim());
+          if (texto.trim() !== editar.valor.trim()) editar.gravar(texto.trim(), aoAbrir);
         }}
       />
       {voltar && (
@@ -239,12 +250,21 @@ function CaminhoEmEdicao({ rotulo, editar, fechar, voltar, de = 'atração' }: {
 }
 
 /** O campo de um caminho vazio (#294), já aberto: sem foco de início; Enter ou sair do campo grava o que foi digitado
-    (o ajuste do card), e o caminho passa a aparecer como os outros. */
-function CampoVazio({ rotulo, editar }: { rotulo: string; editar: EditarOCaminho }) {
+    (o ajuste do card), e o caminho passa a aparecer como os outros. Em linhas (a ficha da atração), o campo traz o
+    convite, e o Esc desiste do que foi digitado. */
+function CampoVazio({ rotulo, editar, emLinhas = false }: { rotulo: string; editar: EditarOCaminho; emLinhas?: boolean }) {
   const [texto, setTexto] = useState('');
   return (
-    <span className="cdc-editando cdc-campo-vazio">
-      <CampoDeCaminho rotulo={rotulo} valor={texto} mudar={setTexto} referencias={editar.referencias} contexto={editar.contexto} gravar={() => texto.trim() && editar.gravar(texto.trim())} />
+    <span
+      className="cdc-editando cdc-campo-vazio"
+      onKeyDown={(e) => {
+        if (!emLinhas || !texto || e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        setTexto('');
+      }}
+    >
+      <CampoDeCaminho rotulo={rotulo} valor={texto} mudar={setTexto} referencias={editar.referencias} contexto={editar.contexto} emLinhas={emLinhas} convite={emLinhas ? 'Digite ou cole o caminho da pasta' : undefined} gravar={() => texto.trim() && editar.gravar(texto.trim())} />
     </span>
   );
 }
@@ -320,15 +340,46 @@ function CaminhoNumaLinha({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; 
   );
 }
 
+/** O caminho inteiro à vista (a ficha da atração), em quantas linhas precisar: quebra depois de um separador ou, no nome
+    comprido demais, dentro dele. */
+function CaminhoEmLinhas({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; sep: string; inteiro: string }) {
+  return (
+    <code className="cda-texto cdc-texto quebra" aria-label={inteiro}>
+      <span className="cdc-linha" aria-hidden="true">
+        {partes.map((p, i) => (
+          <ParteNaLinha key={`${i}-${p.texto}`} p={p} i={i} sep={sep} />
+        ))}
+      </span>
+    </code>
+  );
+}
+
+/** A caixa que muda de altura (o texto que vira campo, o campo da subpasta que abre) vai da altura velha à nova numa
+    animação só. As `Vagas` de dentro começam na altura velha e andam sozinhas. */
+function useAlturaQueDesliza(caixa: RefObject<HTMLElement | null>, ligada: boolean) {
+  const emCurso = useRef<Animation | null>(null);
+  const antes = ligada && !semMovimento() ? caixa.current?.offsetHeight : 0;
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!antes || !el) return;
+    emCurso.current?.cancel();
+    const agora = el.offsetHeight;
+    if (agora !== antes) emCurso.current = el.animate([{ height: `${antes}px`, overflow: 'clip' }, { height: `${agora}px`, overflow: 'clip' }], { duration: msDoToken('--medio'), easing: SUAVE });
+  });
+}
+
 /** Um dos caminhos do card (#233): o rótulo e a dica, o caminho em partes (as barras do sistema em cinza, o fim
     em destaque, o pedaço que falta tracejado) e o copiar, só com o caminho inteiro. Com `editar` (#249), o "editar"
     abre o campo de caminho no lugar; com `ajustado`, a marca discreta e o "voltar ao da atração" (o "voltar ao do
-    filme", com `de` 'filme', #304). */
-function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card', marca }: { /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: o asterisco depois do rótulo, com o porquê na Dica */ marca?: string; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
+    filme", com `de` 'filme', #304). Com `inteiro` (a ficha da atração), o caminho não abrevia: quebra em linhas, no texto e
+    no campo, e a caixa desliza até a altura nova. */
+function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card', marca, inteiro = false, escolha, children }: { inteiro?: boolean; /** o que se escolhe no cabeçalho, antes dos ícones (a praça das bases) */ escolha?: ReactNode; /** o que vai embaixo do caminho, dentro da caixa (as subpastas, a regra das bases) */ children?: ReactNode; /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: o asterisco depois do rótulo, com o porquê na Dica */ marca?: string; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
   const sep = sistema === 'mac' ? '/' : '\\';
   const [editando, setEditando] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useAlturaQueDesliza(caixa, inteiro);
   return (
-    <div className={`cda-caminho cda-${tipo} cdc-caminho${novo ? ' novo' : ''}`} data-caminho={tipo} data-sistema={sistema} data-completo={(!vazio && !!texto) || undefined} data-vazio={vazio || undefined} data-ajustado={ajustado || undefined} style={{ '--ordem': ordem } as React.CSSProperties}>
+    <div ref={caixa} className={`cda-caminho cda-${tipo} cdc-caminho${novo ? ' novo' : ''}${inteiro ? ' cdc-inteiro' : ''}`} data-caminho={tipo} data-sistema={sistema} data-completo={(!vazio && !!texto) || undefined} data-vazio={vazio || undefined} data-ajustado={ajustado || undefined} style={{ '--ordem': ordem } as React.CSSProperties}>
       {/* #254: só o rótulo e os ícones (o lápis e o copiar) na mesma linha, os ícones fixos na quina. Nada de etiqueta:
           o "voltar ao da atração" fica no modo de edição, só no caminho ajustado à mão */}
       <div className="cda-cabeca-do-caminho cdc-cabeca">
@@ -341,6 +392,7 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
           )}
           {mais && <AcaoDeIcone icone="mais" nome={mais.nome} onClick={mais.abrir} className="cdc-mais" tam={14} />}
         </span>
+        {escolha}
         {/* #260: o copiar sempre no mesmo lugar, em todos os caminhos; travado enquanto falta um pedaço (o tracejado) */}
         {vazio ? (
           <span className="cdc-acoes">
@@ -355,16 +407,19 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
         )}
       </div>
       {vazio ? (
-        editar ? <CampoVazio rotulo={`O caminho: ${rotulo}`} editar={editar} /> : <code className="cda-texto cdc-texto cdc-vazio" aria-label={`${rotulo}: vazio`} />
+        editar ? <CampoVazio rotulo={`O caminho: ${rotulo}`} editar={editar} emLinhas={inteiro} /> : inteiro ? <p className="cdc-sem-caminho">sem caminho</p> : <code className="cda-texto cdc-texto cdc-vazio" aria-label={`${rotulo}: vazio`} />
       ) : editando && editar ? (
-        <CaminhoEmEdicao rotulo={`O caminho: ${rotulo}`} editar={editar} fechar={() => setEditando(false)} voltar={ajustado ? voltar : undefined} de={de} />
+        <CaminhoEmEdicao rotulo={`O caminho: ${rotulo}`} editar={editar} fechar={() => setEditando(false)} voltar={ajustado ? voltar : undefined} de={de} emLinhas={inteiro} />
       ) : semPasta ? (
         <p className="cdc-sem-pasta">
           {semPasta.de === 'filme' ? 'o filme' : 'a atração'} não tem {semPasta.pasta} · <a href={semPasta.de === 'filme' ? '#/configuracao/filmes' : '#/configuracao/atracoes'}>completar na Configuração</a>
         </p>
+      ) : inteiro ? (
+        <CaminhoEmLinhas partes={partes} sep={sep} inteiro={texto || partes.map((p) => p.texto).join(sep)} />
       ) : (
         <CaminhoNumaLinha partes={partes} sep={sep} inteiro={texto || partes.map((p) => p.texto).join(sep)} />
       )}
+      {children}
     </div>
   );
 }
@@ -373,7 +428,7 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
  * O campo da subpasta nova (#254): digita-se `/NOME DA PASTA` e o Enter inclui (o rótulo é o nome da pasta); o caminho
  * inteiro (`\\servidor…`, `/Volumes/…`) vira a saída solta. O campo de caminho do #244, com os tokens e o autocompletar
  * das pastas que o PROMeiro conhece embaixo da base. Sair do campo sem o Enter não inclui nada.
- * #349: o campo só abre pelo "+ subpasta" (nada de campo vazio pronto), já com o foco; como o "+ arte" (o `MaisArte`), o
+ * #349: o campo só abre pelo "+" (nada de campo vazio pronto), já com o foco; como o "+ arte" (o `MaisArte`), o
  * Enter inclui e deixa o campo do próximo aberto; o Enter no vazio, o Esc e sair do campo fecham (`fechar`).
  */
 export function CampoDaSubpasta({ incluir, fechar, referencias, contexto }: { incluir: (s: SubpastaDaSaida) => void; fechar: () => void; referencias: readonly string[]; contexto: ContextoDosTokens }) {
@@ -473,16 +528,13 @@ function comChave(subpastas: readonly SubpastaDaSaida[], mostradas: readonly Sub
 }
 
 /** As subpastas da saída (#249) como uma listinha (#254): uma linha por subpasta, sem cartão nem o caminho inteiro à
-    vista, e o "+ subpasta" embaixo, que abre o campo `/nome` + Enter (#349: nada de campo vazio pronto). Com `gravar`,
+    vista. O campo da nova (`/nome` + Enter) abre pelo "+" no rótulo da saída da arte (#408, `incluir`). Com `gravar`,
     renomear, tirar (o desfazer é de quem grava) e incluir. O card (o ajuste) e a ficha da atração (o padrão) usam o
     mesmo. O `titulo` aparece só com alguma subpasta ou com o campo aberto. */
-export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, referencias, contexto, de = 'atração', titulo, incluir }: { /** #408: o campo da nova abre por fora (o "+" no rótulo da saída da arte), sem o "+ subpasta" embaixo */ incluir?: { aberto: boolean; fechar: () => void }; subpastas: readonly SubpastaDaSaida[]; mostradas: readonly SubpastaDoCard[]; gravar?: (l: SubpastaDaSaida[]) => void; /** as subpastas ajustadas à mão no card voltam às da atração (#254: junto do campo, que é a edição da lista) */ voltar?: () => void; referencias: readonly string[]; contexto: ContextoDosTokens; /** #304: as do filme, no card do filme */ de?: OrigemDasPastas; /** o título da lista (o do card), só com subpasta ou com o campo aberto */ titulo?: ReactNode }) {
-  const [incluindoAqui, setIncluindo] = useState(false);
-  const incluindo = incluir ? incluir.aberto : incluindoAqui;
-  const fecharONovo = incluir ? incluir.fechar : () => setIncluindo(false);
+export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, referencias, contexto, de = 'atração', titulo, incluir }: { incluir: { aberto: boolean; fechar: () => void }; subpastas: readonly SubpastaDaSaida[]; mostradas: readonly SubpastaDoCard[]; gravar?: (l: SubpastaDaSaida[]) => void; /** as subpastas ajustadas à mão no card voltam às da atração (#254: junto do campo, que é a edição da lista) */ voltar?: () => void; referencias: readonly string[]; contexto: ContextoDosTokens; /** #304: as do filme, no card do filme */ de?: OrigemDasPastas; /** o título da lista (o do card), só com subpasta ou com o campo aberto */ titulo?: ReactNode }) {
   return (
     <>
-      {titulo && (subpastas.length > 0 || incluindo) && titulo}
+      {titulo && (subpastas.length > 0 || incluir.aberto) && titulo}
       {/* a subpasta incluída abre a vaga e a tirada fecha (#261); a lista fica montada vazia (e some pelo CSS) para a última
           que sai fechar a dela */}
       <ul className="cdc-subpastas" aria-label="Subpastas da saída">
@@ -499,16 +551,7 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
           )}
         </Vagas>
       </ul>
-      {gravar &&
-        (incluindo ? (
-          <CampoDaSubpasta incluir={(s) => gravar([...subpastas, s])} fechar={fecharONovo} referencias={referencias} contexto={contexto} />
-        ) : (
-          !incluir && (
-            <BotaoDeIncluir className="cdc-mais-subpasta" onClick={() => setIncluindo(true)}>
-              + subpasta
-            </BotaoDeIncluir>
-          )
-        ))}
+      {gravar && incluir.aberto && <CampoDaSubpasta incluir={(s) => gravar([...subpastas, s])} fechar={incluir.fechar} referencias={referencias} contexto={contexto} />}
       {gravar && voltar && (
         <button type="button" className="botao-texto cdc-voltar" onClick={voltar}>
           {de === 'filme' ? 'voltar às do filme' : 'voltar às da atração'}
@@ -563,6 +606,57 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
         </div>
       )}
       {projeto && <CaminhoEmPartes tipo="projeto" rotulo="Projeto" partes={c.projeto.partes} texto={c.projeto.texto} sistema={c.projeto.sistema} ordem={2 + c.subpastas.length} novo={novo} vazio={vazio('projeto')} semPasta={semPasta('projeto')} editar={editar('projeto', daAtracao?.projeto ?? '')} ajustado={ajustado('projeto')} voltar={voltar('projeto')} de={de} />}
+    </div>
+  );
+}
+
+/**
+ * Os Caminhos da ficha da atração: um campo por caminho, na ordem e com os nomes do card (as Bases, a Saída da arte e o
+ * Projeto), com o caminho inteiro, em quantas linhas precisar, o lápis e o copiar. Os caminhos vêm como o cadastro os
+ * guarda (até sem o servidor, `\Volumes\COFRE\…`) e aparecem, se copiam e se editam no sistema de quem vê; o servidor de
+ * cada volume sai dos `conhecidos`.
+ * As Bases saem da regra: só trocam a praça do exemplo. As subpastas ficam dentro da Saída, e o "+" ao lado do rótulo
+ * inclui.
+ * @param nota o que vai embaixo das Bases (a regra)
+ * @param editar as pastas que a pessoa muda: o que está escrito no cadastro (com os tokens) e o gravar
+ * @param mudarSubpastas grava a lista inteira; sem ele, só leitura
+ */
+export function CaminhosDaAtracao({ pastas, conhecidos, contexto, trocarPraca, nota, editar = {}, mudarSubpastas }: { pastas: PastasDaAtracao; conhecidos: readonly string[]; contexto: ContextoDosTokens; trocarPraca: (praca: 'RJ' | 'SP') => void; nota?: ReactNode; editar?: Partial<Record<'saida' | 'projeto', Omit<EditarOCaminho, 'contexto'>>>; mudarSubpastas?: (l: SubpastaDaSaida[]) => void }) {
+  const { noSistema } = useMemo(() => caminhosNoSistema(conhecidos, SISTEMA_DE_QUEM_VE), [conhecidos]);
+  const [novaSubpasta, setNovaSubpasta] = useState(false);
+  const gravadas = pastas.subpastas ?? [];
+  const subpastas = gravadas.map((s) => (s.solta ? { ...s, caminho: noSistema(s.caminho) } : s));
+  const c = caminhosDoCard({ claquete: contexto.claquete ?? '', pastas: { saida: noSistema(pastas.saida), projeto: noSistema(pastas.projeto), subpastas }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
+  const daPasta = (qual: 'saida' | 'projeto') => {
+    const e = editar[qual];
+    return {
+      ...c[qual],
+      vazio: !pastas[qual],
+      onde: 'nesta atração',
+      inteiro: true,
+      novo: false,
+      editar: e && { contexto, valor: noSistema(e.valor), referencias: e.referencias.map(noSistema), gravar: (v: string, aoAbrir?: string) => v !== aoAbrir && e.gravar(v) },
+    };
+  };
+  return (
+    <div className="caminhos-do-card" aria-label="Caminhos da atração">
+      <CaminhoEmPartes tipo="base" rotulo="Bases" {...c.bases} ordem={0} novo={false} inteiro escolha={<TrocaDaPraca praca={contexto.praca ?? ''} trocar={trocarPraca} />}>
+        {nota}
+      </CaminhoEmPartes>
+      <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" {...daPasta('saida')} ordem={1} mais={mudarSubpastas && { nome: 'Incluir uma subpasta da saída', abrir: () => setNovaSubpasta(true) }}>
+        <div className="cdc-subpastas-dentro">
+          <SubpastasEditaveis
+            subpastas={subpastas}
+            mostradas={c.subpastas}
+            // as que a pessoa não mexeu se gravam como estavam no cadastro
+            gravar={mudarSubpastas && ((l) => mudarSubpastas(l.map((s) => gravadas[subpastas.indexOf(s)] ?? s)))}
+            referencias={referenciasSobABase(c.saida.texto, conhecidos.map(noSistema))}
+            contexto={contexto}
+            incluir={{ aberto: novaSubpasta, fechar: () => setNovaSubpasta(false) }}
+          />
+        </div>
+      </CaminhoEmPartes>
+      <CaminhoEmPartes tipo="projeto" rotulo="Projeto" {...daPasta('projeto')} ordem={2} />
     </div>
   );
 }

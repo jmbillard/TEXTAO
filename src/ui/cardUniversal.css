@@ -380,11 +380,22 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpasta > .cdc-editando { grid-area: auto / 2 / auto / -1; }
 /* a subpasta nova (#254): um campo só, "/NOME DA PASTA" e Enter; a dica fica no lugar do texto enquanto está vazio */
 .cdc-subpasta-nova { position: relative; display: block; min-width: 0; }
-/* #349: o "+ subpasta" (o `BotaoDeIncluir`) abre o campo; sem campo vazio pronto */
-.cdc-mais-subpasta { justify-self: start; align-self: start; }
 .cdc-subpasta-nova .campo-caminho { width: 100%; }
 .cdc-subpasta-dica { position: absolute; left: 13px; right: 13px; top: 50%; transform: translateY(-50%); overflow: hidden; font: 400 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
+
+/* os Caminhos da ficha da atração (`CaminhosDaAtracao`): o caminho inteiro, que quebra depois do separador (o espaço de
+   largura zero dá ao "\" a mesma quebra do "/"); a praça das bases no cabeçalho; as subpastas e a regra dentro da caixa */
+.cdc-inteiro .cdc-sep::after { content: '\200B'; }
+.cdc-inteiro .cdc-cabeca { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'rotulo escolha acoes'; }
+.cdc-inteiro .cdc-cabeca > .segmento { grid-area: escolha; }
+.cdc-sem-caminho { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--tinta3); }
+.cdc-inteiro:not(.cda-base) > :is(.cdc-texto, .cdc-sem-caminho) { margin-top: 4px; }
+.cdc-inteiro > .cfg-nota { margin-top: 4px; }
+.cdc-subpastas-dentro { display: grid; gap: 6px; }
+.cdc-subpastas-dentro .cdc-subpasta { padding-right: 0; }
+.cdc-subpastas-dentro .cdc-subpasta .cdc-acoes { margin-right: -6px; }
+.cdc-subpastas-dentro:not(:has(.cdc-subpasta, .cdc-subpasta-nova)) { display: none; }
 
 /* ---------- tablet e computador: a ficha com o rótulo à esquerda. #441: as seções na largura toda, em qualquer
    largura (o rótulo em cima, a contagem à direita): sem a coluna de 128 px do rótulo ---------- */

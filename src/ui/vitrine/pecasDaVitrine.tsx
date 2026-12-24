@@ -29,7 +29,7 @@ import { EscolhaNoBalao } from '../BalaoDeEscolha';
 import { OPCOES_DO_ICONE, SeloDaPraca } from '../SeloDaPraca';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
-import { BotaoDeCopiar, CaminhosDaArte, CaminhosDoCard, CaminhosDoFilme } from '../CaminhosDaArte';
+import { BotaoDeCopiar, CaminhosDaArte, CaminhosDaAtracao, CaminhosDoCard, CaminhosDoFilme } from '../CaminhosDaArte';
 import { BalaoDaNota } from '../FioDoComentario';
 import type { Comentario } from '../../modelo/comentarios';
 import { DescricaoDoCard } from '../DescricaoDoCard';
@@ -581,6 +581,17 @@ const CAMINHOS_DA_VITRINE = ['COPA_DO_BAIRRO', 'REMO_NA_LAGOA', 'TENIS_DE_MESA']
 const PALPITE_DA_VITRINE = { valor: CERTO_DA_VITRINE, aviso: 'Complete o caminho' };
 /** Os caminhos no sistema de quem vê, na Vitrine. */
 const CAMINHOS_DE_QUEM_VE = caminhosNoSistema(CAMINHOS_DA_VITRINE, SISTEMA_DE_QUEM_VE);
+/** A ficha da atração na Vitrine: as pastas gravadas sem o servidor, que sai do caminho de outra atração. */
+const CAMINHOS_DA_FICHA = {
+  pastas: {
+    saida: '\\Volumes\\PROMO\\OUTPUT\\ESTUDIO UM\\INSTITUCIONAL\\FIM DE ANO\\NOITE DE GALA',
+    projeto: '\\Volumes\\PROMO\\PROJETOS\\ESTUDIO UM\\INSTITUCIONAL\\FIM DE ANO\\NOITE DE GALA\\CHAMADAS E VINHETAS DA TEMPORADA\\01PROJETOS',
+    subpastas: [{ rotulo: 'SERVIÇO', caminho: 'SERVIÇO' }],
+  },
+  conhecidos: ['\\\\servidor-ficticio\\PROMO\\PROJETOS\\VEM PRO SHOW'],
+  contexto: { atracao: 'Noite de Gala', tipo: 'Shows', claquete: 'NOITE GALA 24/12', praca: 'RJ' },
+  trocarPraca: nada,
+};
 /** O caminho na Vitrine: gravar espera um pouco e sempre grava. */
 const gravarCaminhoNaVitrine = async () => (await gravarNaVitrine(''), true);
 const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
@@ -2056,6 +2067,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('sem atração: os caminhos vazios', () => <CaminhosDoCard praca="SP" atracao="" claquete="VINHETA 1/12" pastas={null} raizes={{ saida: '\\\\servidor-ficticio\\PROMO\\OUTPUT', projeto: '\\\\servidor-ficticio\\PROMO\\PROJETOS' }} />, { largo: true }),
     ],
   },
+  CaminhosDaAtracao: {
+    grupo: 'configuracao',
+    variacoes: [
+      v('quem muda as duas pastas', () => <CaminhosDaAtracao {...CAMINHOS_DA_FICHA} editar={{ saida: { valor: CAMINHOS_DA_FICHA.pastas.saida, gravar: nada, referencias: CAMINHOS_DA_FICHA.conhecidos }, projeto: { valor: CAMINHOS_DA_FICHA.pastas.projeto, gravar: nada, referencias: CAMINHOS_DA_FICHA.conhecidos } }} mudarSubpastas={nada} />, { largo: true }),
+      v('sem caminho no cadastro: só o Projeto se muda', () => <CaminhosDaAtracao {...CAMINHOS_DA_FICHA} pastas={{ saida: '', projeto: '' }} editar={{ projeto: { valor: '', gravar: nada, referencias: CAMINHOS_DA_FICHA.conhecidos } }} />, { largo: true }),
+    ],
+  },
   CaminhosDoFilme: {
     grupo: 'card',
     variacoes: [
@@ -2065,7 +2083,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('sem a regra e sem caminho', () => <CaminhosDoFilme caminhos={{ projeto: { caminho: '', aMao: null }, saida: { caminho: '', aMao: null } }} />),
     ],
   },
-  SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },
+  SubpastasEditaveis: { grupo: 'card', dentro: 'CaminhosDaAtracao' },
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
   BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do editor com o texto do roteiro (os blocos se leem dos trechos dele).' },

@@ -1,11 +1,11 @@
-/* O campo da subpasta nova (o "+ subpasta", #254, #349) fecha ao sair dele vazio. Saindo dele por um clique noutra peça
+/* O campo da subpasta nova (o "+" da saída da arte, #254, #349) fecha ao sair dele vazio. Saindo dele por um clique noutra peça
    (o "tirar" de uma subpasta da lista), ele fechava no meio do clique: no pointerdown o campo perdia o foco e sumia, a
    lista encolhia e, com a ficha rolada até o fim, tudo descia sob o ponteiro; o pointerup caía na linha, não no botão,
    e o clique se perdia (o e2e da Configuração › Atrações às vezes esperava a REDES sair para sempre, #411). Agora o
    campo vazio fecha depois que o clique termina. */
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubpastasEditaveis } from '../src/ui/CaminhosDaArte';
 import { caminhosDoCard, type SubpastaDaSaida } from '../src/modelo/caminhosDoCard';
@@ -32,9 +32,13 @@ const mostradas = caminhosDoCard({ claquete: contexto.claquete, pastas: { saida:
 const apertar = (alvo: Element, tipo: string) => alvo.dispatchEvent(new Event(tipo, { bubbles: true, cancelable: true }));
 const campoNovo = () => caixa.querySelector('.cdc-subpasta-nova');
 
+function ComOCampoAberto({ gravar }: { gravar: (l: unknown[]) => void }) {
+  const [aberto, setAberto] = useState(true);
+  return createElement(SubpastasEditaveis, { subpastas: SUBPASTAS, mostradas, gravar, referencias: [], contexto, incluir: { aberto, fechar: () => setAberto(false) } });
+}
+
 async function comOCampoAberto(gravar: (l: unknown[]) => void) {
-  await act(async () => raiz.render(createElement(SubpastasEditaveis, { subpastas: SUBPASTAS, mostradas, gravar, referencias: [], contexto })));
-  act(() => caixa.querySelector<HTMLButtonElement>('.cdc-mais-subpasta')!.click());
+  await act(async () => raiz.render(createElement(ComOCampoAberto, { gravar })));
   await act(async () => new Promise<void>((r) => requestAnimationFrame(() => r())));
   const campo = caixa.querySelector<HTMLInputElement>('.cdc-subpasta-nova input')!;
   act(() => campo.focus());
