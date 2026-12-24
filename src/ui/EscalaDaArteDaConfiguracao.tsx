@@ -357,7 +357,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" titulo="Semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="cfg-parte sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}
@@ -446,7 +446,7 @@ function RodizioDaSupervisaoNaArte({ pessoas, rodizio, podeMudar, mudar }: { pes
   };
   const fora = pessoas.filter((p) => !ordem.includes(p.email));
   return (
-    <div className="cfg-supervisao" role="group" aria-label="Supervisão do plantão">
+    <div className="cfg-parte cfg-supervisao" role="group" aria-label="Supervisão do plantão">
       <h3>Supervisiona plantão</h3>
       <ol className="cfg-supervisao-ordem" aria-label="O rodízio da supervisão, na ordem">
         {ordem.map((email, i) => (
