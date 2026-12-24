@@ -5,18 +5,18 @@
 .pr-claquete-botao { all: unset; box-sizing: border-box; min-width: 0; cursor: pointer; }
 .pr-claquete:has([class*='balao-info-botao']) .pr-claquete-botao { padding-right: 24px; }
 .pr-claquete-botao::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.pr-claquete-botao > * { position: relative; z-index: 1; }
 .pr-claquete-botao:focus-visible::after { outline: 2px solid var(--ultra); outline-offset: -1px; }
-.pr-claquete-baixo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-width: 0; min-height: 20px; }
-.pr-claquete-producao { display: block; padding-left: 12px; font: 400 12px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.pr-claquete-baixo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-width: 0; min-height: 24px; }
+.pr-claquete-direita { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; pointer-events: none; }
+.pr-claquete-direita > [class*='pa-bolinhas-da-arte']:last-child { margin-right: -2px; }
+.pr-claquete-direita > * { pointer-events: auto; }
+.pr-claquete-direita:empty { display: none; }
+.pr-claquete-producao { display: block; padding: 3px 0 4px 12px; font: 400 12px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .pr-claquete-producao b { font-weight: 600; color: var(--tinta2); }
 .pr-claquete-producao[data-etapa='produzindo'] b { color: var(--ultra-tinta); }
 .pr-claquete-producao[data-etapa='entregue'] b { color: var(--ok); }
-.pr-claquete [class='versoes-da-claquete'] { position: relative; z-index: 1; flex: 0 1 auto; margin-left: auto; padding: 0 0 0 12px; pointer-events: none; }
-.pr-claquete [class='versoes-da-claquete'] > button { pointer-events: auto; }
+.pr-claquete [class='versoes-da-claquete'] { flex: 0 1 auto; padding: 0; }
 .pr-claquete [class*='balao-info-botao'] { position: absolute; top: 2px; right: 4px; width: 22px; height: 20px; z-index: 1; }
 .pr-claquete [class*='balao-info-texto'] { padding: 0 0 4px 12px; }
 .pr-claquete [class='campanhas'] { position: relative; z-index: 1; padding-left: 12px; }
-.pr-claquete-lapis { position: absolute; z-index: 1; top: 3px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: var(--cartao); color: var(--tinta3); opacity: 0; cursor: pointer; transition: opacity var(--rapido) var(--suave); }
-.pr-claquete:hover .pr-claquete-lapis, .pr-claquete-lapis:focus-visible { opacity: 1; }
-.pr-claquete:has([class*='balao-info-botao']) .pr-claquete-lapis { right: 28px; }
-@media (hover: none) { .pr-claquete-lapis { display: none; } }

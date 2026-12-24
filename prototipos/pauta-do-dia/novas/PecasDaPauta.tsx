@@ -1,11 +1,12 @@
-/* As peças que a Pauta da edição e o Montar a pauta dividem: o cartão com fios, o bloco do editor (com o horário na
-   ponta), o card do que está distribuído e o seletor em cima da semana. Só o desenho: quem usa dá os textos e o
+/* As peças que a Pauta da edição e o Montar a pauta dividem: o cartão com fios, a pessoa, o bloco do editor (com o horário na
+   ponta), o bloco do que está distribuído e o seletor em cima da semana. Só o desenho: quem usa dá os textos e o
    conteúdo. */
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { Icone } from '../../../src/ui/icones';
-import { BolinhaDeEstado, Conta, VoceAMao } from '../../../src/ui/pecas';
-import { RetratoDaPauta } from '../../../src/ui/pecasDaPauta';
+import { rubricaDoNome } from '../../../src/modelo/cardResumido';
+import { BolinhaDeEstado, Conta } from '../../../src/ui/pecas';
+import { BalaoDaPessoa, Bolinha, PessoaNoCard } from '../../../src/ui/pecasDoCard';
 import { SetasDoPeriodo, TopoDaAgenda, VoltarParaHoje } from '../../../src/ui/topoDaAgenda';
 import './pecasDaPauta.css';
 
@@ -23,60 +24,94 @@ export const CartaoComFios = pecaNova('cartão com fios', function CartaoComFios
   );
 });
 
-/** O bloco do editor, num `li` do `CartaoComFios`. `sub`: a linha embaixo do nome; `marcas`: o ⚑ e o balão de info, na
-    mesma linha (não empurram o nome nem o horário). */
-export const BlocoDoEditor = pecaNova('bloco do editor', function BlocoDoEditor({ nome, eu = false, sub = [], marcas, horario, recebe, solta, children }: { nome: string; eu?: boolean; sub?: readonly string[]; marcas?: ReactNode; horario: string; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
+/** O que o balão diz da pessoa, numa linha: "Editor · AVID 46 · 6h às 15h". */
+const papelNoBalao = (papel: string, ...partes: (string | undefined)[]) => [papel, ...partes].filter(Boolean).join(' · ');
+
+/** O sinal de quem está no turno agora: a bolinha de estado no canto do retrato ou o relógio do horário aceso. */
+export type SinalDoTurno = 'bolinha' | 'relogio';
+const NO_TURNO = 'no turno agora';
+
+/** A pessoa na Pauta: a `PessoaNoCard` do app. Com `xara` (outra pessoa do dia tem o mesmo primeiro nome), o nome leva a
+    inicial do último, a rubrica do app; na implementação isso vira uma opção da `PessoaNoCard`. */
+export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, xara = false, noTurno = false }: { nome: string; papel: string; eu?: boolean; xara?: boolean; noTurno?: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const botao = useRef<HTMLButtonElement>(null);
+  const p = { nome, email: '', papel };
+  return (
+    <span className="pr-pessoa">
+      {xara ? (
+        <span className="cu-pessoa-lugar">
+          <button ref={botao} type="button" className={`cu-pessoa${eu ? ' voce' : ''}`} aria-label={eu ? `${nome} (você)` : nome} aria-expanded={aberto} aria-haspopup="dialog" title={nome} onClick={() => setAberto((v) => !v)}>
+            <Bolinha p={p} />
+            <span className="cu-nome">{rubricaDoNome(nome)}</span>
+          </button>
+          {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} fechar={() => setAberto(false)} />}
+        </span>
+      ) : (
+        <PessoaNoCard p={p} voce={eu} />
+      )}
+      {noTurno && (
+        <span className="pr-no-turno">
+          <BolinhaDeEstado estado="ok" tam="ficha" rotulo={NO_TURNO} />
+        </span>
+      )}
+    </span>
+  );
+});
+
+/** O bloco do editor, num `li` do `CartaoComFios`: a pessoa e o horário na linha de cima; embaixo do nome, a ilha e as
+    marcas (o ⚑ e o balão de info), que não empurram o nome nem o horário. */
+export const BlocoDoEditor = pecaNova('bloco do editor', function BlocoDoEditor({ nome, eu = false, xara = false, ilha = '', sub = [], marcas, horario, noTurno = false, sinal = 'bolinha', recebe, solta, children }: { nome: string; eu?: boolean; xara?: boolean; ilha?: string; sub?: readonly string[]; marcas?: ReactNode; horario: string; noTurno?: boolean; sinal?: SinalDoTurno; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
+  const aceso = noTurno && sinal === 'relogio';
+  const linhaDeBaixo = [ilha, ...sub].filter(Boolean).join(' · ');
   return (
     <div className="pr-editor" data-editor={nome} data-solta={solta} data-recebe={recebe}>
-      <div className={`pr-editor-topo${eu ? ' pr-eu' : ''}`}>
-        <RetratoDaPauta nome={nome} />
-        <div className="pr-editor-quem">
-          <div className="pr-editor-nome">
-            <span>{nome}</span>
-            {eu && <VoceAMao />}
-          </div>
-          {(sub.length > 0 || marcas) && (
-            <div className="pr-editor-sub">
-              {sub.length > 0 && <span>{sub.join(' · ')}</span>}
-              {marcas}
-            </div>
-          )}
-        </div>
-        <span className={`pr-horario${horario ? '' : ' pr-sem'}`}>
+      <div className="pr-editor-topo">
+        <PessoaDaPauta nome={nome} eu={eu} xara={xara} noTurno={noTurno && sinal === 'bolinha'} papel={papelNoBalao('Editor', ilha, horario, noTurno ? NO_TURNO : undefined)} />
+        <span className={`pr-horario${horario ? '' : ' pr-sem'}${aceso ? ' pr-aceso' : ''}`} title={noTurno ? NO_TURNO : undefined}>
           <Icone nome="relogio" tam={14} />
           {horario || 'sem horário'}
+          {aceso && <span className="pauta-leitor">, {NO_TURNO}</span>}
         </span>
       </div>
+      {(linhaDeBaixo || marcas) && (
+        <div className="pr-editor-sub">
+          {linhaDeBaixo && <span>{linhaDeBaixo}</span>}
+          {marcas}
+        </div>
+      )}
       <div className="pr-editor-corpo">{children}</div>
     </div>
   );
 });
 
-/** Uma claquete em linha fina: a bolinha, o nome e, com `nota`, o que falta. Clicar abre o card. */
-export const ClaqueteFina = pecaNova('claquete em linha', function ClaqueteFina({ estado, nome, nota, abrir }: { estado: string; nome: ReactNode; nota?: string; abrir: (origem: HTMLElement) => void }) {
+/** Uma claquete em linha fina: a bolinha e o nome; à direita, quem faz (`quem`); com `nota`, o que falta. Clicar abre o card. */
+export const ClaqueteFina = pecaNova('claquete em linha', function ClaqueteFina({ estado, nome, nota, quem, abrir }: { estado: string; nome: ReactNode; nota?: string; quem?: ReactNode; abrir: (origem: HTMLElement) => void }) {
   return (
-    <button type="button" className="pr-fina" onClick={(e) => abrir(e.currentTarget)}>
-      <BolinhaDeEstado estado={estado} />
-      <span>
-        {nome}
-        {nota && <small>{nota}</small>}
-      </span>
-    </button>
+    <div className="pr-fina">
+      <button type="button" className="pr-fina-botao" aria-haspopup="dialog" onClick={(e) => abrir(e.currentTarget)}>
+        <BolinhaDeEstado estado={estado} />
+        <span>
+          {nome}
+          {nota && <small>{nota}</small>}
+        </span>
+      </button>
+      {quem}
+    </div>
   );
 });
 
-/** O card do que está distribuído a alguém: o retrato, o nome, a conta e as claquetes (`ClaqueteFina`, em `li`). Sem o
-    retrato (`semRetrato`), o mesmo card para o que ainda não é de ninguém. */
-export const CardDoDistribuido = pecaNova('card do distribuído', function CardDoDistribuido({ nome, n, rotulo, semRetrato = false, children }: { nome: string; n: number; rotulo: string; semRetrato?: boolean; children: ReactNode }) {
+/** O bloco de quem já tem claquetes (o designer), num `li` do `CartaoComFios`: a pessoa, a conta e as claquetes dela, com
+    as mesmas medidas do bloco do editor. */
+export const BlocoDoDistribuido = pecaNova('bloco do distribuído', function BlocoDoDistribuido({ nome, papel, eu = false, xara = false, n, rotulo, children }: { nome: string; papel: string; eu?: boolean; xara?: boolean; n: number; rotulo: string; children: ReactNode }) {
   return (
-    <section className={`pr-distribuido${semRetrato ? ' pr-sem-retrato' : ''}`} aria-label={nome}>
-      <header className="pr-distribuido-topo">
-        {!semRetrato && <RetratoDaPauta nome={nome} />}
-        <span className="pr-distribuido-nome">{nome}</span>
+    <div className="pr-editor">
+      <div className="pr-editor-topo">
+        <PessoaDaPauta nome={nome} papel={papelNoBalao(papel, rotulo)} eu={eu} xara={xara} />
         <Conta n={n} rotulo={rotulo} />
-      </header>
-      <ul className="pr-finas">{children}</ul>
-    </section>
+      </div>
+      <ul className="pr-editor-corpo pr-finas">{children}</ul>
+    </div>
   );
 });
 

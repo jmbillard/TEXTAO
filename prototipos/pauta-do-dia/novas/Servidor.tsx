@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { conectar } from '../../../src/dados/armazenamento';
+import { horarioNoPadrao } from '../../../src/modelo/escala';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../../src/modelo/papeis';
 import { chaveDaClaquete } from '../../../src/modelo/vocabularios';
 import { diasDaSemana, lerVersoesConhecidas, resumoDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../../../src/modelo/pauta';
@@ -87,7 +88,7 @@ function semanaLida(inicio: string) {
     fora: dias.flatMap((dia) => (dados.dias[dia]?.fora ?? []).map((f) => ({ dia, editor: f.editor, ...(papel === 'admin' ? { motivo: f.motivo } : {}) }))),
     escala: dias.flatMap((dia) => {
       const ps = dados.dias[dia]?.posicoes ?? [];
-      return ps.map((p) => ({ dia, editor: p.editor, ilha: p.ilha ?? '', turno: p.turno, horario: `${p.inicio} às ${p.fim}`, divide: ps.filter((o) => o !== p && p.ilha && o.ilha === p.ilha).map((o) => ({ editor: o.editor, horario: `${o.inicio} às ${o.fim}` })) }));
+      return ps.map((p) => ({ dia, editor: p.editor, ilha: p.ilha ?? '', turno: p.turno, horario: horarioNoPadrao(`${p.inicio} às ${p.fim}`), divide: ps.filter((o) => o !== p && p.ilha && o.ilha === p.ilha).map((o) => ({ editor: o.editor, horario: horarioNoPadrao(`${o.inicio} às ${o.fim}`) })) }));
     }),
     turnos: [],
   };

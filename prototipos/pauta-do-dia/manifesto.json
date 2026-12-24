@@ -19,7 +19,7 @@
   ],
   "alternativas": [
     { "id": "hoje", "rotulo": "Hoje" },
-    { "id": "proposta", "rotulo": "Proposta" },
-    { "id": "segundas", "rotulo": "Proposta, com as segundas opções" }
+    { "id": "proposta", "rotulo": "Proposta: no turno agora, a bolinha no retrato" },
+    { "id": "relogio", "rotulo": "Proposta: no turno agora, o relógio aceso" }
   ]
 }
