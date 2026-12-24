@@ -12,7 +12,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] Os designers aparecem na pílula da pessoa, a `PessoaNoCard`.
 - [ ] Os anexos aparecem no `AnexosDoCard` em lista, como no card aberto.
 - [ ] Decisão do usuário (22/12/2026): a dica curta, sem o "No teclado,", vale em todas as confirmações. A opção `dicaCurta` da `ConfirmacaoNoLugar` deixa de existir.
-- [ ] Decisão do usuário (23/12/2026): em todas as confirmações, o Shift + Enter confirma com o foco em qualquer lugar da janela (ou da confirmação que abre no lugar). O foco abre no Cancelar, e o Enter ali cancela. Com o botão desligado, o Shift + Enter não faz nada.
+- [ ] Decisão do usuário (23/12/2026): em todas as confirmações, o Shift + Enter confirma com o foco em qualquer lugar da janela (ou da confirmação que abre no lugar), e também quando um clique num texto tira o foco de tudo. O foco abre no Cancelar, e o Enter ali cancela. Com o botão desligado, o Shift + Enter não faz nada.
 - [ ] O balão da pessoa (`PessoaNoCard`), aberto dentro de uma janela, fica por cima dela e cabe na tela: sem espaço embaixo do nome, abre em cima.
 - [ ] A pessoa tem a mesma cor no quadro e na tabela.
 - [ ] O sinal do arrasto (o contorno, a etiqueta e a conta) é a peça nova `JuntarNoArrasto`, em volta do `QuadroDasProducoes`; no app, entra no próprio quadro.
@@ -26,7 +26,10 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] Com 2 s parado, o card no ar volta ao lugar, partindo do ponteiro, e o Juntar abre. O Esc faz a mesma volta, sem abrir nada.
 - [ ] Decisão do usuário (23/12/2026): solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do card de baixo, qualquer que tenha sido o caminho.
 - [ ] Enquanto o ponteiro está no meio, a coluna do card de baixo fica no laranja do "cai aqui", e o lugar de onde o card saiu fica em cinza.
-- [ ] Nas bordas de cima e de baixo do card (um quarto da altura cada), a vaga abre quando o ponteiro para ali e muda a ordem.
+- [ ] Nas bordas de cima e de baixo do card (um quarto da altura cada) e nos vãos, a vaga abre 0,2 s depois de o ponteiro parar ali, em `--rapido`, e muda a ordem. (A espera de 0,2 s aguarda a decisão do usuário: no quadro de hoje a vaga abre com o ponteiro ainda andando.)
+- [ ] Vale sempre o card que a pessoa vê embaixo do ponteiro. Com o ponteiro andando, nenhum card sai do lugar, e a vaga que já estava aberta fica como está, também quando ele para no meio de um card.
+- [ ] A vaga aberta é o lugar onde o card cai até o ponteiro sair dali (10 px), mesmo que um card passe por baixo dele.
+- [ ] Parar numa borda ou num vão, ver a vaga abrir e seguir para outro card ou outro vão acerta o que está na tela, no Kanban e na Lista, com a página rolada e com a vaga aberta em outra coluna.
 - [ ] Sobre um card de outra praça, depois de 2 s aparece "Só junta cards da mesma praça.", sem contorno. A partir do aviso, soltar em qualquer ponto daquele card não muda nada.
 - [ ] Rolar durante o arrasto tira o sinal e recomeça a conta com o card que ficou embaixo do ponteiro.
 - [ ] Com o movimento reduzido, tudo troca direto, e só o anel da conta anda.

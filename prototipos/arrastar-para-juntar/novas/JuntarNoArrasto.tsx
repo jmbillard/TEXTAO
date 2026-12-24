@@ -2,9 +2,8 @@
    Vale sempre o card que a pessoa vê embaixo do ponteiro. Para ele não fugir de quem vem andando, o quadro só se
    rearruma com o ponteiro parado: a vaga abre quando ele assenta numa borda ou num vão, e fica como está enquanto ele
    anda ou para no meio de um card.
-   - O meio do card (a metade central) só junta: nenhum card sai do lugar e, com o ponteiro
-     parado, a conta dos 2 s corre. O card no ar encolhe para uma etiqueta com o nome dele, fora do card
-     de baixo, que ganha o contorno. Nos 2 s, o card no ar volta ao lugar e o Juntar abre.
+   - O meio do card (a metade central) só junta: nenhum card sai do lugar e, com o ponteiro parado, a conta dos 2 s
+     corre. O card no ar encolhe para uma etiqueta com o nome dele, fora do card de baixo, que ganha o contorno. Nos 2 s, o card no ar volta ao lugar e o Juntar abre.
    - Solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do card de baixo, venha de onde vier.
    - As bordas (um quarto da altura cada) e os vãos mudam a ordem: a vaga abre quando o ponteiro assenta ali.
    - Num card de outra praça, os 2 s dão só o aviso; dali até sair do card, soltar não muda nada.
