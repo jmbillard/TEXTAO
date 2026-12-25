@@ -17,6 +17,7 @@ import { BalaoAoPassar } from './BalaoAoPassar';
 import { Vagas } from './vagas';
 import { SeloDaVersao } from './Apelido';
 import { focoDoCardAoAbrir } from './CardAberto';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './cardUniversal.css';
 
 /* As peças do card aberto universal (#233) que outras telas usam igual (#240, a revisão informativa): a pessoa (a
@@ -35,7 +36,7 @@ export interface PessoaDoCard {
 export function Bolinha({ p, grande = false, neutra = false, dica }: { p: PessoaDoCard; grande?: boolean; neutra?: boolean; dica?: string }) {
   return (
     <span className={`cu-bolinha${grande ? ' grande' : ''}${neutra ? ' neutra' : ''}`} style={neutra ? undefined : ({ '--cor': corDe(p.email || p.nome) } as React.CSSProperties)} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
-      <span className="iniciais">{iniciais(p.nome).toUpperCase()}</span>
+      <TextoDaBolinha texto={iniciais(p.nome)} />
     </span>
   );
 }
@@ -60,7 +61,7 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
       antes={
         <div className="cu-cartao-pessoa" style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties}>
           <span className="cu-foto" aria-hidden="true">
-            {iniciais(p.nome).toUpperCase()}
+            <TextoDaBolinha texto={iniciais(p.nome)} />
             <Icone nome="camera" tam={12} traco={1.8} />
           </span>
           <strong>{p.nome}</strong>

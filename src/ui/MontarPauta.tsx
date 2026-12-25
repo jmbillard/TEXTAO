@@ -39,6 +39,7 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { dataPorExtenso } from './util';
 import { useDeslize } from './movimentoDasProducoes';
 import { useColunaQueCabe } from './colunaQueCabe';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* Montar a pauta (#123): a tela em que a coordenação monta o rascunho do dia, numa grade parecida com a planilha
    (a alternativa A do protótipo aprovado). Abas com os dias da semana, cada uma com o estado do dia (vazio ou
@@ -1510,7 +1511,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               // sem tirar o foco do campo
               onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
             >
-              <span className="pauta-avatar"><span className="iniciais">{iniciais(o.nome)}</span></span>
+              <span className="pauta-avatar"><TextoDaBolinha texto={iniciais(o.nome)} /></span>
               <span className="menu-texto">
                 <strong>{o.nome}</strong>
                 <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
@@ -1524,7 +1525,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               className={`menu-item montar-nome-novo${noNomeNovo ? ' ativo' : ''}`}
               onMouseDown={(e) => (e.preventDefault(), escolher(escrito))}
             >
-              <span className="pauta-avatar">+</span>
+              <span className="pauta-avatar"><TextoDaBolinha texto="+" /></span>
               <span className="menu-texto">
                 <strong>usar “{escrito}” como nome novo</strong>
                 <small>fica pendente nos Cadastros</small>

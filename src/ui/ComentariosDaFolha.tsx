@@ -17,6 +17,7 @@ import { CaixaDeComentario, MensagemDoFio } from './FioDoComentario';
 import './areas.css';
 import './comentarios.css';
 import { useFolhaAberta } from './folha/folhaAberta';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* Os comentários da folha de escrita (#192): os balões na margem direita, cada um à altura do trecho comentado, com o
    fio (autor, papel e hora de cada um), o responder e o resolver (com a CaixinhaDoDesfazer). Comentar é selecionar um
@@ -582,11 +583,11 @@ function BalaoDoFio({ fio, numero, estilo, aberto, novo, pessoas, resolve, abrir
       {numero !== undefined &&
         (aberto ? (
           <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
-            <span className="algarismos">{numero}</span>
+            <TextoDaBolinha texto={numero} />
           </span>
         ) : (
           <button type="button" className="comentario-numero" aria-label={`Abrir o comentário ${numero}`} onClick={(e) => (e.stopPropagation(), abrir())}>
-            <span className="algarismos">{numero}</span>
+            <TextoDaBolinha texto={numero} />
           </button>
         ))}
       {aberto && (

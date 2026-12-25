@@ -15,6 +15,7 @@ import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural } from './pe
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './configuracao.css';
 
 /* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaDaLista, com o
@@ -205,7 +206,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
       return (
         <div className="cfg-precisa-l mistura" data-email={p.email}>
           <span className="cfg-pessoa-av" aria-hidden>
-            {iniciaisDe(nomeDe(p))}
+            <TextoDaBolinha texto={iniciaisDe(nomeDe(p))} />
           </span>
           <span className="cfg-precisa-t">
             <strong>
@@ -229,7 +230,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
       return (
         <div className={`cfg-precisa-l ${p.grupo}`} data-email={p.email}>
           <span className="cfg-pessoa-av" aria-hidden>
-            {iniciaisDe(nomeDe(p))}
+            <TextoDaBolinha texto={iniciaisDe(nomeDe(p))} />
           </span>
           <span className="cfg-precisa-t">
             <strong>
@@ -260,7 +261,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
     return (
       <div className={`cfg-precisa-l novidade ${x.tipo}`} data-chave={x.chave}>
         <span className="cfg-pessoa-av" aria-hidden>
-          {iniciaisDe(x.nome)}
+          <TextoDaBolinha texto={iniciaisDe(x.nome)} />
         </span>
         <span className="cfg-precisa-t">
           <strong>

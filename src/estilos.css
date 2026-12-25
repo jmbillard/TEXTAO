@@ -909,25 +909,40 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-/* As iniciais dentro de um círculo (#474) e o número das bolinhas, num span próprio: `.iniciais` e `.algarismos` (no
-   Inter, os algarismos têm a altura das maiúsculas). A linha de base não sai das métricas da fonte, que o navegador
-   arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
-   maiúscula abaixo do meio (a soma arredondada junto, para o diâmetro ímpar), e o texto pousa no pé dele. Assim o
-   fundo e o texto arredondam juntos, e a posição não muda de um lugar para o outro. Pede um círculo ou uma pílula de
-   altura fixa; o número num `::after` não leva o calço, e aí a linha tem a altura da bolinha. */
-.cu-bolinha > .iniciais, .pauta-avatar > .iniciais, .comentario-avatar > .iniciais { padding-left: 0.02em; }
-.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) > .iniciais { padding-left: 0.04em; }
-@supports (height: round(1cap, 1px)) {
-  .iniciais, .algarismos { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
-  .iniciais::before, .algarismos::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula, 1cap / 2)), 1px); }
-}
 /* O título em serifa no meio da linha dele: a métrica da fonte deixa a maiúscula uns 3 px alta. A caixa vai da maiúscula
    à linha de base, e o resto da linha (1,15) entra igual em cima e embaixo: a altura não muda. O recuo guarda a perna do
    "ç" de quem corta o que passa. Sem o `text-box`, fica como a fonte manda. */
 @supports (text-box: trim-both cap alphabetic) {
   .prod-grupo-nome > span:first-child, .banco-pasta .hoje-bloco-cabeca h2, .cfg-ta-nome { text-box: trim-both cap alphabetic; padding-block: calc((1.15em - 1cap) / 2); }
 }
-.perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
+/* O texto dentro de uma bolinha (ui/TextoDaBolinha.tsx): um span do tamanho dela. O navegador encaixa o fundo da bolinha no
+   pixel da tela, mas deixa o texto na fração em que caiu; a escala do `transform` faz o span encaixar no mesmo pixel do
+   fundo, e o texto anda junto com o círculo em qualquer posição e zoom. Na altura, o texto pousa no pé do ::before.
+   O tamanho da bolinha é arredondado a pixels inteiros da tela (`--pixel-da-tela`, que o `TextoDaBolinha.tsx` mantém): com 30,8 px, o
+   círculo pintado oscila entre 30 e 31 conforme a posição, e o centro anda meio pixel.
+   A bolinha muda de tamanho pelas opções: `--bolinha` (a altura), `--letra` (o corpo), `--folga` (os lados da pílula) e
+   `--entre-letras` (em `em`, sem a unidade). O `tests/regras-de-ui.test.ts` barra o tamanho escrito por fora delas. */
+:root {
+  --pixel-da-tela: 1px;
+  /* o número no fim do trecho comentado, um ::after de 15 px onde a peça não cabe (o texto se edita): do alto da bolinha
+     à linha sem altura que põe o meio do algarismo no meio dela. O navegador arredonda a subida (0,96875em) e a
+     descida (0,2412em) do Inter ao pixel da tela, cada uma por si, e a conta desfaz isso */
+  --alto-do-numero-no-trecho: calc(round(calc(7.5px + 0.3638em), var(--pixel-da-tela)) - (round(0.96875em, var(--pixel-da-tela)) - round(0.2412em, var(--pixel-da-tela))) / 2);
+}
+.texto-da-bolinha {
+  display: block; align-self: stretch; justify-self: stretch; width: 100%; height: 100%; line-height: 0; text-align: center; white-space: nowrap;
+  letter-spacing: calc(var(--entre-letras, 0) * 1em); text-rendering: geometricPrecision;
+  /* não se vê: a escala é que faz o navegador encaixar o span no pixel (só com o "translate", ele guarda a fração) */
+  transform: scaleX(1.0001);
+}
+/* `--meia-maiuscula`: da linha de base ao meio das maiúsculas, em `em`; 0,3638 no Inter */
+.texto-da-bolinha::before { content: ''; display: inline-block; height: calc(50% + var(--meio-do-sinal, var(--meia-maiuscula, 0.3638)) * 1em); }
+/* a largura do número em pixels inteiros da tela, como o resto da bolinha */
+@supports (min-width: calc-size(max-content, round(up, size, 1px))) {
+  .texto-da-bolinha { min-width: calc-size(max-content, round(up, size, var(--pixel-da-tela))); }
+}
+.texto-da-bolinha.largura-fixa { translate: calc(var(--desvio-tabular) * 1em); }
+.perfil-avatar { width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11px)/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 16px; border-radius: 14px; background: var(--cartao);
@@ -1035,7 +1050,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
 .presentes { display: flex; padding-left: 6px; }
 .presente {
-  width: 28px; height: 28px; margin-left: -6px; border-radius: 50%; color: #fff; font: 600 10.5px/28px var(--sans); text-align: center;
+  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
   box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
@@ -1205,7 +1220,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .artes .txt > span { font-size: 12px; color: var(--tinta2); }
 .artes .txt > span.pede { color: var(--tinta3); }
 /* o fundo puxado meio tom para a tinta: o número passa de 4,5:1 no claro e no escuro (auditoria do card, F7) */
-.artes .b { flex: none; display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 10.5px var(--sans); }
+.artes .b { flex: none; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 19px), var(--pixel-da-tela)); height: round(var(--bolinha, 19px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 var(--letra, 10.5px)/1 var(--sans); }
 .artes li.ativa .arte-linha { background: var(--neutro); }
 
 /* miniatura: onde a arte entra no quadro */
@@ -1731,8 +1746,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    monocromática na escolha que não está aberta, cheia do laranja com o número no `--no-ultra` na aberta. A troca
    desliza nas cores (`--rapido`); o número que muda pula de leve */
 .prod-conta.na-escolha {
-  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px;
-  background: var(--papel); color: var(--tinta2); font: 600 11px/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border: 1px solid var(--tinta3); border-radius: 10px;
+  background: var(--papel); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
   transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .prod-conta.na-escolha.escolhida { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
@@ -2926,8 +2941,8 @@ html.com-cursor-meu { min-height: 100%; }
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
   position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
-  font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
+  display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
@@ -3315,12 +3330,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
   .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
-  .barra-topo .na-fila .presente { width: 30px; height: 30px; font-size: 11px; }
+  .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }
   .perfil-botao:not(.falta) { width: 44px; height: 44px; padding: 0; border-radius: 22px; justify-content: center; background: none; }
-  .perfil-avatar { width: 34px; height: 34px; }
+  .perfil-avatar { --bolinha: 34px; }
   .perfil-painel input { font-size: 16px; }
 
   /* ---- o título, a contagem e os filtros ---- */
@@ -3520,7 +3535,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .artes.so-lista li { min-height: 48px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .artes.so-lista .arte-linha { min-height: 48px; gap: 10px; padding: 4px 0; }
   /* a bolinha: o desenho de sempre, o alvo de 44px */
-  .artes.so-lista .b { position: relative; min-width: 22px; height: 22px; font-size: 11.5px; }
+  .artes.so-lista .b { position: relative; --bolinha: 22px; --letra: 11.5px; }
   .artes.so-lista .b::after { content: ''; position: absolute; inset: -11px -11px -11px -16px; }
   .artes .txt b { font-size: 14px; }
   .artes.so-lista .cx { width: 44px; height: 44px; margin: 0; align-items: center; }

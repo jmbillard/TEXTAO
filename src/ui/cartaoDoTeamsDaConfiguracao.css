@@ -8,7 +8,7 @@
 .cfg-teams-h .entrada-cad { height: 32px; }
 .cfg-teams-hora { font: 600 14px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); }
 .cfg-teams-dias { display: flex; gap: 3px; flex-wrap: wrap; font: 500 13px var(--sans); color: var(--tinta2); }
-.cfg-teams-dia { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--regua); background: transparent; color: var(--tinta3); font: 600 12px var(--sans); cursor: pointer; padding: 0; }
+.cfg-teams-dia { width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; border: 1px solid var(--regua); background: transparent; color: var(--tinta3); font: 600 var(--letra, 12px)/1 var(--sans); cursor: pointer; padding: 0; }
 .cfg-teams-dia[aria-pressed='true'] { background: color-mix(in srgb, var(--ultra) 16%, var(--cartao)); border-color: color-mix(in srgb, var(--ultra) 45%, var(--regua)); color: var(--tinta); }
 .cfg-teams-pauta { font: 500 13px var(--sans); color: var(--tinta2); min-width: 0; }
 .cfg-teams-vazio { margin: 0; font: 500 13px var(--sans); color: var(--tinta3); }

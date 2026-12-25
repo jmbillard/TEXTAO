@@ -7,6 +7,7 @@ import { Icone } from './icones';
 import { ContaDaColuna, DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
 import { BotaoDeIncluir, Vazio } from './pecas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* Montar a pauta, ausências (#128): a caixa "Ausentes" da coluna lateral (#126). Ela mostra quem está fora no dia, com o
    motivo (só a coordenação vê esta tela), e o "marcar ausência". O diálogo de marcar tem quem, o tipo, o período (de e
@@ -126,7 +127,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           {doDia.fora.map((a) => (
             <li key={a.id} className="aus-pessoa">
               <span className="pauta-avatar" aria-hidden="true">
-                <span className="iniciais">{iniciais(a.editor)}</span>
+                <TextoDaBolinha texto={iniciais(a.editor)} />
               </span>
               <span className="aus-quem">
                 <strong>{a.editor}</strong>
@@ -300,7 +301,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
               {marcadas.map((a) => (
                 <li key={a.id}>
                   <span className="pauta-avatar" aria-hidden="true">
-                    <span className="iniciais">{iniciais(a.editor)}</span>
+                    <TextoDaBolinha texto={iniciais(a.editor)} />
                   </span>
                   <span className="aus-ja-nome">{a.editor}</span>
                   <span className="aus-motivo">
