@@ -23,7 +23,7 @@ interface Props {
   /** o servidor mexeu nos rascunhos: a tela lê o dia de novo */
   mudou: () => void;
   /** quem está fora no dia, a cada leitura, com o dia lido (para a caixa "Sem escala") */
-  foraNoDia: (dia: string, nomes: string[]) => void;
+  foraNoDia: (dia: string, nomes: string[] | null) => void;
   /** muda quando a outra pessoa da coordenação mexeu no dia (#131): o painel lê de novo */
   releitura?: number;
   /** só para ler (#373: sem a Escala da edição): quem está fora e o motivo, sem marcar nem tirar */
@@ -54,9 +54,9 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
     const esta = ++leitura.current;
     lerAusencias(dia).then(
       (p) => esta === leitura.current && setPainel(p),
-      (e) => esta === leitura.current && setErro(erroDe(e)),
+      (e) => esta === leitura.current && (setErro(erroDe(e)), foraNoDia(dia, null)),
     );
-  }, [dia]);
+  }, [dia, foraNoDia]);
   useEffect(() => {
     setAviso('');
     setErro('');

@@ -47,9 +47,10 @@ export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = '')
     versão do roteiro saem do texto do nome e vão só no selo.
     @param marca a letra e a versão guardadas no roteiro ('' na A V1; sem elas, vale a que o nome diz)
     @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
-    @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean }) {
-  const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? []) : nome, marca);
+    @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo
+    @param daProducao com `naPauta`, o nome é o da Produção: a letra sozinha no fim é a da chamada, e fica */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean }) {
+  const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? [], daProducao) : nome, marca);
   return (
     <>
       {naTela.nome}

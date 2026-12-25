@@ -2070,6 +2070,17 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .semana-nav .ct-voltar { display: inline-flex; }
 /* o "voltar para hoje" (VoltarParaHoje) numa linha só, em toda tela */
 .voltar-hoje { white-space: nowrap; }
+/* fora de vista, o lugar fica guardado e os vizinhos não andam (com a vaga, quem fecha o lugar é ela) */
+.voltar-hoje.fora { visibility: hidden; pointer-events: none; }
+/* o texto que muda de largura guarda o lugar do maior (o data-maior, sem altura e fora da leitura): as setas e a pílula
+   ao lado não andam quando ele troca */
+.lugar-do-maior { display: inline-block; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.lugar-do-maior.a-esquerda { text-align: left; }
+.lugar-do-maior::before { content: attr(data-maior); content: attr(data-maior) / ''; display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
+/* no celular não sobra largura para guardar: as contas da agenda ficam uma embaixo da outra, ao lado da pílula */
+.resumo-em-duas-linhas { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.resumo-em-duas-linhas .ct-ponto { display: none; }
+.secao-trello-conta .resumo-em-duas-linhas ~ .voltar-hoje { margin-left: 10px; }
 /* no computador, as colunas ficam no lugar quando a semana troca (ui/trocaDeSemana.ts): o destaque de hoje (o fundo,
    o contorno, a cor e o espaço do círculo) chega e sai suave, em vez de pular de coluna */
 @media (min-width: 601px) {
@@ -3361,7 +3372,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
   /* a rolagem da página não se ancora na agenda; o que passa da largura (os alvos nas pontas) não alarga a página */
   .secao-trello { padding: 0 16px 64px; overflow-x: clip; overflow-anchor: none; }
-  /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26/11 ›; embaixo, o resumo e o "voltar para hoje", com o
+  /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26 nov ›; embaixo, o resumo e o "voltar para hoje", com o
      lugar dele guardado (nada pula quando ele aparece) */
   .secao-trello-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo nav' 'crit crit' 'conta conta'; align-items: center; gap: 0 8px; padding-top: 12px; margin-bottom: 4px; }
   /* as abas do critério numa linha própria, embaixo do título */
@@ -3380,7 +3391,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .secao-trello-conta { align-items: center; }
   .secao-trello-conta .cfg-filtro { height: 44px; line-height: normal; margin-left: 10px; }
   .secao-trello-conta .voltar-hoje { margin-left: auto; min-height: 44px; padding: 0; }
-  .secao-trello-conta .voltar-hoje.fora { visibility: hidden; pointer-events: none; }
   /* a faixa: rolagem e encaixe por dia nativos (o navegador cuida do gesto, da inércia e do encaixe; nenhum código mexe
      nela no meio do arrasto). O gesto de lado fica na faixa (não puxa a página nem o voltar do navegador); o de cima
      para baixo rola a página. Numa linha só, a faixa tem a altura do dia mais alto: a página não muda de altura. */
@@ -3419,7 +3429,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .pe-agenda .botao-texto { min-height: 44px; white-space: nowrap; }
 
   /* o topo que conta (#41; as regras comuns com o computador ficam com a agenda, fora daqui): o dia da esquerda
-     alinhado à direita, 1 e 30 ocupando o mesmo espaço (o seletor tem a largura do maior período) */
+     alinhado à direita, 1 e 30 ocupando o mesmo espaço */
   .semana-nav b .p-d1 { display: inline-block; min-width: 2ch; text-align: right; }
 
   /* o "?" no canto só mostra atalhos de teclado e cobria as fichas; o "Tour desta tela" fica no menu do perfil (#436) */

@@ -50,13 +50,14 @@ type Pedido = { metodo: string; caminho: string; consulta: Record<string, string
 /** O Trello de mentira: anota cada pedido (sem a chave e o token) e responde ok, ou recusa o que `recusar` disser. */
 function trelloFalso() {
   // listas: os cards (id e pos) de cada lista, para o GET /lists/{id}/cards (#348, #362)
-  const estado: { recusar: ((p: Pedido) => boolean) | null; listas: Record<string, { id: string; pos: number }[]> } = { recusar: null, listas: {} };
+  const estado: { recusar: ((p: Pedido) => boolean | number) | null; listas: Record<string, { id: string; pos: number }[]> } = { recusar: null, listas: {} };
   const pedidos: Pedido[] = [];
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     const url = new URL(endereco);
     const consulta = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'key' && k !== 'token'));
     const p = { metodo: init.method ?? 'GET', caminho: url.pathname.replace(/^\/1/, ''), consulta };
-    if (estado.recusar?.(p)) return new Response('card fora do ar', { status: 500 });
+    const recusa = estado.recusar?.(p);
+    if (recusa) return new Response('card fora do ar', { status: typeof recusa === 'number' ? recusa : 500 });
     pedidos.push(p);
     const daLista = /^\/lists\/([^/]+)\/cards$/.exec(p.caminho);
     if (p.metodo === 'GET' && daLista) return Response.json(estado.listas[daLista[1]] ?? []);
@@ -405,6 +406,21 @@ describe('entregar pela janela do After', () => {
     trello.estado.recusar = null;
     expect(await agir('entregar', { producao: festa, acao: 'entrega-1' })).toMatchObject({ status: 200, corpo: { producao: { etapa: 'entregue' } } });
   });
+
+  it('o Trello com pedidos demais (429): a recusa volta antes de o Padeiro desistir (8 s), e a ação reenviada não se perde', async () => {
+    const { agir, idDe, producao, trello } = await preparado();
+    const festa = idDe('Festa na Praça');
+    trello.estado.recusar = () => 429;
+    const comeco = performance.now();
+    const volta = await Promise.race([agir('entregar', { producao: festa, acao: 'entrega-1' }), new Promise<null>((ok) => setTimeout(ok, 8000, null))]);
+    expect(volta?.status).toBe(502);
+    expect(performance.now() - comeco).toBeLessThan(8000);
+    // a fila do Padeiro manda de novo: segue recusada, e não "repetida", que a tiraria da fila
+    expect((await agir('entregar', { producao: festa, acao: 'entrega-1' })).status).toBe(502);
+    trello.estado.recusar = null;
+    expect(await agir('entregar', { producao: festa, acao: 'entrega-1' })).toMatchObject({ status: 200, corpo: { producao: { etapa: 'entregue' } } });
+    expect(producao(festa).etapa).toBe('entregue');
+  }, 20_000);
 
   it('a entrega atrasada (mais velha que a última mudança da etapa) fica só no histórico, e nada vai ao Trello', async () => {
     const { agir, avisar, idDe, producao, trello, linhaDoTempo } = await preparado();
