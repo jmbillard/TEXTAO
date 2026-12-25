@@ -23,6 +23,7 @@ import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDes
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { CargaNaBarra, GruposDasProducoes } from './GruposDasProducoes';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { useTabDaPilha } from './tabDaPilha';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
@@ -1550,6 +1551,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const naBusca = useBuscaNoHistorico(busca, !!edicao);
   const buscando = !!naBusca.termo;
   const area = useRef<HTMLDivElement>(null);
+  const pilhaNaTela = useRef<HTMLDivElement>(null);
+  useTabDaPilha(pilhaNaTela);
   // a primeira carga (#159): as colunas chegam em cascata curta; depois, cada bloco que abre só com a dele
   const [chegando, setChegando] = useState(!comoEstava);
   useEffect(() => {
@@ -2250,7 +2253,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta, comAsVaziasAbertas.has(b.praca)), tamanhosNaTela(b))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
-                <div className="prod-pilha" aria-label="As praças recolhidas">
+                <div ref={pilhaNaTela} className="prod-pilha" aria-label="As praças recolhidas">
                   {pilha.map((b, i) => blocoDaTela(b, i))}
                 </div>
               )}
