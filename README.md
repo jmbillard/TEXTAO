@@ -1,6 +1,6 @@
 # Capturas do Juntar pelo arrasto (#608)
 
-Do código em `d0c338b9` da `claude/608-juntar-no-arrasto`. Tudo fictício. O nome diz a largura, o tema e o estado; `retro-` é
+Do código em `ab3cd458` da `claude/608-juntar-no-arrasto`. Tudo fictício. O nome diz a largura, o tema e o estado; `retro-` é
 o estilo Retrô, `lista-` a Lista, `tablet-` o dedo, `computador-` e `celular-` o card aberto (3) e as Duplicadas (6), e
 `prototipo-` o protótipo aprovado, para comparar. Os anexos de teste são imagens de um pixel, por isso a miniatura cinza.
 
@@ -46,6 +46,7 @@ Os itens são os de `docs/revisoes/arrastar-para-juntar.md`, na ordem de cada se
 | 14 e 15: "entregues" e a arte que sai | `1440-claro-06`, `1440-claro-07` |
 | 16: entregue num card e por fazer no outro (DOMINGO) | `1440-claro-04`, `1440-claro-06` |
 | 18: só a tabela rola, com o cabeçalho preso | `1366-claro-05`, `1024-claro-05`, `1366-escuro-05` |
-| 19: o Tab e as setas | e2e (`asEscolhas`) |
+| 19: sem a permissão do prazo | `1440-claro-13` |
+| 20: o Tab e as setas | e2e (`asEscolhas`) |
 
 Fora da lista: o card que mudou com a janela aberta (`1440-claro-12`) e a caixinha de desfazer (`1440-claro-08`).
