@@ -720,7 +720,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
     umaNaTela: db.prepare(`${DA_TELA} WHERE p.id = ? AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Agenda da Fila: só as datas de todas, para escolher as do período antes de montar os cards
-    daAgenda: db.prepare(`SELECT id, claquete, praca, etapa, roteiro_id, exibicao_em, entrada_em, entrega_em, prazo_em FROM producoes WHERE arquivada = 0 AND apagada IS NULL AND etapa <> 'arquivada'`),
+    daAgenda: db.prepare(`SELECT id, claquete, etapa, roteiro_id, exibicao_em, entrada_em, entrega_em, prazo_em FROM producoes WHERE arquivada = 0 AND apagada IS NULL AND etapa <> 'arquivada'`),
     variasNaTela: db.prepare(`${DA_TELA} WHERE p.id IN (SELECT value FROM json_each(?)) AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Produção da campanha (#180): como o card da tela, também a arquivada (que continua na campanha)
     umaDaCampanha: db.prepare(`${DA_TELA.replace('r.meta AS roteiro_meta', 'r.meta AS roteiro_meta, p.arquivada, p.criada_em')} WHERE p.id = ? AND p.apagada IS NULL`),
@@ -2203,16 +2203,13 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   /**
    * As Produções da Agenda da Fila: as que caem entre `de` e `ate` (AAAA-MM-DD, os dois inclusive) pelo critério
-   * (`diaNaAgenda`) e as abertas sem data nele (a entregue sem data é história: acumularia para sempre). Só as das
-   * `pracas` (null: todas). Cada uma com o card da tela e o andamento, como o /api/andamento dá.
+   * (`diaNaAgenda`) e as abertas sem data nele (a entregue sem data é história: acumularia para sempre). Cada uma com o card da tela e o andamento, como o /api/andamento dá.
    * @returns { ha (existe alguma Produção), cards: [{ roteiro, andamento }] }
    */
-  function naAgenda({ de, ate, criterio, pracas = null, atracaoDaClaquete = () => '' }) {
+  function naAgenda({ de, ate, criterio, atracaoDaClaquete = () => '' }) {
     const datas = guardada.ler('daAgenda', () => q.daAgenda.all().map((l) => ({ ...l, exibe: diaNoAr(l.exibicao_em, l.claquete, l.entrada_em) || '' })));
-    const minhas = pracas && new Set(pracas.map((x) => String(x).trim().toUpperCase()));
     const ids = [];
     for (const l of datas) {
-      if (minhas && !minhas.has(String(l.praca ?? '').toUpperCase())) continue;
       const dia = diaNaAgenda({ exibicao: l.exibe, entrada: l.entrada_em, entrega: l.entrega_em, prazo: l.prazo_em }, criterio);
       if (dia ? dia >= de && dia <= ate : l.etapa !== 'entregue') ids.push(l.id);
     }

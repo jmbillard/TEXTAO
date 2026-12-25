@@ -4,6 +4,10 @@
 .agenda-sanfona { margin-top: 4px; }
 /* as colunas ocupam o lugar guardado inteiro (LugarGuardado): enquanto ele encolhe ou cresce, vão junto */
 .agenda-sanfona .sanfona-colunas { flex: 1 0 auto; }
+/* a página rola (sem rolagem própria nas colunas): o cabeçalho dos dias fica preso no alto (a barra do topo sai com a
+   página), com a mesa em volta para o card passar por baixo */
+.agenda-sanfona .sanfona-celula.cabeca { position: sticky; top: 0; z-index: 4; box-shadow: 0 0 0 4px var(--mesa); }
+.agenda-sanfona .sanfona-celula.cabeca.marcada { box-shadow: var(--sanfona-hoje-fio), 0 0 0 4px var(--mesa); }
 
 /* o dia: os minicards empilhados na coluna dele (#455), um embaixo do outro; no celular, o dia escolhido, um por linha */
 .agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; min-height: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; --vaga-gap: 6px; align-items: start; }
@@ -22,21 +26,10 @@
 .secao-trello.encolhida.na-sanfona .card-semana :is(.card-semana-ate, .minicard-designer) { margin-top: -1px; min-height: 18px; }
 .secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: static; flex: none; margin: 6px 0 0; }
 .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: row; align-items: flex-start; }
-/* o x de tirar da fila (no hover, no lugar da bolinha): onde ele fica sempre à vista (o toque, sem hover), o card
-   guarda o lugar dele, e nada fica por baixo. #455: no alto, na linha da bolinha (a claquete pode quebrar) */
-.secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 4px; right: 3px; margin-top: 0; }
-@media (hover: none) {
-  .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-right: 30px; }
-}
-/* no minicard estreito (a coluna do tablet), menos recuo dentro dele: mais lugar para a claquete */
-@container card (max-width: 140px) {
-  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { gap: 4px; padding: 6px 7px 6px 8px; }
-}
 /* no celular, o toque de 44 px: o dia escolhido na largura toda, a claquete quase sempre numa linha, no meio dele */
 @media (max-width: 600px) {
   .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { min-height: 44px; align-items: center; }
   .secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { margin-top: 0; }
-  .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 50%; margin-top: -10px; }
 }
 
 /* o designer no minicard: o retrato da Pauta em 18 px; o primeiro nome só no card de 280 px ou mais; #455: na coluna
@@ -59,23 +52,38 @@
   .secao-trello.na-sanfona .semana-avulsa ul { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 20px; row-gap: 6px; padding: 6px; border-radius: 12px; background: var(--sanfona-pilha); }
 }
 
-/* #455: o card com Produção é o card compacto das Produções (CardDaTela, producoes.css), o mesmo: as bolinhas dos
-   designers, o título numa linha (o inteiro no title) e a atração embaixo; a bolinha da etapa da Agenda no fim. O x de
-   tirar da fila fica no lugar dela, no hover (no toque, sempre à vista ao lado dela, com o lugar guardado) */
+/* O card com Produção é o card compacto das Produções (CardDaTela, producoes.css); o do roteiro sem Produção usa a
+   mesma caixa (raio, sombra, recuo, fundo e letra), só com o nome. A bolinha da etapa no fim. O x de tirar da fila fica
+   embaixo, à direita, numa faixa que o nome não usa */
 .card-semana-producao { position: relative; min-width: 0; container: card / inline-size; }
-/* na coluna estreita (o tablet), como no minicard: sem as bolinhas, o título e a bolinha da etapa; quem é o designer
-   fica no card aberto */
-@container card (max-width: 140px) {
-  .card-semana-producao > .prod-card .prod-gente { display: none; }
-}
 .card-semana-producao > .prod-card { margin: 0; box-shadow: var(--sombra-colada); }
-.card-semana-producao > .prod-card .card-semana-sinal { display: block; flex: none; transition: opacity var(--rapido) var(--suave); }
+.card-semana-producao > .prod-card .card-semana-sinal { display: block; flex: none; }
 .card-semana-producao.caiu > .prod-card { opacity: 0.75; }
 .card-semana-producao.a-entregar > .prod-card { border-style: dashed; border-color: var(--regua-forte); background: transparent; box-shadow: none; }
-.card-semana-producao > .card-lixo { top: 50%; right: 4px; margin-top: -10px; }
+.secao-trello.encolhida.na-sanfona .card-semana { border-radius: 9px; background: var(--papel); box-shadow: var(--sombra-colada); }
+.secao-trello.encolhida.na-sanfona .card-semana.a-entregar { background: transparent; box-shadow: none; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { padding: 7px 8px 7px 9px; }
+.secao-trello.encolhida.na-sanfona :is(.card-semana-claquete, .card-semana-producao .prod-claquete) { font: 600 13px/1.3 var(--mono); letter-spacing: -0.01em; overflow-wrap: break-word; white-space: normal; }
+.secao-trello.na-sanfona .card-semana-producao > .card-lixo, .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: auto; bottom: 3px; right: 3px; margin: 0; }
 .card-semana-producao:hover > .card-lixo { opacity: 1; }
-@media (hover: hover) { .card-semana-producao:is(:hover, :has(> .card-lixo:focus-visible)) .card-semana-sinal { opacity: 0; } }
-/* no celular, o x não aparece (apagar não é coisa do celular): fica a bolinha */
-@media (hover: none) and (min-width: 601px) {
-  .card-semana-producao:has(> .card-lixo) > .prod-card { padding-right: 30px; }
+/* na coluna estreita (o tablet): sem as bolinhas (como no minicard), a letra menor e a bolinha da etapa embaixo, para o
+   nome ter a largura toda */
+@container card (max-width: 140px) {
+  .card-semana-producao > .prod-card .prod-gente { display: none; }
+  .secao-trello.encolhida.na-sanfona :is(.card-semana-claquete, .card-semana-producao .prod-claquete) { font-size: 11px; letter-spacing: -0.03em; }
+  .card-semana-producao > .prod-card .prod-atracao { font-size: 11px; padding-right: 10px; }
+  .card-semana-producao > .prod-card { position: relative; padding: 6px; }
+  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { padding: 6px 6px 14px; }
+  .card-semana-producao > .prod-card .card-semana-sinal, .secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: absolute; right: 6px; bottom: 9px; margin: 0; }
+}
+/* com o x na faixa de baixo: a atração e o nome sozinho deixam o lugar dele (no toque, sempre à vista; com o mouse,
+   ele aparece no hover). No celular não há x (apagar não é coisa do celular) */
+@media (min-width: 601px) {
+  .card-semana-producao:has(> .card-lixo) > .prod-card .prod-atracao { padding-right: 22px; }
+  .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-bottom: 24px; }
+  .card-semana-producao:has(> .card-lixo) > .prod-card:not(:has(.prod-atracao)) { padding-bottom: 24px; }
+}
+@container card (max-width: 140px) {
+  .card-semana-producao:has(> .card-lixo) > .prod-card .card-semana-sinal, .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-sinal { right: 8px; top: auto; }
+  .secao-trello.na-sanfona .card-semana-producao > .card-lixo, .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { right: auto; left: 3px; }
 }

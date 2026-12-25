@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
+import { partesDoNome } from '../src/modelo/agendaNaSanfona';
 import { comAsProducoes, ehSoProducao, montarSemana } from '../src/ui/fila';
 
 /* A Agenda da Fila junta, aos cards dos roteiros enviados, todas as outras Produções, sem repetir. */
@@ -29,5 +30,14 @@ describe('comAsProducoes', () => {
   it('a mesma Produção em outra praça continua sendo outro card', () => {
     const r = comAsProducoes([roteiro('rot1', '2026-12-09')], { rot1: andamento('p1') }, [{ roteiro: 'rot1', andamento: andamento('p-sp') }]);
     expect(r.lista.map((x) => x.id)).toEqual(['rot1', 'producao:p-sp']);
+  });
+});
+
+describe('partesDoNome', () => {
+  it('a data e o que vem depois ficam sempre à vista; sem data, o código ou a letra do fim', () => {
+    expect(partesDoNome('Novela das Nove 25/12 (NAH)')).toEqual({ cabeca: 'Novela das Nove ', fim: '25/12 (NAH)' });
+    expect(partesDoNome('Jornal da Manhã 26/12 MNT').fim).toBe('26/12 MNT');
+    expect(partesDoNome('VT_EVENTO_AH').fim).toBe('AH');
+    expect(partesDoNome('VT Institucional')).toEqual({ cabeca: 'VT Institucional', fim: '' });
   });
 });

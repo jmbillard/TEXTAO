@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 
 /* A Agenda da Fila mostra todas as Produções (GET /api/producoes/agenda), não só os cards que o PROMeiro criou: só as
-   das datas pedidas, pela regra de data de cada modo, e só as das praças da pessoa. Nomes e claquetes inventados. */
+   das datas pedidas, pela regra de data de cada modo, de todas as praças, como a tela Produções. Nomes e claquetes inventados. */
 
 const CHEFE = 'chefe@empresa.com';
 const ANA = 'ana@empresa.com';
@@ -89,14 +89,13 @@ describe('GET /api/producoes/agenda', () => {
     expect(r.cards[0]).toMatchObject({ roteiro: 'rot1', andamento: { status: ['PRODUZINDO'], designers: ['Designer Um'], card: { id: 'p1', praca: 'RJ' } } });
   });
 
-  it('quem só vê algumas praças recebe só as delas', async () => {
+  it('quem tem praça própria vê todas, como na tela Produções dela', async () => {
     const db = abrirBanco(':memory:');
     const pedir = await comServidor(db);
     producao(db, 'doRio', { exibicao_em: '2026-12-09', praca: 'RJ' });
     producao(db, 'deSaoPaulo', { exibicao_em: '2026-12-09', praca: 'SP' });
-    db.prepare('INSERT INTO usuarios (email, nome, visto_em, papel, ok_por, ok_em, pracas) VALUES (?, ?, ?, ?, ?, ?, ?)').run(ANA, 'Ana', '2026-12-01', 'editor', CHEFE, '2026-12-01', '["SP"]');
-    expect(await ids(await pedir(`${SEMANA}&criterio=exibicao`, ANA))).toEqual(['deSaoPaulo']);
-    expect(await ids(await pedir(`${SEMANA}&criterio=exibicao`))).toEqual(['deSaoPaulo', 'doRio']);
+    db.prepare('INSERT INTO usuarios (email, nome, visto_em, papel, ok_por, ok_em, pracas) VALUES (?, ?, ?, ?, ?, ?, ?)').run(ANA, 'Ana', '2026-12-01', 'designer', CHEFE, '2026-12-01', '["SP"]');
+    expect(await ids(await pedir(`${SEMANA}&criterio=exibicao`, ANA))).toEqual(['deSaoPaulo', 'doRio']);
   });
 
   it('recusa o pedido sem datas, o período longo demais e o critério desconhecido', async () => {

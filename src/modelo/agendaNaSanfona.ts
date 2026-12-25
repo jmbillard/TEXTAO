@@ -21,5 +21,14 @@ export function designerDoMinicard(designers: readonly string[] | undefined): { 
   return { nome: nomes[0], primeiro: nomes[0].split(/\s+/)[0], todos: nomes.join(', ') };
 }
 
+/** O nome no card da Agenda em duas partes: a cabeça, que pode ser encurtada, e o fim, que fica sempre à vista (da
+    data em diante; sem data, o código ou a letra do fim). */
+export function partesDoNome(nome: string): { cabeca: string; fim: string } {
+  const data = /\d{1,2}[/-]\d{1,2}(?!.*\d{1,2}\/\d{1,2}).*$/.exec(nome);
+  const codigo = data ? null : /(?<=[\s_])(\([^()]*\)|[A-Z]{1,3})$/.exec(nome);
+  const i = (data ?? codigo)?.index ?? nome.length;
+  return { cabeca: nome.slice(0, i), fim: nome.slice(i) };
+}
+
 /** A Conta do dia: quantos cards ele tem, e o que ela conta para o leitor de tela. */
 export const contaDoDiaDaAgenda = (n: number): { n: number; rotulo: string } => ({ n, rotulo: `${n} ${n === 1 ? 'card' : 'cards'}` });

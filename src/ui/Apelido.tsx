@@ -1,4 +1,5 @@
 import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
+import type { ReactNode } from 'react';
 import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
@@ -34,13 +35,15 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 }
 
 /** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
-    card, com o apelido e o feito à mão da Claquete dela. Sem a linha na planilha, o código entre parênteses no nome
-    ("Circo 28/12 (AH)") vale no lugar dela.
+    card, com o apelido e o feito à mão da Claquete dela. O código entre parênteses no nome ("Circo 28/12 (AH)") vale
+    quando nem a planilha nem a mão dizem: a ordem é a pauta, o posto à mão e o do nome.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
 export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
   const comApelido = c.comApelido ?? c.producoes[0];
-  const planilha = planilhaDaClaquete(c.claquete, c.planilha) || codigoEntreParentesesNoNome(c.claquete);
-  return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha, apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
+  const entradas = { lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia };
+  const sabidas = versoesDaChamada(entradas);
+  const doNome = codigoEntreParentesesNoNome(c.claquete);
+  return doNome && (sabidas.de === null || sabidas.de === 'roteiro') ? versoesDaChamada({ ...entradas, planilha: doNome }) : sabidas;
 }
 
 /** O nome à vista é a claquete (na caixinha, vai na mono), e não o que entra no lugar dela: o apelido, o título do filme. */
@@ -53,11 +56,11 @@ export const ehAClaquete = (claquete: string | null | undefined, ...noLugar: (st
     @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
     @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo
     @param daProducao com `naPauta`, o nome é o da Produção: a letra sozinha no fim é a da chamada, e fica */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean }) {
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false, comoNome }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean; /** quem desenha o texto do nome (a Agenda, em até três linhas) */ comoNome?: (nome: string) => ReactNode }) {
   const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? [], daProducao) : nome, marca);
   return (
     <>
-      {naTela.nome}
+      {comoNome ? comoNome(naTela.nome) : naTela.nome}
       <SufixoDaClaquete versoes={versoes} />
       {comSelo && <SeloDaVersao marca={naTela.selo} />}
     </>
