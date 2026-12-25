@@ -82,7 +82,7 @@ const GRUPOS_DO_KANBAN: GrupoDasProducoes[] = [
   { chave: 'ana', tipo: 'designer', nome: ANA.nome, designer: ANA.nome, secoes: [{ chave: 'produzindo', nome: 'Produzindo', cards: [CARDS[0]] }], entregues: [] },
   { chave: 'sem', tipo: 'sem-designer', nome: 'Sem designer', secoes: [{ chave: 'entrada', nome: 'Entrada', cards: [CARDS[1]] }], entregues: [] },
 ] as GrupoDasProducoes[];
-const BLOCO: BlocoDaPraca = { praca: 'SP', nome: 'São Paulo', colunas: { entrada: [CARDS[1]], produzindo: [CARDS[0]], entregue: [] } } as unknown as BlocoDaPraca;
+const BLOCO: BlocoDaPraca = { praca: 'SP', nome: 'SP', colunas: { entrada: [CARDS[1]], produzindo: [CARDS[0]], entregue: [] } } as unknown as BlocoDaPraca;
 const DO_BLOCO = { recolhido: true, alternar: nada, abrir: nada, levantado: false, arrastar: nada, cascata: 0, deslizam: new Set<string>(), ordenavel: true, vazio: false, diaRecolhido: () => false, alternarDia: nada, tamanhos: {} as never, girarTamanho: null, vaziasAbertas: false };
 function GruposNaVitrine() {
   const caixa = useRef<HTMLDivElement>(null);
