@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { focaveis, prenderOTab } from './prenderOTab';
 import './janelaDoDialogo.css';
-
-const FOCAVEIS = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 /**
  * A janela de diálogo por cima da tela (#68, #495): o véu, que fecha no clique fora, e a janela de papel, com o título
@@ -18,7 +17,7 @@ export function JanelaDoDialogo({ titulo, largura = 560, fechar, className = '',
       const j = janela.current;
       if (!j || j.contains(document.activeElement)) return;
       const campos = [...j.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([disabled]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea:not([disabled])')];
-      const alvo = campos.find((c) => !c.value.trim()) ?? campos[0] ?? j.querySelector<HTMLElement>(FOCAVEIS);
+      const alvo = campos.find((c) => !c.value.trim()) ?? campos[0] ?? focaveis(j)[0];
       alvo?.focus({ preventScroll: true });
     }, 0);
     return () => {
@@ -35,15 +34,7 @@ export function JanelaDoDialogo({ titulo, largura = 560, fechar, className = '',
       className="janela-veu"
       onMouseDown={(e) => e.target === e.currentTarget && fechar()}
       onKeyDown={(e) => {
-        if (e.key === 'Tab') {
-          // o Tab anda só dentro da janela
-          const focaveis = [...(janela.current?.querySelectorAll<HTMLElement>(FOCAVEIS) ?? [])].filter((el) => el.offsetParent !== null);
-          if (!focaveis.length) return;
-          const [primeiro, ultimo] = [focaveis[0], focaveis[focaveis.length - 1]];
-          if (e.shiftKey && document.activeElement === primeiro) (e.preventDefault(), ultimo.focus());
-          else if (!e.shiftKey && document.activeElement === ultimo) (e.preventDefault(), primeiro.focus());
-          return;
-        }
+        if (e.key === 'Tab' && janela.current) prenderOTab(e, janela.current);
         if (e.key !== 'Escape') return;
         e.stopPropagation();
         fechar();

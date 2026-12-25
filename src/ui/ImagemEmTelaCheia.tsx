@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { focaveis } from './CardAberto';
 import { Icone } from './icones';
+import { prenderOTab } from './prenderOTab';
 import './imagemEmTelaCheia.css';
 
 /** Uma imagem que a tela cheia mostra: o arquivo servido e o nome (o do baixar e o do leitor de tela). */
@@ -61,22 +61,10 @@ export function ImagemEmTelaCheia({ imagens, aberta, fechar, origem, dentroDe }:
     if (e.key === 'Escape') fechar();
     else if (e.key === 'ArrowLeft') ir(anterior);
     else if (e.key === 'ArrowRight') ir(seguinte);
-    else if (e.key !== 'Tab' || !prenderOTab(e.shiftKey)) return;
+    else if (e.key !== 'Tab' || !prenderOTab(e, e.currentTarget)) return;
     // as teclas são dela: nem o card aberto nem a conversa atrás as recebem
     e.preventDefault();
     e.stopPropagation();
-  };
-  /** O Tab nas pontas: do último volta ao primeiro, do primeiro (ou da caixa) vai ao último; no meio, o navegador anda. */
-  const prenderOTab = (voltando: boolean) => {
-    const c = caixa.current;
-    if (!c) return false;
-    const lista = focaveis(c);
-    const agora = document.activeElement;
-    let alvo: HTMLElement | undefined;
-    if (voltando && (agora === lista[0] || agora === c)) alvo = lista[lista.length - 1];
-    else if (!voltando && agora === lista[lista.length - 1]) alvo = lista[0];
-    alvo?.focus();
-    return !!alvo;
   };
 
   return createPortal(
