@@ -789,7 +789,6 @@ const noSistema = (caminho: string) => {
  */
 export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtracoes; resumo: ResumoDaPagina; abrirOBanco: () => void }) {
   const { dados } = a;
-  const [praca, setPraca] = useState<'RJ' | 'SP'>('RJ');
   const atracoes = dados?.atracoes ?? [];
   const conflitos = dados ? (dados.conflitos ?? conflitosDasKeys(dados.atracoes)) : [];
   const contagens = contagemPorCategoria(atracoes, dados?.categorias ?? []);
@@ -885,7 +884,7 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             <div className="cfg-atr-regra" data-pasta="edicao">
               <b>A regra</b>
               <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />
-              {exemplo && <BasesDaEdicao praca={praca} atracao={exemplo.nome} categoria={exemplo.categoria} claquete={`${exemplo.keys[0]?.key ?? exemplo.nome} ${hojeNaClaquete()}`} trocarPraca={setPraca} exemplo />}
+              {exemplo && <BasesDaEdicao atracao={exemplo.nome} categoria={exemplo.categoria} claquete={`${exemplo.keys[0]?.key ?? exemplo.nome} ${hojeNaClaquete()}`} />}
             </div>
           </SecaoDaConfiguracao>
 
