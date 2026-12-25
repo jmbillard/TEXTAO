@@ -70,6 +70,9 @@
 .prod-pilha { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
 .prod-pilha::-webkit-scrollbar { display: none; }
 @media (min-width: 601px) { .prod-pilha { margin: -3px -32px calc(-1 * var(--alcance-da-sombra)) calc(-1 * var(--margem)); padding: 3px 32px var(--alcance-da-sombra) var(--margem); } }
+/* #643: com o foco, as folgas de cima e dos lados encolhem até o contorno, que fica inteiro por dentro do corte da área */
+.prod-pilha:focus-visible { outline-offset: -2px; }
+@media (min-width: 601px) { .prod-pilha:focus-visible { margin-top: 0; margin-inline: -5px; padding-top: 0; padding-inline: 5px; } }
 .prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
 /* (na pilha, cada recolhida tem a largura da coluna, a mesma de antes: --bloco-recolhido) */
 .prod-pilha > .prod-bloco, .prod-pilha > .prod-bloco.recolhido { flex: none; align-self: stretch; }
