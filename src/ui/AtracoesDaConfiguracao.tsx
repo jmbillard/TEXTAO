@@ -42,6 +42,7 @@ import { Dobra } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
+import { useDeslize } from './movimentoDasProducoes';
 import { BasesDaEdicao, BotaoDeCopiar, CaminhosDaAtracao } from './CaminhosDaArte';
 import { pastasDaAtracao, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
@@ -56,7 +57,7 @@ import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
 import { ImagemDaAtracao } from './ImagemDaAtracao';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
-import { BolinhaDeEstado, BotaoDeIncluir, PilulaDeFiltro, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, Conta, PilulaDeFiltro, Vazio } from './pecas';
 import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { keysDaAtracao, semAcento } from '../modelo/vocabularios';
@@ -336,7 +337,10 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
   const nomes = atracoes.map((x) => x.nome).sort((x, y) => x.localeCompare(y, 'pt-BR'));
 
   // a busca: com o termo, os achados ficam no lugar das atrações (e saem animando); o Esc fora do campo também limpa
-  const { presenca } = useBuscaNoLugar(busca, setBusca, !!ficha || !!keyAberta);
+  const { presenca, voltando } = useBuscaNoLugar(busca, setBusca, !!ficha || !!keyAberta);
+  // a troca Grade · Tabela: cada categoria desliza do lugar de antes para o novo, como na troca de visualização das Produções
+  const corpo = useRef<HTMLDivElement>(null);
+  useDeslize(corpo, '[data-bloco]', 'data-bloco', vista, { maximo: Infinity, esmaecer: false, crescer: true });
   const achados = buscarNoBancoDeAtracoes(atracoes, busca);
   const abrir = (x: AtracaoCadastro, origem: HTMLElement | null) => setFicha({ id: x.id, origem });
 
@@ -472,7 +476,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
           linha={(x) => <AchadoDaAtracao x={x} abrir={abrir} />}
         />
       )}
-      <div className="banco-atracoes-corpo" hidden={presenca.montado}>
+      <div ref={corpo} className={`banco-atracoes-corpo${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
         {a.falha && !dados ? (
           <p className="banco-atracoes-falha">Não deu para ler o banco de atrações: {a.falha}</p>
         ) : !dados ? (
@@ -516,25 +520,30 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
         ) : (
           <>
             {!dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
-            {/* a key em duas atrações: um aviso por conflito, no topo; no celular, onde não se resolve, numa linha recolhida (S8) */}
+            {/* a key em duas atrações: um aviso por conflito, no topo; no celular, onde não se resolve, numa linha recolhida (S8).
+                A `key` separa as duas listas: ao cruzar a largura, a vaga que fecha numa não é desenhada pela outra */}
             {celular ? (
-              !!conflitos.length && (
-                <LinhaQueRecolhe id="banco-conflitos" aberta={conflitosAbertos} alternar={() => setConflitosAbertos((x) => !x)} titulo={plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração')} sub="resolve no computador">
-                  {avisosDosConflitos}
-                </LinhaQueRecolhe>
-              )
+              <Vagas key="no-celular" itens={conflitos.length ? [conflitos] : []} chave={() => 'conflitos'}>
+                {(l) => (
+                  <LinhaQueRecolhe id="banco-conflitos" aberta={conflitosAbertos} alternar={() => setConflitosAbertos((x) => !x)} titulo={plural(l.length, 'key em duas atrações', 'keys em mais de uma atração')} sub="resolve no computador">
+                    {avisosDosConflitos}
+                  </LinhaQueRecolhe>
+                )}
+              </Vagas>
             ) : (
               avisosDosConflitos
             )}
 
             {/* as claquetes que nenhuma atração reconhece, recolhidas */}
-            {!!semVisiveis.length && (
-              <LinhaQueRecolhe id="cfg-atr-sem" aberta={semAberto} alternar={() => setSemAberto((x) => !x)} titulo={plural(semVisiveis.length, 'key de claquete sem atração', 'keys de claquete sem atração')} sub="ligar a uma atração, criar uma nova ou ignorar">
-                <Vagas itens={semVisiveis} chave={(k) => k.key}>
-                  {(k) => <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />}
-                </Vagas>
-              </LinhaQueRecolhe>
-            )}
+            <Vagas itens={semVisiveis.length ? [semVisiveis] : []} chave={() => 'sem'}>
+              {(keys) => (
+                <LinhaQueRecolhe id="cfg-atr-sem" aberta={semAberto} alternar={() => setSemAberto((x) => !x)} titulo={plural(keys.length, 'key de claquete sem atração', 'keys de claquete sem atração')} sub="ligar a uma atração, criar uma nova ou ignorar">
+                  <Vagas itens={keys} chave={(k) => k.key}>
+                    {(k) => <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />}
+                  </Vagas>
+                </LinhaQueRecolhe>
+              )}
+            </Vagas>
 
             {!atracoes.length ? (
               <Vazio className="nada">nenhuma atração no cadastro</Vazio>
@@ -552,7 +561,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
               />
             ) : (
               <>
-                <div className="cfg-filtros" role="group" aria-label="Filtrar por categoria">
+                <div className="cfg-filtros" data-bloco="filtros" role="group" aria-label="Filtrar por categoria">
                   <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)}>
                     Todas
                   </PilulaDeFiltro>
@@ -668,55 +677,60 @@ function LinhaQueRecolhe({ id, aberta, alternar, titulo, sub, children }: { id: 
     as três bolinhas das pastas. A linha abre a ficha. */
 function TabelaDasAtracoes({ grupos, keysEmConflito, noAcervo, recem, aberta, abrir }: { grupos: { categoria: string; atracoes: AtracaoCadastro[] }[]; keysEmConflito: Set<string>; noAcervo: Map<string, number> | null; recem: string[]; aberta: string | null; abrir: (x: AtracaoCadastro, origem: HTMLElement) => void }) {
   return (
-    <div className="cfg-tabela-atracoes" role="table" aria-label="As atrações">
-      <div className="cfg-ta-cabeca" role="row">
-        <span role="columnheader">Atração</span>
-        <span role="columnheader" className="c-keys">Keys</span>
-        <span role="columnheader" className="c-acervo">Acervo</span>
-        <span role="columnheader" className="c-pastas">Pastas</span>
+    <div className="cfg-tabela-atracoes" role="table" aria-label="As atrações" aria-colcount={4}>
+      <div className="cfg-ta-cabeca" data-bloco="colunas" role="row">
+        <span role="columnheader" aria-colindex={1}>Atração</span>
+        <span role="columnheader" aria-colindex={2} className="c-keys">Keys</span>
+        <span role="columnheader" aria-colindex={3} className="c-acervo">Acervo</span>
+        <span role="columnheader" aria-colindex={4} className="c-pastas">Pastas</span>
       </div>
-      {grupos.map((g) => (
-        <div key={g.categoria} role="rowgroup" className="cfg-ta-grupo" data-categoria={g.categoria}>
-          <div className="cfg-ta-titulo" role="row">
-            <span role="cell">
-              {g.categoria} <b>{g.atracoes.length}</b>
-            </span>
+      <Vagas itens={grupos} chave={(g) => g.categoria}>
+        {(g) => (
+          <div role="rowgroup" aria-labelledby={`cfg-ta-${idDaCategoria(g.categoria)}`} className="cfg-ta-grupo" data-categoria={g.categoria} data-bloco={idDaCategoria(g.categoria)}>
+            <div className="cfg-ta-titulo" role="row">
+              <span role="cell" aria-colindex={1} aria-colspan={4}>
+                <span id={`cfg-ta-${idDaCategoria(g.categoria)}`} className="cfg-ta-nome">
+                  {g.categoria}
+                </span>
+                <Conta n={g.atracoes.length} rotulo={plural(g.atracoes.length, 'atração', 'atrações')} />
+              </span>
+            </div>
+            <Vagas itens={g.atracoes} chave={(x) => x.id}>
+              {(x) => {
+                const n = noAcervo?.get(nomeComparavel(x.nome));
+                return (
+                  <div
+                    className={`cfg-ta-linha${recem.includes(x.id) ? ' chegou' : ''}${aberta === x.id ? ' aberta' : ''}`}
+                    role="row"
+                    data-atracao={x.nome}
+                    tabIndex={0}
+                    onClick={(e) => abrir(x, e.currentTarget)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir(x, e.currentTarget))}
+                  >
+                    <span role="cell" aria-colindex={1} className="c-nome">
+                      <b>{x.nome}</b>
+                    </span>
+                    <span role="cell" aria-colindex={2} className="c-keys">
+                      {x.keys.map((k) => (
+                        <span key={k.id} className={`key${keysEmConflito.has(keyComparavel(k.key)) ? ' em-conflito' : ''}`} title={keysEmConflito.has(keyComparavel(k.key)) ? 'em mais de uma atração' : undefined}>
+                          {k.key}
+                        </span>
+                      ))}
+                    </span>
+                    <span role="cell" aria-colindex={3} className="c-acervo">
+                      {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : x.acervo === 'sem' ? 'sem acervo' : `acervo ${rotuloDoAcervo(x.acervo)}`}
+                    </span>
+                    <span role="cell" aria-colindex={4} className="c-pastas">
+                      <PastasNaLinha a={x} />
+                      <Icone nome="direita" tam={14} />
+                    </span>
+                  </div>
+                );
+              }}
+            </Vagas>
           </div>
-          <Vagas itens={g.atracoes} chave={(x) => x.id}>
-            {(x) => {
-              const n = noAcervo?.get(nomeComparavel(x.nome));
-              return (
-                <div
-                  className={`cfg-ta-linha${recem.includes(x.id) ? ' chegou' : ''}${aberta === x.id ? ' aberta' : ''}`}
-                  role="row"
-                  data-atracao={x.nome}
-                  tabIndex={0}
-                  onClick={(e) => abrir(x, e.currentTarget)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir(x, e.currentTarget))}
-                >
-                  <span role="cell" className="c-nome">
-                    <b>{x.nome}</b>
-                  </span>
-                  <span role="cell" className="c-keys">
-                    {x.keys.map((k) => (
-                      <span key={k.id} className={`key${keysEmConflito.has(keyComparavel(k.key)) ? ' em-conflito' : ''}`} title={keysEmConflito.has(keyComparavel(k.key)) ? 'em mais de uma atração' : undefined}>
-                        {k.key}
-                      </span>
-                    ))}
-                  </span>
-                  <span role="cell" className="c-acervo">
-                    {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : x.acervo === 'sem' ? 'sem acervo' : `acervo ${rotuloDoAcervo(x.acervo)}`}
-                  </span>
-                  <span role="cell" className="c-pastas">
-                    <PastasNaLinha a={x} />
-                    <Icone nome="direita" tam={14} />
-                  </span>
-                </div>
-              );
-            }}
-          </Vagas>
-        </div>
-      ))}
+        )}
+      </Vagas>
     </div>
   );
 }

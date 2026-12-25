@@ -192,11 +192,11 @@ async function acervoFalso() {
   const consultar = async (sql, params = []) => {
     if (sql.includes('"bseFalso"."acervo"')) return LINHAS.map((l) => ({ ...l }));
     if (sql.includes('"bseFalso"."producao"')) return ROTEIROS;
-    if (sql.includes('"atracoes"') && sql.includes('__id')) {
+    if (sql.includes('"atracoes"') && sql.includes('LOWER(')) {
       const nome = Object.keys(ID_DA_ATRACAO).find((n) => n.toLowerCase() === String(params[0]).toLowerCase());
       return nome ? [{ id: ID_DA_ATRACAO[nome] }] : [];
     }
-    return sql.includes('"atracoes"') ? ACERVOS : [];
+    return sql.includes('"atracoes"') ? ACERVOS.map((l) => ({ id: ID_DA_ATRACAO[l.atracao], ...l })) : [];
   };
   let novas = 0;
   const buscar = async (url, init = {}) => {

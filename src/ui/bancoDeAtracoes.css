@@ -23,7 +23,17 @@
   .atracao-achado-categoria { grid-column: 3; grid-row: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .banco-atracoes > .atracoes-busca, .banco-atracoes > .atracoes-busca.saindo { animation: none !important; }
+  .banco-atracoes > .atracoes-busca, .banco-atracoes > .atracoes-busca.saindo, .banco-atracoes-corpo.voltando { animation: none !important; }
 }
 /* o "+ Nova atração" ao lado da contagem, no topo do banco */
 .banco-na-agenda .banco-nova-atracao { margin-left: 14px; }
+/* estreito, a troca Grade · Tabela fica na linha da contagem, até a margem da página: ao lado do título ela não cabe na
+   letra do Retrô, e a ordem na tela é a do foco (o título, as abas, a troca) */
+@container agenda (max-width: 1100px) {
+  .banco-na-agenda .secao-trello-topo { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo titulo' 'crit nav'; align-items: center; }
+}
+/* a linha tem 44 px e a troca, 36: com os 12, ficam 16 até o bloco de baixo */
+@media (max-width: 600px) {
+  .banco-na-agenda .secao-trello-topo { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo titulo' 'crit crit' 'conta nav'; margin-bottom: 12px; }
+  .banco-na-agenda .semana-nav { margin: 0; }
+}

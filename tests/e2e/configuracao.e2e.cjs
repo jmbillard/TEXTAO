@@ -3138,6 +3138,7 @@ async function atracoes(navegador, url, tema) {
     await capturar(p, `95a-banco-de-atracoes-${nome}`);
     // o filtro "sem categoria"
     await p.locator('.cfg-filtro', { hasText: 'sem categoria' }).click();
+    await p.locator('.cfg-tabela-atracoes > .vaga-y.saindo').first().waitFor({ state: 'detached' });
     assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Festival das Luzes']);
     await p.locator('.cfg-filtro', { hasText: 'Todas' }).click();
 
