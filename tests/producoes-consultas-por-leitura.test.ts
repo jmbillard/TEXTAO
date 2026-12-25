@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarTrello } from '../servidor/trello.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarClaquetes } from '../servidor/claquetes.mjs';
+import { darPapel } from './fixtures/papeis';
 
 /* As consultas ao SQLite numa leitura da tela de produções e da busca: as etiquetas automáticas dos cards leem as
    artes de todos de uma vez (antes, a janela de cada card: a Produção e as artes marcadas, uma por uma), e a busca
@@ -54,7 +57,7 @@ async function montado() {
     const quantas = (trecho: string) => [...vezes].filter(([sql]) => sql.includes(trecho)).reduce((n, [, v]) => n + v, 0);
     return { corpo, quantas };
   };
-  return { ler };
+  return { db, ler };
 }
 
 describe('as consultas por leitura da tela de produções', () => {
@@ -69,6 +72,29 @@ describe('as consultas por leitura da tela de produções', () => {
     expect(nomes('p1')).toContain('Em aprovação');
     expect(quantas("tipo = 'arte-marcada'")).toBe(0);
     expect(quantas('SELECT * FROM producoes WHERE id = ?')).toBe(0);
+  });
+
+  it('as versões lidas de muitas Produções saem numa consulta só, iguais às de uma em uma', async () => {
+    const { db, ler } = await montado();
+    const claquetes = criarClaquetes(db);
+    const ids = (db.prepare('SELECT id FROM producoes ORDER BY id').all() as { id: string }[]).map((p) => p.id);
+    const roteiro = db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, n_artes, versoes_lidas, criado_em, atualizado_em) VALUES (?, 'x', 'x', '{}', '{}', 0, ?, 'x', 'x')");
+    // com versões, com a lista vazia, com o texto torto e sem nada; as outras ficam sem Roteiro
+    [JSON.stringify([{ codigo: 'H' }]), '[]', '{torto', null].forEach((lidas, i) => {
+      roteiro.run(`lido${i}`, lidas);
+      db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(`lido${i}`, ids[i]);
+    });
+    const umaAUma = ids.map((id) => [id, claquetes.roteiroDaProducao(id).lidas] as const).filter(([, lidas]) => lidas.length);
+    expect([...claquetes.lidasDasProducoes(ids)]).toEqual(umaAUma);
+    expect(umaAUma).toEqual([[ids[0], [{ codigo: 'H' }]]]);
+    // o Montar a pauta e o "para escalar" leem todas de uma vez
+    darPapel(db, 'lia@exemplo.com', 'produtor-edicao');
+    for (const caminho of ['/api/montar-pauta/claquetes', '/api/pauta/para-escalar']) {
+      const { corpo, quantas } = await ler(caminho);
+      expect(corpo.erro, caminho).toBeUndefined();
+      expect(quantas('versoes_lidas FROM producoes p'), caminho).toBe(1);
+      expect(quantas('r.versoes_lidas, c.apelido'), caminho).toBe(0);
+    }
   });
 
   it('a busca monta só os cards da página', async () => {
