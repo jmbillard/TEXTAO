@@ -180,8 +180,9 @@ async function abrir(b, s, email, hash, { modo, celular = false, quando } = {}) 
   return { ctx, p, erros };
 }
 
-/** Espera o movimento da tela parar (as animações que têm fim, fora o trilho da caixinha do desfazer). */
-const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+/** Espera o movimento da tela parar (as animações que têm fim, fora as que andam com a
+    rolagem e o trilho da caixinha do desfazer). */
+const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
 
 async function capturar(p, nome, inteira = false) {
   if (!CAPTURAS) return;
