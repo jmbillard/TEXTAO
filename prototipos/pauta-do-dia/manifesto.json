@@ -1,5 +1,5 @@
 {
-  "nome": "Pauta da edição: hoje e proposta",
+  "nome": "Pauta: hoje e proposta",
   "telas": [
     { "id": "admin", "rotulo": "Administrador" },
     { "id": "monta", "rotulo": "Quem monta a pauta" },
@@ -13,6 +13,9 @@
     { "id": "cheio-editor", "tela": "editor", "rotulo": "Dia com tudo, editor" },
     { "id": "sab", "tela": "admin", "rotulo": "Sábado, o dia do print" },
     { "id": "quinze", "tela": "admin", "rotulo": "Para escalar com 15" },
+    { "id": "so-edicao", "tela": "admin", "rotulo": "Dia só com a edição" },
+    { "id": "so-design", "tela": "admin", "rotulo": "Dia só com o design" },
+    { "id": "madrugada", "tela": "admin", "rotulo": "Às 2h, na madrugada" },
     { "id": "vazio", "tela": "admin", "rotulo": "Dia vazio" },
     { "id": "sem-para-escalar", "tela": "admin", "rotulo": "Para escalar vazio" },
     { "id": "copia", "tela": "admin", "rotulo": "Cópia de reserva" },
@@ -20,9 +23,7 @@
     { "id": "falha", "tela": "admin", "rotulo": "Falha da leitura" }
   ],
   "alternativas": [
-    { "id": "proposta", "rotulo": "Designers em linhas, relógio aceso" },
-    { "id": "cards", "rotulo": "Designers em cards" },
-    { "id": "trilho", "rotulo": "No turno agora: o trilho" },
+    { "id": "proposta", "rotulo": "Edição e Design lado a lado" },
     { "id": "hoje", "rotulo": "A tela de hoje" }
   ]
 }

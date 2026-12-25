@@ -1,4 +1,4 @@
-/* A Pauta da edição inteira: a tela de hoje (a de `src/ui`, sem mudar nada) e a proposta, no mesmo lugar, com os mesmos
+/* A Pauta inteira: a tela de hoje (a de `src/ui`, sem mudar nada) e a proposta, no mesmo lugar, com os mesmos
    dados. A barra da moldura troca entre as duas; as telas são os papéis de quem olha. Montar:
    npm run prototipo -- pauta-do-dia */
 import { Fragment, useState } from 'react';
@@ -16,8 +16,8 @@ import { PautaProposta } from './novas/PautaProposta';
 import { Servidor, type Estado } from './novas/Servidor';
 
 const PAPEL: Record<string, string> = { admin: 'admin', monta: 'produtor-edicao', editor: 'editor', designer: 'designer', le: 'convidado', agenda: 'designer' };
-const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar', quinze: 'quinze' };
-const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27', sab: '2026-12-26', quinze: '2026-12-25' };
+const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar', quinze: 'quinze', madrugada: 'madrugada' };
+const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27', sab: '2026-12-26', 'so-edicao': '2026-12-20', 'so-design': '2026-12-22', quinze: '2026-12-25' };
 const VER_COMO = [['admin', 'administrador'], ['monta', 'quem monta'], ['editor', 'editor'], ['designer', 'designer'], ['le', 'quem só lê']];
 const nada = () => {};
 
@@ -75,7 +75,7 @@ function APauta({ papel, alt, inicio, espera }: { papel: string; alt: string | n
   const montar = papel === 'admin' || papel === 'monta' ? nada : undefined;
   const topo = <Topo atual="pauta" />;
   if (alt === 'hoje' || !alt) return <Pauta {...onde} irPara={setOnde} voltar={nada} topo={topo} montar={montar} />;
-  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} sinal={alt === 'trilho' ? 'trilho' : 'relogio'} espera={espera} forma={alt === 'cards' ? 'cards' : 'linhas'} />;
+  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} espera={espera} />;
 }
 
 function Prototipo() {

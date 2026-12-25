@@ -6,14 +6,16 @@ import { card } from '../../../src/ui/vitrine/dadosFicticios';
 import { pecaNova } from '../../base/PecaNova';
 import { conectar } from '../../../src/dados/armazenamento';
 import { horarioNoPadrao } from '../../../src/modelo/escala';
+import { TURNOS_DA_ARTE_DE_FABRICA, TURNOS_DE_PLANTAO_DE_FABRICA } from '../../../src/modelo/turnos';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../../src/modelo/papeis';
 import { chaveDaClaquete } from '../../../src/modelo/vocabularios';
-import { diasDaSemana, lerVersoesConhecidas, resumoDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../../../src/modelo/pauta';
-import type { Claquete, Dados } from '../dados';
+import { diasDaSemana, lerVersoesConhecidas, resumoDaPauta, type LinhaDaPauta } from '../../../src/modelo/pauta';
+import type { Claquete, Dados, ProducaoDividida } from '../dados';
 import './servidor.css';
 
-/** Como a leitura responde: normal, sem nunca chegar, com falha ou com a cópia de reserva. */
-export type Estado = 'normal' | 'lendo' | 'falha' | 'copia' | 'sem-para-escalar' | 'quinze';
+/** Como a leitura responde: normal, sem nunca chegar, com falha ou com a cópia de reserva; `madrugada`: às 2h, com o turno
+    que passou da meia-noite. */
+export type Estado = 'normal' | 'lendo' | 'falha' | 'copia' | 'sem-para-escalar' | 'quinze' | 'madrugada';
 
 let dados: Dados;
 let papel = 'admin';
@@ -24,9 +26,12 @@ let levadas: { id: string; claquete: string; dia: string; editor: string }[] = [
 const montadas = new Map<string, Set<string>>();
 
 const relogioDeVerdade = Date;
-/** O relógio do protótipo começa na hora dos dados e anda. */
+const MADRUGADA = '2026-12-25T02:00:00-03:00';
+let diferenca = 0;
+/** O relógio do protótipo começa na hora dos dados (ou às 2h, na `madrugada`) e anda. */
 function acertarORelogio(agora: string) {
-  const diferenca = relogioDeVerdade.parse(agora) - relogioDeVerdade.now();
+  diferenca = relogioDeVerdade.parse(agora) - relogioDeVerdade.now();
+  if (Date !== relogioDeVerdade) return;
   class Relogio extends relogioDeVerdade {
     constructor(...a: unknown[]) {
       if (a.length) super(...(a as [number]));
@@ -41,14 +46,14 @@ function acertarORelogio(agora: string) {
 
 const letrasDe = (c: string, dia: string) => lerVersoesConhecidas(c, dia).versoes.map((v) => v.codigo.toUpperCase());
 
-function producao(x: Claquete, dia: string): ProducaoNaPauta {
+function producao(x: Claquete, dia: string): ProducaoDividida {
   const etapa = x.etapa ?? 'entregue';
   const artes = x.artes ?? null;
   const id = `p-${chaveDaClaquete(x.c)}`;
   const letras = letrasDe(x.c, dia);
   if (!montadas.has(id)) montadas.set(id, new Set(x.montadas));
   return {
-    id, claquete: x.c, praca: x.praca ?? 'G5', etapa, artes, prontas: etapa === 'entregue' ? (artes ?? 0) : (x.prontas ?? 0), designers: x.d ?? [], alta: !!x.alta,
+    id, claquete: x.c, praca: x.praca ?? 'G5', etapa, artes, prontas: etapa === 'entregue' ? (artes ?? 0) : (x.prontas ?? 0), designers: x.d ?? [], ...(x.divide ? { artesDe: Object.fromEntries((x.d ?? []).map((nome, i) => [nome, x.divide![i]])) } : {}), alta: !!x.alta,
     entradaEm: '2026-12-20T12:00:00Z', entregaEm: null, montadas: [...montadas.get(id)!],
     artesPorVersao: Object.fromEntries(letras.map((l, i) => [l, { artes: 1, prontas: etapa === 'entregue' || i < (x.prontas ?? 0) ? 1 : 0 }])),
   };
@@ -120,7 +125,7 @@ function cardAberto(id: string) {
     artes: lista.map((a) => ({ nome: a.nome, marcada: a.feita })),
     trello: null,
     artesDoCard: lista.map((a) => ({ nome: a.nome, itens: [a.nome], feita: a.feita, fogo: 1 })),
-    designersAtivos: ['Lara Montes', 'Lara Pires', 'Ivo Coutinho'],
+    designersAtivos: dados.arte.pessoas.map((x) => x.nome),
     atracoes: [],
     card: card({ id, claquete: p.claquete, atracao: '', praca: p.praca, etapa, designers: p.designers, alta: p.alta, prazo: null, exibe: null, artes: { aProduzir: lista.length, entregues: prontas, lista } }),
     pessoas: [],
@@ -135,6 +140,8 @@ function responder(caminho: string, corpo: Record<string, string>): unknown {
       return { email: 'pessoa.exemplo@exemplo.com', nome: 'Pessoa Exemplo', origem: 'acesso', trello: true, papel: { id: papel, nome: PAPEIS_INICIAIS.find((p) => p.id === papel)?.nome }, permissoes: permissoesDoPapel(papel, PAPEIS_INICIAIS), papeisParaVer: [], minhasPracas: null, areas: ['designer', 'editor'], area: papel === 'editor' ? 'editor' : 'designer', preferencias: {} };
     case '/api/pauta/semana':
       return semanaLida(url.searchParams.get('inicio') ?? url.searchParams.get('semana') ?? '');
+    case '/api/escala-da-arte':
+      return { semana: url.searchParams.get('semana'), ...dados.arte, turnos: TURNOS_DA_ARTE_DE_FABRICA, turnosDePlantao: TURNOS_DE_PLANTAO_DE_FABRICA, supervisao: undefined, podeMudar: false };
     case '/api/pauta/para-escalar':
       return { claquetes: paraEscalar() };
     case '/api/pauta/escalar': {
@@ -186,7 +193,7 @@ export const Servidor = pecaNova('servidor de mentira', function Servidor({ com,
     estado = pedido;
     levadas = [];
     montadas.clear();
-    if (Date === relogioDeVerdade) acertarORelogio(com.agora);
+    acertarORelogio(pedido === 'madrugada' ? MADRUGADA : com.agora);
     window.fetch = pedirDeMentira;
     // sem o aviso ao vivo: não há servidor para ouvir
     Reflect.deleteProperty(window, 'WebSocket');

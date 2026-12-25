@@ -1,6 +1,23 @@
-/* A sanfona com a espera da espiada (SanfonaComEspera.tsx). O anel fica em volta da conta do dia, fora dela: não cobre,
+/* A sanfona com a espera da espiada (SanfonaComEspera.tsx). Só a página rola: nenhum dia tem altura máxima. O anel fica em volta da conta do dia, fora dela: não cobre,
    não empurra e não muda o tamanho de nada. */
+/* o dia vai até o pé da semana, para o cabeçalho dele ficar preso no alto enquanto ela passa; o que rola passa por baixo */
+.pr-sanfona[class~='sanfona'] { align-items: stretch; overflow-anchor: none; }
+.pr-sanfona > [class~='sanfona-dia'], .pr-sanfona > * > [class~='sanfona-dia'] { gap: 0; }
+.pr-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; background: var(--mesa); }
+/* no Retrô, a mesma trama do fundo da página */
+:root[data-estilo='retro'] .pr-cab-preso { background: var(--mesa-fundo, var(--mesa)); }
+.pr-sanfona [class~='sanfona-aberto'], .pr-sanfona [class~='sanfona-fechado'] { overflow: clip; }
+/* o dia aberto guarda o foco de quem o abriu pelo teclado */
+.pr-sanfona [tabindex='-1']:focus { outline: none; }
+.pr-sanfona [tabindex='-1']:focus-visible { outline: 2px solid var(--ultra); outline-offset: -1px; }
+/* o foco que vem do teclado para embaixo do cabeçalho preso */
+:root:has(.pr-sanfona) { scroll-padding-top: 48px; }
+.pr-seletor-preso [class~='sanfona-sem'] { font-size: 11.5px; }
+/* no tablet, o seletor preso vale para a semana inteira: a célula da grade ia só até o fim da linha dela */
+.pr-seletor-preso [class~='sanfona-tablet'] { grid-template-rows: 64px auto; }
+.pr-seletor-preso [class~='sanfona-tablet'] > [class~='sanfona-celula'] { grid-row: 1 / span 2 !important; align-self: start; height: 64px; }
 .pr-sanfona [class~='sanfona-cab'] { flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 3px; }
+.pr-sanfona [class~='sanfona-cab']:not([class~='largo']) [class~='sanfona-rotulo'] { font-size: 11.5px; }
 .pr-sanfona [class~='sanfona-rotulo'] { flex: none; white-space: nowrap; }
 .pr-conta-do-dia { position: relative; flex: none; display: inline-grid; min-width: 20px; height: 20px; }
 .pr-anel { position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; pointer-events: none; opacity: 0; transition: opacity var(--medio) var(--suave); }
@@ -18,7 +35,9 @@
    partir da coluna e volta para ela */
 .pr-sanfona > :has(> .pr-espiada) { z-index: 6; }
 .pr-sanfona > :has(> .pr-espiada[data-saindo]) { z-index: 5; }
-.pr-espiada { position: absolute; top: 30px; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container-type: inline-size; animation: pr-espiada-abre 0.28s var(--suave) both; }
+.pr-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container-type: inline-size; animation: pr-espiada-abre 0.28s var(--suave) both; }
+/* a página rola um pouco além do fim do painel */
+.pr-espiada::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 24px; pointer-events: none; }
 .pr-espiada.pr-hoje { background: var(--sanfona-hoje); }
 /* no Retrô, o contorno dos menus e um fundo mais claro que o da página */
 :root[data-estilo='retro'] .pr-espiada { background: color-mix(in srgb, var(--papel) 50%, var(--mesa)); box-shadow: var(--px-contorno), var(--sombra-menu); }
@@ -29,7 +48,6 @@
 .pr-espiada-cab b { font: 600 15px/20px var(--sans); color: var(--tinta); }
 .pr-espiada-cab:hover span { color: var(--tinta); }
 .pr-espiada-cab:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
-.pr-espiada > [class~='sanfona-rolo'] { max-height: var(--pr-cabe); }
 .pr-sanfona > :has(> .pr-espiada:not([data-saindo])) [class~='sanfona-rotulo'] { color: var(--tinta); }
 
 /* no vão estreito, o horário desce para baixo do nome: o nome aparece inteiro */
@@ -37,7 +55,8 @@
   .pr-espiada .pr-cartao, .pr-espiada .pr-dia { --pr-recuo: 10px; }
   .pr-espiada .pr-dia { padding: 2px; }
   .pr-espiada .pr-editor-topo:has(> .pr-horario) { flex-direction: column; align-items: stretch; gap: 2px; }
-  .pr-espiada .pr-horario { margin-left: var(--pr-nome); }
+  .pr-espiada .pr-horario { align-self: flex-start; margin: 0 0 2px var(--pr-nome); }
+  .pr-espiada .pr-horario.pr-aceso { margin-bottom: 10px; }
   .pr-espiada .pr-claquete-direita { flex-wrap: wrap; margin-left: 12px; }
 }
 /* com uma coluna só de vão (terça ou sábado aberto), tudo começa na borda do cartão, e o nome que não cabe ao
@@ -51,7 +70,6 @@
   .pr-espiada .pr-pessoa [class~='cu-pessoa'] { flex-wrap: wrap; height: auto; padding-right: 0; border-radius: 12px; text-align: left; }
   .pr-espiada .pr-pessoa [class~='cu-nome'] { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .pr-espiada .pr-editor-topo { flex-wrap: wrap; gap: 0 6px; }
-  .pr-espiada .pr-editor-topo > [class~='prod-conta'] { margin-left: auto; }
   .pr-espiada .pr-horario, .pr-espiada .pr-editor-sub { margin-left: 0; }
   .pr-espiada .pr-editor-corpo { margin-left: -4px; }
 }

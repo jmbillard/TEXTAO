@@ -7,18 +7,20 @@
 @media (max-width: 700px) { .pr-resumo { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 .pr-resumo b { font-weight: 500; color: var(--falta); }
 
-/* o dia aberto: o recado de ponta a ponta; embaixo, os turnos e a lateral */
+/* o dia aberto: o recado de ponta a ponta; embaixo, a Edição à esquerda e o Design à direita. Sem largura para as duas,
+   a Edição em cima e o Design embaixo */
 .pr-dia { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px; }
-.pr-dia-colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; }
-/* ao lado dos turnos desde a menor janela de computador (1240), como na tela de hoje */
-@container (min-width: 460px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 200px; } .pr-lateral { position: sticky; top: 0; } }
-@container (min-width: 560px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 224px; } }
-.pr-turnos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pr-lateral { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pr-equipes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 12px; align-items: start; min-width: 0; }
+@container (min-width: 480px) { .pr-equipes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* na menor janela de computador, o recuo menor deixa o nome e o horário inteiros nas duas */
+@container (min-width: 480px) and (max-width: 560px) { .pr-equipes { --pr-recuo: 12px; } .pr-equipes .pr-editor-topo { gap: 6px; } }
+@container (min-width: 600px) { .pr-equipes { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.pr-vazio-da-equipe { padding: 2px calc(var(--pr-recuo) + 1px); }
 .pr-vazio { padding: 2px 0 2px 12px; }
+.pr-vazio-da-equipe { line-height: 19px; }
 .pr-vazio-do-cartao { padding: 14px var(--pr-recuo); }
 .pr-dia-vazio { margin: 0; padding: 16px; font: 500 14px/1.4 var(--sans); color: var(--tinta3); }
-.pr-ausentes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 var(--pr-recuo) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
+.pr-ausentes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 calc(var(--pr-recuo) + 1px) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
 .pr-ausentes b { font-weight: 600; color: var(--tinta3); }
 .pr-ausente { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
 
@@ -40,6 +42,9 @@
 .pr-achado { margin-top: 0; }
 .pr-para-escalar { margin: 20px 0 0; }
 .pr-para-escalar [class*='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
+/* as letras de 11 px das peças do app, no menor tamanho que a tela aceita */
+.pr-dia [class~='cartao-aviso-rotulo'], .pr-dia [class~='versao-letra'], .pr-dia [class~='versoes-falta'], .pr-dia [class~='coluna-n'] [class~='algarismos'], .pr-dia [class~='coluna-leitura'], .pr-dia .pr-dia-marcado,
+.pr-para-escalar [class~='coluna-rotulo'], .pr-para-escalar [class~='algarismos'], .pr-para-escalar [class~='coluna-leitura'], .pr-para-escalar .pr-dia-marcado { font-size: 11.5px; }
 /* alturas inteiras: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
 .pr-cabeca h1 { line-height: round(1.05em, 1px); }
 .pr-vazio { line-height: 19px; }

@@ -1,4 +1,4 @@
-/* As peças que a Pauta da edição e o Montar a pauta dividem. Medidas numa lista só, na raiz: o cartão, o recuo, o vão
+/* As peças que a Pauta e o Montar a pauta dividem. Medidas numa lista só, na raiz: o cartão, o recuo, o vão
    e o fio são os do cartão de grupo do Hoje (.cartao-do-grupo). */
 :root { --pr-recuo: 16px; --pr-vao: 12px; --pr-nome: 31px; --pr-pe: 13px; }
 
@@ -8,10 +8,15 @@
 .pr-peca-nova[data-peca-nova] .pr-peca-nova { outline: 0; }
 .pr-peca-nova[data-peca-nova] .pr-peca-nova > .pr-peca-nova-selo { display: none; }
 
+/* a coluna da equipe: o título na linha do conteúdo dos cartões, os turnos embaixo */
+.pr-equipe { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pr-equipe h3.pr-equipe-titulo { display: flex; align-items: center; gap: 8px; min-height: 22px; margin: 0; padding: 0 calc(var(--pr-recuo) + 1px); font: 600 15px/20px var(--sans); color: var(--tinta); }
+.pr-equipe-titulo > svg { flex: none; color: var(--tinta3); }
+
 /* o cartão com fios: a cabeça e os itens de ponta a ponta, separados por um fio reto */
 .pr-cartao { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
 .pr-cartao-cabeca { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 8px var(--pr-recuo); }
-.pr-cartao h3.pr-cartao-titulo { flex: none; max-width: 100%; margin: 0; font: 400 20px/1.2 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+.pr-cartao h4.pr-cartao-titulo { flex: none; max-width: 100%; margin: 0; font: 400 20px/1.2 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
 .pr-cartao-nota { min-width: 0; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); }
 /* a conta fica sempre ao lado do título; a nota, na ponta */
 .pr-cartao-cabeca > .pr-cartao-nota { margin-left: auto; }
@@ -36,16 +41,14 @@
 .pr-horario { display: inline-flex; flex: none; align-items: center; gap: 6px; font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
 .pr-horario svg { flex: none; color: var(--tinta3); }
 .pr-horario.pr-sem { color: var(--tinta3); }
-/* no turno agora: o relógio aceso, cheio na cor do texto, com os ponteiros na cor do cartão */
+/* no turno agora: a barra do turno embaixo do horário, da largura dele, cheia até agora */
 .pr-horario.pr-aceso { position: relative; font-weight: 600; color: var(--tinta); }
 .pr-horario.pr-aceso svg { color: var(--tinta); }
-.pr-relogio-aceso circle { fill: currentColor; }
-.pr-relogio-aceso path { fill: none; stroke: var(--cartao); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-/* ou o trilho do turno embaixo do horário, cheio até agora */
-.pr-trilho { position: absolute; inset: auto 0 -7px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--tinta2) var(--pr-andou), var(--regua-forte) 0); }
+.pr-trilho { position: absolute; inset: auto 0 -7px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--regua-forte); }
+.pr-trilho::before { content: ''; display: block; width: var(--pr-andou); height: 100%; background: var(--tinta2); transition: width var(--medio) var(--suave); }
 /* o que vem embaixo começa na coluna do nome */
 .pr-editor-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 18px; margin-left: var(--pr-nome); font: 400 12px/16px var(--sans); color: var(--tinta3); }
-.pr-editor-sub [class*='pauta-aviso-botao'] { height: 20px; padding: 0 6px; font-size: 11px; }
+.pr-editor-sub [class*='pauta-aviso-botao'] { height: 20px; padding: 0 6px; font-size: 11.5px; }
 .pr-editor-sub [class*='balao-info-botao'] { width: 20px; height: 18px; }
 .pr-editor-corpo { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 8px 0 0 calc(var(--pr-nome) - 12px); padding: 0; list-style: none; }
 .pr-editor-corpo > [class*='pauta-ilha-dividida'] { margin: 0 0 0 12px; }
@@ -56,17 +59,17 @@
 .pr-claquetes { display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin: 0; padding: 0; list-style: none; }
 .pr-claquetes > li { min-width: 0; }
 
-/* as claquetes de quem já as tem, em linhas finas: a bolinha e o texto nas mesmas colunas das claquetes do editor */
-.pr-finas { gap: 6px; }
-.pr-fina { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pr-fina-botao { all: unset; box-sizing: border-box; flex: 1; display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 0 6px; align-items: baseline; min-width: 0; cursor: pointer; font: 500 12px/17px var(--mono); color: var(--tinta2); }
-.pr-fina-botao > i { transform: translateY(-1px); }
-.pr-fina-botao > span { min-width: 0; overflow-wrap: anywhere; }
-.pr-fina-botao:hover { color: var(--tinta); }
-.pr-fina-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+/* as claquetes do designer, em linhas finas: a bolinha e o texto nas mesmas colunas das claquetes do editor */
+.pr-finas { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.pr-fina { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 0 6px; align-items: baseline; width: 100%; min-width: 0; border-radius: 5px; cursor: pointer; font: 500 12.5px/18px var(--mono); color: var(--tinta); transition: background-color var(--medio) var(--suave); }
+.pr-fina > i { transform: translateY(-1px); }
+.pr-fina-nome { min-width: 0; overflow-wrap: anywhere; }
+.pr-fina small { font: 400 12px/18px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.pr-fina:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tinta) 5%, transparent); }
+.pr-fina:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 
 /* no toque, a linha fina tem altura para o dedo: o mesmo recuo em cima e embaixo, com uma ou duas linhas de texto */
-@media (hover: none) { .pr-finas { gap: 0; } .pr-fina-botao { padding-block: 10px; } }
+@media (hover: none) { .pr-finas { gap: 0; } .pr-fina { padding-block: 10px; } }
 
 /* o seletor da semana: o topo da Agenda, sem o fio de cima quando nada vem antes */
 .pr-semana { margin-top: 14px; }
