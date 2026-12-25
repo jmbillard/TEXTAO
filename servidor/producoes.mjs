@@ -487,7 +487,7 @@ export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidad
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O que a pauta da edição (#96) lê da Produção, com o Roteiro ligado. */
-const DA_PAUTA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
+const DA_PAUTA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
   -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
   -- não religou), o da cópia mais nova enviada ao card
   COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
@@ -2119,6 +2119,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       prontas: feitas.filter((a) => a.feita).length,
       ...(Object.keys(porVersao).length ? { artesPorVersao: porVersao } : {}),
       designers: JSON.parse(l.designers ?? '[]'),
+      ...comAsArtesDeCadaUm(l, feitas),
       alta: altaDaLinha(l),
       entradaEm: l.entrada_em ?? null,
       entregaEm: l.entrega_em ?? null,
@@ -2126,6 +2127,16 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       ...(l.escrito_de ? { escrito: l.escrito_de } : {}),
     };
     return { naTela, roteiro: l.roteiro_id, atracao: { atracao: l.atracao, filme_titulo: l.filme_titulo, claquete: l.claquete, programa: programaDaLinha(l) } };
+  }
+
+  /** Quantas artes são de cada designer (#541), só nas Produções em que alguém foi posto numa arte: a arte de duas
+      pessoas conta para as duas, e a sem ninguém, para nenhuma. */
+  function comAsArtesDeCadaUm(l, feitas) {
+    if (!l.designers_das_artes || l.designers_das_artes === '{}') return {};
+    const quem = designersDasArtesDaLinha(l);
+    const artesDe = {};
+    for (const nome of feitas.flatMap((a) => quem[chaveDeArte(a.nome)] ?? [])) artesDe[nome] = (artesDe[nome] ?? 0) + 1;
+    return Object.keys(artesDe).length ? { artesDe } : {};
   }
 
   /** A Produção da pauta com a atração, por último: ela depende do cadastro, e o resto só do banco. */

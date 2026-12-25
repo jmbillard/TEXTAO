@@ -92,17 +92,68 @@ export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: 
   return [...teable, ...novas].sort((a, b) => a.dia.localeCompare(b.dia));
 }
 
+/** O rascunho de um dia, para a Pauta de quem monta: as posições, o "Para distribuir" e a publicação que vale. */
+export interface RascunhoDoDia {
+  dia: string;
+  posicoes: readonly PosicaoDaEscala[];
+  paraDistribuir: readonly { id: string; texto: string }[];
+  /** null: o dia não foi publicado */
+  publicada: DiaPublicado | null;
+}
+
+/** O que o servidor sabe das claquetes que o rascunho tirou do lugar. */
+export interface MudancasDoRascunho {
+  /** onde o rascunho põe a demanda agora, em qualquer dia; null: em nenhum */
+  ondeEsta: (demanda: string) => { dia: string; editor: string } | null;
+  /** a demanda saiu de um dia da pauta (escala_levadas) */
+  ehLevada: (demanda: string) => boolean;
+  /** as que saíram destes dias, com a chave da claquete */
+  levadas: readonly { demanda: string; dia: string; editor: string; chave: string }[];
+  /** a chave da claquete, a mesma das `levadas` */
+  chaveDe: (texto: string) => string;
+}
+
+const DO_PROMEIRO = 'promeiro:';
+const mesmoLugar = (a: { dia: string; editor: string }, b: { dia: string; editor: string }) => a.dia === b.dia && nomeComparavel(a.editor) === nomeComparavel(b.editor);
+
 /**
- * As claquetes do rascunho de um dia publicado que a publicação não tem (#424: a levada do "para escalar", que grava só
- * no rascunho), como linhas da pauta marcadas `noRascunho`, com o editor e o horário da posição do rascunho. Só as
- * claquetes: a info e o aviso do rascunho ficam no Montar a pauta. A "tarefa" vai junto (#515): a claquete sem data
- * que veio de um roteiro só vira claquete no cruzamento com a Produção, e a que não vira sai lá (aClaqueteDoRoteiro).
+ * A pauta como quem a monta a vê (#424): cada claquete no lugar em que o rascunho a põe, marcada `noRascunho` quando
+ * ele difere da publicação, e `jaTeveDia` quando ela já estava na pauta. A que mudou de dia ou de editor não aparece
+ * também no lugar de antes, e leva a info dela. Do dia sem publicação, só as que estão sem editor (a vaga e o "Para
+ * distribuir"), que são trabalho do "para escalar", e as que saíram de um dia da pauta; o resto dele fica no Montar. A publicada que o rascunho tirou sem pôr
+ * noutro lugar continua, até o dia ser publicado de novo. A "tarefa" do rascunho vai junto (#515): a que não vira
+ * claquete sai no cruzamento (aClaqueteDoRoteiro).
+ * @param linhas a pauta com os dias publicados (juntarAPublicada)
  */
-export function linhasDoRascunho(publicado: DiaPublicado, rascunho: readonly PosicaoDaEscala[]): LinhaDaPauta[] {
-  const publicadas = new Set(publicado.posicoes.flatMap((p) => p.demandas.map((d) => d.id)));
-  const novas = rascunho.map((p) => ({ ...p, demandas: p.demandas.filter((d) => !publicadas.has(d.id)), avisos: [] })).filter((p) => p.demandas.length);
-  return registrosDoDia({ dia: publicado.dia, posicoes: novas }).flatMap(({ item, ...r }) => {
+export function comORascunho(linhas: readonly LinhaDaPauta[], dias: readonly RascunhoDoDia[], m: MudancasDoRascunho): LinhaDaPauta[] {
+  const saiu = (l: LinhaDaPauta) => {
+    if (l.tipo === 'aviso') return false;
+    if (l.id.startsWith(DO_PROMEIRO)) {
+      const agora = m.ondeEsta(l.id.slice(DO_PROMEIRO.length));
+      return !!agora && !mesmoLugar(agora, l);
+    }
+    return l.tipo === 'claquete' && m.levadas.some((x) => mesmoLugar(x, l) && x.chave === m.chaveDe(l.texto) && !!m.ondeEsta(x.demanda));
+  };
+  const ficam = linhas.filter((l) => !saiu(l));
+  const novas = dias.flatMap((d) => linhasDoRascunho(d, m));
+  // a do Teable que já está no dia não aparece de novo como sem editor
+  const ja = new Set(ficam.filter((l) => l.tipo === 'claquete').map(mesma));
+  return [...ficam, ...novas.filter((l) => l.editor || l.tipo !== 'claquete' || !ja.has(mesma(l)))].sort((a, b) => a.dia.localeCompare(b.dia));
+}
+
+/** O que o rascunho de um dia acrescenta à pauta: as linhas, com o editor e o horário da posição do rascunho. */
+function linhasDoRascunho({ dia, posicoes, paraDistribuir, publicada }: RascunhoDoDia, { ehLevada }: Pick<MudancasDoRascunho, 'ehLevada'>): LinhaDaPauta[] {
+  const era = new Map((publicada?.posicoes ?? []).flatMap((p) => p.demandas.map((d) => [d.id, p.editor] as const)));
+  const jaTeveDia = (id: string) => era.has(id) || ehLevada(id);
+  const mudou = (id: string, editor: string) => !era.has(id) || nomeComparavel(era.get(id)!) !== nomeComparavel(editor);
+  const naLista: PosicaoDaEscala = { id: 'lista', turno: '', editor: '', ilha: '', horario: '', demandas: [...paraDistribuir], avisos: [] };
+  const aparece = (d: { id: string }, p: PosicaoDaEscala) => mudou(d.id, p.editor) && (!!publicada || !p.editor.trim() || ehLevada(d.id));
+  const vistas = [...posicoes, naLista].map((p) => ({ ...p, demandas: p.demandas.filter((d) => aparece(d, p)), avisos: [] })).filter((p) => p.demandas.length);
+  return registrosDoDia({ dia, posicoes: vistas }).flatMap(({ item, ...r }) => {
     const l = linhaDaPauta({ id: `rascunho:${item}`, ...r });
-    return l?.tipo === 'claquete' || l?.tipo === 'tarefa' ? [{ ...l, noRascunho: true as const }] : [];
+    const antiga = jaTeveDia(item);
+    // a info que só está no rascunho fica no Montar; a da claquete que mudou de lugar vai com ela
+    if (!l || l.tipo === 'aviso' || (l.tipo === 'info' && !antiga)) return [];
+    return [{ ...l, noRascunho: true as const, ...(antiga ? { jaTeveDia: true as const } : {}) }];
   });
 }

@@ -19,6 +19,8 @@
      tira a pessoa leva as demandas para distribuir; os avisos ficam na posição);
    - o recado do dia, para todos, numa coluna de escala_dias; a publicação guarda o dela. Publicado e alterado olham
      também os avisos e o recado.
+   Mover na Pauta: escala_levadas guarda, pelo id da demanda, de que dia e editor da pauta ela saiu. A linha que não é do
+   PROMeiro (a do Teable, a da carga inicial) continua lá, e é por aqui que a Pauta de quem monta deixa de a repetir.
    Repetir (#129): a posição que o Repetir deixou vaga guarda o motivo (escala_posicoes.vaga), até ganhar editor. */
 import { demandaNoPadrao, estadoDoDia, ehTurno, horarioNoPadrao } from '../src/modelo/escala.ts';
 import { randomUUID } from 'node:crypto';
@@ -146,6 +148,14 @@ export function criarEscala(db) {
       desfeita_em TEXT
     );
     CREATE INDEX IF NOT EXISTS escala_publicacoes_dia ON escala_publicacoes (dia, em);
+    CREATE TABLE IF NOT EXISTS escala_levadas (
+      demanda TEXT PRIMARY KEY,
+      dia TEXT NOT NULL,
+      editor TEXT NOT NULL,
+      chave TEXT NOT NULL,
+      em TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS escala_levadas_dia ON escala_levadas (dia);
   `);
   // a ilha da posição (#124), nos bancos de antes dela
   const temColuna = (tabela, coluna) => db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === coluna);
@@ -179,6 +189,11 @@ export function criarEscala(db) {
     publicadasNoPeriodo: db.prepare('SELECT dia, posicoes, recado, em FROM escala_publicacoes WHERE dia >= ? AND dia <= ? AND desfeita_em IS NULL ORDER BY dia, em'),
     publicar: db.prepare('INSERT INTO escala_publicacoes (id, dia, em, por, pendencias, posicoes, recado) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     desfazer: db.prepare('UPDATE escala_publicacoes SET desfeita_em = ? WHERE id = ?'),
+    ondeEsta: db.prepare('SELECT p.dia, p.editor FROM escala_demandas d JOIN escala_posicoes p ON p.id = d.posicao WHERE d.id = ?'),
+    levada: db.prepare('INSERT INTO escala_levadas (demanda, dia, editor, chave, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (demanda) DO NOTHING'),
+    esquecerLevada: db.prepare('DELETE FROM escala_levadas WHERE demanda = ?'),
+    ehLevada: db.prepare('SELECT 1 AS sim FROM escala_levadas WHERE demanda = ?'),
+    levadasDoPeriodo: db.prepare('SELECT demanda, dia, editor, chave FROM escala_levadas WHERE dia >= ? AND dia <= ?'),
     demandasNoPeriodo: db.prepare('SELECT p.dia, d.texto FROM escala_demandas d JOIN escala_posicoes p ON p.id = d.posicao WHERE p.dia >= ? AND p.dia <= ?'),
   };
   const porPosicao = (linhas) => {
@@ -269,20 +284,34 @@ export function criarEscala(db) {
      * `junto`, se vier, roda na mesma transação (a coluna lateral, #126: tirar ou pôr em "Para distribuir").
      */
     gravarDia(dia, posicoes, por, recado, junto) {
-      for (const p of posicoes) {
-        if (q.posicaoDeOutroDia.get(p.id, dia)) throw erro('Identificador inválido.');
-        for (const d of p.demandas) if (q.demandaDeOutroDia.get(d.id, dia)) throw erro('Identificador inválido.');
-        for (const a of p.avisos ?? []) if (q.avisoDeOutroDia.get(a.id, dia)) throw erro('Identificador inválido.');
-      }
+      this.gravarDias([{ dia, posicoes, recado }], por, junto);
+    },
+    /** Troca o rascunho de alguns dias numa transação só (a claquete que sai de um e entra no outro), com as regras do
+        `gravarDia`: ou gravam todos, ou nenhum. */
+    gravarDias(dias, por, junto) {
+      const mudam = new Set(dias.map((d) => d.dia));
+      const deOutroDia = (consulta, id, dia) => {
+        const achado = consulta.get(id, dia);
+        return !!achado && !mudam.has(achado.dia);
+      };
+      for (const { dia, posicoes } of dias)
+        for (const p of posicoes) {
+          if (deOutroDia(q.posicaoDeOutroDia, p.id, dia)) throw erro('Identificador inválido.');
+          for (const d of p.demandas) if (deOutroDia(q.demandaDeOutroDia, d.id, dia)) throw erro('Identificador inválido.');
+          for (const a of p.avisos ?? []) if (deOutroDia(q.avisoDeOutroDia, a.id, dia)) throw erro('Identificador inválido.');
+        }
       db.exec('BEGIN');
       try {
-        q.gravarDia.run(dia, estadoDoDia(posicoes), minusculo(por), new Date().toISOString(), recado ?? q.dia.get(dia)?.recado ?? '');
-        q.apagarPosicoes.run(dia);
-        posicoes.forEach((p, i) => {
-          q.posicao.run(p.id, dia, i, p.turno, p.editor, p.ilha, p.horario, p.editor ? '' : (p.vaga ?? ''));
-          p.demandas.forEach((d, j) => q.demanda.run(d.id, p.id, j, d.texto));
-          (p.avisos ?? []).forEach((a, j) => q.aviso.run(a.id, p.id, j, a.texto));
-        });
+        for (const { dia, posicoes, recado } of dias) {
+          q.gravarDia.run(dia, estadoDoDia(posicoes), minusculo(por), new Date().toISOString(), recado ?? q.dia.get(dia)?.recado ?? '');
+          q.apagarPosicoes.run(dia);
+        }
+        for (const { dia, posicoes } of dias)
+          posicoes.forEach((p, i) => {
+            q.posicao.run(p.id, dia, i, p.turno, p.editor, p.ilha, p.horario, p.editor ? '' : (p.vaga ?? ''));
+            p.demandas.forEach((d, j) => q.demanda.run(d.id, p.id, j, d.texto));
+            (p.avisos ?? []).forEach((a, j) => q.aviso.run(a.id, p.id, j, a.texto));
+          });
         junto?.();
         db.exec('COMMIT');
       } catch (e) {
@@ -290,5 +319,13 @@ export function criarEscala(db) {
         throw e;
       }
     },
+    /** Onde o rascunho põe a demanda agora: { dia, editor }, ou null. */
+    ondeEsta: (demanda) => q.ondeEsta.get(demanda) ?? null,
+    /** Lembra de onde a claquete da pauta saiu (o primeiro lugar fica); `chave`, a da claquete sem a versão e a praça. */
+    levou: (demanda, { dia, editor, chave }) => void q.levada.run(demanda, dia, editor, chave, new Date().toISOString()),
+    esquecerLevada: (demanda) => void q.esquecerLevada.run(demanda),
+    ehLevada: (demanda) => !!q.ehLevada.get(demanda),
+    /** As que saíram dos dias do período: { demanda, dia, editor, chave }. */
+    levadas: (primeiro, ultimo) => q.levadasDoPeriodo.all(primeiro, ultimo),
   };
 }

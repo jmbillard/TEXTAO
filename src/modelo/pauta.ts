@@ -57,9 +57,12 @@ export interface LinhaDaPauta {
   editando?: true;
   /** só na claquete (#237): as etiquetas da edição postas (os ids da lista) */
   etiquetas?: string[];
-  /** só na claquete (#424): está no rascunho do dia publicado e não na publicação (só quem monta a pauta vê); a tarefa
-      do rascunho que não vira claquete sai no cruzamento (aClaqueteDoRoteiro) */
+  /** só na claquete (#424) e na info que vai com ela: o rascunho a põe aqui, e a publicação não (só quem monta a pauta
+      vê); a tarefa do rascunho que não vira claquete sai no cruzamento (aClaqueteDoRoteiro) */
   noRascunho?: true;
+  /** só com o `noRascunho`: ela já estava na pauta, noutro dia ou com outro editor (ou sem nenhum); a que entra agora
+      não traz */
+  jaTeveDia?: true;
 }
 
 /** O que a pauta mostra de uma Produção (#96). */
@@ -74,6 +77,8 @@ export interface ProducaoNaPauta {
   /** quantas delas já estão prontas (marcadas no checklist, a conta da janela do After) */
   prontas?: number;
   designers: string[];
+  /** quantas artes são de cada designer (#541); ausente sem ninguém posto numa arte */
+  artesDe?: Record<string, number>;
   /** a prioridade ALTA da produção da arte (o marca-texto, como na agenda) */
   alta: boolean;
   entradaEm: string | null;

@@ -5,19 +5,24 @@
      para uma posição a tira da lista e a põe nas demandas da posição;
    - mover uma demanda de uma posição para outra, ou devolvê-la para "Para distribuir" (com de quem era);
    - escalar quem está sem escala numa vaga (ou no lugar de quem está na posição) ou numa posição nova de um turno;
+   - mudar de lugar na Pauta a claquete que já tem dia: de um dia ou de um editor para outro, e a volta;
    - distribuir sozinho (#151) toda a lista nos editores escalados (pela continuidade, pela carga e pelo sorteio), e
      desfazer essa distribuição de uma vez: as claquetes voltam para a lista, com de quem eram.
    Cada ação lê o rascunho do dia, aplica a regra pura (src/modelo/distribuir.ts, a mesma do navegador) e grava o dia
    inteiro, numa transação só com a lista "Para distribuir". O SQL é portável (vale também no Postgres). */
 import { randomUUID } from 'node:crypto';
 import { demandaNoPadrao } from '../src/modelo/escala.ts';
-import { acrescentarDemanda, distribuirAsClaquetes, escalarNa, linhasParaDistribuir, moverDemanda, tirarDemanda } from '../src/modelo/distribuir.ts';
+import { acrescentarDemanda, distribuirAsClaquetes, escalarNa, linhasParaDistribuir, lugarDaDemanda, moverDemanda, tirarDemanda } from '../src/modelo/distribuir.ts';
+import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 
 const ID = /^[\w-]{1,40}$/;
 /** Os limites: bem acima de uma lista de verdade, para um pedido errado não encher o banco. */
 const LIMITES = { linhas: 60, texto: 200, lista: 200, editor: 80 };
 
 const erro = (mensagem) => Object.assign(new Error(mensagem), { status: 400 });
+const conflito = (mensagem) => Object.assign(new Error(mensagem), { status: 409 });
+const mesmaPessoa = (a, b) => nomeComparavel(a) === nomeComparavel(b);
+const diaCurto = (dia) => `${Number(dia.slice(8))}/${Number(dia.slice(5, 7))}`;
 const minusculo = (email) => String(email ?? '').trim().toLowerCase();
 const umId = (v, oQue) => {
   if (typeof v !== 'string' || !ID.test(v)) throw erro(`Falta ${oQue}.`);
@@ -35,6 +40,7 @@ export function criarDistribuicao(db, escala, chaveDe) {
     item: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
     ultimaOrdem: db.prepare('SELECT MAX(ordem) AS n FROM escala_para_distribuir WHERE dia = ?'),
     usado: db.prepare('SELECT 1 AS sim FROM escala_para_distribuir WHERE id = ?'),
+    diaDoItem: db.prepare('SELECT dia FROM escala_para_distribuir WHERE id = ?'),
     inserir: db.prepare('INSERT INTO escala_para_distribuir (id, dia, ordem, texto, de_quem, por, em) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     tirar: db.prepare('DELETE FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
     doPeriodo: db.prepare('SELECT dia, texto FROM escala_para_distribuir WHERE dia >= ? AND dia <= ?'),
@@ -96,6 +102,87 @@ export function criarDistribuicao(db, escala, chaveDe) {
       }
       escala.gravarDia(dia, acrescentarDemanda(posicoes, posicao, { id: novo, texto }, antesDe ?? null), por);
       return { id: novo };
+    },
+
+    /** Onde o rascunho põe a demanda agora, em qualquer dia: { dia, editor } ('' na vaga e em "Para distribuir"), ou null. */
+    ondeEsta(demanda) {
+      const naLista = q.diaDoItem.get(demanda);
+      return escala.ondeEsta(demanda) ?? (naLista ? { dia: naLista.dia, editor: '' } : null);
+    },
+
+    /**
+     * Muda de lugar uma claquete que já tem dia, com as infos dela, numa transação só. `foraDoRascunho`: a pauta de fora
+     * do PROMeiro a tem em `de`; se o rascunho não a tem, ela entra nova. Lança (409) quando ela não está mais em `de`.
+     * Devolve { id, volta }, o que `devolverAoLugar` pede, ou { jaNoDia: { editor } } quando o dia de destino já a tem.
+     */
+    mudarDeLugar(claquete, de, para, { foraDoRascunho = false }, por) {
+      const chave = chaveDe(demandaNoPadrao(claquete, de.dia));
+      const mesma = (d) => !!chave && chaveDe(d.texto) === chave;
+      const origem = posicoesDe(de.dia);
+      const comEla = origem.filter((p) => p.demandas.some(mesma));
+      const dona = comEla.find((p) => mesmaPessoa(p.editor, de.editor));
+      const naLista = dona || de.editor ? null : q.lista.all(de.dia).find(mesma);
+      if (!dona && !naLista) {
+        if (comEla.length) throw conflito(`A claquete já está com ${comEla[0].editor || 'ninguém'} em ${diaCurto(de.dia)}: alguém mexeu antes.`);
+        if (!foraDoRascunho) throw conflito(`A claquete não está mais em ${diaCurto(de.dia)}: alguém mexeu antes.`);
+      }
+      const demanda = dona?.demandas.find(mesma);
+      const noDestino = posicoesDe(para.dia).find((p) => p.demandas.some((d) => mesma(d) && d.id !== demanda?.id));
+      if (noDestino) return { jaNoDia: { editor: noDestino.editor } };
+      if (dona?.id === para.posicao) return { jaNoDia: { editor: dona.editor } };
+      if (!demanda && !naLista) {
+        const novo = this.escolher(para.dia, claquete, { posicao: para.posicao }, por);
+        if (novo.jaNoDia) return novo;
+        escala.levou(novo.id, { ...de, chave });
+        return { id: novo.id, volta: { nova: true } };
+      }
+      const lembrar = () => escala.levou((demanda ?? naLista).id, { ...de, chave });
+      if (naLista) {
+        const destino = acrescentarDemanda(posicoesDe(para.dia), para.posicao, { id: naLista.id, texto: naLista.texto });
+        escala.gravarDia(para.dia, destino, por, undefined, () => q.tirar.run(de.dia, naLista.id));
+        return { id: naLista.id, volta: { dia: de.dia, lista: true, deQuem: naLista.de_quem } };
+      }
+      const tirada = tirarDemanda(origem, demanda.id);
+      const naOrigem = dona.demandas;
+      const seguinte = naOrigem[naOrigem.findIndex((d) => d.id === demanda.id) + 1 + tirada.infos.length]?.id ?? null;
+      if (para.dia === de.dia) escala.gravarDia(de.dia, moverDemanda(origem, demanda.id, para.posicao), por);
+      else {
+        const destino = acrescentarDemanda(posicoesDe(para.dia), para.posicao, tirada.demanda, null, tirada.infos);
+        const estavaPublicada = escala.publicadas(de.dia, de.dia).some((p) => p.posicoes.some((x) => x.demandas.some((d) => d.id === demanda.id)));
+        const lembrarAsPublicadas = () => {
+          lembrar();
+          for (const d of tirada.infos) escala.levou(d.id, { ...de, chave: '' });
+        };
+        escala.gravarDias([{ dia: de.dia, posicoes: tirada.posicoes }, { dia: para.dia, posicoes: destino }], por, estavaPublicada ? lembrarAsPublicadas : undefined);
+      }
+      return { id: demanda.id, volta: { dia: de.dia, posicao: dona.id, antesDe: seguinte } };
+    },
+
+    /**
+     * O desfazer do `mudarDeLugar`: a claquete, que tem de estar ainda em `agora` { dia, demanda, editor }, volta para a
+     * `volta` que ele devolveu, com as infos, antes da mesma claquete de antes. Lança (409) quando alguém mexeu antes.
+     */
+    devolverAoLugar(agora, volta, por) {
+      const posicoes = posicoesDe(agora.dia);
+      const onde = lugarDaDemanda(posicoes, umId(agora.demanda, 'a claquete'));
+      const dona = onde && posicoes.find((p) => p.id === onde.posicao);
+      if (!dona || !mesmaPessoa(dona.editor, agora.editor)) throw conflito('Alguém mexeu nesta claquete depois: não dá para desfazer.');
+      const tirada = tirarDemanda(posicoes, agora.demanda);
+      if (volta.nova) return void escala.gravarDia(agora.dia, tirada.posicoes, por, undefined, () => escala.esquecerLevada(agora.demanda));
+      const dia = String(volta.dia ?? '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw erro('Falta de onde a claquete saiu.');
+      if (volta.lista) {
+        const deQuem = String(volta.deQuem ?? '').trim().slice(0, LIMITES.editor);
+        return void escala.gravarDia(agora.dia, tirada.posicoes, por, undefined, () => porNaLista(dia, [{ id: tirada.demanda.id, texto: tirada.demanda.texto, deQuem }], por));
+      }
+      const posicao = umId(volta.posicao, 'a posição');
+      const antesDe = typeof volta.antesDe === 'string' ? volta.antesDe : null;
+      const base = dia === agora.dia ? tirada.posicoes : posicoesDe(dia);
+      const destino = acrescentarDemanda(base, posicao, tirada.demanda, antesDe, tirada.infos);
+      if (!destino) throw conflito(`O lugar de antes não existe mais em ${diaCurto(dia)}: não dá para desfazer.`);
+      const esquecer = () => [tirada.demanda, ...tirada.infos].forEach((d) => escala.esquecerLevada(d.id));
+      if (dia === agora.dia) escala.gravarDia(dia, destino, por, undefined, esquecer);
+      else escala.gravarDias([{ dia: agora.dia, posicoes: tirada.posicoes }, { dia, posicoes: destino }], por, esquecer);
     },
 
     /** Leva uma claquete de "Para distribuir" para as demandas de uma posição (antes de `antesDe`, ou no fim). */

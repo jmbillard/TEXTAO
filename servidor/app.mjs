@@ -132,7 +132,7 @@ import { foraNaPauta, motivoDaAusencia } from '../src/modelo/ausencias.ts';
 import { criarDistribuicao } from './distribuir.mjs';
 import { diasDoRepetir, ehDeOndeRepetir, opcoesDoRepetir, repetirODia } from '../src/modelo/repetir.ts';
 import { conferirODia, pendenciasQueFicaram } from '../src/modelo/conferenciaDaEscala.ts';
-import { juntarAPublicada, linhasDoRascunho } from '../src/modelo/pautaPublicada.ts';
+import { comORascunho, juntarAPublicada } from '../src/modelo/pautaPublicada.ts';
 import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta, tirarDemanda } from '../src/modelo/distribuir.ts';
 import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '../src/modelo/areas.ts';
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
@@ -1384,8 +1384,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // o Produtor só mexe nas claquetes da praça dele (#212): toda gravação da coluna lateral passa pela conferência do
   // pedido de agora (pracaDoPedido, posta só em volta da chamada, que não espera nada)
   let pracaDoPedido = null;
-  const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
-  const distribuicao = criarDistribuicao(db, escalaDaColuna, (texto) => semPracaDaPauta(chaveDaClaqueteNoPadrao(texto)));
+  const escalaDaColuna = {
+    ...escala,
+    gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)),
+    gravarDias: (dias, ...resto) => {
+      for (const { dia, posicoes } of dias) pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes);
+      escala.gravarDias(dias, ...resto);
+    },
+  };
+  const chaveNaPauta = (texto) => semPracaDaPauta(chaveDaClaqueteNoPadrao(texto));
+  const distribuicao = criarDistribuicao(db, escalaDaColuna, chaveNaPauta);
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
   // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
   const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
@@ -1464,6 +1472,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
     return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
   }
+  /** A pauta destes dias como quem a monta a vê, com o que o rascunho mudou (comORascunho). */
+  function comORascunhoDosDias(linhas, dias, publicadas) {
+    const publicadaDe = new Map(publicadas.map((p) => [p.dia, p]));
+    const rascunhos = dias.map((dia) => ({ dia, posicoes: escala.lerDia(dia).posicoes, paraDistribuir: distribuicao.paraDistribuir(dia), publicada: publicadaDe.get(dia) ?? null }));
+    // a do Teable que voltou a valer (publicada com ele no mesmo dia, antes da virada) aparece de novo
+    const levadas = escala.levadas(dias[0], dias.at(-1)).filter((x) => !publicadaNoTeable(x, publicadaDe.get(x.dia)));
+    return comORascunho(linhas, rascunhos, { ondeEsta: distribuicao.ondeEsta, ehLevada: escala.ehLevada, levadas, chaveDe: chaveNaPauta });
+  }
+  /** No dia em que o Teable manda, a publicada com a mesma claquete perde para a linha dele (juntarAPublicada). */
+  function publicadaNoTeable({ demanda }, publicada) {
+    return !!publicada && !publicada.vale && publicada.posicoes.some((p) => p.demandas.some((d) => d.id === demanda));
+  }
   /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
   function comAsVersoesLidas(ps) {
     const lidas = claquetes.lidasDasProducoes(ps.map((p) => p.id));
@@ -1520,6 +1540,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (motivo) return `A claquete ${texto} ${motivo}.`;
     }
     return null;
+  }
+  /** O lugar do pedido, { dia, editor } ('' é sem editor); undefined no inválido. */
+  function lugarNaPauta(v) {
+    if (typeof v?.dia !== 'string' || diaOuHoje(v.dia, '') !== v.dia || !v.dia || typeof v.editor !== 'string') return undefined;
+    return { dia: v.dia, editor: v.editor.trim().slice(0, 80) };
+  }
+  /** A claquete está neste lugar na pauta de fora do PROMeiro (o Teable, ou a carga inicial)? No dia em que vale o
+      publicado, as linhas de fora não contam. */
+  async function naPautaDeFora({ dia, editor }, claquete) {
+    const valeOPublicado = escala.publicadas(dia, dia).length > 0 && (pauta.doPROMeiro || pautaNoTeable.gravados(dia, dia).has(dia));
+    if (valeOPublicado) return false;
+    const { linhas } = await pauta.dia(dia);
+    return linhas.some((l) => l.tipo !== 'aviso' && nomeComparavel(l.editor) === nomeComparavel(editor) && chaveNaPauta(l.texto) === chaveNaPauta(claquete));
   }
   /** Lança (403) quando, de um dia para o outro, mudou uma claquete que a pessoa não pode mexer (#212). */
   function conferirAsClaquetes(eu, dia, antes, depois) {
@@ -7816,10 +7849,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
       // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
       const montadasDe = versoesMontadas.todas();
-      // #424: quem monta a pauta vê também as claquetes que estão só no rascunho do dia publicado (a levada do "para
-      // escalar"), no bloco do editor, marcadas "no rascunho"
-      const doRascunho = pode(eu, 'pauta') ? escala.publicadas(dias[0], dias.at(-1)).flatMap((p) => linhasDoRascunho(p, escala.lerDia(p.dia).posicoes)) : [];
-      const cruzadasSo = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, daPauta, semPraca);
+      // #424: quem monta a pauta vê cada claquete onde o rascunho a põe (comORascunho), marcada "no rascunho"
+      const comAsDoRascunho = pode(eu, 'pauta') ? comORascunhoDosDias(s.linhas, dias, publicadas) : s.linhas;
+      const cruzadasSo = cruzarComAProducao(comAsDoRascunho, daPauta, semPraca);
       // o que é caro de ler vai só nas Produções que casaram (o cruzamento não olha nada disso)
       const casaram = new Map(cruzadasSo.flatMap((l) => l.producoes ?? []).map((p) => [p.id, p]));
       // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
@@ -8137,7 +8169,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
       // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
       // { ok, dia, editor, demanda } (o id da demanda é o do desfazer). A claquete que já estava no dia vem com demanda
-      // null e jaNoDia { editor }; a que veio de "Para distribuir", com daLista { deQuem }, que o desfazer manda de volta
+      // null e jaNoDia { editor }; a que veio de "Para distribuir", com daLista { deQuem }, que o desfazer manda de volta.
+      // Com `de` { dia, editor } ('' é sem editor), a claquete que já tem dia muda de lugar: sai de lá e entra aqui, com as
+      // infos dela, numa gravação só; se ela não está mais em `de`, 409. Vem com `volta`, que o desfazer manda de volta
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8145,34 +8179,51 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 200) : '';
       const editor = typeof corpo.editor === 'string' ? corpo.editor.trim().slice(0, 80) : '';
       if (!dia || !claquete || !editor) return json(res, 400, { erro: 'Falta a claquete, o dia ou o editor.' });
+      const de = corpo.de === undefined || corpo.de === null ? null : lugarNaPauta(corpo.de);
+      if (de === undefined) return json(res, 400, { erro: 'Lugar de origem inválido.' });
       if (!casamNoDia([claquete], dia)[0]) return json(res, 422, { erro: 'Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.' });
       const recusa = recusaNasClaquetes(eu, [claquete], dia);
       if (recusa) return json(res, 403, { erro: recusa });
+      // a linha que só está no Teable ou na carga inicial; depois daqui, nada espera até gravar
+      const foraDoRascunho = de ? await naPautaDeFora(de, claquete) : false;
       const posicao = escala.lerDia(dia).posicoes.find((p) => p.editor && nomeComparavel(p.editor) === nomeComparavel(editor));
       if (!posicao) return json(res, 409, { erro: `${editor} não está escalado neste dia: escale no Montar a pauta.` });
       let demanda;
       let daLista;
+      let volta;
       try {
-        const escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
+        const escolhida = naPracaDe(eu, () => (de ? distribuicao.mudarDeLugar(claquete, de, { dia, posicao: posicao.id }, { foraDoRascunho }, eu.email) : distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email)));
         if (escolhida.jaNoDia) return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null, ...escolhida });
         daLista = escolhida.daLista;
+        volta = escolhida.volta;
         demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === escolhida.id);
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }
-      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}`);
+      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}${de ? ` (era de ${de.editor || 'ninguém'} em ${de.dia})` : ''}`);
       mudouOMontar();
-      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, ...(daLista ? { daLista } : {}) });
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, ...(daLista ? { daLista } : {}), ...(volta ? { volta } : {}) });
     }
     if (caminho === '/api/pauta/escalar/desfazer') {
       // o desfazer da levada do "para escalar" (#424): { dia, demanda } tira a claquete do rascunho, e ela volta ao
-      // "para escalar"; com `daLista`, volta para o "Para distribuir" do dia, onde estava. Quem monta a pauta, na praça
+      // "para escalar"; com `daLista`, volta para o "Para distribuir" do dia, onde estava. Com `volta` e o `editor` que a
+      // recebeu, a que mudou de lugar volta para onde estava; se ela já não está com ele, 409. Quem monta a pauta, na praça
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Desfazer é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
       const demanda = typeof corpo.demanda === 'string' ? corpo.demanda : '';
       if (!dia || !demanda) return json(res, 400, { erro: 'Falta o dia ou a claquete.' });
+      if (corpo.volta) {
+        try {
+          naPracaDe(eu, () => distribuicao.devolverAoLugar({ dia, demanda, editor: String(corpo.editor ?? '') }, corpo.volta, eu.email));
+        } catch (e) {
+          return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
+        }
+        console.log(`[pauta] ${eu.email} desfez a mudança de lugar de uma claquete no rascunho de ${dia}`);
+        mudouOMontar();
+        return json(res, 200, { ok: true });
+      }
       const tirada = tirarDemanda(escala.lerDia(dia).posicoes, demanda);
       if (!tirada) return json(res, 404, { erro: 'Essa claquete não está mais no rascunho.' });
       try {
