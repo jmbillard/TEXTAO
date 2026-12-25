@@ -1499,7 +1499,7 @@ async function aAuditoriaDe22(m) {
 
   await p.locator('.lupa-do-topo .busca.lupa').click();
   await p.locator('.lupa-do-topo .busca input').fill('festa');
-  await p.locator('.prod-na-busca').waitFor();
+  await p.locator('.prod-na-busca[aria-busy="false"] q').waitFor(); // com o achado do servidor, não no "Buscando…"
   await assentou(p);
   const nomes = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => `${c.dataset.alvo}=${c.getAttribute('aria-label')}`));
   assert.deepEqual(nomes, ['promeiro:pracas/entrada=Entrada'], 'A-S5: na busca, a coluna diz a etapa');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from 'react';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { TituloDaPagina } from './TituloDaPagina';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
@@ -244,6 +244,9 @@ function pontasDoQuadro(el: HTMLDivElement | null) {
   };
 }
 
+/** A releitura que não trouxe nada novo fica com a lista de antes: as centenas de fichas não se redesenham. */
+const oDeAntesSeIgual = <T,>(antes: T, lido: T): T => (JSON.stringify(antes) === JSON.stringify(lido) ? antes : lido);
+
 export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false, escrita, descarte }: Props) {
   // o apelido da claquete (#120) aparece no lugar dela: redesenha quando ele muda
   useApelidos();
@@ -299,12 +302,12 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     setTodosLidos(null);
     setErro('');
     const ler = (primeira: boolean) => {
-      if (comEscrita) void lerRoteirosEscritos().then((d) => vivo && setEscritos(d), () => vivo && primeira && setEscritos({ podeComecar: false, roteiros: [] }));
-      const lerUma = (deQual: string | undefined, guardar: (d: Lidos) => void) =>
+      if (comEscrita) void lerRoteirosEscritos().then((d) => vivo && setEscritos((antes) => oDeAntesSeIgual(antes, d)), () => vivo && primeira && setEscritos({ podeComecar: false, roteiros: [] }));
+      const lerUma = (deQual: string | undefined, guardar: Dispatch<SetStateAction<Lidos | null>>) =>
         lerMeusRoteiros(area, deQual).then(
           (d) => {
             if (!vivo) return;
-            guardar(d);
+            guardar((antes) => oDeAntesSeIgual(antes, d));
             setErro('');
           },
           // na releitura, o erro não apaga a lista que já está à vista
