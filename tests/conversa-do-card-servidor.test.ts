@@ -364,9 +364,12 @@ describe('a mensagem de voz na conversa do card (#529)', () => {
     expect(lido.headers.get('content-disposition')).toMatch(/^inline; /);
     expect(lido.headers.get('x-content-type-options')).toBe('nosniff');
     expect(lido.headers.get('accept-ranges')).toBe('bytes');
+    // o anexo já é comprimido: nunca em gzip, nem o pedaço dele (o fetch daqui aceita gzip)
+    expect(lido.headers.get('content-encoding')).toBeNull();
     expect(Buffer.from(await lido.arrayBuffer()).equals(VOZ)).toBe(true);
     const pedaco = await edu(a.caminho, { headers: { range: 'bytes=4-9' } });
     expect(pedaco.status).toBe(206);
+    expect(pedaco.headers.get('content-encoding')).toBeNull();
     expect(pedaco.headers.get('content-range')).toBe(`bytes 4-9/${VOZ.length}`);
     expect(Buffer.from(await pedaco.arrayBuffer()).equals(VOZ.subarray(4, 10))).toBe(true);
     const fim = await edu(a.caminho, { headers: { range: 'bytes=60-' } });

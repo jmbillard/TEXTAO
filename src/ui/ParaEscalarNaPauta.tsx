@@ -8,7 +8,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { BuscaNoMontar, ClaquetesDasProducoes, type Destino } from './ColunaDaPauta';
-import { diaEscrito, useReleitura } from './pecasDaPauta';
+import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import './montarPauta.css';
 
 /* "Para escalar" na Pauta da edição (#424, ADR 0013): as Produções sem dia, só para quem monta a pauta. É a mesma lista
@@ -60,13 +60,18 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   const [claquetes, setClaquetes] = useState<ClaqueteParaEscolher[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  // as que acabaram de ser levadas saem da lista na hora, antes da releitura
-  const levadas = useRef(new Set<string>());
+  // as levadas (a chave; true depois de gravada) saem da lista na hora. A gravada só volta a valer o que o servidor diz
+  // numa releitura pedida depois da gravação: a pedida antes, ou com a gravação a caminho, ainda a traz
+  const levadas = useRef(new Map<string, boolean>());
+  const ultimaLeitura = useRef(0);
   const ler = useCallback(() => {
     if (!ligado) return;
+    const esta = ++ultimaLeitura.current;
+    const jaGravadas = [...levadas.current].filter(([, gravada]) => gravada).map(([chave]) => chave);
     void lerParaEscalar().then(
       (cs) => {
-        levadas.current.clear();
+        if (esta !== ultimaLeitura.current) return;
+        for (const chave of jaGravadas) levadas.current.delete(chave);
         setClaquetes(cs);
         setErro('');
       },
@@ -78,23 +83,30 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const levar = async (c: ClaqueteParaEscolher, diaAlvo: string, editor: string) => {
-    levadas.current.add(c.chave);
+    levadas.current.set(c.chave, false);
     setClaquetes((cs) => cs?.filter((x) => x.chave !== c.chave) ?? cs);
     setAviso('');
     try {
       // só no rascunho (decisão do usuário): a publicação não muda; a Pauta mostra a claquete "no rascunho"
-      const r = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      const { demanda, jaNoDia, daLista } = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      levadas.current.set(c.chave, true);
       reler();
-      const fechar = () => setCaixinha((x) => (x?.id === r.demanda.id ? null : x));
+      // já estava no dia: nada foi gravado, então não há o que desfazer, só o aviso
+      if (jaNoDia) {
+        const id = `ja-${c.chave}-${Date.now()}`;
+        setCaixinha({ id, texto: jaEstaNoDia(jaNoDia.editor), fechar: () => setCaixinha((x) => (x?.id === id ? null : x)) });
+      }
+      if (!demanda) return;
+      const fechar = () => setCaixinha((x) => (x?.id === demanda.id ? null : x));
       const desfazer = () => {
         setCaixinha((x) => (x ? { ...x, ocupado: true } : x));
-        void desfazerEscalarNaPauta(diaAlvo, r.demanda.id).then(
+        void desfazerEscalarNaPauta(diaAlvo, demanda.id, daLista).then(
           () => (fechar(), reler(), ler()),
           (e: unknown) => (fechar(), setAviso(e instanceof Error ? e.message : String(e))),
         );
       };
       setCaixinha({
-        id: r.demanda.id,
+        id: demanda.id,
         texto: (
           <>
             No rascunho · publique no <a href={`#/pauta/montar/${diaAlvo}`}>Montar a pauta</a>
@@ -104,6 +116,7 @@ export function useParaEscalar(reler: () => void, ligado = true) {
         fechar,
       });
     } catch (e) {
+      levadas.current.delete(c.chave);
       setAviso(e instanceof Error ? e.message : String(e));
     } finally {
       ler();
@@ -115,7 +128,9 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     if (lugar?.tipo === 'editor' && lugar.dia) void levar(c, lugar.dia, lugar.id);
   };
   const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
-  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha };
+  // o aviso sem o que desfazer é do dia em que se escolheu
+  const tirarOAviso = useCallback(() => setCaixinha((x) => (x?.desfazer ? x : null)), []);
+  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha, tirarOAviso };
 }
 
 /** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
@@ -151,11 +166,19 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
   const escalar = useParaEscalar(lerPauta, ligado);
   const destinos = useMemo(() => (pauta ? destinosDoDia(hoje, pauta.linhas, pauta.escala, pauta.escalados) : []), [pauta, hoje]);
   const noRascunho = useMemo(() => (pauta ? noRascunhoPorDia(pauta.linhas, hoje) : []), [pauta, hoje]);
-  return { ...escalar, destinos, noRascunho };
+  const versoesNoRascunho = useCallback(
+    (dia: string, claquete: string) => {
+      const linha = pauta?.linhas.find((l) => l.noRascunho && l.dia === dia && l.texto === claquete);
+      return linha && versoesDaClaqueteNaPauta(linha);
+    },
+    [pauta],
+  );
+  return { ...escalar, destinos, noRascunho, versoesNoRascunho };
 }
 
 export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
-  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes } = useParaEscalar(reler);
+  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes, tirarOAviso } = useParaEscalar(reler);
+  useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
   const destinos = useMemo(() => destinosDoDia(dia, linhas, escala, escalados), [dia, linhas, escala, escalados]);
   const { iniciar, arrastado, sobre } = useArrastar(
     (item: ItemArrastado, lugar: LugarDeSoltar) => item.tipo === 'producao' && lugar.tipo === 'editor',

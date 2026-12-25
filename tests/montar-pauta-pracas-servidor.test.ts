@@ -111,6 +111,9 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     expect(sem.status).toBe(403);
     expect((await sem.json()).erro).toBe(`A claquete ${SEM} não tem praça: só para quem é de todas as praças.`);
     expect((await ler()).posicoes[1].demandas).toEqual([]);
+    // a do SP sai do dia, para poder ser escolhida de novo (a que já está no dia não entra outra vez)
+    expect((await post(bia, 'devolver', { demanda: 'd-sp' })).status).toBe(200);
+    expect((await post(bia, 'para-distribuir/tirar', { id: 'd-sp' })).status).toBe(200);
     expect((await post(pri, 'escolher', { claquete: DUAS, posicao: 'pos-2' })).status).toBe(200);
     expect((await post(pri, 'escolher', { claquete: 'Mundo Animal 30/11 SP (P)' })).status).toBe(200);
     // e a Bia, de todas as praças, põe a sem praça

@@ -15,6 +15,7 @@ import { comAgenteDoN8n } from './cliente-n8n.mjs';
 import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
+import { diaEmSaoPaulo } from '../src/modelo/saoPaulo.ts';
 
 /* ---------- o título lido pela IA e o texto do PDF (a regra do FilmeBOT) ---------- */
 const compacto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'e').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -424,7 +425,7 @@ const vinculo = (v) => vinculos(v)[0] ?? null;
 const cancelada = (labels) => JSON.stringify(labels ?? '').toUpperCase().includes('CANCELADO');
 const diaEmBrasilia = (v) => {
   const d = new Date(v);
-  return isNaN(d) ? '' : d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  return isNaN(d) ? '' : diaEmSaoPaulo(d);
 };
 
 /**

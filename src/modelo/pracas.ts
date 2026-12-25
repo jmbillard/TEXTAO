@@ -158,12 +158,31 @@ export const palavrasDoFim = (pracas: readonly Praca[]) => [
   ...new Set(pracasDoTrello(pracas).flatMap((p) => [...(p.regra?.onde === 'fim' ? p.regra.palavras : []), p.sigla, ...p.tambem])),
 ];
 
+/** O regex montado das palavras ou das praças, uma vez por lista (null sem nenhuma palavra). */
+function rePor<L extends object>(montar: (lista: L) => RegExp | null): (lista: L) => RegExp | null {
+  const montados = new WeakMap<L, RegExp | null>();
+  return (lista) => {
+    let re = montados.get(lista);
+    if (re === undefined) montados.set(lista, (re = montar(lista)));
+    return re;
+  };
+}
+const comAsPalavras = (palavras: string[], fonte: (alternativas: string) => string, opcoes: string) => {
+  const alternativas = alternativa(palavras);
+  return alternativas ? new RegExp(fonte(alternativas), opcoes) : null;
+};
+const reDoComeco = rePor((palavras: string[]) => comAsPalavras(palavras, (a) => `^(?:${a})[^\\p{L}\\d]`, 'iu'));
+const reDoFim = rePor((palavras: string[]) => comAsPalavras(palavras, (a) => ` (?:${a})$`, 'iu'));
+const rePracaNoComeco = rePor((pracas: readonly Praca[]) => comAsPalavras(palavrasDoComeco(pracas), (a) => `^(?:${a})\\s+`, 'i'));
+const rePracaNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras(palavrasDoFim(pracas), (a) => `\\s+(?:${a})$`, 'i'));
+const rePracaOuTodasNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([...palavrasDoFim(pracas), MARCA_TODAS], (a) => `\\s+(?:${a})$`, 'i'));
+
 /** A regra bate na claquete? "Começa com": a palavra e um separador ("RIO ", "Rio(", "Rio_"; não "RIOS");
     "termina em": um espaço e a palavra (" SP"). */
 function bate(regra: RegraDaPraca, claquete: string): boolean {
-  const palavras = alternativa(regra.palavras);
-  if (!palavras || regra.onde === 'etiqueta') return false;
-  return regra.onde === 'comeco' ? new RegExp(`^(?:${palavras})[^\\p{L}\\d]`, 'iu').test(claquete) : new RegExp(` (?:${palavras})$`, 'iu').test(claquete);
+  if (regra.onde === 'etiqueta') return false;
+  const re = regra.onde === 'comeco' ? reDoComeco(regra.palavras) : reDoFim(regra.palavras);
+  return !!re && re.test(claquete);
 }
 
 /** A praça da claquete (a sigla): a primeira, na ordem, cuja regra bate; sem regra que bata, a primeira cujo "também
@@ -263,15 +282,15 @@ export function normalizarPraca(lida: string, pracas: readonly Praca[] = pracasR
 
 /** O texto sem a praça escrita no começo ("RIO FESTA 19 11" → "FESTA 19 11"): a palavra e os espaços depois dela. */
 export function semPracaNoComeco(texto: string, pracas: readonly Praca[] = pracasRegistradas()): string {
-  const palavras = alternativa(palavrasDoComeco(pracas));
-  return palavras ? texto.replace(new RegExp(`^(?:${palavras})\\s+`, 'i'), '') : texto;
+  const re = rePracaNoComeco(pracas);
+  return re ? texto.replace(re, '') : texto;
 }
 
-/** O texto sem a praça escrita no fim ("FESTA 19 11 SP" → "FESTA 19 11"): os espaços e a palavra. `extras`: outras
-    palavras que também saem (a `MARCA_TODAS`). */
-export function semPracaNoFim(texto: string, pracas: readonly Praca[] = pracasRegistradas(), extras: string[] = []): string {
-  const palavras = alternativa([...palavrasDoFim(pracas), ...extras]);
-  return palavras ? texto.replace(new RegExp(`\\s+(?:${palavras})$`, 'i'), '') : texto;
+/** O texto sem a praça escrita no fim ("FESTA 19 11 SP" → "FESTA 19 11"): os espaços e a palavra. `extras`: a marca
+    que também sai (a `MARCA_TODAS`). */
+export function semPracaNoFim(texto: string, pracas: readonly Praca[] = pracasRegistradas(), extras: [] | [typeof MARCA_TODAS] = []): string {
+  const re = extras.length ? rePracaOuTodasNoFim(pracas) : rePracaNoFim(pracas);
+  return re ? texto.replace(re, '') : texto;
 }
 
 /* ---------- as praças da configuração ---------- */

@@ -1,6 +1,8 @@
 import { texto } from './texto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
+import { lembrarPeloTexto } from './lembrar.ts';
+import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
 import { atracaoPelaEstrutura, estruturaDaClaquete, type AtracaoComKeys, type AtracaoLida } from './estruturaDaClaquete.ts';
 
@@ -74,7 +76,7 @@ const RE_PERIODO = /(?<!\d)(?=((\d{1,2})([/ _.-])(\d{1,2})([ _]+(?:A|AT[EÉ])[ _
 export const JANELA_DA_DATA = { atras: 7, frente: 92 } as const;
 
 /** Hoje (AAAA-MM-DD) no relógio de Brasília. */
-export const hojeEmBrasilia = (agora = new Date()) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+export const hojeEmBrasilia = (agora = new Date()) => diaEmSaoPaulo(agora);
 
 const DIA_MS = 864e5;
 const msDoDia = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
@@ -269,7 +271,17 @@ function sugestoesDe(postas: LeituraNoCalendario[], hoje: string): SugestaoDeDat
  * @param hoje AAAA-MM-DD, o dia do contexto no nome do arquivo (de fábrica, hoje no relógio de Brasília)
  */
 export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome' = 'claquete', atracoes: string[] = [], hoje?: string): DataLida | null {
+  if (semBarra !== 'arquivo' && !atracoes.length) return datasDaClaquete()[semBarra](texto);
   return lerDatas(texto, semBarra, atracoes, semBarra === 'arquivo' ? (hoje ?? hojeEmBrasilia()) : undefined).lida;
+}
+
+/* A data de cada claquete, lembrada enquanto as atrações e as praças são as mesmas: a mesma claquete é lida dezenas de
+   vezes por pedido (o card, as versões, a Pauta). Sem o dia do contexto, a leitura só depende do texto. */
+let datasLembradas: { atracoes: Externo[]; pracas: readonly Praca[]; claquete: (t: string) => DataLida | null; nome: (t: string) => DataLida | null } | null = null;
+function datasDaClaquete() {
+  if (datasLembradas?.atracoes === externos && datasLembradas.pracas === pracasRegistradas()) return datasLembradas;
+  const ler = (semBarra: 'claquete' | 'nome') => lembrarPeloTexto((t) => lerDatas(t, semBarra, [], undefined).lida);
+  return (datasLembradas = { atracoes: externos, pracas: pracasRegistradas(), claquete: ler('claquete'), nome: ler('nome') });
 }
 
 /**
@@ -547,6 +559,9 @@ export function registrarVocabulario(v: VocabularioExterno | null) {
   // #266: o editor que chega torto ({id, title}) vira texto
   pauta = new Map((v?.pauta ?? []).map((p) => [p.chave, { editor: texto(p.editor), claquete: texto(p.claquete) }]));
 }
+
+/** O vocabulário registrado agora: o mesmo objeto até outro ser registrado (para saber se uma leitura guardada vale). */
+export const vocabularioRegistrado = (): object => externos;
 
 /** Quantas atrações da casa o navegador tem agora (0 = a lista do Teable não chegou). */
 export const quantasAtracoes = () => externos.length;

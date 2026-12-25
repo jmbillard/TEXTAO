@@ -1576,6 +1576,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 }
 .desfazer-fechar:hover { opacity: 1; background: color-mix(in srgb, var(--papel) 14%, transparent); }
 .desfazer-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; opacity: 1; }
+/* sem o "Desfazer" (só o aviso), o × vai para a ponta, com o desenho à mesma distância da borda que o texto do outro lado */
+.desfazer-texto + .desfazer-fechar { margin-left: auto; margin-right: 2px; }
 /* o trilho do tempo: um fio claro de 2 px embaixo; parado enquanto desfaz e no movimento reduzido */
 .desfazer-trilho {
   position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--papel) 55%, transparent);
@@ -1596,6 +1598,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .desfazer { left: 16px; right: 16px; translate: none; max-width: none; bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
   .desfazer .desfazer-botao { min-height: 44px; padding: 0 8px; font-size: 14px; }
   .desfazer-fechar { width: 44px; height: 44px; }
+  .desfazer-texto + .desfazer-fechar { margin-right: -5px; }
 }
 
 /* colar do Word: a claquete primeiro */
