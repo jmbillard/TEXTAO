@@ -12,6 +12,7 @@ import { trelloFalso } from './fixtures/trello-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
+import { novosDesde } from '../src/modelo/comentariosDoCard';
 import { darPapel } from './fixtures/papeis';
 import { chaveDeArte } from '../src/modelo/diferencas';
 import type { CardComPartes as Partes } from '../src/modelo/escolhasDoJuntar';
@@ -156,6 +157,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
       anexos: linhas('SELECT id, tipo, chave, card, trello FROM anexos ORDER BY id'),
       notas: linhas('SELECT * FROM notas_das_alteracoes ORDER BY id'),
       envios: linhas('SELECT * FROM envios ORDER BY roteiro_id'),
+      conversa: ['conversa_do_card ORDER BY id', 'avisos_da_conversa ORDER BY comentario_id, email', 'visitas_da_conversa ORDER BY email, producao', 'conversa_juntada'].map((t) => linhas(`SELECT * FROM ${t}`)),
       roteiros: linhas('SELECT id, meta, claquete_id FROM roteiros ORDER BY id'),
       trello: [51, 52, 53].map((n) => ({ ...t.cardDe(card(n)), itens: t.itensDe(card(n)), membros: [...t.cardDe(card(n)).membros].sort() })),
       comentarios: t.estado.comentarios.length,
@@ -471,6 +473,7 @@ async function cheio() {
     db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, trello, card) VALUES (?, 'card', ?, ?, 'image/png', x'00', ?, 'Ana Souza', 1, ?, ?)").run(`anexo-${roteiro}`, id, `${roteiro}.png`, ha(1), `espelho-${roteiro}`, card(n));
   }
   db.prepare("INSERT INTO notas_das_alteracoes (id, producao, arte, autor_email, autor_nome, papel, texto, em) VALUES ('notaB', ?, ?, 'caio@empresa.com', 'Caio Prates', 'designer', 'nota fictícia', ?)").run(b, chaveDeArte('ALTERAÇÃO: trocar a fonte'), ha(1));
+  for (const [quem, id] of [[ana, b], [caio, c]] as const) expect((await post(quem, `/api/producoes/${id}/conversa`, { texto: 'um comentário fictício' })).status).toBe(201);
   // as leituras que acertam as Claquetes, os vínculos do texto e o checklist visto, antes da foto
   for (const id of [b, c]) await ana(`/api/producoes/aberta?producao=${id}`);
   const claquete = (id: string) => (db.prepare('SELECT claquete_id FROM producoes WHERE id = ?').get(id) as { claquete_id: string }).claquete_id;
@@ -702,5 +705,117 @@ describe('juntar cards com as escolhas (#608)', () => {
     expect((await artes(c)).sort()).toEqual(['ALTERAÇÃO: trocar a fonte:false', 'CHROMA:true', 'LETTERING:false']);
     expect((await post(chefe, '/api/pendencias/desfazer', { passo })).status).toBe(200);
     igualAoDeAntes(tudo(), antes);
+  });
+});
+
+describe('a conversa do card que sai passa para o que fica (#608)', () => {
+  type Dito = { id: string; fio: string | null; texto: string; autor: { email: string }; criadoEm: string; chegouEm?: string; arquivos: { nome: string; caminho: string }[] };
+  type Lida = { comentarios: Dito[]; ultimaVisita: string | null; eu: string };
+  async function comConversa() {
+    const x = await preparado();
+    const { post, ana, caio, db, b, c } = x;
+    // a Ana e o Caio já entraram: são citáveis
+    for (const [email, nome] of [['ana@empresa.com', 'Ana Souza'], ['caio@empresa.com', 'Caio Prates']]) darPapel(db as never, email, 'designer', nome);
+    db.prepare('UPDATE usuarios SET visto_em = ?').run(new Date().toISOString());
+    const passa = () => new Promise((ok) => setTimeout(ok, 3));
+    const dizer = async (quem: typeof ana, id: string, corpo: Record<string, unknown>) => {
+      const r = await post(quem, `/api/producoes/${id}/conversa`, corpo);
+      expect(r.status, await r.clone().text()).toBe(201);
+      await passa();
+      return ((await r.json()) as { comentario: Dito }).comentario;
+    };
+    const ler = async (quem: typeof ana, id: string) => (await (await quem(`/api/producoes/${id}/conversa`)).json()) as Lida;
+    const visitar = async (quem: typeof ana, id: string) => (await post(quem, `/api/producoes/${id}/conversa/visto`, {}), await passa());
+    const novos = async (quem: typeof ana, id: string) => {
+      const l = await ler(quem, id);
+      return novosDesde(l.comentarios as never, l.ultimaVisita, l.eu).map((n) => l.comentarios.find((k) => k.id === n)!.texto);
+    };
+    const sino = async (quem: typeof ana) => ((await (await quem('/api/avisos')).json()) as { cards: Record<string, { n: number }> }).cards;
+    const textos = async (id: string) => (await ler(ana, id)).comentarios.map((k) => k.texto);
+    const subir = async (id: string) => ((await (await caio(`/api/producoes/${id}/conversa/arquivo`, { method: 'POST', body: 'conteúdo fictício', headers: { 'content-type': 'application/octet-stream', 'x-arquivo': 'nota.txt' } })).json()) as { arquivo: { id: string } }).arquivo.id;
+    const um = await dizer(ana, b, { texto: 'B1' });
+    await dizer(ana, c, { texto: 'C1' });
+    await dizer(caio, b, { texto: 'B1 resposta', fio: um.id });
+    const arquivo = await subir(b);
+    await dizer(caio, b, { texto: 'B2 @Ana Souza', arquivos: [arquivo] });
+    return { ...x, dizer, ler, visitar, novos, sino, textos, subir, um, arquivo };
+  }
+
+  it('vira uma conversa só, em ordem de data, com o autor, a resposta, o arquivo e o aviso; o desfazer devolve tudo', async () => {
+    const { juntar, desfazer, b, c, ana, ler, textos, sino, um, tudo, caio } = await comConversa();
+    const daConversa = () => [tudo().conversa, tudo().anexos];
+    const antes = daConversa();
+    const deB = (await ler(ana, b)).comentarios;
+    expect(await sino(ana)).toMatchObject({ [b]: { n: 1 } });
+    expect((await juntar(b, c)).status).toBe(200);
+    const { comentarios } = await ler(ana, c);
+    expect(comentarios.map((k) => k.texto)).toEqual(['B1', 'C1', 'B1 resposta', 'B2 @Ana Souza']);
+    for (const d of deB) expect(comentarios.find((k) => k.id === d.id)).toMatchObject(d);
+    expect(comentarios[2].fio).toBe(um.id);
+    expect(await (await ana(comentarios[3].arquivos[0].caminho)).text()).toBe('conteúdo fictício');
+    // o aviso antigo leva ao card que fica, sem aviso novo
+    expect(await sino(ana)).toEqual({ [c]: { n: 1, claquete: 'Jornal da Noite 21/12 SP' } });
+    expect(await sino(caio)).toEqual({});
+    expect((await desfazer(b)).status).toBe(200);
+    expect(await textos(c)).toEqual(['C1']);
+    igualAoDeAntes(daConversa(), antes);
+  });
+
+  it('o lido continua lido e o não lido, não lido, também depois de o card que ficou ser juntado a outro', async () => {
+    const { juntar, desfazer, a, b, c, ana, caio, novos, visitar, dizer } = await comConversa();
+    // a Ana leu B e nunca abriu C; o Caio leu C e nunca abriu B
+    await visitar(ana, b);
+    await visitar(caio, c);
+    await dizer(caio, b, { texto: 'B3' });
+    expect([await novos(ana, b), await novos(caio, b), await novos(caio, c)]).toEqual([['B3'], ['B1'], []]);
+    expect((await juntar(b, c)).status).toBe(200);
+    expect([await novos(ana, c), await novos(caio, c)]).toEqual([['B3'], ['B1']]);
+    expect((await juntar(c, a)).status).toBe(200);
+    expect([await novos(ana, a), await novos(caio, a)]).toEqual([['B3'], ['B1']]);
+    // lido depois de juntar, continua lido no card de onde veio
+    await visitar(ana, a);
+    expect(await novos(ana, a)).toEqual([]);
+    expect((await desfazer(c)).status).toBe(200);
+    expect([await novos(ana, c), await novos(caio, c)]).toEqual([[], ['B1']]);
+  });
+
+  it('o que se escreve depois de juntar fica no card que fica, também da aba que ainda mostra o que saiu', async () => {
+    const { juntar, desfazer, b, c, ana, caio, dizer, ler, textos, subir, um } = await comConversa();
+    const solto = await subir(b);
+    expect((await juntar(b, c)).status).toBe(200);
+    await dizer(ana, c, { texto: 'depois, em C', fio: um.id });
+    await dizer(caio, b, { texto: 'depois, pela aba de B', arquivos: [solto] });
+    expect((await textos(c)).slice(-2)).toEqual(['depois, em C', 'depois, pela aba de B']);
+    expect((await desfazer(b)).status).toBe(200);
+    expect(await textos(b)).toEqual(['B1', 'B1 resposta', 'B2 @Ana Souza']);
+    const emC = (await ler(ana, c)).comentarios;
+    // a resposta cujo comentário voltou para B vira um comentário de C, à vista
+    expect(emC.map((k) => [k.texto, k.fio])).toEqual([['C1', null], ['depois, em C', null], ['depois, pela aba de B', null]]);
+    expect(emC[2].arquivos).toHaveLength(1);
+  });
+
+  it('a gravação que falha depois de a conversa passar não some com comentário nem o deixa nos dois, ao juntar e ao desfazer', async () => {
+    const { juntar, desfazer, b, c, db, textos } = await comConversa();
+    const emB = await textos(b);
+    const falhar = () => db.prepare("CREATE TRIGGER falha BEFORE UPDATE OF apagada ON producoes BEGIN SELECT RAISE(ABORT, 'falha de mentira'); END").run();
+    falhar();
+    expect((await juntar(b, c)).status).toBe(500);
+    expect([await textos(b), await textos(c)]).toEqual([emB, ['C1']]);
+    db.prepare('DROP TRIGGER falha').run();
+    expect((await juntar(b, c)).status).toBe(200);
+    const juntos = await textos(c);
+    falhar();
+    expect((await desfazer(b)).status).toBe(500);
+    expect(await textos(c)).toEqual(juntos);
+    db.prepare('DROP TRIGGER falha').run();
+    expect((await desfazer(b)).status).toBe(200);
+    expect([await textos(b), await textos(c)]).toEqual([emB, ['C1']]);
+  });
+
+  it('nas Duplicadas também, e com os cards invertidos', async () => {
+    const { como, post, b, c, textos } = await comConversa();
+    const chefe = como('chefe@empresa.com');
+    expect((await post(chefe, '/api/pendencias/juntar', { producao: c, fica: b })).status).toBe(200);
+    expect(await textos(b)).toEqual(['B1', 'C1', 'B1 resposta', 'B2 @Ana Souza']);
   });
 });

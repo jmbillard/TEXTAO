@@ -95,6 +95,7 @@ const CONTRARIO = {
  *   (roteiro, 'fogo' | 'ia', chave) => tem marca, desmarcar: (roteiro, 'fogo' | 'ia', chave) }
  * @param deps.noTeable { atracoes: async () => [{ id, nome }], ligar: async (cardId, { nova, tira, exatos, viu }) } o link da
  *   atração na linha do card (servidor/projeto-do-padeiro.mjs, ligarAAtracao)
+ * @param deps.conversa a conversa do card (`passar`, `devolver`; `mudou([ids])` avisa as telas abertas nela)
  * @param deps.trello () => o Trello de agora
  * @param deps.pracas () => as praças da Configuração
  * @param deps.designers () => os designers ativos do cadastro: [{ nome, membro }]
@@ -102,9 +103,9 @@ const CONTRARIO = {
  * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), podePrazo(eu, id), porDe(eu),
  *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
  *   pessoas dos cards }
- * @returns { partes, juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos }
+ * @returns { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, emCurso, retomar, rota, caminhos }
  */
-export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
+export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS juntadas (
     id TEXT PRIMARY KEY,
     sai TEXT NOT NULL,
@@ -492,6 +493,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
       return { status: 500, corpo: { erro: `Não deu para juntar: ${motivo(e)}.${naoVoltou ? ' Não deu para desfazer tudo no Trello: confira o card.' : ' Nada mudou.'}` } };
     }
     console.log(`[juntar] ${por.email} juntou ${sai.claquete} em ${fica.claquete} (${p.incluir.length} arte(s))`);
+    conversa.mudou([sai.id, fica.id]);
     await depois(fica.id);
     return { status: 200, corpo: { feito: true, producao: sai.id, destino: fica.id, em: q.ultimaDe.get(sai.id).em } };
   }
@@ -606,6 +608,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
       gravarAsMarcas(fica.id, p);
       const osAnexos = mudarOsAnexos(p);
       const dasNotas = notas.passar(sai.id, fica.id, p.grupos.filter((g) => g.daSai).map((g) => g.antes));
+      const conversaEm = agora();
+      const soltos = conversa.passar({ juntada: id, de: sai.id, para: fica.id, em: conversaEm });
       const renomeadas = [...p.renomear, ...p.incluir.filter((a) => a.nome !== a.item).map((a) => ({ antes: a.item, depois: a.nome }))];
       for (const a of renomeadas) notas.renomear(fica.id, a.antes, a.depois);
       if (visto) producoes.guardarChecklistVisto(fica.id, vistoComAsVoltas(visto, voltas));
@@ -615,7 +619,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
 
       const deSai = producoes.doPROMeiro(sai.id, [{ tipo: 'cards-juntados', campo: 'saiu', antes: null, depois: p.claquete }], por);
       producoes.apagar(sai.id, { quem: por, como: 'juntada' });
-      q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
+      q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, conversa: { em: conversaEm, soltos }, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
@@ -688,6 +692,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
         }
         for (const a of [...renomear, ...incluir.map((x) => ({ antes: x.item, depois: x.nome }))]) if (a.antes !== a.depois) notas.renomear(j.fica.id, a.depois, a.antes);
         notas.voltar(dasNotas, sai);
+        // a junção de antes desta versão não levou a conversa
+        if (j.promeiro.conversa) conversa.devolver({ juntada: j.id, de: sai, para: j.fica.id, ...j.promeiro.conversa });
         // a nota escrita depois numa alteração que veio do outro card volta com ela
         notas.passar(j.fica.id, sai, incluir.map((a) => a.item));
         if (visto) producoes.guardarChecklistVisto(j.fica.id, visto);
@@ -701,6 +707,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
         return { status: 500, corpo: { erro: `O Trello voltou, mas o PROMeiro não: ${motivo(e)}.` } };
       }
       console.log(`[juntar] ${por.email} desfez a junção de ${j.plano.sai} em ${j.plano.fica}`);
+      conversa.mudou([sai, j.fica.id]);
       await depois(j.fica.id);
       return { status: 200, corpo: { feito: true, producao: sai, destino: j.fica.id } };
     });
@@ -712,6 +719,11 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
   const voltou = (sai, marca) => {
     const l = q.ultimaDe.get(sai);
     return !l || l.em !== marca || l.estado === 'desfeita';
+  };
+  /** O card em que `id` está agora: o que ficou, quando ele foi juntado a outro. */
+  const ondeEsta = (id) => {
+    const l = q.ultimaDe.get(id);
+    return l?.estado === 'feita' ? ondeEsta(l.fica) : id;
   };
   /** A junção em andamento do card `id` (ou de qualquer card, sem ele), para as leituras do Trello esperarem. */
   const emCurso = (id = null) => (id ? emAndamento.get(id) : emAndamento.size ? Promise.all(emAndamento.values()) : undefined)?.catch(() => {});
@@ -770,5 +782,5 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
   }
 
-  return { partes, juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos: CAMINHOS };
+  return { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, emCurso, retomar, rota, caminhos: CAMINHOS };
 }

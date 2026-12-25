@@ -1391,8 +1391,11 @@ abre também pelo arrasto, nas Produções:
   entregues (decisão do usuário, 25/12/2026). Trocar o prazo do card que fica pede a permissão do prazo (ou ter criado a
   Produção), como no card aberto: sem ela, fica o prazo dele, e a outra opção aparece desligada. As escolhas valem igual
   nos três lugares, e a regra no servidor é uma só.
-  Os anexos passam para o card que fica, só no PROMeiro: o espelho no Trello continua no card arquivado. A conversa e as
-  campanhas do card que sai não passam.
+  Os anexos passam para o card que fica, só no PROMeiro: o espelho no Trello continua no card arquivado. A **conversa** do
+  card que sai passa inteira para o que fica, em ordem de data, com o autor, as respostas e os arquivos (decisão do
+  usuário, 25/12/2026): ninguém ganha aviso novo, o lido continua lido, e o aviso antigo leva ao card que fica. O desfazer
+  devolve cada comentário ao card dele; o escrito depois de juntar fica no card que fica. As campanhas do card que sai não
+  passam.
   Depois de juntar, as artes que ficam entram nas **Artes do card** que fica (com quem fez e o estado), a linha do tempo
   registra, e o card que sai é arquivado no Trello com um comentário apontando para o que fica. No PROMeiro, a Produção
   do card que sai é **apagada**, não arquivada, para não contar duas vezes nos dados da produção (decisão do usuário,

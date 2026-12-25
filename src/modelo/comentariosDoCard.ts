@@ -9,18 +9,20 @@ import type { Comentario } from './comentarios.ts';
 export interface ComentarioDoCard extends Comentario {
   /** quando foi editado pela última vez (a marca "editado") */
   editadoEm?: string | null;
+  /** veio de outro card ao juntar (#608): a hora da junção, ou '' quando quem lê já o tinha lido */
+  chegouEm?: string;
   /** #526: o que foi junto (a imagem); o texto é opcional quando há arquivo */
   arquivos?: ArquivoDaConversa[];
 }
 
 /**
  * Os comentários novos para quem olha desde a última visita dela ao card (o painel aberto): os dos outros, escritos
- * depois da visita. Sem visita, todos os dos outros. Por pessoa e por card. Devolve os ids, na ordem da lista.
+ * depois da visita (ou, vindos de outro card, juntados depois dela sem ter sido lidos). Sem visita, todos os dos outros. Por pessoa e por card. Devolve os ids, na ordem da lista.
  */
-export function novosDesde(lista: readonly Comentario[], ultimaVisita: string | null, eu: string): string[] {
+export function novosDesde(lista: readonly ComentarioDoCard[], ultimaVisita: string | null, eu: string): string[] {
   if (!eu) return [];
   const email = eu.toLowerCase();
-  return lista.filter((c) => c.autor.email.toLowerCase() !== email && (!ultimaVisita || c.criadoEm > ultimaVisita)).map((c) => c.id);
+  return lista.filter((c) => c.autor.email.toLowerCase() !== email && c.chegouEm !== '' && (!ultimaVisita || (c.chegouEm ?? c.criadoEm) > ultimaVisita)).map((c) => c.id);
 }
 
 /** Editar é só de quem escreveu (a qualquer momento); apagar é de quem escreveu e do administrador. */

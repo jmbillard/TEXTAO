@@ -1888,6 +1888,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     producoes,
     anexos,
     notas: notasDasAlteracoes,
+    conversa: { ...conversaDoCard, mudou: (ids) => ids.forEach((id) => void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${id}`, por: '' }).catch(() => {})) },
     trello: () => trello,
     pracas: () => pracas,
     designers: () => pessoas.designersAtivos(),
@@ -8555,7 +8556,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
    */
-  async function rotaDaConversa(req, res, eu, producao, acao, cid) {
+  async function rotaDaConversa(req, res, eu, pedida, acao, cid) {
+    // a aba que ainda mostra o card juntado a outro conversa no que ficou (#608)
+    const producao = juntarCards.ondeEsta(pedida);
     if (!producao || producao.length > 100 || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
     if ((acao || cid ? ['POST'] : ['GET', 'POST']).indexOf(req.method) < 0) return json(res, 405, { erro: 'Método não permitido.' });
     const agora = relogio().toISOString();
@@ -8601,7 +8604,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (req.method === 'GET')
       return json(res, 200, {
-        comentarios: conversaDoCard.daProducao(producao),
+        comentarios: conversaDoCard.daProducao(producao, eu.email),
         ultimaVisita: conversaDoCard.ultimaVisita(eu.email, producao),
         pessoas: await citaveis(),
         escreve: pode(eu, 'comentar'),

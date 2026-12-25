@@ -56,4 +56,5 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] O inverter mantém as escolhas e as artes renomeadas e apagadas.
 - [x] O título, o par e os botões ficam sempre à vista, e só a tabela rola, com o cabeçalho das colunas preso. A rolagem fica dentro do recuo da janela, longe do canto arredondado.
 - [x] Sem a permissão do prazo no card que fica, o prazo do outro card aparece desligado, com o motivo na dica, e o do card que fica continua escolhido.
+- [x] Decisão do usuário (25/12/2026): depois de juntar, a conversa do card que fica mostra os comentários dos dois cards em ordem de data, com as respostas embaixo do comentário delas, e a janela não ganha texto novo por isso.
 - [x] Cada linha da tabela é uma parada do Tab, e as setas trocam a opção.
