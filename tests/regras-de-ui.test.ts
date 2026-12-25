@@ -59,9 +59,18 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);
   });
 
-  it('nenhuma duração solta: o movimento anda nos tokens (--rapido, --medio, --dobra, --aceso, --realce), em todo arquivo (#619)', () => {
+  it('nenhuma duração solta: o movimento anda nos tokens (--rapido, --medio, --dobra, --aceso, --tempo-do-realce), em todo arquivo (#619)', () => {
     const achados = todos.flatMap((f) => acharDuracoesSoltas(f.nome, f.conteudo));
     expect(novos(achados, DURACOES_SOLTAS_CONHECIDAS), 'use um token de duração de src/estilos.css (no código, o msDoToken), ou crie o token').toEqual([]);
+  });
+
+  it('o token é duração ou cor, nunca os dois: o tema que troca a cor apagava a duração de mesmo nome', () => {
+    const css = todos.filter((f) => /^src\/estilos(Visuais)?\.css$/.test(f.nome)).map((f) => semComentarios(f.conteudo, true)).join('\n');
+    const nomes = (valor: RegExp) => new Set([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].filter((m) => valor.test(m[2])).map((m) => m[1]));
+    const cores = nomes(/^(#|rgb|hsl|color-mix)/);
+    const duracoes = [...nomes(/^[\d.]+m?s$/)];
+    expect(duracoes).toContain('--tempo-do-realce');
+    expect(duracoes.filter((n) => cores.has(n))).toEqual([]);
   });
 
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {

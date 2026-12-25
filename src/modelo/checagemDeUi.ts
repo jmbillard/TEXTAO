@@ -5,7 +5,7 @@
    - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem);
    - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias);
    - o `SeletorComIcones` com mais de 3 opções (com mais, a escolha vai na `EscolhaNoBalao`);
-   - duração solta (o movimento anda nos tokens `--rapido`, `--medio`, `--dobra`, `--aceso`, `--realce`).
+   - duração solta (o movimento anda nos tokens `--rapido`, `--medio`, `--dobra`, `--aceso`, `--tempo-do-realce`).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
