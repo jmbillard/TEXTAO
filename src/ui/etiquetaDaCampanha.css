@@ -67,6 +67,8 @@
 
 /* o "+N": um número que rola quando muda */
 .campanha-mais { flex: none; display: inline-flex; align-items: center; height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border-radius: 999px; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); overflow: hidden; }
+/* o Inter sobe o "+" colado a um número; separado do número que rola, o sinal sobe por aqui */
+.campanha-mais-sinal { baseline-shift: 0.0716em; }
 .campanha-mais-n { animation: campanha-mais-rola 0.32s var(--suave) both; }
 /* um pedaço do texto do SVG não aceita `transform` nem `opacity`: rola pela linha de base */
 @keyframes campanha-mais-rola { from { fill-opacity: 0; baseline-shift: -0.7em; } }

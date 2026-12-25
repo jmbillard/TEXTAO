@@ -91,7 +91,8 @@ export function EtiquetaDaCampanha({ campanhas, modo = 'compacta', tirar, abrir:
       {mais > 0 && (
         <span className="campanha-mais" title={resto.join(' · ')} aria-hidden="true">
           <TextoDaBolinha texto={`+${mais}`}>
-            +<tspan key={mais} className="campanha-mais-n">{mais}</tspan>
+            <tspan className="campanha-mais-sinal">+</tspan>
+            <tspan key={mais} className="campanha-mais-n">{mais}</tspan>
           </TextoDaBolinha>
         </span>
       )}

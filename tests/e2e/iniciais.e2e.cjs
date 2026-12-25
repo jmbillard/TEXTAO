@@ -277,7 +277,7 @@ async function abrirAmostra(s, { densidade, estilo = 'classico', parado = true }
     const { default: { createRoot } } = await import('/@id/react-dom/client');
     window.mioloDaBolinha = async (texto, desenho) => {
       const lugar = document.createElement('div');
-      createRoot(lugar).render(createElement(TextoDaBolinha, { texto }, desenho && ['+', createElement('tspan', { key: 'n', className: desenho }, texto.slice(1))]));
+      createRoot(lugar).render(createElement(TextoDaBolinha, { texto }, desenho && [createElement('tspan', { key: 's', className: 'campanha-mais-sinal' }, '+'), createElement('tspan', { key: 'n', className: desenho }, texto.slice(1))]));
       while (!lugar.firstChild) await new Promise((ok) => setTimeout(ok));
       return lugar.innerHTML;
     };
@@ -298,7 +298,8 @@ const montarAmostra = (p, html, textos, tamanho) =>
       d.style.cssText = 'position:fixed;inset:0;height:100%;padding:0;display:block;background:#fff;z-index:99999;font:14px/1.5 var(--sans)';
       let k = 0;
       for (const t of textos) {
-        const miolo = await window.mioloDaBolinha(t);
+        // o "+N" da campanha tem o sinal e o número separados, como no app
+        const miolo = await window.mioloDaBolinha(t, html.includes('campanha-mais') ? 'campanha-mais-n' : undefined);
         for (let fx = 0; fx < 4; fx++)
           for (let fy = 0; fy < 4; fy++, k++) {
             const lugar = document.createElement('div');
