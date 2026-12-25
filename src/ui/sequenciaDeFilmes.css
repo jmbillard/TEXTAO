@@ -69,7 +69,7 @@
 /* A tela final (#84): o último item da faixa. O fundo cobre a imagem de cima quando ela entra; o corpo rola na vertical
    e o Enviar fica embaixo, ao alcance do polegar. */
 .sequencia-fim { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; background: var(--mesa); }
-/* o corpo, a conta, as pendências, o envio e o Enviar: a peça ResumoDoEnvio (resumoDoEnvio.css) */
+/* o corpo, a conta, as pendências, o envio e o Enviar: a peça ResumoDosCards (resumoDosCards.css) */
 /* a ficha do filme (V3/V4): o Corrigir e o Acrescentar filme no pé do card, no tamanho do polegar */
 .card-celular > .cc-ficha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
 /* o pé do card (o Corrigir e o "+ filme") fica preso embaixo, sempre à vista, e o meio rola (o iPhone com as barras do

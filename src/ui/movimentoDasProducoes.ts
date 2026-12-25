@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PointerDoReact, type RefObject } from 'react';
 import { moverAPraca } from '../modelo/producoesPorPraca';
+import { SUAVE } from './cena';
 import { semMovimento } from './util';
 
 /* O movimento da tela de produções (#159): o que muda de lugar desliza em vez de pular, e as praças se arrumam
    arrastando. Rápido (de 150 a 250 ms), na curva --suave, e nada com prefers-reduced-motion. */
 
-/** A curva --suave de estilos.css, para as animações feitas aqui. */
-const SUAVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 export const DURACAO_DO_DESLIZE = 240;
 /** Mais do que isso de uma vez (uma releitura que muda a tela toda) não desliza: o olho não acompanha. */
 const MAX_DESLIZANDO = 30;
