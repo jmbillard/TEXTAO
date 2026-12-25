@@ -1,5 +1,6 @@
 /* A sanfona da semana (#378, SanfonaDaSemana.tsx): os 7 dias lado a lado, o escolhido largo. Os fechados no fundo da
-   pilha; hoje no fundo tingido com o fio fino; a espiada tracejada. Nada de "unha" e nenhum rabisco marcando dia.
+   pilha; hoje no fundo tingido com o fio fino; a espiada num painel por cima dos vizinhos. Nada de "unha" e nenhum
+   rabisco marcando dia.
    No tablet e no celular, o seletor (uma célula por dia) fica preso no alto ao rolar. */
 
 :root {
@@ -25,8 +26,6 @@
 .sanfona-fechado { box-sizing: border-box; display: block; width: 100%; min-width: 0; min-height: 120px; padding: 10px 8px; border-radius: 12px; background: var(--sanfona-pilha); cursor: pointer; container-type: inline-size; transition: background-color var(--medio) var(--suave); }
 .sanfona-fechado:hover { background: color-mix(in srgb, var(--tinta) 7%, var(--mesa)); }
 .sanfona-aberto.hoje, .sanfona-fechado.hoje { background: var(--sanfona-hoje); box-shadow: var(--sanfona-hoje-fio); }
-.sanfona-espiada { outline: 2px dashed color-mix(in srgb, var(--ultra) 45%, transparent); outline-offset: -2px; cursor: pointer; }
-.sanfona-espiada-nota { display: block; margin: 0 4px 6px; font: 500 13px/1.2 var(--sans); color: var(--ultra-tinta); }
 
 /* o seletor (tablet e celular): o dia da semana, o número e a Conta, empilhados; o marcado (o escolhido; nas colunas,
    hoje, #455) no fundo tingido com o fio */
@@ -55,18 +54,12 @@
 /* o dia vazio: o texto do vazio (só em hoje e nos dias que vêm) */
 .sanfona-vazio { padding: 2px 4px; }
 
-/* alturaNaTela (e as colunas, #455): cada coluna com a altura limitada à tela, rolando sozinha (como as colunas das Produções); o que rola é
-   um filho de dentro (o .sanfona-rolo), recuado do raio pelo preenchimento da caixa; o cabeçalho (computador) ou o
-   seletor (tablet, preso no alto) ficam à vista. --sanfona-acima: o que fica em cima da coluna (o cabeçalho e a
-   folga, ou o seletor preso e a folga) */
-.sanfona.altura-na-tela { --sanfona-acima: 46px; --sanfona-pe: 12px; }
-.sanfona-tablet.altura-na-tela { --sanfona-acima: 96px; }
-.sanfona.altura-na-tela :is(.sanfona-aberto, .sanfona-fechado) { overflow: clip; }
+/* nas colunas (#455), o que rola é um filho de dentro (o .sanfona-rolo), recuado do raio pelo preenchimento da caixa;
+   --sanfona-acima: o que fica em cima da coluna (a célula do seletor e a folga) */
 .sanfona-rolo {
   max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); overflow-y: auto; overflow-x: hidden;
   overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; min-width: 0;
 }
-.sanfona-fechado .sanfona-rolo { max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); }
 
 /* #455, a forma em colunas (a Agenda, no tablet e no computador): cada dia do seletor com a sua coluna logo abaixo, as 7
    da mesma largura e todas abertas (nada muda de largura: sem peso, sem espiada, sem transição). A célula do seletor,
@@ -88,6 +81,67 @@
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .sanfona-dia.em-coluna > .sanfona-aberto[data-rolada]::after { opacity: 1; }
+
+/* ---------- o computador (SanfonaNoComputador.tsx): só a página rola, nenhum dia tem altura máxima. O anel da espera fica
+   em volta da conta do dia, fora dela: não cobre, não empurra e não muda o tamanho de nada ---------- */
+/* o dia vai até o pé da semana, para o cabeçalho dele ficar preso no alto enquanto ela passa; o que rola passa por baixo */
+.sanfona-com-espiada { align-items: stretch; }
+.sanfona-com-espiada > .sanfona-dia { gap: 0; }
+.sanfona-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; }
+/* o fundo só com a semana presa: o da página inteira, no ponto em que a faixa está (useFundoDoCabecalho) */
+.sanfona-cab-fundo { position: absolute; inset: 0; z-index: -1; overflow: clip; visibility: hidden; }
+.sanfona-cab-fundo > i { position: absolute; top: 0; left: 0; background: var(--mesa-fundo, var(--mesa)); background-color: var(--mesa); }
+[data-preso] .sanfona-cab-fundo { visibility: visible; }
+.sanfona-com-espiada .sanfona-aberto, .sanfona-com-espiada .sanfona-fechado { overflow: clip; }
+/* o dia aberto guarda o foco de quem o abriu pelo teclado */
+.sanfona-com-espiada [tabindex='-1']:focus { outline: none; }
+.sanfona-com-espiada [tabindex='-1']:focus-visible { outline: 2px solid var(--ultra); outline-offset: -1px; }
+.sanfona-com-espiada .sanfona-cab { flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 3px; }
+.sanfona-com-espiada .sanfona-cab:not(.largo) .sanfona-rotulo { font-size: 11.5px; }
+.sanfona-com-espiada .sanfona-rotulo { flex: none; white-space: nowrap; }
+.sanfona-conta { position: relative; flex: none; display: inline-grid; min-width: 20px; height: 20px; }
+.sanfona-anel { position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; pointer-events: none; opacity: 0; transition: opacity var(--medio) var(--suave); }
+.sanfona-anel rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 12px; fill: none; stroke-width: 2; }
+.sanfona-anel-fundo { stroke: color-mix(in srgb, var(--tinta) 14%, transparent); }
+/* parado, o anel está aberto; interrompido, volta a abrir enquanto some */
+.sanfona-anel-conta { stroke: var(--tinta2); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; transition: stroke-dashoffset var(--medio) var(--suave); }
+.sanfona-anel[data-fase] { opacity: 1; }
+.sanfona-anel[data-fase='conta'] .sanfona-anel-conta { animation: sanfona-anel-fecha var(--sanfona-espera) linear forwards; }
+.sanfona-anel[data-fase='volta'] .sanfona-anel-conta { animation: sanfona-anel-abre var(--sanfona-volta) linear forwards; }
+@keyframes sanfona-anel-fecha { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes sanfona-anel-abre { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+
+/* o dia espiado: o painel por cima dos vizinhos, preso à coluna dele (o cabeçalho da coluna fica à vista). Ele se abre a
+   partir da coluna e volta para ela */
+.sanfona-com-espiada > :has(> .sanfona-espiada) { z-index: 6; }
+.sanfona-com-espiada > :has(> .sanfona-espiada[data-saindo]) { z-index: 5; }
+.sanfona-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container: sanfona-espiada / inline-size; animation: sanfona-espiada-abre 0.28s var(--suave) both; }
+/* a página rola um pouco além do fim do painel */
+.sanfona-espiada::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 24px; pointer-events: none; }
+.sanfona-espiada.hoje { background: var(--sanfona-hoje); }
+/* no Retrô, o contorno dos menus e um fundo mais claro que o da página */
+:root[data-estilo='retro'] .sanfona-espiada { background: color-mix(in srgb, var(--papel) 50%, var(--mesa)); box-shadow: var(--px-contorno), var(--sombra-menu); }
+.sanfona-espiada[data-saindo] { pointer-events: none; animation: sanfona-espiada-fecha var(--medio) var(--suave) both; }
+@keyframes sanfona-espiada-abre { from { opacity: 0; clip-path: inset(0 var(--sanfona-corte) 0 var(--sanfona-corte-e) round 12px); } to { clip-path: inset(-60px round 12px); } }
+@keyframes sanfona-espiada-fecha { from { clip-path: inset(-60px round 12px); } to { opacity: 0; clip-path: inset(0 var(--sanfona-corte) 0 var(--sanfona-corte-e) round 12px); } }
+.sanfona-espiada-cab { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; cursor: pointer; font: 400 12.5px/16px var(--sans); color: var(--tinta3); }
+.sanfona-espiada-cab b { font: 600 15px/20px var(--sans); color: var(--tinta); }
+.sanfona-espiada-cab:hover span { color: var(--tinta); }
+.sanfona-espiada-cab:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.sanfona-com-espiada > :has(> .sanfona-espiada:not([data-saindo])) .sanfona-rotulo { color: var(--tinta); }
+
+/* o corpo já na largura final, revelado pelo dia que se alarga */
+.sanfona-com-espiada .sanfona-miolo { container-type: inline-size; animation: sanfona-surge var(--medio) var(--suave) both; }
+@keyframes sanfona-surge { from { opacity: 0; } }
+
+/* sem movimento, os dias trocam direto; o anel continua: é o relógio, não enfeite */
+@media (prefers-reduced-motion: reduce) {
+  /* a transição de 0,01 ms do app deixa um quadro com o contorno preto e o título pequeno */
+  .sanfona-com-espiada [class*='sanfona-'] { transition: none !important; }
+  .sanfona-espiada { animation: none !important; }
+  .sanfona-anel[data-fase='conta'] .sanfona-anel-conta { animation-duration: var(--sanfona-espera) !important; }
+  .sanfona-anel[data-fase='volta'] .sanfona-anel-conta { animation-duration: var(--sanfona-volta) !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sanfona { transition: none; }

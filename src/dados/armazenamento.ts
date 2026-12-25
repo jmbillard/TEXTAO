@@ -2539,13 +2539,19 @@ export type JaNoDia = { editor: string };
 /** As claquetes das Produções perto do dia que ainda não estão nele e o que o Teable tem no dia e não casa (#199). */
 export const lerAsClaquetesDoMontar = (dia: string) => pedir<ClaquetesDoMontar>(`/api/montar-pauta/claquetes?dia=${dia}`);
 /** "Para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta. */
-export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[] }>('/api/pauta/para-escalar').then((r) => r.claquetes);
-/** Leva a claquete do "para escalar" para o dia e o editor (#424): só no rascunho do dia (publica-se no Montar). */
-export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } | null; jaNoDia?: JaNoDia; daLista?: DaLista }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
+export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[]; comDia: LinhaDaPauta[] }>('/api/pauta/para-escalar');
+/** O lugar de uma claquete na pauta: o dia e o editor ('' é sem editor). */
+export type LugarNaPauta = { dia: string; editor: string };
+/** De onde a claquete saiu, como o servidor devolve; o desfazer manda de volta. */
+export type VoltaDaClaquete = Record<string, unknown>;
+/** Leva a claquete para o dia e o editor (#424), só no rascunho do dia (publica-se no Montar): a do "para escalar" sem
+    dia entra; com `de`, a que já tem dia sai de lá. */
+export const escalarNaPauta = (claquete: string, dia: string, editor: string, de?: LugarNaPauta) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } | null; jaNoDia?: JaNoDia; daLista?: DaLista; volta?: VoltaDaClaquete }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor, de }) });
 /** A levada que veio do "Para distribuir" do dia: de quem era, para o desfazer a devolver para lá. */
 export type DaLista = { deQuem: string };
-/** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar"; a que veio da lista, à lista. */
-export const desfazerEscalarNaPauta = (dia: string, demanda: string, daLista?: DaLista) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda, daLista }) });
+/** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar"; a que veio da lista, à lista; com
+    `volta`, ao lugar em que estava, se ainda está com o `editor`. */
+export const desfazerEscalarNaPauta = (dia: string, demanda: string, { daLista, volta, editor }: { daLista?: DaLista; volta?: VoltaDaClaquete; editor?: string } = {}) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda, daLista, volta, editor }) });
 /** Quais destes textos casam com uma Produção no dia (#199): o colar da planilha só põe no rascunho o que casa. */
 export const quaisCasam = (dia: string, textos: readonly string[]) => pedir<{ casam: boolean[] }>(`/api/montar-pauta/casam?dia=${dia}`, { method: 'POST', body: JSON.stringify({ textos }) }).then((r) => r.casam);
 /** Leva uma claquete de "Para distribuir" para a posição (antes de `antesDe`, ou no fim). */

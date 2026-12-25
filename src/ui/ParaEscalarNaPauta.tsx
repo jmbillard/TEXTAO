@@ -1,23 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { desfazerEscalarNaPauta, escalarNaPauta, lerParaEscalar, lerSemanaDaPauta } from '../dados/armazenamento';
+import { createPortal } from 'react-dom';
+import { desfazerEscalarNaPauta, escalarNaPauta, lerParaEscalar, lerSemanaDaPauta, type LugarNaPauta } from '../dados/armazenamento';
 import { useAoMudar } from './aoVivo';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { colunasDoDia, segundaDaSemana, semanaVizinha, type ClaqueteParaEscolher, type LinhaDaPauta } from '../modelo/pauta';
+import { semEditorPorDia } from '../modelo/diaDaPauta';
 import { comOsEscalados, noRascunhoPorDia } from '../modelo/pautaNaSanfona';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
-import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
-import { BuscaNoMontar, ClaquetesDasProducoes, type Destino } from './ColunaDaPauta';
-import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta } from './pecasDaPauta';
-import './montarPauta.css';
+import { lerLugar, soltaNoEditor, useArrastar } from './arrastar';
+import { BuscaNoMontar, type Destino } from './ColunaDaPauta';
+import { diaCurto, ListaParaEscalar, type ClaqueteDaLista } from './ListaParaEscalar';
+import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta, type AbrirClaquete } from './pecasDaPauta';
 
-/* "Para escalar" na Pauta da edição (#424, ADR 0013): as Produções sem dia, só para quem monta a pauta. É a mesma lista
-   "Das Produções" do Montar a pauta (ClaquetesDasProducoes, sem o "+": a Pauta não tem "Para distribuir"), com o mesmo
-   arrastar (arrastar.ts: no mouse, o cartão inteiro; no dedo, a alça) e o mesmo "Pôr em…" (o caminho no celular e
-   pelo teclado). Recebe o bloco de cada editor do dia aberto da sanfona (EditorQueRecebe). Soltar leva a claquete para
-   o dia e o editor, só no rascunho (decisão do usuário): a Pauta relê e a mostra "no rascunho" no bloco do editor, e a
-   caixinha do desfazer diz "No rascunho · publique no Montar a pauta" e a devolve ao "para escalar". A lupa do topo
-   filtra a lista. */
+/* "Para escalar" na Pauta (#424, ADR 0013), só para quem monta a pauta: numa lista só, as claquetes que têm dia e estão
+   sem editor e as Produções sem dia (ListaParaEscalar.tsx), com o arrastar (arrastar.ts: no mouse, o cartão inteiro; no
+   dedo, a alça) e o "Pôr em…" (o caminho no celular e pelo teclado). Recebe o bloco de cada editor, no dia aberto e na
+   espiada. Soltar leva a claquete para o dia e o editor, só no rascunho (decisão do usuário): a Pauta relê e a mostra "no
+   rascunho" no bloco do editor, e a caixinha do desfazer a devolve para onde estava. A lupa do topo filtra a lista. */
 
 /** O arrastar do "para escalar", para o bloco do editor no dia aberto: o que está por cima e se há algo indo. */
 const ArrasteNaPauta = createContext<{ sobre: string; indo: boolean; escalados: boolean } | null>(null);
@@ -27,27 +27,12 @@ const ArrasteNaPauta = createContext<{ sobre: string; indo: boolean; escalados: 
 export const useRecebeNaPauta = () => !!useContext(ArrasteNaPauta)?.escalados;
 
 /** O bloco do editor do dia aberto que recebe a claquete do "para escalar" (só para quem monta a pauta): o
-    `data-solta` e o fundo tingido enquanto algo vem e quando está por cima. */
+    lugar de soltar e se algo vem ou está por cima (as opções do `BlocoDaPessoa`). */
 export function useEditorQueRecebe(dia: string, editor: string) {
   const arraste = useContext(ArrasteNaPauta);
   if (!arraste || !editor) return {};
-  const valor = soltaNoEditor(dia, editor);
-  return { 'data-solta': valor, className: `${arraste.indo ? ' recebe' : ''}${arraste.sobre === valor ? ' sobre' : ''}` };
-}
-
-interface Props {
-  /** o dia aberto na sanfona: o "Pôr em…" oferece os editores dele */
-  dia: string;
-  linhas: readonly LinhaDaPauta[];
-  /** a escala dos dias (os escalados sem nada também recebem, com `escalados`) */
-  escala?: readonly EscalaNaPauta[];
-  /** a pauta é só do PROMeiro (sem o Teable): os escalados sem nada aparecem vazios para receber */
-  escalados: boolean;
-  /** o termo da lupa do topo */
-  busca: string;
-  /** a Pauta relê depois de levar */
-  reler: () => void;
-  children: ReactNode;
+  const solta = soltaNoEditor(dia, editor);
+  return { solta, recebe: arraste.sobre === solta ? ('sobre' as const) : arraste.indo ? ('indo' as const) : undefined };
 }
 
 /**
@@ -58,6 +43,7 @@ interface Props {
  */
 export function useParaEscalar(reler: () => void, ligado = true) {
   const [claquetes, setClaquetes] = useState<ClaqueteParaEscolher[] | null>(null);
+  const [comDia, setComDia] = useState<LinhaDaPauta[]>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   // as levadas (a chave; true depois de gravada) saem da lista na hora. A gravada só volta a valer o que o servidor diz
@@ -69,10 +55,11 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     const esta = ++ultimaLeitura.current;
     const jaGravadas = [...levadas.current].filter(([, gravada]) => gravada).map(([chave]) => chave);
     void lerParaEscalar().then(
-      (cs) => {
+      ({ claquetes: cs, comDia: linhas }) => {
         if (esta !== ultimaLeitura.current) return;
         for (const chave of jaGravadas) levadas.current.delete(chave);
         setClaquetes(cs);
+        setComDia(linhas);
         setErro('');
       },
       (e: unknown) => setErro(e instanceof Error ? e.message : String(e)),
@@ -82,13 +69,15 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   useReleitura(ler);
   useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
-  const levar = async (c: ClaqueteParaEscolher, diaAlvo: string, editor: string) => {
+  /** @param c com `de`, a que já tem dia muda de lugar */
+  const levar = async (c: { chave: string; claquete: string; de?: LugarNaPauta }, diaAlvo: string, editor: string) => {
     levadas.current.set(c.chave, false);
     setClaquetes((cs) => cs?.filter((x) => x.chave !== c.chave) ?? cs);
+    setComDia((ls) => ls.filter((l) => l.id !== c.chave));
     setAviso('');
     try {
       // só no rascunho (decisão do usuário): a publicação não muda; a Pauta mostra a claquete "no rascunho"
-      const { demanda, jaNoDia, daLista } = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      const { demanda, jaNoDia, daLista, volta, editor: com } = await escalarNaPauta(c.claquete, diaAlvo, editor, c.de);
       levadas.current.set(c.chave, true);
       reler();
       // já estava no dia: nada foi gravado, então não há o que desfazer, só o aviso
@@ -100,16 +89,17 @@ export function useParaEscalar(reler: () => void, ligado = true) {
       const fechar = () => setCaixinha((x) => (x?.id === demanda.id ? null : x));
       const desfazer = () => {
         setCaixinha((x) => (x ? { ...x, ocupado: true } : x));
-        void desfazerEscalarNaPauta(diaAlvo, demanda.id, daLista).then(
+        void desfazerEscalarNaPauta(diaAlvo, demanda.id, { daLista, volta, editor: com }).then(
           () => (fechar(), reler(), ler()),
-          (e: unknown) => (fechar(), setAviso(e instanceof Error ? e.message : String(e))),
+          (e: unknown) => (fechar(), setAviso(e instanceof Error ? e.message : String(e)), reler(), ler()),
         );
       };
+      const deOutroDia = c.de && c.de.dia !== diaAlvo ? c.de.dia : '';
       setCaixinha({
         id: demanda.id,
         texto: (
           <>
-            No rascunho · publique no <a href={`#/pauta/montar/${diaAlvo}`}>Montar a pauta</a>
+            {deOutroDia && `De ${diaCurto(deOutroDia)} para ${diaCurto(diaAlvo)}. `}No rascunho · publique {deOutroDia && 'os dois dias '}no <a href={`#/pauta/montar/${diaAlvo}`}>Montar a pauta</a>
           </>
         ),
         desfazer,
@@ -118,6 +108,8 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     } catch (e) {
       levadas.current.delete(c.chave);
       setAviso(e instanceof Error ? e.message : String(e));
+      // o servidor recusou porque alguém mexeu antes: a pauta à vista também está velha
+      reler();
     } finally {
       ler();
     }
@@ -130,7 +122,8 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
   // o aviso sem o que desfazer é do dia em que se escolheu
   const tirarOAviso = useCallback(() => setCaixinha((x) => (x?.desfazer ? x : null)), []);
-  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha, tirarOAviso };
+  const comDiaVistas = useMemo(() => comDia.filter((l) => !levadas.current.has(l.id)), [comDia]);
+  return { claquetes, vistas, comDia: comDiaVistas, erro, aviso, levar, porEm, caixinha, tirarOAviso };
 }
 
 /** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
@@ -176,24 +169,73 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
   return { ...escalar, destinos, noRascunho, versoesNoRascunho };
 }
 
-export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
-  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes, tirarOAviso } = useParaEscalar(reler);
+/** Uma semana lida, com o que a lista precisa dela: os editores de cada dia. */
+export interface SemanaParaEscalar {
+  dias: readonly string[];
+  linhas: readonly LinhaDaPauta[];
+  escala?: readonly EscalaNaPauta[];
+  origem: string;
+}
+
+interface Props {
+  /** o dia aberto na sanfona: o "Pôr em…" da claquete sem dia oferece os editores dele */
+  dia: string;
+  hoje: string;
+  lidas: readonly SemanaParaEscalar[];
+  escalar: ReturnType<typeof useParaEscalar>;
+  /** o termo da lupa do topo */
+  busca: string;
+  abrir: AbrirClaquete;
+  /** quantas da lista batem com a busca */
+  achou: (n: number) => void;
+  /** a lista espera a semana: aparecer antes dela a empurraria */
+  pronta: boolean;
+  children: ReactNode;
+}
+
+export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, achou, pronta, children }: Props) {
+  const { vistas, comDia, erro, aviso, levar, caixinha, claquetes, tirarOAviso } = escalar;
   useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
-  const destinos = useMemo(() => destinosDoDia(dia, linhas, escala, escalados), [dia, linhas, escala, escalados]);
-  const { iniciar, arrastado, sobre } = useArrastar(
-    (item: ItemArrastado, lugar: LugarDeSoltar) => item.tipo === 'producao' && lugar.tipo === 'editor',
-    (item: ItemArrastado, lugar: LugarDeSoltar) => {
-      const c = claquetes?.find((x) => x.chave === item.id);
-      if (c && lugar.dia) void levar(c, lugar.dia, lugar.id);
+  const escalados = lidas[0]?.origem === 'promeiro';
+  const editoresDe = useCallback(
+    (d: string): Destino[] => {
+      const s = lidas.find((x) => x.dias.includes(d));
+      return s ? destinosDoDia(d, s.linhas, s.escala, escalados).map((x) => ({ ...x, grupo: diaCurto(d) })) : [];
+    },
+    [lidas, escalados],
+  );
+  const lista = useMemo((): ClaqueteDaLista[] => [...semEditorPorDia(comDia, hoje, dia).map((linha) => ({ chave: linha.id, linha })), ...(vistas ?? []).map((c) => ({ chave: c.chave, semDia: c }))], [comDia, vistas, hoje, dia]);
+  const soltar = (chave: string, alvo: string, editor: string) => {
+    const linha = comDia.find((l) => l.id === chave);
+    if (linha) return void levar({ chave, claquete: linha.texto, de: { dia: linha.dia, editor: linha.editor } }, alvo, editor);
+    const c = claquetes?.find((x) => x.chave === chave);
+    if (c) void levar(c, alvo, editor);
+  };
+  const { iniciar, arrastado, sobre, recusado } = useArrastar(
+    (item, lugar) => item.tipo === 'producao' && lugar.tipo === 'editor',
+    (item, lugar) => lugar.dia && soltar(item.id, lugar.dia, lugar.id),
+    false,
+    (_, embaixo) => {
+      const d = embaixo?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
+      if (!d) return '';
+      if (!editoresDe(d).length) return `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.`;
+      return embaixo?.closest('[data-equipe="design"]') ? 'A claquete vai para um editor: solte na coluna Edição.' : 'A claquete vai para um editor: solte em cima dele.';
     },
   );
   const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
+  const daAcao = useRef({ soltar });
+  daAcao.current = { soltar };
+  const porEm = useCallback((c: ClaqueteDaLista, valor: string) => {
+    const lugar = lerLugar(valor);
+    if (lugar?.tipo === 'editor' && lugar.dia) daAcao.current.soltar(c.chave, lugar.dia, lugar.id);
+  }, []);
+  const destinos = useCallback((c: ClaqueteDaLista) => editoresDe(c.linha?.dia ?? dia), [editoresDe, dia]);
   return (
     <>
-      {(!!vistas?.length || !!erro || !!aviso) && (
+      {pronta && (lista.length > 0 || !!erro || !!aviso) && (
         <BuscaNoMontar.Provider value={semAcento(busca.trim())}>
           <div className="pauta-para-escalar">
-            <ClaquetesDasProducoes claquetes={vistas} erro={erro} destinos={destinos} porEm={porEm} arraste={{ iniciar, arrastado, sobre }} rotulo="Para escalar" vazio="nenhuma Produção sem dia" />
+            <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={dia < hoje ? 'Este dia passou sem editor na pauta.' : 'Este dia ainda não tem editor na pauta.'} porEm={porEm} abrir={abrir} achou={achou} iniciar={iniciar} arrastado={arrastado} />
             {aviso && (
               <p className="pauta-para-escalar-aviso" role="status">
                 {aviso}
@@ -203,6 +245,13 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, rele
         </BuscaNoMontar.Provider>
       )}
       <ArrasteNaPauta.Provider value={arraste}>{children}</ArrasteNaPauta.Provider>
+      {recusado &&
+        createPortal(
+          <div className="avisos" role="status">
+            <div className="aviso">{recusado}</div>
+          </div>,
+          document.body,
+        )}
       <CaixinhaDoDesfazer caixinha={caixinha} />
     </>
   );

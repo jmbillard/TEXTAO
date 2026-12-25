@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
 import { primeiroNome } from '../dados/cores';
 import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
+import { BolinhasQueAbrem } from './BolinhasDaArte';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { apelidoDaLinhaDaPauta, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
@@ -15,13 +16,11 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { LER_ANDAMENTO_MS } from './fila';
-import { Icone } from './icones';
 import { dataPorExtenso } from './util';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { BalaoAoPassar } from './BalaoAoPassar';
 import { AteDoPeriodo, BolinhaDeEstado, tracoDe } from './pecas';
 import { dataDaClaquete } from '../modelo/vocabularios';
-import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
 import { SeloDaVersao } from './Apelido';
@@ -30,7 +29,7 @@ import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVe
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 
-/* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
+/* As peças da Pauta: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
    comportamento dos cards da agenda, #162), a ficha da claquete no card aberto do centro (#160) e, do #99, o aviso da
    cópia de reserva, o resumo do administrador e a releitura. */
@@ -151,19 +150,22 @@ function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
 /** "2 artes", "1 arte"; sem a lista, nada. */
 export const artesEscritas = (n: number | null) => (n === null ? '' : `${n} ${n === 1 ? 'arte' : 'artes'}`);
 
-/** O que o PROMeiro sabe da produção da arte da claquete (#96): a etapa, as artes, os designers e a praça; ou "sem card". */
-export function ProducaoDaClaquete({ linha }: { linha: LinhaDaPauta }) {
-  // as artes com as prontas (o mock-up), pelo checklist da Produção, como o card de Produções escreve; na Entrada, só
-  // "Entrada" ou "Entrada · designer" (#378)
-  const r = partesDaProducaoNaPauta(linha.producoes);
-  if (!r) return <span className="pauta-producao sem-card">sem card</span>;
-  const { partes } = r;
+/** O que o PROMeiro sabe da produção da arte da claquete (#96), à esquerda, embaixo do nome: a etapa só quando falta
+    fazer, as artes, a falta do designer (quem faz aparece nas bolinhas) e, com `comPraca`, a praça. */
+export function ProducaoDaClaquete({ linha, comPraca }: { linha: LinhaDaPauta; comPraca: boolean }) {
+  const r = resumoDaProducao(linha.producoes);
+  const lida = partesDaProducaoNaPauta(linha.producoes);
+  if (!r || !lida) return <span className="pauta-producao">sem card</span>;
+  const pracas = r.pracas.join(' · ');
+  const partes = lida.partes.filter((p) => p !== pracas && p !== r.designers.join(', '));
+  if (r.etapa !== 'entregue' && !r.designers.length) partes.push('sem designer');
+  if (comPraca && pracas) partes.push(pracas);
+  const etapa = r.etapa === 'entregue' ? '' : ROTULO_DA_ETAPA_NA_PAUTA[r.etapa];
   return (
     <span className="pauta-producao" data-etapa={r.etapa}>
-      <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[r.etapa]}</span>
-      {partes.map((p, i) => (
-        <span key={i}> · {p}</span>
-      ))}
+      {etapa && <span className="pauta-etapa">{etapa}</span>}
+      {etapa && partes.length > 0 && ' · '}
+      {partes.join(' · ')}
     </span>
   );
 }
@@ -205,14 +207,19 @@ function AteDaLinha({ linha }: { linha: LinhaNaTela }) {
   return <AteDoPeriodo claquete={claquete} iso={dataDaClaquete(claquete, new Date(`${linha.dia}T12:00:00`))} className="pauta-ate" />;
 }
 
-/** O nome da claquete como a linha da pauta o mostra, sem o grifo nem o menu: o apelido, o código das versões e o selo. */
+/** O nome da claquete como a linha da pauta o mostra, sem o grifo nem o menu: o apelido, o código das versões e o selo. A
+    última palavra (a data) e o código descem juntos para a linha de baixo. */
 export function nomeNaLinhaFina(linha: LinhaDaPauta) {
   const l = comApelidoNaPauta(linha);
   const { nome, selo } = nomeESeloNaTela(l.semVersao, resumoDaProducao(l.producoes)?.letraEVersao ?? '');
+  const corte = nome.lastIndexOf(' ') + 1;
   return (
     <>
-      {nome}
-      <Versoes linha={l} />
+      {nome.slice(0, corte)}
+      <span className="pauta-data-e-codigo">
+        {nome.slice(corte)}
+        <Versoes linha={l} />
+      </span>
       <SeloDaVersao marca={selo} />
     </>
   );
@@ -263,44 +270,45 @@ export type AbrirClaquete = (linha: LinhaDaPauta, origem: HTMLElement | null, pe
 /** O nome do lápis e do item do menu: dar ou editar o apelido (o que a claquete já tem). */
 const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaLinhaDaPauta(linha, daProducao).apelido ? 'Editar o apelido' : 'Dar um apelido');
 
+/** #497: a Produção da claquete (a que o card aberto lê) começa a ser lida no toque, antes de o clique terminar. */
+export function useAdiantarAClaquete(linha: LinhaDaPauta) {
+  const producao = producaoDaLinha(linha.texto, linha.producoes ?? []) ?? '';
+  return useMemo(() => (producao ? adiantarNoCard(producao) : {}), [producao]);
+}
+
 /**
- * Um item da pauta, como os cards da agenda (No Trello, #162): a claquete (com as versões e a produção da arte), que abre
- * a ficha num clique; o lápis do apelido aparece ao passar o mouse, e o clique direito tem "Dar um apelido". A tarefa
- * tem outro visual e não abre nada. Na grade da Semana, `compacta` (a produção só em hoje, `comProducao`).
- * @param i a posição do card na lista, para a entrada em cascata
+ * A claquete no bloco do editor, em duas linhas: o nome com o código das versões; embaixo, a produção à esquerda e, à
+ * direita, quem faz a arte (as bolinhas, que abrem o balão da pessoa) e as versões a montar. O clique abre o card; o
+ * apelido fica no clique direito e no segurar.
+ * @param comPraca a praça na linha da produção; sem ela, a praça já está na cabeça do turno
  */
-export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true, i = 0 }: { linha: LinhaDaPauta; abrir: AbrirClaquete; compacta?: boolean; comProducao?: boolean; i?: number }) {
+export function ItemDaPauta({ linha, abrir, comPraca = true }: { linha: LinhaDaPauta; abrir: AbrirClaquete; comPraca?: boolean }) {
   useApelidos();
   const l = comApelidoNaPauta(linha);
   const card = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
-  const claquete = l.tipo === 'claquete';
   // ADR 0015: o apelido mora na Claquete da Produção casada; a linha sem Produção não tem apelido
-  const podeApelidar = claquete && armazenamento.tipo === 'servidor' && !!linha.producoes?.length;
-  const lapis = nomeDoLapis(linha);
-  const resumo = claquete ? resumoDaProducao(l.producoes) : null;
-  const etapa = claquete ? (resumo?.etapa ?? 'sem-card') : 'tarefa';
+  const podeApelidar = armazenamento.tipo === 'servidor' && !!linha.producoes?.length;
+  const apelido: ItemDoMenu[] | undefined = podeApelidar ? [{ nome: nomeDoLapis(linha), icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined;
+  const resumo = resumoDaProducao(l.producoes);
   // as versões da claquete (#407): o editor dela (e quem monta a pauta, na praça) marca com um toque na letra
   useMudadasDasVersoes();
   const voce = useContext(EditorNaPauta);
-  const transformacoes = claquete ? transformacoesDaLinha(linha) : null;
-  // #497: a Produção da claquete (a que o card aberto lê) começa a ser lida no toque, antes de o clique terminar
-  const producaoDoToque = claquete ? (producaoDaLinha(linha.texto, linha.producoes ?? []) ?? '') : '';
-  const adiantar = useMemo(() => (producaoDoToque ? adiantarNoCard(producaoDoToque) : {}), [producaoDoToque]);
+  const transformacoes = transformacoesDaLinha(linha);
+  const adiantar = useAdiantarAClaquete(linha);
   const podeMarcar = !!transformacoes && armazenamento.tipo === 'servidor' && ((ehDaPessoa(linha.editor, voce) && pode('editar')) || pode('pauta', transformacoes.producao.praca));
   return (
     <div
       ref={card}
-      className={`pauta-item pauta-${l.tipo}${compacta ? ' compacta' : ''}${linha.noRascunho ? ' no-rascunho' : ''}`}
+      className={`pauta-item${linha.noRascunho ? ' no-rascunho' : ''}`}
       data-linha={linha.id}
       data-tipo={l.tipo}
-      data-etapa={etapa}
-      style={{ '--i': Math.min(i, 8) } as CSSProperties}
+      data-etapa={resumo?.etapa ?? 'sem-card'}
       // #502: no toque, segurar abre o menu do apelido (o clique direito do sistema), não a Dica
-      data-segurar={podeApelidar ? '' : undefined}
+      data-segurar={apelido ? '' : undefined}
       onContextMenu={
-        podeApelidar
+        apelido
           ? (e) => {
               e.preventDefault();
               setMenu({ x: e.clientX, y: e.clientY });
@@ -308,49 +316,39 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
           : undefined
       }
     >
-      {claquete ? (
-        <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)} {...adiantar}>
-          <TextoDaClaquete linha={l} itens={podeApelidar ? [{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined} />
-          {comProducao && <ProducaoDaClaquete linha={l} />}
-          {/* #424: a levada do "para escalar" está só no rascunho (quem monta a pauta publica no Montar) */}
-          {linha.noRascunho && <span className="pauta-no-rascunho">no rascunho</span>}
-          {/* a estimativa dos dias que passaram (#207) */}
-          <ReaparicaoDaClaquete linha={linha} />
-        </button>
-      ) : (
-        <span className="pauta-tarefa-corpo">
-          <span className="pauta-nome-com-versoes">
-            <span className="pauta-texto">{l.semVersao}</span>
-            <Versoes linha={l} />
-          </span>
-          {comProducao && <span className="pauta-producao sem-card">tarefa</span>}
+      {/* o botão cobre a claquete inteira (::after); o nome (com o menu da prioridade) e as versões ficam por cima */}
+      <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)} {...adiantar}>
+        <TextoDaClaquete linha={l} itens={apelido} />
+      </button>
+      <div className="pauta-item-baixo">
+        <ProducaoDaClaquete linha={l} comPraca={comPraca} />
+        <span className="pauta-item-direita">
+          <BolinhasQueAbrem designers={resumo?.designers ?? []} />
+          {transformacoes && (
+            <VersoesDaClaquete
+              versoes={transformacoes.versoes}
+              rotulos={transformacoes.rotulos}
+              estado={transformacoes.estado}
+              faltam={transformacoes.faltam}
+              producao={transformacoes.producao.id}
+              dia={linha.dia}
+              claquete={linha.texto}
+              nome={l.semVersao}
+              podeMarcar={podeMarcar}
+            />
+          )}
         </span>
-      )}
-      {transformacoes && (
-        <VersoesDaClaquete
-          versoes={transformacoes.versoes}
-          rotulos={transformacoes.rotulos}
-          estado={transformacoes.estado}
-          faltam={transformacoes.faltam}
-          producao={transformacoes.producao.id}
-          dia={linha.dia}
-          claquete={linha.texto}
-          nome={l.semVersao}
-          podeMarcar={podeMarcar}
-        />
-      )}
+      </div>
+      {/* #424: o rascunho a pôs aqui (quem monta a pauta publica no Montar) */}
+      {linha.noRascunho && <span className="pauta-no-rascunho">no rascunho</span>}
+      {/* a estimativa dos dias que passaram (#207) */}
+      <ReaparicaoDaClaquete linha={linha} />
       {/* a etiqueta da campanha (#181), a mesma de Produções: a primeira e "+N"; fora do botão da claquete, porque abre a
           campanha. Sai do cruzamento com a Produção: a claquete não guarda nada */}
-      {claquete && <EtiquetaDaCampanha campanhas={resumo?.campanhas} />}
-      {/* a info da claquete (#172): o balão no canto do card; o texto abre embaixo dela */}
-      {claquete && !!l.infos?.length && <BalaoDeInfo textos={l.infos} rotulo={l.semVersao} />}
-      {/* com o mouse, o lápis do apelido aparece no canto do card, como na agenda */}
-      {podeApelidar && (
-        <button type="button" className="pauta-lapis" title={lapis} aria-label={`${lapis}: ${l.semVersao}`} onClick={() => abrir(linha, card.current, true)}>
-          <Icone nome="lapis" tam={12} />
-        </button>
-      )}
-      {menu && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`A claquete ${l.semVersao}`} itens={[{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }]} fechar={fecharMenu} />}
+      <EtiquetaDaCampanha campanhas={resumo?.campanhas} />
+      {/* a info da claquete (#172): o balão no canto; o texto abre embaixo dela */}
+      {!!l.infos?.length && <BalaoDeInfo textos={l.infos} rotulo={l.semVersao} />}
+      {menu && apelido && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`A claquete ${l.semVersao}`} itens={apelido} fechar={fecharMenu} />}
     </div>
   );
 }
@@ -541,41 +539,13 @@ export function horaEscrita(iso: string) {
   return dia === diaEmSaoPaulo() ? hora : `${hora} de ${Number(dia.slice(8))}/${dia.slice(5, 7)}`;
 }
 
-/** Um número do resumo do administrador, com o contador da agenda (#170): conta do valor antigo até o novo quando a
-    semana na tela muda (ou a releitura traz outro), e a palavra acompanha o número à vista. Com o movimento reduzido, o
-    número só troca e esmaece. */
-function ContaDoResumo({ n, um, varios }: { n: number; um: string; varios: string }) {
-  const el = useRef<HTMLSpanElement>(null);
-  useEsmaeceAoMudar(el, n);
+/** O aviso da cópia de reserva: o banco do Teable não respondeu. */
+export function CopiaDeReserva({ leitura }: { leitura: Pick<LeituraDaPauta, 'origem' | 'copiaEm'> }) {
+  if (leitura.origem !== 'copia' || !leitura.copiaEm) return null;
   return (
-    <span ref={el} className={`pauta-resumo-conta ${n ? 'falta' : ''}`}>
-      <span className="lugar-do-maior a-esquerda" data-maior={`99 ${varios}`}>
-        <NumeroQueConta valor={n} um={um} varios={varios} />
-      </span>
-    </span>
-  );
-}
-
-/** O aviso da cópia de reserva (o banco do Teable não respondeu) e, para o administrador, o resumo discreto. */
-export function SobreALeitura({ leitura }: { leitura: (LeituraDaPauta & { alteradoEm: string | null }) | null }) {
-  if (!leitura) return null;
-  const r = leitura.resumo;
-  return (
-    <>
-      {leitura.origem === 'copia' && leitura.copiaEm && (
-        <p className="pauta-copia" role="status">
-          O banco do Teable não respondeu: esta é a cópia da pauta das {horaEscrita(leitura.copiaEm)}. A página tenta de novo a cada minuto.
-        </p>
-      )}
-      {r && (
-        <p className="pauta-resumo" aria-label="Resumo do administrador">
-          <ContaDoResumo n={r.semEditor} um="linha sem editor" varios="linhas sem editor" />
-          {/* a claquete sem card fica fora da Pauta (#199): o resumo conta a pauta inteira, com ela */}
-          <ContaDoResumo n={r.semCard} um="claquete sem card, fora da Pauta" varios="claquetes sem card, fora da Pauta" />
-          <span>{r.alteradoEm ? `pauta alterada às ${horaEscrita(r.alteradoEm)}` : 'sem alteração registrada'}</span>
-        </p>
-      )}
-    </>
+    <p className="pauta-copia" role="status">
+      O banco do Teable não respondeu: esta é a cópia da pauta das {horaEscrita(leitura.copiaEm)}. A página tenta de novo a cada minuto.
+    </p>
   );
 }
 

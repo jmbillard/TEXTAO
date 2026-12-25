@@ -1,49 +1,30 @@
 /* A Pauta da edição (#94), no desenho do mock-up aprovado (#162): a mesa clara, as folhas de papel por cima, o laranja
    (ultra) só para o que é "seu" e o que é "hoje". As claquetes são os cards da agenda (o hover sem sublinhado, o lápis
    no canto). Claro e escuro pelas variáveis. Nada de "unha": o estado vai na bolinha, no fundo tingido ou no texto.
-   O movimento: a entrada em cascata curta (--i), o conteúdo dos dias na troca de semana (trocaDeSemana.ts), o número da
-   contagem virando, a busca recolhendo; com o movimento reduzido, tudo só esmaece. */
+   O movimento: o conteúdo dos dias na troca de semana (trocaDeSemana.ts), o número da contagem virando, a busca
+   recolhendo; com o movimento reduzido, tudo só esmaece. O dia aberto fica em diaDaPauta.css. */
 
 .pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 120px; }
 .pauta .cad-topo { max-width: 1680px; padding-left: 32px; padding-right: 32px; }
 .pauta .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 
 /* ---------- a cabeça ---------- */
-.pauta-cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin: 0 0 20px; }
-.pauta-cabeca .titulo-da-pagina { flex: 1 1 280px; }
-.pauta-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
-.pauta-controles .segmento button { font-size: 13px; gap: 6px; padding: 0 13px; }
-.pauta-nav { display: flex; align-items: center; gap: 2px; }
-.pauta-nav .voltar-hoje { margin-right: 6px; }
-.pauta-periodo { display: inline-flex; font: 500 15.5px var(--sans); color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; animation: pauta-surgir var(--medio) var(--suave); }
-/* o período da agenda (topoDaAgenda.tsx: Periodo, #170): os dias contam com algarismos de largura fixa, os meses apagam
-   na virada (estilos.css) e a largura acompanha o texto, com as setas andando até o lugar */
-.pauta-periodo b { font-weight: 500; padding: 0 6px; }
+.pauta-cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin: 0; }
+/* altura inteira: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
+.pauta-cabeca h1 { line-height: round(1.05em, 1px); }
+.pauta-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
 .pauta-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.pauta-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
-.pauta-vazia { display: inline-block; padding: 20px 4px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
+.pauta-lendo { margin: 0; color: var(--tinta3); font: 400 14px/1.4 var(--sans); }
 .pauta-nada { padding: 6px 0; }
 
 .pauta-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 10.5px var(--sans); letter-spacing: 0.02em; }
 /* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
-   no Cyber, quadrado); o nome ao lado na mesma cor */
+   no Cyber, quadrado) */
 .pauta-avatar.no-ar { outline: 2px solid var(--ultra); outline-offset: 2px; }
-.pauta-pilula-editor.no-ar .pauta-nome { color: var(--ultra); }
 
-/* ---------- o recado do dia ---------- */
-.pauta-recado { margin-bottom: 18px; }
-
-/* ---------- o "Minha pauta" (no alto do dia escolhido) ---------- */
-.pauta-minha { flex: 1 0 auto; margin-bottom: 20px; }
 /* a semana pedida que ainda não chegou: o que é da anterior fica, esmaecido (só quando ela demora) */
-.pauta-corpo[aria-busy='true'] :is(.sanfona-rolo, .sanfona-so-o-dia > *, .pauta-recado, .pauta-minha > *) { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
-
-.pauta-folha { min-width: 0; padding: 18px 18px 16px; border-radius: 16px; background: var(--papel); box-shadow: var(--sombra-folha), 0 0 0 1px var(--regua); }
-.pauta-folha-topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
-.pauta-minha-topo { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 14px; }
-.pauta-minha-quem h2 { margin: 4px 0 0; font: 400 27px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
-.pauta-minha-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
+.pauta-corpo[aria-busy='true'] :is(.sanfona-miolo, .sanfona-so-o-dia > *) { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 
 /* a contagem "N de M": o número vira quando muda; uma bolinha por claquete, laranja quando a arte chegou */
 .pauta-conta { text-align: right; }
@@ -59,65 +40,6 @@
 @keyframes pauta-vira { from { opacity: 0; transform: translateY(55%); } }
 @keyframes pauta-pingo { from { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.3); } }
 
-/* ---------- a claquete: o card da agenda ---------- */
-.pauta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
-.pauta-lista.compacta { gap: 2px; --vaga-gap: 2px; }
-.pauta-item {
-  position: relative; border-radius: 10px; background: var(--cartao); box-shadow: var(--claquete-borda), var(--sombra-leve);
-  transition: box-shadow var(--medio) var(--suave), background-color var(--medio) var(--suave), transform var(--medio) var(--suave);
-}
-/* a cascata da estreia (a pauta que chega, a troca de visão) e dos achados da busca; na troca de dia ou de semana,
-   quem mexe é trocaDaPauta.ts */
-.pauta-corpo.estreia .pauta-item, .pauta-achados .pauta-item { animation: pauta-entra 0.24s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 24ms); }
-.pauta-item:hover { box-shadow: var(--claquete-borda), 0 0 0 1px var(--regua-forte), var(--sombra-folha); transform: translateY(-1px); }
-.pauta-item.compacta { border-radius: 6px; background: transparent; box-shadow: none; }
-.pauta-item.compacta:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); box-shadow: none; transform: none; }
-.pauta-claquete-botao, .pauta-tarefa-corpo { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 30px 10px 12px; border: 0; border-radius: inherit; background: none; text-align: left; font: inherit; color: inherit; }
-.pauta-claquete-botao { cursor: pointer; }
-.pauta-claquete-botao:active { transform: scale(0.99); }
-.pauta-claquete-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.pauta-item.compacta .pauta-claquete-botao, .pauta-item.compacta .pauta-tarefa-corpo { gap: 1px; padding: 3px 22px 3px 4px; }
-.pauta-nome-com-versoes { position: relative; display: block; padding-left: 12px; font: 600 13.5px/1.35 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
-.pauta-item.compacta .pauta-nome-com-versoes { padding-left: 11px; font-size: 12.5px; }
-/* o "até 20/9" do período (#346), depois do nome, no texto de apoio (estilos.css: .ate-do-periodo) */
-.pauta-nome-com-versoes .pauta-ate { margin-left: 6px; }
-/* a etapa da claquete: a bolinha de estado da agenda (BolinhaDeEstado), no começo do nome */
-.pauta-bolinha { position: absolute; left: 0; top: 0.5em; }
-/* a tarefa: outro visual (o quadradinho, sem mono) */
-.pauta-item.pauta-tarefa .pauta-nome-com-versoes { font: italic 400 14.5px/1.3 var(--serifa); color: var(--tinta2); }
-.pauta-item.pauta-tarefa .pauta-nome-com-versoes::before { content: ''; position: absolute; left: 0; top: 0.45em; width: 6px; height: 6px; border-radius: 1px; background: var(--regua-forte); }
-.pauta-item.compacta.pauta-tarefa .pauta-nome-com-versoes { font-size: 13.5px; }
-
-.pauta-producao { display: block; padding-left: 12px; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
-.pauta-item.compacta .pauta-producao { padding-left: 11px; font-size: 11px; }
-.pauta-producao .pauta-etapa { font-weight: 600; color: var(--tinta2); }
-.pauta-producao[data-etapa='entregue'] .pauta-etapa { color: var(--ok); }
-.pauta-producao[data-etapa='produzindo'] .pauta-etapa { color: var(--ultra-tinta); }
-.pauta-producao.sem-card { font-style: italic; }
-
-/* o lápis do apelido: aparece no canto com o mouse, como na agenda */
-.pauta-lapis { position: absolute; top: 7px; right: 6px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: inherit; color: var(--tinta3); opacity: 0; cursor: pointer; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
-.pauta-item.compacta .pauta-lapis { top: 2px; right: 1px; }
-.pauta-item:hover .pauta-lapis, .pauta-lapis:focus-visible { opacity: 1; }
-.pauta-lapis:hover { color: var(--tinta); background: var(--neutro); }
-.pauta-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-@media (hover: none) { .pauta-lapis { display: none; } }
-/* a info da claquete (#172, BalaoDeInfo): o balão no canto do card (o lápis vai para o lado), o texto embaixo do nome */
-.pauta-item .balao-info-botao { position: absolute; top: 5px; right: 5px; }
-.pauta-item.compacta .balao-info-botao { top: 1px; right: 0; width: 22px; height: 20px; }
-.pauta-item:has(.balao-info) .pauta-lapis { right: 31px; }
-.pauta-item.compacta:has(.balao-info) .pauta-lapis { right: 23px; }
-/* a etiqueta da campanha (#181), embaixo da claquete, alinhada ao texto (depois da bolinha) */
-.pauta-item > .campanhas { display: flex; margin: -5px 30px 9px 24px; }
-.pauta-item.compacta > .campanhas { margin: 0 4px 4px 15px; }
-.pauta-item.compacta > .campanhas .campanha { height: 17px; font-size: 10.5px; }
-.pauta-item .balao-info-texto { padding: 0 12px 9px 24px; }
-.pauta-item.compacta .balao-info-texto { padding: 0 4px 5px 15px; }
-.pauta-item.compacta .balao-info-texto p { font-size: 12.5px; }
-
-@keyframes pauta-entra { from { opacity: 0; transform: translateY(5px); } }
-@keyframes pauta-surgir { from { opacity: 0; transform: translateY(3px); } }
-
 /* ---------- o aviso: ⚑ com o número; o texto no balão ---------- */
 .pauta-avisos { position: relative; display: inline-flex; }
 .pauta-aviso-botao { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 11.5px var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transition: background-color var(--rapido) var(--suave); }
@@ -130,20 +52,18 @@
 /* o horário (o Conferir a pauta) */
 .pauta-turno { font: 500 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* ---------- a busca: os achados aparecem e somem recolhendo ---------- */
-.pauta-achados { display: grid; grid-template-rows: 1fr; margin-bottom: 18px; animation: pauta-abre-achados 0.26s var(--suave); }
-.pauta-achados.saindo { grid-template-rows: 0fr; margin-bottom: 0; opacity: 0; transition: grid-template-rows 0.24s var(--suave), margin 0.24s var(--suave), opacity 0.18s var(--suave); }
-.pauta-achados-dentro { min-height: 0; overflow: hidden; padding: 1px; }
+/* ---------- a busca: os achados aparecem e somem recolhendo, um cartão por dia ---------- */
+.pauta-achados { display: grid; grid-template-rows: 1fr; margin-top: 20px; animation: pauta-abre-achados 0.26s var(--suave); }
+.pauta-achados.saindo { grid-template-rows: 0fr; margin-top: 0; opacity: 0; transition: grid-template-rows 0.24s var(--suave), margin 0.24s var(--suave), opacity 0.18s var(--suave); }
+/* a folga dos lados é da sombra dos cartões */
+.pauta-achados-dentro { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
 @keyframes pauta-abre-achados { from { grid-template-rows: 0fr; opacity: 0; } }
-.pauta-achados-onde { font: 500 11.5px/1 var(--sans); color: var(--tinta3); }
-.pauta-achados-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 18px; margin: 0; padding: 0; list-style: none; }
-.pauta-achados-dia { min-width: 0; animation: pauta-entra 0.24s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
-.pauta-achados-data { display: inline-flex; align-items: baseline; gap: 6px; margin-bottom: 6px; font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); text-decoration: none; }
-.pauta-achados-data:hover { color: var(--ultra-tinta); }
-.pauta-achados-data .pauta-dia-rel { letter-spacing: 0; text-transform: none; }
-.pauta-achados-linhas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
+.pauta-achados-topo { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
+.pauta-achados-topo b { font-weight: 600; color: var(--tinta); }
+.pauta-achados-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; margin: 0; padding: 0 0 8px; list-style: none; --vaga-gap: 12px; }
+.pauta-achados-dias:empty { display: none; }
 .pauta-achados-dias > .vaga-y { min-width: 0; }
-.pauta-achado-editor { display: block; margin: 0 0 3px 2px; font: 500 11.5px var(--sans); color: var(--tinta3); }
+.pauta-achado-sem { display: flex; align-items: center; gap: 7px; height: 30px; font: 400 13px/1.3 var(--sans); color: var(--tinta3); }
 
 /* ---------- a claquete sem Produção, no card aberto do centro (#233: com Produção, o card aberto universal) ---------- */
 .pauta-ficha { display: flex; flex-direction: column; }
@@ -157,64 +77,50 @@
 .pauta-ficha-avisos small { display: block; margin-bottom: 2px; font: normal 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
 .pauta-nenhum { margin: 0; font: 500 13.5px/1.1 var(--sans); color: var(--tinta3); }
 
-/* ---------- a cópia de reserva e o resumo do administrador (#99) ---------- */
-.pauta-copia { margin: -8px 0 16px; }
-.pauta-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -10px 0 16px; font: 400 12.5px var(--sans); color: var(--tinta3); }
-.pauta-resumo > span + span::before { content: '·'; margin-right: 14px; color: var(--regua-forte); }
-/* no celular, sempre duas linhas: a conta mais comprida sozinha na de baixo, sem ponto */
-@media (max-width: 600px) {
-  .pauta-resumo { column-gap: 8px; }
-  .pauta-resumo > span + span::before { margin-right: 8px; }
-  .pauta-resumo > :nth-child(2) { order: 1; flex-basis: 100%; }
-  .pauta-resumo > :nth-child(2)::before { content: none; }
-}
-.pauta-resumo-conta { font-variant-numeric: tabular-nums; }
-.pauta-resumo-conta.falta { color: var(--falta); }
+/* ---------- a cópia de reserva (#99) ---------- */
+.pauta-copia { margin: 0 0 12px; }
 
-/* o recado e o "Minha pauta" entram em cascata curta */
-.pauta-corpo.estreia .pauta-folha, .pauta-corpo.estreia .pauta-recado { animation: pauta-entra 0.26s var(--suave) backwards; }
+/* ---------- o seletor da semana: o topo da Agenda, embaixo do que é da página ---------- */
+.pauta-semana { margin-top: 14px; }
+.pauta-semana .secao-trello-topo { padding-top: 12px; }
+/* o voltar para hoje com o anel do foco inteiro */
+.pauta-semana .ct-voltar { margin-left: -4px; padding-left: 4px; }
+/* o "voltar para hoje" aparece sem mexer no seletor: a altura já conta com ele, e o resumo é que cede */
+@media (min-width: 701px) {
+  .pauta-semana .semana-nav { align-self: center; min-height: 34px; flex: none; white-space: nowrap; }
+  .pauta-semana .secao-trello-topo { flex-wrap: nowrap; }
+}
+/* na janela estreita o resumo desce para uma linha só dele, como na Agenda da Fila */
+@media (min-width: 701px) and (max-width: 960px) {
+  .pauta-semana .secao-trello-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; row-gap: 2px; }
+  .pauta-semana .semana-nav { grid-area: 1 / 2; justify-self: end; }
+  .pauta-semana .linha-criterio { grid-area: 2 / 1 / 3 / 3; }
+}
+.pauta-resumo { font-variant-numeric: tabular-nums; }
+.pauta-resumo b { font-weight: 500; color: var(--falta); }
+@media (max-width: 700px) { .pauta-resumo { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 
 /* ---------- tablet e celular ---------- */
 @media (max-width: 1024px) {
   .pauta-pagina { padding: 14px 32px 100px; }
   .pauta .cad-topo { padding-left: 16px; padding-right: 16px; }
 }
-@media (max-width: 640px) {
-  .pauta-controles { width: 100%; }
-  .pauta-nav { width: 100%; justify-content: space-between; order: 3; }
-  .pauta-nav .botao-icone { width: 44px; height: 44px; }
-  .pauta-periodo { min-width: 0; font-size: 15px; }
-  .pauta-folha { padding: 16px 14px 14px; }
-  .pauta-minha-quem h2 { font-size: 24px; }
-  .pauta-minha-topo { gap: 10px; }
-  .pauta-minha-topo .pauta-conta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; width: 100%; text-align: left; }
-  .pauta-minha-topo .pauta-conta-rot { margin: 0; }
-  .pauta-minha-topo .pauta-conta-bolinhas { margin: 0 0 0 auto; }
-  .pauta-recado p { font-size: 16.5px; }
-  .pauta-aviso-botao { height: 28px; padding: 0 10px; font-size: 12px; }
-  .pauta-claquete-botao, .pauta-tarefa-corpo { padding-right: 12px; }
-}
+@media (max-width: 640px) { .pauta-aviso-botao { height: 28px; padding: 0 10px; font-size: 12px; } }
 
 /* ---------- o movimento reduzido: tudo só esmaece ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .pauta .estreia .pauta-item, .pauta .pauta-achados .pauta-item, .pauta .estreia .pauta-folha, .pauta .estreia .pauta-recado, .pauta .pauta-achados-dia, .pauta .pauta-periodo { animation-name: pauta-esmaece !important; animation-duration: 160ms !important; animation-delay: 0s !important; }
   .pauta .pauta-conta-vira, .pauta .pauta-conta-bolinhas i.sim { animation-name: pauta-esmaece !important; animation-duration: 160ms !important; }
   .pauta .pauta-achados { animation-name: pauta-esmaece !important; animation-duration: 160ms !important; }
   .pauta .pauta-achados.saindo { transition-duration: 160ms !important; }
-  .pauta .pauta-item:hover { transform: none; }
   .interruptor-trilho, .interruptor-trilho::after { transition-duration: 120ms !important; }
 }
 @keyframes pauta-esmaece { from { opacity: 0; } }
 
-/* a escala do dia, da planilha (o mock-up aprovado): a ilha e o turno ao lado do horário e o aviso de dois editores
-   na mesma ilha, com a bolinha da falta e o fundo levemente tingido (sem "unha") */
-.pauta-meta-parte::before { content: '·'; margin-right: 10px; color: var(--tinta3); }
+/* o aviso de dois editores na mesma ilha, com a bolinha da falta e o fundo levemente tingido (sem "unha") */
 .pauta-ilha-dividida { display: flex; align-items: baseline; gap: 6px; width: fit-content; max-width: 100%; margin-top: 8px; padding: 4px 9px 4px 8px; border-radius: 8px; background: var(--falta-fundo); font: 500 11.5px/1.35 var(--sans); color: var(--falta); animation: pauta-ilha-dividida-entra 0.32s var(--suave, ease-out) both; }
 .pauta-ilha-dividida .bolinha-estado { transform: translateY(-1px); }
 @keyframes pauta-ilha-dividida-entra { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .pauta-ilha-dividida { animation: none; } }
-
-/* a atração da claquete na ficha (o mock-up): o nome na serifa e, embaixo, quando vai ao ar */
 
 /* a info da claquete nos avisos da ficha (a observação do produtor do mock-up): o mesmo balão, mais claro e com um fio */
 .pauta-ficha-avisos li.pauta-ficha-info { background: color-mix(in srgb, var(--ultra-suave) 55%, var(--papel)); outline: 1px solid color-mix(in srgb, var(--ultra) 30%, transparent); outline-offset: -1px; }
@@ -224,82 +130,37 @@
 .pauta-reaparicao { display: flex; align-items: baseline; gap: 5px; padding-left: 12px; font: italic 400 11.5px/1.35 var(--sans); color: var(--tinta3); animation: pauta-reaparicao-entra 0.32s var(--suave, ease-out) both; }
 .pauta-reaparicao[data-reaparicao='voltou'] { color: var(--tinta2); }
 .pauta-reaparicao .bolinha-estado { transform: translateY(-1px); }
-.pauta-item.compacta .pauta-reaparicao { padding-left: 11px; font-size: 11px; }
 .pauta-reaparicao.na-ficha { width: fit-content; max-width: 100%; margin-top: 8px; padding: 4px 9px 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--tinta) 5%, transparent); font-size: 12.5px; }
 .pauta-reaparicao.na-ficha[data-reaparicao='voltou'] { background: var(--falta-fundo); }
 @keyframes pauta-reaparicao-entra { from { opacity: 0; transform: translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { .pauta-reaparicao { animation: none; } }
 
-/* ---------- a sanfona da semana (#378): o dia aberto e o fechado da Pauta ---------- */
-/* o dia aberto: os turnos e, ao lado, os Designers do dia (embaixo quando o dia aberto tem menos de 480 px) */
-.pauta-dia-aberto { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 10px; align-items: start; min-width: 0; }
-@container (max-width: 480px) { .pauta-dia-aberto { grid-template-columns: minmax(0, 1fr); } .pauta-designers { position: static; } }
-.pauta-turnos { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pauta-dia-aberto .pauta-vazia { padding: 14px 8px; }
-/* um cartão branco por turno: a cabeça (o nome em versalete, o horário e a Conta) e um bloco por editor */
-.pauta-cartao-turno { min-width: 0; padding: 10px 12px 12px; border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); }
-.pauta-cartao-turno.sobra { background: transparent; box-shadow: inset 0 0 0 1px var(--regua-forte); }
-.pauta-cartao-turno-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; margin: 0 0 8px; }
-.pauta-cartao-turno-topo .prod-conta { margin-left: auto; }
-.pauta-turno-hora { font: 500 12.5px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
-.pauta-turno-editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-top: 8px; }
-.pauta-turno-editor + .pauta-turno-editor { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--regua); }
-.pauta-turno-editor-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
-.pauta-turno-editor-meta { font: 500 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
-.pauta-turno-editor .pauta-ilha-dividida { margin-top: 0; }
-/* a pílula do editor: maior, no --neutro, o nome na tinta e o retrato de 28 px (o seu em --ultra, com "você") */
-.pauta-pilula-editor { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--neutro); color: var(--tinta); font: 600 14.5px/1.25 var(--sans); min-width: 0; overflow-wrap: anywhere; }
-.pauta-pilula-editor .pauta-avatar { background: var(--cartao); }
-.pauta-pilula-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
-.pauta-pilula-editor .pauta-nome { min-width: 0; }
-.pauta-pilula-editor .voce-a-mao { margin-left: 0; }
-/* as claquetes do editor, em colunas quando cabem */
-.pauta-cartao-turno .pauta-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; --vaga-gap: 4px; }
-.pauta-cartao-turno .pauta-lista > li { min-width: 0; }
-/* "Ausentes" (glossário #374): a última linha, discreta, com o fio em cima, alinhada aos cartões */
-.pauta-ausentes { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--regua); color: var(--tinta2); font: 500 13.5px/1.4 var(--sans); overflow-wrap: anywhere; }
-.pauta-ausentes-nomes { min-width: 0; }
-/* o painel "Designers do dia": preso ao rolar, alinhado com o topo dos turnos */
-.pauta-designers { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); }
-.pauta-designers-lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.pauta-designer { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 0; }
-.pauta-designer + .pauta-designer { border-top: 1px solid var(--regua); }
-.pauta-designer-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pauta-designer-topo .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
-.pauta-designer-nome { flex: 1 1 auto; min-width: 0; font: 600 12.5px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
-.pauta-designer.sem .pauta-designer-nome { font-weight: 500; font-style: italic; color: var(--tinta3); }
-.pauta-designer.sem .pauta-avatar { background: transparent; box-shadow: inset 0 0 0 1px var(--regua-forte); }
-.pauta-finas { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; padding: 0 0 0 30px; list-style: none; }
-.pauta-finas li { display: flex; align-items: baseline; gap: 5px; min-width: 0; font: 500 10.5px/1.25 var(--mono); color: var(--tinta2); }
-.pauta-finas li > span { min-width: 0; overflow-wrap: anywhere; }
-.pauta-finas .bolinha-estado { flex: none; transform: translateY(-1px); }
-/* o dia fechado: as bolinhas de cada editor, com o retrato */
-.pauta-fechado-editores { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pauta-fechado-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.pauta-fechado-editor .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
-.pauta-fechado-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
-.pauta-fechado-bolinhas { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
-.pauta-sanfona .pauta-nada { padding: 2px 0; }
-@media (max-width: 700px) {
-  .pauta-dia-aberto { grid-template-columns: minmax(0, 1fr); }
-  .pauta-designers { position: static; }
-  .pauta-cartao-turno .pauta-lista { grid-template-columns: minmax(0, 1fr); }
+/* ---------- os dias: só a página rola, com o seletor ou os cabeçalhos presos no alto ---------- */
+/* ao trocar de dia, quem leva a página ao lugar é o useDiaDoComeco, em toda largura: a âncora do navegador brigaria com ele */
+.pauta-corpo { overflow-anchor: none; }
+/* solto, o seletor não precisa do fundo da mesa em volta */
+.pauta-corpo:not([data-preso]) .sanfona-tablet > .sanfona-celula:not(.marcada) { box-shadow: none; }
+.pauta-corpo:not([data-preso]) .sanfona-tablet > .marcada { box-shadow: var(--sanfona-hoje-fio); }
+.pauta-corpo:not([data-preso]) .sanfona-seletor { background: transparent; }
+/* o foco que vem do teclado para embaixo do cabeçalho preso */
+html.com-dias-presos { scroll-padding-top: 48px; }
+.pauta-dias .sanfona-sem { font-size: 11.5px; }
+/* no tablet, o seletor preso vale para a semana inteira: a célula da grade ia só até o fim da linha dela */
+.pauta-dias .sanfona-tablet { grid-template-rows: 64px auto; }
+.pauta-dias .sanfona-tablet > .sanfona-celula { grid-row: 1 / span 2 !important; align-self: start; height: 64px; }
+.pauta-sanfona .sanfona-num { line-height: 21px; }
+/* o dia aberto vazio tem a altura de um dia fechado */
+.sanfona-com-espiada .sanfona-aberto { min-height: 120px; }
+/* no vão estreito, o recuo menor */
+@container sanfona-espiada (max-width: 270px) {
+  .sanfona-espiada .cartao-com-fios, .sanfona-espiada .pauta-dia-aberto { --recuo: 10px; }
+  .sanfona-espiada .pauta-dia-aberto { padding: 2px; }
 }
-/* com a coluna rolando por dentro (alturaNaTela), o painel fica preso no alto da coluna */
-.sanfona-rolo .pauta-designers { top: 0; }
 
-/* "Para escalar" (#424): a lista "Das Produções" do Montar a pauta, sem o "+", acima da sanfona, com os cartões lado
-   a lado; o bloco do editor do dia aberto recebe a claquete arrastada com o fundo levemente tingido (sem unha) */
-.pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
-.pauta-para-escalar .coluna-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* "Para escalar" (#424): a lista em cima da semana, com os cartões lado a lado (as peças são as da coluna do Montar) */
+.pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 20px 0 0; }
 .pauta-para-escalar .coluna-todas { align-self: flex-start; }
 .pauta-para-escalar-aviso { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-.pauta-turno-editor { border-radius: 10px; transition: background var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
-.pauta-turno-editor.recebe { background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
-.pauta-turno-editor.sobre { background: color-mix(in srgb, var(--ultra-suave) 70%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ultra-suave) 70%, transparent); }
-/* a claquete só no rascunho (#424): o fundo levemente tingido e o "no rascunho" discreto, sem unha e sem check */
-.pauta-item.no-rascunho { margin-inline: -6px; padding-inline: 6px; border-radius: 8px; background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
-.pauta-no-rascunho { display: block; padding-left: 12px; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
-.pauta-item.compacta .pauta-no-rascunho { padding-left: 11px; font-size: 11px; }
 
 @media (max-width: 600px) { .pauta-pagina { padding-inline: 16px; } }

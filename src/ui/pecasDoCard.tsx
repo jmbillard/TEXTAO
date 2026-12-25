@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
-import { corDe, iniciais, primeiroNome } from '../dados/cores';
+import { corDe, iniciais } from '../dados/cores';
+import { nomeCurto } from '../modelo/cardResumido';
 import { comOPrefixo, semEspacoSobrando, semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ArteDaProducao, CAMPO_DA_ALTERACAO, CAMPO_DA_ARTE, ListaDasArtes, type CampoDoItem } from './ArteDaProducao';
@@ -51,6 +52,8 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
       semLista
       busca={false}
       largura={300}
+      sobe
+      pelaEsquerda
       ancora={ancora}
       opcoes={[]}
       candidatos={[]}
@@ -278,9 +281,11 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
 /**
  * Uma pessoa do card: a bolinha e o primeiro nome; o clique abre o balão (o nome completo, o lugar da foto, o papel, o
  * e-mail e, com `tirar`, "Tirar da Produção"; com `trocar`, a troca da pessoa). Com `aberto`, quem usa controla o balão
- * (o card aberto deixa um balão aberto por vez); sem ele, a pessoa cuida do dela.
+ * (o card aberto deixa um balão aberto por vez); sem ele, a pessoa cuida do dela. Com `neutra` (a edição, que o
+ * PROMeiro só conhece pelo nome), a bolinha neutra. Com `xara` (outra pessoa do dia tem o mesmo primeiro nome), o nome
+ * leva a inicial do último; `chamado` é o nome já resolvido, quando nem a inicial separa os dois (`comoChamar`).
  */
-export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar, fechar }: { p: PessoaDoCard; voce?: boolean; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
+export function PessoaNoCard({ p, voce = false, neutra = false, xara = false, chamado, tirar, trocar, aberto, alternar, fechar }: { p: PessoaDoCard; voce?: boolean; neutra?: boolean; xara?: boolean; chamado?: string; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
   const [local, setLocal] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const controlado = aberto !== undefined;
@@ -288,9 +293,9 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   return (
     <span className="cu-pessoa-lugar">
       <button ref={botao} type="button" className={`cu-pessoa${voce ? ' voce' : ''}`} aria-label={voce ? `${p.nome} (você)` : undefined} aria-expanded={estaAberto} aria-haspopup="dialog" title={p.nome} onClick={() => (controlado ? alternar?.() : setLocal((v) => !v))}>
-        <Bolinha p={p} />
+        <Bolinha p={p} neutra={neutra} />
         {/* o nome curto do app (#336); o inteiro fica no title e no balão */}
-        <span className="cu-nome">{primeiroNome(p.nome.trim())}</span>
+        <span className="cu-nome">{chamado ?? nomeCurto(p.nome, xara)}</span>
       </button>
       {estaAberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} tirar={tirar} trocar={trocar} fechar={() => (controlado ? fechar?.() : setLocal(false))} />}
     </span>

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SUAVE } from './cena';
+import { DURACAO_VAGA } from './vagas';
+import { semMovimento } from './util';
 
 /* Montar a pauta, o arrastar (#126): pelos eventos de ponteiro, para valer igual no mouse e no dedo (o arrastar nativo
    do navegador não funciona no tablet). No mouse, o item inteiro arrasta (depois de andar uns pixels, para o clique
    continuar clique); no dedo, só a alça (⠿), que não rola a página, e o resto do item rola como sempre.
    Cada item arrastável chama `iniciar(item)` no onPointerDown; cada lugar que recebe tem `data-solta="tipo:id"` (a
-   demanda, "demanda:posicao:id"). Perto da borda da janela, a página rola sozinha; Esc cancela. */
+   demanda, "demanda:posicao:id"). Perto da borda da janela, a página rola sozinha, e vale o lugar que ficou embaixo do
+   ponteiro parado; Esc cancela. Solto onde não pode, o item volta deslizando para o lugar dele, e `recusa` diz por quê. */
 
 /** O item arrastado; 'producao' é uma claquete da lista das Produções (#199), pela chave. */
 export type ItemArrastado = { tipo: 'lista' | 'demanda' | 'pessoa' | 'producao'; id: string };
@@ -27,18 +31,36 @@ export function lerLugar(valor: string): LugarDeSoltar | null {
 
 const BORDA = 64;
 const ANDAR_NO_MOUSE = 5;
+/** Quanto o aviso de que o item não podia ser solto ali fica à vista, em ms. */
+const AVISO_MS = 4000;
+
+/** O item solto onde não pode desliza de onde estava na mão até o lugar dele. */
+function voltarAoLugar(origem: HTMLElement, naMao: DOMRect) {
+  if (!origem.isConnected || semMovimento()) return;
+  const r = origem.getBoundingClientRect();
+  const porCima = { zIndex: 60, position: 'relative' };
+  origem.animate([{ transform: `translate(${naMao.left - r.left}px, ${naMao.top - r.top}px)`, ...porCima }, { transform: 'none', ...porCima }], { duration: DURACAO_VAGA, easing: SUAVE });
+}
 
 /**
  * @param aceita se o item pode ir para o lugar
  * @param soltar o que fazer quando o item é solto num lugar que aceita
  * @param parado o dia da tela está de saída (`ParadoNaTroca`): o arrasto que vinha é largado sem soltar
+ * @param recusa por que o item não pode ser solto no que está embaixo do ponteiro ('': não há o que dizer); o texto sai
+ *   em `recusado`, por um instante
  */
-export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) => boolean, soltar: (item: ItemArrastado, lugar: LugarDeSoltar) => void, parado = false) {
+export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) => boolean, soltar: (item: ItemArrastado, lugar: LugarDeSoltar) => void, parado = false, recusa?: (item: ItemArrastado, embaixo: Element | null) => string) {
   const [arrastado, setArrastado] = useState<ItemArrastado | null>(null);
   // o data-solta do lugar em que o item está agora (para destacar), ou ''
   const [sobre, setSobre] = useState('');
-  const regras = useRef({ aceita, soltar });
-  regras.current = { aceita, soltar };
+  const [recusado, setRecusado] = useState('');
+  useEffect(() => {
+    if (!recusado) return;
+    const fim = setTimeout(() => setRecusado(''), AVISO_MS);
+    return () => clearTimeout(fim);
+  }, [recusado]);
+  const regras = useRef({ aceita, soltar, recusa });
+  regras.current = { aceita, soltar, recusa };
   const cancelar = useRef<(() => void) | null>(null);
   useEffect(() => () => cancelar.current?.(), []);
   useLayoutEffect(() => {
@@ -60,7 +82,7 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
       let comecou = false;
       let fantasma: HTMLElement | null = null;
       let lugar: { valor: string; lugar: LugarDeSoltar } | null = null;
-      let ultimoY = e.clientY;
+      let ultimo = { x: e.clientX, y: e.clientY };
       let quadro = 0;
       if (naAlca) e.preventDefault();
 
@@ -74,12 +96,21 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         document.body.appendChild(fantasma);
         document.body.classList.add('arrastando');
         setArrastado(item);
+        setRecusado('');
+        window.addEventListener('scroll', olhar, { passive: true });
         const rolar = () => {
-          const passo = ultimoY < BORDA ? -14 : ultimoY > innerHeight - BORDA ? 14 : 0;
+          const passo = ultimo.y < BORDA ? -14 : ultimo.y > innerHeight - BORDA ? 14 : 0;
           if (passo) window.scrollBy(0, passo);
           quadro = requestAnimationFrame(rolar);
         };
         quadro = requestAnimationFrame(rolar);
+      };
+      /** o lugar embaixo do ponteiro: quando ele anda e quando a página rola com ele parado */
+      const olhar = () => {
+        const valor = document.elementFromPoint(ultimo.x, ultimo.y)?.closest<HTMLElement>('[data-solta]')?.dataset.solta ?? '';
+        const l = valor ? lerLugar(valor) : null;
+        lugar = l && regras.current.aceita(item, l) ? { valor, lugar: l } : null;
+        setSobre(lugar?.valor ?? '');
       };
       const mover = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
@@ -89,20 +120,18 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
           comecar();
         }
         ev.preventDefault();
-        ultimoY = ev.clientY;
+        ultimo = { x: ev.clientX, y: ev.clientY };
         fantasma!.style.transform = `translate(${ev.clientX - pega.x}px, ${ev.clientY - pega.y}px)`;
-        const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-solta]');
-        const valor = el?.dataset.solta ?? '';
-        const l = valor ? lerLugar(valor) : null;
-        lugar = l && regras.current.aceita(item, l) ? { valor, lugar: l } : null;
-        setSobre(lugar?.valor ?? '');
+        olhar();
       };
       const fim = (soltou: boolean) => {
         window.removeEventListener('pointermove', mover);
         window.removeEventListener('pointerup', solto);
         window.removeEventListener('pointercancel', cancelado);
         window.removeEventListener('keydown', esc, true);
+        window.removeEventListener('scroll', olhar);
         cancelAnimationFrame(quadro);
+        const naMao = fantasma?.getBoundingClientRect();
         fantasma?.remove();
         document.body.classList.remove('arrastando');
         cancelar.current = null;
@@ -113,7 +142,10 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         const engolir = (ev: MouseEvent) => ev.stopPropagation();
         window.addEventListener('click', engolir, { capture: true, once: true });
         setTimeout(() => window.removeEventListener('click', engolir, { capture: true }), 0);
-        if (soltou && lugar) regras.current.soltar(item, lugar.lugar);
+        if (soltou && lugar) return regras.current.soltar(item, lugar.lugar);
+        if (!regras.current.recusa || !naMao) return;
+        voltarAoLugar(origem, naMao);
+        if (soltou) setRecusado(regras.current.recusa(item, document.elementFromPoint(ultimo.x, ultimo.y)));
       };
       const solto = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(true);
       const cancelado = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(false);
@@ -131,5 +163,5 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
     },
     [],
   );
-  return { arrastado, sobre, iniciar };
+  return { arrastado, sobre, iniciar, recusado };
 }

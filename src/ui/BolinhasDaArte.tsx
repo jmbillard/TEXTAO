@@ -1,15 +1,17 @@
+import { useRef, useState } from 'react';
 import { bolinhasDosDesigners } from '../modelo/cardDasProducoes';
 import { opcoesDaArte } from '../modelo/designerDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Icone } from './icones';
-import { Bolinha, type PessoaDoCard } from './pecasDoCard';
+import { BalaoDaPessoa, Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Vagas } from './vagas';
 
 /* As bolinhas dos designers da arte (#541, a alternativa A do protótipo #540): na linha da arte do card aberto, entre o
    nome e o fogo. As bolinhas do `GenteDoCard` (a mesma `Bolinha` e o limite do `bolinhasDosDesigners`), lado a lado,
    sem sobrepor; cada uma entra e sai abrindo e fechando a vaga dela. Para quem põe e tira (`escolha`), o clique abre o
-   `BalaoDeEscolha` com as pessoas, e a arte sem ninguém mostra o ícone das pessoas (o do card aberto); para quem só vê, só as bolinhas. */
+   `BalaoDeEscolha` com as pessoas, e a arte sem ninguém mostra o ícone das pessoas (o do card aberto); para quem só vê, só as bolinhas.
+   `BolinhasQueAbrem` (a claquete da Pauta): cada bolinha é um botão, e o clique e o toque abrem o balão da pessoa. */
 
 export interface EscolhaDaArte {
   /** os designers do card (primeiro no balão) e os designers ativos (os outros, que "entram no card") */
@@ -68,5 +70,38 @@ export function BolinhasDaArte({ arte, designers, pessoaDe, voce = null, escolha
         />
       )}
     </>
+  );
+}
+
+/** O clique que fecha o balão chega depois ao botão que o abriu: por este tempo, ele não abre de novo. */
+const ACABOU_DE_FECHAR_MS = 350;
+
+function BolinhaQueAbre({ p }: { p: PessoaDoCard }) {
+  const [aberto, setAberto] = useState(false);
+  const fechouEm = useRef(-ACABOU_DE_FECHAR_MS);
+  const botao = useRef<HTMLButtonElement>(null);
+  const fechar = () => {
+    fechouEm.current = performance.now();
+    setAberto(false);
+  };
+  return (
+    <>
+      <button ref={botao} type="button" className="pa-bolinha-que-abre" aria-label={p.nome} aria-expanded={aberto} aria-haspopup="dialog" title={p.nome} onClick={() => (aberto ? fechar() : performance.now() - fechouEm.current > ACABOU_DE_FECHAR_MS && setAberto(true))}>
+        <Bolinha p={p} neutra />
+      </button>
+      {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} fechar={fechar} />}
+    </>
+  );
+}
+
+/** Os designers de uma claquete da Pauta, só as bolinhas neutras, todas à vista. */
+export function BolinhasQueAbrem({ designers }: { designers: readonly string[] }) {
+  if (!designers.length) return null;
+  return (
+    <span className="pa-bolinhas-que-abrem">
+      {designers.map((nome) => (
+        <BolinhaQueAbre key={nome} p={{ nome, email: '', papel: 'Designer' }} />
+      ))}
+    </span>
   );
 }

@@ -1057,7 +1057,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const recado = pauta?.recado ?? [];
       return (
         <Vagas key={id} itens={recado.length ? [id] : []} chave={(k) => k}>
-          {() => <RecadoDoDia linhas={recado} dia={hoje} hoje={hoje} />}
+          {() => <RecadoDoDia linhas={recado} dia={hoje} hoje={hoje} assinado />}
         </Vagas>
       );
     }

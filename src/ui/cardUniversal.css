@@ -839,3 +839,11 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }
   .cu-secao[data-secao='artes'] .cu-sub-rotulo { margin-top: 6px; }
 }
+
+/* os designers da claquete da Pauta (BolinhasQueAbrem): cada bolinha abre o balão da pessoa */
+.pa-bolinhas-que-abrem { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.pa-bolinha-que-abre { all: unset; position: relative; display: grid; border-radius: 50%; cursor: pointer; transition: box-shadow var(--rapido) var(--suave); }
+.pa-bolinha-que-abre:hover, .pa-bolinha-que-abre[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--regua-forte); }
+.pa-bolinha-que-abre:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* o alvo do dedo é maior que a bolinha */
+@media (hover: none) { .pa-bolinha-que-abre::after { content: ''; position: absolute; inset: -10px -1px; } .pa-bolinha-que-abre:first-child::after { left: -10px; } .pa-bolinha-que-abre:last-child::after { right: -10px; } }

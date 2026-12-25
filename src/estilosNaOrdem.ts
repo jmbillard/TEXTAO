@@ -61,6 +61,8 @@ import './ui/montarPauta.css';
 import './ui/lugarGuardado.css';
 import './ui/sanfona.css';
 import './ui/pauta.css';
+import './ui/cartaoComFios.css';
+import './ui/diaDaPauta.css';
 import './ui/campoDaIlha.css';
 import './ui/conferirPauta.css';
 import './ui/ausenciasDaPauta.css';

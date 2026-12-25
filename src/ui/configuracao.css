@@ -114,7 +114,9 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-escolher-titulo { font: 600 12px var(--sans); color: var(--tinta2); padding: 10px 8px 6px; }
 .cfg-escolher-titulo.com-sub { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cfg-escolher-titulo.com-sub span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--tinta3); }
-.cfg-escolher ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.cfg-escolher ul { list-style: none; margin: 0; padding: 0; max-height: min(320px, var(--lista-maxima, 320px)); overflow: auto; }
+/* sem espaço embaixo do botão, o balão abre para cima, preso pelo pé (o `translate` não briga com o surgir) */
+.cfg-escolher.para-cima { translate: 0 -100%; }
 .cfg-escolher li button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 9px 10px; border-radius: 9px; cursor: pointer; color: var(--tinta); font: 400 14px var(--sans); }
 .cfg-escolher li button:hover:not(:disabled), .cfg-escolher li button[aria-current] { background: var(--neutro); }
 .cfg-escolher li button:disabled { opacity: 0.45; cursor: default; }
@@ -409,6 +411,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 /* `alvoDeToque`: no celular, a pílula com a altura dos campos em volta */
 @media (max-width: 600px) { .escolha-no-balao.alvo-de-toque { height: 44px; } }
 .escolha-no-balao-lista li button .nota { margin-left: auto; }
+.escolha-no-balao-sem-opcoes { margin: 0; padding: 4px 14px 14px; font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
 /* as opções com ícone (o Estilo): o ícone antes do nome e a escolhida no fundo levemente tingido, sem check */
 .escolha-no-balao-lista.com-icones li button svg { flex: none; color: var(--tinta3); transition: color var(--rapido) var(--suave); }
 .escolha-no-balao-lista.com-icones li button[aria-current], .escolha-no-balao-lista.com-icones li button[aria-current]:hover:not(:disabled) { background: var(--ultra-suave); }
