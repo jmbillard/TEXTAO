@@ -5,7 +5,7 @@ import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
 import { useApelidos } from '../dados/apelidos';
 import { iniciais } from '../dados/cores';
-import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
+import { demandaNoPadrao, horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
@@ -506,10 +506,12 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const escolherClaquete = (c: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
     const id = novoId('d');
     const marca = `${diaDosDados} ${c.chave}`;
-    aCaminho.current.set(id, { dia: diaDosDados, chave: c.chave });
+    // a chave do texto como o servidor o grava: a Produção "28/12 AH" fica no dia como "28/12 (AH)"
+    const chave = chaveNoDia(demandaNoPadrao(c.claquete, diaDosDados));
+    aCaminho.current.set(id, { dia: diaDosDados, chave });
     setEscolhidas((x) => new Set([...x, marca]));
     // a que a tela já mostra no dia (a lista de onde se escolheu é de antes) não aparece de novo: o servidor diz com quem
-    const mesma = (x: { texto: string }) => chaveNoDia(x.texto) === c.chave;
+    const mesma = (x: { texto: string }) => chaveNoDia(x.texto) === chave;
     const naGrade = posicoesAgora.current.some((p) => p.demandas.some(mesma));
     if (onde && !naGrade) setChegou(id);
     return naColuna(
