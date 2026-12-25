@@ -180,8 +180,10 @@ const rePracaNoComeco = rePor((pracas: readonly Praca[]) => comAsPalavras(palavr
 const rePracaNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras(palavrasDoFim(pracas), (a) => `\\s+(?:${a})$`, 'i'));
 const rePracaOuTodasNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([...palavrasDoFim(pracas), MARCA_TODAS], (a) => `\\s+(?:${a})$`, 'i'));
 
-/** A sigla ou o "também lida como" de uma praça no fim. */
-const reDaPracaNoFim = rePor((p: Praca) => comAsPalavras([p.sigla, ...p.tambem], (a) => ` (?:${a})$`, 'iu'));
+/** A sigla ou o "também lida como" de uma praça no fim. A da praça "pelo campo do card" (IN), só em maiúsculas. */
+const reDaPracaNoFim = rePor((p: Praca) => comAsPalavras([p.sigla, ...p.tambem], (a) => ` (?:${a})$`, p.regra?.onde === 'campo' ? 'u' : 'iu'));
+/** A letra da chamada e a versão do roteiro no fim do nome ("… - D", "… B V2", "… V1"): a praça pode vir antes delas. */
+const LETRA_E_VERSAO_NO_FIM = /(?:[\s_-]+[Vv][1-9]\d{0,2}|\s+(?:[-–]\s*)?[A-Z](?:[\s_-]+[Vv][1-9]\d{0,2})?)$/;
 const rePadraoNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([pracaPadrao(pracas).sigla, ...pracaPadrao(pracas).tambem], (a) => `\\s+(?:${a})$`, 'i'));
 
 /** A regra bate na claquete? "Começa com": a palavra e um separador ("RIO ", "Rio(", "Rio_"; não "RIOS");
@@ -211,7 +213,9 @@ export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = 
 
 /**
  * A praça escrita numa linha da pauta, sem o código das versões (a sigla): a do `pracaEscritaNoNome` e também a sigla ou o
- * "também lida como" no fim ("… RJ", "… IN"). null sem praça escrita ou com a palavra da praça padrão ("Rede").
+ * "também lida como" no fim ("… RJ", "… IN"), com ou sem a letra e a versão depois ("… SP - D", "… SP V1"). A IN também é
+ * palavra ("Drive In", "DRIVE IN"): só vale em maiúsculas e num nome com data ou ano. null sem praça escrita ou com a
+ * palavra da praça padrão ("Rede").
  */
 export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string | null {
   const padrao = pracaPadrao(pracas).sigla;
@@ -219,25 +223,42 @@ export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracas
   const doNome = (t: string) => {
     const escrita = pracaEscritaNoNome(t, pracas);
     if (escrita && escrita !== padrao) return escrita;
-    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && reDaPracaNoFim(p)?.test(t))?.sigla ?? null;
+    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && reDaPracaNoFim(p)?.test(t) && (p.regra?.onde !== 'campo' || /\d/.test(t)))?.sigla ?? null;
   };
-  return doNome(nome) ?? (nome.endsWith(')') ? doNome(nome.replace(/\s*\([^()]*\)$/, '')) : null);
+  const semCodigo = nome.replace(/\s*\([^()]*\)$/, '');
+  for (const t of new Set([nome, nome.replace(LETRA_E_VERSAO_NO_FIM, ''), semCodigo, semCodigo.replace(LETRA_E_VERSAO_NO_FIM, '')])) {
+    const praca = doNome(t);
+    if (praca) return praca;
+  }
+  return null;
 }
 
 /**
- * A claquete, sem o código das versões, com o nome da praça dela: a palavra da regra no fim (" SP") ou no começo ("RIO "),
- * e a sigla no fim na praça sem palavra na regra. A que já escreve a praça fica como está, e a da praça padrão não leva
- * nada.
+ * O nome da claquete com a praça do card, o mesmo na Pauta, no Montar e na Agenda da fila: a palavra da regra no fim
+ * (" SP") ou no começo ("RIO "), e a sigla no fim na praça sem palavra na regra (IN). Uma vez só: a que já a escreve,
+ * também antes da letra ou da versão ("… SP - D"), fica como está, e o "RJ" do fim dá lugar ao "RIO ". A da praça padrão
+ * não leva nada.
+ * @param claquete o nome sem o código das versões (com ele, `claqueteComPraca`)
  */
 export function comAPraca(claquete: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const praca = pracasDoTrello(pracas).find((p) => p.sigla === sigla);
   if (!praca || praca === pracaPadrao(pracas)) return claquete;
-  // "RIO Feira 28/12 RJ": a praça uma vez só
-  if (comecaComAPraca(claquete, praca)) return claquete.replace(reDaPracaNoFim(praca) ?? /$^/, '');
-  if (pracaNaLinha(claquete, pracas) === sigla) return claquete;
-  const nome = semAPracaPadrao(claquete, pracas);
+  const partes = (nome: string) => {
+    const fim = LETRA_E_VERSAO_NO_FIM.exec(nome)?.[0] ?? '';
+    return { base: nome.slice(0, nome.length - fim.length), fim };
+  };
+  const noFim = reDaPracaNoFim(praca) ?? /$^/;
   const palavra = praca.regra?.palavras[0];
-  return palavra && praca.regra?.onde === 'comeco' ? `${palavra} ${nome}` : `${nome} ${palavra ?? praca.sigla}`;
+  if (palavra && praca.regra?.onde === 'comeco') {
+    const { base, fim } = partes(claquete.replace(noFim, ''));
+    const nome = base.replace(noFim, '');
+    return `${comecaComAPraca(nome, praca) ? '' : `${palavra} `}${semAPracaPadrao(nome, pracas)}${fim}`;
+  }
+  const { base, fim } = partes(claquete);
+  if (noFim.test(claquete) || noFim.test(base) || pracaNaLinha(claquete, pracas) === sigla) return claquete;
+  const marca = palavra ?? praca.sigla;
+  // depois do traço, a letra fica no fim: "… SP - D"
+  return /^\s+[-–]/.test(fim) ? `${semAPracaPadrao(base, pracas)} ${marca}${fim}` : `${semAPracaPadrao(claquete, pracas)} ${marca}`;
 }
 
 /** A claquete sem a palavra da praça padrão no fim ("Feira 28/12 REDE" → "Feira 28/12"). */
@@ -328,6 +349,20 @@ export function normalizarPraca(lida: string, pracas: readonly Praca[] = pracasR
 export function semPracaNoComeco(texto: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const re = rePracaNoComeco(pracas);
   return re ? texto.replace(re, '') : texto;
+}
+
+/** A chave da claquete sem a praça e sem a marca de todas ("FEIRA 28 12 SP" e "FEIRA 28 12 SP D" → "FEIRA 28 12" e
+    "FEIRA 28 12 D"), para cruzar a pauta com as Produções. Na chave, a IN só sai depois de um número. */
+export function chaveSemPraca(chave: string, pracas: readonly Praca[] = pracasRegistradas()): string {
+  const tirar = (k: string) => {
+    const sem = semPracaNoFim(k, pracas, [MARCA_TODAS]);
+    const doCampo = sem !== k && pracasDoTrello(pracas).some((p) => p.regra?.onde === 'campo' && reDaPracaNoFim(p)?.test(k));
+    return doCampo && !/\d/.test(sem) ? k : sem;
+  };
+  const direta = tirar(chave);
+  if (direta !== chave) return direta;
+  const fim = /(?: [A-Z])?(?: V\d{1,3})?$/.exec(chave)![0];
+  return fim ? tirar(chave.slice(0, -fim.length)) + fim : chave;
 }
 
 /** O texto sem a praça escrita no fim ("FESTA 19 11 SP" → "FESTA 19 11"): os espaços e a palavra. `extras`: a marca

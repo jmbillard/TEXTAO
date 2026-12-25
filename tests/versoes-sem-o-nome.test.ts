@@ -7,7 +7,8 @@ import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteDoArquivo, dataDaClaq
 /* #334: o PROMeiro para de adivinhar pelo nome do arquivo que entra na Fila (a claquete). Do nome saem só a data, a
    letra da chamada e a versão do roteiro ("D", "B V2": versionamento, nunca a versão da chamada D). As versões da
    chamada (M D P N A H) vêm, nesta ordem (#442): a planilha da edição (a claquete da linha da pauta), à mão no apelido
-   (o código digitado nele conta como à mão) e as artes do roteiro. Planilha e roteiro discordando, o aviso discreto.
+   (o código digitado nele conta como à mão), o código entre parênteses no nome (decisão do usuário: o que está escrito na
+   claquete aparece em toda lista) e as artes do roteiro.
    Claquetes, planilhas e artes fictícias; 1/12/2026 é uma terça, 3/12 uma quinta. */
 
 const DIA = '2026-12-03';
@@ -16,19 +17,22 @@ const lidas = (artes: string[], claquete: string) => versoesDoRoteiro(artes, cla
 const codigo = (v: { lista: { codigo: string }[] }) => v.lista.map((x) => x.codigo).join('');
 const nada = { lista: [], de: null };
 
-describe('o nome da claquete não dá versão da chamada', () => {
+describe('do nome da claquete, só o código entre parênteses no fim é versão da chamada', () => {
   it('CCXP, o ano e o "VT2" no nome não viram versão nem código cru', () => {
     for (const claquete of ['CCXP 3/12 (CCXP)', 'CCXP 2026 VT2 3/12', 'VT CCXP 2026 3/12', 'VEM AI (2027)', 'CCXP 3/12 (2026)'])
       expect(versoesDaChamada({ lidas: [], claquete, apelido: '', dia: DIA }), claquete).toEqual(nada);
   });
 
-  it('o "(AH)" no nome, sem a planilha e sem o roteiro: nenhuma versão', () => {
-    for (const claquete of ['CCXP 3/12 (AH)', 'CCXP(AH) 3/12', 'CCXP 3/12 AH', 'CHEF(FUT)3/11 (AH)'])
-      expect(versoesDaChamada({ lidas: [], claquete, apelido: '', dia: DIA }), claquete).toEqual(nada);
+  it('o "(AH)" no fim do nome, sem a planilha, aparece e vale sobre o roteiro', () => {
+    for (const claquete of ['CCXP 3/12 (AH)', 'CHEF(FUT)3/11 (AH)']) {
+      const v = versoesDaChamada({ lidas: lidas(['HOJE'], claquete), claquete, apelido: '', dia: DIA });
+      expect([codigo(v), v.de], claquete).toEqual(['AH', 'nome']);
+    }
   });
 
-  it('o "(AH)" no nome não discute com o roteiro: valem as artes, sem aviso', () => {
-    const v = versoesDaChamada({ lidas: lidas(['HOJE'], 'CCXP 3/12 (AH)'), claquete: 'CCXP 3/12 (AH)', apelido: '', dia: DIA });
+  it('o código solto ou no meio do nome não é versão: valem as artes', () => {
+    for (const claquete of ['CCXP(AH) 3/12', 'CCXP 3/12 AH']) expect(versoesDaChamada({ lidas: [], claquete, apelido: '', dia: DIA }), claquete).toEqual(nada);
+    const v = versoesDaChamada({ lidas: lidas(['HOJE'], 'CCXP 3/12 AH'), claquete: 'CCXP 3/12 AH', apelido: '', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['H', 'roteiro']);
   });
 

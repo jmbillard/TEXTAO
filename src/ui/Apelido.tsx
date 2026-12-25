@@ -1,4 +1,5 @@
 import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
+import type { ReactNode } from 'react';
 import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
@@ -11,7 +12,7 @@ import './apelido.css';
 /* O nome da claquete com as versões que ela sabe (#120, #152), nas fichas, nos cards e no editor. O apelido é um por
    claquete, com ou sem roteiro no PROMeiro, e vale só dentro dele: o Trello e o Teable continuam com a claquete
    original. As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão as da
-   planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. O apelido se dá no título do
+   planilha da edição, senão o código entre parênteses no nome da claquete, senão as das artes do roteiro. O apelido se dá no título do
    card (o `TituloDoCard`). */
 
 /** A claquete como a planilha da edição a escreve (#334): a que o servidor achou na pauta pela chave e, sem ela, a da
@@ -34,8 +35,7 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 }
 
 /** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Em produção": as mesmas entradas do
-    card, com o apelido e o feito à mão da Claquete dela. O código que só o nome traz ("Circo 28/12 (AH)") não conta
-    (#334) e some da lista: para ele valer aqui, basta o nome entrar como `planilha` quando não há outra.
+    card, com o apelido e o feito à mão da Claquete dela.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
 export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
   const comApelido = c.comApelido ?? c.producoes[0];
@@ -52,12 +52,13 @@ export const ehAClaquete = (claquete: string | null | undefined, ...noLugar: (st
     @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
     @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo
     @param daProducao com `naPauta`, o nome é o da Produção: a letra sozinha no fim é a da chamada, e fica
-    @param deQueTexto de onde veio o código que está escrito na própria claquete, no lugar de "da planilha da edição" */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false, deQueTexto }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean; deQueTexto?: string }) {
+    @param deQueTexto de onde veio o código que está escrito na própria claquete, no lugar de "da planilha da edição"
+    @param comoNome quem desenha o texto do nome (a Agenda, em até três linhas) */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false, deQueTexto, comoNome }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean; deQueTexto?: string; comoNome?: (nome: string) => ReactNode }) {
   const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? [], daProducao) : nome, marca);
   return (
     <>
-      {naTela.nome}
+      {comoNome ? comoNome(naTela.nome) : naTela.nome}
       <SufixoDaClaquete versoes={versoes} deQueTexto={deQueTexto} />
       {comSelo && <SeloDaVersao marca={naTela.selo} />}
     </>

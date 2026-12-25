@@ -196,7 +196,16 @@ const minicardsDaAgenda = (p) =>
           })(),
           lixoPorCima: !!lr && pecas.some((e) => cruza(lr, e.getBoundingClientRect())),
           pecasDentro: pecas.every((e) => dentro(e.getBoundingClientRect(), r)),
-          pecasForaDaClaquete: pecas.every((e) => e.getBoundingClientRect().left >= claquete.getBoundingClientRect().right - 0.5),
+          // nenhuma peça por cima do texto da claquete (ao lado dele ou, na coluna estreita, embaixo)
+          pecasForaDaClaquete: pecas.every((e) => {
+            const textos = document.createTreeWalker(claquete, NodeFilter.SHOW_TEXT);
+            for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+              const g = document.createRange();
+              g.selectNodeContents(t);
+              if ([...g.getClientRects()].some((x) => x.width > 0 && cruza(x, e.getBoundingClientRect()))) return false;
+            }
+            return true;
+          }),
           naColuna: dentro(r, caixa),
           avatar: av && av.getBoundingClientRect().width > 0 ? { texto: av.textContent, tam: Math.round(av.getBoundingClientRect().width) } : null,
           nome: nome && nome.getBoundingClientRect().width > 0 ? nome.textContent : null,
@@ -360,10 +369,9 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
 }
 
 /**
- * O dia cheio (#455): nas colunas, a coluna do dia cabe na tela e rola sozinha, como nas Produções (#451): rolar uma
- * não mexe nas outras nem na página, a célula do seletor fica parada em cima, a sombra da fenda aparece no alto da que
- * rolou, e a barra fica dentro do raio. No celular, o dia escolhido mostra todos e a página rola. Semeia os cards
- * cheios: roda por último.
+ * O dia cheio: na Agenda, nenhuma coluna rola sozinha (a `semRolagemPropria` da sanfona): a roda do mouse dentro do
+ * bloco do dia rola a página inteira, sem card cortado. No celular, o dia escolhido mostra todos e a página rola.
+ * Semeia os cards cheios: roda por último.
  */
 async function diaCheio(navegador, url, api, conferir) {
   const N = 90;
@@ -378,45 +386,32 @@ async function diaCheio(navegador, url, api, conferir) {
         const m = await p.evaluate(() => ({ cards: [...document.querySelectorAll('.secao-trello .sanfona-so-o-dia .card-semana[data-card]')].filter((c) => c.getBoundingClientRect().height > 0).length, rolos: document.querySelectorAll('.secao-trello .sanfona-rolo').length, pagina: document.documentElement.scrollHeight, tela: innerHeight }));
         conferir(m.cards === N + 2 && m.rolos === 0 && m.pagina > m.tela, rotulo(`o dia escolhido mostra os ${N + 2} cards, e a página rola (${JSON.stringify(m)})`));
       } else {
-        const rolo = `.secao-trello .sanfona-dia[data-coluna-dia="${cheio}"] .sanfona-rolo`;
+        const coluna = `.secao-trello .sanfona-dia[data-coluna-dia="${cheio}"]`;
         const medida = () =>
-          p.evaluate((d) => {
+          p.evaluate((sel) => {
             const cols = [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')];
-            const a = cols.find((c) => c.dataset.colunaDia === d);
-            const r = a.querySelector('.sanfona-rolo');
-            const fenda = getComputedStyle(a.querySelector('.sanfona-aberto'), '::after');
+            const a = document.querySelector(sel);
+            const caixa = a.querySelector('.sanfona-aberto');
+            const cards = [...a.querySelectorAll('.card-semana[data-card]')];
             return {
-              rola: r.scrollHeight > r.clientHeight + 10,
-              topo: Math.round(r.scrollTop),
-              outras: cols.filter((c) => c !== a).map((c) => Math.round(c.querySelector('.sanfona-rolo').scrollTop)),
-              celula: Math.round(a.querySelector('.sanfona-celula').getBoundingClientRect().top),
-              base: Math.round(a.getBoundingClientRect().bottom),
-              tela: innerHeight,
+              rolos: [...document.querySelectorAll('.secao-trello .agenda-sanfona *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length,
               pagina: Math.round(scrollY),
+              cortado: cards.filter((c) => c.getBoundingClientRect().bottom > caixa.getBoundingClientRect().bottom + 0.5).length,
               alturas: [...new Set(cols.map((c) => Math.round(c.querySelector('.sanfona-aberto').getBoundingClientRect().height)))].length,
-              rolada: a.querySelector('.sanfona-aberto').hasAttribute('data-rolada'),
-              fenda: +fenda.opacity,
-              cards: a.querySelectorAll('.card-semana[data-card]').length,
+              cards: cards.length,
             };
-          }, cheio);
+          }, coluna);
         await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello .sanfona').getBoundingClientRect().top + scrollY - 70));
         await p.waitForTimeout(300);
         const antes = await medida();
-        conferir(antes.rola && antes.cards === N + 2 && antes.base <= antes.tela && antes.alturas === 1 && !antes.rolada && antes.fenda === 0, rotulo(`a coluna cheia cabe na tela e rola por dentro, as outras da mesma altura, sem a fenda (${JSON.stringify(antes)})`));
-        await p.hover(rolo);
+        conferir(antes.rolos === 0 && antes.cortado === 0 && antes.cards === N + 2 && antes.alturas === 1, rotulo(`a coluna cheia não rola sozinha nem corta card, as outras da mesma altura (${JSON.stringify(antes)})`));
+        const caixa = await p.locator(coluna).boundingBox();
+        await p.mouse.move(caixa.x + caixa.width / 2, 400);
         await p.mouse.wheel(0, 600);
         await p.waitForTimeout(700);
         const depois = await medida();
-        conferir(depois.topo > 100 && depois.outras.every((t) => t === 0) && depois.pagina === antes.pagina && depois.celula === antes.celula, rotulo(`rolar a coluna cheia não mexe nas outras nem na página; a célula fica parada (${JSON.stringify(depois)})`));
-        conferir(depois.rolada && depois.fenda > 0.99, rotulo('rolada, a sombra da fenda no alto dela'));
-        await p.evaluate((s) => (document.querySelector(s).scrollTop = 0), rolo);
-        await p.waitForTimeout(500);
-        conferir(!(await medida()).rolada, rotulo('de volta ao alto, sem a fenda'));
-        if (CAPTURAS) {
-          await p.evaluate((s) => (document.querySelector(s).scrollTop = 400), rolo);
-          await p.waitForTimeout(500);
-          await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-${nome.replace(/\s+/g, '-')}.png` });
-        }
+        conferir(depois.pagina > antes.pagina + 300, rotulo(`a roda do mouse dentro do bloco do dia rola a página (${antes.pagina} → ${depois.pagina})`));
+        if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-${nome.replace(/\s+/g, '-')}.png` });
       }
       conferir((await rolagemNosCantos(p)).length === 0, rotulo('nenhuma barra de rolagem por cima de canto arredondado'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
@@ -1092,7 +1087,7 @@ async function andamentoComOCard(r) {
 function prepararOResumo(db) {
   const agora = new Date().toISOString();
   // #455: a atração e a prioridade ALTA da Produção (o card compacto da coluna mostra as dela)
-  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em, atracao, prioridade) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora, 'Série Fictícia', 'ALTA');
+  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em, atracao, prioridade, roteiro_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora, 'Série Fictícia', 'ALTA', 'agdhoje2');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('lia.moraes@exemplo.com', 'Lia Moraes', 'agdhoje1');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('jean.bastos@exemplo.com', 'Jean Bastos', 'agdhoje2');
   // #336: o redator do agdhoje2 com um nome longo de propósito (o card resumido mostra o curto)
@@ -1139,7 +1134,7 @@ async function cardResumido(navegador, url, conferir) {
       conferir((await card('agdhoje1').locator('.card-semana-abrir').count()) === 1 && (await card('agdhoje1').locator('.prod-card').count()) === 0, rotulo('sem Produção, o minicard de sempre'));
       conferir((await compacto.locator('.prod-atracao').innerText()).trim() === 'Série Fictícia', rotulo(`a atração da Produção embaixo do título (${(await compacto.locator('.prod-atracao').innerText()).trim()})`));
       const titulo1 = await compacto.locator('.prod-claquete').evaluate((e) => ({ ws: getComputedStyle(e.querySelector('.prod-claquete-texto') ?? e).whiteSpace, title: e.getAttribute('data-dica') ?? '', classe: e.className }));
-      conferir(titulo1.classe.includes('numa-linha') && titulo1.title.startsWith('CHAMADA_SERIE_'), rotulo(`o título numa linha, o inteiro no title (${JSON.stringify(titulo1)})`));
+      conferir(!titulo1.classe.includes('numa-linha') && titulo1.title.startsWith('CHAMADA_SERIE_'), rotulo(`o título quebra, o inteiro no title (${JSON.stringify(titulo1)})`));
       conferir((await compacto.locator('.grifo-prioridade[data-prioridade="com"]').count()) === 1, rotulo('a prioridade ALTA da Produção no grifo do card'));
       conferir((await compacto.locator('.bolinha-estado.card-semana-sinal').count()) === 1 && (await compacto.locator('.bolinha-estado.card-semana-sinal').isVisible()), rotulo('a bolinha da etapa da Agenda à vista, no fim do card'));
       const sobra = await card('agdhoje2').evaluate((e) => { const col = e.closest('.sanfona-rolo, .agenda-dia-aberto') ?? e.parentElement; const r = e.getBoundingClientRect(); const c = col.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 0 && getComputedStyle(x).overflow === 'visible' && !x.closest('.prod-claquete, .prod-atracao')).some((x) => x.getBoundingClientRect().right > c.right + 0.5) || r.right > c.right + 0.5; });
@@ -1293,10 +1288,10 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
   const comArte = { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'text', text: 'HOJE, 21H', marks: [{ type: 'arte', attrs: { id: 'h1' } }] }] }] };
   const agora = new Date().toISOString();
   await fetch(`${api}/roteiros/agdhoje2`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje2', meta: meta(claquete, isoLocal(d), 'RJ'), doc: comArte, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 5 }) });
-  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (o do nome não vale); #156: ele é a versão 2
+  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (ela vale sobre o do nome); #156: ele é a versão 2
   await fetch(`${api}/roteiros/agdhoje4`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje4', meta: meta(`${comCodigo} (ah)`, isoLocal(d), 'RJ', { versao: 2 }), doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
   await fetch(`${api}/roteiros/agdhoje4/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdhoje4' } }) });
-  // #334: o "(ah)" do nome não vale; a planilha da edição escreve a claquete com "(AH)"
+  // a planilha vale sobre o "(ah)" do nome; a planilha da edição escreve a claquete com "(AH)"
   const pauta = [{ chave: `CHAMADA CODIGO ${d.getDate()} ${d.getMonth() + 1}`, editor: 'Bruno Teixeira', claquete: `${comCodigo} (AH)` }];
   const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13', { pauta });
   const foto = async (nome) => {
@@ -1327,11 +1322,11 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     };
     await card.waitFor({ state: 'visible', timeout: 5000 });
     // #152: o código no fim do nome, uma vez só, no padrão; nenhuma etiqueta embaixo; #156: a V1 não aparece no nome
-    conferir((await nome()) === `${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
+    conferir((await nome()) === `RIO ${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
     conferir((await p.locator('.codigo-versoes, .versoes-do-card').count()) === 0, rotulo('nenhuma etiqueta separada embaixo do nome'));
     conferir(!/o roteiro diz|a planilha diz/.test(await card.innerText()), rotulo('nenhum aviso de versão no card (#406)'));
     if (await doCodigo.count()) {
-      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
+      conferir((await nomeDe(doCodigo)) === `RIO ${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
       conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('data-dica')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
       conferir((await versaoNaFicha(doCodigo)) === 'V2', rotulo('o card aberto da V2 diz V2'));
     } else conferir(false, rotulo('o card do código da claquete está na agenda'));
@@ -1358,7 +1353,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await campo.press('Enter');
     const apelido = ficha.locator('.cu-original');
     await apelido.waitFor({ state: 'visible', timeout: 5000 });
-    conferir((await nome()) === 'SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
+    conferir((await nome()) === 'RIO SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
     conferir((await card.locator('.card-semana-claquete').getAttribute('data-dica')) === `Claquete: ${claquete}`, rotulo('a claquete original aparece ao passar o mouse'));
     conferir((await titulo.getAttribute('data-dica')).startsWith('Claquete: '), rotulo('com apelido, o título edita e diz a claquete original'));
     conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
@@ -1369,12 +1364,12 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await fecharFicha();
     // "Mostrar o código das versões" desligado nas Preferências: só o nome, em todos os cards (a V2 fica)
     await mostrarOCodigo(p, false);
-    conferir((await nome()) === claquete && (await nomeDe(doCodigo)) === `${comCodigo} V2`, rotulo(`desligado: só o nome e a versão do roteiro (${await nomeDe(doCodigo)})`));
+    conferir((await nome()) === `RIO ${claquete}` && (await nomeDe(doCodigo)) === `RIO ${comCodigo} V2`, rotulo(`desligado: só o nome e a versão do roteiro (${await nomeDe(doCodigo)})`));
     conferir((await p.locator('.secao-trello .sufixo-versoes').count()) === 0, rotulo('desligado: nenhum código na agenda'));
     await doCodigo.scrollIntoViewIfNeeded();
     await foto('agenda-desligada');
     await mostrarOCodigo(p, true);
-    conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo('ligado de novo: o código volta'));
+    conferir((await nomeDe(doCodigo)) === `RIO ${comCodigo} (AH) V2`, rotulo('ligado de novo: o código volta'));
     conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
   } finally {
     await ctx.close();
@@ -1570,7 +1565,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     const ficha = p.locator('.card-aberto .cr');
     // #241: a letra e a versão na pastilha do título, como no card universal
     const pastilha = async () => ((await ficha.locator('.cu-versao').count()) ? (await ficha.locator('.cu-versao').textContent()).trim() : '');
-    conferir((await nome()) === `${naAgenda} B`, rotulo(`a claquete da letra B termina em "B", sem a V1 (${await nome()})`));
+    conferir((await nome()) === `RIO ${naAgenda} B`, rotulo(`a claquete da letra B termina em "B", sem a V1 (${await nome()})`));
     await card.scrollIntoViewIfNeeded();
     await card.locator('.card-semana-abrir').tap();
     await p.waitForTimeout(900);
@@ -1581,7 +1576,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await liberacao.getByRole('radio', { name: 'Não' }).tap();
     await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .selo-da-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
     await p.waitForTimeout(300);
-    conferir((await nome()) === `${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
+    conferir((await nome()) === `RIO ${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
     let mb = null;
     for (let i = 0; i < 30 && mb?.versao !== 2; i++) {
       await p.waitForTimeout(200);
@@ -1727,7 +1722,7 @@ async function buscaNaAgenda(navegador, url, conferir) {
     conferir((await p.locator('.secao-trello .card-semana-etapa.entregue .bolinha-estado.entregue').count()) >= 1, rotulo('o entregue leva a bolinha de estado'));
     const cards = p.locator('.secao-trello .card-semana');
     const antes = await cards.count();
-    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().split(/\s+/)[0];
+    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().replace(/^RIO /, '').split(/\s+/)[0]; // sem o "RIO" da praça, que todos os do Rio têm
     await p.keyboard.press('/');
     await p.keyboard.type(alvo, { delay: 20 });
     await p.waitForTimeout(700);
@@ -1793,6 +1788,134 @@ async function gestoNaSemana(navegador, url, conferir) {
     } finally {
       await ctx.close();
     }
+  }
+}
+
+/* ---------- todas as Produções na Agenda ---------- */
+
+/** Os nomes que dão trabalho à coluna estreita, com a praça e a letra; a data é a de depois de amanhã. */
+const NOMES_DIFICEIS = [
+  ['Feira {d} (AH)', 'G5'],
+  ['Feira {d} (AH)', 'SP'],
+  ['Feira Letra {d} - D', 'SP'],
+  ['Feira Dupla {d} RJ (AH)', 'RJ'],
+  ['Dobro {d} AH (AH)', 'RJ'],
+  ['{d} Especial da Virada do Ano com nome longo depois da data inteira', 'RJ'],
+  ['Festa {d} com um complemento bem comprido depois da data que não acaba (AH)', 'RJ'],
+  ['CHAMADA_COMPRIDA_DO_ESPECIAL_DE_FIM_DE_ANO_COM_MUITAS_PALAVRAS_{d} (NAH)', 'SP'],
+  ['Superincrivelmentecompridasemnenhumespaconomeio {d} (AH)', 'RJ'],
+  ['VT Institucional da Casa Fictícia {d}', 'RJ'],
+];
+
+/**
+ * A Agenda com todas as Produções: uma leitura só ao abrir; o nome em até três linhas em toda largura, com a data e a
+ * praça à vista e o "…" só no corte; as medidas em lote (nada de medir e escrever card a card); a lixeira só no card do
+ * roteiro sem Produção, sem cobrir nada no toque; nada passa da janela a 601 px.
+ */
+async function todasAsProducoes(navegador, url, db, conferir) {
+  const dia = diaMais(2);
+  const dm = `${dia.getDate()}/${dia.getMonth() + 1}`;
+  const agora = new Date().toISOString();
+  const por = db.prepare("INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, exibicao_em, entrada_em, criada_em, atualizada_em, designers, artes) VALUES (?, ?, ?, 'produzindo', ?, ?, ?, ?, '[]', '[]')");
+  const ids = [];
+  for (let volta = 0; volta < 4; volta++)
+    NOMES_DIFICEIS.forEach(([nome, praca], i) => {
+      const id = `agdprod${volta}x${i}`;
+      ids.push(id);
+      por.run(id, nome.replace('{d}', dm), praca, isoLocal(dia), agora, agora, agora);
+    });
+  const larguras = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['janela estreita', { viewport: { width: 1024, height: 900 } }],
+    ['tablet', { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }],
+    ['601 px', { viewport: { width: 601, height: 900 }, hasTouch: true, isMobile: true }],
+    ['celular', aparelho('iPhone 13')],
+  ];
+  try {
+    for (const [nome, opcoes] of larguras) {
+      const rotulo = (t) => `Produções na Agenda, ${nome}: ${t}`;
+      const { ctx, p } = await contexto(navegador, 'about:blank', opcoes);
+      // cada leitura da Fila (ao abrir e a cada aviso do servidor) lê o andamento e a Agenda uma vez
+      const pedidos = { andamento: 0, agenda: 0 };
+      p.on('request', (r) => {
+        if (/\/api\/andamento/.test(r.url())) pedidos.andamento++;
+        if (/\/api\/producoes\/agenda/.test(r.url())) pedidos.agenda++;
+      });
+      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+      // quantas vezes uma medida do nome vem logo depois de um nome escrito
+      await ctx.addInitScript(() => {
+        window.__idas = 0;
+        let escreveu = false;
+        const altura = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+        const CAIXA = '.prod-claquete, .card-semana-claquete';
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+          ...altura,
+          get() {
+            if (escreveu && this.matches(CAIXA)) {
+              window.__idas++;
+              escreveu = false;
+            }
+            return altura.get.call(this);
+          },
+        });
+        const trocar = Element.prototype.replaceChildren;
+        Element.prototype.replaceChildren = function (...filhos) {
+          if (this.closest(CAIXA)) escreveu = true;
+          return trocar.apply(this, filhos);
+        };
+      });
+      try {
+        await p.goto(url);
+        await p.waitForSelector('.secao-trello .sanfona .card-semana-producao, .secao-trello .sanfona .card-semana');
+        await p.waitForTimeout(1500);
+        conferir(pedidos.agenda > 0 && pedidos.agenda <= pedidos.andamento, rotulo(`uma leitura da Agenda por leitura da Fila (${pedidos.agenda} de ${pedidos.andamento})`));
+        const idas = await p.evaluate(() => window.__idas);
+        conferir(idas <= 5, rotulo(`os nomes medidos em lote (${idas} idas e voltas, ${ids.length} Produções)`));
+        await abrirODiaDaAgenda(p, isoLocal(dia));
+        await p.waitForTimeout(600);
+        const vistos = await p.evaluate((ids) => {
+          const cards = [...document.querySelectorAll('.secao-trello .sanfona .card-semana-producao')].filter((c) => ids.some((id) => c.dataset.card === `producao:${id}`) && c.getClientRects().length);
+          return cards.map((c) => {
+            const q = c.querySelector('.prod-claquete');
+            return { id: c.dataset.card.slice(9), texto: q.innerText.replace(/\s+/g, ' ').trim(), linhas: Math.round(q.offsetHeight / parseFloat(getComputedStyle(q).lineHeight)), passa: q.scrollWidth > q.clientWidth + 1 };
+          });
+        }, ids);
+        conferir(vistos.length === ids.length, rotulo(`cada Produção é um card (${vistos.length} de ${ids.length})`));
+        const ruins = vistos.filter((v) => v.linhas > 3 || v.passa || !v.texto.includes(dm));
+        conferir(!ruins.length, rotulo(`o nome em até três linhas, com a data à vista (${JSON.stringify(ruins.slice(0, 3))})`));
+        const nomeDe = (i) => vistos.find((v) => v.id === `agdprod0x${i}`)?.texto;
+        if (nome === 'computador') {
+          const inteiros = [0, 1, 2, 3, 4].map(nomeDe);
+          conferir(JSON.stringify(inteiros) === JSON.stringify([`Feira ${dm} (AH)`, `Feira ${dm} SP (AH)`, `Feira Letra ${dm} SP D`, `RIO Feira Dupla ${dm} (AH)`, `RIO Dobro ${dm} (AH)`]), rotulo(`o nome com a praça, a letra e o código uma vez só (${inteiros.join(' | ')})`));
+          conferir(nomeDe(5).startsWith(`RIO ${dm} Especial`) && nomeDe(5).endsWith('…'), rotulo(`o que começa pela data encurta só no fim ("${nomeDe(5)}")`));
+          conferir(nomeDe(6).startsWith(`RIO Festa ${dm} com `) && nomeDe(6).endsWith('… (AH)'), rotulo(`o texto depois da data encurta antes do código ("${nomeDe(6)}")`));
+        }
+        const lixeiras = await p.evaluate(() => {
+          const lixos = [...document.querySelectorAll('.secao-trello .card-lixo')].filter((l) => l.getClientRects().length);
+          const cobre = [];
+          for (const l of lixos) {
+            const b = l.getBoundingClientRect();
+            const c = l.closest('[data-card]');
+            const textos = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+            for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+              if (l.contains(t) || !t.data.trim()) continue;
+              const g = document.createRange();
+              g.selectNodeContents(t);
+              if ([...g.getClientRects()].some((r) => r.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom)) cobre.push(t.data);
+            }
+          }
+          return { quantas: lixos.length, comProducao: document.querySelectorAll('.card-semana-producao .card-lixo').length, cobre };
+        });
+        conferir(!lixeiras.comProducao, rotulo('sem lixeira no card com Produção'));
+        if (opcoes.hasTouch) conferir(nome === 'celular' ? lixeiras.quantas === 0 : !lixeiras.cobre.length, rotulo(`no toque, a lixeira não cobre texto (${lixeiras.quantas} à vista; ${lixeiras.cobre.join(', ')})`));
+        const passam = await p.evaluate(() => [...document.querySelectorAll('.secao-trello-topo *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className));
+        conferir(!passam.length, rotulo(`o topo da Agenda cabe na janela (${passam.join(', ')})`));
+      } finally {
+        await ctx.close();
+      }
+    }
+  } finally {
+    db.prepare("DELETE FROM producoes WHERE id LIKE 'agdprod%'").run();
   }
 }
 
@@ -1865,6 +1988,9 @@ async function principal() {
       await capturasDaSanfona(navegador, amb.url);
       return void (await diaCheio(navegador, amb.url, amb.api, conferir));
     }
+    // SO=producoes roda só as Produções na Agenda (os nomes, a lixeira, a leitura)
+    await todasAsProducoes(navegador, amb.url, amb.db, conferir);
+    if (process.env.SO === 'producoes') return;
     await sanfonaNaAgenda(navegador, amb.url, conferir);
     await capturasDaSanfona(navegador, amb.url);
     await computador(navegador, amb.url, conferir);

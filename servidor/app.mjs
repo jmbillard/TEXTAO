@@ -70,7 +70,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDoArquivo, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
-import { MARCA_TODAS, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
+import { chaveSemPraca, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { NA_ANTERIOR, SUBSTITUIU, acertarNArtesUmaVez, conteudoEscrito, metaNaDeAgora, soUmTrechoAMais, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, soOTexto, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -1566,7 +1566,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /** A chave sem a praça do fim, a mesma do cruzamento da Pauta. */
   function semPracaDaPauta(chave) {
-    return semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    return chaveSemPraca(chave, pracas);
   }
   /** Estes textos como linhas da pauta do dia, pelo mesmo cruzamento da Pauta (com a claquete do roteiro, #515), na
       ordem; null no texto que não é linha (o vazio). */
@@ -7639,6 +7639,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: await pessoasDosCards() });
+    }
+    if (caminho === '/api/producoes/agenda') {
+      // a Agenda da Fila: todas as Produções que caem entre `de` e `ate` pelo critério (src/modelo/agendaDaProducao.ts),
+      // de todas as praças, como a tela Produções que se abre pela Fila (a por-praca). Nada do Trello
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const busca = new URL(req.url, 'http://x').searchParams;
+      const criterio = busca.get('criterio') ?? 'exibicao';
+      if (!['exibicao', 'entrada', 'entrega'].includes(criterio) || !busca.get('de') || !busca.get('ate')) return json(res, 400, { erro: 'Mande de, ate (AAAA-MM-DD) e o critério (exibicao, entrada ou entrega).' });
+      const { de, ate } = periodoDoPedido(busca);
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const lidas = producoes.naAgenda({ de, ate, criterio, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas) });
+      const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(lidas.cards.map((c) => c.andamento.card)), await atracoesDoCadastro());
+      return json(res, 200, { ha: lidas.ha, cards: lidas.cards.map((c, i) => ({ ...c, andamento: { ...c.andamento, card: cards[i] } })) });
     }
     if (caminho === '/api/inicio/aberto') {
       // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;

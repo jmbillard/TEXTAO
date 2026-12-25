@@ -183,16 +183,19 @@ async function oResultadoNaTela(navegador, url) {
   }
 }
 
-/** A tela sem busca (a fila vazia) não mostra a lupa e guarda o lugar dela. */
-async function semBusca(navegador, url, opcoes, sufixo) {
+/** A fila vazia. Sem nenhuma Produção (`producoes: false`), nada para buscar: a lupa não aparece, e o lugar dela fica
+    guardado. Com alguma, a Agenda a mostra, e a lupa busca nela. */
+async function filaVazia(navegador, url, opcoes, sufixo, { producoes }) {
   const { ctx, p } = await abrir(navegador, url, opcoes);
+  if (!producoes) await ctx.route('**/api/producoes/agenda**', (r) => r.fulfill({ json: { ha: false, cards: [] } }));
   try {
     await p.goto(`${url}#/designer`);
     await p.locator('.barra-topo .perfil').waitFor();
     await p.waitForTimeout(600);
-    const lugar = await lugarDaLupa(p, { semBusca: true });
-    assert.ok(lugar.ok, `${sufixo}, a fila vazia: sem a lupa, com o lugar guardado (${JSON.stringify(lugar)})`);
-    await capturar(p, `fila-vazia-${sufixo}`);
+    if (producoes) await p.waitForSelector('.secao-trello .sanfona');
+    const lugar = await lugarDaLupa(p, { semBusca: !producoes });
+    assert.ok(lugar.ok, `${sufixo}, a fila vazia: ${producoes ? 'com Produções, a lupa no lugar' : 'sem a lupa, com o lugar guardado'} (${JSON.stringify(lugar)})`);
+    await capturar(p, `fila-vazia-${producoes ? 'com-producoes-' : ''}${sufixo}`);
     return lugar;
   } finally {
     await ctx.close();
@@ -220,9 +223,11 @@ async function principal() {
   const celular = { ...devices['iPhone 13'], colorScheme: 'light' };
   let falhou = false;
   try {
-    // antes de chegar o primeiro roteiro: a fila vazia não tem busca
-    const vazioNoComputador = await semBusca(navegador, s.url, computador, 'computador');
-    const vazioNoCelular = await semBusca(navegador, s.url, celular, 'celular');
+    // antes de chegar o primeiro roteiro: sem Produção não há o que buscar; com alguma, a lupa busca na Agenda
+    const vazioNoComputador = await filaVazia(navegador, s.url, computador, 'computador', { producoes: false });
+    const vazioNoCelular = await filaVazia(navegador, s.url, celular, 'celular', { producoes: false });
+    const agendaNoComputador = await filaVazia(navegador, s.url, computador, 'computador', { producoes: true });
+    const agendaNoCelular = await filaVazia(navegador, s.url, celular, 'celular', { producoes: true });
     // um roteiro na fila e uma campanha
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] };
     const meta = { claquete: `CHAMADA_DOMINGO_${dm(1)}`, titulo: 'CHAMADA_DOMINGO', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: diaSP(1), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Bruno Teixeira', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
@@ -234,8 +239,8 @@ async function principal() {
     const noCelular = await ronda(navegador, s.url, campanha.id, celular, 'celular');
     await ronda(navegador, s.url, campanha.id, { viewport: { width: 834, height: 1194 }, hasTouch: true, colorScheme: 'dark' }, 'tablet');
     // a tela sem busca guarda o mesmo lugar
-    assert.deepEqual(foraDoLugar({ fila: noComputador.fila, vazia: vazioNoComputador }), [], 'computador: a fila vazia guarda o lugar da lupa');
-    assert.deepEqual(foraDoLugar({ fila: noCelular.fila, vazia: vazioNoCelular }), [], 'celular: a fila vazia guarda o lugar da lupa');
+    assert.deepEqual(foraDoLugar({ fila: noComputador.fila, vazia: vazioNoComputador, agenda: agendaNoComputador }), [], 'computador: a fila vazia guarda o lugar da lupa');
+    assert.deepEqual(foraDoLugar({ fila: noCelular.fila, vazia: vazioNoCelular, agenda: agendaNoCelular }), [], 'celular: a fila vazia guarda o lugar da lupa');
     await oResultadoNaTela(navegador, s.url);
     console.log('e2e busca no topo: ok');
   } catch (e) {

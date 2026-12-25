@@ -68,7 +68,7 @@ const TELAS = {
     ],
   },
   fila: {
-    fontes: ui('AgendaNaSanfona', 'topoDaAgenda', 'useAbaDaAgenda', 'fila', 'BancoDeAtracoes', 'BancoDaConfiguracao', 'sanfona', 'andamento', 'Andamento', 'agendaNaSanfona', 'buscaDoCardNaTela', 'ImportarAcervo'),
+    fontes: ui('AgendaNaSanfona', 'topoDaAgenda', 'useAbaDaAgenda', 'useProducoesNaAgenda', 'fila', 'BancoDeAtracoes', 'BancoDaConfiguracao', 'sanfona', 'andamento', 'Andamento', 'agendaNaSanfona', 'buscaDoCardNaTela', 'ImportarAcervo'),
     baterias: ['agenda', 'troca-de-semana', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'escrita', 'areas', 'fila'],
   },
   pauta: {

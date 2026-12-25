@@ -175,9 +175,9 @@ export const chaveDoNome = (nome: string, pracas: readonly Praca[] = pracasRegis
   semPracaNoFim(chaveDaClaqueteNoPadrao(lerOCodigoNoNome(nome).semVersao), pracas, [MARCA_TODAS]);
 
 /** De onde vieram as versões da claquete (#121, #152, #334): à mão no apelido (as versões à mão ou o código digitado
-    no nome do apelido), da planilha da edição (a claquete da linha da pauta) ou das artes do roteiro. O nome da
-    claquete (o do arquivo que entrou na Fila) não dá versão: só a data, a letra da chamada e a versão do roteiro. */
-export type FonteDasVersoes = 'mao' | 'apelido' | 'planilha' | 'roteiro';
+    no nome do apelido), da planilha da edição (a claquete da linha da pauta), do nome da claquete (só o código entre
+    parênteses no fim) ou das artes do roteiro. */
+export type FonteDasVersoes = 'mao' | 'apelido' | 'planilha' | 'nome' | 'roteiro';
 
 /** As versões que a claquete sabe (#121, #152), como as telas mostram, prontas da API. */
 export interface VersoesDaChamada {
@@ -190,14 +190,14 @@ export interface VersoesDaChamada {
 /**
  * As versões que a claquete sabe (#152, #334, #442), nesta ordem: as da planilha da edição (o código da claquete na
  * linha da pauta, pela leitura da pauta: a pauta manda); senão, as feitas à mão no apelido (as versões à mão e, sem
- * elas, o código digitado no fim do nome do apelido); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
- * (#334, #439: o título nunca): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca
- * as versões M D P N A H, nem o ano, nem o que o PROMeiro não conhece ("CCXP"). Da planilha, do apelido e do feito à
- * mão, só o código do universo (#442): o "(Making Maes)" da pauta é do título, e sem ele nem a chamada no texto, fica sem versão (#439). O
+ * elas, o código digitado no fim do nome do apelido); senão, o código entre parênteses no nome da claquete (o que está
+ * escrito nela aparece em toda lista; muda o #334); senão, as lidas das artes do roteiro. A letra ou o código solto no
+ * nome não contam, nem o título (#439), o ano ou o que o PROMeiro não conhece ("CCXP"). Da planilha, do apelido, do
+ * nome e do feito à mão, só o código do universo (#442): o "(Making Maes)" da pauta é do título, e sem ele nem a chamada no texto, fica sem versão (#439). O
  * roteiro que diz outra versão não gera aviso (#406): a arte
  * que chegou numa versão (a (D)) é aproveitada e transformada na outra (a (H)), e vale a da planilha, a mais nova.
  * @param lidas as versões lidas do roteiro (vazia sem roteiro)
- * @param claquete a claquete original, sem a praça no fim: só a data dela (as etiquetas de N, P, D e M)
+ * @param claquete a claquete original: a data dela (as etiquetas de N, P, D e M) e o código entre parênteses
  * @param planilha a claquete como a planilha da edição a escreve (a linha da pauta com a mesma chave); '' sem ela
  * @param mao o código feito à mão no apelido ("AH", "MNT"); '' ou ausente sem ele
  * @param dia AAAA-MM-DD: o dia das etiquetas quando a claquete não tem data (a exibição); '' sem ele
@@ -208,16 +208,20 @@ export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao 
   // #439: o que está entre parênteses e o PROMeiro não conhece ("Fant(Making Maes)") é do título, não é versão
   const doApelido = apelido.trim() ? lerVersoesConhecidas(apelido, dia).versoes : [];
   const daPlanilha = planilha.trim() ? lerVersoesConhecidas(planilha, dia).versoes : [];
-  // #442: a pauta manda; o que foi feito à mão no apelido só vale sem o código na pauta
+  const doNome = codigoEntreParentesesNoNome(claquete);
+  const daClaquete = doNome ? lerVersoesConhecidas(`${nome} ${doNome}`, dia).versoes : [];
+  // #442: a pauta manda; o que foi feito à mão no apelido só vale sem o código na pauta; o do nome, sem os dois
   const [lista, de]: [Versao[], FonteDasVersoes | null] = daPlanilha.length
     ? [daPlanilha, 'planilha']
     : aMao.length
       ? [aMao, 'mao']
       : doApelido.length
         ? [doApelido, 'apelido']
-        : lidas.length
-          ? [[...lidas], 'roteiro']
-          : [[], null];
+        : daClaquete.length
+          ? [daClaquete, 'nome']
+          : lidas.length
+            ? [[...lidas], 'roteiro']
+            : [[], null];
   return { lista, de };
 }
 
@@ -283,6 +287,14 @@ const ehCodigoConhecido = (bruto: string) => {
   const v = lerVersoes(`(${bruto})`, '').versoes;
   return v.length > 0 && v.every((x) => x.conhecida);
 };
+
+/** O código das versões que o nome traz entre parênteses no fim (também antes da praça), com os parênteses; '' sem ele.
+    A letra ou o código solto não contam. */
+export function codigoEntreParentesesNoNome(nome: string): string {
+  const texto = nome.trim();
+  const m = CODIGO_ENTRE_PARENTESES.exec(texto) ?? CODIGO_ENTRE_PARENTESES.exec(semPracaNoFim(texto));
+  return m && m[1] && ehCodigoConhecido(m[1]) ? `(${m[1]})` : '';
+}
 
 /**
  * O nome da claquete (do roteiro, da Produção, do apelido) como a tela mostra (#334): como está, sem só o código das

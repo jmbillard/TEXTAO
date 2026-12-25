@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buscarNaPauta, claquetesParaEscolher, cruzarComAProducao, linhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
-import { MARCA_TODAS, pracasRegistradas, semPracaNoFim } from '../src/modelo/pracas';
+import { chaveSemPraca, pracasRegistradas } from '../src/modelo/pracas';
 import { semAcento } from '../src/modelo/vocabularios';
 import { claqueteParaBuscar, versoesDaClaqueteParaEscolher } from '../src/ui/Apelido';
 import { linhaParaBuscar } from '../src/ui/pecasDaPauta';
 
 /* A busca acha a claquete pelo nome como a tela o mostra, com a praça e o código, e pelo nome guardado. Nomes fictícios. */
-const semPraca = (chave: string) => semPracaNoFim(chave, pracasRegistradas(), [MARCA_TODAS]);
+const semPraca = (chave: string) => chaveSemPraca(chave, pracasRegistradas());
 const card = (id: string, praca: string): ProducaoNaPauta => ({ id, claquete: 'Feira Azul 28/12', praca, etapa: 'entrada', letra: 'A', letraEVersao: '', designers: ['Clara Inventada'], exibicao: '2026-12-28', artes: null, versoesLidas: [], entradaEm: '2026-12-20T12:00:00Z' }) as unknown as ProducaoNaPauta;
 const linha = (texto: string, praca: string) => cruzarComAProducao([linhaDaPauta({ id: praca, claquete: texto, data: '2026-12-26' })!], [card(praca, praca)], semPraca)[0];
 const acha = (termo: string, texto: string, praca: string) => buscarNaPauta([linha(texto, praca)], termo, linhaParaBuscar).length === 1;

@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { chaveNoDia, claqueteComPraca, claquetesParaEscolher, cruzarComAProducao, linhaDaPauta, producoesComDia, type ProducaoNaPauta } from '../src/modelo/pauta';
 import { comORascunho, juntarAPublicada } from '../src/modelo/pautaPublicada';
 import { claquetesPorPraca, juntarDeNovo, separarLinhas, separarPosicoes } from '../src/modelo/pautaPorPraca';
-import { MARCA_TODAS, PRACAS_DE_FABRICA, semPracaNoFim } from '../src/modelo/pracas';
+import { PRACAS_DE_FABRICA, chaveSemPraca } from '../src/modelo/pracas';
 
 const DIA = '2026-12-27';
-const semPraca = (chave: string) => semPracaNoFim(chave, PRACAS_DE_FABRICA, [MARCA_TODAS]);
+const semPraca = (chave: string) => chaveSemPraca(chave, PRACAS_DE_FABRICA);
 const card = (id: string, claquete: string, praca: string, o: Partial<ProducaoNaPauta> = {}): ProducaoNaPauta => ({ id, claquete, praca, etapa: 'entrada', artes: 2, designers: [], alta: false, entradaEm: '2026-12-22T12:00:00Z', entregaEm: null, ...o });
 const linha = (texto: string, id = texto, dia = DIA, editor = '') => ({ ...linhaDaPauta({ id, claquete: texto, data: dia })!, editor });
 const cruzar = (textos: string[], cards: ProducaoNaPauta[]) => cruzarComAProducao(textos.map((t) => linha(t)), cards, semPraca, PRACAS_DE_FABRICA).map((l) => [l.nome ?? l.texto, l.producoes!.map((p) => p.id).join()]);

@@ -7,6 +7,7 @@ import { dataPorExtenso } from './util';
 import { diaDeBrasilia, diaEHoraDoPrazo, mesDoPeriodo, mesFaladoDoPeriodo } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
 import { contaDasArtes, type ContaDasArtes } from '../modelo/alteracoes';
+import { diaDoInstante, diaNaAgenda, type CriterioDaAgenda } from '../modelo/agendaDaProducao';
 
 /**
  * A claquete que a tela mostra (agenda, ficha da fila, topo do editor): o apelido da claquete do roteiro (#120, #154), quando há; senão, o nome
@@ -154,13 +155,9 @@ export interface CardDaSemana {
   aEntregar: boolean;
 }
 
-/** O que decide o dia de cada card na agenda: a exibição (o padrão), a entrada na produção da arte ou a entrega. */
-export type CriterioDaAgenda = 'exibicao' | 'entrada' | 'entrega';
+export type { CriterioDaAgenda };
 export const CRITERIOS: CriterioDaAgenda[] = ['exibicao', 'entrada', 'entrega'];
 export const NOME_DO_CRITERIO: Record<CriterioDaAgenda, string> = { exibicao: 'exibição', entrada: 'entrada', entrega: 'entrega' };
-
-/** O dia de um instante ISO em Brasília, em qualquer aparelho (#448, como o "hoje" do #437); vazio se não for uma data. */
-const diaDoInstante = (s: string | null | undefined) => (s && !Number.isNaN(Date.parse(s)) ? diaEHoraDoPrazo(s).dia : '');
 
 /** Quando o card entrou na produção da arte: a data_entrada da ARTE_producao; sem ela, a hora do envio pelo PROMeiro.
     O card que já estava lá (duplicado) não entrou pelo envio: sem a data_entrada, não se sabe. */
@@ -172,14 +169,53 @@ export function entradaDoCard(r: Resumo, a: Andamento | undefined): string {
 /** O card já saiu (tem a data_entrega). */
 const saiu = (c: Pick<CardDaSemana, 'andamento'>) => !!diaDoInstante(c.andamento?.entrega);
 
-/** O dia (ISO) em que o card fica na agenda pelo critério, ou vazio ("sem data"). Por entrega, o card que ainda não
-    saiu fica no dia do prazo da Produção dele (#222); sem Produção, ou sem prazo, no dia da exibição. */
+/** Uma Produção como o servidor a manda para a Agenda (GET /api/producoes/agenda): sempre com o card. */
+export interface ProducaoNaAgenda {
+  roteiro: string | null;
+  andamento: Andamento;
+}
+
+const SO_PRODUCAO = 'producao:';
+/** O card da Agenda que é só Produção (não veio de um roteiro da Fila): não se tira da fila. */
+export const ehSoProducao = (r: Pick<Resumo, 'id'>) => r.id.startsWith(SO_PRODUCAO);
+
+/** Os enviados mais as Produções que nenhum deles já mostra, na forma que a agenda lê. Quem mostra qual é o id da
+    Produção no andamento; sem ele (a leitura do andamento falhou), o roteiro ligado e a praça dele (sem praça, a
+    primeira). */
+export function comAsProducoes(enviados: Resumo[], andamento: Record<string, Andamento>, producoes: readonly ProducaoNaAgenda[]): { lista: Resumo[]; andamento: Record<string, Andamento> } {
+  const jaTem = new Set(enviados.map((r) => andamento[r.id]?.producao));
+  const semId = new Map(enviados.filter((r) => !andamento[r.id]?.producao).map((r) => [r.id, r.meta.praca?.toUpperCase()]));
+  const lista = [...enviados];
+  const juntos = { ...andamento };
+  for (const { roteiro, andamento: a } of producoes) {
+    const card = a.card!;
+    if (jaTem.has(card.id)) continue;
+    // sem o id, o roteiro já mostra uma delas: as das outras praças são outros cards
+    if (roteiro && semId.has(roteiro) && (!semId.get(roteiro) || semId.get(roteiro) === card.praca.toUpperCase())) {
+      semId.delete(roteiro);
+      continue;
+    }
+    const id = SO_PRODUCAO + card.id;
+    jaTem.add(card.id);
+    juntos[id] = a;
+    lista.push({
+      id,
+      meta: { claquete: card.claquete, praca: card.praca, dataExibicao: card.exibe ?? '', revisar: [] } as unknown as Meta,
+      nArtes: card.artes.aProduzir ?? 0,
+      atualizadoEm: '',
+      dono: null,
+      publico: true,
+      meu: false,
+      trello: { estado: 'enviado', em: '' },
+    });
+  }
+  return { lista, andamento: juntos };
+}
+
+/** O dia (ISO) em que o card fica na agenda pelo critério (`diaNaAgenda`), ou vazio ("sem data"). */
 export function diaDe(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda): string {
   const exibicao = ehData(c.r.meta.dataExibicao) ? c.r.meta.dataExibicao : '';
-  if (criterio === 'entrada') return diaDoInstante(c.entrada);
-  if (criterio === 'entrega' && saiu(c)) return diaDoInstante(c.andamento!.entrega);
-  if (criterio === 'entrega' && diaDoInstante(c.andamento?.prazo)) return diaDoInstante(c.andamento!.prazo);
-  return exibicao;
+  return diaNaAgenda({ exibicao, entrada: c.entrada, entrega: c.andamento?.entrega, prazo: c.andamento?.prazo }, criterio);
 }
 
 /** O que o card fechado mostra à direita. As outras etapas (aguardando material, pedido de alteração…) não aparecem. */

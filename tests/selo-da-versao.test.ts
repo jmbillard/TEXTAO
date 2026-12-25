@@ -47,6 +47,9 @@ describe('o nome e o selo da versão na tela (#508)', () => {
   it('o código das versões da chamada sai antes, e a praça fica no fim', () => {
     expect(nomeESeloNaTela('FUT 27/11 B V2 (AH)')).toEqual({ nome: 'FUT 27/11', selo: 'B V2' });
     expect(nomeESeloNaTela('FUT 27/11 V2 RJ')).toEqual({ nome: 'FUT 27/11 RJ', selo: 'V2' });
+    // o traço que separava a letra sai com ela
+    expect(nomeESeloNaTela('Feira 26/12 - D')).toEqual({ nome: 'Feira 26/12', selo: 'D' });
+    expect(nomeESeloNaTela('Feira 26/12 - D SP')).toEqual({ nome: 'Feira 26/12 SP', selo: 'D' });
   });
 
   it('o NomeDaClaquete escreve o nome sem a versão e põe o selo da versão no fim (sempre, mesmo quando o nome dizia)', () => {

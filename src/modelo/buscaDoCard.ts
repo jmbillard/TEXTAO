@@ -22,6 +22,8 @@ export function temAsPalavras(palavras: readonly string[], campos: readonly (str
 export interface SaberDaBusca {
   apelido?: string;
   keys?: readonly string[];
+  /** o nome como o card o escreve (a Agenda: com a praça e o código das versões) */
+  visto?: string;
 }
 
 /**
@@ -41,5 +43,5 @@ export function bateNosCampos(termo: string, nomes: readonly (string | null | un
  * O card bate com o termo: no nome (a claquete, o apelido), na atração, nas keys dela, nas pessoas, nas campanhas ou nos
  * caminhos (as bases, o output e o projeto). A busca vazia não acha nada.
  */
-export const bateNoCard = (c: CardDaProducao, termo: string, { apelido = '', keys = [] }: SaberDaBusca = {}): boolean =>
-  bateNosCampos(termo, [c.claquete, apelido, c.atracao, ...keys, ...c.designers, c.redator, c.editor, ...(c.campanhas ?? []).map((x) => x.nome)], c.caminhos);
+export const bateNoCard = (c: CardDaProducao, termo: string, { apelido = '', keys = [], visto = '' }: SaberDaBusca = {}): boolean =>
+  bateNosCampos(termo, [c.claquete, visto, apelido, c.atracao, ...keys, ...c.designers, c.redator, c.editor, ...(c.campanhas ?? []).map((x) => x.nome)], c.caminhos);

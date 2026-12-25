@@ -105,6 +105,8 @@ export function Ponteiros({ lista, resolver }: { lista: PonteiroDeAlguem[]; reso
     };
   }, [lista.length]);
 
+  // sem ninguém, nada: com a camada na página, o `body:has()` dela refaz o estilo da tela inteira a cada mudança
+  if (!lista.length) return null;
   return (
     <div className="ponteiros" aria-hidden="true">
       {lista.map((a) => {

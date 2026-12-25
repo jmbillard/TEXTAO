@@ -405,6 +405,8 @@ export interface FormaDoCard {
   antesDosBotoes?: ReactNode;
   /** os outros itens do menu do clique direito do título, depois dos da prioridade (#491: o apelido, na Agenda da fila) */
   itensDoMenu?: ItemDoMenu[];
+  /** quem desenha o texto do nome, que então quebra em vez de cortar (a Agenda da fila) */
+  comoNome?: (nome: string) => ReactNode;
   /** no item dos Meus cards do Hoje (#293): sem prazo, quem define vê o prazo sugerido, para aceitar com um toque */
   sugerirPrazo?: boolean;
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
@@ -519,13 +521,13 @@ export function CardDaTela(props: { c: CardDaProducao; hoje: string; acoes: Acoe
   return <CardDeAntes {...props} />;
 }
 
-function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, itensDoMenu, mudou, sugerirPrazo = false, tamanho: tamanhoPedido } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, itensDoMenu, mudou, sugerirPrazo = false, tamanho: tamanhoPedido, comoNome } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   // as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora
   const versoes = versoesDoCard(c);
-  const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
+  const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} naPauta={!!comoNome} daProducao comoNome={comoNome} /> : 'Sem claquete'}</span>;
   const artes = artesEscritas(c);
   const adiantar = useMemo(() => adiantarNoCard(c.producao ?? c.id, cliqueDeAbrir), [c.producao, c.id]);
   const arrastar = acoes?.arrastar ?? null;
@@ -543,7 +545,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   const tamanho = tamanhoPedido ?? TAMANHOS_DE_INICIO[c.etapa];
   const uma = cartao && !status && tamanho === 'compacto';
   // #412: o título numa linha só, cortado no fim (o inteiro no title): no card de uma linha e no Entregue
-  const tituloNumaLinha = uma || (cartao && c.etapa === 'entregue');
+  const tituloNumaLinha = !comoNome && (uma || (cartao && c.etapa === 'entregue'));
   // #440: a lista das artes só no completo (de início, a Produzindo)
   const listaNoCard = cartao && tamanho === 'completo' && c.artes.lista?.length ? c.artes.lista : null;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
@@ -559,7 +561,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   const identidade = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
-      <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha ? apelido || c.claquete || undefined : undefined}>
+      <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha || comoNome ? apelido || c.claquete || undefined : undefined}>
         <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, apelido)} itens={itensDoMenu}>
           {claquete}
         </GrifoDaPrioridade>

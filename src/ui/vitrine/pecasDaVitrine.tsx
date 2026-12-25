@@ -2424,6 +2424,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   ReaparicaoDaClaquete: { grupo: 'listas', sem: SERVIDOR('as reaparições da claquete na pauta') },
   SanfonaDaSemana: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
   DiaAbertoDaAgenda: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
+  NomeNaAgenda: { grupo: 'listas', sem: SERVIDOR('o nome do card da agenda, na largura da coluna') },
   GanttDaCampanha: { grupo: 'listas', sem: SERVIDOR('as peças da campanha') },
   MinimapaComJanela: { grupo: 'listas', sem: 'Mede a tela que ele resume (a rolagem e a janela): só existe ao lado de uma tela comprida.' },
   MinimapaDoRoteiro: { grupo: 'listas', sem: 'Resume o roteiro aberto no editor de texto.' },

@@ -8,7 +8,7 @@ import { demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEsca
 import { juntarODia } from '../modelo/juntarODia';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveNoDia, cruzarComAProducao, diaEmSaoPaulo, diaVizinho, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
-import { MARCA_TODAS, pracasRegistradas, semPracaNoFim } from '../modelo/pracas';
+import { chaveSemPraca, pracasRegistradas } from '../modelo/pracas';
 import type { DeOndeRepetir } from '../modelo/repetir';
 import type { Pessoa } from '../modelo/tipos';
 import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -592,7 +592,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // guardadas por texto até mudar o dia, as Produções ou os apelidos: a tela redesenha a cada tecla
   const versoesDoTexto = useMemo(() => {
     const pracas = pracasRegistradas();
-    const semPraca = (chave: string) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    const semPraca = (chave: string) => chaveSemPraca(chave, pracas);
     const producoes = producoesDoDia ?? [];
     const guardadas = new Map<string, VersoesDaChamada>();
     return (texto: string) => {
@@ -606,7 +606,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     };
   }, [diaDosDados, producoesDoDia, apelidos]);
   /** Quem dá a chave de um texto do dia, a mesma com que o servidor recusa a claquete repetida. */
-  const lerChaves = () => chaveNoDia(producoesDoDia ?? [], diaDosDados, (k) => semPracaNoFim(k, pracasRegistradas(), [MARCA_TODAS]));
+  const lerChaves = () => chaveNoDia(producoesDoDia ?? [], diaDosDados, (k) => chaveSemPraca(k, pracasRegistradas()));
   /**
    * Escolhe a claquete das Produções: em "Para distribuir" ou, com `posicao`, direto nela (antes de `antesDe`). A tela
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.

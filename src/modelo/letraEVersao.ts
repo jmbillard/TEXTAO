@@ -50,6 +50,8 @@ export const letraEVersaoNaTela = (lv: LetraEVersao): string => marcaNaTela(marc
 const VERSAO_NO_FIM = /[\s_-]+(?:([B-Z])[\s_-]+)?[Vv]([1-9]\d{0,2})$/;
 /** Só a letra no fim ("… B", "… - B"), maiúscula, da B em diante: a A não aparece. */
 const LETRA_NO_FIM = /\s+(?:[-–]\s*)?([B-Z])$/;
+/** A letra depois do traço ("… - H"): é sempre a da chamada, também a M, a P, a N, a H e a A. */
+const LETRA_DEPOIS_DO_TRACO = /\s[-–]\s*[A-Z]$/;
 
 /**
  * A letra e a versão do roteiro escritas no fim do nome (#508): "VEM AI 2027 V2", "… B", "… B V2". Volta o nome sem
@@ -66,8 +68,11 @@ export function letraEVersaoNoFimDoNome(nome: string): { nome: string; marca: st
 }
 
 /** Na pauta, a letra sozinha no fim é a da chamada ("Feira 28/12 D" é a quarta), menos M, P, N e H, que ali são o
-    código das versões. No nome do arquivo e da Produção, toda letra sozinha é a da chamada: `letraSozinhaNoNome`. */
-export const terminaNaLetraDaChamada = (nome: string): boolean => /^[^MPNH]$/.test(LETRA_NO_FIM.exec(nome.trimEnd())?.[1] ?? '');
+    código das versões, a menos que venham depois do traço. No nome do arquivo e da Produção, toda letra sozinha é a da chamada: `letraSozinhaNoNome`. */
+export const terminaNaLetraDaChamada = (nome: string): boolean => LETRA_DEPOIS_DO_TRACO.test(nome.trimEnd()) || /^[^MPNH]$/.test(LETRA_NO_FIM.exec(nome.trimEnd())?.[1] ?? '');
+
+/** O nome sem a letra A escrita depois do traço ("Feira 28/12 - A"): é a primeira chamada, que não aparece. */
+export const semOATracejado = (nome: string): string => nome.replace(/\s+[-–]\s*A$/, '');
 
 /** O nome do arquivo ou da Produção termina numa letra sozinha: faz parte do nome ("Feira 28/12 N" é a chamada N, "Copa
     28/12 Serie A"), porque o código das versões só vem da pauta. */
