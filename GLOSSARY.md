@@ -709,7 +709,8 @@ revisão. O Produzir continua livre antes da revisão.
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
 Mostra todas as Produções, e não só as dos roteiros enviados pelo PROMeiro (a mesma tabela da tela Produções), sem
-repetir o card, e de todas as praças, como a tela Produções. Os "dias anteriores" listam só os cards
+repetir o card, e de todas as praças, como a tela Produções. Cada Produção é um card: a mesma claquete no G5 e em SP
+são dois, e o nome do de SP termina em " SP". Os "dias anteriores" listam só os cards
 dos roteiros enviados daqui.
 Sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto fica no card aberto. Não há
 mais a escolha entre a forma grande e a reduzida. Desde o #379, a semana é a **sanfona da semana**, a mesma peça da

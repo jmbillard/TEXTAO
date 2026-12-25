@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { designerDoMinicard, partesDoNome } from '../modelo/agendaNaSanfona';
+import { designerDoMinicard, nomeComAPraca, partesDoNome } from '../modelo/agendaNaSanfona';
 import type { CardDaSemana } from './fila';
 import { RetratoDaPauta } from './pecasDaPauta';
 import { Vagas } from './vagas';
@@ -28,7 +28,8 @@ function escrever(el: HTMLElement, cabeca: string, fim: string) {
 
 /** O nome no card da Agenda, em até três linhas: quebra no espaço ou no "_" e, se ainda não couber, encurta antes da
     data (o fim do nome fica sempre à vista). O inteiro fica no title de quem o mostra. */
-export function NomeNaAgenda({ nome }: { nome: string }) {
+export function NomeNaAgenda({ nome: semPraca, praca }: { nome: string; praca: string }) {
+  const nome = nomeComAPraca(semPraca, praca);
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!;

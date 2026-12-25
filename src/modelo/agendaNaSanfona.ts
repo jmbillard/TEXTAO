@@ -1,5 +1,6 @@
 /* A Agenda da fila na sanfona da semana (#379; #455, a forma em colunas da mesma peça da Pauta, `SanfonaDaSemana`).
    As regras puras do dia: a Conta de cada dia e o designer no minicard. Só sintaxe que o Node apaga. */
+import { claqueteDaPraca, pracaDaSigla, pracasRegistradas, type Praca } from './pracas.ts';
 
 /** A chave antiga dos dias da Agenda abertos ou fechados (#413: { "2026-12-01": true }). #455: nas colunas, todos os
     dias ficam abertos e a tela não lê nem grava mais a chave; o servidor só continua aceitando o que uma aba aberta
@@ -19,6 +20,13 @@ export function designerDoMinicard(designers: readonly string[] | undefined): { 
   const nomes = (designers ?? []).map((d) => d.trim()).filter(Boolean);
   if (!nomes.length) return null;
   return { nome: nomes[0], primeiro: nomes[0].split(/\s+/)[0], todos: nomes.join(', ') };
+}
+
+/** O nome no card da Agenda com a praça que se escreve no fim (a de SP: " SP", uma vez só), pela regra da praça na
+    Configuração: a mesma claquete em duas praças são dois cards, e o nome diz qual é qual. */
+export function nomeComAPraca(nome: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
+  const praca = pracaDaSigla(pracas, sigla);
+  return praca?.regra?.onde === 'fim' ? claqueteDaPraca(nome, praca) : nome;
 }
 
 /** O nome no card da Agenda em duas partes: a cabeça, que pode ser encurtada, e o fim, que fica sempre à vista (da

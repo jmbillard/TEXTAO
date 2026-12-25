@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
-import { partesDoNome } from '../src/modelo/agendaNaSanfona';
+import { nomeComAPraca, partesDoNome } from '../src/modelo/agendaNaSanfona';
 import { comAsProducoes, ehSoProducao, montarSemana } from '../src/ui/fila';
 
 /* A Agenda da Fila junta, aos cards dos roteiros enviados, todas as outras Produções, sem repetir. */
@@ -39,5 +39,24 @@ describe('partesDoNome', () => {
     expect(partesDoNome('Jornal da Manhã 26/12 MNT').fim).toBe('26/12 MNT');
     expect(partesDoNome('VT_EVENTO_AH').fim).toBe('AH');
     expect(partesDoNome('VT Institucional')).toEqual({ cabeca: 'VT Institucional', fim: '' });
+  });
+});
+
+describe('uma claquete em duas praças são dois cards', () => {
+  const duas = (roteiro_: string | null) => [
+    { roteiro: roteiro_, andamento: andamento('p-g5', { card: { id: 'p-g5', claquete: 'Show 9/12', praca: 'G5', exibe: '2026-12-09', designers: [], artes: { aProduzir: 1, entregues: 0 } } as never }) },
+    { roteiro: roteiro_, andamento: andamento('p-sp', { card: { id: 'p-sp', claquete: 'Show 9/12', praca: 'SP', exibe: '2026-12-09', designers: [], artes: { aProduzir: 1, entregues: 0 } } as never }) },
+  ];
+
+  it('a do G5 e a de SP não se juntam, nem quando o andamento falha', () => {
+    expect(comAsProducoes([], {}, duas(null)).lista.map((x) => x.id)).toEqual(['producao:p-g5', 'producao:p-sp']);
+    expect(comAsProducoes([roteiro('rot1', '2026-12-09')], {}, duas('rot1')).lista.map((x) => x.id)).toEqual(['rot1', 'producao:p-sp']);
+  });
+
+  it('o nome da de SP termina em " SP", sem dobrar; a do G5 não leva nada', () => {
+    expect(nomeComAPraca('Show 9/12', 'SP')).toBe('Show 9/12 SP');
+    expect(nomeComAPraca('Show 9/12 SP', 'SP')).toBe('Show 9/12 SP');
+    expect(nomeComAPraca('Show 9/12', 'G5')).toBe('Show 9/12');
+    expect(nomeComAPraca('Show 9/12', '')).toBe('Show 9/12');
   });
 });

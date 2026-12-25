@@ -456,8 +456,6 @@ function dadosDoCard(c: CardDaSemana) {
   };
 }
 
-const nomeNaAgenda = (nome: string) => <NomeNaAgenda nome={nome} />;
-
 /** O card da semana (formato A). Na agenda: a claquete em cima; embaixo, discretas, a praça e as artes à mão; à
     direita, a etapa (se não couber, ela desce); no pé, a outra data do critério (OutraData). Por entrega, o card que
     ainda não saiu fica tracejado, como um prazo. A letra e a versão do roteiro (#156, #166) vão no fim da claquete, só o
@@ -486,7 +484,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
       <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
-        <NomeNaAgenda nome={claquete} />
+        <NomeNaAgenda nome={claquete} praca={r.meta.praca} />
       </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
       <SufixoDaClaquete versoes={versoes} />
@@ -516,7 +514,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
           hoje={hojeEmSaoPaulo()}
           acoes={null}
           como="div"
-          forma={{ tamanho: 'compacto', comoNome: nomeNaAgenda, itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
+          forma={{ tamanho: 'compacto', comoNome: (nome) => <NomeNaAgenda nome={nome} praca={daProducao.praca} />, itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
           abrir={abrir}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />

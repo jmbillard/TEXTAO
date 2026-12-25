@@ -188,7 +188,8 @@ export function comAsProducoes(enviados: Resumo[], andamento: Record<string, And
   const juntos = { ...andamento };
   for (const { roteiro, andamento: a } of producoes) {
     const card = a.card!;
-    if (jaTem.has(card.id) || (roteiro && semId.has(roteiro))) continue;
+    // sem o id, o roteiro já mostra uma delas: as das outras praças são outros cards
+    if (jaTem.has(card.id) || (roteiro && semId.delete(roteiro))) continue;
     const id = SO_PRODUCAO + card.id;
     jaTem.add(card.id);
     juntos[id] = a;
