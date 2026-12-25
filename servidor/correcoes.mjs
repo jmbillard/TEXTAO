@@ -54,9 +54,10 @@ const nomeDoEditor = (j) => `CASE jsonb_typeof(${j}) WHEN 'object' THEN ${j}->>'
 
 /**
  * As linhas da pauta com um código de versão, cada uma no seu grupo, na mesma leitura da regra das versões (lerVersoes):
- * o código entre parênteses no fim ou, depois da data, a última palavra. "corrigir" é o código conhecido fora do padrão
- * (o padrão é a letra maiúscula entre parênteses, sem espaço dentro, ou MNT); "nao-reconhecido" é o código desconhecido
- * entre parênteses numa claquete (o nome e a data antes). O aviso (a caixinha de anotação) é um recado: fica de fora.
+ * o código entre parênteses no fim ou, depois da data, a última palavra (menos o D sozinho, a letra da chamada).
+ * "corrigir" é o código conhecido fora do padrão (o padrão é a letra maiúscula entre parênteses, sem espaço dentro, ou
+ * MNT); "nao-reconhecido" é o código desconhecido entre parênteses numa claquete (o nome e a data antes). O aviso (a
+ * caixinha de anotação) é um recado: fica de fora.
  * A busca (#277): `casa` diz se a linha casa com o termo (o parâmetro `termo`, já comparável; vazio, tudo casa), pela
  * claquete ou pelo nome do editor, como o `casaComOTermo` da regra pura.
  */
@@ -68,7 +69,7 @@ const sqlDosGrupos = (esquema, tabela, termo) => `WITH c AS MATERIALIZED (
   ), v0 AS (
     SELECT c.*, CASE
         WHEN c.claquete ~ '\\)$' THEN btrim(substring(c.claquete from '\\(([^()]*)\\)$'))
-        WHEN c.claquete ~ '[0-9]{1,2}/[0-9]{1,2}.*\\s\\S+$' THEN substring(c.claquete from '\\s(\\S+)$')
+        WHEN c.claquete ~ '[0-9]{1,2}/[0-9]{1,2}.*\\s\\S+$' AND c.claquete !~ '\\sD$' THEN substring(c.claquete from '\\s(\\S+)$')
       END AS codigo
     FROM c
   ), v AS MATERIALIZED (

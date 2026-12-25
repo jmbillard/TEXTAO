@@ -17,9 +17,9 @@ describe('claqueteDaPlanilha (#334)', () => {
   it('acha a linha da planilha pela chave, com o código dela; sem a linha, ""', () => {
     const pauta = criarPauta({}, vocabularioCom([]), null, null, copiaCom([{ claquete: 'CCXP 3/12 (AH)', dia: '2026-12-03' }]));
     expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('CCXP 3/12 (AH)');
-    // o código e a letra do nome do arquivo não atrapalham a chave
+    // o código não atrapalha a chave; a letra da chamada é outra claquete
     expect(pauta.claqueteDaPlanilha('CCXP 3/12 (H)')).toBe('CCXP 3/12 (AH)');
-    expect(pauta.claqueteDaPlanilha('CCXP 3/12 D')).toBe('CCXP 3/12 (AH)');
+    for (const letra of ['B', 'D']) expect(pauta.claqueteDaPlanilha(`CCXP 3/12 ${letra}`), letra).toBe('');
     expect(pauta.claqueteDaPlanilha('Outra 3/12')).toBe('');
     expect(pauta.claqueteDaPlanilha('')).toBe('');
   });

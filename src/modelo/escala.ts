@@ -4,7 +4,6 @@
    padrão (ADR 0006): o horário ("22 as 6" vira "22h às 6h") e o código de versão da claquete, pela correção de grafia.
    A demanda não depende de roteiro nem de claquete no banco: a leitura diz o que o PROMeiro entendeu dela. */
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
-import { terminaNaLetraDaChamada } from './letraEVersao.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { dataDaVersao, lerVersoes, tipoDaLinha, type Versao } from './pauta.ts';
 import { lerDataDaClaquete } from './vocabularios.ts';
@@ -186,14 +185,12 @@ export type DemandaLida =
 export function lerDemanda(texto: string, dia: string): DemandaLida {
   const t = String(texto ?? '').trim();
   if (!t) return { tipo: 'vazia' };
-  // a letra da chamada no fim ("25/10 D", a quarta) é do nome: não vira "(D)"
-  const comLetra = terminaNaLetraDaChamada(t);
-  const { versoes, semVersao } = comLetra ? { versoes: [], semVersao: t } : lerVersoes(t, dia);
+  const { versoes, semVersao } = lerVersoes(t, dia);
   const data = lerDataDaClaquete(t);
   const comData = tipoDaLinha(t, false) === 'claquete';
   const soComCodigo = !data && versoes.length > 0 && versoes.every((v) => v.conhecida) && /\p{L}/u.test(semVersao);
   if (!comData && !soComCodigo) return { tipo: 'tarefa', padrao: t, mudou: false };
-  const padrao = comLetra ? t : claqueteNoPadrao(t);
+  const padrao = claqueteNoPadrao(t);
   const atracao = (data ? t.slice(0, data.inicio) : semVersao).replace(/[\s\-–·,:]+$/u, '').trim();
   // a data escrita, no ano que a deixa mais perto do dia (a de janeiro numa pauta de dezembro é do ano seguinte)
   const quando = data ? dataDaVersao(t, dia) : null;

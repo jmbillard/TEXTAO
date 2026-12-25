@@ -388,7 +388,8 @@ versiona a claquete quando a chamada ainda não foi entregue para exibição e p
 quando já foi liberada pra exibição e precisa ser ajustada" (um produtor da Promo, em 27/11/2026). Não é uma das
 letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou um "B V2" no nome do arquivo é a letra
 (a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
-edição escreve a versão dia por extenso, "(DIA)" (#334).
+edição escreve a versão dia por extenso, "(DIA)" (#334). O D no fim do nome é tratado como o B e o C em todo lugar: no
+card, na Produção, na pauta, na chave e na pasta ("Luta 25/10 D", nunca "Luta 25/10 (D)").
 _Evitar_: versão (sozinha), opção
 
 **Versão do roteiro** (V1, V2…):
@@ -2384,7 +2385,7 @@ _Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no senti
 
 **Versões da chamada** (o código de dia, na pauta):
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem
-acento. Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da
+acento (o D sozinho, sem parênteses, é a **letra da chamada**). Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da
 semana>, D dia X, M em <mês> (AH = amanhã e hoje). O PROMeiro as lê, mostra, guarda no padrão e compara sempre na
 **ordem de exibição**, M D P N A H, qualquer que seja a ordem escrita ("(HA)" é "(AH)", "(NAHP)" é "(PNAH)"; #280). DIA (= D), MES/MÊS (= M), MNT (manutenção da grade) e PRO (o prólogo) são
 inteiros. O prólogo é uma versão da edição: a claquete mantém o "(Prólogo)" no nome, como complemento, e a pauta traz

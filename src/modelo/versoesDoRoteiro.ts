@@ -13,7 +13,7 @@ import { codigoDasVersoes, dataDaVersao, lerVersoes, lerVersoesConhecidas, MESES
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
-import { letraEVersaoNoFimDoNome, terminaNaLetraDaChamada } from './letraEVersao.ts';
+import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { codigosRegistrados, lerCodigoDeVersao, letrasDoUniverso, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
@@ -172,7 +172,7 @@ export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao 
   const aMao = mao ? soConhecidas(lerVersoes(`${nome} (${mao})`, dia).versoes) : [];
   // #439: o que está entre parênteses e o PROMeiro não conhece ("Fant(Making Maes)") é do título, não é versão
   const doApelido = apelido.trim() ? lerVersoesConhecidas(apelido, dia).versoes : [];
-  const daPlanilha = planilha.trim() && !terminaNaLetraDaChamada(planilha) ? lerVersoesConhecidas(planilha, dia).versoes : [];
+  const daPlanilha = planilha.trim() ? lerVersoesConhecidas(planilha, dia).versoes : [];
   // #442: a pauta manda; o que foi feito à mão no apelido só vale sem o código na pauta
   const [lista, de]: [Versao[], FonteDasVersoes | null] = daPlanilha.length
     ? [daPlanilha, 'planilha']
@@ -237,7 +237,7 @@ export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[]): s
   const semPraca = lerVersoesConhecidas(texto, '').versoes.length ? texto : semPracaNoFim(texto);
   const { versoes: soltas, semVersao } = lerVersoesConhecidas(semPraca, '');
   const letra = letraEVersaoNoFimDoNome(semPraca)?.marca;
-  if (!soltas.length || terminaNaLetraDaChamada(semPraca) || (letra && sufixo !== `(${letra})`)) return texto;
+  if (!soltas.length || (letra && sufixo !== `(${letra})`)) return texto;
   return `${semVersao}${texto.slice(semPraca.length)}`;
 }
 

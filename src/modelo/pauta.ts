@@ -300,8 +300,7 @@ export function linhaDaPauta(b: LinhaBruta): LinhaDaPauta | null {
   // a claquete mostra qualquer código (o desconhecido, cru); a tarefa sem data ("ESPECIAL (MES)"), só o conhecido; o
   // aviso é um recado, não tem versão
   // #448: o parêntese que não parece código é complemento, parte do nome ("Gala 6/12 (Making Maes)")
-  // a letra da chamada no fim ("25/10 D", a quarta) é do nome, nunca o código
-  const lidas = tipo === 'aviso' || tipo === 'info' || terminaNaLetraDaChamada(texto) ? null : lerOCodigoNoFim(texto, dia);
+  const lidas = tipo === 'aviso' || tipo === 'info' ? null : lerOCodigoNoFim(texto, dia);
   const { versoes, semVersao } = lidas && (tipo === 'claquete' || lidas.versoes.every((v) => v.conhecida)) ? lidas : { versoes: [], semVersao: texto };
   return {
     id: String(b.id ?? ''),
@@ -390,7 +389,8 @@ function rotuloDaVersao(codigo: string, data: Date | null, universo: readonly Co
  * As versões da chamada no fim da claquete, na ordem de exibição (ORDEM_DAS_VERSOES, #280: "(HA)" lê A e H), e a
  * claquete sem o código.
  * - O código vem entre parênteses no fim ("(AH)", "( AH )"); depois da data, também sem parênteses ("4/12 NAH"), mas
- *   aí só um código conhecido (a praça e a versão da arte no fim, "SP", "B", não são código).
+ *   aí só um código conhecido (a praça e a versão da arte no fim, "SP", "B", não são código), e nunca a letra da
+ *   chamada ("25/10 D" é a quarta, como "B" e "C"; o "dia 25" vem como "(D)" ou "DIA").
  * - Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da semana>, D dia X, M em <mês>
  *   (#114). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são inteiros. Em qualquer caixa, com ou sem acento.
  * - O dia da semana, o número e o mês saem da data escrita na claquete; sem ela, do dia da linha da pauta.
@@ -409,7 +409,7 @@ export function lerVersoes(claquete: string, diaDaLinha: string, universo: reado
   let achado: RegExpExecArray | null = null;
   if (entreParenteses) {
     if (entreParenteses[1] && !ANO.test(entreParenteses[1]) && depoisDaData(entreParenteses.index)) achado = entreParenteses;
-  } else if (solto && data && depoisDaData(solto.index) && ehCodigoDeVersao(solto[1], universo)) achado = solto;
+  } else if (solto && data && depoisDaData(solto.index) && !terminaNaLetraDaChamada(texto) && ehCodigoDeVersao(solto[1], universo)) achado = solto;
   if (!achado) return { versoes: [], semVersao: texto };
   const bruto = achado[1];
   const semVersao = texto.slice(0, achado.index).trimEnd();
@@ -652,7 +652,7 @@ function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (ch
     const chave = chaveDaClaqueteNoPadrao(claquete);
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
-    const lida = claquete.trimEnd().endsWith(')') || terminaNaLetraDaChamada(claquete) ? null : lerVersoesConhecidas(claquete, '');
+    const lida = claquete.trimEnd().endsWith(')') ? null : lerVersoesConhecidas(claquete, '');
     if (lida?.versoes.length) juntar(deCodigoSolto, chaveComOCodigo(lida), p);
   }
   const novas = { semPraca, deCodigoSolto, exatas, semAPraca };

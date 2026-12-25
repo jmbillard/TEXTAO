@@ -168,7 +168,9 @@ describe('a chave dos cruzamentos não muda (#334 trava o que já batia)', () =>
     ['CCXP(AH) 3/12', 'CCXP 3 12', 'CCXP 3 12', 'CCXP 3 12'],
     ['VEM AI (2027)', 'VEM AI 2027', 'VEM AI 2027', 'VEM AI 2027'],
     ['SHOW 27/11 (H) RJ', 'SHOW 27 11 RJ', 'SHOW 27 11 RJ', 'SHOW 27 11 RJ'],
-    ['SHOW 27/11 D', 'SHOW 27 11 D', 'SHOW 27 11 D', 'SHOW 27 11'],
+    // a letra da chamada fica na chave, o D como o B
+    ['SHOW 27/11 D', 'SHOW 27 11 D', 'SHOW 27 11 D', 'SHOW 27 11 D'],
+    ['SHOW 27/11 B', 'SHOW 27 11 B', 'SHOW 27 11 B', 'SHOW 27 11 B'],
     ['SHOW 27/11 B V2', 'SHOW 27 11 B', 'SHOW 27 11 B', 'SHOW 27 11 B'],
     ['TERRA 20/11-2 (AH)', 'TERRA 20 11 2', 'TERRA 20 11 2', 'TERRA 20 11 2'],
     ['FESTIVAL 3/1 (MES)', 'FESTIVAL 3 1', 'FESTIVAL 3 1', 'FESTIVAL 3 1'],
