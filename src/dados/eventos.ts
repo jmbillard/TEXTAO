@@ -1,6 +1,7 @@
 import { armazenamento, parametrosDoTempoReal, versaoDaEntrada } from './armazenamento';
 import { largarOsAdiantados } from './adiantado';
 import { rodadaDaDemo } from './demonstracao';
+import { adiantarAVersaoNova } from './versaoNova';
 
 /* Fila ao vivo: o servidor avisa quando um roteiro chega, muda ou sai, e quem mais está com a fila aberta. */
 
@@ -124,6 +125,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
     ws.onopen = () => {
       espera = 1000;
       ultima = Date.now();
+      if (caiu) void adiantarAVersaoNova();
       if (caiu && rodadaDaDemo()) esperaARodada = true;
       else if (caiu) receber({ tipo: 'reconectou' });
       caiu = false;

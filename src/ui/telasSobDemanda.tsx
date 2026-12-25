@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
+import { redeEconomica } from '../dados/versaoNova';
 
 /* As telas carregadas sob demanda (#477). O pacote inicial leva a casca, o Hoje, a Fila, as Produções e a Pauta; as
    outras telas vêm no módulo delas, na primeira vez que abrem. Este arquivo só guarda os `import()` (nada de import
@@ -14,7 +15,6 @@ const modulos = {
   montar: () => import('./MontarPauta'),
   escrita: () => import('./TelaDeEscrita'),
   etapa: () => import('./TelaDaEtapa'),
-  bancoDeAtracoes: () => import('./BancoDeAtracoes'),
   revisao: () => import('./TelaEditor'),
   campanhas: () => import('./Campanhas'),
   pendencias: () => import('./Pendencias'),
@@ -67,8 +67,6 @@ export const Vitrine = sobDemanda<typeof import('./Vitrine'), 'Vitrine'>('vitrin
 export const MontarPauta = sobDemanda<typeof import('./MontarPauta'), 'MontarPauta'>('montar', 'MontarPauta');
 export const TelaDeEscrita = sobDemanda<typeof import('./TelaDeEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
 export const TelaDaEtapa = sobDemanda<typeof import('./TelaDaEtapa'), 'TelaDaEtapa'>('etapa', 'TelaDaEtapa');
-/** O banco de atrações na Agenda da Fila (#510): a aba, não uma tela; quem usa põe a espera. */
-export const BancoNaAgenda = sobDemanda<typeof import('./BancoDeAtracoes'), 'BancoNaAgenda'>('bancoDeAtracoes', 'BancoNaAgenda', 'nada');
 export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'>('revisao', 'TelaEditor');
 export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
 export const PaginaDaCampanha = sobDemanda<typeof import('./Campanhas'), 'PaginaDaCampanha'>('campanhas', 'PaginaDaCampanha');
@@ -92,17 +90,11 @@ export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO
 /** As que mais se abrem a partir das telas principais: o texto e a Descrição do card aberto (das Produções e da Pauta), a revisão
     (da Fila e do card), os Roteiros e a folha de escrita com as peças dela (o Hoje do Redator), as Campanhas e os Filmes (caminhos do
     topo). Baixadas quando o navegador fica ocioso. */
-const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'etapa', 'escrita', 'campanhas', 'filmes', 'bancoDeAtracoes'];
+const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'etapa', 'escrita', 'campanhas', 'filmes'];
 
 /** Quanto esperar depois do `load` antes de adiantar: a tela de chegada ainda está lendo os dados dela, e o adiantar
     não pode disputar a rede com eles. */
 const DEPOIS_DO_LOAD_MS = 2500;
-
-/** A rede pede economia (o "economizar dados" ligado ou o 2G): nada se adianta no ócio, só no toque do caminho. */
-const redeEconomica = () => {
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  return !!c && (!!c.saveData || /2g/.test(c.effectiveType ?? ''));
-};
 
 /** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas: um pouco depois do `load`, para a tela
     de chegada ler os dados dela antes, sem disputa pela rede. */
