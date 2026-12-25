@@ -264,7 +264,7 @@ const PECAS = [
 // o Clássico em toda densidade; os estilos que trocam a letra ou a forma, na 1 e na 1,25
 const VOLTAS = [...DENSIDADES.map((densidade) => ({ densidade, estilo: 'classico' })), ...['retro', 'cyber'].flatMap((estilo) => [1, 1.25].map((densidade) => ({ densidade, estilo })))];
 
-const FOLHAS_DE_ESTILO = ['estilos', 'estilosVisuais', 'ui/producoes', 'ui/cardUniversal', 'ui/pauta', 'ui/comentarios', 'ui/conversaDoCard', 'ui/configuracao', 'ui/cartaoDoTeamsDaConfiguracao', 'ui/escrita', 'ui/montarPauta', 'ui/etiquetaDaCampanha', 'ui/linhaDoTempo', 'ui/reguaDoTempo', 'ui/areas', 'ui/folha/comentarioNaFolha', 'ui/folha/decupagemDoZero'];
+const FOLHAS_DE_ESTILO = ['estilos', 'estilosVisuais', 'ui/producoes', 'ui/cardUniversal', 'ui/pauta', 'ui/diaDaPauta', 'ui/comentarios', 'ui/conversaDoCard', 'ui/configuracao', 'ui/cartaoDoTeamsDaConfiguracao', 'ui/escrita', 'ui/montarPauta', 'ui/etiquetaDaCampanha', 'ui/linhaDoTempo', 'ui/reguaDoTempo', 'ui/areas', 'ui/folha/comentarioNaFolha', 'ui/folha/decupagemDoZero'];
 /** Uma página só com as fontes, o CSS do app e o `TextoDaBolinha` de verdade: abrir uma tela inteira não muda a medida. */
 async function abrirAmostra(s, { densidade, estilo = 'classico', parado = true }) {
   const ctx = await (await navegadorNaEscala(densidade)).newContext({ viewport: null });
@@ -376,7 +376,7 @@ const TELAS = [
   },
   { nome: 'fila', onde: 'a Fila', quem: LIA, hash: '#/designer', espera: '.prod-conta' },
   { nome: 'gantt', onde: 'a campanha', quem: LIA, hash: null, espera: '.gantt-barra .cu-bolinha' },
-  { nome: 'pauta', onde: 'a Pauta', quem: BRUNO, hash: '#/pauta', espera: '.pauta-avatar' },
+  { nome: 'pauta', onde: 'a Pauta', quem: BRUNO, hash: '#/pauta', espera: '.pauta-sanfona .cu-bolinha' },
   { nome: 'montar', onde: 'o Montar', quem: CHEFE, hash: '#/pauta/montar', espera: '.pauta-avatar' },
   { nome: 'pessoas', onde: 'as Pessoas da Configuração', quem: CHEFE, hash: '#/configuracao/pessoas', espera: '[aria-label^="Cadastros"]', chegar: async (p) => {
       await p.locator('[aria-label^="Cadastros"]').first().click();
