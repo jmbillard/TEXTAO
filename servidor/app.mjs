@@ -20,7 +20,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
+import { casaComAProducao, chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -68,7 +68,7 @@ import { conectoresDe } from './conectores.mjs';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, registrarVocabulario } from '../src/modelo/vocabularios.ts';
+import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
@@ -1385,7 +1385,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // pedido de agora (pracaDoPedido, posta só em volta da chamada, que não espera nada)
   let pracaDoPedido = null;
   const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
-  const distribuicao = criarDistribuicao(db, escalaDaColuna, (texto) => semPracaDaPauta(chaveDaClaqueteNoPadrao(texto)));
+  const distribuicao = criarDistribuicao(db, escalaDaColuna, (dia) => chaveNoDia(producoesPerto(dia), dia, semPracaDaPauta));
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
   // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
   const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
@@ -1461,7 +1461,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // sem a pauta do Teable, vale o que o PROMeiro tem
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
-    const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
+    const comDia = producoesComDia(cruzarComAProducao(linhas, ps, semPracaDaPauta));
     return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
   }
   /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
@@ -4361,12 +4361,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const ps = comAsVersoesLidas(producoesPerto(dia));
     const lido = escala.lerDia(dia);
     const noDiaTextos = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...distribuicao.paraDistribuir(dia).map((d) => d.texto)];
-    const noDia = new Set(
+    const noDia = producoesComDia(
       cruzarComAProducao(
         noDiaTextos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t, data: dia })).filter(Boolean),
         ps,
         semPracaDaPauta,
-      ).flatMap((l) => (l.producoes ?? []).map((p) => p.id)),
+      ),
     );
     const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { comCard: producoes.comCard(desdeOCruzamento(dia)), noDia }));
     let deFora = null;
@@ -4378,8 +4378,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       erroDeFora = e instanceof Error ? e.message : 'A Pauta da edição não respondeu.';
     }
     // as Produções vão junto: o Montar cruza com elas o que está escrito no dia, para o código das versões. O Roteiro
-    // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10")
-    const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro }) => ({ id, claquete, praca, entradaEm, versoesLidas, roteiro }));
+    // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10").
+    // A arquivada vai marcada: não separa a claquete de código solto (chaveNoDia)
+    const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro, etapa }) => ({ id, claquete, praca, entradaEm, versoesLidas, roteiro, ...(etapa === 'arquivada' ? { etapa } : {}) }));
     return jsonComprimido(req, res, 200, { dia, claquetes: escolhas, producoesDoDia, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
   }
 

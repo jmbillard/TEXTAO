@@ -116,14 +116,17 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
   return { codigo: letra, rotulo: rotuloDaSemana(letra, dia), conhecida: true, aConferir: true };
 }
 
-/** O nome sem a letra A depois da data ("Feira 28/12 A", "Feira 28/12 A V2", "Feira 28/12 A RJ"): é a primeira chamada,
-    que fica sem letra. */
+/** O nome sem a letra A logo depois da data, do "-2" ou da praça ("Feira 28/12 A", "Feira 28/12 A V2", "Feira 28/12 A
+    (AH)"): é a primeira chamada, que fica sem letra. O A de outro lugar é do nome ("Copa 28/12 Serie A"). */
 function semALetraA(nome: string): string {
   const data = lerDataDaClaquete(nome);
   if (!data) return nome;
   const semPraca = semPracaNoFim(nome);
-  const m = /\s+A(?=(?:[\s_-]+V[1-9]\d{0,2})?\s*$)/i.exec(semPraca);
-  return m && m.index >= data.fim ? semPraca.slice(0, m.index) + semPraca.slice(m.index + m[0].length) + nome.slice(semPraca.length) : nome;
+  const m = /\s+A(?=(?:[\s_-]+V[1-9]\d{0,2})?\s*(?:\([^()]*\)\s*)?$)/i.exec(semPraca);
+  if (!m) return nome;
+  const antes = semPraca.slice(0, m.index);
+  if (m.index < data.fim || !/^(?:\s*-\s*\d+)?$/.test(semPracaNoFim(antes).slice(data.fim))) return nome;
+  return antes + semPraca.slice(m.index + m[0].length) + nome.slice(semPraca.length);
 }
 
 /** O nome do card e da Produção que nasce do arquivo: como veio, sem a letra A. O código solto no fim não ganha
@@ -267,7 +270,7 @@ export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[], da
   const semPraca = lerVersoesConhecidas(texto, '').versoes.length ? texto : semPracaNoFim(texto);
   const { versoes: soltas, semVersao } = lerVersoesConhecidas(semPraca, '');
   const letra = letraEVersaoNoFimDoNome(semPraca)?.marca;
-  if (!soltas.length || (letra && (daProducao || sufixo !== `(${letra})`))) return texto;
+  if (!soltas.length || (daProducao && letraSozinhaNoNome(semPraca)) || (letra && sufixo !== `(${letra})`)) return texto;
   return `${semVersao}${texto.slice(semPraca.length)}`;
 }
 
