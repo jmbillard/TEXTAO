@@ -184,3 +184,32 @@ describe('tour da revisão: o envio simulado do exemplo', () => {
     colocarExemplo(null);
   });
 });
+
+describe('tour da revisão: o que não é do tour passa direto', () => {
+  it('cada pedido chega ao armazenamento de sempre com tudo o que levava', async () => {
+    const pedidos: unknown[][] = [];
+    const anota = (nome: string, volta: unknown) => (...args: unknown[]) => (pedidos.push([nome, ...args]), Promise.resolve(volta));
+    const base = { tipo: 'servidor', ...Object.fromEntries((['listar', 'ler', 'salvar', 'apagar', 'versoes', 'lerVersao', 'usuarios', 'andamento'] as const).map((m) => [m, anota(m, [])])) } as unknown as Armazenamento;
+    const arm = comExemplo(base);
+    const roteiro = { ...roteiroDeExemplo(), id: 'de-verdade' };
+    // o número da Fila só precisa dos que não têm card: sem o pedido, vinha a lista inteira
+    await arm.listar({ soSemCard: true });
+    await arm.ler('de-verdade', true);
+    await arm.salvar(roteiro, 'exportou', true);
+    await arm.apagar('de-verdade');
+    await arm.versoes('de-verdade');
+    await arm.lerVersao('de-verdade', 3);
+    await arm.usuarios();
+    await arm.andamento();
+    expect(pedidos).toEqual([
+      ['listar', { soSemCard: true }],
+      ['ler', 'de-verdade', true],
+      ['salvar', roteiro, 'exportou', true],
+      ['apagar', 'de-verdade'],
+      ['versoes', 'de-verdade'],
+      ['lerVersao', 'de-verdade', 3],
+      ['usuarios'],
+      ['andamento'],
+    ]);
+  });
+});

@@ -120,8 +120,8 @@ export function comExemplo(base: Armazenamento): Armazenamento {
     get tipo() {
       return base.tipo;
     },
-    async listar() {
-      const lista = await base.listar();
+    async listar(quais) {
+      const lista = await base.listar(quais);
       // a caminho do Trello, o exemplo não está nem na fila nem na agenda
       return exemplo && envio?.estado !== 'a-caminho' ? [...lista.filter((r) => r.id !== exemplo?.id), resumo(exemplo)] : lista;
     },
