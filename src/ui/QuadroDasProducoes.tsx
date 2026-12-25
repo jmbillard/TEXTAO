@@ -23,6 +23,8 @@ import { Icone } from './icones';
 import { useDeslize } from './movimentoDasProducoes';
 import { useOrdemPelaAlca } from './ordemPelaAlca';
 import { BolinhaDeEstado, DivisoriaRecolhivel, Interruptor, Vazio } from './pecas';
+import { chaveDoAlvo } from './GrifoDaPrioridade';
+import { passadas } from './passadaDoGrifo';
 import { plural, semMovimento } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
 import { SUAVE } from './cena';
@@ -339,6 +341,15 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
       )}
     </>
   );
+}
+
+/** Os cards com prioridade da coluna ou do dia recolhido, que não estão montados: a passada do grifo conta como feita, e
+    ele não passa quando a coluna abre nem quando o card vai para outra. */
+function GrifosRecolhidos({ cards }: { cards: readonly CardDaProducao[] }) {
+  useEffect(() => {
+    for (const c of cards) if (c.alta) passadas.chegouEscondida(chaveDoAlvo({ producoes: [c.id] }), performance.now());
+  }, [cards]);
+  return null;
 }
 
 /** Os cards de uma lista, cada um no lugar dele: com o card no ar, a marca de onde ele saiu; a vaga de chegada; lado a
@@ -827,6 +838,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   recolhida={fechado}
                   alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
                 />
+                {fechado && <GrifosRecolhidos cards={s.cards} />}
                 <Dobra soAberta={!precisaMontar(s.cards)} dobrada={fechado}>
                   {cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
@@ -905,6 +917,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             />
           </span>
         </h3>
+        {fechada && <GrifosRecolhidos cards={doFiltro} />}
         <Dobra soAberta={!precisaMontar(col.cards)} dobrada={fechada} className="quadro-coluna-corpo">
           <div className="quadro-coluna-dentro">{corpo ?? (nColunas > 0 && <Vazio pequeno className="quadro-nada">{marcadas ? 'nada nesta atração' : 'nada aqui'}</Vazio>)}</div>
         </Dobra>

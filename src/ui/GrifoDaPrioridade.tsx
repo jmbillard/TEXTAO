@@ -1,8 +1,7 @@
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { armazenamento, mudarPrioridade, pode, type AlvoDaPrioridade } from '../dados/armazenamento';
 import { COM_PRIORIDADE, SEM_PRIORIDADE } from '../modelo/prioridade';
-import { CorpoQueAbre } from './ArtesQueRecolhem';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { SEGURAR_MS, gestoNaLista } from './gestoNaLista';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
@@ -34,7 +33,7 @@ const mudadas = new Map<string, { valor: boolean; base: boolean }>();
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
 const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f));
-const chaveDoAlvo = (alvo: AlvoDaPrioridade) => ('roteiro' in alvo ? `r:${alvo.roteiro}` : `p:${[...alvo.producoes].sort().join(',')}`);
+export const chaveDoAlvo = (alvo: AlvoDaPrioridade) => ('roteiro' in alvo ? `r:${alvo.roteiro}` : `p:${[...alvo.producoes].sort().join(',')}`);
 
 /** A prioridade que a peça mostra: a mudada aqui (enquanto a tela não relê) ou a da tela. */
 export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): boolean {
@@ -72,10 +71,8 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, ehCl
   const chave = chaveDoAlvo(alvo);
   // a passada do grifo (#247): ao aparecer, uma vez e em cascata curta (passadaDoGrifo.ts); ao ligar, passa já; ao
   // desligar, apaga ao contrário e só então sai. Com o movimento reduzido, o CSS não anima e o desligar tira na hora
-  const corpoQueAbre = useContext(CorpoQueAbre);
   const [{ fase, atraso }, setPassada] = useState<{ fase: FaseDoGrifo | null; atraso: number }>(() => {
     if (!alta) return { fase: null, atraso: 0 };
-    if (corpoQueAbre?.current) passadas.chegouEscondida(chave, performance.now());
     const p = passadas.aoAparecer(chave, performance.now());
     return { fase: p.anima ? 'passando' : 'parado', atraso: p.atrasoMs };
   });
