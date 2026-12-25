@@ -12,3 +12,5 @@ html.lugar-mudando { overflow-anchor: none; }
   /* 100vw - 100% é a barra que está na tela: sem ela, entra o recuo da mesma largura */
   html.com-lugar-guardado body { padding-right: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
 }
+/* o dia de antes, enquanto o pedido não chega: só esmaece se ele demorar (o atraso) */
+.parado-na-troca[aria-busy='true'] { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }

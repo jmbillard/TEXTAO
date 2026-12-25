@@ -7,6 +7,7 @@ import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
+import { ParadoNaTroca } from '../LugarGuardado';
 import { EIXO_DA_SEMANA, numeroDoDia } from '../trocaDaPauta';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
@@ -447,6 +448,11 @@ function PeriodoComSetas() {
   const [inicio, setInicio] = useState(() => numeroDoDia('2026-12-21'));
   return <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={inicio} />} anterior={() => setInicio(inicio - 7)} proxima={() => setInicio(inicio + 7)} />;
 }
+const recadoDoDia = (trocando: boolean) => (
+  <ParadoNaTroca trocando={trocando} vez="2026-12-18">
+    <CartaoDeAviso rotulo="Recado do dia">Reunião geral às 10h, na ilha 4.</CartaoDeAviso>
+  </ParadoNaTroca>
+);
 /** A caixinha do desfazer no próprio palco: no app ela é fixa no pé da tela, aqui fica dentro da caixa da variação. */
 function CaixinhaNoLugar() {
   const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
@@ -2408,6 +2414,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
   useSemanaPedida: { grupo: 'comportamento', sem: MOVIMENTO },
   LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale em toda tela com a semana.' },
+  ParadoNaTroca: { grupo: 'comportamento', variacoes: [v('o dia na tela', () => recadoDoDia(false)), v('esperando o dia pedido', () => recadoDoDia(true))] },
   useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
   useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },
   useFolhasA4: { grupo: 'comportamento', sem: 'Desenha as folhas A4 atrás do editor de texto aberto: só existe com ele.' },
