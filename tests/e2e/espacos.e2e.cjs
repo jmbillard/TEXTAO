@@ -129,17 +129,32 @@ async function oRecadoNoCartao(navegador, url) {
   await ctx.close();
 }
 
-/** #643: a 650 px, o exemplo da Nova campanha termina em reticências, não no meio da palavra. */
+/** #643: o exemplo da Nova campanha aparece inteiro no campo (com o foco, o navegador corta sem as reticências). */
 async function oExemploDaCampanha(navegador, url) {
-  const { ctx, p } = await entrar(navegador, url, '#/campanhas', HELENA, { viewport: { width: 650, height: 900 } });
-  await p.locator('.camp-nova').click();
-  const campo = await p.locator('.camp-nome-campo input').evaluate((e) => {
-    const regua = document.createElement('canvas').getContext('2d');
-    regua.font = getComputedStyle(e).font;
-    return { texto: regua.measureText(e.placeholder).width, cabe: e.clientWidth, corte: getComputedStyle(e).textOverflow };
-  });
-  assert.ok(campo.texto > campo.cabe, `o exemplo não cabe a 650 px (${Math.round(campo.texto)} em ${campo.cabe})`);
-  assert.equal(campo.corte, 'ellipsis', 'o exemplo cortado termina em reticências');
+  const { ctx, p } = await entrar(navegador, url, '#/campanhas', HELENA, { viewport: { width: 1440, height: 900 } });
+  const conferir = async (onde) => {
+    await p.locator('.camp-nova').click();
+    for (const largura of [1440, 1024, 768, 650, 601, 390]) {
+      await p.setViewportSize({ width: largura, height: 900 });
+      await p.waitForTimeout(250);
+      const campo = await p.locator('.camp-nome-campo input').evaluate((e) => {
+        const css = getComputedStyle(e);
+        const regua = document.createElement('canvas').getContext('2d');
+        regua.font = css.font;
+        return { exemplo: e.placeholder, texto: regua.measureText(e.placeholder).width, cabe: e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), foco: e === document.activeElement };
+      });
+      assert.ok(campo.foco, `${onde} ${largura}: o campo com o foco`);
+      assert.ok(campo.texto <= campo.cabe + 1, `${onde} ${largura}: o exemplo "${campo.exemplo}" cabe no campo (${Math.round(campo.texto)} em ${campo.cabe})`);
+      if (largura === 1440) assert.match(campo.exemplo, /^Lançamento/, `${onde}: com lugar, o exemplo comprido`);
+    }
+  };
+  await conferir('no Clássico');
+  await ctx.request.put(`${url}api/eu/preferencias`, { data: { 'tema.estilo': 'retro' } });
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.reload();
+  await p.locator('html[data-estilo="retro"]').waitFor();
+  await conferir('no Retrô');
+  await ctx.request.put(`${url}api/eu/preferencias`, { data: { 'tema.estilo': 'classico' } });
   await ctx.close();
 }
 
@@ -178,7 +193,7 @@ async function aDecupagemDeNomeComprido(navegador, url) {
 /** #643: na Fila do celular, "dom, 27/12" não quebra entre o dia da semana e a data. */
 async function aDataDaFilaInteira(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/designer', TEO, CELULAR);
-  await p.locator('.ficha .ficha-praca').first().waitFor();
+  await p.waitForFunction(() => [...document.querySelectorAll('.ficha .some')].filter((s) => /\d\d\/\d\d/.test(s.textContent)).length > 2);
   const datas = await p.evaluate(() =>
     [...document.querySelectorAll('.ficha .some')].flatMap((s) =>
       [...s.childNodes].filter((n) => n.nodeType === 3 && /\d\d\/\d\d/.test(n.data)).map((n) => {
@@ -261,7 +276,7 @@ async function principal() {
     ['o copiar na linha do designer, no celular', () => oCopiarNaLinhaDoDesigner(navegador, vite.url)],
     ['o campo do ponto de montagem da altura do botão', () => oCampoDaAlturaDoBotao(navegador, vite.url)],
     ['as colunas da folha sem o realce', () => asColunasSemRealce(navegador, vite.url)],
-    ['o exemplo da Nova campanha com reticências', () => oExemploDaCampanha(navegador, vite.url)],
+    ['o exemplo da Nova campanha inteiro no campo', () => oExemploDaCampanha(navegador, vite.url)],
     ['a Decupagem com nome de arquivo comprido', () => aDecupagemDeNomeComprido(navegador, vite.url)],
     ['a data da Fila numa linha, no celular', () => aDataDaFilaInteira(navegador, vite.url)],
     ['o contorno do foco nas abas do Montar', () => oFocoNasAbasDoMontar(navegador, vite.url)],

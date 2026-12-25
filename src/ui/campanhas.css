@@ -98,12 +98,13 @@
 /* ---------- o nome do campo (criar e renomear) ---------- */
 .camp-nome-campo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; min-width: 0; animation: chegar-campo 0.22s var(--suave) both; }
 .camp-nome-campo input {
-  flex: 1 1 260px; min-width: 0; height: 44px; padding: 0 14px; text-overflow: ellipsis; border-radius: 10px; border: 1px solid var(--ultra); background: var(--cartao);
+  flex: 1 1 260px; min-width: 0; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ultra); background: var(--cartao);
   color: var(--tinta); font: 400 26px/1 var(--serifa); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 16%, transparent);
 }
 @keyframes chegar-campo { from { opacity: 0; transform: translateY(-4px); } }
 /* o nome da campanha nova (#634): no lugar do botão, na altura dele; a lista fica onde estava */
-.camp-cabeca-acoes:has(> .curto) { flex: 1; min-width: 0; justify-content: flex-end; }
+/* #643: sem 330 px ao lado do título (a letra do Retrô é mais larga), ele desce para a linha de baixo, como no celular */
+.camp-cabeca-acoes:has(> .curto) { flex: 1 1 330px; min-width: 0; justify-content: flex-end; }
 .camp-nome-campo.curto { flex: 0 1 560px; flex-wrap: nowrap; }
 .camp-nome-campo.curto input { flex: 1 1 0; height: 36px; padding: 0 12px; font: 400 14px/1 var(--sans); }
 .camp-nome-campo.curto .botao { flex: none; height: 36px; }
