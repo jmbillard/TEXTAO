@@ -1,4 +1,4 @@
-import { useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { artesRecolhidas, assinarPreferencias, lembrarArtesRecolhidas } from '../dados/armazenamento';
 import { Icone, type NomeIcone } from './icones';
 import { TituloDaAgenda } from './topoDaAgenda';
@@ -198,10 +198,12 @@ export function MaisQueAbre({ rotulo, aberto, alternar, className = '', ocupado 
   );
 }
 
-export function Dobra({ dobrada, id, className = '', children }: { dobrada: boolean; id?: string; className?: string; children: ReactNode }) {
+export function Dobra({ dobrada, id, className = '', soAberta = false, children }: { dobrada: boolean; id?: string; className?: string; /** o corpo só é montado na primeira vez que abre (o que é grande e costuma ficar recolhido) */ soAberta?: boolean; children: ReactNode }) {
+  const abriu = useRef(!dobrada);
+  if (!dobrada) abriu.current = true;
   return (
     <div className={`artes-dobra${className ? ` ${className}` : ''}`} id={id} data-dobrada={dobrada || undefined} inert={dobrada || undefined}>
-      <div>{children}</div>
+      <div>{(!soAberta || abriu.current) && children}</div>
     </div>
   );
 }

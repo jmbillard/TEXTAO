@@ -6,7 +6,7 @@ import { CartaoDeAviso, Vazio } from './pecas';
 import { Vagas } from './vagas';
 
 /* A mesa do dia da Pauta da edição (#162, o mock-up aprovado; na sanfona, #378): o recado do dia e o "Minha pauta" de
-   quem é editor (o turno, os avisos ⚑ e a contagem do dia). As folhas andam junto com a troca de semana (`desliza`). */
+   quem é editor (o turno, os avisos ⚑ e a contagem do dia). */
 
 /** O recado do dia (#125), da coordenação: o aviso sem editor. */
 export function RecadoDoDia({ linhas, dia, hoje }: { linhas: readonly LinhaDaPauta[]; dia: string; hoje: string }) {
@@ -15,7 +15,7 @@ export function RecadoDoDia({ linhas, dia, hoje }: { linhas: readonly LinhaDaPau
   const rel = relativoA(hoje, dia);
   const p = partes(dia);
   return (
-    <CartaoDeAviso className="pauta-recado desliza" rotuloAria="Recado do dia" rotulo={<>Recado do dia · {rel || `${p.dia}/${p.mes + 1}`}</>}>
+    <CartaoDeAviso className="pauta-recado" rotuloAria="Recado do dia" rotulo={<>Recado do dia · {rel || `${p.dia}/${p.mes + 1}`}</>}>
       {recado.map((r) => (
         <p key={r.id}>{r.texto}</p>
       ))}
@@ -78,7 +78,7 @@ export function MesaDaPauta({ linhas, dia, voce, fora, escala, abrir }: { linhas
   // a ilha e o turno do dia (da planilha), como no mock-up: "06:00–15:00 · AVID 30 · manhã"
   const naIlha = minha ? naEscala(escala, dia, minha.editor) : null;
   return (
-    <section className="pauta-folha pauta-minha desliza" aria-label="Minha pauta">
+    <section className="pauta-folha pauta-minha" aria-label="Minha pauta">
       <div className="pauta-minha-topo">
         <div className="pauta-minha-quem">
           {/* a data do dia fica só na sanfona (#378: nenhuma data duplicada) */}

@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistoricos, tamanhosDoBanco } from './manutencao-do-banco.mjs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { randomUUID, webcrypto } from 'node:crypto';
+import { createHash, randomUUID, webcrypto } from 'node:crypto';
 import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
 import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
@@ -53,7 +53,7 @@ import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
-import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
+import { json, lerCorpo, LIMITE_CORPO, semVariaveis } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { apagarMiniaturasOrfas, criarMiniaturasDoApp, metaSemAsMiniaturas } from './miniaturas.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
@@ -71,7 +71,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
+import { NA_ANTERIOR, SUBSTITUIU, acertarNArtesUmaVez, conteudoEscrito, metaNaDeAgora, soUmTrechoAMais, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, soOTexto, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
@@ -337,6 +337,20 @@ export function abrirBanco(caminho) {
     id TEXT PRIMARY KEY, claquete TEXT NOT NULL, por_nome TEXT NOT NULL, por_email TEXT NOT NULL, em TEXT NOT NULL,
     publico INTEGER NOT NULL DEFAULT 0, leitores TEXT NOT NULL DEFAULT '[]'
   )`);
+  // para onde vai o que ainda chegar do apagado (JSON): a versão nova no lugar dele, quem podia editá-lo e as marcas dos
+  // textos que ninguém acabou de escrever
+  if (!tem('apagados', 'sucessao')) db.exec('ALTER TABLE apagados ADD COLUMN sucessao TEXT');
+  // o roteiro que este substituiu na fila, até ele ser apagado
+  if (!tem('roteiros', 'no_lugar_de')) db.exec('ALTER TABLE roteiros ADD COLUMN no_lugar_de TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS roteiros_no_lugar_de ON roteiros (no_lugar_de) WHERE no_lugar_de IS NOT NULL');
+  // de onde veio o que ficou para trás (o roteiro e a troca) e de qual aba
+  if (!tem('versoes', 'origem')) db.exec('ALTER TABLE versoes ADD COLUMN origem TEXT; ALTER TABLE versoes ADD COLUMN aba TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS versoes_origem ON versoes (roteiro_id, origem) WHERE origem IS NOT NULL');
+  // as trocas de antes de a leitura dizer o número delas: a aba e o .json sem número podem ter partido de uma dessas
+  if (!tem('versoes', 'antes_do_numero')) {
+    db.exec('ALTER TABLE versoes ADD COLUMN antes_do_numero INTEGER');
+    db.prepare('UPDATE versoes SET antes_do_numero = 1 WHERE motivo = ?').run(SUBSTITUIU);
+  }
   // o histórico das importações do acervo por CSV, para desfazer e retomar (#61)
   criarTabelaDasImportacoes(db);
   // as regras desta atração: as decisões da conferência lembradas para as próximas importações (#63)
@@ -1146,7 +1160,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
-  const conversaDoCard = criarConversaDoCard(db);
+  const conversaDoCard = criarConversaDoCard(db, { ondeEsta: (id) => juntarCards.ondeEsta(id) });
   // a transcrição da mensagem de voz (#531): o áudio vai ao fluxo do n8n (N8N_VOZ_TRANSCREVER) e o texto volta para a mensagem
   const transcricaoDaVoz = criarTranscricaoDaVoz({ env: portainer, conversa: conversaDoCard, buscar: buscarNoN8n });
   // os Avisos do Hoje (#270): os tirados no × de cada pessoa
@@ -1865,7 +1879,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     },
   });
   // as leituras do card esperam a junção em andamento (#495): o checklist pela metade não vira evento do Trello
-  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte, emCurso: (id) => juntarCards.emCurso(id) });
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte, juncao: { emCurso: (id) => juntarCards.emCurso(id), parada: (id) => juntarCards.parada(id), vez: (id) => juntarCards.vez(id) } });
   /** O texto do Roteiro mudou (#338): as Produções dele recebem a mudança de arte na hora, com quem mudou. */
   const textoMudou = (roteiroId, quem) => {
     for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
@@ -1888,13 +1902,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     producoes,
     anexos,
     notas: notasDasAlteracoes,
+    conversa: { ...conversaDoCard, mudou: (ids) => ids.forEach((id) => void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${id}`, por: '' }).catch(() => {})) },
     trello: () => trello,
     pracas: () => pracas,
     designers: () => pessoas.designersAtivos(),
     depois: sincronizarAutomaticas,
+    marcasDe: (id) => {
+      const artes = artesDaCopia(id, producoes.naJanela(id));
+      const marcadas = (marca, semMarca) => Object.fromEntries(artes.filter((a) => a[marca] > semMarca).map((a) => [chaveDeArte(a.nome), a[marca]]));
+      return { fogo: marcadas('fogo', 1), ia: marcadas('ia', 0) };
+    },
+    noRoteiro: {
+      marcada: (roteiro, marca, chave) => MARCAS_NO_ROTEIRO[marca].marcada(fogoNoRoteiro(roteiro, chave, { gravar: false, marca })?.antes),
+      desmarcar: (roteiro, marca, chave) => fogoNoRoteiro(roteiro, chave, { nivel: marca === 'ia' ? 0 : 1, marca }),
+    },
+    noTeable: { atracoes: () => atracoesDoCadastro(), ligar: (card, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, card, mudanca) },
     tela: {
       pode: (eu) => pode(eu, 'producoes'),
       recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
+      // a regra do prazo do card aberto (#222): a permissão na praça dele, ou quem criou a Produção
+      podePrazo: (eu, id) => {
+        const p = producoes.umaNaTela(id, () => '');
+        return !!p && (pode(eu, 'prazo', p.praca) || p.criadaPor === eu.email.trim().toLowerCase());
+      },
       porDe: (eu) => porDe(eu),
       async leitura() {
         const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
@@ -1904,9 +1934,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
       cards: (cards) => comAsVersoesDeTodos(cards),
+      pessoas: () => pessoasDosCards(),
+      mudou: () => avisarAsTelas(),
     },
   });
   void juntarCards.retomar();
+  const retomadaDoJuntar = agendar(() => juntarCards.retomar(), UM_MINUTO);
+  retomadaDoJuntar?.unref?.();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
   /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
@@ -2104,7 +2138,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar, tempos: t = null, chegou = null }) {
     // #495: o eco do que a junção em andamento escreve no Trello espera ela gravar no PROMeiro
     await juntarCards.emCurso();
-    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
+    // #608: o que uma junção escreveu no Trello, ainda voltando ou já desfeita, não muda os cards: nem o eco do próprio
+    // PROMeiro, nem o arquivamento, que chega atrasado e tiraria o card da tela sem o conteúdo no outro
+    const daJuncao = (a, ev) =>
+      juntarCards.voltando(ev.cardId) ? ev.tipo === 'arquivada' || !membroDoToken.id || ecoDoPROMeiro(a) : ev.tipo === 'arquivada' && juntarCards.arquivouAtrasado(ev.cardId, ev.quando);
+    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro).filter((ev) => !daJuncao(a, ev)));
     // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
     // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
     const deFilme = await cardsNovosDeFilme(eventos, criar, pracasDeAgora);
@@ -2449,7 +2487,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ignorar: db.prepare('INSERT OR REPLACE INTO keys_ignoradas (key, por, em) VALUES (?, ?, ?)'),
     designorar: db.prepare('DELETE FROM keys_ignoradas WHERE key = ?'),
     escritoDe: db.prepare('SELECT escrito_de FROM roteiros WHERE id = ?'),
-    um: db.prepare('SELECT id, dono_email, dono_nome, publico, meta, doc, n_artes, revisao, origem, escrito, escrito_de, criado_em, atualizado_em, revisado_email, ydoc IS NOT NULL AS tem_ydoc FROM roteiros WHERE id = ?'),
+    um: db.prepare('SELECT id, dono_email, dono_nome, publico, meta, doc, n_artes, revisao, origem, escrito, escrito_de, criado_em, atualizado_em, revisado_email, revisado_nome, ydoc IS NOT NULL AS tem_ydoc FROM roteiros WHERE id = ?'),
     // o Roteiro que começa a ser escrito no PROMeiro (#189): visível para a equipe e sendo escrito
     inserirEscrito: db.prepare(
       `INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, n_artes, revisao, origem, escrito, criado_em, atualizado_em)
@@ -2469,11 +2507,26 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ),
     atualizar: db.prepare('UPDATE roteiros SET publico = ?, meta = ?, doc = ?, n_artes = ?, revisao = ?, atualizado_em = ? WHERE id = ?'),
     apagar: db.prepare('DELETE FROM roteiros WHERE id = ?'),
-    gravarLapide: db.prepare('INSERT OR REPLACE INTO apagados (id, claquete, por_nome, por_email, em, publico, leitores) VALUES (?, ?, ?, ?, ?, ?, ?)'),
-    lapide: db.prepare('SELECT claquete, por_nome, por_email, em, publico, leitores FROM apagados WHERE id = ?'),
+    gravarLapide: db.prepare('INSERT OR REPLACE INTO apagados (id, claquete, por_nome, por_email, em, publico, leitores, sucessao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    lapide: db.prepare('SELECT claquete, por_nome, por_email, em, publico, leitores, sucessao FROM apagados WHERE id = ?'),
     vivosDesde: db.prepare("SELECT id, json_extract(meta, '$.claquete') AS claquete FROM roteiros WHERE atualizado_em >= ? AND escrito IS NULL ORDER BY atualizado_em DESC"),
-    ultimaVersao: db.prepare('SELECT n, criado_em, meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
+    // a última do texto de agora: o que ficou para trás não conta
+    ultimaVersao: db.prepare(`SELECT criado_em, meta, doc FROM versoes WHERE roteiro_id = ? AND motivo <> '${NA_ANTERIOR}' ORDER BY n DESC LIMIT 1`),
+    proximoN: db.prepare('SELECT COALESCE(MAX(n), 0) + 1 AS n FROM versoes WHERE roteiro_id = ?'),
+    // o que alguém escreveu na versão que saiu do lugar
+    oQueFicouDa: db.prepare('SELECT n, por_email, aba, meta, doc FROM versoes WHERE roteiro_id = ? AND origem = ? ORDER BY n'),
+    guardarOQueFicou: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc, origem, aba) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    levarOQueFicou: db.prepare(`INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc, origem, aba)
+      SELECT ?, ? - 1 + ROW_NUMBER() OVER (ORDER BY n), criado_em, por_email, por_nome, motivo, meta, doc, origem, aba FROM versoes WHERE roteiro_id = ? AND motivo = ?`),
+    trocaSeguinte: db.prepare('SELECT MIN(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ? AND n > ?'),
+    primeiraDaTroca: db.prepare(`SELECT meta, doc FROM versoes WHERE roteiro_id = ? AND n >= ? AND n < ? AND motivo <> '${NA_ANTERIOR}' ORDER BY n LIMIT 1`),
+    ultimaDaTroca: db.prepare(`SELECT meta, doc FROM versoes WHERE roteiro_id = ? AND n >= ? AND n < ? AND motivo <> '${NA_ANTERIOR}' ORDER BY n DESC LIMIT 1`),
+    ficouNoLugarDe: db.prepare('UPDATE roteiros SET no_lugar_de = ? WHERE id = ?'),
+    substitutaDe: db.prepare('SELECT id FROM roteiros WHERE no_lugar_de = ?'),
+    trocarVersao: db.prepare('UPDATE versoes SET criado_em = ?, meta = ?, doc = ? WHERE roteiro_id = ? AND n = ?'),
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
+    trocaDo: db.prepare('SELECT MAX(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ?'),
+    trocaSemNumero: db.prepare('SELECT MAX(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ? AND antes_do_numero = 1 AND criado_em <= ?'),
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     // as últimas 200 (e a de antes delas), em ordem crescente (#401: a lista compara o texto de cada uma com o da anterior)
@@ -2652,6 +2705,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     sala = { doc, presenca: pres, conexoes: new Map(), prazo: null, autor: null };
     const gravar = () => {
       sala.prazo = null;
+      if (sala.encerrada) return;
       // a sala em que ninguém escreveu nada (quem abriu saiu antes de a folha ser preenchida) não grava: o documento
       // vazio guardado contava como preenchido, e a folha ficava vazia para todos, até para o dono (#623)
       if (salaIntocada(doc)) return;
@@ -2662,7 +2716,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     doc.on('update', (atualizacao, origem) => {
       // quem mudou o texto por último assina a gravação do roteiro escrito (#191)
       const de = sala.conexoes.get(origem);
-      if (de) sala.autor = de.eu;
+      if (de) Object.assign(sala, { autor: de.eu, abaDoAutor: de.aba });
       const e = cod.createEncoder();
       cod.writeVarUint(e, MSG_SINC);
       sinc.writeUpdate(e, atualizacao);
@@ -2980,6 +3034,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const [ws, con] of sala.conexoes) if (filtro(con)) ws.close(4001, motivo);
   }
 
+  /** Qual texto o roteiro guarda: o número da versão que tomou o lugar da anterior por último (0 sem nenhuma). Quem abre
+      recebe, e devolve ao salvar e ao entrar na sala: o que partiu de outro texto não vai por cima deste. */
+  const trocaDo = (id) => q.trocaDo.get(id, SUBSTITUIU).n ?? 0;
+  /**
+   * De qual troca partiu o texto que chega sem o número dela: a última de antes de o número existir.
+   * @param em a hora do texto (`atualizadoEm`): a da exportação no .json, a de agora na aba aberta antes da atualização
+   */
+  const trocaSemNumero = (id, em) => q.trocaSemNumero.get(id, SUBSTITUIU, typeof em === 'string' && em ? em : new Date().toISOString()).n ?? 0;
+  /** O documento da sala não vale mais (o roteiro foi apagado, ou uma versão nova tomou o lugar do texto): quem está nela
+      sai de vez e lê o roteiro de novo, e nada do que ainda chegar dela se grava. */
+  function encerrarSala(id) {
+    reservas.delete(id);
+    const sala = salas.get(id);
+    if (!sala) return;
+    sala.encerrada = true;
+    salas.delete(id);
+    for (const ws of sala.conexoes.keys()) ws.close(...DOCUMENTO_TROCADO);
+  }
+
   /* ---------- fila ao vivo ---------- */
 
   // Quem está com a fila aberta recebe um aviso quando um roteiro chega, muda ou sai.
@@ -3182,16 +3255,103 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!oQuePodeNoMontar(eu.permissoes).entra || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
         return wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, true));
       }
+      // quem saiu sem rede volta só para entregar o que escreveu (`fecharSala`, no navegador). O texto é de quem digitou:
+      // com outra pessoa na sessão, espera a dona voltar
+      const params = new URL(req.url, 'http://x').searchParams;
+      const autor = params.get('entrega');
+      if (autor !== null && autor.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
       const a = acesso(m[1], eu);
-      if (!a.ler) return recusar('404 Not Found');
+      const apagado = !a.linha && !!lapideDe(m[1], eu);
+      if (!a.ler && !apagado) return recusar('404 Not Found');
+      const troca = params.get('troca');
+      const trocaDeAgora = apagado ? 0 : trocaDo(m[1]);
+      const trocado = apagado || (troca !== null && Number(troca) !== trocaDeAgora);
       // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
-      const aba = String(new URL(req.url, 'http://x').searchParams.get('aba') ?? '').slice(0, 64);
-      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba));
+      const aba = String(params.get('aba') ?? '').slice(0, 64);
+      const entrega = autor === null ? null : { troca: Number(troca ?? trocaSemNumero(m[1])), lido: params.get('lido'), aba };
+      const semDocumento = !!entrega && !salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc;
+      if (trocado || semDocumento) return wss.handleUpgrade(req, socket, head, (ws) => (entrega && (apagado || a.editar) ? receberOQueFicou(ws, m[1], eu, entrega) : ws.close(...DOCUMENTO_TROCADO)));
+      // a aba de antes de a troca ter número só entra se vier sem nada: o documento dela pode ser o do texto anterior
+      const semNumero = troca === null && trocaDeAgora > 0;
+      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, { aba, entrega, semNumero }));
     } catch {
       recusar('500 Internal Server Error');
     }
   }
-  function conectar(ws, id, eu, editar, aba = '') {
+  /**
+   * O fechamento de quem está com um documento que não é mais o do roteiro: ele foi apagado, ou uma versão nova tomou o
+   * lugar do texto. Na faixa 4400-4499, o y-websocket não tenta de novo.
+   */
+  const DOCUMENTO_TROCADO = [4404, 'o documento é outro'];
+  /** O roteiro foi apagado, sem versão nova que fique com o texto entregue: quem o escreveu fica com ele na tela. */
+  const TEXTO_SEM_ROTEIRO = [4410, 'o roteiro foi apagado'];
+  /** Não deu para receber agora: o y-websocket conecta de novo daqui a pouco. */
+  const DE_NOVO = [4001, 'tente de novo'];
+  /** Os dois saíram do mesmo documento: há o que alguém escreveu nos dois. Cada documento novo começa com autores novos. */
+  const mesmoDocumento = (doc, vetor) => {
+    const daqui = Y.decodeStateVector(Y.encodeStateVector(doc));
+    return [...vetor.keys()].some((autor) => daqui.has(autor));
+  };
+  /** Alguém está para preencher a sala vazia: a aba que tem a vez, ou outra que já entrou para editar. */
+  const salaPorPreencher = (id, ws) =>
+    (reservas.get(id)?.ate ?? 0) > Date.now() || [...(salas.get(id)?.conexoes ?? [])].some(([outra, con]) => outra !== ws && con.editar);
+  /** Preenche a sala vazia com o que a pessoa entregou, e grava na hora. */
+  function preencherComAEntrega(id, eu, aba, estado) {
+    const sala = abrirSala(id);
+    Object.assign(sala, { autor: eu, abaDoAutor: aba });
+    Y.applyUpdate(sala.doc, estado);
+    clearTimeout(sala.prazo);
+    sala.gravar();
+    if (sala.conexoes.size) return;
+    sala.doc.destroy();
+    salas.delete(id);
+  }
+  /**
+   * A entrega sem o documento de onde ela saiu: pede o texto inteiro e decide. Sem troca, o documento só não tinha sido
+   * gravado, ou a limpeza o esvaziou: o texto volta para a sala, se o roteiro é o que a pessoa leu ou se o texto dela é
+   * o dele com um trecho a mais. Senão, vai para o histórico (o da versão nova, se o roteiro saiu da fila). O que não deu
+   * para receber ou gravar fica para a próxima tentativa.
+   * @param entrega { troca, lido, aba } do roteiro de onde o texto partiu
+   */
+  function receberOQueFicou(ws, id, eu, entrega) {
+    const prazo = setTimeout(() => ws.close(...DE_NOVO), 10_000);
+    ws.on('close', () => clearTimeout(prazo));
+    ws.on('error', (e) => console.warn(`[colab] ${id}: entrega de ${eu.email} encerrada: ${e.message}`));
+    ws.binaryType = 'arraybuffer';
+    ws.on('message', (dados) => {
+      const doc = new Y.Doc();
+      try {
+        const d = dec.createDecoder(new Uint8Array(dados));
+        if (dec.readVarUint(d) !== MSG_SINC || dec.readVarUint(d) !== sinc.messageYjsSyncStep2) return;
+        const estado = dec.readVarUint8Array(d);
+        Y.applyUpdate(doc, estado);
+        const linha = q.um.get(id);
+        const escrito = { meta: { ...JSON.parse(linha?.meta ?? '{}'), ...doc.getMap('meta').toJSON() }, doc: docDaSala(doc) };
+        const de = { id, troca: entrega.troca, aba: entrega.aba };
+        if (!linha) {
+          const nova = historicoParaOApagado(id, eu);
+          if (nova) guardarOQueFicou(nova, eu, escrito, de);
+          const novidade = !nova && salaComTexto(doc) && !sucessaoDe(id)?.jaTinha.includes(marcaDoConteudo(conteudoEscrito(escrito.meta, escrito.doc)));
+          return ws.close(...(novidade ? TEXTO_SEM_ROTEIRO : DOCUMENTO_TROCADO));
+        }
+        const cabeNaSala = salaComTexto(doc) && entrega.troca === trocaDo(id) && !salaDoRoteiroPreenchida(id);
+        if (cabeNaSala && salaPorPreencher(id, ws)) return ws.close(...DE_NOVO);
+        if (cabeNaSala && (linha.atualizado_em === entrega.lido || soUmTrechoAMais(soOTexto(JSON.parse(linha.doc)), soOTexto(escrito.doc)))) preencherComAEntrega(id, eu, entrega.aba, estado);
+        else if (salaComTexto(doc)) guardarOQueFicou(id, eu, escrito, de);
+        ws.close(...DOCUMENTO_TROCADO);
+      } catch (erro) {
+        console.error('colab:', erro.message);
+        ws.close(...DE_NOVO);
+      } finally {
+        doc.destroy();
+      }
+    });
+    const e = cod.createEncoder();
+    cod.writeVarUint(e, MSG_SINC);
+    sinc.writeSyncStep1(e, new Y.Doc());
+    enviar(ws, e);
+  }
+  function conectar(ws, id, eu, editar, { aba = '', entrega = null, semNumero = false } = {}) {
     const sala = abrirSala(id);
     const con = { eu, editar, aba, clientes: new Set(), vivo: true };
     sala.conexoes.set(ws, con);
@@ -3201,8 +3361,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ws.on('error', (e) => console.warn(`[colab] ${id}: conexão de ${eu.email} encerrada: ${e.message}`));
     ws.binaryType = 'arraybuffer';
 
+    // a entrega começa dizendo o que tem (o syncStep1), antes de mandar qualquer texto: é a hora de conferir
+    let conferida = !entrega && !semNumero;
+    let recusada = false;
     ws.on('message', (dados) => {
+      if (recusada || sala.encerrada) return;
       try {
+        if (!conferida) {
+          const d = dec.createDecoder(new Uint8Array(dados));
+          const vetor = dec.readVarUint(d) === MSG_SINC && dec.readVarUint(d) === sinc.messageYjsSyncStep1 ? Y.decodeStateVector(dec.readVarUint8Array(d)) : new Map();
+          recusada = (!!entrega || vetor.size > 0) && !mesmoDocumento(sala.doc, vetor);
+          if (recusada) return entrega && editar ? receberOQueFicou(ws, id, eu, entrega) : ws.close(...DOCUMENTO_TROCADO);
+          conferida = true;
+        }
         const d = dec.createDecoder(new Uint8Array(dados));
         const tipo = dec.readVarUint(d);
         if (tipo === MSG_SINC) {
@@ -3225,13 +3396,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a aba que tinha a vez de preencher saiu sem preencher: a vez fica livre na hora, e quem abre depois (o dono, que
       // abre depois de quem só lê) preenche sem esperar os 20 s da reserva (#623)
       const aindaNaSala = [...sala.conexoes.values()].some((c) => c.aba === con.aba);
-      if (con.aba && !aindaNaSala && reservas.get(id)?.aba === con.aba && !salaPreenchida(sala.doc)) reservas.delete(id);
+      if (!sala.encerrada && con.aba && !aindaNaSala && reservas.get(id)?.aba === con.aba && !salaPreenchida(sala.doc)) reservas.delete(id);
       if (!doDia) avisarNoRoteiro(id);
       if (!sala.conexoes.size) {
         if (sala.prazo) clearTimeout(sala.prazo);
         if (q.um.get(id)) sala.gravar();
         sala.doc.destroy();
-        salas.delete(id);
+        if (!sala.encerrada) salas.delete(id);
       }
     });
 
@@ -3295,6 +3466,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a 201ª, a mais antiga, só serve de comparação (como na lista)
     for (let i = lidas.length - 1; i >= (lidas.length > 200 ? 1 : 0); i--) {
       const v = lidas[i];
+      if (v.motivo === NA_ANTERIOR) continue;
       if (i > 0 && v.motivo.trim() === 'edição' && marca(v) === marca(lidas[i - 1])) continue;
       return versaoNaLista(v, !!q.escritoDe.get(id)?.escrito_de);
     }
@@ -3320,7 +3492,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function versionar(id, eu, meta, doc, motivo, agora) {
     const ultima = q.ultimaVersao.get(id);
-    if (ultima && ultima.meta === meta && ultima.doc === doc) return;
+    if (ultima && ultima.meta === meta && ultima.doc === doc && motivo !== SUBSTITUIU) return;
     const escrito = !!q.um.get(id)?.escrito;
     if (!ultima && escrito && !temTexto(JSON.parse(doc))) return;
     const reprovadoEm = ultima && escrito && !motivo ? aprovacao.paraCorrigirDesde(id) : null;
@@ -3329,8 +3501,102 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão.
     // #508: exportar também não: a cópia só fica quando o texto mudou desde a última
     if (ultima && (!motivo || motivo === 'exportou') && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
-    q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (corrigiu ? 'corrigiu' : ultima ? 'edição' : escrito ? 'começou' : 'criação'), meta, doc);
+    q.novaVersao.run(id, q.proximoN.get(id).n, agora, eu.email, eu.nome, motivo || (corrigiu ? 'corrigiu' : ultima ? 'edição' : escrito ? 'começou' : 'criação'), meta, doc);
   }
+
+  const conteudoGuardado = (v) => conteudoEscrito(JSON.parse(v.meta), JSON.parse(v.doc));
+  const mesmoConteudo = (a, b) => a.meta === b.meta && a.doc === b.doc;
+  const marcaDoConteudo = (c) => createHash('sha256').update(c.meta).update('\n').update(c.doc).digest('base64');
+
+  /**
+   * O que alguém escreveu na versão que saiu do lugar vai para o histórico do roteiro de agora, com o nome de quem
+   * escreveu, quando não está nele nem é o texto de onde a pessoa partiu. Dois textos só viram um quando são a mesma
+   * aba, na mesma troca, e o novo é o guardado com um trecho a mais no mesmo lugar: nada do guardado se perde. A aba
+   * de antes da atualização não diz qual é: vale a última guardada sem aba, da mesma pessoa.
+   * @param quem { email, nome }
+   * @param escrito { meta, doc } de quem escreveu
+   * @param de { id, troca, aba } de onde ele partiu: o roteiro (este ou o anterior, já apagado), a troca e a aba
+   * @param agora { meta, doc } do roteiro, em JSON
+   */
+  function guardarOQueFicou(id, quem, escrito, de, agora = q.um.get(id)) {
+    const conteudo = conteudoEscrito(escrito.meta, escrito.doc);
+    if (mesmoConteudo(conteudo, conteudoGuardado(agora))) return;
+    const partiu = de.id === id ? versoesDaTroca(id, de.troca).some((v) => mesmoConteudo(conteudo, conteudoGuardado(v))) : sucessaoDe(de.id)?.jaTinha.includes(marcaDoConteudo(conteudo));
+    if (partiu) return;
+    const origem = `${de.id}:${de.troca}`;
+    let anterior = null;
+    for (const v of q.oQueFicouDa.iterate(id, origem)) {
+      const guardado = conteudoGuardado(v);
+      if (mesmoConteudo(conteudo, guardado)) return;
+      if ((v.aba ?? '') !== (de.aba ?? '') || v.por_email !== quem.email) continue;
+      if (conteudo.meta === guardado.meta && soUmTrechoAMais(guardado.doc, conteudo.doc)) anterior = v.n;
+      else if (!de.aba) anterior = null;
+    }
+    const em = new Date().toISOString();
+    const meta = JSON.stringify(metaNaDeAgora(escrito.meta, JSON.parse(agora.meta)));
+    const doc = JSON.stringify(escrito.doc);
+    if (anterior) q.trocarVersao.run(em, meta, doc, id, anterior);
+    else q.guardarOQueFicou.run(id, q.proximoN.get(id).n, em, quem.email, quem.nome, NA_ANTERIOR, meta, doc, origem, de.aba || null);
+  }
+  /** A primeira e a última versão de uma troca: o texto de onde a pessoa partiu é uma delas. */
+  const versoesDaTroca = (id, troca) => {
+    const ate = q.trocaSeguinte.get(id, SUBSTITUIU, troca).n ?? Number.MAX_SAFE_INTEGER;
+    return [q.primeiraDaTroca.get(id, troca, ate), q.ultimaDaTroca.get(id, troca, ate)].filter(Boolean);
+  };
+
+  /**
+   * O texto do roteiro que sai do lugar, com quem mexeu nele por último: o da sala, quando ela tem o que ainda não foi
+   * salvo, ou o do banco. null quando ninguém mexeu.
+   */
+  function oTextoQueSai(linha) {
+    const doBanco = { meta: JSON.parse(linha.meta), doc: JSON.parse(linha.doc) };
+    const revisou = linha.revisado_email ? { email: linha.revisado_email, nome: linha.revisado_nome } : null;
+    const sala = salas.get(linha.id);
+    const de = { id: linha.id, troca: trocaDo(linha.id), aba: sala?.abaDoAutor };
+    if (sala && salaComTexto(sala.doc)) {
+      const daSala = { meta: { ...doBanco.meta, ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) };
+      if (!mesmoConteudo(conteudoEscrito(daSala.meta, daSala.doc), conteudoGuardado(linha))) return { quem: sala.autor ?? revisou ?? { email: linha.dono_email, nome: linha.dono_nome }, escrito: daSala, de };
+    }
+    return revisou && { quem: revisou, escrito: doBanco, de };
+  }
+
+  /**
+   * Apaga o roteiro e deixa a lápide. Com a versão nova no lugar dele (`substituta`), o que se escreveu nele vai antes
+   * para o histórico dela, e a lápide guarda para onde vai o que ainda chegar de quem está com ele aberto ou sem rede.
+   */
+  function apagarComLapide(linha, eu, substituta = null) {
+    const { id } = linha;
+    const versoes = [q.primeiraVersao.get(id), ...versoesDaTroca(id, trocaDo(id))].filter(Boolean);
+    const [original, primeira = original] = versoes;
+    const convidados = q.compartilhadoCom.all(id);
+    const partida = [original, primeira].filter(Boolean).map(conteudoGuardado).map(marcaDoConteudo);
+    const sucessao = { substituta, jaTinha: partida, editores: [linha.dono_email, ...convidados.filter((c) => c.pode_editar).map((c) => c.email)] };
+    const lapidar = () => q.gravarLapide.run(id, String(JSON.parse(linha.meta)?.claquete ?? ''), eu.nome, eu.email, new Date().toISOString(), linha.publico ? 1 : 0, JSON.stringify([linha.dono_email, ...convidados.map((c) => c.email)]), JSON.stringify(sucessao));
+    lapidar();
+    const nova = noLugarDe(id);
+    if (nova) {
+      const sai = oTextoQueSai(linha);
+      if (sai) guardarOQueFicou(nova, sai.quem, sai.escrito, sai.de);
+      q.levarOQueFicou.run(nova, q.proximoN.get(nova).n, id, NA_ANTERIOR);
+    }
+    // o texto que estava salvo ao apagar também não é novidade de ninguém
+    sucessao.jaTinha.push(marcaDoConteudo(conteudoGuardado(linha)));
+    lapidar();
+    q.apagar.run(id);
+  }
+  const sucessaoDe = (id) => JSON.parse(q.lapide.get(id)?.sucessao ?? 'null');
+  /** O roteiro vivo que ficou no lugar do apagado (a nova também pode ter sido substituída); null sem nenhum. */
+  function noLugarDe(id) {
+    for (let vez = 0; vez < 200; vez++) {
+      const substituta = sucessaoDe(id)?.substituta;
+      if (!substituta) return null;
+      if (q.um.get(substituta)) return substituta;
+      id = substituta;
+    }
+    return null;
+  }
+  /** O roteiro cujo histórico recebe o que esta pessoa escreveu no apagado: só o de quem podia editar. */
+  const historicoParaOApagado = (id, eu) => (pode(eu, 'revisar') && (aberto || sucessaoDe(id)?.editores.includes(eu.email)) ? noLugarDe(id) : null);
 
   /**
    * O roteiro `para` fica no lugar do `de` nas Produções dele, e a versão nova vai para a linha do tempo delas (#508): o
@@ -3377,17 +3643,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   }
 
+  /** A lápide do roteiro apagado, para quem podia lê-lo. */
+  function lapideDe(id, eu) {
+    const l = q.lapide.get(id);
+    return l && (aberto || l.publico || l.por_email === eu.email || JSON.parse(l.leitores).includes(eu.email)) ? l : null;
+  }
+
   /** O link de um roteiro que não existe mais: 410 com a lápide (a claquete, quem apagou, quando e, se houver, a
       versão nova), para quem podia lê-lo; 404 para os outros e para o que nunca existiu. */
   function lapide(res, id, eu) {
-    const l = q.lapide.get(id);
-    const podia = l && (aberto || l.publico || l.por_email === eu.email || JSON.parse(l.leitores).includes(eu.email));
-    if (!podia) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-    // a versão nova: o roteiro vivo (e legível) com a mesma chave da claquete, dos últimos 3 meses, como na fila
+    const l = lapideDe(id, eu);
+    if (!l) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    const nova = noLugarDe(id);
+    // sem ter sido substituído, a versão nova é o roteiro vivo (e legível) com a mesma chave da claquete, dos últimos 3 meses, como na fila
     const chave = chaveDaClaquete(l.claquete);
     const limite = new Date(Date.now() - 92 * 86_400_000).toISOString();
-    const substituto = chave ? q.vivosDesde.all(limite).find((r) => r.id !== id && chaveDaClaquete(r.claquete ?? '') === chave && acesso(r.id, eu).ler)?.id : undefined;
-    return json(res, 410, { claquete: l.claquete, por: l.por_nome, em: l.em, ...(substituto ? { substituto } : {}) });
+    const substituto = nova && acesso(nova, eu).ler ? nova : chave ? q.vivosDesde.all(limite).find((r) => r.id !== id && chaveDaClaquete(r.claquete ?? '') === chave && acesso(r.id, eu).ler)?.id : undefined;
+    return json(res, 410, { claquete: l.claquete, por: l.por_nome, em: l.em, ...(substituto ? { substituto } : {}), ...(historicoParaOApagado(id, eu) ? { guardado: true } : {}) });
   }
 
   /** Envios em andamento, para o mesmo roteiro não virar dois cards. */
@@ -4039,7 +4311,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const nArtes = contarArtes(nova.meta, nova.doc);
       const metaDoEscrito = metaDoEscritoEnviado(JSON.parse(linha.meta), nova.meta);
       const herdado = anteriorLinha ? q.envio.get(anteriorLinha.id) : null;
-      const n = (q.ultimaVersao.get(id)?.n ?? 0) + 1;
+      const { n } = q.proximoN.get(id);
       db.exec('BEGIN');
       try {
         q.inserirCopia.run(novo, linha.dono_email, linha.dono_nome, metaJ, docJ, nArtes, ORIGEM_DO_ENVIO, id, agora, agora);
@@ -4055,9 +4327,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar).
           // #347: só o vínculo: o card e o Trello não mudam no reenvio. #508: a versão nova, na linha do tempo do card
           passarORoteiroComAVersao(anteriorLinha.id, novo, eu);
-          const velha = q.um.get(anteriorLinha.id);
-          q.gravarLapide.run(velha.id, String(JSON.parse(velha.meta)?.claquete ?? ''), eu.nome, eu.email, agora, velha.publico ? 1 : 0, JSON.stringify([velha.dono_email, ...q.compartilhadoCom.all(velha.id).map((c) => c.email)]));
-          q.apagar.run(velha.id);
+          apagarComLapide(q.um.get(anteriorLinha.id), eu, novo);
         }
         // a foto do envio, com o motivo, no escrito; e o escrito passa a enviado, com a claquete conferida
         q.novaVersao.run(id, n, agora, eu.email, eu.nome, motivoDoEnvio(corpo.motivo), metaJ, docJ);
@@ -4072,7 +4342,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)
       marcarOsTrechosDoEscrito(id, (texto) => idsNovos.get(texto)?.shift() ?? randomUUID());
       if (anteriorLinha) {
-        fecharSala(anteriorLinha.id, 'apagado');
+        encerrarSala(anteriorLinha.id);
         avisarFila('apagado', anteriorLinha.id, eu);
       }
       avisarFila('criado', novo, eu);
@@ -5871,7 +6141,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
     // quem salvou, pelo nome (o migrado diz que veio do Portainer)
     // #389: o do plantão traz a hora (na véspera), o último envio e o aviso do card que não saiu
-    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => (admin ? c : { ...c, por: semVariaveis(c.por) })).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
     if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
     const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
     const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
@@ -6437,6 +6707,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const recusa = comOVerComo(eu, req.headers[CABECALHO_DO_VER_COMO]);
       if (recusa) return json(res, recusa.status, { erro: recusa.erro });
     }
+    // #643: quem não administra não lê nome de variável no erro nem no aviso da resposta
+    res.semVariaveis = !eu || !pode(eu, 'configuracao');
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar
@@ -8358,7 +8630,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // preenchida migrou ao abrir
       const salaDeAgora = salas.get(id);
       const lido = !(salaDeAgora && salaPreenchida(salaDeAgora.doc)) && miniaturas.temAntiga(atual.meta) && miniaturas.migrar(id, salaDeAgora?.doc) ? q.um.get(id) : atual;
-      const fora = { ...paraFora(lido, eu), podeEditar };
+      const fora = { ...paraFora(lido, eu), podeEditar, troca: trocaDo(id) };
       // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
       const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
       if (planilha) fora.planilha = planilha;
@@ -8393,16 +8665,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       db.exec('BEGIN');
       try {
-        const leitores = [atual.dono_email, ...q.compartilhadoCom.all(id).map((c) => c.email)];
-        const claquete = String(JSON.parse(atual.meta)?.claquete ?? '');
-        q.gravarLapide.run(id, claquete, eu.nome, eu.email, new Date().toISOString(), atual.publico ? 1 : 0, JSON.stringify(leitores));
-        q.apagar.run(id);
+        apagarComLapide(atual, eu, q.substitutaDe.get(id)?.id);
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');
         throw e;
       }
-      fecharSala(id, 'apagado');
+      encerrarSala(id);
       if (atual.escrito !== 'sendo-escrito') avisarFila('apagado', id, eu);
       return json(res, 200, { ok: true });
     }
@@ -8415,6 +8684,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = await lerCorpo(req);
       const r = corpo?.roteiro;
       if (!r || typeof r.meta !== 'object' || r.doc?.type !== 'doc') return json(res, 400, { erro: 'Roteiro inválido.' });
+      const de = { id, troca: Number.isInteger(r.troca) ? r.troca : trocaSemNumero(id, r.atualizadoEm), aba: String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64) };
+      // o apagado não renasce com o que salva quem ainda estava com ele aberto
+      if (!atual && q.lapide.get(id)) {
+        const nova = corpo.automatico ? null : historicoParaOApagado(id, eu);
+        if (nova) guardarOQueFicou(nova, eu, r, de);
+        return lapide(res, id, eu);
+      }
+      // uma versão nova tomou o lugar do texto de onde este partiu
+      if (atual && de.troca !== trocaDo(id)) {
+        if (!corpo.automatico) guardarOQueFicou(id, eu, r, de, atual);
+        return json(res, 409, { erro: `Este roteiro tem uma versão nova.${Number.isInteger(r.troca) ? '' : ' Recarregue a página para continuar.'}` });
+      }
       // sendo escrito, o status é o de rascunho: só o Enviar (#194) o tira dali
       const sendoEscrito = atual?.escrito === 'sendo-escrito';
       if (sendoEscrito) r.meta = { ...r.meta, status: 'rascunho' };
@@ -8433,10 +8714,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const publico = r.publico ? 1 : 0;
       const revisao = Number.isInteger(r.revisao) ? r.revisao : 1;
       const motivo = typeof corpo.marco === 'string' ? corpo.marco.slice(0, 40) : '';
+      const substitui = !!atual && motivo === SUBSTITUIU;
       let mudouAcesso = false;
       let novoRevisor = false;
       db.exec('BEGIN');
       try {
+        if (substitui) {
+          // o que se escreveu depois de a troca ler o roteiro
+          const sai = oTextoQueSai(atual);
+          if (sai) guardarOQueFicou(id, sai.quem, sai.escrito, sai.de, { meta, doc });
+          // a que saiu da fila some logo depois: o que se escreveu nela vem para o histórico deste
+          const anterior = JSON.parse(atual.meta)?.substitui;
+          if (anterior && acesso(anterior, eu).editar) q.ficouNoLugarDe.run(anterior, id);
+        }
         // quem edita sem ser dono muda o conteúdo, nunca o compartilhamento
         if (atual && !meu) q.conteudo.run(meta, doc, nArtes, agora, id);
         else if (atual) {
@@ -8463,14 +8753,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           novoRevisor = atual.revisado_email !== eu.email;
           q.revisou.run(eu.email, eu.nome, id);
         }
-        // texto trocado por fora da edição simultânea (versão nova do arquivo): o estado guardado da sala
-        // ficaria por cima dele na próxima abertura; sem ninguém na sala, ele é descartado
-        if (atual && motivo === 'substituiu a versão anterior' && !salas.get(id)?.conexoes.size) q.limparYdoc.run(id);
+        // texto trocado por fora da edição simultânea (versão nova do arquivo): o estado guardado da sala ficaria por
+        // cima dele na próxima abertura
+        if (substitui) q.limparYdoc.run(id);
         // metadados mudados por fora do editor (atração reconhecida num cadastro, "manter as duas"): sem ninguém
         // na sala, o estado guardado dela recebe a mudança, senão a próxima abertura traria os valores antigos de volta
         else if (atual && !pelaSala && atual.meta !== meta && !salas.get(id)?.conexoes.size) metaNoYdoc(id, r.meta);
         versionar(id, eu, meta, doc, motivo, agora);
         db.exec('COMMIT');
+        if (substitui) encerrarSala(id);
         // #508: a letra e a versão mudadas no roteiro que já está com o card (a resposta da liberação corrigida, a versão
         // nova que ficou com ele), na linha do tempo do card
         if (atual) {
@@ -8540,7 +8831,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
    */
-  async function rotaDaConversa(req, res, eu, producao, acao, cid) {
+  async function rotaDaConversa(req, res, eu, pedida, acao, cid) {
+    // a aba que ainda mostra o card juntado a outro conversa no que ficou (#608)
+    let producao = juntarCards.ondeEsta(pedida);
     if (!producao || producao.length > 100 || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
     if ((acao || cid ? ['POST'] : ['GET', 'POST']).indexOf(req.method) < 0) return json(res, 405, { erro: 'Método não permitido.' });
     const agora = relogio().toISOString();
@@ -8559,6 +8852,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const duracao = comDuracao ? Math.round(Number(req.headers['x-duracao'])) : null;
       const recusa = comDuracao ? recusaDaDuracao(recebido.nome, duracao) : null;
       if (recusa) return json(res, 400, { erro: recusa });
+      producao = juntarCards.ondeEsta(pedida);
       const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora, duracao });
       console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
       // a transcrição (#531) segue sozinha: a resposta não espera o n8n, e o aviso ao vivo manda a conversa se reler
@@ -8573,6 +8867,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!podeMexerNoComentario({ acao: 'editar', autor, admin: false })) return json(res, 403, { erro: 'Só quem escreveu edita o comentário.' });
         if (c.apagado_em) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
         const texto = textoDoComentario(((await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {}).texto);
+        producao = juntarCards.ondeEsta(pedida);
         if (!texto && !conversaDoCard.um(producao, cid)?.arquivos.length) return json(res, 400, { erro: 'Escreva o comentário.' });
         if (texto !== c.texto) conversaDoCard.editar(cid, texto, agora);
       } else {
@@ -8586,7 +8881,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (req.method === 'GET')
       return json(res, 200, {
-        comentarios: conversaDoCard.daProducao(producao),
+        comentarios: conversaDoCard.daProducao(producao, eu.email),
         ultimaVisita: conversaDoCard.ultimaVisita(eu.email, producao),
         pessoas: await citaveis(),
         escreve: pode(eu, 'comentar'),
@@ -8595,6 +8890,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
+    // os cards podem ter se juntado (ou se desfeito) enquanto o corpo chegava
+    producao = juntarCards.ondeEsta(pedida);
     const texto = textoDoComentario(corpo.texto);
     const arquivos = Array.isArray(corpo.arquivos) ? [...new Set(corpo.arquivos.map(String))] : [];
     if (arquivos.length > ARQUIVOS_POR_COMENTARIO) return json(res, 400, { erro: `Um comentário leva até ${ARQUIVOS_POR_COMENTARIO} arquivos.` });
@@ -8613,6 +8910,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const nome = designer?.nome || quem?.editor?.nome || pessoasCitaveis.find((p) => p.email === eu.email)?.nome || eu.nome || eu.email;
     const papel = areaDoComentario({ designer: !!designer, editor: !!quem?.editor || papelId === 'editor' || papelId === 'produtor-edicao', papel: await papelDe(eu.email) });
     const avisos = avisosDaConversa({ autor: eu.email, citadas: mencoesDoTexto(texto, pessoasCitaveis).map((p) => p.email) });
+    producao = juntarCards.ondeEsta(pedida);
     const comentario = conversaDoCard.criar({ producao, fio, autor: { email: eu.email, nome }, papel, texto, arquivos, avisos, em: agora });
     console.log(`[conversa] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${producao}${arquivos.length ? ` (arquivos: ${arquivos.length})` : ''}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
     avisarAConversa();
@@ -9811,6 +10109,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A primeira releitura da produção da arte (depois da carga inicial), e reler de novo. */
   app.releituraPronta = releituraPronta;
   // #255: a releitura dos checklists dos cards, sem esperar os 5 minutos (os testes)
+  app.retomarOJuntar = () => juntarCards.retomar();
   app.releituraDosChecklists = () => checklistDoCard.releitura();
   app.relerAProducao = relerAProducao;
   /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
@@ -9852,6 +10151,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
     clearInterval(leituraDosChecklists);
+    clearInterval(retomadaDoJuntar);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
     clearInterval(reenvioDosCadastros);

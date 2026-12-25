@@ -7,6 +7,8 @@ import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
+import { ParadoNaTroca } from '../LugarGuardado';
+import { EIXO_DA_SEMANA, numeroDoDia } from '../trocaDaPauta';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
@@ -50,7 +52,8 @@ import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, ty
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmacaoNoLugar, ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
-import { ConfirmarEntreCards } from '../EntreCards';
+import { ConfirmarJuntar } from '../ConfirmarJuntar';
+import { JuntarNoArrasto, type MudarOSinal } from '../JuntarNoArrasto';
 import { JanelaDoDialogo } from '../JanelaDoDialogo';
 import { EscolhaDaProducao } from '../EscolhaDaProducao';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
@@ -67,14 +70,14 @@ import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
-import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { ResumoDosCards } from '../ResumoDosCards';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
 import { BarraDaFileira } from '../BarraDaFileira';
 import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { montarSequencia } from '../../filmes/sequencia';
-import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazenamento';
+import type { Conferencia, FilmeLido, PaginaDaPrevia, PartesDoJuntar } from '../../dados/armazenamento';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { palavraDaPraca } from '../../modelo/pracas';
@@ -89,10 +92,10 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../BotaoNovoRoteiro';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
-import { RetratoDaPauta } from '../pecasDaPauta';
+import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
-import { LinkQuebrado } from '../LinkQuebrado';
+import { FaixaDoApagado, LinkQuebrado } from '../LinkQuebrado';
 import { TourDestaTela } from '../../tour/useTourDasTelas';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
@@ -109,7 +112,7 @@ import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
-import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, PeriodoQueConta, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
@@ -121,6 +124,7 @@ import {
   BotaoDeVoltar,
   BotaoDoTrello,
   BotaoQueSeExpande,
+  CampoQueQuebra,
   CartaoDeAviso,
   Conta,
   ConviteCompacto,
@@ -202,6 +206,51 @@ const CARDS_DO_QUADRO: CardDaProducao[] = [
 ];
 const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
   ['SP', 'RJ', 'FILMES'].map((praca) => ({ praca, nome: praca, colunas: { entrada: cards.filter((c) => c.praca === praca && c.etapa === 'entrada'), produzindo: cards.filter((c) => c.praca === praca && c.etapa === 'produzindo'), entregue: cards.filter((c) => c.praca === praca && c.etapa === 'entregue') } }));
+/** O Juntar (#608) na vitrine: dois cards da mesma chamada, com tudo diferente. */
+const PARTES_NA_VITRINE: PartesDoJuntar = {
+  visto: 'vitrine',
+  podePrazo: { 'v-sai': true, 'v-fica': true },
+  pessoas: [ANA, BETO, CLARA],
+  sai: {
+    id: 'v-sai', conta: { entregues: 1, total: 2 }, claquete: 'Domingo de Estrelas Final 20/12 SP', apelido: '', praca: 'SP', etapa: 'entrada', atracao: 'Domingo de Estrelas', prazo: '2026-12-19T13:00:00.000Z',
+    descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.', roteiro: null, designers: [CLARA.nome], alteracoes: [],
+    artes: [{ nome: 'VINHETA FINAL', feita: false }, { nome: 'DOMINGO', feita: true }],
+    anexos: [{ id: 'v-ax1', nome: 'foto-do-elenco.jpg', mime: 'image/jpeg', tamanho: 48_000, em: '2026-12-17T11:40:00.000Z', quem: BETO.nome, caminho: POSTER }],
+  },
+  fica: {
+    id: 'v-fica', conta: { entregues: 1, total: 4 }, claquete: 'Domingo de Estrelas 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo de Estrelas', prazo: '2026-12-18T18:00:00.000Z',
+    descricao: '', roteiro: { id: 'v-roteiro', em: '2026-12-16T12:50:00.000Z', versao: 1 }, designers: [ANA.nome],
+    alteracoes: [{ nome: 'ALTERAÇÃO: Trocar a cor do lettering', feita: false }],
+    artes: [{ nome: 'HOJE', feita: true }, { nome: 'AMANHÃ', feita: false }, { nome: 'DOMINGO', feita: false }],
+    anexos: [],
+  },
+};
+const cardNaVitrine = ({ id, claquete, etapa }: PartesDoJuntar['sai']) => ({ id, claquete, etapa, artes: '' });
+const JuntarNaVitrine = () => <ConfirmarJuntar sai={cardNaVitrine(PARTES_NA_VITRINE.sai)} fica={cardNaVitrine(PARTES_NA_VITRINE.fica)} partes={PARTES_NA_VITRINE} juntar={() => Promise.resolve()} cancelar={nada} />;
+/** O sinal do arrasto parado sobre um card de exemplo. */
+function SinalNaVitrine({ outraPraca = false }: { outraPraca?: boolean }) {
+  const alvo = useRef<HTMLDivElement>(null);
+  const mudar = useRef<MudarOSinal>(null);
+  useEffect(() => {
+    const el = alvo.current!;
+    const mostrar = () => {
+      const r = el.getBoundingClientRect();
+      mudar.current?.({ alvo: el, ponteiro: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, toque: false, contou: 1200, conta: 1, outraPraca, aviso: outraPraca });
+    };
+    mostrar();
+    // a página da vitrine rola: o sinal é preso à janela
+    addEventListener('scroll', mostrar, true);
+    return () => removeEventListener('scroll', mostrar, true);
+  }, [outraPraca]);
+  return (
+    <div style={{ paddingBottom: 90, width: 280 }}>
+      <div ref={alvo}>
+        <CardDaTela c={card({ id: 'v-alvo', praca: outraPraca ? 'RJ' : 'SP' })} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', sigla: outraPraca, densidade: 'card' }} />
+      </div>
+      <JuntarNoArrasto ref={mudar} card={card({ id: 'v-ar', etapa: 'entrada', claquete: 'Show da Noite Final 05/12 SP' })} />
+    </div>
+  );
+}
 /** Na vitrine, o arrasto de ninguém (sem designer ligado). */
 const NA_VITRINE = { designer: null, arrasto: true };
 function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linhas?: boolean; inicial?: EscolhaDoQuadro }) {
@@ -243,7 +292,7 @@ function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
       separar={{ ligado: !escolha.semSeparar.length, mudar: (ligado) => setEscolha((e) => mudarOSeparar(e, 'promeiro:pracas', ligado)) }}
       subgrupo={{ opcoes: subgruposDoMenu(escolha, 'promeiro:pracas'), escolhida: subgrupoDaColuna(escolha, 'promeiro:pracas', 'entrada'), escolher: (sub) => setEscolha((e) => escolherOSubgrupo(e, 'promeiro:pracas', 'entrada', sub)) }}
       ordenar={nada}
-      atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]}
+      atracoes={[{ id: 'FESTA NA PRACA', nome: 'Festa na Praça', n: 1 }, { id: 'SHOW DA NOITE', nome: 'Show da Noite', n: 2 }]}
       marcadas={marcadas}
       filtrar={(ids) => setMarcadas(ids ?? undefined)}
     />
@@ -441,6 +490,16 @@ function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar
   return <>{children(v, setV)}</>;
 }
 
+/** O período com as setas, para ver a contagem. */
+function PeriodoComSetas() {
+  const [inicio, setInicio] = useState(() => numeroDoDia('2026-12-21'));
+  return <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={inicio} />} anterior={() => setInicio(inicio - 7)} proxima={() => setInicio(inicio + 7)} />;
+}
+const recadoDoDia = (trocando: boolean) => (
+  <ParadoNaTroca trocando={trocando} vez="2026-12-18">
+    <CartaoDeAviso rotulo="Recado do dia">Reunião geral às 10h, na ilha 4.</CartaoDeAviso>
+  </ParadoNaTroca>
+);
 /** A caixinha do desfazer no próprio palco: no app ela é fixa no pé da tela, aqui fica dentro da caixa da variação. */
 function CaixinhaNoLugar() {
   const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
@@ -626,7 +685,7 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
 }
 
 const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', url: null, tambem: null } as const;
-const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} } };
+const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} }, juntar: { tentarDeNovo: () => {}, deixar: () => {} } };
 
 const CAMPOS_FEITOS = (['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const).map((id) => ({ id, feito: true }));
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
@@ -644,7 +703,7 @@ function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameter
   );
 }
 
-/** V10: a prévia fictícia do ResumoDoEnvio: prontos, um com pergunta, um sem data e um que já está no Trello. */
+/** V10: a prévia fictícia do ResumoDosCards: prontos, um com pergunta, um sem data e um que já está no Trello. */
 const confDaVitrine = (marca: Conferencia['marca'], pergunta?: Conferencia['pergunta']): Conferencia => ({ marca, ...(pergunta ? { pergunta } : {}), filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } });
 const filmeDaVitrine = (titulo: string, sessao: string, data: string, conferencia = confDaVitrine('ok'), mais: Partial<FilmeLido> = {}): FilmeLido => ({ titulo, ano: 2020, sessao, data, inedito: false, poster: null, conferencia, ...mais });
 const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
@@ -949,13 +1008,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com o tirar', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} tirar={nada} />),
     ],
   },
-  ResumoDoEnvio: {
+  ResumoDosCards: {
     grupo: 'listas',
     nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10).',
     variacoes: [
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
-          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+          <ResumoDosCards className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
         </div>
       )),
     ],
@@ -1223,6 +1282,9 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('o apagar que parou no Teable', () => (
         <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'apagar:p4', producao: 'p4', titulo: 'Giro do Bairro 02/12 RJ', praca: 'RJ', codigo: '4186', tipo: 'apagar', por: 'Ana Exemplo', teable: true, trello: false, erro: 'tempo esgotado' }} acoes={ACOES_DO_AVISO} recusa="Parou de novo: tempo esgotado." />
       ), { largo: true }),
+      v('o juntar que o Trello não deixou voltar', () => (
+        <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'juntar:p5', producao: 'p5', tipo: 'juntar', url: 'https://trello.com/c/ficticio', outro: { titulo: 'VIRADA NA AVENIDA 31/12', codigo: '9ddf' }, desfeita: false, erro: 'Trello respondeu 400: invalid value' }} acoes={ACOES_DO_AVISO} />
+      ), { largo: true }),
     ],
   },
   ComparacaoDosCards: {
@@ -1363,26 +1425,35 @@ export const VITRINE: Record<string, NaVitrine> = {
           <p>O que a ação faz, antes dos botões.</p>
         </ConfirmacaoNoLugar>
       )),
+      v('dentro de uma janela', () => (
+        <JanelaDoDialogo idDoTitulo="vitrine-confirmacao" titulo="Uma confirmação" fechar={nada}>
+          <ConfirmacaoNoLugar rotulo="Juntar os cards da janela" acao="Juntar" noTeclado="junta" confirmar={nada} cancelar={nada}>
+            <p>O rodapé é o das outras janelas.</p>
+          </ConfirmacaoNoLugar>
+        </JanelaDoDialogo>
+      ), { largo: true }),
     ],
   },
-  ConfirmarEntreCards: {
+  ConfirmarJuntar: {
     grupo: 'botoes',
+    nota: 'Os dados são fictícios: o clique no valor, o inverter e a edição das artes valem; juntar não faz nada.',
     variacoes: [
-      v('o juntar de dois cards', () => (
-        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas' }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'entregue', artes: '2 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
-      ), { largo: true }),
-      v('o card que sai está fora do Trello', () => (
-        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas', semCard: true }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'produzindo', artes: '1 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
-      ), { largo: true }),
+      v('o juntar de dois cards, com as escolhas', () => <JuntarNaVitrine />, { largo: true }),
+      v('estreita: o celular e a coluna das Duplicadas', () => <div style={{ width: 360, maxWidth: '100%' }}><JuntarNaVitrine /></div>),
     ],
   },
+  JuntarNoArrasto: {
+    grupo: 'card',
+    nota: 'O sinal do card arrastado, parado no meio de outro: a conta dos 2 s e, na outra praça, o aviso.',
+    variacoes: [v('a conta para juntar', () => <SinalNaVitrine />), v('outra praça', () => <SinalNaVitrine outraPraca />)],
+  },
+  JanelaDoJuntar: { grupo: 'card', sem: SERVIDOR('as partes dos dois cards') },
   DialogoEntreCards: { grupo: 'card', sem: SERVIDOR('os cards da praça para escolher o outro card') },
   JanelaDoDialogo: {
     grupo: 'botoes',
     variacoes: [
       v('a janela com o título', () => (
-        <JanelaDoDialogo titulo="vitrine-janela" fechar={nada}>
-          <h2 id="vitrine-janela">Um diálogo</h2>
+        <JanelaDoDialogo idDoTitulo="vitrine-janela" titulo="Um diálogo" fechar={nada}>
           <p>O conteúdo de quem usa a janela.</p>
         </JanelaDoDialogo>
       )),
@@ -1651,6 +1722,26 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  CampoQueQuebra: {
+    grupo: 'campos',
+    variacoes: [
+      v('quebra e cresce', () => (
+        <div className="claquete" style={{ maxWidth: 260 }}>
+          <div className="campo-c">
+            <small>Claquete</small>
+            <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
+          </div>
+        </div>
+      )),
+      v('com o espelho, a pílula por baixo do texto', () => (
+        <div className="etapa-linha" style={{ maxWidth: 260 }}>
+          <ComValor inicial="45s festa na praça com a orquestra">
+            {(t, m) => <CampoQueQuebra className="etapa-linha-campo" value={t} onChange={m} aria-label="A linha livre" espelho={<><mark className="etapa-linha-achado" data-campo="duracao">{t.slice(0, 3)}</mark>{t.slice(3)}</>} />}
+          </ComValor>
+        </div>
+      )),
+    ],
+  },
   Compartilhar: {
     grupo: 'campos',
     variacoes: [
@@ -1708,6 +1799,10 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a aba Filmes desligada', () => <LinkQuebrado caso={{ tipo: 'desligada', mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.' }} voltar={nada} destino="Prévias" />, { largo: true }),
       v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
     ],
+  },
+  FaixaDoApagado: {
+    grupo: 'avisos',
+    variacoes: [v('com o copiar', () => <FaixaDoApagado lapide={{ claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' }} texto="LOC: É festa na praça." />, { largo: true })],
   },
   LeituraDosFilmes: { grupo: 'avisos', variacoes: [v('a aba desligada', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true }} tentar={() => {}} />), v('a leitura que falhou', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'o servidor não respondeu.', desligada: false }} tentar={() => {}} />)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
@@ -1945,10 +2040,11 @@ export const VITRINE: Record<string, NaVitrine> = {
   Periodo: {
     grupo: 'listas',
     variacoes: [
-      v('mesma semana', () => <Periodo dia1={1} mes1=" de dezembro" dia2={7} mes2=" de dezembro" mesesApagados largura="suave" />),
-      v('virando o mês', () => <Periodo dia1={29} mes1="/11" dia2={5} mes2="/12" mesesApagados={false} largura="fixa" />),
+      v('mesma semana', () => <Periodo dia1={1} mes1="" dia2={7} mes2=" dez" mesesApagados />),
+      v('virando o mês', () => <Periodo dia1={29} mes1=" nov" dia2={5} mes2=" dez" mesesApagados={false} />),
     ],
   },
+  PeriodoQueConta: { grupo: 'listas', variacoes: [v('com as setas', () => <PeriodoComSetas />)] },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
   VoltarParaHoje: { grupo: 'listas', variacoes: [v('à vista', () => <VoltarParaHoje ver sentido={1} voltar={nada} />)] },
   TopoDoDia: {
@@ -2012,6 +2108,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
     ],
   },
+  ContaDaColuna: { grupo: 'listas', variacoes: [v('no título da coluna', () => <h2 className="coluna-rotulo">Sem escala <ContaDaColuna n={12} /></h2>)] },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {
     grupo: 'comportamento',
@@ -2399,6 +2496,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   useFiltroDasPrioridades: { grupo: 'comportamento', sem: GANCHO },
   useContagem: { grupo: 'comportamento', sem: MOVIMENTO },
   useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
+  useSemanaPedida: { grupo: 'comportamento', sem: MOVIMENTO },
+  LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale em toda tela com a semana.' },
+  ParadoNaTroca: { grupo: 'comportamento', variacoes: [v('o dia na tela', () => recadoDoDia(false)), v('esperando o dia pedido', () => recadoDoDia(true))] },
   useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
   useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },
   useFolhasA4: { grupo: 'comportamento', sem: 'Desenha as folhas A4 atrás do editor de texto aberto: só existe com ele.' },

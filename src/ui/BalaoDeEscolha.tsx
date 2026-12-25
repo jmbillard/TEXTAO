@@ -4,6 +4,7 @@ import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
+import { focaveis, prenderOTab } from './prenderOTab';
 import './configuracao.css';
 
 /* O balão de escolher da Configuração: a busca, o título e as opções, preso ao botão que abriu (no corpo da página).
@@ -20,6 +21,10 @@ import './configuracao.css';
     todo uso, sem cada botão precisar alternar. Com `ancoraFica` (o resumo do Mandar, P28 do teste de uso de 19/12/2026),
     o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora). */
 export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false) {
+  // o `fechar` novo a cada render não refaz a escuta: refeita, ela passaria para depois da do balão de dentro, que some
+  // no Esc antes de este olhar, e o mesmo Esc fecharia os dois
+  const fecharAgora = useRef(fechar);
+  fecharAgora.current = fechar;
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
@@ -47,27 +52,23 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
           if (ancoraFica) return;
         }
       }
-      fechar();
+      fecharAgora.current();
     };
     // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fechar();
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fecharAgora.current();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
     return () => {
       window.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('keydown', tecla);
     };
-  }, [caixa, aberto, fechar, ancora, ancoraFica]);
+  }, [caixa, aberto, ancora, ancoraFica]);
 }
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
-const temBalaoPorCima = (caixa: HTMLElement | null) =>
+export const temBalaoPorCima = (caixa: HTMLElement | null) =>
   !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
-const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
-
-/** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
-const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 // #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,
 // que ganharia o anel do foco
 let peloToque = false;
@@ -135,6 +136,7 @@ export function BalaoDeEscolha({
   pelaEsquerda = false,
   focoEm,
   ancoraFica = false,
+  viraParaCima = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -184,6 +186,8 @@ export function BalaoDeEscolha({
   noPeNoCelular?: boolean;
   /** o toque no botão que abriu não fecha o balão (`useFecharFora`) */
   ancoraFica?: boolean;
+  /** sem espaço embaixo da âncora, abre em cima dela (#608) */
+  viraParaCima?: boolean;
   /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
       quando cabe; sem ele, ou sem espaço à direita, pela direita */
   pelaEsquerda?: boolean;
@@ -248,20 +252,13 @@ export function BalaoDeEscolha({
     alvo?.focus();
     fechar();
   };
-  const prender = (e: React.KeyboardEvent) => {
-    const lista = caixa.current ? focaveis(caixa.current) : [];
-    if (!lista.length) return;
-    const i = lista.indexOf(document.activeElement as HTMLElement);
-    const proximo = e.shiftKey ? (i <= 0 ? lista.at(-1) : null) : i === lista.length - 1 ? lista[0] : null;
-    if (!proximo) return;
-    e.preventDefault();
-    proximo.focus();
-  };
   const andar = (e: React.KeyboardEvent) => {
     if (e.key === 'Tab') {
       // o Tab é deste balão: não chega ao balão em volta (a ficha do filme), que o prenderia de novo
       e.stopPropagation();
-      return dentro ? sair(e, dentro) : prender(e);
+      if (dentro) sair(e, dentro);
+      else if (caixa.current) prenderOTab(e, caixa.current);
+      return;
     }
     if (!teclado || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
@@ -320,6 +317,13 @@ export function BalaoDeEscolha({
     if (falta > 0) fora.style.setProperty('--folga-do-balao', `${Math.ceil(falta)}px`);
     return () => void fora.style.removeProperty('--folga-do-balao');
   }, [dentro?.caixa, dentro?.de, largura, vistas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // sem espaço embaixo da âncora, o balão abre em cima dela (a altura só se sabe depois de montar)
+  const [emCima, setEmCima] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const c = caixa.current;
+    if (!viraParaCima || !c || ancora.bottom + 6 + c.offsetHeight <= window.innerHeight - FOLGA_DO_BALAO) return;
+    setEmCima(Math.max(FOLGA_DO_BALAO, ancora.top - 6 - c.offsetHeight) + window.scrollY);
+  }, [viraParaCima, ancora]);
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
   // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe
@@ -330,7 +334,7 @@ export function BalaoDeEscolha({
     ? { left: aoLado.left, top: topoAoLado, width: aoLado.width, maxHeight: piso - 2 * FOLGA_DO_BALAO }
     : noPe && evitar
       ? { position: 'fixed', left: (window.innerWidth - larguraNoPe) / 2, top: 'auto', bottom: FOLGA_DO_BALAO, width: larguraNoPe, maxHeight: Math.max(180, window.innerHeight - FOLGA_DO_BALAO - evitar.bottom - 8) }
-      : { left: Math.max(12, Math.min(pelaEsquerda && ancora.left + largura <= window.innerWidth - 12 ? ancora.left : ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
+      : { left: Math.max(12, Math.min(pelaEsquerda && ancora.left + largura <= window.innerWidth - 12 ? ancora.left : ancora.right - largura, window.innerWidth - largura - 12)), top: emCima ?? ancora.bottom + 6 + window.scrollY, width: largura };
   const conteudo = (
     <>
       {comBusca && (

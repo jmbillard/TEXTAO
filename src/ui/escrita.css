@@ -430,7 +430,7 @@ footer.rodape-da-escrita {
   .margem-dos-tipos { display: none; }
   .escrita-lado { padding: 0 12px; }
   /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) > .vaga-y { width: auto; margin-inline: 12px; }
   .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
   .menu.menu-da-barra.menu-do-comentario { width: calc(100vw - 24px); min-width: 0; }
@@ -463,13 +463,12 @@ footer.rodape-da-escrita {
 .texto-escrita[data-visao='colunas'] > p:first-child { border-top: 0; }
 .texto-escrita[data-visao='colunas'] > :is(p[data-coluna='audio'], .celula-vazia[data-coluna='audio']) { box-shadow: -1px 0 0 var(--regua); }
 .texto-escrita .celula-vazia { min-height: 100%; cursor: text; animation: aparecer-fundo var(--medio) var(--suave) both; }
-/* #460: o TC da sonora no vídeo da mesma linha, na faixa da margem (por cima, sem mexer no texto do vídeo): cada TC na
-   altura da linha da sonora em que ele está (o `alinharOsTcs` dá o top; sem ele, fica embaixo do rótulo do tipo).
+/* #460: o TC da sonora no vídeo da mesma linha, na faixa da margem (por cima, sem mexer no texto do vídeo).
    B-S9 (a auditoria de 22/12/2026): na tela, o TC na margem do vídeo parecia da arte ao lado; ele fica inteiro no selo
    da fala, e só a Folha (a página como sai) o leva para o vídeo */
 .folha-escrita:not(.modo-folha) .texto-escrita .tc-no-video { display: none; }
 .texto-escrita .tc-no-video { grid-column: 1; align-self: stretch; justify-self: start; position: relative; z-index: 1; width: calc(var(--margem-dos-tipos, 90px) - 10px); margin-left: 8px; pointer-events: none; animation: aparecer-fundo var(--medio) var(--suave) both; }
-.tc-no-video-linha { position: absolute; left: 0; right: 0; top: calc(var(--entrelinha, 28px) * 1.5); display: flex; flex-direction: column; align-items: flex-start; min-width: 0; transition: top var(--rapido) var(--suave); }
+.tc-no-video-linha { position: absolute; left: 0; right: 0; top: calc(var(--entrelinha, 28px) * 1.5); display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .texto-escrita .tc-no-video .ficha-do-texto { pointer-events: auto; cursor: default; padding: 0 4px; font: 600 10.5px/1.7 var(--mono); letter-spacing: 0; white-space: nowrap; transition: box-shadow var(--rapido) var(--suave); }
 .texto-escrita .tc-no-video .ficha-do-texto::before { display: none; }
 .tc-no-video-linha small { max-width: 100%; font: 500 10px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
@@ -611,7 +610,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 @media (prefers-reduced-motion: reduce) {
   .escrita-ver, .cabeca-das-colunas, .texto-escrita .celula-vazia, .texto-escrita .tc-no-video, .sugestao-da-arte, .sair-da-folha, .folha-escrita.modo-folha .texto-escrita .comentario-trecho::after { animation: none; }
   ::view-transition-group(folha-escrita), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  .tc-no-video-linha, .texto-escrita .marca-do-elo, .texto-escrita > p[data-par], .texto-escrita .ficha-do-texto.tc-no-video-ja, .texto-escrita .tc-no-video .ficha-do-texto { transition: none; }
+  .texto-escrita .marca-do-elo, .texto-escrita > p[data-par], .texto-escrita .ficha-do-texto.tc-no-video-ja, .texto-escrita .tc-no-video .ficha-do-texto { transition: none; }
 }
 @media print { .sair-da-folha { display: none; } }
 

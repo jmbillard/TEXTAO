@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { yUndoPluginKey } from 'y-prosemirror';
+import { yDocToProsemirrorJSON, yUndoPluginKey } from 'y-prosemirror';
 import { armazenamento, roteiroDa } from '../dados/armazenamento';
 import { corDe, presentes as listarPresentes, salaVazia, type Presente, type Sala } from '../dados/colaboracao';
-import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
+import { devolverOTexto } from '../dados/textoQueSobrou';
+import { metaVazia, type Meta, type Pessoa, type Roteiro } from '../modelo/tipos';
+import { textoDaVersao } from '../modelo/versoesDoTexto';
 
 /* A sala ao vivo de um roteiro (Yjs por WebSocket, src/dados/colaboracao.ts), com o texto no fragmento "doc" e o
    cabeçalho no mapa "meta". É a mesma regra no editor de revisão e na folha de escrita (#191, spec #186): as duas telas
@@ -34,6 +36,76 @@ interface Opcoes {
 /* A sala sai da conexão na vez seguinte, e não na hora: o modo estrito do React desmonta e monta de novo o efeito, e
    fechar a conexão que ainda está abrindo avisa no console a cada página. Quem volta à mesma sala antes disso cancela. */
 const saindo = new WeakMap<Sala, ReturnType<typeof setTimeout>>();
+
+/** Por quanto tempo a sala de quem saiu sem conexão tenta entregar o que falta. */
+const ENTREGAR_MS = 60 * 60_000;
+/** O código do servidor para o texto entregue de um roteiro que foi apagado, sem versão nova que fique com ele. */
+const TEXTO_SEM_ROTEIRO = 4410;
+/** Quanto se espera a conexão fechar antes de dá-la como muda. */
+const FECHAR_MS = 3000;
+
+/**
+ * Fecha a sala de vez: sem destruir a conexão e o documento, os relógios deles seguem rodando e seguram o texto na
+ * memória. Se falta gravar algo desta aba, só destrói quando o servidor recebeu tudo: a conexão que fecha limpa entregou
+ * o que levava; a que estava caída (ou muda, com a rede fora) conecta de novo, sem presença, até entregar.
+ * O texto é de quem digitou (`autor`, o e-mail): com outra pessoa na sessão, o servidor recusa e a sala segue tentando. Se
+ * o documento de onde ele saiu não existe mais (substituído ou apagado), o servidor encerra, e a sala para.
+ * @param aoSobrar o roteiro foi apagado, e o texto não tem para onde ir: o documento, ainda inteiro
+ */
+export function fecharSala(sala: Sala, autor: string, aoSobrar?: (doc: Sala['doc']) => void) {
+  const { provedor, doc } = sala;
+  let prazo: ReturnType<typeof setTimeout> | undefined;
+  let muda: ReturnType<typeof setTimeout> | undefined;
+  const destruir = () => {
+    clearTimeout(prazo);
+    clearTimeout(muda);
+    provedor.destroy();
+    doc.destroy();
+  };
+  const entregar = () => {
+    const conexao = provedor.ws;
+    // antes de sincronizar, o que se digitou sem conexão ainda não foi
+    if (!provedor.synced || !conexao) return insistir();
+    // com a rede muda, o navegador leva perto de um minuto para desistir de fechar: não espera por ele
+    muda = setTimeout(insistir, FECHAR_MS);
+    conexao.addEventListener(
+      'close',
+      (e) => {
+        clearTimeout(muda);
+        if (e.wasClean) destruir();
+        else insistir();
+      },
+      { once: true },
+    );
+    provedor.disconnect();
+  };
+  const insistir = () => {
+    if (!prazo) {
+      prazo = setTimeout(destruir, ENTREGAR_MS);
+      // quem saiu não aparece mais no roteiro, nem repassa a presença da sala que ele abrir de novo
+      provedor.awareness.destroy();
+      provedor.maxBackoffTime = 10_000;
+      provedor.params = { ...provedor.params, entrega: autor };
+      // nem passa o texto às outras abas deste navegador, que o mandariam com o nome de quem está nelas
+      provedor.disableBc = true;
+      // a conexão que já estava abrindo não diz que é entrega: larga dela e abre outra
+      provedor.disconnect();
+      provedor.on('closed', ({ code }: { code: number }) => {
+        if (code === TEXTO_SEM_ROTEIRO) aoSobrar?.(doc);
+        destruir();
+      });
+      provedor.on('sync', (ok: boolean) => ok && entregar());
+    }
+    provedor.connect();
+  };
+  if (sala.pendente()) entregar();
+  else destruir();
+}
+
+const sobrouOTexto = (doc: Sala['doc']) => {
+  const meta = { ...metaVazia(), ...(doc.getMap('meta').toJSON() as Partial<Meta>) };
+  devolverOTexto({ claquete: meta.claquete || meta.titulo, texto: textoDaVersao(meta, yDocToProsemirrorJSON(doc, 'doc') as Roteiro['doc']) });
+};
 
 export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicial, pessoa, escreve, editavel = escreve, focarAoLiberar = false, aoMudarMeta }: Opcoes) {
   // sem sala, não há o que esperar: o texto é o do roteiro
@@ -85,7 +157,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
       pararDeOuvir();
-      saindo.set(sala, setTimeout(() => sala.provedor.disconnect()));
+      saindo.set(sala, setTimeout(() => fecharSala(sala, email, sobrouOTexto)));
     };
   }, [sala, email, nome]);
 

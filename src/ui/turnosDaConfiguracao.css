@@ -31,7 +31,7 @@
 @media (max-width: 640px) {
   /* no celular estreito com o campo (o tablet em pé), as setas sobem para uma faixa própria */
   .cfg-turno:has(.cfg-turno-ordem) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; padding: 8px 10px; }
-  .cfg-turno:has(.cfg-turno-ordem) > * { grid-row: 2; }
+  .cfg-turno:has(.cfg-turno-ordem) > :is(.cfg-turno-ordem, .cfg-turno-nome, .cfg-turno-h, .botao-icone) { grid-row: 2; }
   .cfg-turno-ordem { grid-column: 1 / -1; grid-row: 1 !important; }
   .cfg-turno:has(.cfg-turno-ordem) .cfg-turno-nome { grid-column: 1; }
   .cfg-turno-h .entrada-cad { grid-column: 2; grid-row: 2; }

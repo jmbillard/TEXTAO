@@ -213,11 +213,11 @@ export function tocaEm(interesse: Interesse, m: Mudou): boolean {
 
 /**
  * O canal único das telas ao vivo (#344): `aoMudar` é chamado quando o servidor diz que mudou algo de que o dado
- * depende (o `interesse`), e quando a conexão volta (pode ter perdido avisos). Devolve o parar.
+ * depende (o `interesse`), e quando a conexão volta (pode ter perdido avisos; aí, com true). Devolve o parar.
  */
-export const ouvirMudancas = (interesse: Interesse, aoMudar: () => void) =>
+export const ouvirMudancas = (interesse: Interesse, aoMudar: (reconectou?: boolean) => void) =>
   ouvirEmSilencio((a) => {
-    if (a.tipo === 'reconectou') return aoMudar();
+    if (a.tipo === 'reconectou') return aoMudar(true);
     if (a.tipo === 'mudou' && tocaEm(interesse, a)) aoMudar();
   });
 

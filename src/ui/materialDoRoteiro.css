@@ -91,8 +91,6 @@
   background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--marca-letra) 70%, transparent) 0 5px, transparent 5px 10px); }
 .arquivo-miniatura[data-filme]::before { left: 6.5px; }
 .arquivo-miniatura[data-filme]::after { right: 6.5px; }
-.dialogo-do-arquivo-cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.dialogo-do-arquivo-cabeca > .botao-icone { flex: none; margin: -2px -6px 0 0; }
 .dialogo-do-arquivo-nome { margin: 0 0 8px; font: 500 14px/1.35 var(--mono); overflow-wrap: anywhere; }
 .dialogo-do-arquivo-dados dl { margin: 0; display: grid; gap: 4px; }
 .dialogo-do-arquivo-dados dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; font: 400 13px/1.4 var(--sans); }

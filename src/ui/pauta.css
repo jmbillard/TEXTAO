@@ -1,10 +1,10 @@
 /* A Pauta da edição (#94), no desenho do mock-up aprovado (#162): a mesa clara, as folhas de papel por cima, o laranja
    (ultra) só para o que é "seu" e o que é "hoje". As claquetes são os cards da agenda (o hover sem sublinhado, o lápis
    no canto). Claro e escuro pelas variáveis. Nada de "unha": o estado vai na bolinha, no fundo tingido ou no texto.
-   O movimento: a entrada em cascata curta (--i), a troca de dia ou de semana deslizando (trocaDaPauta.ts), o número da
+   O movimento: a entrada em cascata curta (--i), o conteúdo dos dias na troca de semana (trocaDeSemana.ts), o número da
    contagem virando, a busca recolhendo; com o movimento reduzido, tudo só esmaece. */
 
-.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 120px; }
+.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 120px; }
 .pauta .cad-topo { max-width: 1680px; padding-left: 32px; padding-right: 32px; }
 .pauta .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 
@@ -14,7 +14,7 @@
 .pauta-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
 .pauta-controles .segmento button { font-size: 13px; gap: 6px; padding: 0 13px; }
 .pauta-nav { display: flex; align-items: center; gap: 2px; }
-.pauta-nav .ct-voltar { margin-right: 6px; }
+.pauta-nav .voltar-hoje { margin-right: 6px; }
 .pauta-periodo { display: inline-flex; font: 500 15.5px var(--sans); color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; animation: pauta-surgir var(--medio) var(--suave); }
 /* o período da agenda (topoDaAgenda.tsx: Periodo, #170): os dias contam com algarismos de largura fixa, os meses apagam
    na virada (estilos.css) e a largura acompanha o texto, com as setas andando até o lugar */
@@ -35,7 +35,9 @@
 .pauta-recado { margin-bottom: 18px; }
 
 /* ---------- o "Minha pauta" (no alto do dia escolhido) ---------- */
-.pauta-minha { margin-bottom: 20px; }
+.pauta-minha { flex: 1 0 auto; margin-bottom: 20px; }
+/* a semana pedida que ainda não chegou: o que é da anterior fica, esmaecido (só quando ela demora) */
+.pauta-corpo[aria-busy='true'] :is(.sanfona-rolo, .sanfona-so-o-dia > *, .pauta-recado, .pauta-minha > *) { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 
 .pauta-folha { min-width: 0; padding: 18px 18px 16px; border-radius: 16px; background: var(--papel); box-shadow: var(--sombra-folha), 0 0 0 1px var(--regua); }
 .pauta-folha-topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
@@ -159,6 +161,13 @@
 .pauta-copia { margin: -8px 0 16px; }
 .pauta-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -10px 0 16px; font: 400 12.5px var(--sans); color: var(--tinta3); }
 .pauta-resumo > span + span::before { content: '·'; margin-right: 14px; color: var(--regua-forte); }
+/* no celular, sempre duas linhas: a conta mais comprida sozinha na de baixo, sem ponto */
+@media (max-width: 600px) {
+  .pauta-resumo { column-gap: 8px; }
+  .pauta-resumo > span + span::before { margin-right: 8px; }
+  .pauta-resumo > :nth-child(2) { order: 1; flex-basis: 100%; }
+  .pauta-resumo > :nth-child(2)::before { content: none; }
+}
 .pauta-resumo-conta { font-variant-numeric: tabular-nums; }
 .pauta-resumo-conta.falta { color: var(--falta); }
 
@@ -167,7 +176,7 @@
 
 /* ---------- tablet e celular ---------- */
 @media (max-width: 1024px) {
-  .pauta-pagina { padding: 14px 32px 100px; }
+  .pauta-pagina { padding: 14px var(--margem-do-logo) 100px; }
   .pauta .cad-topo { padding-left: 16px; padding-right: 16px; }
 }
 @media (max-width: 640px) {
@@ -292,5 +301,3 @@
 .pauta-item.no-rascunho { margin-inline: -6px; padding-inline: 6px; border-radius: 8px; background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
 .pauta-no-rascunho { display: block; padding-left: 12px; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
 .pauta-item.compacta .pauta-no-rascunho { padding-left: 11px; font-size: 11px; }
-
-@media (max-width: 600px) { .pauta-pagina { padding-inline: 16px; } }

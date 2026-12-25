@@ -388,8 +388,10 @@ versiona a claquete quando a chamada ainda não foi entregue para exibição e p
 quando já foi liberada pra exibição e precisa ser ajustada" (um produtor da Promo, em 27/11/2026). Não é uma das
 letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou um "B V2" no nome do arquivo é a letra
 (a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
-edição escreve a versão dia por extenso, "(DIA)" (#334). O D no fim do nome é tratado como o B e o C em todo lugar: no
-card, na Produção, na pauta, na chave e na pasta ("Luta 25/10 D", nunca "Luta 25/10 (D)").
+edição escreve a versão dia por extenso, "(DIA)" (#334). No nome do arquivo e da Produção, toda letra sozinha no fim é a
+letra da chamada, também M, P, N e H: no card, na chave e na pasta ("Luta 25/10 N", nunca "Luta 25/10 (N)"). A letra A
+sai do nome ("Luta 25/10 A" é "Luta 25/10"). Na pauta, o D sozinho também é a letra, como o B e o C; M, P, N, A e H
+sozinhos são o código.
 _Evitar_: versão (sozinha), opção
 
 **Versão do roteiro** (V1, V2…):
@@ -727,9 +729,10 @@ _Evitar_: Pendências (é a tela)
 A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados, em cinco
 abas: **Atrações** (as do cadastro sem key ou sem categoria, #600), **Produções** (sem atração ou sem redator, #597,
 #598), **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os que a tela antiga ignorou; o endereço
-antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello e o apagar que parou,
-#602) e **Resolvidos**. A praça, acima das abas, vale para todas; a aba sem nada mostra só o ícone, sem o zero. Nas
-Duplicadas, cada caso abre só no clique (no computador, no painel ao lado; no celular, dentro do cartão) com a tabela
+antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello, o apagar que parou,
+#602, e o juntar que o Trello não aceitou voltar, #608) e **Resolvidos**. A praça, acima das abas, vale para todas; a
+aba sem nada mostra só o ícone, sem o zero. Nas Duplicadas, cada caso abre só no clique (no computador, no painel ao
+lado; no celular, dentro do cartão) com a tabela
 dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card X"), com a confirmação embaixo dele: o
 Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o visto. Antes de apagar, o PROMeiro confere
 no Trello o card que sai e o que fica: o que não existe mais lá ganha a marca **fora do Trello** e nada se apaga (com o
@@ -1363,17 +1366,47 @@ Reabrir (da tela antiga, que saiu no #604)
 Quando a mesma chamada acaba com dois cards, na mesma praça ou em praças diferentes (o card do filme, na praça
 Filmes, e o da sessão que passa o filme). O caso de sempre: o roteiro de uma atração teve as artes produzidas e,
 depois, a edição pediu uma arte nova que foi feita num card novo (criado à mão no Trello, ou um **pedido avulso** que
-virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** do card novo e nas **Duplicadas**:
+virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** do card novo e nas **Duplicadas**; o Juntar
+abre também pelo arrasto, nas Produções:
 - **Associar**: os dois cards continuam, ligados à mesma **Claquete** (o mesmo apelido). Cada pessoa escolhe, no
   perfil, uma vez para todas as claquetes, se vê os cards associados **lado a lado** (nas listas, um embaixo do outro
   com a ligação; no card aberto, um de cada vez, com o atalho para o outro) ou **separados**, como cards soltos.
   Lado a lado, o arrasto entre as colunas das Produções leva os associados juntos (decisão do usuário, 09/12/2026);
-  separados, cada um vai sozinho. Soltar um card em cima de outro não junta nem associa.
-- **Juntar** (só na mesma praça): fica um card só. As artes do card novo entram nas **Artes do card** de destino (com quem fez e o
-  estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra, e o card novo é arquivado
-  no Trello com um comentário apontando para o de destino. No PROMeiro, a Produção do card novo é **apagada**, não
-  arquivada, para não contar duas vezes nos dados da produção (decisão do usuário, 09/12/2026); o desfazer a devolve,
-  como no Apagar.
+  separados, cada um vai sozinho. Soltar um card em cima de outro só muda a coluna e a ordem: não junta nem associa. O que
+  abre o Juntar é parar o card 2 s sobre o outro, e o Juntar ainda pede a confirmação.
+- **Juntar** (só na mesma praça): fica um card só. Abre de três lugares: o card aberto do card novo, as **Duplicadas**
+  e o arrasto nas Produções. No arrasto, a pessoa para o card arrastado sobre o **meio** de outro card: os cards ficam no
+  lugar e, depois de 2 s, a confirmação abre. Solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do
+  outro, sem juntar (decisão do usuário, 23/12/2026). As bordas de cima e de baixo do card mudam a ordem, como sempre.
+  Sobre um card de outra praça, os 2 s mostram o aviso "Só junta cards da mesma praça." e, ao soltar, nada muda (decisão
+  do usuário, 22/12/2026). O arrasto junta no computador e no tablet (decisão do usuário, 23/12/2026); no celular (o
+  aparelho em que o lado menor da tela tem até 600 px, também deitado), o arrasto não junta: lá, o Juntar é pelo card
+  aberto (decisão do usuário, 18/12/2026).
+  Fica o **card de baixo**, aquele sobre o qual o outro foi parado; a confirmação tem o **inverter**, que troca o card que
+  fica pelo que sai. Na confirmação, a pessoa escolhe **por parte**:
+  - as listas (artes, alterações, anexos e designers) juntam, ou ficam só as de um dos cards; o padrão é juntar;
+  - os campos (nome e claquete, atração, prazo, descrição e roteiro) vêm de um card só. O padrão é o card que fica; o
+    campo vazio nele e preenchido no que sai vem do que sai. A pessoa pode trocar.
+  A arte de outro tipo é outra arte ("HOJE (RDP)" e "HOJE (CRT)"): cada uma tem o nome, a escolha e a entrega dela.
+  A mesma arte nos dois cards, pelo nome, conta uma vez. Entregue num deles e por fazer no outro, fica entregue, seja
+  qual for o card que fica (decisão do usuário, 23/12/2026). A arte entregue que não fica no card aparece riscada na
+  coluna dela, e o botão de juntar diz quantas saem ("1 arte entregue sai do card"); a renomeada continua no card e não
+  conta. O card que fica, quando está Entregue e recebe arte por fazer, reabre por causa dela, e as artes dele continuam
+  entregues (decisão do usuário, 25/12/2026). Trocar o prazo do card que fica pede a permissão do prazo (ou ter criado a
+  Produção), como no card aberto: sem ela, fica o prazo dele, e a outra opção aparece desligada. As escolhas valem igual
+  nos três lugares, e a regra no servidor é uma só.
+  Os anexos passam para o card que fica, só no PROMeiro: o espelho no Trello continua no card arquivado. A **conversa** do
+  card que sai passa inteira para o que fica, em ordem de data, com o autor, as respostas e os arquivos (decisão do
+  usuário, 25/12/2026): ninguém ganha aviso novo, o lido continua lido, e o aviso antigo leva ao card que fica. O desfazer
+  devolve cada comentário ao card dele; o escrito depois de juntar fica no card que fica. As campanhas do card que sai não
+  passam.
+  Depois de juntar, as artes que ficam entram nas **Artes do card** que fica (com quem fez e o estado), a linha do tempo
+  registra, e o card que sai é arquivado no Trello com um comentário apontando para o que fica. No PROMeiro, a Produção
+  do card que sai é **apagada**, não arquivada, para não contar duas vezes nos dados da produção (decisão do usuário,
+  09/12/2026); o desfazer (60 s) a devolve, como no Apagar, e devolve o card que ficou como era.
+  O desfazer que começa vai até o fim: se o Trello falha no meio, o PROMeiro continua tentando, e até terminar o checklist
+  do Trello não muda os dois cards. O juntar que não vale volta do mesmo jeito. O que o Trello recusa 5 vezes seguidas fica
+  como está lá: os dois cards ficam livres, e a Manutenção das Pendências avisa, com "Tentar de novo" e "Deixar assim".
 As duas têm desfazer e a mesma permissão de atribuir arte na praça.
 _Evitar_: merge, mesclar, fundir
 
@@ -2395,14 +2428,16 @@ o código (`Terra(Prólogo)3/12 (PRO)`). O dia da semana, o número e o mês sae
 **planilha da edição** (o código da claquete na linha da pauta com a mesma chave, "(DIA)", "(MÊS)", "NAH" depois
 da data, pela leitura da pauta), senão as feitas à mão (o código digitado no apelido conta como à mão), senão as do
 roteiro (#442: o código no apelido não vence mais a pauta). O nome da claquete (o do arquivo
-que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. A ordem
+que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D", "N" ou "B" no nome não viram código. O
+arquivo não traz o código, que só vem da pauta: o card e a Produção ficam com o nome como veio ("25/10 Dp", nunca
+"25/10 (DP)"), e o código solto de mais de uma letra só sai da chave e da pasta. A ordem
 (#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
 sufixo; nas listas da pauta, o código solto depois da data, "27/11 AH", também sai quando há sufixo; a letra, a versão
-do roteiro e o código que o PROMeiro não conhece ficam no nome, e o D sozinho é sempre a letra da chamada); o que ele quer
-dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
+do roteiro e o código que o PROMeiro não conhece ficam no nome, e o D sozinho, como toda letra sozinha no nome da
+Produção, é a letra da chamada); o que ele quer dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo em Configuração › Preferências ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece
 ("Fant(Making Maes)") é do título, não é versão (#439): fica no nome, como está, sem sufixo, sem a Versão do card e sem
@@ -2438,7 +2473,8 @@ mesma chave, sem a versão e sem a praça), os dias e turnos em que ela aparece 
 própria claquete ficam a etapa, as artes a produzir (sem repetir), os designers, a praça e o marca-texto da prioridade
 ALTA da produção da arte, ou "sem card". O cruzamento é pela chave da claquete, com a tolerância da busca do editor:
 a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha, uma por praça.
-A Produção de código solto no nome ("28/12 AH") casa com a linha no padrão ("28/12 (AH)") só com o nome e o código iguais.
+A Produção de código solto ou de letra M, P, N ou H no nome ("28/12 AH", "28/12 N") casa com a linha no padrão
+("28/12 (AH)", "28/12 (N)") só com o nome e o código iguais: é assim que a pauta a grava. O "(Mm)" do nome não é código.
 Se outra Produção da mesma praça também serve, ganha a não arquivada e, na mesma situação, a de nome igual ao gravado.
 Como no mock-up aprovado, a ficha diz também onde a claquete está ("Na pauta de X · AVID 30 · 14:00–22:53", com a
 **ilha dividida**, se houver), a **atração** da Produção e quando a claquete vai ao ar (a data escrita nela), as artes

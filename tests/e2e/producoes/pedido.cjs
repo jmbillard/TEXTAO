@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { botoesDescentrados } = require('../coerencia.cjs');
-const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
+const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, chegouNaColuna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #296: o botão principal que estica centra o texto ---------- */
@@ -296,7 +296,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'a reaberta lê a entrada uma vez');
     chamadasAoTrello.splice(0);
     await juntou.getByRole('button', { name: 'Desfazer' }).click();
-    await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor({ state: 'attached' });
+    await chegouNaColuna(p, 'G5', 'entregue', 'Jogo Final');
     await p.waitForLoadState('networkidle');
     assert.deepEqual(doCard(), [`PUT /cards/${card(5)} ?idList=saidaG5&pos=bottom`], 'desfeito o pedido, volta em 2º à saída');
     assert.deepEqual(erros, []);

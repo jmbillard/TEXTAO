@@ -1,6 +1,6 @@
 /* A aba Manutenção das Pendências (#602): os avisos de uma Produção que ficou pela metade entre o PROMeiro, o Trello e o
-   Teable. Dois tipos: a Produção cujo card saiu do Trello (apagado no quadro ou movido para outro) e o apagar que parou
-   no meio (o Teable ou o Trello não respondeu). O servidor monta os avisos (servidor/manutencao-das-pendencias.mjs);
+   Teable. Três tipos: a Produção cujo card saiu do Trello (apagado no quadro ou movido para outro), o apagar que parou
+   no meio (o Teable ou o Trello não respondeu) e o juntar que o Trello não aceitou voltar (#608). O servidor monta os avisos (servidor/manutencao-das-pendencias.mjs);
    aqui ficam o formato e a lista, que entra em `LISTAS_A_RESOLVER` como as outras. */
 import type { ListaAResolver } from './pendencias.ts';
 
@@ -11,7 +11,7 @@ export interface CasoLigado {
 }
 
 interface AvisoBase {
-  /** o tipo e a Produção ("fora:…", "apagar:…") */
+  /** o tipo e a Produção ("fora:…", "apagar:…", "juntar:…") */
   id: string;
   producao: string;
   /** a claquete */
@@ -47,7 +47,17 @@ export interface ApagarQueParou extends AvisoBase {
   erro: string | null;
 }
 
-export type AvisoDaManutencao = ForaDoTrello | ApagarQueParou;
+/** O juntar que não valeu, ou foi desfeito, e deixou no Trello o que ele não aceita voltar. A Produção é a do card que ficava. */
+export interface JuntarQueParou extends AvisoBase {
+  tipo: 'juntar';
+  /** o outro card da junção */
+  outro: { titulo: string; codigo: string };
+  /** foi o desfazer (sem isto, o juntar não chegou a valer) */
+  desfeita: boolean;
+  erro: string | null;
+}
+
+export type AvisoDaManutencao = ForaDoTrello | ApagarQueParou | JuntarQueParou;
 
 /** O "Deixar no Teable" só serve quando o que falta é só o Teable: com o card ainda no Trello, o n8n tiraria a linha. */
 export const podeDeixarNoTeable = (a: ApagarQueParou) => a.teable && !a.trello;

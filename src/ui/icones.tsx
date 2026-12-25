@@ -47,6 +47,9 @@ const D = {
   recolher: 'M20 4l-6 6 M14 5v5h5 M4 20l6-6 M10 19v-5H5',
   baixo: 'M6 9l6 6 6-6',
   direita: 'M9 6l6 6-6 6',
+  // #608: as teclas da dica das confirmações, o Shift e o Enter
+  'tecla-shift': 'M12 4l7.5 8.2h-4V19.5h-7V12.2h-4z',
+  'tecla-enter': 'M19.5 5.5v6.5a2 2 0 0 1-2 2H5 M9.5 9.5L5 14l4.5 4.5',
   certo: 'M20 6.5L9 17.5l-5-5',
   mais: 'M12 5v14 M5 12h14',
   // #441: o menu "…" do card aberto (os três pontos)

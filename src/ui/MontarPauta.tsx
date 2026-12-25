@@ -33,9 +33,10 @@ import { juntarODia } from '../modelo/juntarODia';
 import type { Pessoa } from '../modelo/tipos';
 import './pauta.css';
 import './montarPauta.css';
-import { SUAVE, TROCA_ENTRA_MS, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
+import { ParadoNaTroca } from './LugarGuardado';
+import { useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { useGestoDaSemana } from './gestoDaSemana';
-import { dataPorExtenso, semMovimento } from './util';
+import { dataPorExtenso } from './util';
 import { useDeslize } from './movimentoDasProducoes';
 import { useColunaQueCabe } from './colunaQueCabe';
 
@@ -124,6 +125,14 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   // o que a pessoa pode aqui (#373): a pauta, a escala ou as duas
   const [pode] = useState(noMontar);
   const [dados, setDados] = useState<DiaDaEscala | null>(null);
+  // a troca de dia: o pedido (`dia`) ainda não chegou, e o da tela está de saída. Ninguém mexe nele até lá: a mudança
+  // iria para o dia errado (o ref é para o que age depois, fora da renderização)
+  const [lido, setLido] = useState<string | null>(null);
+  const trocando = !!dados && lido !== dia && dados.dia !== dia;
+  const parado = useRef(trocando);
+  parado.current = trocando;
+  const pedido = useRef(dia);
+  pedido.current = dia;
   const [posicoes, setPosicoes] = useState<PosicaoDaEscala[]>([]);
   // o recado do dia (#125); os dois refs são o que há de mais novo, para a gravação levar os dois juntos
   const [recado, setRecado] = useState('');
@@ -140,13 +149,14 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [publicando, setPublicando] = useState(false);
   const [erroAoPublicar, setErroAoPublicar] = useState('');
   // a coluna lateral (#126): quem está fora (da caixa "Ausentes"), com o dia dessa leitura, e o erro da última ação dela
-  const [fora, setFora] = useState<{ dia: string; nomes: string[] } | null>(null);
-  const avisarFora = useCallback((dia: string, nomes: string[]) => setFora({ dia, nomes }), []);
+  const [fora, setFora] = useState<{ dia: string; nomes: string[] | null } | null>(null);
+  const avisarFora = useCallback((dia: string, nomes: string[] | null) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
   // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e a chave)
   const aCaminho = useRef(new Map<string, { dia: string; chave: string }>());
   // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
   const [colando, setColando] = useState(false);
+  useEffect(() => setColando(false), [dia]);
   const [colado, setColado] = useState('');
   const [leituraDoFora, setLeituraDoFora] = useState(0);
   // depois de Repetir (#129): o que veio e quem ficou de fora; sai ao trocar de dia
@@ -238,7 +248,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   /** Muda as posições do dia e grava daqui a pouco (ou na hora, com `agora`). */
   const mudar = useCallback(
     (f: (ps: PosicaoDaEscala[]) => PosicaoDaEscala[], agora = false) => {
-      if (!dados) return;
+      if (!dados || parado.current) return;
       posicoesAgora.current = f(posicoesAgora.current);
       setPosicoes(posicoesAgora.current);
       gravarDepois(dados.dia, agora);
@@ -247,7 +257,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   );
   /** Muda o recado do dia e grava daqui a pouco. */
   const mudarRecado = (texto: string) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     recadoAgora.current = texto;
     setRecado(texto);
     gravarDepois(dados.dia, false);
@@ -266,16 +276,28 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   // o dia: o que falta gravar do outro vai antes; depois, lê
   const carregar = useCallback(() => {
     let vivo = true;
+    const vale = () => vivo && pedido.current === dia;
     setFalha('');
-    setVista('montar');
     void gravarAgora()
       .then(() => lerRascunhoDoDia(dia))
-      .then((d) => vivo && mostrar(d))
-      .catch((e) => vivo && setFalha(e instanceof Error ? e.message : String(e)));
+      .then((d) => {
+        if (!vale()) return;
+        // o mesmo dia, com uma mudança feita enquanto ele era lido (ou já gravada depois): junta, em vez de desfazer
+        const b = base.current;
+        if (b?.dia === d.dia && (pendente.current || emCurso.current || (d.versao ?? 0) < b.versao)) chegou(d);
+        else mostrar(d);
+        setLido(dia);
+        setVista('montar');
+      })
+      .catch((e) => {
+        if (!vale()) return;
+        setFalha(e instanceof Error ? e.message : String(e));
+        setVista('montar');
+      });
     return () => {
       vivo = false;
     };
-  }, [dia, gravarAgora, mostrar]);
+  }, [dia, chegou, gravarAgora, mostrar]);
   useEffect(() => carregar(), [carregar]);
 
   /* ---------- duas pessoas ao mesmo tempo (#131) ---------- */
@@ -350,9 +372,10 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const tirarPosicao = (id: string) => mudar((ps) => ps.filter((p) => p.id !== id), true);
   /** Repetir (#129): a escala de outro dia no dia vazio (ou nos vazios da semana); o que falta gravar vai antes. */
   const repetir = async (de: DeOndeRepetir) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     await gravarAgora();
     const d = await repetirAEscala(dados.dia, de);
+    if (base.current?.dia !== d.dia) return;
     mostrar(d);
     setRepetido(d.repetido?.length ? textoDoRepetido(d.repetido, de) : '');
   };
@@ -374,13 +397,15 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
    * Com outra ação feita enquanto esta ia, a resposta desta é velha (não tem a outra): a tela espera a da última.
    */
   const naColuna = async (local: ((ps: PosicaoDaEscala[]) => PosicaoDaEscala[] | null) | null, lista: ((l: DemandaParaDistribuir[]) => DemandaParaDistribuir[]) | null, servidor: (dia: string) => Promise<DiaDaEscala>) => {
-    if (!dados) return false;
+    if (!dados || parado.current) return false;
     const dia = dados.dia;
     setErroDaColuna('');
     setJaPosta(null);
     await gravarAgora();
     const antes = { posicoes: posicoesAgora.current, lista: dados.paraDistribuir ?? [], base: base.current };
-    const novas = local?.(posicoesAgora.current.map((p) => ({ ...p, demandas: p.demandas.filter((d) => d.texto.trim()) })));
+    // o outro dia já chegou à tela enquanto isto gravava: a ação vale no dia dela, só no servidor
+    const naTela = () => base.current?.dia === dia;
+    const novas = naTela() && local?.(posicoesAgora.current.map((p) => ({ ...p, demandas: p.demandas.filter((d) => d.texto.trim()) })));
     if (novas) {
       posicoesAgora.current = novas;
       setPosicoes(posicoesAgora.current);
@@ -402,8 +427,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
       return true;
     } catch (e) {
       if (esta === ultimaDaColuna.current) {
-        if (base.current?.dia === dia && base.current.versao === antes.base?.versao) base.current = antes.base;
-        if (!pendente.current) {
+        if (naTela() && base.current?.versao === antes.base?.versao) base.current = antes.base;
+        if (!pendente.current && naTela()) {
           posicoesAgora.current = antes.posicoes;
           setPosicoes(antes.posicoes);
         }
@@ -504,6 +529,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.
    */
   const escolherClaquete = (c: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
+    if (parado.current) return Promise.resolve(false);
     const id = novoId('d');
     const marca = `${diaDosDados} ${c.chave}`;
     // a chave do texto como o servidor o grava: a Produção "28/12 AH" fica no dia como "28/12 (AH)"
@@ -582,6 +608,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
       else if (lugar.tipo === 'lista') void devolver(item.id);
       else void mover(item.id, lugar.id, lugar.antesDe);
     },
+    trocando,
   );
   /** Os destinos de uma demanda: as posições do dia, por turno (sem a dela) e, para a demanda, a volta à lista. */
   const destinosDaDemanda = (fora: string | null, comLista: boolean): Destino[] => [
@@ -652,7 +679,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
 
   /** Aplica o colado: as posições vão para o rascunho (gravado na hora), as ausências são marcadas e o dia é lido de novo. */
   const aplicarOColado = async (r: ColadoParaAplicar) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     const dia = dados.dia;
     posicoesAgora.current = r.posicoes;
     setPosicoes(posicoesAgora.current);
@@ -666,30 +693,38 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     carregar();
   };
 
+  // o dia do seletor é o pedido: as setas andam a partir dele, também com o anterior ainda na tela ('' é amanhã)
+  const doSeletor = trocando ? dia || diaVizinho(hoje, 1) : (dados?.dia ?? '');
+  /** Troca de dia: o campo aberto acaba antes, e o que ele acerta ao sair (o horário no padrão) ainda é do dia dele. */
+  const trocarPara = (novo: string) => {
+    if (pagina.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea')) document.activeElement.blur();
+    irPara(novo);
+  };
   // ← e → trocam de semana, fora dos campos
   const segunda = dados?.semana[0]?.dia ?? '';
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!segunda || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [role="listbox"]')) return;
-      if (e.key === 'ArrowLeft') irPara(diaVizinho(dados!.dia, -7));
-      if (e.key === 'ArrowRight') irPara(diaVizinho(dados!.dia, 7));
+      if (e.key === 'ArrowLeft') irPara(diaVizinho(doSeletor, -7));
+      if (e.key === 'ArrowRight') irPara(diaVizinho(doSeletor, 7));
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [segunda, dados, irPara]);
+  }, [segunda, doSeletor, irPara]);
   // o gesto de lado (dois dedos no trackpad, o dedo no celular) passa a semana, como as setas (#230)
-  useGestoDaSemana(pagina, (n) => dados && irPara(diaVizinho(dados.dia, 7 * n)), { ligado: !!segunda && vista === 'montar' && !colando, sinal: '.montar-aba' });
+  useGestoDaSemana(pagina, (n) => trocarPara(diaVizinho(doSeletor, 7 * n)), { ligado: !!segunda && vista === 'montar' && !colando, sinal: '.montar-aba' });
 
   /** O que o servidor diz da publicação, sem mexer nas posições da tela. */
   const daPublicacao = (d: DiaDaEscala) => setDados((antes) => (antes?.dia === d.dia ? { ...antes, estado: d.estado, semana: d.semana, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas } : antes));
   const conferir = async () => {
     setErroAoPublicar('');
     await gravarAgora();
+    if (parado.current) return;
     setVista('conferir');
     window.scrollTo(0, 0);
   };
   const publicar = async () => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     setPublicando(true);
     setErroAoPublicar('');
     try {
@@ -705,7 +740,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     }
   };
   const desfazer = async () => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     try {
       daPublicacao(await desfazerAPublicacao(dados.dia));
       setVista('montar');
@@ -715,28 +750,22 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     }
   };
   const marcar = (chave: string, certo: boolean) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     marcarPendencia(dados.dia, chave, certo).then(daPublicacao, (e) => setErroAoPublicar(e instanceof Error ? e.message : String(e)));
   };
 
-  const atual = dados && (!dia || dados.dia === dia) ? dados : null;
-  const rel = atual ? perto(atual.dia, hoje) : '';
-  // a troca de dia (#171): o dia novo chega como a troca da agenda e da Pauta, em vez de trocar seco
+  const atual = dados;
+  const rel = perto(doSeletor, hoje);
+  // na troca, o estado do dia pedido é o da aba dele (a da semana na tela)
+  const estadoDoDia = trocando ? dados.semana.find((s) => s.dia === doSeletor)?.estado : dados?.estado;
   const corpo = useRef<HTMLDivElement>(null);
   // a coluna lateral cabe na janela, de onde começa até o pé (#332)
   const coluna = useRef<HTMLElement>(null);
-  useColunaQueCabe(coluna, corpo, atual && vista === 'montar' && !falha ? atual.dia : null);
-  const diaNaTela = useRef<string | null>(null);
-  const diaAtual = atual?.dia ?? null;
-  useLayoutEffect(() => {
-    const antes = diaNaTela.current;
-    diaNaTela.current = diaAtual;
-    const el = corpo.current;
-    if (!el || !antes || !diaAtual || antes === diaAtual || typeof el.animate !== 'function') return;
-    const lado = diaAtual > antes ? 1 : -1;
-    const a = el.animate(semMovimento() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${10 * lado}px)` }, { opacity: 1, transform: 'none' }], { duration: TROCA_ENTRA_MS, easing: SUAVE });
-    return () => a.cancel();
-  }, [diaAtual]);
+  const diaLido = atual && fora?.dia === atual.dia && (!pode.pauta || escolha?.dia === atual.dia) ? atual.dia : null;
+  useColunaQueCabe(coluna, corpo, atual && vista === 'montar' && !falha ? `${atual.dia} ${diaLido}` : null);
+  // a altura do dia novo só vale com a coluna dele lida e medida
+  const [diaMedido, setDiaMedido] = useState<string | null>(null);
+  useLayoutEffect(() => setDiaMedido(diaLido), [diaLido]);
   // a busca (#171): a lupa das outras telas; as claquetes que não batem esmaecem
   const termo = semAcento(busca.trim());
   const nAchadas = termo && atual ? batemNaBusca(termo, [...posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...listaDoDia.map((d) => d.texto)]) : 0;
@@ -801,15 +830,19 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             <TituloDaPagina>Montar a pauta</TituloDaPagina>
             {atual && (
               <p className="pauta-sub">
-                {diaEscrito(atual.dia)}
+                {diaEscrito(doSeletor)}
                 {rel && (
                   <>
                     {' · '}
                     <RelativoAMao rel={rel} className="montar-rel" />
                   </>
                 )}
-                {' · '}
-                {atual.estado === 'vazio' ? 'vazio' : <span className={`montar-${atual.estado}`}>{atual.estado}</span>}
+                {estadoDoDia && (
+                  <>
+                    {' · '}
+                    {estadoDoDia === 'vazio' ? 'vazio' : <span className={`montar-${estadoDoDia}`}>{estadoDoDia}</span>}
+                  </>
+                )}
               </p>
             )}
             <QuemMaisEsta outros={outros} />
@@ -818,14 +851,15 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           <div className="montar-acoes">
             {/* a volta para a Pauta, onde o Montar mora (#286), como no protótipo */}
             {topo && <BotaoDeVoltar rotulo="Pauta da edição" voltar={voltar} className="montar-voltar" />}
-            {/* #630 (A-S2): no dia vazio, o colar mora só nas opções do dia vazio */}
-            {atual && pode.colar && !(posicoes.length === 0 && pode.escala && atual.repetir) && (
-              <button type="button" className="botao" onClick={() => (setColado(''), setColando(true))}>
+            {/* #630 (A-S2): no dia vazio, o colar mora só nas opções do dia vazio. O botão que não vale no dia guarda o
+                lugar: as abas embaixo não andam na troca */}
+            {pode.colar && (
+              <button type="button" className={`botao${!atual || (posicoes.length === 0 && pode.escala && atual.repetir) ? ' montar-fora' : ''}`} disabled={trocando} onClick={() => (setColado(''), setColando(true))}>
                 ⎘ Colar da planilha
               </button>
             )}
-            {atual && pode.pauta && posicoes.length > 0 && (
-              <button type="button" className="botao primario" onClick={() => void conferir()}>
+            {pode.pauta && (
+              <button type="button" className={`botao primario${posicoes.length ? '' : ' montar-fora'}`} disabled={trocando} onClick={() => void conferir()}>
                 Conferir e publicar →
               </button>
             )}
@@ -833,11 +867,15 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             {atual && <BuscaDaTela valor={busca} mudar={setBusca} ativa={vista === 'montar' && !colando} dica="Buscar claquete" rotulo="Buscar no dia" />}
           </div>
         </div>
-        {atual && <AbasDaSemana dados={atual} hoje={hoje} irPara={irPara} />}
+        {atual && <AbasDaSemana semana={atual.semana} dia={doSeletor} hoje={hoje} irPara={irPara} />}
         {atual && !!termo && (nAchadas ? <p className="montar-achadas">{nAchadas === 1 ? '1 claquete' : `${nAchadas} claquetes`} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
-        {atual && <FaixaDaPublicacao dados={atual} desfazer={pode.pauta ? () => void desfazer() : undefined} />}
+        {atual && !(falha && trocando) && (
+          <ParadoNaTroca trocando={trocando} vez={atual.dia}>
+            <FaixaDaPublicacao dados={atual} desfazer={pode.pauta ? () => void desfazer() : undefined} />
+          </ParadoNaTroca>
+        )}
         {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia */}
-        {atual && <LadoALado dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />}
+        {atual && !(falha && trocando) && <LadoALado trocando={trocando} dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />}
         {falha ? (
           <FalhaDaLeitura className="pauta-falha" tentar={() => carregar()}>
             {falha}
@@ -845,7 +883,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         ) : !atual ? (
           <p className="pauta-lendo">Lendo o rascunho…</p>
         ) : (
-          <>
+          <ParadoNaTroca trocando={trocando} vez={atual.dia} esperando={diaMedido !== atual.dia}>
           {(pode.pauta || !!recado.trim()) && <RecadoDoDia texto={recado} mudar={mudarRecado} soLer={!pode.pauta} />}
           {colado && (
             <p className="colar-feito" role="status">
@@ -956,7 +994,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             </p>
           </div>
           </div>
-          </>
+          </ParadoNaTroca>
         )}
         </>
         )}
@@ -1033,28 +1071,29 @@ function RecadoDoDia({ texto, mudar, soLer }: { texto: string; mudar: (t: string
   );
 }
 
-/** As abas com os dias da semana, cada uma com o estado do dia, e a troca de semana. */
-function AbasDaSemana({ dados, hoje, irPara }: { dados: DiaDaEscala; hoje: string; irPara: (dia: string) => void }) {
+/** As abas com os dias da `semana` na tela, cada uma com o estado do dia, e a troca de semana. O `dia` é o pedido: a aba dele
+    acende na hora. */
+function AbasDaSemana({ semana, dia, hoje, irPara }: { semana: DiaDaEscala['semana']; dia: string; hoje: string; irPara: (dia: string) => void }) {
   const abas = useRef<HTMLElement>(null);
-  const sentido = useSentidoDaTroca(dados.dia);
+  const sentido = useSentidoDaTroca(dia);
   // no celular as abas rolam para o lado: a do dia aparece (sem mexer na rolagem da página)
   useLayoutEffect(() => {
     const nav = abas.current;
     const aba = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (nav && aba && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += aba.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - aba.offsetWidth) / 2;
-  }, [dados.dia]);
+  }, [dia]);
   return (
     <nav className="montar-abas" aria-label="Dias da semana" ref={abas}>
       {/* o "voltar para hoje" da agenda (#171): aparece quando a semana à vista não tem o dia de hoje */}
-      <VoltarParaHoje ver={!dados.semana.some((s) => s.dia === hoje)} sentido={sentido} voltar={() => irPara(hoje)} abreVaga />
-      <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior (←)" onClick={() => irPara(diaVizinho(dados.dia, -7))}>
+      <VoltarParaHoje ver={!semana.some((s) => s.dia === hoje)} sentido={sentido} voltar={() => irPara(hoje)} abreVaga />
+      <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior (←)" onClick={() => irPara(diaVizinho(dia, -7))}>
         <Icone nome="voltar" tam={15} traco={2.2} />
       </button>
-      {dados.semana.map((s) => {
+      {semana.map((s) => {
         const p = partes(s.dia);
         const rel = perto(s.dia, hoje);
         return (
-          <button key={s.dia} type="button" className="montar-aba" aria-current={s.dia === dados.dia ? 'page' : undefined} data-estado={s.estado} title={`${diaEscrito(s.dia)}: ${s.estado}`} onClick={() => irPara(s.dia)}>
+          <button key={s.dia} type="button" className="montar-aba" aria-current={s.dia === dia ? 'page' : undefined} data-estado={s.estado} title={`${diaEscrito(s.dia)}: ${s.estado}`} onClick={() => irPara(s.dia)}>
             <span className={`est est-${s.estado}`} aria-hidden="true" />
             {DIAS_DA_SEMANA[p.semana].toUpperCase()} <span className="n">{p.dia}/{p.mes + 1}</span>
             {rel && <i>{rel}</i>}
@@ -1062,7 +1101,7 @@ function AbasDaSemana({ dados, hoje, irPara }: { dados: DiaDaEscala; hoje: strin
           </button>
         );
       })}
-      <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana (→)" onClick={() => irPara(diaVizinho(dados.dia, 7))}>
+      <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana (→)" onClick={() => irPara(diaVizinho(dia, 7))}>
         <Icone nome="direita" tam={15} traco={2.2} />
       </button>
     </nav>

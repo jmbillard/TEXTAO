@@ -1,0 +1,63 @@
+/* A confirmação do Juntar com as escolhas (#608, ConfirmarJuntar): o par com o inverter, a tabela das partes (o clique no
+   valor escolhe) e o aviso. Na janela, o par e os botões ficam presos, e só a tabela rola. Mede-se pela largura da própria
+   confirmação: a mesma na janela, no card aberto e nas Duplicadas. Só tokens, sem unha: a escolhida tem o fundo tingido. */
+.confirmar-juntar { container: confirmar-juntar / inline-size; gap: 12px; }
+.juntar-par { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.juntar-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--neutro); }
+.juntar-papel, .juntar-cabeca { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.juntar-claquete { font: 600 12px/1.35 var(--mono); text-transform: uppercase; color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
+.juntar-sobre { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--tinta2); }
+.juntar-meio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tinta3); }
+.juntar-meio .botao-texto { font-size: 12.5px; }
+
+.juntar-tabela { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: stretch; }
+.juntar-cabeca { padding: 2px 10px 4px; }
+.juntar-linha { display: contents; }
+.juntar-fio { grid-column: 1 / -1; height: 1px; background: var(--regua); }
+.juntar-parte { display: flex; align-items: flex-start; gap: 6px; padding: 8px 0; font: 600 13px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.juntar-parte > svg { flex: none; margin-top: 1px; color: var(--tinta2); }
+.juntar-valor { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 10px; border-radius: 10px; color: var(--tinta2); font: 400 13px/1.4 var(--sans); white-space: pre-line; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.juntar-valor:not([aria-disabled]):hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); }
+.juntar-valor[aria-disabled] { opacity: 0.5; cursor: not-allowed; }
+.juntar-valor[aria-checked='true'] { background: var(--ultra-suave); color: var(--tinta); }
+.juntar-valor:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.juntar-original { font-size: 12px; color: var(--tinta3); }
+.juntar-vazio { color: var(--tinta3); font-style: italic; }
+/* as peças do card aberto dentro da célula: a linha delas vai de ponta a ponta do valor, com a bolinha e a miniatura na
+   margem do texto das outras linhas, e a primeira na altura do nome da parte */
+.juntar-valor > .artes.so-lista.pa-artes { margin: -9px -10px; }
+.juntar-valor > .artes.so-lista.pa-artes li.pa-arte { padding: 0 6px 0 4px; }
+.juntar-valor > .artes.so-lista.pa-artes li.pa-arte:hover { background: none; }
+.juntar-valor > .artes.so-lista.pa-artes li.toque .txt b { white-space: normal; overflow-wrap: anywhere; }
+.juntar-valor > .cu-anexos.lista { min-width: 0; margin: -5px -8px; }
+.juntar-valor > .cu-pessoas { margin: -5px -3px; }
+/* a arte entregue que sai do card: o risco e o texto apagados, e o "sai" ao lado */
+.juntar-valor li:has(.juntar-arte-sai) .riscado-mao .camada-riscos path { stroke: var(--tinta3); }
+.juntar-valor li:has(.juntar-arte-sai) .txt b { color: var(--tinta3); }
+.juntar-valor li:has(.juntar-arte-sai) .b { color: var(--tinta2); }
+.juntar-arte-sai { flex: none; margin-left: auto; font: italic 400 12.5px var(--sans); color: var(--tinta3); }
+.juntar-aviso { font-weight: 400; }
+.juntar-aviso::before { content: '· '; }
+.juntar-erro { flex: none; display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--tinta); font-size: 13px; overflow-wrap: anywhere; }
+
+/* na janela: a rolagem da tabela fica por dentro do recuo, longe do canto arredondado, com o cabeçalho das colunas preso
+   e o traço dele (o da primeira linha, que rola) */
+@media (min-height: 521px) {
+  .cabe-na-tela > .confirmar-juntar { flex: 0 1 auto; min-height: 0; }
+  .cabe-na-tela .juntar-rolo { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -14px 0 -3px; padding: 0 14px 3px 3px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+  .cabe-na-tela .juntar-cabeca { position: sticky; top: 0; z-index: 1; background: var(--papel); box-shadow: 3px 0 var(--papel), -6px 0 var(--papel), 0 4px var(--papel), -6px 4px var(--papel), 0 5px var(--regua), -6px 5px var(--regua); }
+  .cabe-na-tela .juntar-cabeca:first-child { box-shadow: -3px 0 var(--papel), 0 4px var(--papel), -3px 4px var(--papel), 0 5px var(--regua); }
+}
+
+/* estreita (o celular, a coluna das Duplicadas): o nome da parte e, embaixo, um valor sobre o outro, com o nome da coluna */
+@container confirmar-juntar (max-width: 560px) {
+  .juntar-tabela { grid-template-columns: minmax(0, 1fr); }
+  .juntar-cabeca, .juntar-sem { display: none; }
+  .juntar-parte { padding: 8px 0 0; }
+  .juntar-valor::before { content: attr(data-coluna); font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+}
+@media (max-width: 600px) {
+  .juntar-valor > .artes.so-lista.pa-artes li.pa-arte { padding-left: 10px; }
+  .cc-juntar-confirma .confirmacao-acoes .botao { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .juntar-valor { transition: none; } }

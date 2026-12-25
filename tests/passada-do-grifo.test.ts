@@ -34,6 +34,13 @@ describe('a passada do grifo', () => {
     expect(p.aoAparecer('a', 2)).toEqual(primeira);
   });
 
+  it('a que já estava na tela, escondida na coluna recolhida, não passa quando a coluna abre; ligar à mão passa', () => {
+    const p = criarPassadas();
+    p.chegouEscondida('a', 1);
+    expect(p.aoAparecer('a', 2)).toEqual({ anima: false, atrasoMs: 0 });
+    expect(p.aoLigar('a', 5000).anima).toBe(true);
+  });
+
   it('ligar à mão sempre passa, já, e a claquete conta como vista', () => {
     const p = criarPassadas();
     p.aoAparecer('a', 0);

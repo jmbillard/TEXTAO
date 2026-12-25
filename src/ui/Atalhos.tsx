@@ -2,6 +2,7 @@ import { Fragment, useContext, useEffect, useState, useRef, type Ref } from 'rea
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
+import { prenderOTab } from './prenderOTab';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 
 type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes' | 'campanhas' | 'pendencias';
@@ -90,8 +91,9 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       ['Enter', 'No card com o foco, abre o card'],
       ['Tab', 'No card aberto, anda só dentro dele'],
       ['/', 'Abre a busca (Esc limpa e fecha)'],
-      ['Arrastar', 'Leva o card de coluna; pela faixa do nome, muda a ordem das praças'],
-      ['Esc', 'Fecha o card aberto, a busca e os balões'],
+      ['Arrastar', 'Leva o card de coluna; pela faixa do nome, muda a ordem das praças. Parado 2 s no meio de outro card, abre o Juntar'],
+      [atalho('Shift-Enter'), 'Na confirmação de juntar ou de apagar, confirma'],
+      ['Esc', 'Com o card no ar, devolve ele ao lugar; fecha o card aberto, a busca e os balões'],
     ],
   },
   // #634: o "?" das Campanhas e das Pendências, com o que já vale nelas
@@ -110,7 +112,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       [atalho('Mod-clique'), 'Nas Produções, marca ou desmarca'],
       [atalho('Shift-clique'), 'Nas Produções, marca o intervalo'],
       ['↑ ↓ Espaço', 'Com o foco num círculo, anda entre eles e marca'],
-      [atalho('Shift-Enter'), 'Na confirmação de apagar um card, apaga'],
+      [atalho('Shift-Enter'), 'Na confirmação de juntar ou de apagar um card, confirma'],
       ['Esc', 'Desmarca tudo; fecha o card aberto, a busca e os balões'],
     ],
   },
@@ -160,22 +162,6 @@ const DA_DECUPAGEM: Linha[] = [
 ];
 const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
 
-/** O Tab dentro do cartão: do último volta ao primeiro, do primeiro (ou do próprio cartão) vai ao último; sem botão, fica no cartão. */
-function prenderOTab(e: KeyboardEvent, cartao: HTMLElement) {
-  const botoes = [...cartao.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')];
-  const agora = document.activeElement;
-  const dentro = agora instanceof HTMLElement && cartao.contains(agora) && agora !== cartao;
-  const [primeiro, ultimo] = [botoes[0], botoes[botoes.length - 1]];
-  let alvo: HTMLElement | undefined;
-  if (!primeiro) alvo = cartao;
-  else if (!dentro) alvo = e.shiftKey ? ultimo : primeiro;
-  else if (e.shiftKey && agora === primeiro) alvo = ultimo;
-  else if (!e.shiftKey && agora === ultimo) alvo = primeiro;
-  if (!alvo) return;
-  e.preventDefault();
-  alvo.focus({ preventScroll: true });
-}
-
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
@@ -202,7 +188,7 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
         e.stopImmediatePropagation();
         return setAberto(false);
       }
-      if (e.key === 'Tab' && cartao.current) prenderOTab(e, cartao.current);
+      if (e.key === 'Tab' && cartao.current) prenderOTab(e, cartao.current, { trazer: true });
     };
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);

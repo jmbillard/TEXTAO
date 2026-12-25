@@ -666,7 +666,7 @@ describe('a Manutenção das Pendências', () => {
   it('só o Administrador age na Manutenção', async () => {
     const s = await preparado();
     darPapel(s.db, 'ana@empresa.com', 'designer');
-    for (const caminho of ['/api/pendencias/manter-sem-card', '/api/pendencias/tentar-de-novo', '/api/pendencias/deixar-no-teable'])
+    for (const caminho of ['/api/pendencias/manter-sem-card', '/api/pendencias/tentar-de-novo', '/api/pendencias/deixar-no-teable', '/api/pendencias/voltar-o-trello', '/api/pendencias/deixar-o-trello'])
       for (const pedir of [s.como('ana@empresa.com'), s.como(CHEFE, 'designer')]) expect((await pedir(caminho, { method: 'POST', body: '{}' })).status).toBe(403);
   });
 });

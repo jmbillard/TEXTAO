@@ -49,12 +49,11 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
     );
   };
   return (
-    <JanelaDoDialogo titulo="titulo-recriar" largura={820} fechar={sair} className="recriar-dialogo">
+    <JanelaDoDialogo idDoTitulo="titulo-recriar" titulo={recriado ? `Card novo …${recriado.codigo} criado` : `Recriar o card …${codigo}`} largura={820} fechar={sair} className="recriar-dialogo">
       {recriado ? (
         <ResultadoDoRecriar recriado={recriado} codigo={codigo} claquete={a.claquete} fechar={sair} />
       ) : (
         <>
-          <h2 id="titulo-recriar">Recriar o card …{codigo}</h2>
           <p className="dica">
             <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
           </p>
@@ -116,7 +115,6 @@ function ResultadoDoRecriar({ recriado, codigo, claquete, fechar }: { recriado: 
   useEffect(() => fechar1.current?.focus(), []);
   return (
     <div className="recriar-resultado" role="status">
-      <h2 id="titulo-recriar">Card novo …{recriado.codigo} criado</h2>
       <p className="dica">
         <b className="recriar-claquete">{claquete}</b> No lugar do card …{codigo}.{' '}
         <a href={recriado.url} target="_blank" rel="noreferrer">

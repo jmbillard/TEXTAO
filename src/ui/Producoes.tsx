@@ -6,6 +6,7 @@ import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLem
 import { TituloDaPagina } from './TituloDaPagina';
 import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
+import { JanelaDoJuntar } from './EntreCards';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -23,6 +24,7 @@ import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDes
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { CargaNaBarra, GruposDasProducoes } from './GruposDasProducoes';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { useTabDaPilha } from './tabDaPilha';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
@@ -32,8 +34,9 @@ import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRec
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
-import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
-import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
+import { atrasou, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
+import { corDe } from '../dados/cores';
+import { podeDefinirPrazo, PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DockDasProducoes } from './DockDasProducoes';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -62,7 +65,7 @@ import { telaNaBusca } from '../modelo/buscaDasProducoes';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from './movimentoDasProducoes';
 import { plural } from './util';
-import { NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
+import { ehAClaquete, NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BolinhasDaArte } from './BolinhasDaArte';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
@@ -315,6 +318,19 @@ const telasLembradas = new Map<boolean, TelaLembrada>();
 /** A mesma tela (a leitura nova sem nada mudado não redesenha as Produções). */
 const mesmaTela = (a: TelaDeProducoes | null, b: TelaDeProducoes) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
+/** A leitura nova com os cards que não mudaram sendo os da tela: só o card mudado se redesenha. */
+function comOsQueNaoMudaram(tela: TelaDeProducoes | null, nova: TelaDeProducoes): TelaDeProducoes {
+  if (!tela) return nova;
+  const naTela = new Map(todosOsCards(tela).map((c) => [c.id, c]));
+  const omesmo = (c: CardDaProducao) => {
+    const antes = naTela.get(c.id);
+    return antes && JSON.stringify(antes) === JSON.stringify(c) ? antes : c;
+  };
+  const blocos = nova.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.map(omesmo), produzindo: b.colunas.produzindo.map(omesmo), entregue: b.colunas.entregue.map(omesmo) } }));
+  const pessoas = JSON.stringify(tela.pessoas) === JSON.stringify(nova.pessoas) ? tela.pessoas : nova.pessoas;
+  return { ...nova, blocos, pessoas };
+}
+
 /** A frase da caixinha: o que a mudança fez. `c` é o card de antes; `artes`, as do card já mudado (no arrasto para a
     Entregue, as artes já saem riscadas). */
 function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco, artes = c.artes) {
@@ -543,7 +559,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
       <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha ? apelido || c.claquete || undefined : undefined}>
-        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={!apelido && !!c.claquete} itens={itensDoMenu}>
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, apelido)} itens={itensDoMenu}>
           {claquete}
         </GrifoDaPrioridade>
       </span>
@@ -780,7 +796,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
       {soLeitura ? (
         texto
       ) : (
-        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} ehClaquete={!tituloDoFilme && !apelido && !!c.claquete} depois={<SeloDaVersao marca={selo} />}>
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, tituloDoFilme, apelido)} depois={<SeloDaVersao marca={selo} />}>
           {texto}
         </GrifoDaPrioridade>
       )}
@@ -922,7 +938,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           )}
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} etapa={c.etapa} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
-            <Dobra dobrada={!verArtes} className="prod-leve-artes">
+            <Dobra soAberta dobrada={!verArtes} className="prod-leve-artes">
               {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas
                   dos designers de cada arte, como no card aberto para quem só vê (sem o balão) */}
               <ListaDasArtes n={lista.length} fogo={false}>
@@ -1461,13 +1477,16 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
       );
     });
   }, [volta, edicao, pauta, lido, lembrada]);
+  // o card que o aviso pede: a coluna dele monta antes de o card abrir
+  const [daConversa, setDaConversa] = useState<string>();
   /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
-     painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
+     painel cresce do card, se ele está no quadro) assim que monta, e também quando o pedido chega com ela já aberta */
   useEffect(() => {
     let vivo = true;
     const abrirOPedido = () => {
       const id = conversaPedida();
       if (!id) return;
+      setDaConversa(id);
       void lerProducaoAberta(id).then(
         (l) => {
           if (!vivo || !l.card) return;
@@ -1550,6 +1569,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const naBusca = useBuscaNoHistorico(busca, !!edicao);
   const buscando = !!naBusca.termo;
   const area = useRef<HTMLDivElement>(null);
+  const pilhaNaTela = useRef<HTMLDivElement>(null);
+  useTabDaPilha(pilhaNaTela);
   // a primeira carga (#159): as colunas chegam em cascata curta; depois, cada bloco que abre só com a dele
   const [chegando, setChegando] = useState(!comoEstava);
   useEffect(() => {
@@ -1580,7 +1601,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     setQuadro(e);
     if (guardar) void lembrarOQuadro(e);
   };
-  const reler = useRef<() => void>(() => {});
+  const reler = useRef<() => unknown>(() => {});
   // #411: as mudanças feitas na hora (o Produzir, o Entregar, as setas, o desfazer) vão por cima da releitura que não
   // as traz ainda; sem isso, o card piscava de volta à coluna velha e perdia o foco
   const mudancasNaHora = useRef(criarMudancasNaHora<CardDaProducao>());
@@ -1595,7 +1616,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
           if (!porCima) return;
           // #507: só o que mudou: a leitura igual à tela não redesenha nada
           const nova = porCima.reduce((t, c) => comOCard(t, c), d);
-          setLido((t) => (mesmaTela(t, nova) ? t : nova));
+          setLido((t) => (mesmaTela(t, nova) ? t : comOsQueNaoMudaram(t, nova)));
           setErro('');
           setHoje(hojeEmSaoPaulo());
         },
@@ -1605,29 +1626,25 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     };
     // #507: com a tela lembrada à vista, a primeira leitura também é em segundo plano (o erro não apaga a tela)
     void ler(!lembrada);
-    reler.current = () => void ler(false);
+    reler.current = () => ler(false);
     // como a agenda: a cada minuto com a aba à vista, e de novo quando a aba volta à vista ou ganha o foco
     const deNovo = () => {
       if (document.visibilityState === 'visible') void ler(false);
     };
     const t = setInterval(deNovo, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', deNovo);
-    window.addEventListener('focus', deNovo);
     return () => {
       vivo = false;
       clearInterval(t);
-      document.removeEventListener('visibilitychange', deNovo);
-      window.removeEventListener('focus', deNovo);
     };
   }, [edicao]);
 
   // #297: o desfazer do apagar (ou o apagar recusado) relê a tela
-  useRelerQuandoMudar(useCallback(() => reler.current(), []));
+  useRelerQuandoMudar(useCallback(() => reler.current(), []), { aoVoltar: true, aoFocar: true });
   const designer = lido?.voce.designer ?? null;
   // na edição (#236): o editor ligado à pessoa (o "meus cards" e o seu card) e quem muda o estado da edição
   const editor = edicao ? (pauta?.editor ?? null) : null;
   const mexe = edicao ? armazenamento.tipo === 'servidor' && pode('editar') : !!designer;
-  const voce = edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const };
+  const voce = useMemo(() => (edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const }), [edicao, editor, designer]);
   /** Pegar, voltar ou entregar (a peça única, `useEtapaDoCard`); nas Produções da edição (#236), o estado da edição. */
   const etapa = useEtapaDoCard({
     designer,
@@ -1746,10 +1763,37 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     if (!a) return 'Você não muda a etapa dos cards desta praça.';
     return a.indo ? 'O card ainda está mudando: espere um instante.' : null;
   };
+  // o Juntar pelo arrasto (#608): a mesma permissão do Juntar do card aberto
+  const [juntando, setJuntando] = useState<{ sai: CardDaProducao; fica: CardDaProducao } | null>(null);
+  const podeJuntar = (c: CardDaProducao) => armazenamento.tipo === 'servidor' && pode('producoes', c.praca);
+  // o mesmo elemento enquanto nada do card muda: o React não redesenha os cards a cada passo do arrasto ou letra da busca.
+  // O `de` tem tudo o que o card lê de fora dele (o prazo que venceu, a cor que a pessoa trocou, a permissão); os botões
+  // leem as ações de agora
+  const acoesAgora = useRef(acoes);
+  acoesAgora.current = acoes;
+  const coresDasPessoas = (lido?.pessoas ?? []).map((p) => corDe(p.email)).join();
+  const cardsDesenhados = useRef(new Map<string, { de: unknown[]; card: ReactNode }>());
   /** O card do quadro (#520): o card leve, com as ações (sem as setas e sem o arrasto de antes: o quadro arrasta). */
   const cardDoQuadro = (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha'; etapa?: boolean }) => {
     const a = acoes(c);
-    return <CardDaTela como="div" c={c} hoje={hoje} acoes={a && { ...a, arrastar: null, botoes: false }} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, etapa: o.etapa, tomDe }} />;
+    const de = [c, hoje, atrasou(c), abrirAProducao, pracasRegistradas(), coresDasPessoas, pode('producoes', c.praca), podeDefinirPrazo(c), o.sigla, o.densidade, o.etapa, tomDe, !!a, a?.indo, a?.mais, !!a?.sair, !!a?.sairDoCard, !!a?.reabrir];
+    const chave = `${c.id}|${o.densidade}|${o.sigla}`;
+    const antes = cardsDesenhados.current.get(chave);
+    if (antes && antes.de.every((x, i) => x === de[i])) return antes.card;
+    const agora = () => acoesAgora.current(c);
+    const daVez = a && {
+      ...a,
+      arrastar: null,
+      botoes: false,
+      fazer: (para: ColunaDoBloco) => agora()?.fazer(para),
+      juntar: () => agora()?.juntar?.(),
+      ...(a.sair && { sair: () => agora()?.sair?.() }),
+      ...(a.sairDoCard && { sairDoCard: () => agora()?.sairDoCard?.() }),
+      ...(a.reabrir && { reabrir: () => agora()?.reabrir?.() }),
+    };
+    const card = <CardDaTela como="div" c={c} hoje={hoje} acoes={daVez} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, etapa: o.etapa, tomDe }} />;
+    cardsDesenhados.current.set(chave, { de, card });
+    return card;
   };
   /** A ordem livre dos cards (#520): vale na hora; o servidor guarda só os cards que ainda estão no quadro. */
   const mudarAOrdemDosCards = (o: OrdemDosCards) => {
@@ -2214,10 +2258,12 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
                   naEtapa={etapa.noArrasto}
                   abrir={abrirAProducao}
+                  juntar={{ pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
                   pedir={pedir}
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
                   revelar={revelar}
+                  cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
                   aoRevelar={() => setRevelar(undefined)}
                 />
               </DockDasProducoes>
@@ -2250,7 +2296,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta, comAsVaziasAbertas.has(b.praca)), tamanhosNaTela(b))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
-                <div className="prod-pilha" aria-label="As praças recolhidas">
+                <div ref={pilhaNaTela} className="prod-pilha" aria-label="As praças recolhidas">
                   {pilha.map((b, i) => blocoDaTela(b, i))}
                 </div>
               )}
@@ -2273,6 +2319,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               />
             )}
             {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} fechar={fecharNaPauta} reler={relerAPauta} />}
+            {juntando && <JanelaDoJuntar sai={juntando.sai} fica={juntando.fica} fechar={() => setJuntando(null)} />}
             {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} lido={pedido.lido} salvou={salvouOPedido} descartou={descartouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
             <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoDescartado && { id: pedidoDescartado.vez, texto: <>Descartou o pedido{pedidoDescartado.rascunho.claquete ? <> <b className="mono">{pedidoDescartado.rascunho.claquete}</b></> : null}</>, desfazer: () => desfazerODescarte(pedidoDescartado), fechar: () => setPedidoDescartado(null), ocupado: !!pedidoDescartado.desfazendo }) ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b className="mono">{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
           </>

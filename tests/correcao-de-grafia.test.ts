@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { atracaoParecida, atracoesParecidas, casaComOTermo, claqueteNoPadrao, parDeFichas, propostaDaClaquete, termoDaBusca } from '../src/modelo/correcaoDeGrafia';
 import { cruzarComAProducao, linhaDaPauta, lerVersoes, type ProducaoNaPauta } from '../src/modelo/pauta';
-import { nomeSemOCodigo, versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
+import { chaveDoNome, claqueteComAsVersoes, nomeSemOCodigo, versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
 import { claqueteDoArquivo } from '../src/modelo/vocabularios';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
@@ -52,6 +52,22 @@ describe('a letra da chamada no fim não é código: o D como o B e o C', () => 
     // a pasta, e o código digitado no apelido
     expect(nomeSemOCodigo(nome)).toBe(nome);
     expect(versoesDaChamada({ lidas: [], claquete: nome, apelido: nome, dia: '' })).toEqual({ lista: [], de: null });
+  });
+
+  it.each(['B', 'D', 'M', 'P', 'N', 'H'])('no nome do arquivo e da Produção, "25/11 %s" fica com a letra: na pasta, na chave e com o código das artes', (letra) => {
+    const nome = `Luta Livre 25/11 ${letra}`;
+    expect(nomeSemOCodigo(nome)).toBe(nome);
+    expect(nomeSemOCodigo(`${nome} RJ`)).toBe(`${nome} RJ`);
+    expect(chaveDoNome(nome)).toBe(`LUTA LIVRE 25 11 ${letra}`);
+    expect(claqueteComAsVersoes(nome, 'AH')).toBe(`${nome} (AH)`);
+  });
+
+  it('no nome, o código solto de mais letras e a letra A saem da pasta e da chave', () => {
+    for (const fim of ['A', 'AH', 'Dp', 'Manut', '(N)']) {
+      expect(nomeSemOCodigo(`Luta Livre 25/11 ${fim}`), fim).toBe('Luta Livre 25/11');
+      expect(chaveDoNome(`Luta Livre 25/11 ${fim}`), fim).toBe('LUTA LIVRE 25 11');
+      expect(claqueteComAsVersoes(`Luta Livre 25/11 ${fim}`, 'NAH'), fim).toBe('Luta Livre 25/11 (NAH)');
+    }
   });
 
   it('o "dia" da pauta e os outros códigos soltos continuam código', () => {

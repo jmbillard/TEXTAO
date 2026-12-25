@@ -22,10 +22,13 @@ export interface ArteNaLista {
 
 /** As artes do texto (numeradas, sem repetir) com a primeira marca de cada uma: onde ela está e o tipo da arte. */
 export function artesNaLista(no: NoPM, json: NoJSON): ArteNaLista[] {
-  const marcas = listarMarcas(no, 'arte');
+  const primeiraMarca = new Map<string, MarcaNoDoc>();
+  for (const m of listarMarcas(no, 'arte')) {
+    const k = chaveDeArte(m.texto);
+    if (!primeiraMarca.has(k)) primeiraMarca.set(k, m);
+  }
   return artesDoTexto(json).map((a) => {
-    const k = chaveDeArte(a.texto);
-    const marca = marcas.find((m) => chaveDeArte(m.texto) === k) ?? null;
+    const marca = primeiraMarca.get(chaveDeArte(a.texto)) ?? null;
     let onde = '';
     const referencias: string[] = [];
     if (marca) {

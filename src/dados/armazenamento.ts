@@ -1,4 +1,5 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
+import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
@@ -24,6 +25,7 @@ import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesParaOCard, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
 import { manterAsDuas, substituirVersao } from '../modelo/versoes';
+import { SUBSTITUIU } from '../modelo/versoesDoTexto';
 import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -110,6 +112,15 @@ export interface ConteudoVersao {
   doc: NoJSON;
 }
 
+/** A releitura de um roteiro aberto: com o mesmo texto guardado, a tela fica com a leitura que já tinha. */
+export const releitura = (antes: Leitura | undefined, agora: Leitura): Leitura => {
+  if (antes?.estado !== 'ok') return agora;
+  // foi apagado, e o que está na tela não ficou em histórico nenhum: a folha continua, só para ler e copiar
+  if (agora.estado === 'apagado' && agora.lapide && !agora.lapide.guardado) return { ...antes, apagado: agora.lapide };
+  const mesma = agora.estado === 'ok' ? agora.roteiro.troca === antes.roteiro.troca : agora.estado === 'erro' && !!antes.roteiro.semSala;
+  return mesma ? antes : agora;
+};
+
 /** O roteiro apagado, como o servidor lembra dele: a claquete, quem apagou, quando e, se houver, a versão nova. */
 export interface Lapide {
   claquete: string;
@@ -118,10 +129,12 @@ export interface Lapide {
   em: string;
   /** o id da versão nova (um roteiro vivo com a mesma chave da claquete) */
   substituto?: string;
+  /** o que esta pessoa escreveu nele foi para o histórico da versão nova */
+  guardado?: true;
 }
 /** O que veio ao abrir um roteiro pelo id: ele, ou por que não deu (a tela de link quebrado diz qual). */
 export type Leitura =
-  | { estado: 'ok'; roteiro: Roteiro }
+  | { estado: 'ok'; roteiro: Roteiro; /** foi apagado com a folha aberta */ apagado?: Lapide }
   | { estado: 'apagado'; lapide?: Lapide }
   | { estado: 'sem-permissao' }
   | { estado: 'nao-existe' }
@@ -295,8 +308,8 @@ export async function lerDoServidor(id: string, abreAFolha = false): Promise<Lei
   if (r.ok && corpo) return { estado: 'ok', roteiro: corpo as Roteiro };
   if (r.status === 410) {
     if (!ehLapide(corpo)) return { estado: 'apagado' };
-    const { claquete, por, em, substituto } = corpo;
-    return { estado: 'apagado', lapide: { claquete, por, em, ...(typeof substituto === 'string' ? { substituto } : {}) } };
+    const { claquete, por, em, substituto, guardado } = corpo;
+    return { estado: 'apagado', lapide: { claquete, por, em, ...(typeof substituto === 'string' ? { substituto } : {}), ...(guardado ? { guardado: true } : {}) } };
   }
   if (r.status === 403) return { estado: 'sem-permissao' };
   if (r.status === 404 || r.status === 400) return { estado: 'nao-existe' };
@@ -311,6 +324,7 @@ const noServidor: Armazenamento = {
   async salvar(roteiro, marco, automatico) {
     await pedir(`/api/roteiros/${encodeURIComponent(roteiro.id)}`, {
       method: 'PUT',
+      headers: { 'x-aba-do-editor': abaDoEditor() },
       body: JSON.stringify({ roteiro, nArtes: quantasAProduzir(exportar(roteiro)), marco, ...(automatico ? { automatico: true } : {}) }),
     });
   },
@@ -1124,7 +1138,7 @@ export const versaoNova = {
       return { roteiro, herdadas: 0, cardHerdado: false };
     }
     const { roteiro, herdadas } = substituirVersao(rn, ra, { liberada });
-    await armazenamento.salvar(roteiro, 'substituiu a versão anterior');
+    await armazenamento.salvar(roteiro, SUBSTITUIU);
     // o card que a anterior já tinha fica com a nova, antes que ela saia
     const cardHerdado = await anteriorNoTrello(ra.id);
     if (cardHerdado) await herdarEnvio(rn.id, ra.id).catch(() => {});
@@ -1154,6 +1168,24 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
     method: 'POST',
     body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
+}
+
+/**
+ * O roteiro de um .json exportado volta com o mesmo id; se esse id é de outra pessoa ou foi apagado, com o de `comOutroId`.
+ * @returns `noHistorico`: o roteiro tem uma versão nova desde a exportação, e o texto do arquivo foi para o histórico dele
+ */
+export async function reabrirDoJson(roteiro: Roteiro, comOutroId: () => Roteiro): Promise<{ id: string; noHistorico: boolean }> {
+  try {
+    await armazenamento.salvar(roteiro);
+  } catch (e) {
+    const status = (e as { status?: number }).status ?? 0;
+    if (status === 409) return { id: roteiro.id, noHistorico: true };
+    if (![403, 404, 410].includes(status)) throw e;
+    const outro = comOutroId();
+    await armazenamento.salvar(outro);
+    return { id: outro.id, noHistorico: false };
+  }
+  return { id: roteiro.id, noHistorico: false };
 }
 
 /** Apaga mesmo com a página fechando ou recarregando (o pedido sobrevive à saída). */
@@ -2485,8 +2517,53 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
     e os outros da praça; com `busca`, os da praça que batem com ela. */
 export const lerDestinosDoJuntar = (producao: string, busca = '', sinal?: AbortSignal) =>
   pedir<{ sugeridos: CardDaProducao[]; outros: CardDaProducao[] }>(`/api/producoes/juntar?${new URLSearchParams({ producao, ...(busca ? { busca } : {}) }).toString()}`, sinal ? { signal: sinal } : undefined);
-/** Juntar o card `producao` no card `destino` (#495); responde o destino como a tela mostra. */
-export const juntarProducao = (producao: string, destino: string) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao, destino }) });
+/** As partes dos dois cards, para a confirmação do juntar (#608); `visto` é a marca do que foi lido. */
+export interface PartesDoJuntar {
+  sai: CardComPartes;
+  fica: CardComPartes;
+  visto: string;
+  pessoas: { nome: string; email: string; papel: string }[];
+  /** pelo id do card: quem lê muda o prazo dele */
+  podePrazo: Record<string, boolean>;
+}
+export const lerPartesDoJuntar = (sai: string, fica: string) => pedir<PartesDoJuntar>(`/api/producoes/juntar/partes?${new URLSearchParams({ producao: sai, destino: fica }).toString()}`);
+/** O que a confirmação do juntar decidiu (#608): qual card sai e qual fica, de onde vem cada parte, as artes renomeadas e
+    apagadas (pela chave do nome de antes) e a marca do que foi lido. */
+export interface PedidoDoJuntar {
+  sai: string;
+  fica: string;
+  escolhas: EscolhasDoJuntar;
+  artes: MudancasNasArtes;
+  visto: string;
+  /** o id desta tentativa: por ele, a tela pergunta se juntou quando a resposta se perde */
+  pedido: string;
+}
+/** Não deu para saber se os cards se juntaram: a resposta se perdeu, e o servidor não respondeu depois. */
+export class SemSaberSeJuntou extends Error {}
+/** Espera entre as perguntas de como ficou o juntar: uns 40 s, o bastante para a rede voltar e o Trello terminar. */
+const ESPERAS_DO_JUNTAR = [500, 1500, 3000, 5000, 10_000, 20_000];
+/**
+ * Manda o juntar. Sem a resposta do servidor (a rede caiu, o tempo acabou), pergunta a ele como ficou.
+ * @returns a resposta, ou null quando juntou e ela se perdeu; lança a recusa, ou `SemSaberSeJuntou`
+ */
+export async function mandarOJuntar<T>({ sai, pedido }: Pick<PedidoDoJuntar, 'sai' | 'pedido'>, mandar: () => Promise<T>, esperas = ESPERAS_DO_JUNTAR): Promise<T | null> {
+  try {
+    return await mandar();
+  } catch (e) {
+    if ((e as { corpo?: { erro?: string } | null }).corpo?.erro) throw e;
+  }
+  let naos = 0;
+  for (const ms of esperas) {
+    await new Promise((ok) => setTimeout(ok, ms));
+    const r = await pedir<{ estado: 'feita' | 'juntando' | 'nao' }>(`/api/producoes/juntar/pedido?${new URLSearchParams({ producao: sai, pedido }).toString()}`).catch(() => null);
+    if (r?.estado === 'feita') return null;
+    // o pedido ainda pode estar a caminho: vale o segundo "não"
+    if (r?.estado === 'nao' && ++naos > 1) throw new Error('A ligação com o servidor caiu: nada mudou. Tente de novo.');
+  }
+  throw new SemSaberSeJuntou('O servidor não respondeu, e não deu para saber se os cards se juntaram. Recarregue a página antes de tentar de novo.');
+}
+/** Juntar cards (#495) com as escolhas. */
+export const juntarProducao = ({ sai, fica, ...escolhas }: PedidoDoJuntar) => mandarOJuntar({ sai, pedido: escolhas.pedido }, () => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, destino: fica, ...escolhas }) }));
 /** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
 export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */

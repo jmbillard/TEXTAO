@@ -1,0 +1,16 @@
+/* O lugar guardado (LugarGuardado.tsx): a altura vem do código; o conteúdo que quiser ocupa o lugar todo (flex) */
+.lugar-guardado { display: flex; flex-direction: column; min-width: 0; }
+.lugar-guardado-dentro { display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; }
+/* o corte é só embaixo; dos lados, com folga para a sombra */
+.lugar-guardado.corta { clip-path: inset(-40px -40px 0); }
+/* vale na hora: com o movimento reduzido, a regra geral põe 0,01 ms de transição em tudo, e a página ainda leria a altura velha */
+.calco-da-pagina { transition: none !important; position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
+/* na troca, quem acerta a rolagem é o código, igual em todo navegador */
+html.lugar-mudando { overflow-anchor: none; }
+/* a semana cheia e a vazia têm a mesma largura: a barra de rolagem da página tem o lugar dela, à vista ou não */
+@media (min-width: 601px) {
+  /* 100vw - 100% é a barra que está na tela: sem ela, entra o recuo da mesma largura */
+  html.com-lugar-guardado body { padding-right: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
+}
+/* o dia de antes, enquanto o pedido não chega: só esmaece se ele demorar (o atraso) */
+.parado-na-troca[aria-busy='true'] { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }

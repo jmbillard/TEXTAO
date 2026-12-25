@@ -42,9 +42,9 @@ export function resumoDoAndamento(dados: AndamentoDoProjeto | null, falha = ''):
   const e = p.etapas.find((x) => x.atual);
   const partes = [
     e ? `etapa ${e.ordem}, ${e.etapa}: ${e.criterios.total ? `${e.criterios.feitos} de ${plural(e.criterios.total, 'critério feito', 'critérios feitos')}` : 'sem critérios de saída ainda'}` : 'todas as etapas prontas',
-    plural(p.emAndamento.filter((t) => t.situacao === 'em andamento').length, 'em andamento', 'em andamento'),
+    `${p.emAndamento.filter((t) => t.situacao === 'em andamento').length} em andamento`,
   ];
-  const esperando = p.esperando.length ? plural(p.esperando.length, 'esperando você', 'esperando você') : '';
+  const esperando = p.esperando.length ? `${p.esperando.length} esperando você` : '';
   return { n: p.esperando.length + (aviso ? 1 : 0), cor: aviso ? corDoAviso : esperando ? 'tem' : 'ok', destaque: [aviso, esperando].filter(Boolean).join(' · '), partes };
 }
 
@@ -55,7 +55,7 @@ export function resumoNoTopoDoAndamento(dados: AndamentoDoProjeto | null, falha 
   if (falha || !dados || (!dados.falta.length && !dados.foraDoAr)) return r;
   if (!dados.painel) return { ...r, destaque: '', partes: [] };
   const esperando = dados.painel.esperando.length;
-  return { ...r, destaque: esperando ? plural(esperando, 'esperando você', 'esperando você') : '' };
+  return { ...r, destaque: esperando ? `${esperando} esperando você` : '' };
 }
 
 /** O painel lido: o hook da página e da seção do Sistema (as duas pedem a mesma rota, guardada no servidor). */
