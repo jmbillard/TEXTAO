@@ -29,8 +29,10 @@
 /* a coluna (#126) ao lado dos turnos; no celular, embaixo deles */
 .montar-corpo { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 20px; align-items: start; min-height: var(--coluna-reserva, 0); }
 .montar-grade { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-/* o cartão do turno não corta a lista dos editores nem a das ilhas; a largura dele decide as colunas de todos */
-.montar-turno { overflow: visible; container-type: inline-size; }
+/* o cartão do turno não corta a lista dos editores nem a das ilhas, que passa por cima do turno vizinho; a largura dele
+   decide as colunas de todos */
+.cartao-com-fios.montar-turno { position: relative; overflow: visible; container-type: inline-size; }
+.montar-turno:focus-within { z-index: 1; }
 .montar-grade > .dia-vazio { margin: 0; }
 
 /* #332: a altura máxima é a que cabe de onde a coluna começa até o pé da janela (o `useColunaQueCabe`), e a reserva no
