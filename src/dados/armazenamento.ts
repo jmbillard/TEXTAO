@@ -1654,7 +1654,11 @@ import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CO
 type LeituraDeQuemEntrou = { email: string | null; versao?: number; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
 async function lerQuemEntrou(): Promise<LeituraDeQuemEntrou> {
   const controle = new AbortController();
+  // os 3 s valem para a leitura adiantada também: passou disso, a tela segue sem servidor
+  const passou = new Promise<never>((_, falha) => controle.signal.addEventListener('abort', () => (largarOsAdiantados(), falha(new Error('sem servidor')))));
   const prazo = setTimeout(() => controle.abort(), 3000);
+  const adiantado = await Promise.race([dadoAdiantado<LeituraDeQuemEntrou>('/api/eu', cabecalhos), passou]);
+  if (adiantado) return clearTimeout(prazo), adiantado;
   const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
   clearTimeout(prazo);
   if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
@@ -1665,7 +1669,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   perfilLocal = perfil;
   cabecalhos = perfil?.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
   try {
-    const d = (await dadoAdiantado<LeituraDeQuemEntrou>('/api/eu', cabecalhos)) ?? (await lerQuemEntrou());
+    const d = await lerQuemEntrou();
     versaoDaEntrada = d.versao ?? null;
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
