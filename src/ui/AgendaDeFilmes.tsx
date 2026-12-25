@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca } from '../modelo/edicaoDoFilme';
@@ -92,6 +92,8 @@ export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha:
     </FalhaDaLeitura>
   );
 }
+const idDoFilme = (f: FilmeDaAgenda) => f.id;
+const contarFilmes = (n: number) => plural(n, 'filme', 'filmes');
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
@@ -168,7 +170,9 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
   }, []);
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
-  const [busca, setBusca] = useBuscaDaTela();
+  const [buscaEscrita, setBusca] = useBuscaDaTela();
+  // a letra aparece na lupa na hora; a lista (milhares de filmes na primeira letra) vem atrás e para se a pessoa segue escrevendo
+  const busca = useDeferredValue(buscaEscrita);
   const { ativa: buscaAtiva, presenca, voltando } = useBuscaNoLugar(busca, setBusca, !!aberto);
 
   // a semana, como a Agenda: as setas pedem, e a semana na tela chega lá quando a anterior sai
@@ -196,9 +200,69 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
   const daquiEmDiante = sessoes.flatMap((s) => s.itens);
   const resumo = porData ? { total: semana.exibicoes, entregues: semana.ineditas, semCard: contarSemCard(semana.dias.flatMap((d) => d.itens), hoje) } : { total: daquiEmDiante.length, entregues: daquiEmDiante.filter((x) => x.exibicao.inedito).length, semCard: contarSemCard(daquiEmDiante, hoje) };
   const temFilme = noBanco ? !!banco?.filmes.length : filmes.some((f) => f.exibicoes.length);
-  const achados = noBanco ? [] : buscarNaAgenda(filmes, busca);
-  const achadosNoBanco = noBanco && banco ? buscarNoBanco(banco.filmes, busca) : [];
-  const pastas = noBanco && banco ? pastasDoBanco(banco.filmes) : [];
+  const pastas = useMemo(() => (noBanco && banco ? pastasDoBanco(banco.filmes).map((p) => ({ chave: p.chave, nome: p.nome, itens: p.filmes })) : []), [noBanco, banco]);
+  // os mesmos pôsteres enquanto o banco é o mesmo: abrir a ficha ou buscar não redesenha os milhares deles
+  const posterDoBanco = useCallback((f: FilmeDaAgenda) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />, [hoje, abrir]);
+
+  const { montado: buscaMontada, saindo: buscaSaindo } = presenca;
+  const listaDeAchados = useMemo(() => {
+    if (!buscaMontada) return null;
+    if (noBanco) {
+      const achadosNoBanco = banco ? buscarNoBanco(banco.filmes, busca) : [];
+      return (
+        <ListaDeAchados
+          key="banco"
+          classe="filmes-busca"
+          itens={achadosNoBanco}
+          chave={(f) => f.id}
+          dados={(f) => {
+            const e = exibicaoEmDestaque(f, hoje, busca);
+            return { 'data-quando': e ? quandoPassa(e.dia, hoje) : 'sem' };
+          }}
+          saindo={buscaSaindo}
+          titulo={
+            achadosNoBanco.length ? (
+              <>
+                {plural(achadosNoBanco.length, 'filme', 'filmes')} com <q>{busca.trim()}</q>
+              </>
+            ) : (
+              <>
+                Nada com <q>{busca.trim()}</q>
+              </>
+            )
+          }
+          dica="no banco inteiro · Esc limpa"
+          nada={achadosNoBanco.length ? null : 'nenhum filme com isso no banco'}
+          linha={(f) => <AchadoDoFilme x={{ filme: f, exibicao: exibicaoEmDestaque(f, hoje, busca) }} hoje={hoje} abrir={abrir} />}
+        />
+      );
+    }
+    const achados = buscarNaAgenda(agenda?.filmes ?? [], busca);
+    return (
+      <ListaDeAchados
+        key="agenda"
+        classe="filmes-busca"
+        itens={achados}
+        chave={(x) => x.exibicao.id}
+        dados={(x) => ({ 'data-quando': quandoPassa(x.exibicao.dia, hoje) })}
+        saindo={buscaSaindo}
+        titulo={
+          achados.length ? (
+            <>
+              {plural(achados.length, 'exibição', 'exibições')} com <q>{busca.trim()}</q>
+            </>
+          ) : (
+            <>
+              Nada com <q>{busca.trim()}</q>
+            </>
+          )
+        }
+        dica="em todas as semanas · Esc limpa"
+        nada={achados.length ? null : 'nenhum filme com isso na agenda'}
+        linha={(x) => <AchadoDoFilme x={x} hoje={hoje} abrir={abrir} />}
+      />
+    );
+  }, [buscaMontada, buscaSaindo, noBanco, banco, agenda, busca, hoje, abrir]);
 
   if (calarDesligada && falha?.desligada) return null;
   return (
@@ -227,7 +291,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
           )}
         </span>
         <span className="semana-nav">
-          {(noBanco ? banco : agenda) && temFilme && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo={noBanco ? 'Buscar no banco de filmes' : 'Buscar na agenda de filmes'} />}
+          {(noBanco ? banco : agenda) && temFilme && <BuscaDaTela valor={buscaEscrita} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo={noBanco ? 'Buscar no banco de filmes' : 'Buscar na agenda de filmes'} />}
           <VoltarParaHoje ver={porData && !buscaAtiva && troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
           {/* as setas e o período só na semana (por data); por sessão, fecham a vaga */}
           <ItemQueAbre ver={porData && !buscaAtiva} classe="ct-setas nav-do-tempo">
@@ -243,55 +307,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
           </ItemQueAbre>
         </span>
       </div>
-      {presenca.montado && noBanco && (
-        <ListaDeAchados
-          classe="filmes-busca"
-          itens={achadosNoBanco}
-          chave={(f) => f.id}
-          dados={(f) => {
-            const e = exibicaoEmDestaque(f, hoje, busca);
-            return { 'data-quando': e ? quandoPassa(e.dia, hoje) : 'sem' };
-          }}
-          saindo={presenca.saindo}
-          titulo={
-            achadosNoBanco.length ? (
-              <>
-                {plural(achadosNoBanco.length, 'filme', 'filmes')} com <q>{busca.trim()}</q>
-              </>
-            ) : (
-              <>
-                Nada com <q>{busca.trim()}</q>
-              </>
-            )
-          }
-          dica="no banco inteiro · Esc limpa"
-          nada={achadosNoBanco.length ? null : 'nenhum filme com isso no banco'}
-          linha={(f) => <AchadoDoFilme x={{ filme: f, exibicao: exibicaoEmDestaque(f, hoje, busca) }} hoje={hoje} abrir={abrir} />}
-        />
-      )}
-      {presenca.montado && !noBanco && (
-        <ListaDeAchados
-          classe="filmes-busca"
-          itens={achados}
-          chave={(x) => x.exibicao.id}
-          dados={(x) => ({ 'data-quando': quandoPassa(x.exibicao.dia, hoje) })}
-          saindo={presenca.saindo}
-          titulo={
-            achados.length ? (
-              <>
-                {plural(achados.length, 'exibição', 'exibições')} com <q>{busca.trim()}</q>
-              </>
-            ) : (
-              <>
-                Nada com <q>{busca.trim()}</q>
-              </>
-            )
-          }
-          dica="em todas as semanas · Esc limpa"
-          nada={achados.length ? null : 'nenhum filme com isso na agenda'}
-          linha={(x) => <AchadoDoFilme x={x} hoje={hoje} abrir={abrir} />}
-        />
-      )}
+      {listaDeAchados}
       <div className={`agenda-filmes-corpo${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
         {noBanco ? (
           falhaDoBanco && !banco ? (
@@ -307,12 +323,12 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
               key="banco"
               classe="banco-filmes"
               dado="pasta"
-              grupos={pastas.map((p) => ({ chave: p.chave, nome: p.nome, itens: p.filmes }))}
+              grupos={pastas}
               idDoGrupo={idDaPasta}
-              chave={(f) => f.id}
-              contar={(n) => plural(n, 'filme', 'filmes')}
+              chave={idDoFilme}
+              contar={contarFilmes}
               lembrar="filmes"
-              item={(f) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />}
+              item={posterDoBanco}
             />
           )
         ) : falha ? (
