@@ -23,7 +23,7 @@ describe('comAsProducoes', () => {
   });
 
   it('sem o andamento, o roteiro ligado diz que o card já está lá', () => {
-    const r = comAsProducoes([roteiro('rot1', '2026-12-09')], {}, [{ roteiro: 'rot1', andamento: andamento('p1') }]);
+    const r = comAsProducoes([{ ...roteiro('rot1', '2026-12-09'), meta: { ...roteiro('rot1', '2026-12-09').meta, praca: 'SP' } }], {}, [{ roteiro: 'rot1', andamento: andamento('p1') }]);
     expect(r.lista.map((x) => x.id)).toEqual(['rot1']);
   });
 
@@ -50,12 +50,22 @@ describe('uma claquete em duas praças são dois cards', () => {
 
   it('a do G5 e a de SP não se juntam, nem quando o andamento falha', () => {
     expect(comAsProducoes([], {}, duas(null)).lista.map((x) => x.id)).toEqual(['producao:p-g5', 'producao:p-sp']);
-    expect(comAsProducoes([roteiro('rot1', '2026-12-09')], {}, duas('rot1')).lista.map((x) => x.id)).toEqual(['rot1', 'producao:p-sp']);
   });
 
-  it('o nome da de SP termina em " SP", sem dobrar; a do G5 não leva nada', () => {
+  it('sem o andamento, o roteiro esconde a Produção da praça dele, venha em que ordem vier', () => {
+    // o roteiro() é do RJ; aqui, do G5
+    const doG5 = { ...roteiro('rot1', '2026-12-09'), meta: { ...roteiro('rot1', '2026-12-09').meta, praca: 'G5' } };
+    for (const ordem of [duas('rot1'), duas('rot1').reverse()]) expect(comAsProducoes([doG5], {}, ordem).lista.map((x) => x.id)).toEqual(['rot1', 'producao:p-sp']);
+    // sem praça no roteiro, a primeira
+    const semPraca = { ...doG5, meta: { ...doG5.meta, praca: '' } };
+    expect(comAsProducoes([semPraca], {}, duas('rot1')).lista.map((x) => x.id)).toEqual(['rot1', 'producao:p-sp']);
+  });
+
+  it('o nome segue a regra da praça, sem dobrar: " SP" no fim, "RIO " na frente; o do G5 não leva nada', () => {
     expect(nomeComAPraca('Show 9/12', 'SP')).toBe('Show 9/12 SP');
     expect(nomeComAPraca('Show 9/12 SP', 'SP')).toBe('Show 9/12 SP');
+    expect(nomeComAPraca('Show 9/12', 'RJ')).toBe('RIO Show 9/12');
+    expect(nomeComAPraca('RIO Show 9/12', 'RJ')).toBe('RIO Show 9/12');
     expect(nomeComAPraca('Show 9/12', 'G5')).toBe('Show 9/12');
     expect(nomeComAPraca('Show 9/12', '')).toBe('Show 9/12');
   });

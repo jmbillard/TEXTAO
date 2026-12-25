@@ -1322,11 +1322,11 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     };
     await card.waitFor({ state: 'visible', timeout: 5000 });
     // #152: o código no fim do nome, uma vez só, no padrão; nenhuma etiqueta embaixo; #156: a V1 não aparece no nome
-    conferir((await nome()) === `${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
+    conferir((await nome()) === `RIO ${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
     conferir((await p.locator('.codigo-versoes, .versoes-do-card').count()) === 0, rotulo('nenhuma etiqueta separada embaixo do nome'));
     conferir(!/o roteiro diz|a planilha diz/.test(await card.innerText()), rotulo('nenhum aviso de versão no card (#406)'));
     if (await doCodigo.count()) {
-      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
+      conferir((await nomeDe(doCodigo)) === `RIO ${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
       conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('data-dica')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
       conferir((await versaoNaFicha(doCodigo)) === 'V2', rotulo('o card aberto da V2 diz V2'));
     } else conferir(false, rotulo('o card do código da claquete está na agenda'));
@@ -1353,7 +1353,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await campo.press('Enter');
     const apelido = ficha.locator('.cu-original');
     await apelido.waitFor({ state: 'visible', timeout: 5000 });
-    conferir((await nome()) === 'SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
+    conferir((await nome()) === 'RIO SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
     conferir((await card.locator('.card-semana-claquete').getAttribute('data-dica')) === `Claquete: ${claquete}`, rotulo('a claquete original aparece ao passar o mouse'));
     conferir((await titulo.getAttribute('data-dica')).startsWith('Claquete: '), rotulo('com apelido, o título edita e diz a claquete original'));
     conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
@@ -1364,12 +1364,12 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await fecharFicha();
     // "Mostrar o código das versões" desligado nas Preferências: só o nome, em todos os cards (a V2 fica)
     await mostrarOCodigo(p, false);
-    conferir((await nome()) === claquete && (await nomeDe(doCodigo)) === `${comCodigo} V2`, rotulo(`desligado: só o nome e a versão do roteiro (${await nomeDe(doCodigo)})`));
+    conferir((await nome()) === `RIO ${claquete}` && (await nomeDe(doCodigo)) === `RIO ${comCodigo} V2`, rotulo(`desligado: só o nome e a versão do roteiro (${await nomeDe(doCodigo)})`));
     conferir((await p.locator('.secao-trello .sufixo-versoes').count()) === 0, rotulo('desligado: nenhum código na agenda'));
     await doCodigo.scrollIntoViewIfNeeded();
     await foto('agenda-desligada');
     await mostrarOCodigo(p, true);
-    conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo('ligado de novo: o código volta'));
+    conferir((await nomeDe(doCodigo)) === `RIO ${comCodigo} (AH) V2`, rotulo('ligado de novo: o código volta'));
     conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
   } finally {
     await ctx.close();
@@ -1565,7 +1565,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     const ficha = p.locator('.card-aberto .cr');
     // #241: a letra e a versão na pastilha do título, como no card universal
     const pastilha = async () => ((await ficha.locator('.cu-versao').count()) ? (await ficha.locator('.cu-versao').textContent()).trim() : '');
-    conferir((await nome()) === `${naAgenda} B`, rotulo(`a claquete da letra B termina em "B", sem a V1 (${await nome()})`));
+    conferir((await nome()) === `RIO ${naAgenda} B`, rotulo(`a claquete da letra B termina em "B", sem a V1 (${await nome()})`));
     await card.scrollIntoViewIfNeeded();
     await card.locator('.card-semana-abrir').tap();
     await p.waitForTimeout(900);
@@ -1576,7 +1576,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await liberacao.getByRole('radio', { name: 'Não' }).tap();
     await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .selo-da-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
     await p.waitForTimeout(300);
-    conferir((await nome()) === `${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
+    conferir((await nome()) === `RIO ${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
     let mb = null;
     for (let i = 0; i < 30 && mb?.versao !== 2; i++) {
       await p.waitForTimeout(200);
@@ -1722,7 +1722,7 @@ async function buscaNaAgenda(navegador, url, conferir) {
     conferir((await p.locator('.secao-trello .card-semana-etapa.entregue .bolinha-estado.entregue').count()) >= 1, rotulo('o entregue leva a bolinha de estado'));
     const cards = p.locator('.secao-trello .card-semana');
     const antes = await cards.count();
-    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().split(/\s+/)[0];
+    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().replace(/^RIO /, '').split(/\s+/)[0]; // o "RIO" da praça é só do nome na tela
     await p.keyboard.press('/');
     await p.keyboard.type(alvo, { delay: 20 });
     await p.waitForTimeout(700);

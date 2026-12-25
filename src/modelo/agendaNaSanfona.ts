@@ -22,11 +22,11 @@ export function designerDoMinicard(designers: readonly string[] | undefined): { 
   return { nome: nomes[0], primeiro: nomes[0].split(/\s+/)[0], todos: nomes.join(', ') };
 }
 
-/** O nome no card da Agenda com a praça que se escreve no fim (a de SP: " SP", uma vez só), pela regra da praça na
-    Configuração: a mesma claquete em duas praças são dois cards, e o nome diz qual é qual. */
+/** O nome no card da Agenda com a praça escrita pela regra dela na Configuração (" SP" no fim, "RIO " na frente; o G5,
+    nada), uma vez só: a mesma claquete em duas praças são dois cards, e o nome diz qual é qual. */
 export function nomeComAPraca(nome: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const praca = pracaDaSigla(pracas, sigla);
-  return praca?.regra?.onde === 'fim' ? claqueteDaPraca(nome, praca) : nome;
+  return praca ? claqueteDaPraca(nome, praca) : nome;
 }
 
 /** O nome no card da Agenda em duas partes: a cabeça, que pode ser encurtada, e o fim, que fica sempre à vista (da

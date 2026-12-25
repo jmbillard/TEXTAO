@@ -180,16 +180,21 @@ const SO_PRODUCAO = 'producao:';
 export const ehSoProducao = (r: Pick<Resumo, 'id'>) => r.id.startsWith(SO_PRODUCAO);
 
 /** Os enviados mais as Produções que nenhum deles já mostra, na forma que a agenda lê. Quem mostra qual é o id da
-    Produção no andamento; sem ele (a leitura do andamento falhou), o roteiro ligado. */
+    Produção no andamento; sem ele (a leitura do andamento falhou), o roteiro ligado e a praça dele (sem praça, a
+    primeira). */
 export function comAsProducoes(enviados: Resumo[], andamento: Record<string, Andamento>, producoes: readonly ProducaoNaAgenda[]): { lista: Resumo[]; andamento: Record<string, Andamento> } {
   const jaTem = new Set(enviados.map((r) => andamento[r.id]?.producao));
-  const semId = new Set(enviados.filter((r) => !andamento[r.id]?.producao).map((r) => r.id));
+  const semId = new Map(enviados.filter((r) => !andamento[r.id]?.producao).map((r) => [r.id, r.meta.praca?.toUpperCase()]));
   const lista = [...enviados];
   const juntos = { ...andamento };
   for (const { roteiro, andamento: a } of producoes) {
     const card = a.card!;
+    if (jaTem.has(card.id)) continue;
     // sem o id, o roteiro já mostra uma delas: as das outras praças são outros cards
-    if (jaTem.has(card.id) || (roteiro && semId.delete(roteiro))) continue;
+    if (roteiro && semId.has(roteiro) && (!semId.get(roteiro) || semId.get(roteiro) === card.praca.toUpperCase())) {
+      semId.delete(roteiro);
+      continue;
+    }
     const id = SO_PRODUCAO + card.id;
     jaTem.add(card.id);
     juntos[id] = a;
