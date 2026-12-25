@@ -3,12 +3,13 @@
 /* o voltar é o mesmo nas três telas, no ponto da `TelaDaEtapa` */
 .montar-pagina .aberto-voltar { position: relative; }
 
-/* o título e, na ponta direita da linha dele, o estado do dia e os botões. O lugar dos botões fica guardado com a altura
+/* o texto do "+ recado" e o do estado (estadoDoDia.css) descem 1,25 px, para a linha de base dos botões.
+   O título e, na ponta direita da linha dele, o estado do dia e os botões. O lugar dos botões fica guardado com a altura
    deles, com ou sem botão: trocar de dia ou de estado não mexe no que vem embaixo */
 .montar-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 20px; }
 .montar-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; min-height: 38px; margin-left: auto; }
 .montar-acoes > .botao { white-space: nowrap; }
-.montar-mais-recado { margin-right: 4px; font-size: 13px; }
+.montar-mais-recado.botao-de-incluir { margin-right: 4px; padding-top: 4.5px; font-size: 13px; }
 .montar-mais-recado:last-child { margin-right: 0; }
 
 /* o dia: o que o seletor troca (o de antes fica parado até o novo chegar: o ParadoNaTroca) */
@@ -140,7 +141,6 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
 }
 @media (max-width: 640px) {
   .montar-pagina { padding-inline: 16px; }
-  .montar-pagina .aberto-voltar { margin-left: 16px; }
 }
 @media (pointer: coarse) {
   .montar-pagina .aberto-voltar::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }

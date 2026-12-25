@@ -26,9 +26,10 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 
 - [x] Os botões ficam na linha do título, na ponta direita: "+ recado", o estado, quem mais está no dia, "Colar da planilha" e "Conferir e publicar".
 - [x] Embaixo das pastilhas não há linha de botões: vem o dia.
+- [x] Os textos da linha do título têm a mesma linha de base, dentro e fora de botão.
 - [x] No tablet e no celular, os botões descem juntos para baixo do título.
 - [x] O voltar do Montar diz "Pauta"; o do Conferir e o da publicada dizem "Montar a pauta".
-- [x] O voltar fica no ponto da `TelaDaEtapa` (`#/roteiros/novo`), e o título não muda de lugar entre o Montar, o Conferir e a publicada.
+- [x] O voltar fica na altura da `TelaDaEtapa` (`#/roteiros/novo`) e começa na vertical do título, também no celular, e o título não muda de lugar entre o Montar, o Conferir e a publicada.
 - [x] O estado é uma bolinha e uma palavra do tamanho do texto: "Rascunho" (laranja), "Publicada" (verde) ou "Alterada" (marrom), a mesma cor da pastilha do dia.
 - [x] Ao lado do estado, em cinza, "guardado", "gravando" ou "não gravou", no mesmo lugar.
 - [x] O clique no estado de um dia já publicado abre o balão com as publicações e o "Desfazer a publicação".
@@ -48,9 +49,8 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 ## Sair sem gravar
 
 - [x] Quem sai do Montar com uma mudança que não gravou vê, em qualquer tela, a caixinha com o dia e o "Abrir o dia". Ela fica até gravar ou até o ×, que só fecha o aviso.
-- [x] A mudança fica guardada na aba, também se a página recarregar, e grava sozinha quando o servidor volta.
+- [x] A mudança fica guardada no navegador, na conta da pessoa, também se a página recarregar ou fechar, e grava sozinha quando o servidor volta. O que outra pessoa gravou depois no mesmo campo vale.
 - [x] Ao abrir o dia, a mudança está na tela, e o aviso é o de sempre, em cima do dia.
-- [x] Ao fechar a aba com algo por gravar, o navegador pergunta antes.
 - [x] A ação da coluna, a publicação e o "está certo" que falham depois da saída também avisam. Esses a pessoa refaz.
 
 ## Avisos em cima do dia

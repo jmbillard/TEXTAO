@@ -1693,6 +1693,7 @@ const areasDoDedo = (p, seletor) =>
 const ALVOS = [
   ['.aberto-voltar', 44, 44],
   ['.seletor-de-dias [role="tab"]', 43, 44],
+  ['.seletor-de-dias .semana-setas button', 44, 44],
   ['.montar-mover button', 44, 44],
   ['.montar-mais-info', 44, 44],
   ['.montar-trocar', 44, 44],
@@ -1704,11 +1705,56 @@ const ALVOS = [
   ['.coluna-producao .mover-menu button', 44, 44],
   ['.coluna-mais', 44, 44],
   ['input.hora', 44, 44],
+  ['input.sem-editor', 44, 44],
   // a ilha: da linha da pessoa até a primeira claquete; o "×": a linha da info (36 px e o fio) e a do aviso (com o vão)
   ['input.ilha', 44, 25],
   ['.montar-info .montar-apagar', 44, 36],
   ['.montar-avisos .montar-apagar', 44, 38],
 ];
+/** A linha de base do texto de cada elemento, na tinta: a linha de pixels em que mais letra acaba. A conta pelo CSS não
+    serve: o navegador arredonda o texto de um campo de um jeito e o do resto de outro. */
+async function linhasDeBase(p, seletor) {
+  const textos = await p.locator(seletor).evaluateAll((els) =>
+    els.filter((el) => el.getClientRects().length).map((el) => {
+      const r = el.getBoundingClientRect();
+      const texto = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode();
+      const faixa = document.createRange();
+      if (texto) faixa.selectNodeContents(texto);
+      const { x, width } = texto ? faixa.getBoundingClientRect() : r;
+      return { nome: (el.textContent || el.value || el.placeholder).trim().slice(0, 30), x, largura: Math.min(width, 90), topo: r.top, pe: r.bottom };
+    }),
+  );
+  const foto = `data:image/png;base64,${(await p.screenshot()).toString('base64')}`;
+  const folha = await p.context().newPage();
+  const bases = await folha.evaluate(async ({ foto, textos, janela }) => {
+    const img = new Image();
+    img.src = foto;
+    await img.decode();
+    const k = img.width / janela;
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+    c.drawImage(img, 0, 0);
+    return textos.map(({ x, largura, topo, pe }) => {
+      // sem a borda do botão nem o sublinhado do campo
+      const de = Math.round((topo + 2) * k);
+      const [l, a] = [Math.max(1, Math.round(largura * k)), Math.round((pe - 2) * k) - de];
+      const { data } = c.getImageData(Math.round(x * k), de, l, a);
+      const tom = (i) => (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3;
+      const vezes = {};
+      for (let i = 0; i < l * a; i++) vezes[Math.round(tom(i))] = (vezes[Math.round(tom(i))] ?? 0) + 1;
+      const fundo = Number(Object.entries(vezes).sort((q, r) => r[1] - q[1])[0][0]);
+      const tinta = Array.from({ length: a }, (_, y) => Array.from({ length: l }, (_, i) => Math.abs(tom(y * l + i) - fundo)).reduce((q, r) => q + r, 0));
+      const cai = tinta.map((t, y) => t - (tinta[y + 1] ?? 0));
+      return (de + cai.indexOf(Math.max(...cai)) + 1) / k;
+    });
+  }, { foto, textos, janela: p.viewportSize().width });
+  await folha.close();
+  await p.bringToFront();
+  return textos.map((t, i) => ({ ...t, y: bases[i] })).filter((t) => t.pe <= p.viewportSize().height);
+}
+/** Os textos lado a lado têm a mesma linha de base. */
+const naMesmaBase = (textos, onde) => {
+  for (const a of textos) for (const b of textos) if (a.topo < (b.topo + b.pe) / 2 && a.pe > (b.topo + b.pe) / 2) assert.ok(a.y === b.y, `${onde}: "${a.nome}" na linha de base ${a.y}, "${b.nome}" na ${b.y}`);
+};
 /** Nada na tela fala do Trello: o texto, a dica e o nome para o leitor de tela. */
 const semTrello = async (p, onde) =>
   assert.deepEqual(await p.locator('.montar-pagina').evaluate((m) => [m, ...m.querySelectorAll('*')].flatMap((e) => [...e.attributes].filter((a) => /^(title|data-dica|aria-.*|placeholder|alt)$/.test(a.name)).map((a) => a.value).concat(e === m ? e.textContent : [])).filter((t) => /trello/i.test(t))), [], `${onde}: nenhuma menção ao Trello`);
@@ -1728,7 +1774,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
 
   for (const [largura, altura, opcoes] of [[390, 844, { hasTouch: true, isMobile: true }], [768, 1024, { hasTouch: true }], [820, 1180, { hasTouch: true }], [1024, 768, {}], [1440, 900, {}], [1920, 1080, {}]]) {
     const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/roteiros/novo', { viewport: { width: largura, height: altura }, ...opcoes });
-    // o voltar no ponto da TelaDaEtapa (a 1920, na vertical do título: o Montar é centralizado)
+    // o voltar na altura da TelaDaEtapa e, nas três vistas, na vertical do título
     await p.locator('.etapa-voltar').waitFor();
     const seta = '.aberto-voltar svg';
     const daEtapa = await caixa(p, seta);
@@ -1739,8 +1785,16 @@ async function asMedidasDaRevisao(navegador, url, api) {
     const doMontar = await caixa(p, seta);
     const tituloDoMontar = await topo(p, '.montar-pagina h1');
     assert.ok(Math.abs(doMontar.y - daEtapa.y) <= 1, `${largura}: a seta do voltar em y ${doMontar.y}, na TelaDaEtapa ${daEtapa.y}`);
-    if (largura < 1900) assert.ok(Math.abs(doMontar.x - daEtapa.x) <= 1, `${largura}: a seta do voltar em x ${doMontar.x}, na TelaDaEtapa ${daEtapa.x}`);
-    else assert.ok(Math.abs((await caixa(p, '.aberto-voltar')).x - (await caixa(p, '.montar-pagina h1')).x) <= 1, 'a 1920, o voltar na vertical do título');
+    const naVertical = async (onde) => assert.equal((await caixa(p, '.aberto-voltar')).x, (await caixa(p, '.montar-pagina h1')).x, `${largura}, ${onde}: o voltar começa na vertical do título`);
+    await naVertical('o Montar');
+    naMesmaBase(await linhasDeBase(p, '.montar-mais-recado, .estado-palavra, .montar-acoes > .botao'), `${largura}, o topo`);
+    for (const id of ['rev-1', 'rev-2', 'rev-3']) {
+      await p.locator(`[data-posicao-id="${id}"]`).scrollIntoViewIfNeeded();
+      const textos = await linhasDeBase(p, `[data-posicao-id="${id}"] :is(.cu-nome, input.editor, input.hora)`);
+      assert.equal(textos.length, 2, `${largura}: o nome e o horário de ${id} estão à vista`);
+      naMesmaBase(textos, `${largura}, a posição ${id}`);
+    }
+    await p.evaluate(() => scrollTo(0, 0));
 
     await semTrello(p, `${largura}, o Montar`);
     // a posição sem editor na mesma linha das outras, e nada anda com o foco no horário
@@ -1778,10 +1832,12 @@ async function asMedidasDaRevisao(navegador, url, api) {
       const pontos = async () => [Math.round((await caixa(p, seta)).y), Math.round(await topo(p, '.montar-pagina h1'))];
       const doTitulo = [Math.round(doMontar.y), Math.round(tituloDoMontar)];
       assert.deepEqual(await pontos(), doTitulo, `${largura}: o voltar e o título do Conferir no ponto do Montar`);
+      await naVertical('o Conferir');
       await p.getByRole('button', { name: /^Publicar/ }).click();
       await p.locator('.publicada').waitFor();
       await p.waitForTimeout(300);
       assert.deepEqual(await pontos(), doTitulo, `${largura}: e os da publicada`);
+      await naVertical('a publicada');
       await semTrello(p, `${largura}, a publicada`);
     }
     assert.deepEqual(erros, [], `medidas ${largura}: erros na página`);

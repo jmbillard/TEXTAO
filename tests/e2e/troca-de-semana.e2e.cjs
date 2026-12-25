@@ -732,8 +732,6 @@ async function conferirASaidaSemGravar(navegador, s, falhas) {
       for (const volta of ['sozinha', 'ao abrir o dia', 'ao recarregar']) {
         vez++;
         const { p, fechar } = await abrirMontar(navegador, s, OUTRO, 1440);
-        const perguntas = [];
-        p.on('dialog', (d) => (perguntas.push(d.type()), d.accept().catch(() => undefined)));
         let caido = true;
         let chegaram = 0;
         await p.context().route(/\/api\/montar-pauta\?/, async (r) => {
@@ -759,9 +757,7 @@ async function conferirASaidaSemGravar(navegador, s, falhas) {
           await caixinha.waitFor({ state: 'detached', timeout: 8000 }).catch(() => erros.push('a caixinha ficou depois de gravar'));
         } else {
           if (volta === 'ao recarregar') {
-            if (process.env.FOTO && vez === 3) await p.screenshot({ path: process.env.FOTO });
             await p.reload();
-            if (!perguntas.includes('beforeunload')) erros.push('o navegador não perguntou antes de fechar a página');
             await caixinha.waitFor({ timeout: 8000 }).catch(() => erros.push('recarregou sem dizer que não gravou'));
           }
           await caixinha.getByRole('button', { name: 'Abrir o dia' }).click({ timeout: 5000 }).catch(() => erros.push('sem o "Abrir o dia"'));
@@ -779,6 +775,37 @@ async function conferirASaidaSemGravar(navegador, s, falhas) {
         await fechar({ conferir: false });
       }
     }
+  }
+  // fechar a página no próprio Montar, logo depois de digitar ou com a gravação já recusada, e abrir de novo; o que outra
+  // pessoa gravou nesse meio-tempo, no mesmo campo, vale
+  for (const [quando, pausa] of [['logo depois de digitar', 100], ['com a gravação já recusada', 1500]]) {
+    const { p, fechar } = await abrirMontar(navegador, s, OUTRO, 1440);
+    let caido = true;
+    await p.context().route(/\/api\/montar-pauta\?/, (r) => (r.request().method() === 'PUT' && caido ? r.fulfill({ status: 500, json: { erro: 'fora do ar' } }) : r.fallback()));
+    const horario = p.locator('.montar-celula [data-campo="horario"]').first();
+    const recado = p.locator('[data-campo="recado"]');
+    const novo = `8h às ${pausa === 100 ? 16 : 17}h`;
+    if (!(await recado.count())) await p.getByRole('button', { name: '+ recado' }).click();
+    await recado.fill(`recado de quem caiu ${pausa}`);
+    await horario.fill(novo);
+    await p.waitForTimeout(pausa);
+    // a página fecha com o servidor ainda fora, e a outra pessoa grava depois
+    const endereco = p.url();
+    await p.goto('about:blank');
+    await p.waitForTimeout(300);
+    const doOutro = await fetch(`${s.api}/montar-pauta?dia=${OUTRO}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } }).then((r) => r.json());
+    await fetch(`${s.api}/montar-pauta?dia=${OUTRO}`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ posicoes: doOutro.posicoes, recado: `recado de outra pessoa ${pausa}` }) });
+    caido = false;
+    await p.goto(endereco);
+    await p.locator('.montar-celula').first().waitFor();
+    await p.waitForTimeout(1500);
+    const erros = [];
+    const gravado = await noServidor(s, OUTRO);
+    if ((await horario.inputValue()) !== novo || !gravado.includes(novo)) erros.push('o horário digitado sumiu');
+    if (!gravado.includes(`recado de outra pessoa ${pausa}`)) erros.push('a cópia velha passou por cima do recado da outra pessoa');
+    if (await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('promeiro:pauta-por-gravar')))) erros.push('a cópia ficou no navegador depois de gravar');
+    dizer(falhas, `montar que saiu sem gravar: fechar ${quando}`, erros);
+    await fechar({ conferir: false });
   }
   // a ação da coluna grava por outro caminho: o que caiu depois da saída não volta sozinho, e a caixinha diz
   const { p, fechar } = await abrirMontar(navegador, s, CHEIO, 1440);

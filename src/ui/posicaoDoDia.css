@@ -35,12 +35,12 @@
 .montar-quem.escolhendo { gap: 7px; }
 .montar-quem.escolhendo > .cu-bolinha { flex: none; }
 .montar-quem.escolhendo > .montar-campo { flex: 1; }
-.montar-in.editor { height: 30px; padding: 0; font: 500 14px/30px var(--sans); }
+.montar-in.editor { position: relative; top: 1px; height: 30px; padding: 0; font: 500 14px/30px var(--sans); }
 .montar-in.editor.sem-editor::placeholder { font-style: italic; opacity: 1; }
 .montar-trocar.botao-icone { flex: none; margin-left: -6px; width: 24px; height: 24px; color: var(--tinta3); }
 
-/* o horário, com o relógio; com o foco nele, o balão embaixo diz o que grava e a duração, por cima, sem empurrar */
-.montar-horario { grid-area: hora; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 30px; color: var(--tinta2); white-space: nowrap; cursor: text; }
+/* o horário, com o relógio, 1,5 px abaixo para ter a linha de base do nome; com o foco nele, o balão embaixo diz o que grava e a duração, por cima, sem empurrar */
+.montar-horario { position: relative; top: 1.5px; grid-area: hora; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 30px; color: var(--tinta2); white-space: nowrap; cursor: text; }
 .montar-horario > svg { flex: none; color: var(--tinta3); }
 .montar-in.hora { width: auto; height: 21px; padding: 0; font: 500 13px/21px var(--sans); font-variant-numeric: tabular-nums; text-align: right; color: var(--tinta2); field-sizing: content; }
 /* fora do fluxo, para não descer as claquetes; com o "nome novo" na linha da ilha, sobe para cima do horário */
@@ -137,7 +137,8 @@
   .montar-quem { min-height: 40px; }
   .montar-trocar.botao-icone { position: relative; width: 14px; height: 40px; padding: 0; margin: 0 12px 0 0; }
   .montar-trocar.botao-icone::after { content: ''; position: absolute; inset: -7px -30px 3px 0; }
-  .montar-horario { position: relative; }
+  /* sem mudar o texto de lugar */
+  .montar-in.editor.sem-editor { top: 0.5px; box-sizing: border-box; height: 44px; margin: -12px 0 -2px; padding: 12px 0 2px; background-clip: content-box; }
   .montar-horario::after { content: ''; position: absolute; inset: -12px -6px -2px; }
   .montar-sub .montar-in.ilha { box-sizing: border-box; min-width: 44px; height: 25px; margin: -3px -8px -4px 0; padding: 3px 8px 3px 0; background-clip: content-box; }
   .montar-demanda { padding-block: 0; }

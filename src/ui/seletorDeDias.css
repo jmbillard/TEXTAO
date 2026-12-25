@@ -8,7 +8,13 @@
 .seletor-de-dias-celulas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .seletor-de-dias-celulas > .sanfona-celula { position: relative; min-height: 32px; }
 /* 44 px para o dedo, quase todos para cima: a coluna do dia começa logo embaixo */
-@media (pointer: coarse) { .seletor-de-dias-celulas > .sanfona-celula::after { content: ''; position: absolute; inset: min(0px, 100% - 42px) -2px -2px; } }
+@media (pointer: coarse) {
+  .seletor-de-dias-celulas > .sanfona-celula::after { content: ''; position: absolute; inset: min(0px, 100% - 42px) -2px -2px; }
+  /* as setas de 34 px: a da direita cresce para dentro, porque o seletor corta o que passa dele */
+  .seletor-de-dias .semana-setas > .botao-icone { position: relative; }
+  .seletor-de-dias .semana-setas > .botao-icone::after { content: ''; position: absolute; inset: min(0px, (100% - 44px) / 2); }
+  .seletor-de-dias .semana-setas > .botao-icone:last-child::after { inset-inline: min(0px, 100% - 44px) 0; }
+}
 /* #643: o seletor corta de lado o que passa dele: o contorno do foco vai por dentro */
 .seletor-de-dias-celulas > .sanfona-celula:focus-visible { outline-offset: -2px; }
 .seletor-de-dias-celulas > .marcada .sanfona-sem { color: var(--tinta); }

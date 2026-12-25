@@ -1,5 +1,5 @@
 .estado-do-dia { position: relative; flex: none; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
-.estado-palavra { box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: none; font: 500 13.5px/1 var(--sans); color: var(--tinta2); white-space: nowrap; }
+.estado-palavra { box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 2.5px 10px 0; border: 0; border-radius: 999px; background: none; font: 500 13.5px/1 var(--sans); color: var(--tinta2); white-space: nowrap; }
 button.estado-palavra { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 button.estado-palavra:is(:hover, [aria-expanded='true']) { background: var(--neutro); color: var(--tinta); }
 .estado-balao { z-index: 6; top: calc(100% + 6px); left: auto; right: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, 80vw); padding: 12px 14px; }
