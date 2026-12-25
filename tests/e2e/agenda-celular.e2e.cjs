@@ -1288,10 +1288,10 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
   const comArte = { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'text', text: 'HOJE, 21H', marks: [{ type: 'arte', attrs: { id: 'h1' } }] }] }] };
   const agora = new Date().toISOString();
   await fetch(`${api}/roteiros/agdhoje2`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje2', meta: meta(claquete, isoLocal(d), 'RJ'), doc: comArte, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 5 }) });
-  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (o do nome não vale); #156: ele é a versão 2
+  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (ela vale sobre o do nome); #156: ele é a versão 2
   await fetch(`${api}/roteiros/agdhoje4`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje4', meta: meta(`${comCodigo} (ah)`, isoLocal(d), 'RJ', { versao: 2 }), doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
   await fetch(`${api}/roteiros/agdhoje4/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdhoje4' } }) });
-  // #334: o "(ah)" do nome não vale; a planilha da edição escreve a claquete com "(AH)"
+  // a planilha vale sobre o "(ah)" do nome; a planilha da edição escreve a claquete com "(AH)"
   const pauta = [{ chave: `CHAMADA CODIGO ${d.getDate()} ${d.getMonth() + 1}`, editor: 'Bruno Teixeira', claquete: `${comCodigo} (AH)` }];
   const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13', { pauta });
   const foto = async (nome) => {

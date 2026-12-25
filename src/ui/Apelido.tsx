@@ -4,7 +4,7 @@ import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { nomeESeloNaTela, codigoEntreParentesesNoNome, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { Resumo } from '../dados/armazenamento';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import './apelido.css';
@@ -12,7 +12,7 @@ import './apelido.css';
 /* O nome da claquete com as versões que ela sabe (#120, #152), nas fichas, nos cards e no editor. O apelido é um por
    claquete, com ou sem roteiro no PROMeiro, e vale só dentro dele: o Trello e o Teable continuam com a claquete
    original. As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão as da
-   planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. O apelido se dá no título do
+   planilha da edição, senão o código entre parênteses no nome da claquete, senão as das artes do roteiro. O apelido se dá no título do
    card (o `TituloDoCard`). */
 
 /** A claquete como a planilha da edição a escreve (#334): a que o servidor achou na pauta pela chave e, sem ela, a da
@@ -35,15 +35,11 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 }
 
 /** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
-    card, com o apelido e o feito à mão da Claquete dela. O código entre parênteses no nome ("Circo 28/12 (AH)") vale
-    quando nem a planilha nem a mão dizem: a ordem é a pauta, o posto à mão e o do nome.
+    card, com o apelido e o feito à mão da Claquete dela.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
 export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
   const comApelido = c.comApelido ?? c.producoes[0];
-  const entradas = { lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia };
-  const sabidas = versoesDaChamada(entradas);
-  const doNome = codigoEntreParentesesNoNome(c.claquete);
-  return doNome && (sabidas.de === null || sabidas.de === 'roteiro') ? versoesDaChamada({ ...entradas, planilha: doNome }) : sabidas;
+  return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
 }
 
 /** O nome à vista é a claquete (na caixinha, vai na mono), e não o que entra no lugar dela: o apelido, o título do filme. */

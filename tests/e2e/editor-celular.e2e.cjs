@@ -477,9 +477,9 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
 /**
  * As versões lidas do roteiro e o apelido da claquete (#120, #240): um roteiro com "HOJE, 22H30" e "AMANHÃ" nas artes (e
  * o "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia, a conferir) e a claquete "(A)", para o sábado que vem. O
- * "(A)" do nome não vale (#334): as versões vêm da planilha da edição (a linha da pauta com "(A)", no vocabulário); o
+ * "(A)" do nome vale enquanto a planilha não diz; com a linha na planilha, vale ela (a linha da pauta com "(A)", no vocabulário); o
  * roteiro dizer outra coisa é transformação, e nenhum aviso aparece (#406); o topo, o código sem o "?" no fim (#240).
- * Antes da planilha, valem as do roteiro. O apelido se dá clicando no título do topo, como no card aberto (a original,
+ * Antes da planilha, vale o do nome. O apelido se dá clicando no título do topo, como no card aberto (a original,
  * ao passar o mouse), e o campo vazio volta ao original. Marcar "NESTE SÁBADO" com o dedo não traz aviso: a planilha
  * continua valendo. A claquete da ficha (a que vai ao Trello) continua a original.
  */
@@ -498,12 +498,12 @@ async function versoesEApelido(navegador, url, api) {
   const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: ARTES.length + 2 }) });
   if (!r.ok) throw new Error(`semear ${id}: ${r.status} ${await r.text()}`);
 
-  // #334: sem a linha na planilha, o "(A)" do nome não vale: o topo mostra as versões do roteiro, sem aviso
+  // sem a linha na planilha, vale o "(A)" do nome, antes das versões do roteiro, sem aviso
   const dataDaClaquete = claquete.slice('CHAMADA_CANTA_BRASIL_'.length, -' (A)'.length);
   VOCAB.pauta = [];
   const antes = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
   const topoAntes = await antes.p.locator('.topo .trilha').innerText();
-  assert.ok(topoAntes.replace(/\s+/g, ' ').trim().endsWith(`(${letra}AH)`), `sem a planilha, o topo com as versões do roteiro, não as do nome: ${topoAntes}`);
+  assert.ok(topoAntes.replace(/\s+/g, ' ').trim().endsWith('(A)'), `sem a planilha, o topo com o código do nome: ${topoAntes}`);
   assert.ok(!AVISO_DAS_VERSOES.test(await antes.p.locator('body').innerText()), 'sem a planilha, nenhum aviso: o nome não discute com o roteiro');
   await antes.ctx.close();
 

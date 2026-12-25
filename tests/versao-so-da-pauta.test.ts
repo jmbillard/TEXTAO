@@ -30,8 +30,9 @@ describe('#439: de onde vem a versão', () => {
     expect([codigo(v), v.de]).toEqual(['MNAH', 'roteiro']);
   });
 
-  it('o título nunca: "S.Tarde 4/12 (H)" no nome, sem a pauta e sem a chamada no texto, fica sem versão', () => {
-    expect(versoesDaChamada({ lidas: [], claquete: 'S.Tarde 4/12 (H)', apelido: '', dia: HOJE })).toEqual({ lista: [], de: null });
+  it('o código entre parênteses no nome aparece; o título nunca', () => {
+    const doNome = versoesDaChamada({ lidas: [], claquete: 'S.Tarde 4/12 (H)', apelido: '', dia: HOJE });
+    expect([codigo(doNome), doNome.de]).toEqual(['H', 'nome']);
     expect(versoesDaChamada({ lidas: [], claquete: 'Fant(Making Maes)', apelido: '', dia: HOJE })).toEqual({ lista: [], de: null });
   });
 

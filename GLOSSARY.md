@@ -22,7 +22,7 @@ O nome não tem ano e pode se repetir de um ano para o outro; o id não. Fora do
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
 Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
 data, a **letra da chamada** e a **versão do roteiro** (o versionamento: "D", "B V2"); nada mais vira dado (#334): nem
-as **versões da chamada**, nem o ano, nem letras ou números soltos (CCXP, 2026, VT2). O nome continua aparecendo como
+as **versões da chamada** (o código entre parênteses no fim só aparece nas telas, como está escrito), nem o ano, nem letras ou números soltos (CCXP, 2026, VT2). O nome continua aparecendo como
 está. A data do nome é lida **pelo contexto** (#342): quando os números permitem mais de uma leitura de dia e mês, vale
 a que cai mais perto de hoje (no relógio de Brasília), numa janela de 7 dias atrás até 92 dias à frente, e o número
 que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versão 2; "CCXP_26_3_12" é 3/12 em dezembro e
@@ -82,7 +82,7 @@ Dado por qualquer pessoa logada. Vale só dentro do PROMeiro: o Trello e o Teabl
 que aparece ao passar o mouse e na ficha, com "voltar ao original". As versões ficam no apelido como dado, com a
 origem: as da **planilha da edição** (o código da claquete na linha da pauta) valem sobre tudo, porque a pauta manda
 (#442); sem elas, as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta
-como à mão) e, sem nada disso, as **versões lidas** do roteiro (#334). O código no apelido não vence a pauta. O código no nome da claquete não conta, a não ser nas listas "Para escalar" e "Das Produções": ali, sem a planilha e sem o posto à mão, vale o que está entre parênteses no nome (a letra ou o código solto, não). "Voltar ao inicial" tira as
+como à mão) e, sem nada disso, as **versões lidas** do roteiro (#334). O código no apelido não vence a pauta. O código entre parênteses no nome da claquete aparece em toda lista quando a planilha e o posto à mão não dizem, e vale sobre o do roteiro (a letra ou o código solto no nome, não). "Voltar ao inicial" tira as
 feitas à mão. Editar as versões à mão ("dar as versões") está escondido em todas as telas até a coordenação esclarecer o
 assunto; as já guardadas continuam valendo. No card da agenda, o apelido se dá pelo **lápis** ao lado da claquete (com
 o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem o link de texto. O apelido pode ter
@@ -2431,13 +2431,13 @@ o código (`Terra(Prólogo)3/12 (PRO)`). O dia da semana, o número e o mês sae
 (MNT). MANUT é outra grafia do MNT: a correção de grafia a leva para (MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as da
 **planilha da edição** (o código da claquete na linha da pauta com a mesma chave, "(DIA)", "(MÊS)", "NAH" depois
 da data, pela leitura da pauta), senão as feitas à mão (o código digitado no apelido conta como à mão), senão as do
-roteiro (#442: o código no apelido não vence mais a pauta). O nome da claquete (o do arquivo
-que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D", "N" ou "B" no nome não viram código. O
-arquivo não traz o código, que só vem da pauta: o card e a Produção ficam com o nome como veio ("25/10 Dp", nunca
+roteiro (#442: o código no apelido não vence mais a pauta). O código entre parênteses no fim do nome da claquete
+("(AH)") aparece em toda lista quando a pauta e o posto à mão não dizem, antes do roteiro (decisão do usuário); "CCXP",
+"(2027)", "D", "N" ou "B" no nome não viram código. O card e a Produção ficam com o nome como veio ("25/10 Dp", nunca
 "25/10 (DP)"), e o código solto de mais de uma letra só sai da chave e da pasta. "25/10 Dp", "25/10 Manut" e "25/10 N" são outras
 Produções, e não a "25/10": a pergunta de V2 não oferece uma pela outra, e as duas cabem no mesmo dia da pauta. A ordem
 (#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
-código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
+código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); do título, só o código entre parênteses no fim. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
 sufixo; nas listas da pauta, o código solto depois da data, "27/11 AH", também sai quando há sufixo; a letra, a versão

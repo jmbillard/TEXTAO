@@ -13,6 +13,7 @@ export const DE_ONDE: Record<FonteDasVersoes, string> = {
   mao: 'feitas à mão no apelido',
   apelido: 'do código do apelido',
   planilha: 'da planilha da edição',
+  nome: 'do nome da claquete',
   roteiro: 'das artes do roteiro',
 };
 

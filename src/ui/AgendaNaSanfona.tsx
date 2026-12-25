@@ -20,7 +20,10 @@ function escrever(el: HTMLElement, cabeca: string, fim: string) {
   const semPartir = document.createElement('span');
   semPartir.style.whiteSpace = 'nowrap';
   semPartir.textContent = data;
-  el.replaceChildren(...pedacos(cabeca), semPartir, ...pedacos(resto));
+  const doFim = document.createElement('span');
+  doFim.className = 'nome-fim';
+  doFim.append(semPartir, ...pedacos(resto));
+  el.replaceChildren(...pedacos(cabeca), doFim);
 }
 
 /** O nome no card da Agenda, em até três linhas: quebra no espaço ou no "_" e, se ainda não couber, encurta antes da
