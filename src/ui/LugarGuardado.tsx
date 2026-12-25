@@ -4,15 +4,6 @@ import { SUAVE, TROCA_ENTRA_MS } from './topoDaAgenda';
 import { semMovimento } from './util';
 import './lugarGuardado.css';
 
-/** A largura da barra de rolagem deste navegador, medida numa caixa fora da tela (0 na que passa por cima da página). */
-function medirABarra() {
-  const caixa = document.createElement('div');
-  caixa.style.cssText = 'position: fixed; top: -99px; width: 50px; height: 50px; overflow: scroll; visibility: hidden';
-  document.body.append(caixa);
-  const largura = caixa.offsetWidth - caixa.clientWidth;
-  caixa.remove();
-  return largura;
-}
 /** O calço no fim da página: enquanto existe, ela não fica mais curta que o ponto até onde a pessoa rolou. */
 let calco: HTMLElement | null = null;
 const ateOndeVai = (rolagem: number) => rolagem + document.documentElement.clientHeight;
@@ -104,10 +95,6 @@ export function LugarGuardado({ segura = false, vez, cresce = false, children }:
     lugar.classList.toggle('corta', passa);
     if (passa && movimento.current) movimento.current.onfinish = () => lugar.classList.remove('corta');
   });
-  useLayoutEffect(() => {
-    document.documentElement.style.setProperty('--largura-da-barra', `${medirABarra()}px`);
-    return pedirNaPagina('com-lugar-guardado');
-  }, []);
   useEffect(() => () => (clearTimeout(quieto.current), soltar(), tirarOCalco()), []);
   return (
     <div ref={fora} className="lugar-guardado">

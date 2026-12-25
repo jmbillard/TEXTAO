@@ -108,8 +108,8 @@ const TELAS = {
     baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-fundo', 'sem-sublinhado', 'seletor-do-card'],
   },
   'topo-e-perfil': {
-    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'EscolhaDoTema', 'Atalhos', 'MenuDoPerfil', 'caminhosDoMenu'),
-    baterias: ['busca-no-topo', 'escrita', 'temas'],
+    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'EscolhaDoTema', 'Atalhos', 'MenuDoPerfil', 'caminhosDoMenu', 'larguraDaBarra'),
+    baterias: ['recuo-da-barra', 'busca-no-topo', 'escrita', 'temas'],
   },
   enfeites: {
     fontes: ui('Enfeites', 'regrasDosEnfeites'),

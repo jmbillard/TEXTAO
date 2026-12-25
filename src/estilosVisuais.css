@@ -874,10 +874,10 @@
 :root[data-estilo='retro'] .caminhos-do-topo > a.aberto { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
-/* a letra pixel é mais larga: até 767 px, o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu (no
+/* a letra pixel é mais larga: até 790 px (os 767 da página e a barra de rolagem), o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu (no
    celular a tela aberta fica à vista mesmo a 360 px, #313) e para o perfil e o contorno do foco não passarem da janela
    no tablet em pé (#639); o título em volta no mesmo corpo, para a linha dele não baixar o logo do eixo do topo */
-@media (max-width: 767px) {
+@media (max-width: 790px) {
   :root[data-estilo='retro'] .barra-topo :is(.bib-marca, .bib-marca .logo-app) { font-size: 16px; }
 }
 @media (max-width: 600px) {
