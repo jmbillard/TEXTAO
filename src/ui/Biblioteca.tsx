@@ -15,7 +15,7 @@ import { useDeslize, Vagas } from './vagas';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
+import { ehAClaquete, SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
@@ -255,7 +255,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           <span className="claquete-alvo" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
             {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única; enquanto digita, sem o grifo */}
             {terminou ? (
-              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
+              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))}>
                 <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
               </GrifoDaPrioridade>
             ) : (
@@ -477,7 +477,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
   const nomeDaClaquete = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
-      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
+      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
         <TextoDaClaquete texto={claquete} quebras />
       </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
@@ -584,7 +584,7 @@ function CardAbertoDaAgenda({ c, origem, noApelido, fechar, abrir, corrigirLiber
           {etapa === 'caiu' ? (
             <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
           ) : (
-            <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))}>
               <TextoDaClaquete texto={claquete} />
             </GrifoDaPrioridade>
           )}

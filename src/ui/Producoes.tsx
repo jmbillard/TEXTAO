@@ -62,7 +62,7 @@ import { telaNaBusca } from '../modelo/buscaDasProducoes';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from './movimentoDasProducoes';
 import { plural } from './util';
-import { NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
+import { ehAClaquete, NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BolinhasDaArte } from './BolinhasDaArte';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
@@ -543,7 +543,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
       <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha ? apelido || c.claquete || undefined : undefined}>
-        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={!apelido && !!c.claquete} itens={itensDoMenu}>
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, apelido)} itens={itensDoMenu}>
           {claquete}
         </GrifoDaPrioridade>
       </span>
@@ -780,7 +780,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
       {soLeitura ? (
         texto
       ) : (
-        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} ehClaquete={!tituloDoFilme && !apelido && !!c.claquete} depois={<SeloDaVersao marca={selo} />}>
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, tituloDoFilme, apelido)} depois={<SeloDaVersao marca={selo} />}>
           {texto}
         </GrifoDaPrioridade>
       )}

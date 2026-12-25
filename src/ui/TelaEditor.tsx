@@ -51,7 +51,7 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
+import { ehAClaquete, planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
@@ -1381,7 +1381,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
           {comServidor && !doTour ? (
-            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(inicial.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(inicial.id))}>
               {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
             </GrifoDaPrioridade>
           ) : celular ? (
