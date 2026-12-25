@@ -1292,10 +1292,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
   // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai, como o Mandar para aprovar; o Enter envia.
   // No celular, no alto da tela
-  const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
+  const [resumoDoEnviar, setResumoDoEnviar] = useState<DOMRect | null>(null);
   const abrirOResumo = () => {
-    if (resumoDoEnvio) return;
-    setResumoDoEnvio(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
+    if (resumoDoEnviar) return;
+    setResumoDoEnviar(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
     if (await mandarTrello()) await irAoProximo();
@@ -2087,9 +2087,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
-      {resumoDoEnvio && botao.acao === 'mandar' && (
+      {resumoDoEnviar && botao.acao === 'mandar' && (
         <ResumoDoEnviar
-          ancora={resumoDoEnvio}
+          ancora={resumoDoEnviar}
           celular={celular}
           vai={{ claquete: claqueteNoTopo, praca: meta.praca ?? '', artes: nAProduzir, complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard] }}
           pendencias={lista}
@@ -2098,7 +2098,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           oQueFaz={botao.oQueFaz}
           ir={irAsPendencias}
           enviar={() => void enviarDeVez()}
-          fechar={() => setResumoDoEnvio(null)}
+          fechar={() => setResumoDoEnviar(null)}
         />
       )}
     </div>

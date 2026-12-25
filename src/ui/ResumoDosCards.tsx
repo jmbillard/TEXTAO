@@ -3,7 +3,7 @@ import { telaFinal, type FilmeNaSequencia } from '../filmes/sequencia';
 import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { anotacao, envioDesligado, soVeAPrevia } from './Filmes';
 import { plural } from './util';
-import './resumoDoEnvio.css';
+import './resumoDosCards.css';
 
 /** O botão do topo da prévia que abre o resumo (V10): quem cria os cards é o PROMeiro. */
 export const CRIAR_CARDS = { botao: 'Criar cards', fazendo: 'Criando cards…' };
@@ -16,12 +16,12 @@ const nascem = ({ filmes, semanas }: { filmes: number; semanas: number }) => {
 const feitos = (n: number) => (n ? `${n} já ${n === 1 ? 'criado' : 'criados'}` : 'nenhum criado ainda');
 
 /**
- * O resumo do Enviar (#84, V10): a conta, os cards que vão nascer, quantos já existem, o que fica de fora (os com
+ * O resumo do Criar cards (#84, V10): a conta, os cards que vão nascer, quantos já existem, o que fica de fora (os com
  * pergunta e o pôster sem filme; o toque volta ao card), o resultado em cada filme e o botão do fim, que conta
  * cards (não filmes). A mesma peça na tela final do celular (o último item da faixa) e
  * no balão do botão do topo do computador, que mostra o resumo antes de criar os cards.
  */
-export function ResumoDoEnvio({
+export function ResumoDosCards({
   previaId,
   seq,
   atual,
@@ -48,7 +48,7 @@ export function ResumoDoEnvio({
   const nota = (k: number) => (seq[k].completar !== undefined ? 'pôster sem filme' : anotacao(seq[k].filme));
   const cards = fim.nascem.filmes + fim.nascem.semanas;
   return (
-    <section className={`resumo-do-envio ${className}`.trim()} aria-label="O resumo da prévia" aria-current={atual || undefined}>
+    <section className={`resumo-dos-cards ${className}`.trim()} aria-label="O resumo da prévia" aria-current={atual || undefined}>
       <div className="sf-corpo">
         <h2 className="sf-conta">
           <span className="sf-parte">{plural(cards, 'card pronto', 'cards prontos')} ·</span> <span className="sf-parte">{plural(fim.pergunta, 'filme com pergunta', 'filmes com pergunta')}</span>
