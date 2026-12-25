@@ -1781,6 +1781,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
     // o voltar na altura da TelaDaEtapa e, nas três vistas, na vertical do título
     await p.locator('.etapa-voltar').waitFor();
     const seta = '.aberto-voltar svg';
+    await p.waitForTimeout(400); // a tela entra deslizando
     const daEtapa = await caixa(p, seta);
     await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), dia);
     await p.locator('.montar-celula').nth(2).waitFor();

@@ -64,6 +64,8 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 
 - [x] A ordem é Para distribuir, Em produção, Sem escala, Ausentes e De fora, com o número depois do nome.
 - [x] As claquetes de "Para distribuir" e de "Em produção" são o mesmo card: o nome com o código das versões e, embaixo, a etapa com a bolinha e as praças ("Produzindo · G5").
+- [x] Cada card na própria linha, como na Pauta (25/12/2026): a claquete com card do G5 e card de SP são duas, em "Em produção", em "Para distribuir" e na posição, cada uma com a etapa dela. A de SP termina em "SP"; a do G5 não leva nada. A "PRACAS" aparece separada, e mudar o dia ou publicar grava cada uma com o próprio nome.
+- [x] A lupa acha a claquete pelo nome como a tela o mostra, com a praça e o código, e pelo nome guardado.
 - [x] O "Distribuir" fica na linha do rótulo do grupo.
 - [x] A coluna que continua para baixo termina esmaecendo.
 - [x] O grupo sem nada mostra só o nome e o 0, sem "ninguém", "todos escalados", "nada de fora" nem frase de ajuda.

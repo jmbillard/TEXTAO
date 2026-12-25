@@ -2497,7 +2497,7 @@ pauta também tem a linha da praça dele, em qualquer dia lido, a outra fica "se
 gravada com "SP".
 A linha **"PRACAS"** ("Feira 28/12 PRACAS") diz que aquele editor faz todas: vira uma linha por card, no mesmo dia e com o
 mesmo editor, com as infos repetidas, e nenhuma vai para o **Para escalar**. A que também está escrita à parte no dia fica
-só com a escrita à parte. Mover uma, trocar o editor dela ou publicar grava cada uma com o próprio nome.
+só com a escrita à parte. Mover uma, trocar o editor dela, mudar o dia no Montar a pauta ou publicar grava cada uma com o próprio nome.
 A Produção de código solto ou de letra M, P, N ou H no nome ("28/12 AH", "28/12 N") casa com a linha no padrão
 ("28/12 (AH)", "28/12 (N)") só com o nome e o código iguais: é assim que a pauta a grava. O "(Mm)" do nome não é código.
 Se outra Produção da mesma praça também serve, ganha a não arquivada e, na mesma situação, a de nome igual ao gravado.
