@@ -1092,7 +1092,7 @@ async function andamentoComOCard(r) {
 function prepararOResumo(db) {
   const agora = new Date().toISOString();
   // #455: a atração e a prioridade ALTA da Produção (o card compacto da coluna mostra as dela)
-  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em, atracao, prioridade) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora, 'Série Fictícia', 'ALTA');
+  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em, atracao, prioridade, roteiro_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora, 'Série Fictícia', 'ALTA', 'agdhoje2');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('lia.moraes@exemplo.com', 'Lia Moraes', 'agdhoje1');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('jean.bastos@exemplo.com', 'Jean Bastos', 'agdhoje2');
   // #336: o redator do agdhoje2 com um nome longo de propósito (o card resumido mostra o curto)

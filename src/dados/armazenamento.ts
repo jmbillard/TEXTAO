@@ -2087,6 +2087,9 @@ export interface AndamentoDoProjeto {
   repo: string;
 }
 /** A Semana da pauta da edição (#94): qualquer dia da semana (sem ele, a de hoje). Sem o Postgres do Teable, o erro diz. */
+/** As Produções da Agenda da Fila que caem entre `de` e `ate` pelo critério; `ha`: existe alguma Produção. */
+export const lerAgendaDasProducoes = (de: string, ate: string, criterio: string, sinal?: AbortSignal) =>
+  pedir<{ ha: boolean; cards: { roteiro: string | null; andamento: Andamento }[] }>(`/api/producoes/agenda?${new URLSearchParams({ de, ate, criterio }).toString()}`, sinal ? { signal: sinal } : undefined);
 /** A tela de produções (#109): as Produções abertas num bloco por praça (nada do Trello). */
 export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes/por-praca');
 /** A busca da tela de produções (#161): no histórico todo (também os entregues antigos), pela claquete, pela atração e

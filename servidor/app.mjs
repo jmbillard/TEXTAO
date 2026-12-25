@@ -7256,6 +7256,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: await pessoasDosCards() });
     }
+    if (caminho === '/api/producoes/agenda') {
+      // a Agenda da Fila: todas as Produções que caem entre `de` e `ate` pelo critério (src/modelo/agendaDaProducao.ts),
+      // nas praças da pessoa, como as Produções da edição (quem monta a pauta vê todas). Nada do Trello
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const busca = new URL(req.url, 'http://x').searchParams;
+      const criterio = busca.get('criterio') ?? 'exibicao';
+      if (!['exibicao', 'entrada', 'entrega'].includes(criterio) || !busca.get('de') || !busca.get('ate')) return json(res, 400, { erro: 'Mande de, ate (AAAA-MM-DD) e o critério (exibicao, entrada ou entrega).' });
+      const { de, ate } = periodoDoPedido(busca);
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const lidas = producoes.naAgenda({ de, ate, criterio, pracas: pode(eu, 'pauta') ? null : eu.pracas, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas) });
+      const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(lidas.cards.map((c) => c.andamento.card)), await atracoesDoCadastro());
+      return json(res, 200, { ha: lidas.ha, cards: lidas.cards.map((c, i) => ({ ...c, andamento: { ...c.andamento, card: cards[i] } })) });
+    }
     if (caminho === '/api/inicio/aberto') {
       // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;
       // fica guardado por pessoa quando ela viu o card. Só o que o PROMeiro guarda: nada do Trello
