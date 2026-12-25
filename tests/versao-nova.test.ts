@@ -17,3 +17,12 @@ it('na volta do servidor, só os arquivos do início que mudaram vão para o cac
   await adiantarAVersaoNova();
   expect(adiantados()).toHaveLength(2);
 });
+
+it('com a economia de dados ligada, não baixa nada', async () => {
+  vi.stubEnv('DEV', false);
+  vi.stubGlobal('navigator', { connection: { saveData: true } });
+  const pedir = vi.fn();
+  vi.stubGlobal('fetch', pedir);
+  await adiantarAVersaoNova();
+  expect(pedir).not.toHaveBeenCalled();
+});
