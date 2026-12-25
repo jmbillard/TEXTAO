@@ -57,4 +57,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] O título, o par e os botões ficam sempre à vista, e só a tabela rola, com o cabeçalho das colunas preso. A rolagem fica dentro do recuo da janela, longe do canto arredondado.
 - [x] Sem a permissão do prazo no card que fica, o prazo do outro card aparece desligado, com o motivo na dica, e o do card que fica continua escolhido.
 - [x] Decisão do usuário (25/12/2026): depois de juntar, a conversa do card que fica mostra os comentários dos dois cards em ordem de data, com as respostas embaixo do comentário delas, e a janela não ganha texto novo por isso.
+- [x] A arte de vários tipos aparece item a item, com o tipo no nome ("HOJE (RDP)", "HOJE (CRT)"), e cada uma se renomeia e se apaga sozinha.
+- [x] No leitor de tela, cada opção diz a coluna ("do que fica", "do que sai", "os dois juntos") e se cada arte está entregue.
+- [x] Se a resposta do servidor se perde, a janela confere se juntou antes de dizer qualquer coisa: juntados, ela fecha e a caixinha do Desfazer aparece.
 - [x] Cada linha da tabela é uma parada do Tab, e as setas trocam a opção.

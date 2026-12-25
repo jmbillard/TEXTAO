@@ -4,6 +4,7 @@
 
    - `cards`: { [id]: { nome?, prazo?, lista?, checklists?: [{ id?, nome?, itens: [{ nome, feito? }] }], membros?, anexos?: [{ id, url }] } }
    - `estado.recusar(pedido)`: a recusa de um pedido (true: 400; um número: esse status);
+   - `estado.perder(pedido)`: o Trello faz e a resposta se perde (504);
    - `estado.atraso`: os milissegundos de cada resposta (a corrida de dois pedidos ao mesmo tempo);
    - `pedidos`: o que chegou ({ metodo, caminho, consulta }, sem a chave e o token).
    Os ajudantes (`itensDe`, `checklistsDe`) leem o estado como a asserção quer. */
@@ -16,6 +17,7 @@ export function trelloFalso(cards = {}, { quadro = 'quadroFalso' } = {}) {
   const novoId = (tipo) => `${tipo}${++n}`;
   const estado = {
     recusar: null,
+    perder: null,
     atraso: 0,
     /** id do card → { lista, arquivado, membros: [], anexos: [] } */
     cards: new Map(),
@@ -49,6 +51,11 @@ export function trelloFalso(cards = {}, { quadro = 'quadroFalso' } = {}) {
     pedidos.push(p);
     const recusa = estado.recusar?.(p);
     if (recusa) return new Response('recusado de mentira', { status: typeof recusa === 'number' ? recusa : 400 });
+    const feito = await responder(metodo, caminho, consulta);
+    // a resposta que se perde: o Trello fez, e quem pediu não sabe
+    return estado.perder?.(p) ? new Response('tempo esgotado de mentira', { status: 504 }) : feito;
+  }
+  function responder(metodo, caminho, consulta) {
     let m;
     if ((m = /^\/cards\/([^/]+)\/checklists$/.exec(caminho)) && metodo === 'GET') return estado.cards.has(m[1]) ? Response.json(checklistsDoCard(m[1])) : nao();
     if ((m = /^\/cards\/([^/]+)$/.exec(caminho))) {
@@ -68,6 +75,7 @@ export function trelloFalso(cards = {}, { quadro = 'quadroFalso' } = {}) {
       estado.comentarios.push(c);
       return Response.json({ id: c.id });
     }
+    if ((m = /^\/cards\/([^/]+)\/actions$/.exec(caminho)) && metodo === 'GET') return Response.json(estado.comentarios.filter((c) => c.card === m[1]).map((c) => ({ id: c.id, data: { text: c.texto } })));
     if ((m = /^\/actions\/([^/]+)$/.exec(caminho)) && metodo === 'DELETE') {
       if (!estado.comentarios.some((c) => c.id === m[1])) return nao();
       estado.comentarios = estado.comentarios.filter((c) => c.id !== m[1]);

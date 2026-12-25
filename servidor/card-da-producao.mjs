@@ -362,6 +362,9 @@ export function passosDoChecklist(p, mudancas, itens, trello) {
     return [
       {
         nome: 'item-incluido',
+        // sem saber se entrou (a resposta se perdeu), o contrário é tirar o item que o checklist não tinha
+        previa: () => [{ tipo: 'item-incluido', card: p.cardId, nome: m.depois, conhecidos: itens.map((i) => i.id) }],
+        emPartes: true,
         fazer: async () => {
           posto = await trello.incluirItemNoCard(p.cardId, lista, m.depois, marcadas.has(chaveDeArte(m.depois)));
           lista ??= posto.lista;

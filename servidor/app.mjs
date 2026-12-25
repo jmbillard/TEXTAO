@@ -1924,6 +1924,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     },
   });
   void juntarCards.retomar();
+  const retomadaDoJuntar = agendar(() => juntarCards.retomar(), UM_MINUTO);
+  retomadaDoJuntar?.unref?.();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
   /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
@@ -2121,7 +2123,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar, tempos: t = null, chegou = null }) {
     // #495: o eco do que a junção em andamento escreve no Trello espera ela gravar no PROMeiro
     await juntarCards.emCurso();
-    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
+    // #608: o card arquivado por uma junção que falhou e ainda está voltando não sai da tela
+    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro)).filter((ev) => ev.tipo !== 'arquivada' || !juntarCards.voltando(ev.cardId));
     // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
     // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
     const deFilme = await cardsNovosDeFilme(eventos, criar, pracasDeAgora);
@@ -9812,6 +9815,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A primeira releitura da produção da arte (depois da carga inicial), e reler de novo. */
   app.releituraPronta = releituraPronta;
   // #255: a releitura dos checklists dos cards, sem esperar os 5 minutos (os testes)
+  app.retomarOJuntar = () => juntarCards.retomar();
   app.releituraDosChecklists = () => checklistDoCard.releitura();
   app.relerAProducao = relerAProducao;
   /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
@@ -9853,6 +9857,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
     clearInterval(leituraDosChecklists);
+    clearInterval(retomadaDoJuntar);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
     clearInterval(reenvioDosCadastros);

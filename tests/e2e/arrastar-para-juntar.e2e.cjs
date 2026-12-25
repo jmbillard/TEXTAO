@@ -12,6 +12,7 @@
 //   Shift + Enter vale com o foco no campo, num texto e em lugar nenhum, e a tecla presa não; o × fecha como o Cancelar;
 //   juntado, os três sistemas ficam como a tabela dizia, e o Desfazer devolve tudo;
 // - `oCardMudou`: o card que muda com a janela aberta não se junta; a janela diz, relê e guarda as escolhas;
+// - `semResposta`: o juntar cuja resposta se perde fecha a janela e mostra o Desfazer; o nome de cada opção diz a coluna;
 // - `semOPrazo`: quem não muda o prazo do card que fica vê o do outro card desligado, com o motivo na dica;
 // - `noCardAberto`: na janela aberta pelo card, o Esc no balão da pessoa fecha só o balão: a janela e o card ficam;
 // - `noDedo`: no tablet, segurar levanta e parar 2 s junta; no celular, em pé e deitado, o arrasto só muda a coluna.
@@ -392,6 +393,29 @@ async function oRodape(janela, onde, { comDica = true } = {}) {
   if (comDica) assert.ok(Math.abs((await caixaDe(dica)).x - tabela.x) <= 1, `${onde}: a dica à esquerda`);
 }
 
+async function semResposta(m) {
+  await m.voltar();
+  const antes = m.foto();
+  const tela = await abrirAsProducoes(m);
+  const { p } = tela;
+  const janela = await abrirOJuntar(p, m);
+  // o leitor de tela ouve a coluna e o estado de cada arte
+  assert.equal(await valor(janela, 'artes', DO_FICA).getAttribute('aria-label'), 'do que fica: HOJE, entregue; AMANHÃ, por fazer; DOMINGO, por fazer');
+  assert.match(await valor(janela, 'prazo', DO_SAI).getAttribute('aria-label'), /^do que sai: .* às 10h$/);
+  // o servidor junta, e a rede cai antes de a resposta chegar
+  await p.route('**/api/producoes/juntar', async (r) => (await r.fetch(), await r.abort()));
+  await janela.locator('.confirmacao-acoes .primario').click();
+  const caixinha = p.locator('.desfazer', { hasText: 'Juntou' });
+  await caixinha.waitFor();
+  await janela.waitFor({ state: 'detached' });
+  await caixinha.getByRole('button', { name: 'Desfazer' }).click();
+  await caixinha.waitFor({ state: 'detached' });
+  await doCard(p, m.id.final).waitFor();
+  assert.deepEqual(m.foto(), antes);
+  ok('a resposta que se perde: a janela fecha com os cards juntados, e a caixinha desfaz');
+  await tela.fechar({ conferir: false });
+}
+
 async function semOPrazo(m) {
   await m.voltar();
   const permissoes = (com) => m.s.db.prepare(`UPDATE papeis SET permissoes = ${com ? "json_insert(permissoes, '$[#]', 'prazo')" : "(SELECT json_group_array(value) FROM json_each(permissoes) WHERE value <> 'prazo')"} WHERE id = 'designer'`).run();
@@ -508,7 +532,7 @@ async function noDedo(m) {
   ok('no celular, em pé e deitado: o arrasto não junta nem dá sinal');
 }
 
-const TODAS = { noMouse, asEscolhas, oCardMudou, semOPrazo, noCardAberto, noDedo };
+const TODAS = { noMouse, asEscolhas, oCardMudou, semResposta, semOPrazo, noCardAberto, noDedo };
 async function principal() {
   const pedidas = (process.env.SO || Object.keys(TODAS).join(',')).split(',');
   const m = await montar();

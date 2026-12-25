@@ -2481,9 +2481,35 @@ export interface PedidoDoJuntar {
   escolhas: EscolhasDoJuntar;
   artes: MudancasNasArtes;
   visto: string;
+  /** o id desta tentativa: por ele, a tela pergunta se juntou quando a resposta se perde */
+  pedido: string;
 }
-/** Juntar cards (#495) com as escolhas; responde o destino como a tela mostra. */
-export const juntarProducao = ({ sai, fica, ...escolhas }: PedidoDoJuntar) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, destino: fica, ...escolhas }) });
+/** Não deu para saber se os cards se juntaram: a resposta se perdeu, e o servidor não respondeu depois. */
+export class SemSaberSeJuntou extends Error {}
+/** Espera entre as perguntas de como ficou o juntar: uns 40 s, o bastante para a rede voltar e o Trello terminar. */
+const ESPERAS_DO_JUNTAR = [500, 1500, 3000, 5000, 10_000, 20_000];
+/**
+ * Manda o juntar. Sem a resposta do servidor (a rede caiu, o tempo acabou), pergunta a ele como ficou.
+ * @returns a resposta, ou null quando juntou e ela se perdeu; lança a recusa, ou `SemSaberSeJuntou`
+ */
+export async function mandarOJuntar<T>({ sai, pedido }: Pick<PedidoDoJuntar, 'sai' | 'pedido'>, mandar: () => Promise<T>, esperas = ESPERAS_DO_JUNTAR): Promise<T | null> {
+  try {
+    return await mandar();
+  } catch (e) {
+    if ((e as { corpo?: { erro?: string } | null }).corpo?.erro) throw e;
+  }
+  let naos = 0;
+  for (const ms of esperas) {
+    await new Promise((ok) => setTimeout(ok, ms));
+    const r = await pedir<{ estado: 'feita' | 'juntando' | 'nao' }>(`/api/producoes/juntar/pedido?${new URLSearchParams({ producao: sai, pedido }).toString()}`).catch(() => null);
+    if (r?.estado === 'feita') return null;
+    // o pedido ainda pode estar a caminho: vale o segundo "não"
+    if (r?.estado === 'nao' && ++naos > 1) throw new Error('A ligação com o servidor caiu: nada mudou. Tente de novo.');
+  }
+  throw new SemSaberSeJuntou('O servidor não respondeu, e não deu para saber se os cards se juntaram. Recarregue a página antes de tentar de novo.');
+}
+/** Juntar cards (#495) com as escolhas. */
+export const juntarProducao = ({ sai, fica, ...escolhas }: PedidoDoJuntar) => mandarOJuntar({ sai, pedido: escolhas.pedido }, () => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, destino: fica, ...escolhas }) }));
 /** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
 export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */

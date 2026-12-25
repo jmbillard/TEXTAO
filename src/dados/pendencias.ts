@@ -1,6 +1,6 @@
 import type { GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import type { CampoDaProducao, EntradaDasPendencias, IdDaListaAResolver } from '../modelo/pendencias';
-import { pedir, type PedidoDoJuntar, type RecriadoDaDuplicada } from './armazenamento';
+import { mandarOJuntar, pedir, type PedidoDoJuntar, type RecriadoDaDuplicada } from './armazenamento';
 
 /* As chamadas das Pendências (#594 a #602): a tela, a contagem da Configuração e as ações de cada aba. */
 
@@ -17,8 +17,9 @@ export const preencherNasPendencias = (producoes: string[], campo: CampoDaProduc
 export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista: IdDaListaAResolver) =>
   pedir<{ feito: true; producao: string; trello: boolean; teable?: boolean; passo: string; aviso?: string }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
 /** O Juntar das Duplicadas (#495), com as escolhas da confirmação (#608): o card `sai` entra no `fica`, e o juntar vira um passo dos Resolvidos (o `passo`,
-    para o Desfazer). */
-export const juntarPelasPendencias = ({ sai, ...pedido }: PedidoDoJuntar) => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, ...pedido }) });
+    para o Desfazer; null quando juntou e a resposta se perdeu). */
+export const juntarPelasPendencias = ({ sai, ...pedido }: PedidoDoJuntar) =>
+  mandarOJuntar({ sai, pedido: pedido.pedido }, () => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, ...pedido }) })).then((r) => r?.passo ?? null);
 /** As ações da Manutenção que escrevem pela própria rota (o Apagar vai pelo `apagarProducaoPelasPendencias`). */
 export type AcaoDaManutencao = 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable';
 /** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */

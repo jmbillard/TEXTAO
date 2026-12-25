@@ -14,7 +14,7 @@ import './comparacaoDosCards.css';
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio
    entre eles; a coluna em que os cards diferem vai no peso. Nenhum card vem marcado e nada diz qual sai: cada card com
    Produção tem a lixeira, que abre embaixo dele a confirmação (o `ConfirmarApagar`), e o card apagado fecha a vaga. Ao
-   lado da lixeira, o Juntar (#495) abre a confirmação do `ConfirmarJuntar`, com a escolha do outro card (a
+   lado da lixeira, o Juntar (#495) abre a confirmação do `ConfirmarJuntar`, com a escolha do card que fica (a
    `EscolhaNoBalao`) quando há mais de um; o card juntado também fecha a vaga. As artes aparecem uma vez: no bloco "Artes de cada card" quando mais de um card tem arte; senão, numa frase no próprio
    card. */
 
@@ -157,8 +157,8 @@ export function ComparacaoDosCards({ titulo, cards, apagar, juntar, recusa }: { 
                     <div className="cc-juntar-confirma">
                       {destinos.length > 1 && (
                         <div className="cc-fica">
-                          <span>O outro card</span>
-                          <EscolhaNoBalao rotulo="O outro card" valor={fica.card} opcoes={destinos.map((d) => ({ id: d.card, nome: d.codigo }))} escolher={(card) => setConfirmando({ card: c.card, acao: 'juntar', fica: card })} />
+                          <span>Fica o card</span>
+                          <EscolhaNoBalao rotulo="O card que fica" valor={fica.card} opcoes={destinos.map((d) => ({ id: d.card, nome: d.codigo }))} escolher={(card) => setConfirmando({ card: c.card, acao: 'juntar', fica: card })} />
                         </div>
                       )}
                       <ConfirmarJuntar key={fica.card} sai={cardDaConfirmacao(c)} fica={cardDaConfirmacao(fica)} juntar={(pedido) => juntar(pedido).then(() => setConfirmando(null))} cancelar={() => cancelar(c.card, 'juntar')} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { lerProducaoAberta, type PedidoDoJuntar, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
+import { desfazerOJuntar, lerProducaoAberta, type PedidoDoJuntar, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, juntarPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
@@ -286,8 +286,8 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   const juntar = async (caso: CasoDasPendencias, pedido: PedidoDoJuntar) => {
     const doCaso = (id: string) => caso.cards.filter(temProducao).find((c) => c.producao === id)!;
     const [sai, fica] = [doCaso(pedido.sai), doCaso(pedido.fica)];
-    const { passo } = await juntarPelasPendencias(pedido);
-    await tirarDoCaso(caso, sai, 'juntar', () => sairComCaixinha(sai.producao, async () => ({ texto: fraseDoJuntar(sai.codigo, fica.codigo), desfazer: () => desfazerPassoDasPendencias(passo) })));
+    const passo = await juntarPelasPendencias(pedido);
+    await tirarDoCaso(caso, sai, 'juntar', () => sairComCaixinha(sai.producao, async () => ({ texto: fraseDoJuntar(sai.codigo, fica.codigo), desfazer: async () => void (await (passo ? desfazerPassoDasPendencias(passo) : desfazerOJuntar(pedido.sai))) })));
   };
 
   /** Pede o desfazer ao servidor; recusado, o porquê fica no passo. @returns a resposta, ou null */

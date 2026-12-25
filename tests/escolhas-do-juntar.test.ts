@@ -45,6 +45,14 @@ describe('as escolhas do Juntar (#608)', () => {
     expect(nomes(artesQueFicam('artes', entregue, novo, {}))).toEqual(['HOJE:true', 'AMANHÃ:true', 'CHROMA:false']);
   });
 
+  it('a arte de outro tipo é outra arte, e o nome que os tipos têm em comum não vale para uma nova', () => {
+    const fica = card({ artes: [arte('HOJE (RDP)'), arte('HOJE (CRT)'), arte('GC')] });
+    const sai = card({ artes: [arte('HOJE (TV)', true), arte('HOJE (RDP)', true)] });
+    expect(nomes(artesQueFicam('artes', fica, sai, {}))).toEqual(['HOJE (RDP):true', 'HOJE (CRT):false', 'GC:false', 'HOJE (TV):true']);
+    expect(conferirEscolhas({ escolhas: {}, artes: { GC: 'Hoje' } }, fica, sai)).toEqual({ erro: 'Já há uma arte com o nome Hoje.' });
+    expect(conferirEscolhas({ escolhas: {}, artes: { 'HOJE CRT': 'HOJE' } }, card({ artes: [arte('HOJE (CRT)')] }), card({}))).toHaveProperty('artes');
+  });
+
   it('a lista dos dois juntos não repete o item', () => {
     expect(daListaQueFicam('juntar', ['a', 'b'], ['b', 'c'], (x) => x)).toEqual(['a', 'b', 'c']);
     expect(daListaQueFicam('sai', ['a', 'b'], ['b', 'c'], (x) => x)).toEqual(['b', 'c']);

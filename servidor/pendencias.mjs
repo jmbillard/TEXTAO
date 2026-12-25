@@ -22,7 +22,7 @@
  * Resolvidos (o passo inteiro, ou o item pelo id dele): antes de o card sair do Trello, a Produção volta; depois, o card
  * é recriado da cópia (#68, servidor/copia-do-card.mjs), com a confirmação da tela. A Produção que voltou por fora (a
  * caixinha do desfazer, o Desfazer do card aberto) conta como desfeita, também quando é apagada de novo depois.
- * POST /api/pendencias/juntar { producao, fica, escolhas?, artes?, visto? } é o Juntar das Duplicadas (#495, servidor/juntar-cards.mjs): o passo
+ * POST /api/pendencias/juntar { producao, fica, escolhas?, artes?, visto?, pedido? } é o Juntar das Duplicadas (#495, servidor/juntar-cards.mjs): o passo
  * desfaz a junção, no prazo dela.
  *
  * As Atrações (#600, #601, servidor/atracoes-das-pendencias.mjs): as atrações do cadastro sem key, sem projeto, sem output
@@ -334,11 +334,11 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   }
 
   /** O Juntar das Duplicadas (#495): o card que sai entra no que fica (servidor/juntar-cards.mjs) e devolve o passo. */
-  async function juntarDaDuplicada({ producao, fica, escolhas, artes, visto }, eu) {
+  async function juntarDaDuplicada({ producao, fica, escolhas, artes, visto, pedido }, eu) {
     const id = idDe(producao);
     const destino = idDe(fica);
     if (!id || !destino) return { status: 400, corpo: { erro: 'Falta o card que sai e o que fica.' } };
-    const r = await juntarCards.juntar({ producao: id, destino, escolhas, artes, visto }, { por: porDe(eu), eu });
+    const r = await juntarCards.juntar({ producao: id, destino, escolhas, artes, visto, pedido }, { por: porDe(eu), eu });
     if (r.status !== 200) return r;
     const contexto = { claquete: producoes.uma(id).claquete, fica: producoes.uma(destino).claquete };
     return { ...r, passo: { lista: 'duplicadas', itens: [{ tipo: JUNTAR_DA_DUPLICADA, alvo: id, marca: r.corpo.em, contexto }] } };

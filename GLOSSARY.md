@@ -1384,6 +1384,7 @@ abre também pelo arrasto, nas Produções:
   - as listas (artes, alterações, anexos e designers) juntam, ou ficam só as de um dos cards; o padrão é juntar;
   - os campos (nome e claquete, atração, prazo, descrição e roteiro) vêm de um card só. O padrão é o card que fica; o
     campo vazio nele e preenchido no que sai vem do que sai. A pessoa pode trocar.
+  A arte de outro tipo é outra arte ("HOJE (RDP)" e "HOJE (CRT)"): cada uma tem o nome, a escolha e a entrega dela.
   A mesma arte nos dois cards, pelo nome, conta uma vez. Entregue num deles e por fazer no outro, fica entregue, seja
   qual for o card que fica (decisão do usuário, 23/12/2026). A arte entregue que não fica no card aparece riscada na
   coluna dela, e o botão de juntar diz quantas saem ("1 arte entregue sai do card"); a renomeada continua no card e não

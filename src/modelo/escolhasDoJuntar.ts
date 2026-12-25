@@ -4,11 +4,12 @@
    arte entregue num card e por fazer no outro fica entregue, seja qual for o card que fica (decisão do usuário,
    23/12/2026). A tela mostra o que esta regra diz, e o servidor (servidor/juntar-cards.mjs) grava por ela. O mesmo módulo
    serve aos dois: só sintaxe que o Node apaga. */
+import { semOTipo } from './arteNoTexto.ts';
 import { ehAlteracao, recusaDoTamanho, semEspacoSobrando } from './alteracoes.ts';
 import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 
-/** Uma arte (ou alteração) do card; no card Entregue, toda arte conta como feita (#382). */
+/** Uma arte (ou alteração) do card, item a item do checklist: a de outro tipo ("HOJE (RDP)", "HOJE (CRT)") é outra; no card Entregue, toda arte conta como feita (#382). */
 export interface ArteDoJuntar {
   nome: string;
   feita: boolean;
@@ -148,7 +149,9 @@ export function recusaDoNomeNovo(id: string, novo: string, fica: CardComPartes, 
   if (grande) return grande;
   const chave = chaveDeArte(novo);
   const deOutra = (outra: string) => outra !== id && (outra === chave || chaveDeArte(mudancas[outra] ?? '') === chave);
-  const repetida = [...fica.artes, ...sai.artes].some((a) => deOutra(idDaArte(a)));
+  // o nome que duas ou mais artes têm antes do tipo é o de todas elas: a nova entraria nesse grupo
+  const tipos = new Set([...fica.artes, ...sai.artes].filter((a) => idDaArte(a) !== id && chaveDeArte(semOTipo(a.nome)) === chave && idDaArte(a) !== chave).map(idDaArte));
+  const repetida = tipos.size > 1 || [...fica.artes, ...sai.artes].some((a) => deOutra(idDaArte(a)));
   return repetida ? `Já há uma arte com o nome ${novo}.` : null;
 }
 

@@ -67,7 +67,7 @@ type Pedido = { metodo: string; caminho: string; consulta: Record<string, string
 type Falso = {
   buscar: (u: string, i?: RequestInit) => Promise<Response>;
   pedidos: Pedido[];
-  estado: { recusar: null | ((p: Pedido) => boolean | number); atraso: number; itens: { id: string; card: string; name: string; state: string }[]; checklists: { id: string; card: string }[]; comentarios: { id: string; card: string; texto: string }[] };
+  estado: { perder: null | ((p: Pedido) => boolean); recusar: null | ((p: Pedido) => boolean | number); atraso: number; itens: { id: string; card: string; name: string; state: string }[]; checklists: { id: string; card: string }[]; comentarios: { id: string; card: string; texto: string }[] };
   itensDe: (card: string) => string[];
   checklistsDe: (card: string) => number;
   cardDe: (card: string) => { nome: string; prazo: string | null; lista: string | null; arquivado: boolean; membros: string[] };
@@ -164,7 +164,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
       atracoesNoTeable: producaoDaArte.map((l) => ((l.fields.atracao ?? []) as { id: string }[]).map((x) => x.id)),
     };
   };
-  return { tudo, partes, juntarCom, teable, db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
+  return { tudo, partes, juntarCom, retomar: () => (app as unknown as { retomarOJuntar: () => Promise<void> }).retomarOJuntar(), teable, db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
 }
 
 describe('juntar cards (#495)', () => {
@@ -614,7 +614,7 @@ describe('juntar cards com as escolhas (#608)', () => {
   });
 
   it('o Trello ou o Teable que recusa em qualquer passo não muda nada', async () => {
-    const { juntarCom, artes: _, b, c, tudo, trello, teable } = await cheio();
+    const { juntarCom, b, c, tudo, trello, teable, retomar } = await cheio();
     const antes = tudo();
     const mudancas = { VINHETA: 'VINHETA NOVA', GC: null };
     const escolhas = { ...TUDO_DO_SAI, artes: 'juntar' };
@@ -637,8 +637,196 @@ describe('juntar cards com as escolhas (#608)', () => {
     trello.estado.recusar = null;
     teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
     expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O Teable recusou/);
+    // o Teable que falhou pode ter gravado: a volta espera ele responder
     teable.estado.falhar = null;
+    await retomar();
     igualAoDeAntes(tudo(), antes);
+  });
+
+  it('a resposta do Trello que se perde em qualquer passo: ele fez, e a junção desfaz também esse passo', async () => {
+    const { juntarCom, b, c, tudo, trello, linha } = await cheio();
+    const antes = tudo();
+    const escolhas = { ...TUDO_DO_SAI, artes: 'juntar', alteracoes: 'juntar' };
+    const mudancas = { VINHETA: 'VINHETA NOVA', GC: null };
+    let passo = 0;
+    let r: Resposta;
+    do {
+      let n = 0;
+      passo++;
+      trello.estado.perder = (p) => p.metodo !== 'GET' && ++n === passo;
+      r = await juntarCom(b, c, escolhas, mudancas);
+      if (r.status === 200) break;
+      expect(r.corpo.erro, `a escrita ${passo}`).toMatch(/^O Trello recusou: .* 504 .*Nada mudou\.$/);
+      expect(linha(b).apagada).toBeNull();
+      igualAoDeAntes(tudo(), antes);
+    } while (passo < 60);
+    expect(passo).toBeGreaterThan(9);
+  });
+
+  it('a resposta perdida ao criar o checklist não deixa checklist sobrando', async () => {
+    const { juntar, trello, b, c } = await preparado();
+    for (const passo of [1, 2, 3]) {
+      let n = 0;
+      trello.estado.perder = (p) => p.metodo !== 'GET' && ++n === passo;
+      expect((await juntar(b, c)).status).toBe(502);
+      expect(trello.checklistsDe(card(53)), `a escrita ${passo}`).toBe(0);
+    }
+  });
+
+  it('a volta que o Trello não deixa: a resposta diz, os cards esperam, e a retomada tenta até conseguir', async () => {
+    const { juntarCom, juntar, b, c, a, tudo, trello, retomar, avisar, naTela } = await cheio();
+    const antes = tudo();
+    let fora = false;
+    trello.estado.perder = (p) => p.metodo === 'PUT' && p.consulta.closed === 'true' && (fora = true);
+    trello.estado.recusar = (p) => fora && p.metodo !== 'GET' && 503;
+    const r = await juntarCom(b, c, TUDO_DO_SAI);
+    expect([r.status, r.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não voltou ao que era/)]);
+    expect(trello.cardDe(card(52)).arquivado).toBe(true);
+    // o aviso do arquivamento não tira o card da tela, e ele não se junta a outro enquanto não volta
+    await avisar('updateCard', { card: { id: card(52), name: 'NOVELA SINFONIA 20-12 SP', closed: true }, old: { closed: false }, list: { id: 'entradaSP', name: 'SP ENTRADA' } });
+    expect(await naTela()).toContain(b);
+    expect((await juntar(b, a)).corpo.erro).toMatch(/ainda está voltando no Trello/);
+    await retomar();
+    expect(trello.cardDe(card(52)).arquivado).toBe(true);
+    // volta uma escrita por vez: a retomada continua de onde parou
+    for (let i = 0; i < 40 && trello.estado.recusar; i++) {
+      let n = 0;
+      trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n > 1 && 503;
+      await retomar();
+      if (n <= 1) trello.estado.recusar = null;
+    }
+    igualAoDeAntes(tudo(), antes);
+    trello.estado.perder = null;
+    expect((await juntarCom(b, c, TUDO_DO_SAI)).status).toBe(200);
+  });
+
+  it('o servidor que cai no meio: na subida, o que a junção fez no Trello volta', async () => {
+    const { juntarCom, b, c, db, tudo, trello, retomar } = await cheio();
+    const antes = tudo();
+    trello.estado.perder = (p) => p.consulta.closed === 'true';
+    trello.estado.recusar = (p) => p.consulta.closed === 'false' && 503;
+    expect((await juntarCom(b, c, TUDO_DO_SAI)).status).toBe(502);
+    db.prepare("UPDATE juntadas SET estado = 'juntando'").run();
+    trello.estado.recusar = trello.estado.perder = null;
+    await retomar();
+    igualAoDeAntes(tudo(), antes);
+    expect(db.prepare('SELECT estado FROM juntadas').get()).toEqual({ estado: 'falhou' });
+  });
+
+  it('o card que muda enquanto o Trello escreve: nada se grava, o Trello volta, e a resposta diz quando ele não voltou', async () => {
+    const { juntarCom, b, c, db, tudo, trello, retomar } = await cheio();
+    const daTela = tudo();
+    let mexeu = false;
+    // a mudança chega no último passo, depois da conferência do começo
+    const mexer = (p: Pedido) => {
+      if (p.consulta.closed === 'true') (mexeu = true), db.prepare("UPDATE producoes SET descricao = 'escrita no meio' WHERE id = ?").run(c);
+      return false;
+    };
+    trello.estado.recusar = mexer;
+    const r = await juntarCom(b, c, { descricao: 'sai', nome: 'sai' });
+    expect([r.status, r.corpo.erro, mexeu]).toEqual([409, expect.stringMatching(/mudou enquanto juntava.*Nada mudou\.$/), true]);
+    db.prepare("UPDATE producoes SET descricao = '' WHERE id = ?").run(c);
+    igualAoDeAntes(tudo(), daTela);
+    trello.estado.recusar = (p) => mexer(p) || (p.consulta.closed === 'false' && 503);
+    expect((await juntarCom(b, c, { descricao: 'sai', nome: 'sai' })).corpo.erro).toMatch(/ainda não voltou ao que era/);
+    trello.estado.recusar = null;
+    await retomar();
+    db.prepare("UPDATE producoes SET descricao = '' WHERE id = ?").run(c);
+    igualAoDeAntes(tudo(), daTela);
+  });
+
+  it('o fogo, o uso de IA e o designer da arte mudados com a janela aberta também contam como mudança', async () => {
+    const { partes, post, ana, caio, b, c } = await cheio();
+    for (const [caminho, corpo, quem] of [['fogo', { arte: 'GC', nivel: 2 }, ana], ['ia', { arte: 'GC', nivel: 1 }, ana], ['designer-da-arte', { arte: 'GC', designer: 'Ana Souza', entra: true }, caio]] as const) {
+      const { visto } = (await partes(b, c)).corpo;
+      expect((await post(quem, `/api/producoes/${caminho}`, { producao: c, ...corpo })).status, caminho).toBe(200);
+      expect((await post(ana, '/api/producoes/juntar', { producao: b, destino: c, escolhas: {}, visto })).status, caminho).toBe(409);
+    }
+  });
+
+  it('a resposta que não chegou à tela: o pedido diz se juntou', async () => {
+    const { partes, post, ana, b, c, desfazer } = await cheio();
+    const comoFicou = async (pedido: string) => ((await (await ana(`/api/producoes/juntar/pedido?${new URLSearchParams({ producao: b, pedido })}`)).json()) as { estado: string }).estado;
+    expect(await comoFicou('p1')).toBe('nao');
+    const { visto } = (await partes(b, c)).corpo;
+    expect((await post(ana, '/api/producoes/juntar', { producao: b, destino: c, escolhas: {}, visto, pedido: 'p1' })).status).toBe(200);
+    expect([await comoFicou('p1'), await comoFicou('p2')]).toEqual(['feita', 'nao']);
+    expect((await desfazer(b)).status).toBe(200);
+    expect(await comoFicou('p1')).toBe('nao');
+  });
+
+  it('o roteiro do outro card traz o vínculo das artes, o texto lido e a Claquete; a nota e o checklist visto acompanham', async () => {
+    const { juntarCom, desfazer, b, c, db, ana, trello, artes } = await cheio();
+    db.prepare("UPDATE producoes SET artes_origem = ?, texto_visto = 'texto de B' WHERE id = ?").run(JSON.stringify({ [chaveDeArte('CHROMA')]: 'CHROMA', [chaveDeArte('LETTERING')]: 'LETRAS' }), b);
+    const linhaDe = (id: string) => db.prepare('SELECT claquete_id, artes_origem, texto_visto, checklist_visto FROM producoes WHERE id = ?').get(id) as Record<string, string>;
+    const [deB, deC] = [linhaDe(b), linhaDe(c)];
+    const doRoteiro = (id: string) => (db.prepare('SELECT claquete_id AS k FROM roteiros WHERE id = ?').get(id) as { k: string }).k;
+    const antes = [doRoteiro('rotB'), doRoteiro('rotC')];
+    expect((await juntarCom(b, c, { roteiro: 'sai', nome: 'fica' }, { LETTERING: 'LETTERING NOVO' })).status).toBe(200);
+    const depois = linhaDe(c);
+    expect(JSON.parse(depois.artes_origem)).toMatchObject({ [chaveDeArte('CHROMA')]: 'CHROMA', [chaveDeArte('LETTERING NOVO')]: 'LETRAS' });
+    expect(depois.texto_visto).toBe('texto de B');
+    // o roteiro é da Claquete do card em que ficou
+    expect([depois.claquete_id, doRoteiro('rotB')]).toEqual([deC.claquete_id, deC.claquete_id]);
+    // o checklist visto tem o que a junção pôs no Trello: a leitura seguinte não muda nada
+    const vistos = (JSON.parse(depois.checklist_visto) as { itens: { nome: string; feito: boolean }[] }).itens.map((i) => `${i.nome}:${i.feito ? 'complete' : 'incomplete'}`);
+    expect(vistos.sort()).toEqual(trello.itensDe(card(53)).sort());
+    const lidas = await artes(c);
+    await ana(`/api/producoes/aberta?producao=${c}`);
+    expect(await artes(c)).toEqual(lidas);
+    // a nota escrita depois numa alteração de B volta com ela
+    db.prepare("INSERT INTO notas_das_alteracoes (id, producao, arte, autor_email, autor_nome, papel, texto, em) VALUES ('depois', ?, ?, 'ana@empresa.com', 'Ana Souza', 'designer', 'escrita depois', ?)").run(c, chaveDeArte('ALTERAÇÃO: trocar a fonte'), ha(0));
+    expect((await desfazer(b)).status).toBe(200);
+    expect(db.prepare("SELECT producao FROM notas_das_alteracoes WHERE id = 'depois'").get()).toEqual({ producao: b });
+    expect([linhaDe(b).claquete_id, doRoteiro('rotB'), doRoteiro('rotC')]).toEqual([deB.claquete_id, ...antes]);
+    expect(JSON.parse(linhaDe(c).checklist_visto).itens).toEqual(JSON.parse(deC.checklist_visto).itens);
+  });
+
+  /** B (sai) e C (fica), na Produzindo, com as artes dadas. */
+  const comArtes = async (deB: string, deC: string, etapaDeC = 'PRODUZINDO') => {
+    const producaoDaArte = linhas();
+    producaoDaArte[1].fields.artes = deB;
+    Object.assign(producaoDaArte[2].fields, { artes: deC, status: `["${etapaDeC}"]`, entregue: etapaDeC === 'ENTREGUE' });
+    return preparado({ producaoDaArte });
+  };
+
+  it('a arte de vários tipos: renomear um tipo mexe só nele, e nenhuma arte some', async () => {
+    const { juntarCom, desfazer, partes, artes, b, c, db } = await comArtes('GC (A) | VINHETA', 'GC (A) | GC (B) | VINHETA');
+    expect((await partes(b, c)).corpo.fica.artes.map((a) => a.nome)).toEqual(['GC (A)', 'GC (B)', 'VINHETA']);
+    const itens = () => { const l = db.prepare('SELECT artes, artes_renomeadas, artes_novas, artes_apagadas FROM producoes WHERE id = ?').get(c); return l; };
+    const antes = itens();
+    expect((await juntarCom(b, c, {}, { 'GC A': 'ABERTURA NOVA' })).status).toBe(200);
+    expect(await artes(c)).toEqual(['ABERTURA NOVA:false', 'GC (B):false', 'VINHETA:false']);
+    expect((await desfazer(b)).status).toBe(200);
+    expect(itens()).toEqual(antes);
+  });
+
+  it('a entregue de um tipo continua entregue, e a de outro tipo não ganha a entrega dela', async () => {
+    const x = await comArtes('HOJE (RDP) | HOJE (CRT) | GC', 'HOJE (RDP)', 'ENTREGUE');
+    const { juntarCom, post, caio, artes, b, c, db, partes } = x;
+    expect((await post(caio, '/api/producoes/arte', { producao: b, arte: 'HOJE', acao: 'marcar' })).status).toBe(200);
+    expect((await partes(b, c)).corpo.sai.artes).toEqual([{ nome: 'HOJE (RDP)', feita: true }, { nome: 'HOJE (CRT)', feita: true }, { nome: 'GC', feita: false }]);
+    expect((await juntarCom(b, c, { artes: 'sai' })).status).toBe(200);
+    expect(await artes(c)).toEqual(['HOJE:true', 'GC:false']);
+    expect((JSON.parse((db.prepare('SELECT artes_marcadas AS m FROM producoes WHERE id = ?').get(c) as { m: string }).m) as string[]).map(chaveDeArte).sort()).toEqual(['HOJE CRT', 'HOJE RDP']);
+    await parar?.();
+    parar = null;
+    const y = await comArtes('HOJE (TV)', 'HOJE (RDP)');
+    expect((await y.post(y.caio, '/api/producoes/arte', { producao: y.b, arte: 'HOJE (TV)', acao: 'marcar' })).status).toBe(200);
+    expect((await y.juntarCom(y.b, y.c, {})).status).toBe(200);
+    expect(JSON.parse((y.db.prepare('SELECT artes_marcadas AS m FROM producoes WHERE id = ?').get(y.c) as { m: string }).m)).toEqual(['HOJE (TV)']);
+  });
+
+  it('os designers, o fogo e o uso de IA seguem a arte quando ela passa a ter vários tipos ou deixa de ter', async () => {
+    const { juntarCom, post, ana, caio, b, c, aberta, linha } = await comArtes('HOJE (CRT)', 'HOJE (RDP) | GC (A) | GC (B)');
+    for (const [arte, nivel] of [['HOJE (RDP)', 3], ['GC', 2]] as const) {
+      expect((await post(ana, '/api/producoes/fogo', { producao: c, arte, nivel })).status).toBe(200);
+      expect((await post(ana, '/api/producoes/designer-da-arte', { producao: c, arte, designer: 'Ana Souza', entra: true })).status).toBe(200);
+    }
+    expect((await post(caio, '/api/producoes/ia', { producao: b, arte: 'HOJE (CRT)', nivel: 1 })).status).toBe(200);
+    expect((await juntarCom(b, c, {}, { 'GC A': null })).status).toBe(200);
+    expect((await aberta(c)).artesDoCard.map((a) => [a.nome, a.fogo, a.designers])).toEqual([['HOJE', 3, ['Ana Souza']], ['GC (B)', 2, ['Ana Souza']]]);
+    expect(JSON.parse(linha(c).ia_das_artes)).toEqual({ HOJE: 1 });
   });
 
   it('o desfazer que falha em qualquer passo continua de onde parou, sem item em dobro', async () => {

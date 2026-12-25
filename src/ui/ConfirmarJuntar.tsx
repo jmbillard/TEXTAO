@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { lerPartesDoJuntar, type ArteDoCard, type PartesDoJuntar, type PedidoDoJuntar } from '../dados/armazenamento';
+import { lerPartesDoJuntar, SemSaberSeJuntou, type ArteDoCard, type PartesDoJuntar, type PedidoDoJuntar } from '../dados/armazenamento';
 import { semOPrefixo } from '../modelo/alteracoes';
 import {
   artesDoCard,
@@ -19,6 +19,7 @@ import {
   type Parte,
 } from '../modelo/escolhasDoJuntar';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { novoId } from '../modelo/tipos';
 import type { CardNaComparacao } from '../modelo/pendencias';
 import { diaEHoraDoPrazo, horaCurta } from '../modelo/prazo';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
@@ -138,6 +139,9 @@ function prazoPorExtenso(prazo: string) {
   return `${SEMANA.format(new Date(prazo)).replace('.', '')} às ${horaCurta(hora)}`;
 }
 
+/** O campo num card em texto corrido. */
+const emTexto = (p: Parte, c: CardComPartes, outro: CardComPartes) => (p.id === 'nome' ? c.apelido || c.claquete : ((valorDoCampo(p, c, outro) as string | null) ?? ''));
+
 /** O valor de um campo num card, ou null quando ele não tem. */
 function valorDoCampo(p: Parte, c: CardComPartes, outro: CardComPartes): ReactNode {
   if (p.id === 'nome')
@@ -216,8 +220,9 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
     setIndo(true);
     setErro('');
     gravando?.(true);
-    juntar({ sai: sai.id, fica: fica.id, escolhas, artes: editadas, visto: lidas!.visto })
+    juntar({ sai: sai.id, fica: fica.id, escolhas, artes: editadas, visto: lidas!.visto, pedido: novoId() })
       .catch(async (e: unknown) => {
+        if (e instanceof SemSaberSeJuntou) return setErro(e.message);
         await ler();
         setErro(`Não juntou. ${e instanceof Error ? e.message : 'O servidor não respondeu.'}`);
       })
@@ -237,13 +242,16 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
     outra.click();
   };
 
+  /** As artes de uma coluna: a escolhida e a dos dois juntos como vão ficar; a outra, como estão no card dela. */
+  const artesNaColuna = (parte: 'artes' | 'alteracoes', e: Escolha, fica: CardComPartes, sai: CardComPartes) =>
+    e === 'juntar' || escolhas[parte] === e ? artesQueFicam(parte, fica, sai, { ...escolhas, [parte]: e }, e === 'juntar' ? mudancas : {}) : artesDoCard(e === 'sai' ? sai : fica, parte);
+
   /** O valor de uma parte num card (ou nos dois juntos), como o card aberto mostra aquela parte. */
   const valor = (p: Parte, e: Escolha, fica: CardComPartes, sai: CardComPartes): ReactNode => {
     const vazio = <span className="juntar-vazio">{p.vazio}</span>;
     const dono = e === 'sai' ? sai : fica;
     if (p.id === 'artes' || p.id === 'alteracoes') {
-      // a escolhida e a dos dois juntos mostram as artes como vão ficar; a outra, como estão no card dela
-      const lista = e === 'juntar' || escolhas[p.id] === e ? artesQueFicam(p.id, fica, sai, { ...escolhas, [p.id]: e }, e === 'juntar' ? mudancas : {}) : artesDoCard(dono, p.id);
+      const lista = artesNaColuna(p.id, e, fica, sai);
       return lista.length ? <Artes lista={lista} alteracao={p.id === 'alteracoes'} saem={e === 'juntar' || p.id !== 'artes' ? undefined : saem} mexer={e === 'juntar' && p.id === 'artes' ? mexerNasArtes : undefined} /> : vazio;
     }
     if (p.id === 'anexos') {
@@ -264,13 +272,27 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
     return valorDoCampo(p, dono, dono === fica ? sai : fica) || vazio;
   };
 
+  /** O valor para o leitor de tela: as artes com o estado de cada uma. */
+  const emPalavras = (p: Parte, e: Escolha, fica: CardComPartes, sai: CardComPartes): string => {
+    const dono = e === 'sai' ? sai : fica;
+    const itens =
+      p.id === 'artes' || p.id === 'alteracoes'
+        ? artesNaColuna(p.id, e, fica, sai).map(({ id, arte }) => `${arte.nome}, ${arte.feita ? 'entregue' : 'por fazer'}${e !== 'juntar' && p.id === 'artes' && saem.has(id) ? ', sai do card' : ''}`)
+        : p.id === 'anexos'
+          ? daListaQueFicam(e, fica.anexos, sai.anexos, (a) => a.id).map((a) => a.nome)
+          : p.id === 'designers'
+            ? daListaQueFicam(e, fica.designers, sai.designers, nomeComparavel)
+            : [emTexto(p, dono, dono === fica ? sai : fica)].filter(Boolean);
+    return itens.join('; ') || p.vazio;
+  };
+
   const linha = (p: Parte, fica: CardComPartes, sai: CardComPartes) => {
     const celula = (e: Escolha, coluna: string) => {
       const desligada = p.id === 'prazo' && e === 'sai' && semOPrazo;
       const escolher = () => !desligada && setEscolhidas((x) => ({ ...x, [p.id]: e === 'juntar' ? e : e === 'fica' ? fica.id : sai.id }));
       const escolhida = escolhas[p.id] === e;
       return (
-        <div role="radio" tabIndex={escolhida ? 0 : -1} className="juntar-valor" data-coluna={coluna} aria-checked={escolhida} aria-disabled={desligada || undefined} title={desligada ? SEM_O_PRAZO : undefined} onClick={escolher} onKeyDown={(ev) => tecla(ev, escolher)}>
+        <div role="radio" tabIndex={escolhida ? 0 : -1} className="juntar-valor" data-coluna={coluna} aria-checked={escolhida} aria-disabled={desligada || undefined} aria-label={`${coluna}: ${emPalavras(p, e, fica, sai)}`} title={desligada ? SEM_O_PRAZO : undefined} onClick={escolher} onKeyDown={(ev) => tecla(ev, escolher)}>
           {valor(p, e, fica, sai)}
         </div>
       );
