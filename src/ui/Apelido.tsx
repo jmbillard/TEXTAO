@@ -3,7 +3,7 @@ import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, codigoEntreParentesesNoNome, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { Resumo } from '../dados/armazenamento';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import './apelido.css';
@@ -34,12 +34,13 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 }
 
 /** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
-    card, com o apelido e o feito à mão da Claquete dela. O código que só o nome traz ("Circo 28/12 (AH)") não conta
-    (#334) e some da lista: para ele valer aqui, basta o nome entrar como `planilha` quando não há outra.
+    card, com o apelido e o feito à mão da Claquete dela. Sem a linha na planilha, o código entre parênteses no nome
+    ("Circo 28/12 (AH)") vale no lugar dela.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
 export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
   const comApelido = c.comApelido ?? c.producoes[0];
-  return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
+  const planilha = planilhaDaClaquete(c.claquete, c.planilha) || codigoEntreParentesesNoNome(c.claquete);
+  return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha, apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
 }
 
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a

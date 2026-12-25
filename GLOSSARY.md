@@ -82,7 +82,7 @@ Dado por qualquer pessoa logada. Vale só dentro do PROMeiro: o Trello e o Teabl
 que aparece ao passar o mouse e na ficha, com "voltar ao original". As versões ficam no apelido como dado, com a
 origem: as da **planilha da edição** (o código da claquete na linha da pauta) valem sobre tudo, porque a pauta manda
 (#442); sem elas, as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta
-como à mão) e, sem nada disso, as **versões lidas** do roteiro (#334). O código no apelido não vence a pauta. O código no nome da claquete não conta. "Voltar ao inicial" tira as
+como à mão) e, sem nada disso, as **versões lidas** do roteiro (#334). O código no apelido não vence a pauta. O código no nome da claquete não conta, a não ser nas listas "Para escalar" e "Das Produções": ali, sem a planilha, o que está entre parênteses no nome vale no lugar dela (a letra ou o código solto, não). "Voltar ao inicial" tira as
 feitas à mão. Editar as versões à mão ("dar as versões") está escondido em todas as telas até a coordenação esclarecer o
 assunto; as já guardadas continuam valendo. No card da agenda, o apelido se dá pelo **lápis** ao lado da claquete (com
 o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem o link de texto. O apelido pode ter

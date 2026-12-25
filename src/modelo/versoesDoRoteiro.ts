@@ -278,6 +278,14 @@ const ehCodigoConhecido = (bruto: string) => {
   return v.length > 0 && v.every((x) => x.conhecida);
 };
 
+/** O código das versões que o nome traz entre parênteses no fim (também antes da praça), com os parênteses; '' sem ele.
+    A letra ou o código solto não contam. */
+export function codigoEntreParentesesNoNome(nome: string): string {
+  const texto = nome.trim();
+  const m = CODIGO_ENTRE_PARENTESES.exec(texto) ?? CODIGO_ENTRE_PARENTESES.exec(semPracaNoFim(texto));
+  return m && m[1] && ehCodigoConhecido(m[1]) ? `(${m[1]})` : '';
+}
+
 /**
  * O nome da claquete (do roteiro, da Produção, do apelido) como a tela mostra (#334): como está, sem só o código das
  * versões entre parênteses no fim (também antes da praça: "Show 27/11 (H) RJ" → "Show 27/11 RJ"), porque o sufixo das
