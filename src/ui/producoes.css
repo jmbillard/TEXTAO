@@ -724,7 +724,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 /* ---------- celular: como antes, as praças e as etapas uma embaixo da outra ---------- */
 @media (max-width: 600px) {
   .pagina.producoes { display: block; height: auto; min-height: 100vh; }
-  .prod-pagina { gap: 22px; padding: 14px 16px 80px; }
+  .prod-pagina { gap: 22px; padding: 14px var(--margem-do-logo) 80px; }
   .prod-pagina > .prod-blocos { display: flex; flex-direction: column; gap: 22px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
   .prod-bloco { padding: 12px 12px 14px; }
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
@@ -983,4 +983,4 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 }
 
 /* nas Produções da edição, com o título à vista, a margem do logo e a altura do título das outras telas (#634) */
-@media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: 32px; padding-top: 14px; } }
+@media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: var(--margem-do-logo); padding-top: 14px; } }

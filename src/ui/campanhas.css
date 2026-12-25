@@ -171,9 +171,7 @@
   .camp-ligar { transition: opacity 0.18s var(--suave); }
 }
 
-/* a margem esquerda das páginas (#634): a do logo, a mesma das Pendências e dos Filmes */
-/* a margem do logo (#634) */
-@media (min-width: 601px) { .pagina.campanhas .prod-pagina { --margem: 32px; } }
+@media (min-width: 601px) { .pagina.campanhas .prod-pagina { --margem: var(--margem-do-logo); } }
 
 /* os alvos de toque (#634): 24 px no computador e 44 no toque, sem mudar o desenho. No toque, o do
    "Campanhas" cresce para baixo, por cima do título: em cima está a barra do topo */

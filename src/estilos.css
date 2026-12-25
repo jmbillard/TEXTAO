@@ -99,6 +99,8 @@
      agendas, a Pauta, as prévias, a barra do topo) */
   --largura-leitura: 1060px;
   --largura-quadro: 1680px;
+  /* a margem do logo (#634): a barra do topo e o título das telas começam nela; 16 px no celular */
+  --margem-do-logo: 32px;
   --sans: 'Inter Variable', Inter, -apple-system, 'Segoe UI', sans-serif;
   --serifa: 'Newsreader Variable', Newsreader, Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -237,6 +239,7 @@
 :root[data-textura='sem'] { --folha-fibras: none; --folha-grao: none; }
 /* os pontos são a textura da folha de escrita e da revisão: saem com ela e, como as fibras, ficam só no estilo Clássico */
 :root:is([data-textura='sem'], [data-estilo]) { --folha-pontos: none; }
+@media (max-width: 600px) { :root { --margem-do-logo: 16px; } }
 
 /* =========================================================
    Base
@@ -374,7 +377,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .biblioteca { max-width: var(--largura-leitura); margin: 0 auto; padding: 72px 24px 96px; display: flex; flex-direction: column; gap: 32px; }
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
    Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
-.barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; }
+.barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo); }
 /* o logo não é o título da tela (#634): o `h1` é o da página. O corpo e o peso continuam os de antes. */
 .bib-marca { font-size: 2em; font-weight: 700; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
@@ -429,7 +432,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* a entrada da Pauta da edição (#94), ao lado do logo; no celular, só o ícone */
 /* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
 .biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
-@media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: 32px; } }
+@media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: var(--margem-do-logo); } }
 .marca {
   width: 40px; height: 40px; border-radius: 11px; background: var(--tinta); color: var(--papel); flex-shrink: 0;
   font: 500 italic 24px/1 var(--serifa); display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
@@ -2021,7 +2024,7 @@ a.ficha-marca.trello { text-decoration: none; }
 /* No Trello: os enviados numa semana de agenda, abaixo da revisão, na largura toda da tela.
    A fila de revisão continua com a largura dela; a seção vem logo depois, fora da coluna. */
 .biblioteca:has(+ .secao-trello) { padding-bottom: 28px; }
-.secao-trello { position: relative; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px 96px; }
+.secao-trello { position: relative; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo) 96px; }
 .secao-trello-topo { display: flex; align-items: baseline; gap: 16px; padding-top: 26px; margin-bottom: 16px; border-top: 1px solid var(--regua); }
 h2.titulo-da-agenda { margin: 0; font: 400 30px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); display: inline-flex; align-items: baseline; gap: 10px; }
 h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); }
@@ -2964,11 +2967,10 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .pagina.filmes { min-height: 100vh; }
 .pagina.filmes .cad-topo { max-width: var(--largura-quadro); }
 /* com a linha do logo da fila (#159), a volta para as prévias fica embaixo dela, na largura da prévia */
-.filmes-volta { max-width: var(--largura-quadro); margin: 0 auto; padding: 4px 32px 0; }
-.filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 60px; display: grid; gap: 10px; }
+.filmes-volta { max-width: var(--largura-quadro); margin: 0 auto; padding: 4px var(--margem-do-logo) 0; }
+.filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 60px; display: grid; gap: 10px; }
 /* uma margem esquerda só (#634): o título, o convite e as prévias começam onde a agenda começa, na largura de leitura */
 .filmes-inicio > :not(.agenda-filmes) { max-width: calc(var(--largura-leitura) - 56px); }
-@media (max-width: 600px) { .filmes-inicio { padding-inline: 16px; } }
 .filmes-inicio > .vaga-y { --vaga-gap: 10px; }
 .filmes-inicio > .titulo-da-pagina { margin-bottom: 10px; }
 .ficha-previa { display: grid; gap: 3px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-folha); padding: 14px 18px; font: inherit; color: inherit; cursor: pointer; transition: border-color var(--rapido) var(--suave); }
@@ -3274,7 +3276,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .pagina * { -webkit-tap-highlight-color: transparent; }
 
   /* ---- o topo: o logo (menor), quem está online (só o avatar), a lupa (#209) e o usuário ---- */
-  .barra-topo { position: relative; height: 60px; padding: 0 10px 0 16px; gap: 2px; }
+  .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
   .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
@@ -3346,7 +3348,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* ---- a Agenda (#40): a faixa de dias arrastada com o dedo, dois à vista, abrindo em hoje e amanhã ---- */
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
   /* a rolagem da página não se ancora na agenda; o que passa da largura (os alvos nas pontas) não alarga a página */
-  .secao-trello { padding: 0 16px 64px; overflow-x: clip; overflow-anchor: none; }
+  .secao-trello { padding: 0 var(--margem-do-logo) 64px; overflow-x: clip; overflow-anchor: none; }
   /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26/11 ›; embaixo, o resumo e o "voltar para hoje", com o
      lugar dele guardado (nada pula quando ele aparece) */
   .secao-trello-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo nav' 'crit crit' 'conta conta'; align-items: center; gap: 0 8px; padding-top: 12px; margin-bottom: 4px; }
