@@ -33,7 +33,7 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
 }
 
 export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, aoTrocar, editor: opcoesDoEditor }: Opcoes) {
-  const [sala] = useState(() => (comSala ? abrirSala(inicial.id, inicial.troca) : null));
+  const [sala] = useState(() => (comSala ? abrirSala(inicial.id, inicial.troca, inicial.atualizadoEm) : null));
   const montarRef = useRef(montar);
   montarRef.current = montar;
   const aoFalharRef = useRef(aoFalhar);

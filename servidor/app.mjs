@@ -3202,19 +3202,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, true));
       }
       // quem saiu sem rede volta só para entregar o que escreveu (`fecharSala`, no navegador). O texto é de quem digitou:
-      // com outra pessoa na sessão, espera a dona voltar; sem o documento de onde ele saiu, não há onde pôr
+      // com outra pessoa na sessão, espera a dona voltar
       const params = new URL(req.url, 'http://x').searchParams;
-      const entrega = params.get('entrega');
-      if (entrega !== null && entrega.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
+      const autor = params.get('entrega');
+      if (autor !== null && autor.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
       const a = acesso(m[1], eu);
       const apagado = !a.linha && !!lapideDe(m[1], eu);
       if (!a.ler && !apagado) return recusar('404 Not Found');
       const troca = params.get('troca');
-      const trocado = apagado || (troca !== null && Number(troca) !== trocaDo(m[1])) || (entrega !== null && !salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc);
-      if (trocado) return wss.handleUpgrade(req, socket, head, (ws) => (entrega !== null && a.editar ? receberOQueFicou(ws, m[1], eu) : ws.close(...DOCUMENTO_TROCADO)));
+      const trocado = apagado || (troca !== null && Number(troca) !== trocaDo(m[1]));
+      const entrega = autor === null ? null : { troca: Number(troca ?? 0), lido: params.get('lido') };
+      const semDocumento = !!entrega && !salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc;
+      if (trocado || semDocumento) return wss.handleUpgrade(req, socket, head, (ws) => (entrega && a.editar ? receberOQueFicou(ws, m[1], eu, entrega) : ws.close(...DOCUMENTO_TROCADO)));
       // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
       const aba = String(params.get('aba') ?? '').slice(0, 64);
-      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba, entrega !== null));
+      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba, entrega));
     } catch {
       recusar('500 Internal Server Error');
     }
@@ -3224,15 +3226,35 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * lugar do texto. Na faixa 4400-4499, o y-websocket não tenta de novo.
    */
   const DOCUMENTO_TROCADO = [4404, 'o documento é outro'];
+  /** Não deu para receber agora: o y-websocket conecta de novo daqui a pouco. */
+  const DE_NOVO = [4001, 'tente de novo'];
   /** Os dois saíram do mesmo documento: há o que alguém escreveu nos dois. Cada documento novo começa com autores novos. */
   const mesmoDocumento = (doc, vetor) => {
     const daqui = Y.decodeStateVector(Y.encodeStateVector(doc));
     return [...vetor.keys()].some((autor) => daqui.has(autor));
   };
-  /** A entrega que não tem mais onde ir: pede o documento inteiro, guarda o texto no histórico e encerra. */
-  function receberOQueFicou(ws, id, eu) {
-    const encerrar = () => ws.close(...DOCUMENTO_TROCADO);
-    const prazo = setTimeout(encerrar, 10_000);
+  /** Alguém está para preencher a sala vazia: a aba que tem a vez, ou outra que já entrou para editar. */
+  const salaPorPreencher = (id, ws) =>
+    (reservas.get(id)?.ate ?? 0) > Date.now() || [...(salas.get(id)?.conexoes ?? [])].some(([outra, con]) => outra !== ws && con.editar);
+  /** Preenche a sala vazia com o que a pessoa entregou, e grava na hora. */
+  function preencherComAEntrega(id, eu, estado) {
+    const sala = abrirSala(id);
+    sala.autor = eu;
+    Y.applyUpdate(sala.doc, estado);
+    clearTimeout(sala.prazo);
+    sala.gravar();
+    if (sala.conexoes.size) return;
+    sala.doc.destroy();
+    salas.delete(id);
+  }
+  /**
+   * A entrega sem o documento de onde ela saiu: pede o texto inteiro e decide. Sem troca, o documento só não tinha sido
+   * gravado, ou a limpeza o esvaziou: o texto volta para a sala, se o roteiro é o que a pessoa leu ou se o texto dela tem
+   * tudo o que está nele. Senão, vai para o histórico. O que não deu para receber ou gravar fica para a próxima tentativa.
+   * @param entrega { troca, lido } do roteiro de onde o texto partiu
+   */
+  function receberOQueFicou(ws, id, eu, entrega) {
+    const prazo = setTimeout(() => ws.close(...DE_NOVO), 10_000);
     ws.on('close', () => clearTimeout(prazo));
     ws.on('error', (e) => console.warn(`[colab] ${id}: entrega de ${eu.email} encerrada: ${e.message}`));
     ws.binaryType = 'arraybuffer';
@@ -3241,22 +3263,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       try {
         const d = dec.createDecoder(new Uint8Array(dados));
         if (dec.readVarUint(d) !== MSG_SINC || dec.readVarUint(d) !== sinc.messageYjsSyncStep2) return;
-        Y.applyUpdate(doc, dec.readVarUint8Array(d));
+        const estado = dec.readVarUint8Array(d);
+        Y.applyUpdate(doc, estado);
         const linha = q.um.get(id);
-        if (linha) guardarOQueFicou(id, eu, docDaSala(doc), linha);
+        const texto = docDaSala(doc);
+        const cabeNaSala = !!linha && salaComTexto(doc) && entrega.troca === trocaDo(id) && !salaDoRoteiroPreenchida(id);
+        if (cabeNaSala && salaPorPreencher(id, ws)) return ws.close(...DE_NOVO);
+        if (cabeNaSala && (linha.atualizado_em === entrega.lido || cabeNoTexto(soOTexto(JSON.parse(linha.doc)), soOTexto(texto)))) preencherComAEntrega(id, eu, estado);
+        else if (linha) guardarOQueFicou(id, eu, texto, linha);
+        ws.close(...DOCUMENTO_TROCADO);
       } catch (erro) {
         console.error('colab:', erro.message);
+        ws.close(...DE_NOVO);
       } finally {
         doc.destroy();
       }
-      encerrar();
     });
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_SINC);
     sinc.writeSyncStep1(e, new Y.Doc());
     enviar(ws, e);
   }
-  function conectar(ws, id, eu, editar, aba = '', entrega = false) {
+  function conectar(ws, id, eu, editar, aba = '', entrega = null) {
     const sala = abrirSala(id);
     const con = { eu, editar, aba, clientes: new Set(), vivo: true };
     sala.conexoes.set(ws, con);
@@ -3276,7 +3304,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           const d = dec.createDecoder(new Uint8Array(dados));
           const vetor = dec.readVarUint(d) === MSG_SINC && dec.readVarUint(d) === sinc.messageYjsSyncStep1 ? Y.decodeStateVector(dec.readVarUint8Array(d)) : new Map();
           recusada = !mesmoDocumento(sala.doc, vetor);
-          if (recusada) return editar ? receberOQueFicou(ws, id, eu) : ws.close(...DOCUMENTO_TROCADO);
+          if (recusada) return editar ? receberOQueFicou(ws, id, eu, entrega) : ws.close(...DOCUMENTO_TROCADO);
           conferida = true;
         }
         const d = dec.createDecoder(new Uint8Array(dados));

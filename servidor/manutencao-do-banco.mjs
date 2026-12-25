@@ -17,6 +17,9 @@
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import * as Y from 'yjs';
+import { soOTexto } from '../src/modelo/versoesDoTexto.ts';
+import { docDaSala, salaComTexto } from './doc-da-sala.mjs';
 
 const DIA = 86_400_000;
 export const PRAZOS = { ydocParado: 30, avisoVisto: 30, avisoDoPadeiro: 45, cartaoDoTeams: 30, passoDasPendencias: 7 };
@@ -58,21 +61,30 @@ export function limparHistoricos(db, agora = new Date()) {
   return feito;
 }
 
+/** O ydoc tem um texto que o roteiro não tem: o que alguém escreveu sem rede e entregou, e ninguém abriu desde então. */
+function temTextoSoNoYdoc({ ydoc, doc }) {
+  const y = new Y.Doc();
+  Y.applyUpdate(y, ydoc);
+  const outro = salaComTexto(y) && soOTexto(docDaSala(y)) !== soOTexto(JSON.parse(doc));
+  y.destroy();
+  return outro;
+}
+
 /**
  * Esvazia o ydoc dos roteiros de fora já enviados e parados há mais de 30 dias (S1). `ocupado(id)` diz se o roteiro
- * tem sala aberta (ou alguém preenchendo a sala agora): esse fica como está.
+ * tem sala aberta (ou alguém preenchendo a sala agora): esse fica como está, e o que tem texto só no ydoc também.
  * @returns os ids esvaziados
  */
 export function esvaziarYdocsParados(db, { agora = new Date(), ocupado = () => false } = {}) {
   const ids = db
     .prepare(
-      `SELECT r.id FROM roteiros r
+      `SELECT r.id, r.ydoc, r.doc FROM roteiros r
         WHERE r.ydoc IS NOT NULL AND r.escrito IS NULL AND r.atualizado_em < ?
           AND EXISTS (SELECT 1 FROM envios e WHERE e.roteiro_id = r.id AND e.estado = 'enviado')`,
     )
     .all(antesDe(agora, PRAZOS.ydocParado))
-    .map((l) => String(l.id))
-    .filter((id) => !ocupado(id));
+    .filter((l) => !ocupado(String(l.id)) && !temTextoSoNoYdoc(l))
+    .map((l) => String(l.id));
   const limpar = db.prepare('UPDATE roteiros SET ydoc = NULL WHERE id = ?');
   for (const id of ids) limpar.run(id);
   return ids;

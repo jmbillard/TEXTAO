@@ -23,11 +23,14 @@ export interface Sala {
 /** A mensagem da sala do Roteiro escrito (#191): gravou, com o vetor de estado do que gravou (servidor/app.mjs). */
 const MSG_GRAVADO = 4;
 
-/** @param troca a do roteiro que a tela leu (`Roteiro.troca`): com outra, o servidor encerra a sala, e a tela lê de novo */
-export function abrirSala(id: string, troca?: number): Sala {
+/**
+ * @param troca a do roteiro que a tela leu (`Roteiro.troca`): com outra, o servidor encerra a sala, e a tela lê de novo
+ * @param lido a hora do roteiro que a tela leu (`atualizadoEm`): sem o documento guardado, diz ao servidor se ele mudou
+ */
+export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   const doc = new Y.Doc();
   const base = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/colab`;
-  const provedor = new WebsocketProvider(base, id, doc, { connect: false, params: { ...parametrosDoTempoReal(), aba: abaDoEditor(), ...(troca === undefined ? {} : { troca: String(troca) }) } });
+  const provedor = new WebsocketProvider(base, id, doc, { connect: false, params: { ...parametrosDoTempoReal(), aba: abaDoEditor(), ...(troca === undefined ? {} : { troca: String(troca) }), ...(lido ? { lido } : {}) } });
   // as abas deste navegador trocam o texto direto, sem o servidor: a que está com outro texto não entra na conversa
   if (troca !== undefined) provedor.bcChannel += `#${troca}`;
   let gravado = new Map<number, number>();
