@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { itensDoMenuDoCard, noMenuDoCard, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
+const { folgaDaLetra, itensDoMenuDoCard, noMenuDoCard, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -250,6 +250,13 @@ async function aProdutora(navegador, url) {
   assert.deepEqual(await naColuna(p, 'RJ', 'entrada'), [FESTA]);
   await coerente(p, 'a produtora');
   await capturar(p, '06-produtora-computador-claro');
+  // na Lista, o nome do grupo fica no meio do topo dele, medido na letra
+  await p.locator('.prod-visualizacao [data-visualizacao="lista"]').click();
+  const { emCima, embaixo } = await folgaDaLetra(p, '.prod-grupo-nome > span', '.prod-grupo-topo');
+  console.log(`     o nome do grupo da Lista: ${emCima} px em cima da letra e ${embaixo} embaixo`);
+  assert.ok(Math.abs(emCima - embaixo) <= 1, `o nome do grupo no meio do topo dele: ${emCima} px em cima e ${embaixo} embaixo`);
+  await capturar(p, '06-produtora-lista');
+  await p.locator('.prod-visualizacao [data-visualizacao="kanban"]').click();
   assert.deepEqual(erros, []);
   await ctx.close();
   console.log('ok: a Produtora da edição vê todas as praças e o Montar');

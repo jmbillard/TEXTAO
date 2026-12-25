@@ -141,7 +141,7 @@ export const DURACOES_SOLTAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
   'src/ui/ConversaDoCard.tsx': { max: 1, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
   'src/ui/FilaZerada.tsx': { max: 3, motivo: 'cena ou enfeite com o tempo dela (o comentário dos tokens: "as cenas, o que desliza longe, diz o tempo dele"); já existia quando a checagem ficou global (#619)' },
   'src/ui/Filmes.tsx': { max: 1, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
-  'src/ui/agendaDeFilmes.css': { max: 8, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
+  'src/ui/agendaDeFilmes.css': { max: 7, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
   'src/ui/areas.css': { max: 17, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
   'src/ui/balaoAoPassar.css': { max: 1, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
   'src/ui/balaoDeInfo.css': { max: 4, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
