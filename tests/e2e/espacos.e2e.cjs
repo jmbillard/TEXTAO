@@ -202,32 +202,23 @@ async function aDecupagemDeNomeComprido(navegador, url) {
 /** #643: na Fila do celular, "dom, 27/12" não quebra entre o dia da semana e a data. */
 async function aDataDaFilaInteira(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/designer', TEO, CELULAR);
-  await p.waitForFunction(() => [...document.querySelectorAll('.ficha .some')].filter((s) => /\d\d\/\d\d/.test(s.textContent)).length > 2);
-  const datas = await p.evaluate(() =>
-    [...document.querySelectorAll('.ficha .some')].flatMap((s) =>
-      [...s.childNodes].filter((n) => n.nodeType === 3 && /\d\d\/\d\d/.test(n.data)).map((n) => {
-        const { index, 0: data } = /[a-zá]{3},\s\d\d\/\d\d/.exec(n.data);
-        const r = document.createRange();
-        r.setStart(n, index);
-        r.setEnd(n, index + data.length);
-        return { data, linhas: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size };
-      }),
-    ),
-  );
-  assert.ok(datas.length > 2, `há datas na Fila (${datas.length})`);
-  assert.deepEqual(datas.filter((d) => d.linhas > 1), [], 'nenhuma data em duas linhas');
+  // as datas, depois que a Fila assenta: uma ao lado da praça e outra na linha de baixo
+  const lidas = await p.waitForFunction(() => {
+    const fichas = [...document.querySelectorAll('.ficha')].flatMap((f) => {
+      const [ponto, praca] = [f.querySelector('.ficha-ponto'), f.querySelector('.ficha-praca')];
+      const data = ponto?.nextSibling;
+      if (!praca || !/\d\d\/\d\d/.test(data?.data ?? '')) return [];
+      const r = document.createRange();
+      r.selectNodeContents(data);
+      const linhas = [...new Set([...r.getClientRects()].map((x) => Math.round(x.top)))];
+      return [{ data: data.data, linhas: linhas.length, aoLado: linhas[0] < praca.getBoundingClientRect().bottom - 4, ponto: ponto.getBoundingClientRect().width }];
+    });
+    return fichas.some((x) => x.aoLado) && fichas.some((x) => !x.aoLado) && fichas;
+  });
+  const datas = await lidas.jsonValue();
+  assert.deepEqual(datas.filter((x) => x.linhas > 1), [], 'nenhuma data em duas linhas');
   // o "·" (o fundo de um espaço) só existe com a data na mesma linha da praça
-  const pontos = await p.evaluate(() =>
-    [...document.querySelectorAll('.ficha')].map((f) => {
-      const ponto = f.querySelector('.ficha-ponto');
-      const data = document.createRange();
-      data.setStart(ponto.nextSibling, 0);
-      data.setEnd(ponto.nextSibling, 3);
-      return { aoLado: data.getBoundingClientRect().top < f.querySelector('.ficha-praca').getBoundingClientRect().bottom - 4, largura: ponto.getBoundingClientRect().width };
-    }),
-  );
-  assert.ok(pontos.some((x) => x.aoLado) && pontos.some((x) => !x.aoLado), 'há data ao lado da praça e data na linha de baixo');
-  assert.deepEqual(pontos.filter((x) => x.aoLado !== x.largura > 0), [], 'o "·" só aparece com a data na mesma linha');
+  assert.deepEqual(datas.filter((x) => x.aoLado !== x.ponto > 0), [], 'o "·" só aparece com a data na mesma linha');
   await ctx.close();
 }
 
