@@ -29,21 +29,21 @@ const TELAS = {
   },
   producoes: {
     fontes: ui(
-      'Producoes', 'tabDaPilha', 'QuadroDasProducoes', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'Producoes', 'tabDaPilha', 'QuadroDasProducoes', 'JuntarNoArrasto', 'miraDoArrasto', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
-    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais'],
+    baterias: ['producoes', 'quadro-das-producoes', 'arrastar-para-juntar', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais'],
   },
   card: {
     fontes: ui(
       'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
-      'LinhaDoTempoDoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'EntreCards', 'entreCards', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao', 'useDicasNoCard',
+      'LinhaDoTempoDoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao', 'useDicasNoCard',
       'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'MarcaDoPalpite', 'marcaDoPalpite', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
     ),
     baterias: [
       'abrir-o-card', 'card-texto', 'volta-da-revisao', 'cabeca-elastico', 'card-tela-cheia', 'conversa', 'dica', 'designer-do-card', 'designer-da-arte', 'seletor-do-card',
-      'arte-do-trello', 'apagar-do-card', 'juntar-cards', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve', 'dividir-arte', 'iniciais',
+      'arte-do-trello', 'apagar-do-card', 'juntar-cards', 'arrastar-para-juntar', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve', 'dividir-arte', 'iniciais',
     ],
   },
   revisao: {
@@ -100,7 +100,7 @@ const TELAS = {
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
-    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao'),
+    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao'),
     baterias: ['pendencias', 'pendencias-atracoes', 'pendencias-producoes', 'juntar-cards'],
   },
   vitrine: {

@@ -8,11 +8,13 @@
    eles, a ordem livre da pessoa.
    O arrasto: o card sobe (no mouse, ao mover; no toque, depois de segurar 400 ms), o lugar de onde saiu fica com a marca
    baixa, a coluna embaixo se tinge (aceita) ou fica no tom do perigo (recusa), e a vaga de chegada abre onde ele vai
-   cair. Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
+   cair. Onde o card se junta (#608, `juntar`), o lugar de onde ele saiu fica guardado do tamanho dele, a vaga só abre com o
+   ponteiro parado, e parar 2 s no meio de outro card abre o Juntar (`miraDoArrasto.ts`). Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { mesmaPraca } from '../modelo/juntarCards';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
@@ -20,6 +22,8 @@ import { Alca } from './ColunaDaPauta';
 import { BalaoDaDica } from './Dica';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
+import { JuntarNoArrasto, type MudarOSinal } from './JuntarNoArrasto';
+import { criarMira, ehCelular, type LugarNoQuadro, type Ponto } from './miraDoArrasto';
 import { useDeslize } from './movimentoDasProducoes';
 import { useOrdemPelaAlca } from './ordemPelaAlca';
 import { BolinhaDeEstado, DivisoriaRecolhivel, Interruptor, Vazio } from './pecas';
@@ -60,6 +64,9 @@ export interface PropsDoQuadro {
       coluna dá (na Entregue, a entrega de agora no topo do hoje) */
   naEtapa: (c: CardDaProducao, etapa: ColunaDoBloco) => CardDaProducao;
   abrir: (c: CardDaProducao, el: HTMLElement) => void;
+  /** o Juntar pelo arrasto (#608): se a pessoa junta este card, e o que fazer quando ele para 2 s sobre outro da mesma praça.
+      Sem ele, e no celular, o arrasto só muda a ordem e a coluna */
+  juntar?: { pode: (c: CardDaProducao) => boolean; abrir: (sai: CardDaProducao, fica: CardDaProducao) => void };
   /** o "+ pedido" no topo da Entrada (a praça do conjunto, '' nas Praças juntas) */
   pedir?: (praca: string, el: HTMLElement) => void;
   /** o aviso dos filtros que escondem tudo, no lugar do quadro */
@@ -96,7 +103,12 @@ interface NoAr {
   largura: number;
   /** a coluna embaixo e, sem subgrupo, o card antes do qual ele cai (null: no fim) */
   sobre: { k: string; resultado: ResultadoDoArrasto; antes: string | null } | null;
+  /** onde o card se junta: o card de depois dele na coluna, para saber quando a vaga é o lugar de onde ele saiu */
+  casa?: { antes: string | null };
 }
+
+/** Por onde o card foi pego: dali ele encolhe na etiqueta do Juntar e cresce de volta (#608). */
+const doPonteiro = (p: Ponto) => ({ ['--pegou-x' as string]: `${p.x}px`, ['--pegou-y' as string]: `${p.y}px` });
 
 const CHEGADA = '^';
 const ehChegada = (id: string) => id.endsWith(CHEGADA);
@@ -121,10 +133,11 @@ function useChavesDaLista(ids: readonly string[]) {
 }
 
 /** A marca do lugar (#520, das Vagas): com o card no ar, o lugar de onde ele saiu fica baixo, só com o traço tracejado;
+    com `casa` (#608), a vaga ainda é o lugar de onde ele saiu, do tamanho dele, e nada anda;
     a vaga de chegada é o espaço do card onde ele vai cair (a cópia dele, invisível, dá a altura); enquanto o card que
     não ficou (o Esc, a recusa) volta pelo ar, o lugar já tem a altura dele e fica vazio até ele pousar. A troca anima a
     altura; com o movimento reduzido, direto. */
-export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 'chegada' | 'voltando'; /** o id do card do lugar */ de: string; children: ReactNode }) {
+export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 'casa' | 'chegada' | 'voltando'; /** o id do card do lugar */ de: string; children: ReactNode }) {
   const caixa = useRef<HTMLDivElement>(null);
   const antes = useRef(estado);
   const altura = antes.current !== estado ? caixa.current?.offsetHeight : undefined;
@@ -137,9 +150,9 @@ export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 
     a.onfinish = a.oncancel = () => (el.style.overflow = '');
   }, [estado]);
   return (
-    <div ref={caixa} className="quadro-lugar" data-de={estado === 'chegada' ? undefined : de} data-marca={estado === 'marca' || undefined} data-chegada={estado === 'chegada' || undefined} data-voltando={estado === 'voltando' || undefined}>
+    <div ref={caixa} className="quadro-lugar" data-de={estado === 'chegada' ? undefined : de} data-marca={estado === 'marca' || estado === 'casa' || undefined} data-casa={estado === 'casa' || undefined} data-chegada={estado === 'chegada' || undefined} data-voltando={estado === 'voltando' || undefined}>
       {estado === 'marca' && <span className="quadro-marca-do-lugar" aria-hidden="true" />}
-      <div className="quadro-lugar-dentro" hidden={estado === 'marca' || undefined} aria-hidden={estado === 'chegada' || undefined} inert={estado === 'chegada' || undefined}>
+      <div className="quadro-lugar-dentro" hidden={estado === 'marca' || undefined} aria-hidden={estado === 'chegada' || estado === 'casa' || undefined} inert={estado === 'chegada' || undefined}>
         {children}
       </div>
     </div>
@@ -354,7 +367,7 @@ function GrifosRecolhidos({ cards }: { cards: readonly CardDaProducao[] }) {
 
 /** Os cards de uma lista, cada um no lugar dele: com o card no ar, a marca de onde ele saiu; a vaga de chegada; lado a
     lado, os associados embaixo do primeiro. */
-function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; /** a coluna mistura as etapas: a bolinha da etapa no card */ etapa: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => '' | 'marca' | 'voltando' }) {
+function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; /** a coluna mistura as etapas: a bolinha da etapa no card */ etapa: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => '' | 'marca' | 'casa' | 'voltando' }) {
   const chaves = useChavesDaLista(lista.map((c) => c.id));
   return (
     <ul className="quadro-cards">
@@ -485,13 +498,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const [noAr, setNoAr] = useState<NoAr | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; de: string } | null>(null);
   /** o card que não ficou (o Esc, a recusa) voltando pelo ar até o lugar dele, na coluna `k` */
-  const [volta, setVolta] = useState<{ c: CardDaProducao; k: string; de: { x: number; y: number }; para: { x: number; y: number }; largura: number } | null>(null);
+  const [volta, setVolta] = useState<{ c: CardDaProducao; k: string; de: { x: number; y: number }; para: { x: number; y: number }; largura: number; encolhido: boolean; pegou: Ponto } | null>(null);
   /** "coluna|card": o card largado em outra coluna, que já saiu desta (a vaga dele não volta a abrir enquanto a etapa nova chega) */
   const [saiuDe, setSaiuDe] = useState<string | null>(null);
   const arrastou = useRef(false);
   const fantasmaNoAr = useRef<HTMLDivElement>(null);
   /** o card largado onde o quadro aceita: de onde o card no ar estava (ele desce dali até a vaga que abriu) */
-  const pouso = useRef<{ id: string; x: number; y: number } | null>(null);
+  const pouso = useRef<{ id: string; x: number; y: number; encolhido: boolean; pegou: Ponto } | null>(null);
+  const mudarOSinal = useRef<MudarOSinal>(null);
   const lugares = useRef(new Map<string, Lugar>());
   const listas = useRef(new Map<string, string[]>());
   lugares.current = new Map();
@@ -560,14 +574,42 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     let voando: NoAr | null = null;
     let ultimo = { x: x0, y: y0 };
     const travaToque = (ev: TouchEvent) => ev.preventDefault();
+    const pegou = { x: x0 - r.left, y: y0 - r.top };
+    const casa = { k: de, antes: embaixo(x0, r.top + r.height / 2, c)?.antes ?? null };
+    let vaga: LugarNoQuadro | null = casa;
+    const { juntar } = agora.current;
+    const mira =
+      juntar?.pode(c) && !ehCelular() && quadro.current
+        ? criarMira({
+            quadro: quadro.current,
+            arrastado: c.id,
+            casa,
+            toque,
+            lugarEm: (p) => embaixo(p.x, p.y, c),
+            abrirAVaga: (l) => {
+              vaga = l;
+              atualizar();
+            },
+            sinalizar: (s) => mudarOSinal.current?.(s),
+            mesmaPraca: (id) => mesmaPraca(c, daTela(id) ?? { praca: '' }),
+            juntar: (id) => {
+              const fica = daTela(id);
+              cancelar();
+              if (fica) juntar.abrir(c, fica);
+            },
+          })
+        : null;
+    const aoRolar = () => subiu && mira?.rolou();
     const subir = () => {
       subiu = true;
       document.documentElement.classList.add(toque ? 'quadro-arrastando-toque' : 'quadro-arrastando');
       getSelection()?.removeAllRanges();
     };
     const atualizar = () => {
-      const em = embaixo(ultimo.x, ultimo.y, c);
-      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) } };
+      mira?.mover(ultimo);
+      if (!subiu) return;
+      const em = mira ? vaga : embaixo(ultimo.x, ultimo.y, c);
+      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) }, ...(mira ? { casa } : {}) };
       // enquanto ele passa sobre o mesmo lugar, só o card no ar anda: o quadro não redesenha a cada passo do ponteiro
       if (voando && fantasmaNoAr.current && JSON.stringify(voando.sobre) === JSON.stringify(novo.sobre)) {
         Object.assign(voando, { x: novo.x, y: novo.y });
@@ -612,7 +654,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       }
       if (ultimo.y > innerHeight - 40) scrollBy(0, 18);
       else if (ultimo.y < 40) scrollBy(0, -18);
-      if (q?.scrollLeft !== antesX || q?.scrollTop !== antesTopo || scrollY !== antesY) atualizar();
+      if (!mira && (q?.scrollLeft !== antesX || q?.scrollTop !== antesTopo || scrollY !== antesY)) atualizar();
     }, 30);
     const largar = () => {
       clearTimeout(segurou);
@@ -623,6 +665,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       removeEventListener('pointerup', soltar);
       removeEventListener('pointercancel', soltar);
       removeEventListener('keydown', tecla, true);
+      removeEventListener('scroll', aoRolar, true);
+      mira?.fim();
+      subiu = false;
       document.documentElement.classList.remove('quadro-arrastando', 'quadro-arrastando-toque');
       setNoAr(null);
     };
@@ -639,34 +684,40 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       atualizar();
     };
     /** O card volta pelo ar até o lugar de onde saiu (o lugar dele na coluna, ou onde estava, se a vaga fechou). */
-    const voltar = (de: { x: number; y: number }) => {
+    const voltar = (de: Ponto, encolhido: boolean) => {
       const onde = quadro.current?.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(colunaDe)}"] .quadro-lugar[data-de="${CSS.escape(c.id)}"]`)?.getBoundingClientRect() ?? r;
-      setVolta({ c, k: colunaDe, de, para: { x: onde.left, y: onde.top }, largura: r.width });
+      setVolta({ c, k: colunaDe, de, para: { x: onde.left, y: onde.top }, largura: r.width, encolhido, pegou });
       setTimeout(() => setVolta((v) => (v?.c.id === c.id ? null : v)), DURACAO_VAGA + 40);
     };
     const depoisDoArrasto = () => {
       arrastou.current = true;
       setTimeout(() => (arrastou.current = false), toque ? 400 : 0);
     };
-    // o Esc cancela: o card volta ao lugar, e nada muda (nem a etapa, nem a ordem)
+    /** O card volta ao lugar, do ponto em que está, e nada muda (nem a etapa, nem a ordem). */
+    const cancelar = () => {
+      const encolhido = !!mira?.encolhido();
+      largar();
+      depoisDoArrasto();
+      voltar({ x: ultimo.x - pegou.x, y: ultimo.y - pegou.y }, encolhido);
+    };
     const tecla = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
       if (!subiu) return largar();
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      largar();
-      depoisDoArrasto();
-      voltar({ x: ultimo.x - (x0 - r.left), y: ultimo.y - (y0 - r.top) });
+      cancelar();
     };
     const soltar = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
-      const em = subiu ? embaixo(ev.clientX, ev.clientY, c) : null;
+      if (!subiu) return largar();
+      const ponto = { x: ev.clientX, y: ev.clientY };
+      const encolhido = !!mira?.encolhido();
+      const em = mira ? (ev.type === 'pointercancel' ? null : mira.soltar(ponto)) : embaixo(ponto.x, ponto.y, c);
       largar();
-      if (!subiu) return;
       depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
       const semSubgrupo = !subgrupoEm(em?.k ?? de);
-      const pousar = () => (pouso.current = { id: c.id, x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) });
+      const pousar = () => (pouso.current = { id: c.id, x: ponto.x - pegou.x, y: ponto.y - pegou.y, encolhido, pegou });
       if (em && 'nada' in resultado && em.k === de && semSubgrupo) {
         // a ordem livre da coluna: o card cai na vaga de chegada
         pousar();
@@ -683,13 +734,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         return;
       }
       // recusado (ou sem mudança): o card volta ao lugar; a recusa diz por quê
-      voltar({ x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) });
+      voltar({ x: ponto.x - pegou.x, y: ponto.y - pegou.y }, encolhido);
       if ('recusa' in resultado) setAviso({ texto: resultado.recusa, de: c.id });
     };
     addEventListener('pointermove', mover);
     addEventListener('pointerup', soltar);
     addEventListener('pointercancel', soltar);
     addEventListener('keydown', tecla, true);
+    if (mira) addEventListener('scroll', aoRolar, { capture: true, passive: true });
   };
   // o subgrupo da coluna pela chave "conjunto/coluna"
   const subgrupoEm = (k: string): Subgrupo => subgrupoDaColuna(agora.current.escolha, k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1) as ColunaDoBloco);
@@ -697,6 +749,12 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const l = lugares.current.get(k);
     if (!l) return undefined;
     for (const c of emBlocosDosAssociados(l.col.cards, ladoALado)) if (c.id === id) return c;
+    return undefined;
+  };
+
+  /** O card à vista com este id (também o associado, que não tem lugar próprio). */
+  const daTela = (id: string) => {
+    for (const b of agora.current.blocos) for (const lista of Object.values(b.colunas) as CardDaProducao[][]) for (const c of lista) if (c.id === id) return c;
     return undefined;
   };
 
@@ -775,12 +833,24 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const r = el.getBoundingClientRect();
     // o deslize do lugar antigo, se houver, dá a vez à descida
     for (const a of el.getAnimations()) if (a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((k) => 'transform' in k)) a.cancel();
-    el.animate([{ transform: `translate(${de.x - r.left}px, ${de.y - r.top}px) rotate(2deg)` }, { transform: 'none' }], { duration: DURACAO_VAGA, easing: SUAVE });
+    const doAr = `translate(${de.x - r.left}px, ${de.y - r.top}px) rotate(2deg)`;
+    // o que estava encolhido na etiqueta cresce enquanto pousa
+    const transformOrigin = `${de.pegou.x}px ${de.pegou.y}px`;
+    const passos = de.encolhido
+      ? [
+          { transform: `${doAr} scale(0.3)`, transformOrigin, opacity: 0 },
+          { transform: 'none', transformOrigin, opacity: 1 },
+        ]
+      : [{ transform: doAr }, { transform: 'none' }];
+    el.animate(passos, { duration: DURACAO_VAGA, easing: SUAVE });
   });
   const sobre = noAr?.sobre ?? null;
   const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !subgrupoEm(sobre.k)));
 
-  const marcaEm = (k: string, id: string) => (volta?.k === k && volta.c.id === id ? 'voltando' : noAr?.de === k && noAr.c.id === id ? 'marca' : '');
+  /** a vaga é o lugar de onde o card saiu (fora das colunas e, na coluna com subgrupo, na coluna inteira): ele fica
+      guardado, e nada anda */
+  const emCasa = !!noAr?.casa && (!sobre || (sobre.k === noAr.de && (sobre.antes === noAr.casa.antes || !!subgrupoEm(sobre.k))));
+  const marcaEm = (k: string, id: string) => (volta?.k === k && volta.c.id === id ? 'voltando' : noAr?.de === k && noAr.c.id === id ? (emCasa ? 'casa' : 'marca') : '');
   // o card no ar sobre outra coluna que o aceita já saiu desta: a vaga dele fecha (e abre de novo se ele voltar)
   const foiParaOutra = noAr && sobre && aceita && sobre.k !== noAr.de ? noAr : null;
   const saiuDaColuna = (k: string, c: CardDaProducao) => (foiParaOutra?.de === k && [foiParaOutra.c, ...(foiParaOutra.c.associados ?? [])].some((x) => x.id === c.id)) || saiuDe === `${k}|${c.id}`;
@@ -795,7 +865,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const doFiltro = comAsAtracoes(col.cards, marcadas).filter((c) => !saiuDaColuna(k, c));
     const ordem = ordemDe(k);
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
-    const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
+    const chegaAqui = noAr && sobre && aceita && !emCasa && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
     const livre = naOrdemLivre(doFiltro, ordem, hoje);
     listas.current.set(
       k,
@@ -946,7 +1016,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         </Vagas>
       </div>
       {fantasma && (
-        <div ref={fantasmaNoAr} className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura }} aria-hidden="true">
+        <div ref={fantasmaNoAr} className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura, ...doPonteiro({ x: noAr.dx, y: noAr.dy }) }} aria-hidden="true">
           {p.card(fantasma.c, { sigla: true, densidade })}
           {sobre && 'recusa' in sobre.resultado && (
             <span className="quadro-fantasma-nao">
@@ -956,8 +1026,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           )}
         </div>
       )}
+      {noAr?.casa && <JuntarNoArrasto ref={mudarOSinal} card={noAr.c} />}
       {volta && (
-        <div className="quadro-fantasma quadro-fantasma-volta" style={{ left: volta.para.x, top: volta.para.y, width: volta.largura, ['--de-x' as string]: `${volta.de.x - volta.para.x}px`, ['--de-y' as string]: `${volta.de.y - volta.para.y}px` }} aria-hidden="true">
+        <div className="quadro-fantasma quadro-fantasma-volta" data-encolhido={volta.encolhido || undefined} style={{ left: volta.para.x, top: volta.para.y, width: volta.largura, ['--de-x' as string]: `${volta.de.x - volta.para.x}px`, ['--de-y' as string]: `${volta.de.y - volta.para.y}px`, ...doPonteiro(volta.pegou) }} aria-hidden="true">
           {p.card(volta.c, { sigla: true, densidade })}
         </div>
       )}

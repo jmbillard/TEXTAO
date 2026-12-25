@@ -1,0 +1,31 @@
+/* O sinal do Juntar no arrasto das Produções (#608, JuntarNoArrasto): o contorno do card de baixo, a etiqueta do card no ar
+   e a conta dos 2 s. O fantasma do quadro encolhe na etiqueta. Só tokens. */
+/* o card de baixo: só o contorno, para o texto dele ficar limpo */
+.juntar-alvo { position: fixed; z-index: 59; box-sizing: border-box; border-radius: 12px; pointer-events: none; outline: 2px solid var(--ultra); outline-offset: 2px; animation: juntar-surge var(--medio) var(--suave) both; }
+.juntar-no-ar { position: fixed; z-index: 61; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: max-content; max-width: min(260px, calc(100vw - 24px)); translate: -24px 0; pointer-events: none; opacity: 0; scale: 1.15; transform-origin: 24px 0; transition: opacity var(--medio) var(--suave), scale var(--medio) var(--suave); }
+.juntar-no-ar[data-toque] { translate: -50% -100%; align-items: center; transform-origin: 50% 100%; }
+.juntar-no-ar[data-visivel] { opacity: 1; scale: 1; }
+.juntar-etiqueta { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 6px 11px 6px 10px; border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 12px/1.35 var(--mono); text-transform: uppercase; overflow-wrap: anywhere; box-shadow: var(--sombra-menu); }
+.juntar-etiqueta > .bolinha-estado { flex: none; }
+.juntar-pilula { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); box-shadow: var(--sombra-leve); animation: juntar-surge var(--medio) var(--suave) both; }
+.juntar-pilula[data-aviso] { padding-left: 8px; }
+.juntar-alvo[hidden], .juntar-pilula[hidden] { display: none; }
+.juntar-anel { flex: none; width: 16px; height: 16px; transform: rotate(-90deg); }
+.juntar-anel circle { fill: none; stroke-width: 2.6; }
+.juntar-anel-fundo { stroke: color-mix(in srgb, var(--papel) 30%, transparent); }
+.juntar-anel-conta { stroke: var(--papel); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; animation: juntar-conta var(--conta) linear forwards; }
+@keyframes juntar-conta { to { stroke-dashoffset: 0; } }
+@keyframes juntar-surge { from { opacity: 0; } }
+
+/* o card no ar encolhe na direção do ponteiro, e cresce de volta quando o ponteiro sai do meio */
+.quadro-fantasma { transform-origin: var(--pegou-x, 0) var(--pegou-y, 0); transition: opacity var(--medio) var(--suave), scale var(--medio) var(--suave); }
+:root[data-juntando] .quadro-fantasma:not(.quadro-fantasma-volta) { opacity: 0; scale: 0.3; }
+.quadro-fantasma-volta[data-encolhido] { animation-name: juntar-volta; }
+@keyframes juntar-volta { from { translate: var(--de-x) var(--de-y); scale: 0.3; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* o anel continua (o estilos.css encurta toda animação): é o relógio, não enfeite. O resto troca direto */
+  .juntar-anel-conta { animation-duration: var(--conta) !important; }
+  .juntar-alvo, .juntar-pilula { animation: none; }
+  .juntar-no-ar, .quadro-fantasma { transition: none; }
+}

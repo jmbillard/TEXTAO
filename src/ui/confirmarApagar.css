@@ -3,7 +3,19 @@
    dela. Só tokens. */
 .confirmacao-no-lugar { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 2px 0 14px; animation: confirmacao-surge var(--medio) var(--suave) both; }
 .confirmacao-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
-.confirmacao-dica { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; }
+/* as teclas com o ícone e o nome, na letra e na cor do texto da janela (#608) */
+.confirmacao-dica { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--tinta); font: 400 14px/1.4 var(--sans); }
+.confirmacao-tecla { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 7px; box-shadow: none; color: var(--tinta); font: 500 14px/1.4 var(--sans); letter-spacing: 0; }
+.confirmacao-tecla > svg { flex: none; }
+/* dentro de uma janela (decisão do usuário, 25/12/2026), o rodapé é o das outras (o do DialogoRecriar): o fio em cima, a dica
+   à esquerda e os botões na ponta direita, o principal por último. No celular a dica some, e os botões ficam numa linha */
+.janela-dialogo .confirmacao-no-lugar { padding-bottom: 2px; }
+.janela-dialogo .confirmacao-acoes { flex: none; justify-content: flex-end; gap: 10px 14px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--regua); }
+.janela-dialogo .confirmacao-dica { order: -1; margin-right: auto; }
+@media (max-width: 600px) {
+  .janela-dialogo .confirmacao-acoes { flex-wrap: nowrap; }
+  .janela-dialogo .confirmacao-dica { display: none; }
+}
 .confirmar-apagar-texto { margin: 0; overflow-wrap: anywhere; }
 .confirmar-apagar-saem { display: flex; flex-wrap: wrap; gap: 2px 16px; max-height: 132px; overflow-y: auto; margin: 0; padding: 0 2px; list-style: none; }
 .confirmar-apagar-saem li { padding: 1px 0; overflow-wrap: anywhere; min-width: 0; }

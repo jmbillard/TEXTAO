@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { lerProducaoAberta, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
+import { desfazerOJuntar, lerProducaoAberta, type PedidoDoJuntar, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, juntarPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
@@ -256,7 +256,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
    * fila (ou ao fim da lista); com o caso aberto, à mesma ação na linha seguinte da tabela. A ordem é a de antes. Recusado,
    * o erro fica no caso.
    */
-  const tirarDoCaso = async (caso: CasoDasPendencias, card: CardComProducao, acao: 'lixeira' | 'juntar', tirar: () => Promise<void>, recusa: (motivo: string) => string) => {
+  const tirarDoCaso = async (caso: CasoDasPendencias, card: CardComProducao, acao: 'lixeira' | 'juntar', tirar: () => Promise<void>) => {
     const casos = p.itens.duplicadas.map((c) => c.id);
     const linhas = vizinhosDe(caso.cards.map((c) => c.card), card.card);
     const vizinhas = [...linhas.depois, ...linhas.antes];
@@ -264,7 +264,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     try {
       await tirar();
     } catch (e) {
-      setRecusas((r) => ({ ...r, [caso.id]: recusa(e instanceof Error ? e.message : 'o servidor não respondeu.') }));
+      setRecusas((r) => ({ ...r, [caso.id]: e instanceof Error ? e.message : 'O servidor não respondeu.' }));
       return;
     }
     const el = raiz.current;
@@ -279,22 +279,16 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       card,
       'lixeira',
       () => apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b className="mono">{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b className="mono">{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, lista: 'duplicadas' }),
-      (motivo) => motivo,
     );
 
-  /** Junta o card a outro do caso (#495): o juntar vira um passo dos Resolvidos, e a caixinha desfaz o passo. */
-  const juntar = (caso: CasoDasPendencias, sai: CardComProducao, fica: CardComProducao) =>
-    tirarDoCaso(
-      caso,
-      sai,
-      'juntar',
-      () =>
-        sairComCaixinha(sai.producao, async () => {
-          const r = await juntarPelasPendencias(sai.producao, fica.producao);
-          return { texto: fraseDoJuntar(sai.codigo, fica.codigo), desfazer: () => desfazerPassoDasPendencias(r.passo) };
-        }),
-      (motivo) => `Não juntou: ${motivo}`,
-    );
+  /** Junta dois cards do caso (#495) com as escolhas (#608): o juntar vira um passo dos Resolvidos, e a caixinha desfaz o
+      passo. A recusa volta para a confirmação, que continua aberta. */
+  const juntar = async (caso: CasoDasPendencias, pedido: PedidoDoJuntar) => {
+    const doCaso = (id: string) => caso.cards.filter(temProducao).find((c) => c.producao === id)!;
+    const [sai, fica] = [doCaso(pedido.sai), doCaso(pedido.fica)];
+    const passo = await juntarPelasPendencias(pedido);
+    await tirarDoCaso(caso, sai, 'juntar', () => sairComCaixinha(sai.producao, async () => ({ texto: fraseDoJuntar(sai.codigo, fica.codigo), desfazer: async () => void (await (passo ? desfazerPassoDasPendencias(passo) : desfazerOJuntar(pedido.sai))) })));
+  };
 
   /** Pede o desfazer ao servidor; recusado, o porquê fica no passo. @returns a resposta, ou null */
   const pedirODesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
@@ -469,7 +463,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     abrir: (a, el) => abrirAProducao(a.producao, 'manutencao', a.id, el),
   });
 
-  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} juntar={(sai, fica) => void juntar(c, sai, fica)} />;
+  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} juntar={(pedido) => juntar(c, pedido)} />;
   const linhas: LinhasDasListas = {
     atracoes: (a) => (
       <AtracaoComFalta

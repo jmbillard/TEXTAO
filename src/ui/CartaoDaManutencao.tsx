@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { agirNaManutencao, type AcaoDaManutencao } from '../dados/pendencias';
-import { podeDeixarNoTeable, type ApagarQueParou, type AvisoDaManutencao, type ForaDoTrello } from '../modelo/avisosDaManutencao';
+import { podeDeixarNoTeable, type ApagarQueParou, type AvisoDaManutencao, type ForaDoTrello, type JuntarQueParou } from '../modelo/avisosDaManutencao';
 import { textoDaMistura } from '../modelo/papeis';
 import { diaEHoraEmSaoPaulo } from '../modelo/pauta';
 import { apagarOCard } from './apagarDoCard';
@@ -12,12 +12,13 @@ import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { SeloDaPraca } from './SeloDaPraca';
 import './cartaoDaManutencao.css';
 
-/* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas. A casca é a mesma nos dois tipos:
-   o tipo (fora do Trello, apagar que parou), a claquete com a praça, o código do card com o Trello, o que aconteceu, o
+/* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas. A casca é a mesma nos três tipos:
+   o tipo (fora do Trello, apagar que parou, juntar que parou), a claquete com a praça, o código do card com o Trello, o que aconteceu, o
    "Também" que leva ao caso de Duplicadas ligado e a recusa do servidor. O miolo, com as saídas, é de cada tipo: na
    Produção fora do Trello, "Manter sem card" e "Apagar a Produção…" (só no PROMeiro), que abre embaixo a confirmação de
    sempre (a `ConfirmarApagar`), e o aviso de que a pessoa apagou hoje a duplicada deste card; no apagar que parou,
-   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable".
+   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable"; no juntar que parou (#608), "Tentar de novo" e
+   "Deixar assim".
    Com `abrir` (a Produção fora do Trello, que continua no PROMeiro), o clique no cartão, fora dos botões, abre o card
    aberto dela, o mesmo das Produções; a claquete é o botão que abre, para o teclado. */
 
@@ -33,15 +34,23 @@ export interface AcoesDoApagarQueParou {
   deixar: (a: ApagarQueParou) => void;
 }
 
+/** As saídas do juntar que parou. */
+export interface AcoesDoJuntarQueParou {
+  tentarDeNovo: (a: JuntarQueParou) => void;
+  deixar: (a: JuntarQueParou) => void;
+}
+
 /** As saídas de cada tipo de aviso: cada uma vai ao servidor, e a recusa volta de quem chama, em `recusa`. */
 export interface AcoesDoAviso {
   fora: AcoesDoForaDoTrello;
   apagar: AcoesDoApagarQueParou;
+  juntar: AcoesDoJuntarQueParou;
 }
 
 const TIPOS = {
   fora: { nome: 'fora do Trello', icone: 'semCard' },
   apagar: { nome: 'apagar que parou', icone: 'lixo' },
+  juntar: { nome: 'juntar que parou', icone: 'importar' },
 } as const;
 
 /** " em 14/12, às 18:40", em São Paulo. */
@@ -64,6 +73,12 @@ function fatosDaSaida(a: ForaDoTrello) {
 function fatosDoApagar(a: ApagarQueParou) {
   const parou = a.teable && a.trello ? 'O acervo não passou para o card que fica, e o card continua no Trello.' : a.teable ? 'A linha continua no Teable: ele não respondeu.' : 'O card continua no Trello: ele não respondeu.';
   return [`${a.por || 'Alguém'} apagou a Produção${quando(a.em)}.`, a.erro ? `${parou} (${a.erro})` : parou];
+}
+
+function fatosDoJuntar(a: JuntarQueParou) {
+  const outro = `${a.outro.titulo || 'outro card'}${a.outro.codigo ? ` (${a.outro.codigo})` : ''}`;
+  const parou = 'O Trello não aceitou voltar tudo: confira os dois cards lá.';
+  return [a.desfeita ? `O juntar com ${outro} foi desfeito${quando(a.em)}. No PROMeiro, os dois cards estão como antes.` : `O juntar com ${outro} não valeu${quando(a.em)}. No PROMeiro, nada mudou.`, a.erro ? `${parou} (${a.erro})` : parou];
 }
 
 /** O miolo da Produção fora do Trello: o aviso da duplicada apagada hoje, as saídas e a confirmação do Apagar. */
@@ -117,9 +132,23 @@ function SaidasDoApagarQueParou({ aviso: a, acoes, ocupado }: { aviso: ApagarQue
   );
 }
 
+/** O miolo do juntar que parou: as saídas. */
+function SaidasDoJuntarQueParou({ aviso: a, acoes, ocupado }: { aviso: JuntarQueParou; acoes: AcoesDoJuntarQueParou; ocupado: boolean }) {
+  return (
+    <div className="am-acoes">
+      <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => acoes.tentarDeNovo(a)}>
+        {ocupado ? 'Tentando…' : 'Tentar de novo'}
+      </button>
+      <button type="button" className="botao quebra" disabled={ocupado} onClick={() => acoes.deixar(a)}>
+        Deixar assim
+      </button>
+    </div>
+  );
+}
+
 export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false, recusa, abrir }: { aviso: AvisoDaManutencao; acoes: AcoesDoAviso; /** o "ver" do Também; sem ele, o caso não está mais na lista */ verOCaso?: () => void; ocupado?: boolean; recusa?: string; /** abre o card aberto da Produção, crescendo do cartão */ abrir?: (origem: HTMLElement) => void }) {
   const tipo = TIPOS[a.tipo];
-  const fatos = a.tipo === 'fora' ? fatosDaSaida(a) : fatosDoApagar(a);
+  const fatos = a.tipo === 'fora' ? fatosDaSaida(a) : a.tipo === 'juntar' ? fatosDoJuntar(a) : fatosDoApagar(a);
   const titulo = (
     <>
       <b>{a.titulo}</b> {a.praca && <SeloDaPraca praca={a.praca} />}
@@ -169,7 +198,7 @@ export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false,
           </span>
         </p>
       )}
-      {a.tipo === 'fora' ? <SaidasDoForaDoTrello aviso={a} acoes={acoes.fora} ocupado={ocupado} /> : <SaidasDoApagarQueParou aviso={a} acoes={acoes.apagar} ocupado={ocupado} />}
+      {a.tipo === 'fora' ? <SaidasDoForaDoTrello aviso={a} acoes={acoes.fora} ocupado={ocupado} /> : a.tipo === 'juntar' ? <SaidasDoJuntarQueParou aviso={a} acoes={acoes.juntar} ocupado={ocupado} /> : <SaidasDoApagarQueParou aviso={a} acoes={acoes.apagar} ocupado={ocupado} />}
       {recusa && (
         <p className="am-alerta" role="alert">
           <BolinhaDeEstado estado="falta" /> {recusa}
@@ -215,10 +244,14 @@ export function useManutencao({ passo, casos, focarDepois, verOCaso, abrir }: {
       tentarDeNovo: (a) => agir(a, 'tentar-de-novo'),
       deixar: (a) => agir(a, 'deixar-no-teable', <>A linha de <b>{a.titulo}</b> fica no Teable.</>),
     },
+    juntar: {
+      tentarDeNovo: (a) => agir(a, 'voltar-o-trello'),
+      deixar: (a) => agir(a, 'deixar-o-trello', <>O Trello de <b>{a.titulo}</b> fica como está.</>),
+    },
   };
 
   return function linha(a: AvisoDaManutencao) {
     const caso = a.tambem?.caso;
-    return <CartaoDaManutencao aviso={a} acoes={acoes} ocupado={passo.ocupados.has(a.id)} recusa={passo.recusas[a.id]} verOCaso={caso && casos.has(caso) ? () => verOCaso(caso) : undefined} abrir={abrir && a.tipo === 'fora' ? (el) => abrir(a, el) : undefined} />;
+    return <CartaoDaManutencao aviso={a} acoes={acoes} ocupado={passo.ocupados.has(a.id)} recusa={passo.recusas[a.id]} verOCaso={caso && casos.has(caso) ? () => verOCaso(caso) : undefined} abrir={abrir && a.tipo !== 'apagar' ? (el) => abrir(a, el) : undefined} />;
   };
 }

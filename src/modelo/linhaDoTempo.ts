@@ -402,6 +402,8 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       }
       // #322: o nome do card mudado no Trello é a claquete
       if (e.campo === 'claquete') return e.depois ? por(`renomeou o card para ${e.depois}`) : null;
+      // #608: o roteiro que veio do outro card ao juntar (o depois é o id dele)
+      if (e.campo === 'roteiro') return por(e.depois ? 'trocou o roteiro do card' : 'tirou o roteiro do card');
       // os caminhos ajustados à mão, só neste card (#249)
       if (e.campo === 'caminhos') return por(fraseDoAjuste(e.antes, e.depois));
       // a Descrição do card (#253): só que mudou, sem o texto
