@@ -47,6 +47,39 @@ describe('só as claquetes que casam com uma Produção', () => {
       expect(cruzar([linha(texto)], [producao('Circo Verde 28/12 AH')])[0].producoes, texto).toEqual([]);
   });
 
+  describe('a de código solto não toma a linha de quem já casava', () => {
+    const [SOLTA, NO_PADRAO, SEM_CODIGO] = ['Circo Verde 28/12 AH', 'Circo Verde 28/12 (AH)', 'Circo Verde 28/12'];
+    /** As achadas pela linha "(AH)", nas duas ordens da lista e com cada uma entrando por último. */
+    const achadas = (...ps: ProducaoNaPauta[]) => {
+      const casos = [ps, [...ps].reverse()].flatMap((lista) => ps.map((ultima) => lista.map((p) => (p === ultima ? { ...p, entradaEm: '2026-11-21T12:00:00.000Z' } : p))));
+      const lidas = casos.map((lista) => cruzar([linha(NO_PADRAO)], lista)[0].producoes!.map((p) => [p.praca, p.claquete].filter(Boolean).join(': ')).join(', '));
+      return [...new Set(lidas)];
+    };
+
+    it('arquivada, ela perde para a viva, e a viva ganha da arquivada', () => {
+      expect(achadas(producao(SOLTA, 'arquivada'), producao(SEM_CODIGO))).toEqual([SEM_CODIGO]);
+      expect(achadas(producao(SOLTA, 'arquivada'), producao(NO_PADRAO))).toEqual([NO_PADRAO]);
+      expect(achadas(producao(SOLTA), producao(SEM_CODIGO, 'arquivada'))).toEqual([SOLTA]);
+      expect(achadas(producao(SOLTA), producao(NO_PADRAO, 'arquivada'))).toEqual([SOLTA]);
+      expect(achadas({ ...producao(SOLTA, 'arquivada'), id: 'velha' }, producao('Circo Verde 28/12  AH'))).toEqual(['Circo Verde 28/12  AH']);
+    });
+
+    it.each(['entrada', 'arquivada'] as const)('as duas na mesma etapa (%s): ganha a de nome igual ao gravado; contra a sem código, a de código solto', (etapa) => {
+      expect(achadas(producao(SOLTA, etapa), producao(NO_PADRAO, etapa))).toEqual([NO_PADRAO]);
+      expect(achadas(producao(SOLTA, etapa), producao(SEM_CODIGO, etapa))).toEqual([SOLTA]);
+    });
+
+    it('em praças separadas, a linha acha as duas', () => {
+      expect(achadas(producao(SOLTA, 'entrada', 'RJ'), producao(NO_PADRAO, 'entrada', 'SP'))).toEqual([`RJ: ${SOLTA}, SP: ${NO_PADRAO}`]);
+      expect(achadas(producao(SOLTA, 'arquivada', 'RJ'), producao(SEM_CODIGO, 'entrada', 'SP'))).toEqual([`RJ: ${SOLTA}, SP: ${SEM_CODIGO}`]);
+    });
+
+    it('o espaço no fim do nome não faz do código entre parênteses um código solto', () => {
+      const ps = [{ ...producao(`${NO_PADRAO} `), entradaEm: '2026-11-19T12:00:00.000Z' }, producao(SEM_CODIGO)];
+      expect(cruzar([linha(NO_PADRAO)], ps)[0].producoes!.map((p) => p.claquete)).toEqual([SEM_CODIGO]);
+    });
+  });
+
   it('a linha com código continua casando com a Produção sem código no nome; a "(D)" não casa com a chamada D', () => {
     const achada = (texto: string, ...ps: string[]) => cruzar([linha(texto)], ps.map((c) => producao(c)))[0].producoes!.map((p) => p.claquete);
     expect(achada('Circo Verde 28/12 (AH)', 'Circo Verde 28/12', 'Circo Verde 28/12 H')).toEqual(['Circo Verde 28/12']);

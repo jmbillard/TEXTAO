@@ -646,12 +646,12 @@ function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (ch
   const semAPraca = new Map<string, ProducaoNaPauta[]>();
   const juntar = (mapa: Map<string, ProducaoNaPauta[]>, chave: string, p: ProducaoNaPauta) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), p]);
   for (const p of producoes) {
-    const nome = p.claquete.trimEnd();
+    const { claquete } = p;
     // a Produção gravada no padrão (#118) tem "(M)" onde a pauta escreve "(MES)"
-    const chave = chaveDaClaqueteNoPadrao(nome);
+    const chave = chaveDaClaqueteNoPadrao(claquete);
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
-    const lida = nome.endsWith(')') || terminaNaLetraDaChamada(nome) ? null : lerVersoesConhecidas(nome, '');
+    const lida = claquete.trimEnd().endsWith(')') || terminaNaLetraDaChamada(claquete) ? null : lerVersoesConhecidas(claquete, '');
     if (lida?.versoes.length) juntar(deCodigoSolto, chaveComOCodigo(lida), p);
   }
   const novas = { semPraca, deCodigoSolto, exatas, semAPraca };
@@ -661,10 +661,11 @@ function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (ch
 
 /**
  * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
- * pauta, nesta ordem: o nome e o código iguais, na Produção de código solto (a pauta grava "28/12 AH" como "28/12 (AH)";
- * outro código, ou nenhum, é outra claquete); a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
+ * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
  * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
- * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
+ * do dia da linha, e uma por praça (a que entrou por último). A pauta grava "28/12 AH" como "28/12 (AH)": a Produção de
+ * código solto, com o nome e o código da linha, entra na praça dela; se já há outra lá, ganha a não arquivada e, na
+ * mesma situação, a de nome igual ao gravado, depois a de código solto. Depois do cruzamento, a claquete do roteiro
  * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
  * @param producoes a lista não muda depois do primeiro cruzamento: a mesma, com o mesmo `semPraca`, não é lida de novo
  * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
@@ -680,11 +681,24 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     }
     return [...porPraca.values()].sort((a, b) => a.praca.localeCompare(b.praca));
   };
+  /** As achadas com as de código solto da linha, uma por praça. */
+  const comAsDeCodigoSolto = (achadas: ProducaoNaPauta[], l: LinhaDaPauta) => {
+    const doCodigo = chaveComOCodigo(l);
+    const soltas = (deCodigoSolto.get(doCodigo) ?? []).filter(pertoDoDia(l.dia));
+    if (!soltas.length) return achadas;
+    const viva = (p: ProducaoNaPauta) => p.etapa !== 'arquivada';
+    const temONomeGravado = (p: ProducaoNaPauta) => chaveComOCodigo(lerVersoes(p.claquete, '')) === doCodigo;
+    const porPraca = new Map(achadas.map((p) => [p.praca, p]));
+    for (const p of [...umaPorPraca(soltas), ...umaPorPraca(soltas.filter(viva))]) {
+      const ja = porPraca.get(p.praca);
+      if (!ja || (viva(ja) === viva(p) ? !temONomeGravado(ja) : viva(p))) porPraca.set(p.praca, p);
+    }
+    return umaPorPraca([...porPraca.values()]);
+  };
   const cruzar = (l: LinhaDaPauta): LinhaDaPauta => {
     const exata = chaveDaClaquete(l.texto);
     const curta = chaveSemVersao(l);
     const tentativas: [Map<string, ProducaoNaPauta[]>, string][] = [
-      [deCodigoSolto, chaveComOCodigo(l)],
       [exatas, exata],
       [exatas, curta],
       [semAPraca, semPraca(curta)],
@@ -694,7 +708,7 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
       achadas = umaPorPraca((mapa.get(chave) ?? []).filter(pertoDoDia(l.dia)));
       if (achadas.length) break;
     }
-    return { ...l, chave: semPraca(curta), producoes: achadas };
+    return { ...l, chave: semPraca(curta), producoes: comAsDeCodigoSolto(achadas, l) };
   };
   return aClaqueteDoRoteiro(
     linhas.map((l) => (l.tipo === 'claquete' ? cruzar(l) : l)),
