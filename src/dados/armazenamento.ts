@@ -131,7 +131,9 @@ export const roteiroDa = (l: Leitura): Roteiro | undefined => (l.estado === 'ok'
 export interface Armazenamento {
   /** "servidor" guarda por conta, com histórico; "navegador" guarda só neste computador. */
   tipo: 'servidor' | 'navegador';
-  listar(): Promise<Resumo[]>;
+  /** `soSemCard`: só os que ainda não foram ao Trello, para quem conta a fila sem precisar dos enviados (no navegador,
+      sem o Trello, são todos). */
+  listar(quais?: { soSemCard?: boolean }): Promise<Resumo[]>;
   /** Nunca falha: a rede caída também é uma leitura (estado "erro"). `abreAFolha`: quem lê para abrir a folha de escrita
       (e só ela) manda a ficha da aba e pode ganhar a vez de preencher a sala (#618). */
   ler(id: string, abreAFolha?: boolean): Promise<Leitura>;
@@ -298,7 +300,7 @@ export async function lerDoServidor(id: string, abreAFolha = false): Promise<Lei
 
 const noServidor: Armazenamento = {
   tipo: 'servidor',
-  listar: () => pedir<Resumo[]>('/api/roteiros'),
+  listar: ({ soSemCard } = {}) => pedir<Resumo[]>(`/api/roteiros${soSemCard ? '?soSemCard=1' : ''}`),
   andamento: () => pedir<Record<string, Andamento>>('/api/andamento').catch(() => ({})),
   ler: lerDoServidor,
   async salvar(roteiro, marco, automatico) {

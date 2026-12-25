@@ -105,6 +105,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 .cu-secao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--regua); }
 .cu-principal > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
+/* o vazio começa na mesma linha do título da seção (o recuo da peça é para quando ela está solta) */
+.cu-secao .vazio-a-mao { padding-inline: 0; }
 .cu-rotulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
 /* 19/12/2026: o título da seção um pouco maior (13 → 14,5 px; "pode deixar os nomes das seções que estão em laranja um pouco
    maiores"); o ícone e a setinha acompanham (Secao) */
@@ -207,7 +209,8 @@ button.cu-titulo:hover { background: var(--neutro); }
    a folha é a caixa, e a lista de dentro fica lisa */
 .seletor-atracao.no-pe { position: fixed; top: auto; left: 12px; right: 12px; bottom: calc(12px + var(--sobe-do-desfazer, 0px)); width: auto; max-width: none; z-index: 60; padding: 14px 6px 6px; border-radius: 18px; background: var(--cartao); box-shadow: var(--sombra-menu); transform-origin: bottom center; animation-name: seletor-atracao-abre-cima; }
 .seletor-atracao.no-pe .escolha-nome-menu { border: 0; background: none; box-shadow: none; }
-.seletor-atracao-titulo { margin: 0 14px 8px; font: 600 15px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+/* o título na linha do texto do campo e das opções (com a classe da caixa: o `.pd-tela p` zeraria a margem) */
+.seletor-atracao .seletor-atracao-titulo { margin: 0 18px 8px; font: 600 15px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .seletor-atracao, .seletor-atracao.saindo { animation-duration: 0.01s; } }
 .cu-ficha .pa-menu-campanha { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
 .cu-mais-texto { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font-size: 12.5px; font-weight: 500; }

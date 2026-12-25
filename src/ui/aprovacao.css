@@ -54,6 +54,14 @@
 /* as mudanças desde a leitura, no texto: o que entrou no fundo tingido, o que saiu riscado (sem faixa na borda) */
 .folha-escrita .mudou-entrou { background: var(--ultra-suave); color: var(--ultra-tinta); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .folha-escrita .texto-escrita > p.mudou-trecho-novo { background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); border-radius: 6px; }
+/* no texto corrido e na Folha, o fundo é pintado por trás, 4px para cada lado das letras: não mexe na caixa, na paginação
+   nem na rolagem. Nas colunas não: o `::before` dos trechos é o traço entre as linhas (pontosDaFolha.css) */
+.folha-escrita .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo { position: relative; isolation: isolate; background: none; }
+.folha-escrita .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo::before { content: ''; position: absolute; inset: 0 -4px; z-index: -1; border-radius: 6px; background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
+/* na Folha, o recuo de baixo do .docx (8pt) fica fora do fundo, e os trechos seguidos não se emendam */
+.folha-escrita.modo-folha .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo::before { bottom: 8pt; }
+/* na Folha em colunas o trecho é uma célula da tabela: sem canto redondo */
+.folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > p.mudou-trecho-novo { border-radius: 0; }
 .folha-escrita del.mudou-saiu { margin: 0 2px; color: var(--tinta3); text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
 .folha-escrita p.mudou-saiu-trecho { margin: 0; color: var(--tinta3); user-select: none; }
 .folha-escrita p.mudou-saiu-trecho del { text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }

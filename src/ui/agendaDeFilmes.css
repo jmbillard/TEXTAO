@@ -147,6 +147,8 @@
   .agenda-filmes-topo h2 { font-size: 26px; }
   .filmes-dias { grid-auto-columns: 152px; margin: 0 -16px; padding: 0 16px 12px; scroll-padding: 0 16px; }
   .faixa-sessao ul { grid-auto-columns: 132px; }
+  /* o topo deixa só 4px no celular: o primeiro grupo ganha o mesmo respiro que há entre os grupos */
+  .filmes-sessoes { margin-top: 14px; }
   .ficha-filme h2, .ficha-filme .cu-titulo { font-size: 24px; }
   .ficha-filme button.cu-titulo { min-height: 44px; }
   .ficha-filme-editar { min-height: 44px; }
