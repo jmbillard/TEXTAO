@@ -2134,7 +2134,7 @@ async function oRosto(navegador, url, api, db) {
       assert.match(await card.locator('.cu-linha .cu-praca').textContent(), /SP/);
       await p.waitForTimeout(350);
       await fechar();
-      assert.equal(await p.evaluate(() => document.activeElement?.closest('.coluna-claquete')?.textContent.includes('SP') ?? false), true, 'o foco volta à claquete');
+      assert.equal(await p.evaluate(() => !!document.activeElement?.matches('.coluna-claquete-corpo') && document.activeElement.textContent.includes('SP')), true, 'o foco volta à claquete');
       await capturar(p, '92-para-escalar', false);
     }
     // no "ver como", a Edição continua no card da edição, e o Design segue a função do papel visto

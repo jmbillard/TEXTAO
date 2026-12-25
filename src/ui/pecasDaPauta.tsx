@@ -459,7 +459,7 @@ export function ClaqueteSemDiaAberta({ claquete, origem, hoje, fechar }: { claqu
   const inicial = useLeituraAntesDeAbrir(producao);
   if (!inicial) return null;
   // na volta da revisão, a lista chega depois do card: o cartão dela se procura aqui
-  const cartao = origem ?? document.querySelector<HTMLElement>(`.pauta-para-escalar [data-chave="${CSS.escape(claquete.chave)}"] [aria-haspopup="dialog"]`);
+  const cartao = origem ?? document.querySelector<HTMLElement>(`.pauta-para-escalar [data-chave="${CSS.escape(claquete.chave)}"] .coluna-claquete-corpo`);
   return <ProducaoAberta producao={producao} origem={cartao} inicial={inicial.lida} hoje={hoje} fechar={fechar} rosto="editor" />;
 }
 
