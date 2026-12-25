@@ -284,7 +284,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           {celular && <span className="ficha-conta-na-linha">{conta}</span>}
           {r.meta.programa || 'atração não reconhecida'}
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
-          {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
+          {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao).replaceAll(', ', ',\u00a0')}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
           {/* o roteiro que saiu do Enviar da folha de escrita (#194) */}
           {r.escritoDe && <span className="ficha-escrito">escrito no PROMeiro</span>}
         </span>

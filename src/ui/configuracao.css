@@ -274,8 +274,17 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 @media (max-width: 640px) {
   .cfg-con-l { grid-template-columns: 30px minmax(0, 1fr); }
   .cfg-con-l > .botao { grid-column: 2; justify-self: start; }
-  .cfg-tabelas .cfg-tudo-l { grid-template-columns: minmax(0, 1fr) auto; }
+  .cfg-tabelas .cfg-tudo-l { grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); }
   .cfg-tabelas .cfg-tudo-como { display: none; }
+}
+
+/* #643: no cartão estreito, como a tabela foi achada desce para baixo do código, e o código não quebra letra por letra */
+@media (min-width: 641px) {
+  @container corpo-do-grupo (max-width: 520px) {
+    .cfg-tabelas .cfg-tudo-l { grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); row-gap: 2px; }
+    .cfg-tabelas .cfg-tudo-como { grid-column: 2; text-align: left; }
+    .cfg-tabelas .cfg-tudo-como:empty { display: none; }
+  }
 }
 
 /* ---------- a seção Pessoas (#77) ---------- */
