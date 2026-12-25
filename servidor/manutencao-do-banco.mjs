@@ -18,7 +18,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import * as Y from 'yjs';
-import { soOTexto } from '../src/modelo/versoesDoTexto.ts';
+import { soOTexto } from './artes.mjs';
 import { docDaSala, salaComTexto } from './doc-da-sala.mjs';
 
 const DIA = 86_400_000;

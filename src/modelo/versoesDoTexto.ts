@@ -111,11 +111,42 @@ export function soOTexto(doc: NoJSON): string {
   return linhas.filter(Boolean).join('\n');
 }
 
-/** Tudo o que está em `parte` está em `inteiro`, na mesma ordem: `inteiro` é o mesmo texto com mais coisa escrita. */
-export function cabeNoTexto(parte: string, inteiro: string): boolean {
+/** `maior` é `menor` com um trecho contínuo a mais, num lugar só: quem seguiu escrevendo ali, sem mexer no resto. */
+export function soUmTrechoAMais(menor: string, maior: string): boolean {
+  if (menor.length >= maior.length) return false;
   let i = 0;
-  for (let j = 0; i < parte.length && j < inteiro.length; j++) if (parte[i] === inteiro[j]) i++;
-  return i === parte.length;
+  while (i < menor.length && menor[i] === maior[i]) i++;
+  return menor.slice(i) === maior.slice(maior.length - (menor.length - i));
+}
+
+/** O que a troca de versão decide na meta: vale o do roteiro de agora, também para o texto que veio da anterior. */
+const DA_TROCA = ['letra', 'versao', 'substituiu', 'substitui', 'v2De', 'naProducao', 'status', 'revisar'] as const satisfies readonly (keyof Meta)[];
+/** O que o app preenche sozinho: a diferença nele não é de ninguém. */
+const DO_APP = new Set<string>([...DA_TROCA, 'jaExistem', 'sugestoesRedator'] satisfies (keyof Meta)[]);
+
+/** O valor com as chaves em ordem e sem os vazios: a sala e o JSON guardam o mesmo conteúdo de jeitos diferentes. */
+function semVazios(valor: unknown): unknown {
+  if (Array.isArray(valor)) return valor.length ? valor.map(semVazios) : undefined;
+  if (typeof valor !== 'object' || valor === null) return valor === null || valor === '' || valor === false ? undefined : valor;
+  const pares = Object.entries(valor).map(([k, v]) => [k, semVazios(v)] as const).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
+  return pares.length ? Object.fromEntries(pares) : undefined;
+}
+
+/** O que alguém escreveu no roteiro, para comparar: o texto com as marcas de arte, e a meta sem o que o app preenche. */
+export function conteudoEscrito(meta: Partial<Meta>, doc: NoJSON): { meta: string; doc: string } {
+  const atributos = (attrs?: Record<string, unknown>) => JSON.stringify(semVazios(attrs)) ?? '';
+  const no = (n: NoJSON): string => {
+    if (n.type === 'text') return (n.marks ?? []).map((m) => `[${m.type}${atributos(m.attrs)}]`).sort().join('') + (n.text ?? '') + (n.marks?.length ? '[/]' : '');
+    return `<${n.type}${atributos(n.attrs)}>${(n.content ?? []).map(no).join('')}</>`;
+  };
+  return { meta: JSON.stringify(semVazios(Object.fromEntries(Object.entries(meta).filter(([k]) => !DO_APP.has(k))))) ?? '', doc: no(doc) };
+}
+
+/** A meta de quem escreveu na anterior, com a letra, a versão e o resto da troca como estão no roteiro de agora. */
+export function metaNaDeAgora(dela: Partial<Meta>, agora: Partial<Meta>): Partial<Meta> {
+  const decidido = new Set<string>(DA_TROCA);
+  const so = (meta: Partial<Meta>, daTroca: boolean) => Object.fromEntries(Object.entries(meta).filter(([k]) => decidido.has(k) === daTroca));
+  return { ...so(dela, false), ...so(agora, true) };
 }
 
 /** O texto corrido de uma versão guardada, o mesmo que o "ver" compara (#401). */

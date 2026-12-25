@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NA_ANTERIOR, cabeNoTexto, fraseDaVersao, juntarNoTempo, semAsIguais, semOArquivoDoRoteiro, soOTexto } from '../src/modelo/versoesDoTexto';
+import { NA_ANTERIOR, conteudoEscrito, fraseDaVersao, juntarNoTempo, semAsIguais, semOArquivoDoRoteiro, soOTexto, soUmTrechoAMais } from '../src/modelo/versoesDoTexto';
 
 /* #345: as versões guardadas do texto viram eventos da linha do tempo da lateral da revisão. */
 
@@ -77,8 +77,21 @@ describe('o texto que ficou para trás', () => {
     expect(soOTexto(a as never)).toBe(soOTexto(b as never));
     expect(soOTexto(a as never)).toBe('LETTERING: Hoje');
   });
-  it('o pedaço cabe no texto inteiro, com o que se escreveu no meio e no fim; o que perdeu uma linha, não', () => {
-    expect(cabeNoTexto('LOC: um\nfim', 'LOC: um dois\nfim e mais')).toBe(true);
-    expect(cabeNoTexto('LOC: um\noutra\nfim', 'LOC: um dois\nfim')).toBe(false);
+  it.each([
+    ['no fim', 'um', 'um dois', true],
+    ['no meio, com a letra repetida', 'aa fim', 'aaa fim', true],
+    ['em dois lugares', 'um fim', 'um dois fim e mais', false],
+    ['letras soltas', 'SIM', 'SEGUNDO O MINISTÉRIO', false],
+    ['o mesmo texto', 'um', 'um', false],
+    ['menos texto', 'um dois', 'um', false],
+  ])('um trecho a mais, num lugar só: %s', (_nome, menor, maior, sim) => {
+    expect(soUmTrechoAMais(menor, maior)).toBe(sim);
+  });
+  it('o conteúdo não muda com os vazios nem com o que o app preenche; muda com a marca de arte e com o título', () => {
+    const doc = (marks?: object[]) => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { trecho: null }, content: [{ type: 'text', text: 'Hoje', ...(marks ? { marks } : {}) }] }] }) as never;
+    const limpo = conteudoEscrito({ titulo: 'Um' }, { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hoje' }] }] });
+    expect(conteudoEscrito({ letra: 'B', titulo: 'Um', selo: '', revisar: ['sem-data'] }, doc())).toEqual(limpo);
+    expect(conteudoEscrito({ titulo: 'Um' }, doc([{ type: 'arte', attrs: { id: 'a' } }])).doc).not.toBe(limpo.doc);
+    expect(conteudoEscrito({ titulo: 'Dois' }, doc()).meta).not.toBe(limpo.meta);
   });
 });
