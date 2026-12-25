@@ -110,3 +110,10 @@ Ainda em escolha pelo usuário:
 Regra que muda com esta tela. A implementação a leva ao `GLOSSARY.md`; aqui ela não é item da checklist.
 
 - **Conta da Pauta** (do dia, da equipe e do turno): conta as claquetes que a tela mostra a quem olha, também as que estão só no rascunho. Hoje, a claquete que está só no rascunho não conta. A claquete de mais de um designer conta uma vez em cada cartão e uma vez no total do Design.
+
+## Para a implementação
+
+O protótipo ainda não faz isto; a tela real faz.
+
+- [ ] Duas trocas de dia seguidas, com até 0,3 s entre os cliques, não dão salto no computador. No protótipo, a página salta de 322 a 383 px, porque o segundo clique chega com a animação de altura do primeiro ainda correndo.
+- [ ] No Design, quando o "· 2 artes" desce sozinho para a linha de baixo, ele perde o "·" e fica "2 artes".
