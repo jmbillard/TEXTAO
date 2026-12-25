@@ -510,7 +510,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2 > y;
     });
-    return { k, antes: depois?.dataset.de ?? null };
+    // a coluna recolhida não tem os cards montados: o largado nela vai para o começo
+    const semCards = !lista.length && col.hasAttribute('data-recolhida');
+    return { k, antes: depois?.dataset.de ?? (semCards ? (listas.current.get(k)?.find((id) => id !== c.id) ?? null) : null) };
   };
   const resultadoDe = (c: CardDaProducao, de: string, em: { k: string }): ResultadoDoArrasto => {
     const origem = lugares.current.get(de);
