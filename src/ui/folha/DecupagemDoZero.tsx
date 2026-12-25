@@ -303,7 +303,7 @@ export function DecupagemDoZero() {
       marca.setAttribute('aria-hidden', 'true');
       Object.assign(marca.style, { top: `${r.top + scrollY - 3}px`, left: `${r.left + scrollX - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 6}px` });
       document.body.append(marca);
-      setTimeout(() => marca.remove(), msDoToken('--realce'));
+      setTimeout(() => marca.remove(), msDoToken('--tempo-do-realce'));
     }, 80);
   };
   // o trecho arrastado para a folha: pego antes do editor (a fase de captura), que senão o colaria no meio da linha

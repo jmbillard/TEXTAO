@@ -10,6 +10,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
+import { porProducoes } from './fixtures/producoes-falsas';
 
 /* A leitura do Hoje (#269): GET /api/inicio dá os blocos do Designer, os Meus cards (com as artes do checklist e o que o
    card precisa para o caminho da saída) e o que Chegou (a Entrada sem designer, com quando entrou). Só o que o PROMeiro
@@ -373,7 +374,7 @@ describe('a pauta do Editor no Hoje (#272)', () => {
   const posicao = (id: string, claquete: string, editor: { id: string; title: string } | null, dia: string, anotacao: boolean | null = null) =>
     registro(id, { claquete, key: claquete.toUpperCase(), editor, data: sp(dia, '00:00'), expediente_inicio: sp(dia, '14:00'), expediente_fim: sp(dia, '22:00'), anotacao, alterado_em: ha(0) });
 
-  async function doEditor() {
+  async function doEditor(aMais: ReturnType<typeof posicao>[] = []) {
     const db = abrirBanco(':memory:');
     const nomes = { ...NOMES, EDICAO_producao: 'pauta_pg', editores: 'editores_pg', KEY_editores: 'kedi_pg' };
     const arte = (id: string, claquete: string, extra: Record<string, unknown> = {}) => registro(id, { card_ID: card(Number(id.slice(-1))), claquete, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE', data_entrada: ha(2), __last_modified_time: ha(2), ...extra });
@@ -390,6 +391,7 @@ describe('a pauta do Editor no Hoje (#272)', () => {
           posicao('recPt4', AMANHA, EDITORES.teo, mais(1)),
           // o recado do dia: o aviso sem editor
           posicao('recPt5', 'Reunião de pauta às 17h', null, HOJE, true),
+          ...aMais,
         ],
         editores: [registro('recEdTeo', { editor: 'Téo Barreto', email: 'teo@empresa.com' })],
         KEY_editores: [],
@@ -443,6 +445,14 @@ describe('a pauta do Editor no Hoje (#272)', () => {
     expect(h.extras[cozinha].pastas?.saida).toBe(SAIDA);
     expect([h.meus, h.chegou]).toEqual([[], []]);
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('a claquete gravada na pauta como "(AH)" é a Produção de código solto, "AH"', async () => {
+    const { db, teo } = await doEditor([posicao('recPt6', `Circo Verde ${dm(HOJE)} (AH)`, EDITORES.teo, HOJE)]);
+    darPapel(db, 'teo@empresa.com', 'editor');
+    porProducoes(db, [`Circo Verde ${dm(HOJE)} AH`], { perto: HOJE });
+    const h = (await (await teo('/api/inicio')).json()) as { pauta: Pauta };
+    expect(h.pauta.hoje.map((i) => i.card.claquete)).toContain(`Circo Verde ${dm(HOJE)} AH`);
   });
 
   it('quem não edita não recebe a pauta', async () => {

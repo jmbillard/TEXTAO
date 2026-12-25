@@ -482,7 +482,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
         ) : !dados ? (
           <p className="banco-atracoes-lendo">Lendo as atrações…</p>
         ) : emImportacao ? (
-          <section className="cfg-atr-importar cartao-do-grupo" aria-label="Importar acervo">
+          <section className="cfg-atr-importar" aria-label="Importar acervo">
             <p className="trilha-cad">
               <button type="button" className="botao-texto" onClick={() => setImportacao(null)}>
                 Banco de atrações

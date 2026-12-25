@@ -124,7 +124,7 @@ describe('a seção das Conexões', () => {
     act(() => raiz.unmount());
     caixa.remove();
   });
-  const montar = (c: ConexoesDaConfiguracao) => act(() => raiz.render(createElement(SecaoDasConexoes, { conexoes: c, aberta: true, alternar: () => {}, podeMudar: true, trocar: () => {} })));
+  const montar = (c: ConexoesDaConfiguracao) => act(() => raiz.render(createElement(SecaoDasConexoes, { conexoes: c, podeMudar: true, trocar: () => {} })));
 
   it('com os dois conectores, as duas linhas, como sempre', () => {
     montar(conexoes({ quadro: { id: 'quadroInventado', nome: 'Quadro de exemplo', de: 'variavel' }, base: { id: 'baseInventada', nome: 'Base de exemplo' }, conectores: TODOS_OS_CONECTORES }));

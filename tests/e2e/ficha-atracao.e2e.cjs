@@ -414,6 +414,8 @@ async function importarNoComputador(navegador, url, tema) {
   assert.equal(await conf.locator('h2').textContent(), `Conferir antes de gravar no acervo de ${PROGRAMA}`);
   assert.equal((await conf.locator('.conf-arquivo').textContent()).trim(), 'PROGRAMA_SERVICO.csv · 19 linhas');
   assert.equal(await placar(p), '8 novas · 2 completam o acervo · 3 já no acervo · 6 ficam de fora');
+  assert.equal(await p.locator('.cartao-do-grupo .conferencia').count(), 0, 'a conferência já é um cartão: não vai dentro de outro');
+  assert.equal(await p.locator('.conf-placar').evaluate((x) => getComputedStyle(x).display), 'block', 'o placar da importação é uma frase');
   assert.deepEqual(await linhasDaConferencia(p), [
     'RDP - BANDA FICTICIA.mov → já no acervo BANDA FICTÍCIA (RDP)',
     'RDP - PLATEIA.mov → ganha o tipo PLATEIA (RDP)',
