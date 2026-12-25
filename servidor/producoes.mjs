@@ -2096,6 +2096,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return linhas.filter((x) => x.naTela.entradaEm === null || x.naTela.entradaEm >= desde).map((x) => comAAtracaoNaPauta(x, atracaoDaClaquete));
   }
 
+  /** A `naPauta` sem a atração da claquete, a mesma lista enquanto nada muda: o cruzamento da Pauta só lê as chaves dela
+      uma vez. `desde` precisa ser o mesmo instante para o mesmo dia. */
+  const naPautaRepartida = (desde) => guardada.ler(`naPautaRepartida|${hojeEmSaoPaulo()}|${desde}`, () => naPauta(desde));
+
   /** As Produções pedidas como a `naPauta` mostra, de qualquer data de entrada (o card aberto, a página da campanha). */
   function naPautaPorId(ids) {
     const hoje = hojeEmSaoPaulo();
@@ -2652,6 +2656,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** #458: várias Produções numa leitura só (id → a Produção, como `uma`), para a lista inteira não ler uma a uma. */
     dasVarias: (ids) => new Map(q.dosIds.all(JSON.stringify([...new Set(ids)])).map((l) => [l.id, daLinha(l)])),
     naPauta,
+    naPautaRepartida,
     naPautaPorId,
     /** Liga a leitura guardada à marca das mudanças (servidor/mudancas.mjs), que nasce depois das Produções. */
     guardarPelaVersao: guardada.ligar,

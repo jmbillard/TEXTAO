@@ -36,14 +36,14 @@ function useHorarioDesce(escrito: string) {
       const emVolta = nome.getBoundingClientRect().left - topo.getBoundingClientRect().left + parseFloat(getComputedStyle(pilula).paddingRight);
       setDesce(emVolta + nome.scrollWidth + parseFloat(getComputedStyle(topo).columnGap) + horario.offsetWidth > topo.clientWidth);
     };
-    let vivo = true;
-    // a letra que chega depois muda a largura do nome sem mudar a do bloco
-    void document.fonts?.ready.then(() => vivo && medir());
+    // a letra que chega depois muda a largura do nome sem mudar a do bloco. O evento, e não o `fonts.ready`, que refaz o
+    // layout da página a cada leitura
+    document.fonts?.addEventListener('loadingdone', medir);
     // o observador mede uma vez ao começar, com o bloco já na tela
     const o = new ResizeObserver(medir);
     o.observe(el);
     return () => {
-      vivo = false;
+      document.fonts?.removeEventListener('loadingdone', medir);
       o.disconnect();
     };
   }, [escrito]);

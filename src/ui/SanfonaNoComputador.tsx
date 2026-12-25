@@ -132,8 +132,7 @@ export function SanfonaNoComputador(p: PropsDaSanfona) {
   /** interrompe, e o mouse precisa andar para começar de novo */
   const interromper = useCallback(() => {
     parar();
-    const dia = diaDe(document.elementFromPoint(mouse.current.x, mouse.current.y));
-    parado.current = { dia, ...mouse.current, gasta: true };
+    parado.current = { dia: '', ...mouse.current, gasta: true };
   }, [parar]);
   useEffect(() => parar, [parar]);
   // a troca do dia fixo (ou da semana) fecha a espiada
@@ -322,8 +321,7 @@ export function SanfonaNoComputador(p: PropsDaSanfona) {
     const fim = setTimeout(() => {
       deslizando.current = false;
       // o mouse ficou onde estava; os dias é que mudaram: só vale de novo quando ele andar
-      const sob = document.elementFromPoint(mouse.current.x, mouse.current.y)?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia ?? '';
-      parado.current = { dia: sob, ...mouse.current, gasta: true };
+      parado.current = { dia: '', ...mouse.current, gasta: true };
     }, DESLIZE_MS);
     return () => clearTimeout(fim);
   }, [disposicao]); // eslint-disable-line react-hooks/exhaustive-deps

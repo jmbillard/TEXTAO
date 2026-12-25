@@ -1517,7 +1517,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */
   function producoesPerto(dia) {
-    return producoes.naPauta(desdeOCruzamento(dia));
+    return producoes.naPautaRepartida(desdeOCruzamento(dia));
   }
   /** O instante de 120 dias antes do dia: de quando o cruzamento da Pauta lê as Produções. */
   function desdeOCruzamento(dia) {
