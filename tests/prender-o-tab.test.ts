@@ -25,6 +25,16 @@ describe('o Tab preso na caixa', () => {
     expect(tab('caixa')).toBe('a');
     expect(tab('caixa', undefined, true)).toBe('c');
   });
+  it('o aria-hidden e o tabIndex negativo numa ponta não contam como a ponta', () => {
+    document.body.innerHTML = `<div id="caixa" tabindex="-1"><button id="fora-do-tab" tabindex="-1"></button><button id="a"></button><button id="b"></button><div aria-hidden="true"><button id="escondido"></button></div></div>`;
+    el('b').focus();
+    expect(tab('caixa')).toBe('a');
+    expect(tab('caixa', undefined, true)).toBe('b');
+    document.body.innerHTML = `<div id="caixa" tabindex="-1"><div aria-hidden="true"><button id="escondido"></button></div><button id="a"></button><button id="b"></button><button id="fora-do-tab" tabindex="-1"></button></div>`;
+    el('b').focus();
+    expect(tab('caixa')).toBe('a');
+    expect(tab('caixa', undefined, true)).toBe('b');
+  });
   it('no meio, o navegador anda sozinho', () => {
     el('b').focus();
     expect(tab('caixa')).toBeNull();

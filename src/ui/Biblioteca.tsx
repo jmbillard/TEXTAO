@@ -1198,6 +1198,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     </form>
   );
 
+  const naFilaAgora = `Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`;
+
   return (
     <div className="pagina" inert={aoFundo || undefined} aria-hidden={aoFundo || undefined}>
       <header className="barra-topo">
@@ -1207,7 +1209,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
         {colegas.length > 0 && (
-          <div className="na-fila" title={`Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`}>
+          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora}>
             {colegas.slice(0, 5).map((c) => (
               <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>{iniciais(c.nome)}</span>
             ))}

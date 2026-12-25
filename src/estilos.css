@@ -933,24 +933,31 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
-/* #638, #640: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
-   página), e nada passa da janela. Tudo sai do vão: 6 px, 4 px até 680 (o logo diminui: cabem o caminho aberto mais longo,
-   Campanhas, e o "Ver como") e 2 px até 620 (cada caminho fechado perde 2 px de largura, e o contorno do foco do perfil
-   cabe na barra). #639: o "Ver como" fica a 4 px do logo com qualquer vão, e o botão dele aperta os lados */
+/* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
+   até 680 (o logo diminui) e 2 px até 620 (cada caminho fechado perde 2 px de largura). #639: o "Ver como" fica a 4 px do
+   logo com qualquer vão, e o botão dele aperta os lados. A dica que passa da borda não alarga a página (o clip corta só
+   de lado; o menu e a dica que descem continuam à vista) */
 @media (min-width: 601px) and (max-width: 760px) {
-  .barra-topo { --vao-da-barra: clamp(2px, 2px + round(up, 100vw - 620px, 60px) / 30, 6px); gap: var(--vao-da-barra); }
+  .barra-topo { --vao-da-barra: clamp(2px, 2px + round(up, 100vw - 620px, 60px) / 30, 6px); gap: var(--vao-da-barra); overflow-x: clip; }
   .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  .barra-topo .caminhos-do-topo > a { min-width: min(var(--caminho-fechado, 40px) + var(--vao-da-barra), 44px); padding-inline: max(4px, var(--vao-da-barra)); }
-  /* #640: o que passava da janela e um corte da barra escondia. Com os Filmes são sete caminhos, e os de nome comprido,
-     abertos, empurravam o perfil: os fechados estreitam. O texto de quem está online ganha reticências, e a dica
-     comprida (o aviso, a frase da Fila) quebra em duas linhas */
-  .barra-topo:has(.topo-filmes):has(:is(.topo-producoes, .topo-campanhas, .topo-roteiros).aberto) { --caminho-fechado: 33px; }
-  .barra-topo .na-fila { min-width: 0; }
-  .barra-topo .na-fila-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* #640: quando nem assim o perfil cabe (a demonstração, os sete caminhos, os colegas na fila), a barra usa primeiro
+     24 px do recuo da direita (o `::after`) e depois os caminhos fechados estreitam, até 24 px. A largura deles vem do
+     recuo de cada lado, que anda junto com o nome ao abrir e fechar */
+  .barra-topo::after { content: ''; flex: 1000000 1 0; max-width: 24px; margin-left: calc(-24px - var(--vao-da-barra)); }
+  .barra-topo > .caminhos-do-topo { flex-shrink: 1; min-width: 0; }
+  .barra-topo .caminhos-do-topo > a { min-width: 24px; padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
+  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
+  /* quem está com a fila aberta fica só nas bolinhas (os nomes vão na dica), inteiras: com muitos colegas, elas se
+     sobrepõem mais, junto com os caminhos que estreitam. A dica comprida de um caminho quebra em duas linhas */
+  .barra-topo .na-fila { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); flex: 0 3 auto; }
+  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+  .barra-topo .na-fila-texto { display: none; }
   .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
+@media (prefers-reduced-motion: reduce) { .barra-topo .caminhos-do-topo > a { transition-property: color, background-color; } }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 

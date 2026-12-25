@@ -8,6 +8,9 @@ const assert = require('node:assert/strict');
 const { montar, abrir, devices, LIA, CHEFE } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { dedoDeLado } = require('./coerencia.cjs');
+const { subirADemonstracao, subirOVite, abrir: abrirNaDemo } = require('./demonstracao.e2e.cjs');
+
+const ADMIN_DA_DEMO = 'bento.aguiar@exemplo.com';
 
 const TELAS = [['o Hoje', '#/'], ['a Fila', '#/designer'], ['as Produções', '#/designer/producoes'], ['a Pauta', '#/pauta'], ['as Campanhas', '#/campanhas'], ['os Roteiros', '#/roteiros'], ['a revisão', '#/editor']];
 
@@ -55,6 +58,48 @@ async function semLado(p, onde) {
   assert.equal(l.doc, 0, `${onde}: o documento não anda para o lado`);
   assert.deepEqual(l.camadas, [], `${onde}: nenhuma camada anda para o lado`);
 }
+
+/** A barra do topo na janela estreita: o contorno do foco do perfil cabe nela (#638, R635-10), e (#640) nada fica por cima
+    de nada: o último caminho acaba antes das bolinhas de quem está com a fila aberta, e elas, inteiras, antes da lupa. */
+async function aBarraCabe(p, onde) {
+  await p.locator('.barra-topo .perfil-botao').focus();
+  await p.keyboard.press('Shift+Tab');
+  await p.keyboard.press('Tab');
+  const m = await p.evaluate(() => {
+    const e = document.activeElement;
+    const c = getComputedStyle(e);
+    const caixas = (s) => [...document.querySelectorAll(`.barra-topo ${s}`)].map((x) => x.getBoundingClientRect());
+    const bolinhas = caixas('.na-fila .presente');
+    return {
+      perfil: e.matches('.perfil-botao:focus-visible'),
+      contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset),
+      barra: document.querySelector('.barra-topo').getBoundingClientRect().right,
+      caminhos: caixas('.caminhos-do-topo > a').at(-1).right,
+      primeira: bolinhas[0]?.left ?? null,
+      ultima: bolinhas.at(-1)?.right ?? null,
+      larguras: bolinhas.map((b) => b.width),
+      lupa: caixas('.lupa-do-topo')[0].left,
+    };
+  });
+  assert.ok(m.perfil, `${onde}: o foco do teclado no perfil`);
+  assert.ok(m.contorno <= m.barra, `${onde}: o contorno do foco do perfil cabe na barra (${m.contorno} > ${m.barra})`);
+  assert.ok(m.caminhos <= (m.primeira ?? m.lupa) + 0.5, `${onde}: os caminhos acabam em ${m.caminhos}, por cima do que vem depois (${m.primeira ?? m.lupa})`);
+  if (m.ultima !== null) {
+    assert.ok(m.ultima <= m.lupa + 0.5, `${onde}: a última bolinha acaba em ${m.ultima}, por cima da lupa (${m.lupa})`);
+    assert.ok(m.larguras.every((l) => l === m.larguras[0] && l >= 28), `${onde}: as bolinhas inteiras (${m.larguras})`);
+  }
+  await p.locator('.barra-topo .perfil-botao').blur();
+}
+/** Os Filmes ligados: o sétimo caminho no topo. */
+async function comOsFilmes(ctx, p) {
+  await ctx.route((u) => u.pathname === '/api/eu', async (r) => {
+    const resposta = await r.fetch();
+    await r.fulfill({ response: resposta, json: { ...(await resposta.json()), filmes: true } });
+  });
+  await p.reload();
+  await p.locator('.barra-topo .topo-filmes').waitFor();
+}
+const ESTREITAS = [601, 621, 646, 681, 760];
 
 (async () => {
   const c = await montar();
@@ -121,12 +166,7 @@ async function semLado(p, onde) {
       ]) {
         const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email, estilo });
         if (filmes) {
-          await ctx.route((u) => u.pathname === '/api/eu', async (r) => {
-            const resposta = await r.fetch();
-            await r.fulfill({ response: resposta, json: { ...(await resposta.json()), filmes: true } });
-          });
-          await p.reload();
-          await p.locator('.barra-topo .topo-filmes').waitFor();
+          await comOsFilmes(ctx, p);
         }
         await p.waitForTimeout(1200);
         for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
@@ -144,22 +184,63 @@ async function semLado(p, onde) {
             });
             if (email === CHEFE) assert.ok(folga !== null, `${estilo} ${largura}: ${nome}: a Chefe tem o "Ver como"`);
             if (folga !== null) assert.ok(folga >= 4, `${estilo} ${largura}: ${nome}, com ${quem}: o "Ver como" a ${folga} px do logo (no mínimo 4)`);
-            // o contorno do foco do perfil cabe na barra (#638, R635-10: a Chefe em Campanhas, a 601 px)
-            await p.locator('.barra-topo .perfil-botao').focus();
-            await p.keyboard.press('Shift+Tab');
-            await p.keyboard.press('Tab');
-            const foco = await p.evaluate(() => {
-              const e = document.activeElement;
-              const c = getComputedStyle(e);
-              return { perfil: e.matches('.perfil-botao:focus-visible'), contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset), barra: document.querySelector('.barra-topo').getBoundingClientRect().right };
-            });
-            assert.ok(foco.perfil, `${estilo} ${largura}: ${nome}, com ${quem}: o foco do teclado no perfil`);
-            assert.ok(foco.contorno <= foco.barra, `${estilo} ${largura}: ${nome}, com ${quem}: o contorno do foco do perfil cabe na barra (${foco.contorno} > ${foco.barra})`);
-            await p.locator('.barra-topo .perfil-botao').blur();
+            await aBarraCabe(p, `${estilo} ${largura}: ${nome}, com ${quem}`);
           }
         }
         assert.deepEqual(erros, [], `${estilo} 601 a 768: sem erro na página, com ${quem}`);
         await ctx.close();
+      }
+    }
+    // #640: a Fila aberta com os sete caminhos, o número de três dígitos e três colegas com a fila aberta
+    for (const estilo of ['classico', 'retro']) {
+      const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 760, height: 900 }, colorScheme: 'light' }, 'fila', { email: CHEFE, estilo });
+      await comOsFilmes(ctx, p);
+      // só a leitura que conta a fila (`soSemCard`): a lista da tela fica como está
+      await ctx.route((u) => u.pathname === '/api/roteiros' && u.searchParams.get('soSemCard') === '1', (r) =>
+        r.fulfill({ json: Array.from({ length: 135 }, (_, i) => ({ id: `na-fila-${i}`, meta: { claquete: `CHAMADA_${i}`, titulo: '', status: 'rascunho' }, atualizadoEm: new Date().toISOString() })) }),
+      );
+      await p.reload();
+      await p.locator('.barra-topo .caminho-conta .algarismos', { hasText: '135' }).first().waitFor({ state: 'attached' });
+      const colegas = [];
+      for (const quantos of [0, 1, 3]) {
+        while (colegas.length < quantos) colegas.push(await abrir(c.navegador, c.url, {}, 'fila', { email: `colega${colegas.length}@exemplo.com` }));
+        await p.waitForFunction((n) => document.querySelectorAll('.barra-topo .na-fila .presente').length === n, quantos);
+        for (const largura of ESTREITAS) {
+          await p.setViewportSize({ width: largura, height: 900 });
+          await p.waitForTimeout(300);
+          const onde = `${largura} ${estilo} a Fila com ${quantos} colega(s)`;
+          achados[onde] = await p.evaluate(passamDaLargura);
+          await aBarraCabe(p, onde);
+        }
+      }
+      if (estilo === 'classico') assert.match(await p.locator('.barra-topo .na-fila').getAttribute('aria-label'), /^Também com a fila aberta: /, 'os nomes de quem está na fila para o leitor de tela');
+      assert.deepEqual(erros, [], `${estilo}: a Fila sem erro na página`);
+      for (const x of [...colegas, { ctx }]) await x.ctx.close();
+    }
+    // #640: a demonstração, com a etiqueta ao lado do logo e os seis caminhos do administrador
+    {
+      const demo = await subirADemonstracao();
+      const vite = await subirOVite(demo.porta);
+      try {
+        const { ctx, p, erros } = await abrirNaDemo(c.navegador, vite.url, '#/', ADMIN_DA_DEMO, { viewport: { width: 760, height: 900 } });
+        for (const [nome, hash] of TELAS.filter(([n]) => ['a Fila', 'as Produções', 'os Roteiros', 'as Campanhas'].includes(n))) {
+          await p.evaluate((h) => { location.hash = h; }, hash);
+          await p.waitForTimeout(1200);
+          await p.locator('.barra-topo .etiqueta-da-demo').waitFor();
+          for (const largura of ESTREITAS) {
+            await p.setViewportSize({ width: largura, height: 900 });
+            await p.waitForTimeout(300);
+            const onde = `${largura} a demonstração, ${nome}`;
+            achados[onde] = await p.evaluate(passamDaLargura);
+            assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${onde}: não rola para o lado`);
+            await aBarraCabe(p, onde);
+          }
+        }
+        assert.deepEqual(erros, [], 'a demonstração sem erro na página');
+        await ctx.close();
+      } finally {
+        await vite.descer();
+        await demo.descer();
       }
     }
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não
