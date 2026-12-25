@@ -4,7 +4,7 @@
 /* uma seção por grupo (a pasta do caminho gravado do filme, a categoria da atração), com a cabeça que recolhe (a dos
    blocos do Hoje, sem o cartão) e a grade compacta das capas (cerca de 115 px; 3 colunas no celular) */
 .banco-em-grade { display: flex; flex-direction: column; gap: 6px; }
-.banco-pasta .hoje-bloco-cabeca { padding: 10px 8px 8px; border-radius: 10px 10px 0 0; }
+.banco-pasta .hoje-bloco-cabeca { padding: 9px 8px; border-radius: 10px 10px 0 0; }
 .banco-pasta .hoje-bloco-cabeca[data-recolhido] { border-radius: 10px; }
 .banco-pasta .hoje-bloco-cabeca h2 { font-size: 26px; }
 .banco-grade { list-style: none; margin: 0; padding: 14px 8px 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 137px)); gap: 14px 12px; }
@@ -15,7 +15,7 @@
 /* #514: as capas quadradas (as atrações); a imagem cortada só na tela, o cover centralizado */
 .banco-em-grade[data-proporcao='quadrada'] .poster-filme-capa { aspect-ratio: 1 / 1; }
 @media (max-width: 600px) {
-  .banco-pasta .hoje-bloco-cabeca { padding: 10px 4px 8px; }
+  .banco-pasta .hoje-bloco-cabeca { padding: 9px 4px; }
   .banco-grade { padding: 12px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 }
 

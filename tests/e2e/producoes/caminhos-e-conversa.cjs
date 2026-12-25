@@ -7,10 +7,10 @@ const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * #249, os caminhos do card editáveis, só neste card; #254, os ícones no canto, a subpasta por /nome + Enter e nada que
- * vaze. A designer (a Lia) edita a saída da arte da Festa pelo lápis (o campo de caminho, com os tokens), vê "ajustado à
+ * vaze. A designer (a Lia) edita o output da Festa pelo lápis (o campo de caminho, com os tokens), vê "ajustado à
  * mão", desfaz pela caixinha, edita de novo e põe duas subpastas pelo campo só (`/SERVIÇO` e `/{ano}/CRÉDITOS`, com o
  * nome da pasta no rótulo), cada uma com o seu copiar; tira uma e desfaz; um caminho longo sem separador quebra dentro
- * do cartão; volta a saída ao da atração; a linha do tempo conta. A atração não muda. O editor (o Edu) vê o ajuste só
+ * do cartão; volta o output ao da atração; a linha do tempo conta. A atração não muda. O editor (o Edu) vê o ajuste só
  * para ler: sem o lápis, sem o tirar, sem o campo. No claro e no escuro, no computador e no celular, com as capturas.
  */
 async function osCaminhosEditaveis(navegador, url, db) {
@@ -55,8 +55,8 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const acoes = saida.locator('.cdc-cabeca .cdc-acoes');
     const nomes = await acoes.locator('button').evaluateAll((l) => l.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-dica')]));
     assert.equal(nomes.length, 2);
-    assert.match(nomes[0][0], /^Editar o caminho: Saída da arte/);
-    assert.match(nomes[1][0], /^Copiar o caminho da saída da arte/);
+    assert.match(nomes[0][0], /^Editar o caminho: Output/);
+    assert.match(nomes[1][0], /^Copiar o caminho do output/);
     assert.ok(nomes.every(([a, t]) => a && t), 'o nome no aria-label e no title');
     const naQuina = async (cartao) => {
       const [c, q, r] = await Promise.all([cartao.boundingBox(), cartao.locator('.cdc-cabeca .cdc-acoes').boundingBox(), cartao.locator('.cdc-cabeca .cda-rotulo').boundingBox()]);
@@ -72,9 +72,9 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // o ícone centralizado no botão
     const [bb, ib] = await Promise.all([copiar.boundingBox(), copiar.locator('svg').boundingBox()]);
     assert.ok(Math.abs(bb.x + bb.width / 2 - (ib.x + ib.width / 2)) < 1 && Math.abs(bb.y + bb.height / 2 - (ib.y + ib.height / 2)) < 1, 'o ícone no centro do botão');
-    // editar a saída: o campo de caminho no lugar, com os tokens em pílulas
+    // editar o output: o campo de caminho no lugar, com os tokens em pílulas
     await saida.locator('.cdc-editar').click();
-    const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+    const campo = secao.getByRole('combobox', { name: 'O caminho: Output' });
     await campo.waitFor();
     assert.equal(await campo.inputValue(), saidaDaAtracao, 'o campo começa com o caminho da atração');
     // o Esc desiste, sem gravar e sem fechar o card
@@ -92,7 +92,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal((await saida.locator('.cdc-texto').getAttribute('aria-label')).replace(/\s/g, ''), especial.replace(/\s/g, ''), 'o token trocado pela atração');
     // o desfazer volta ao de antes. #411: logo depois da mudança, enquanto a caixinha está à vista (ela fecha em 8 s;
     // com as conferências de antes no meio e a máquina carregada, fechava antes do clique)
-    await p.locator('.desfazer', { hasText: 'A saída da arte mudou só neste card' }).waitFor();
+    await p.locator('.desfazer', { hasText: 'O output mudou só neste card' }).waitFor();
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
     for (let i = 0; i < 50 && (await ajusteAgora(p)) !== null; i++) await p.waitForTimeout(100);
@@ -115,25 +115,54 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await secao.getByRole('combobox', { name: /O caminho: Bases/ }).waitFor();
     assert.equal(await secao.locator('.cda-base').getByRole('button', { name: 'voltar ao da atração' }).count(), 0, 'nem na edição');
     await p.keyboard.press('Escape');
+    // com a saída em edição, o clique no lápis do Projeto vale, também com o botão do mouse apertado um tempo: a caixa só
+    // encolhe depois do clique
+    const doProjeto = secao.getByRole('combobox', { name: 'O caminho: Projeto' });
+    for (const ms of [90, 160]) {
+      await saida.locator('.cdc-editar').click();
+      await campo.waitFor();
+      await assentou(p);
+      await secao.locator('.cda-projeto .cdc-editar').click({ delay: ms });
+      await doProjeto.waitFor({ timeout: 5000 });
+      await campo.waitFor({ state: 'detached' });
+      await p.keyboard.press('Escape');
+      await doProjeto.waitFor({ state: 'detached' });
+    }
+    // a gravação que falha deixa o texto no campo, aberto, com o aviso
+    await p.route('**/api/producoes/**', (r) => (r.request().method() !== 'GET' && (r.request().postData() ?? '').includes('NAO GRAVOU') ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ erro: 'O caminho passa de 200 caracteres.' }) }) : r.fallback()));
+    await saida.locator('.cdc-editar').click();
+    await campo.fill('NAO GRAVOU');
+    await p.keyboard.press('Enter');
+    await painel.getByText('O caminho passa de 200 caracteres.').waitFor();
+    await campo.waitFor();
+    assert.equal(await campo.inputValue(), 'NAO GRAVOU');
+    await p.unroute('**/api/producoes/**');
+    await campo.press('Escape');
+    await campo.waitFor({ state: 'detached' });
+    // o mouse fora dos ícones: as conferências de cor de baixo são sem o hover
+    await p.mouse.move(0, 0);
     await capturarOCard(p, '254b-02-ajustado-icones-na-quina');
     // as duas subpastas pelo campo só: /nome e Enter
     const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });
     const subs = secao.locator('[data-caminho="subpasta"]');
     const caminhoDe = async (l) => (await l.locator('.cdc-subpasta-nome').getAttribute('data-dica')).replace(/\s/g, '');
-    // #349: nenhum campo de subpasta vazio pronto (nem o título da lista vazia); #408: o "+" logo depois do rótulo "Saída
-    // da arte", dentro do campo, abre o campo, já com o foco; o Esc fecha só o campo, sem fechar o card
+    // #349: nenhum campo de subpasta vazio pronto (nem o título da lista vazia); #408: o "+" logo depois do
+    // rótulo "Output", dentro do campo, abre o campo, já com o foco; o Esc fecha só o campo, sem fechar o card
     assert.equal(await nova.count(), 0, 'nenhum campo de subpasta vazio');
     assert.equal(await secao.locator('.cdc-subpastas-titulo').count(), 0, 'sem o título da lista vazia');
-    const maisSubpasta = secao.locator('.cda-saida .cda-rotulo').getByRole('button', { name: 'Incluir uma subpasta da saída (só neste card)' });
+    const maisSubpasta = secao.locator('.cda-saida .cda-rotulo').getByRole('button', { name: 'Incluir uma subpasta do output (só neste card)' });
     assert.equal(await secao.getByRole('button', { name: '+ subpasta' }).count(), 0, '#408: sem o "+ subpasta" embaixo');
-    // 19/12/2026: a Saída da arte sem destaque no rótulo e nos ícones: o mesmo cinza e o mesmo peso das outras pastas
+    // 19/12/2026: o Output sem destaque no rótulo e nos ícones: o mesmo cinza e o mesmo peso das outras pastas
     const estiloDoRotulo = (caminho) => secao.locator(`${caminho} .cda-rotulo`).first().evaluate((r) => ({ cor: getComputedStyle(r).color, peso: getComputedStyle(r).fontWeight }));
-    assert.deepEqual(await estiloDoRotulo('.cda-saida'), await estiloDoRotulo('.cda-projeto'), 'o rótulo da Saída da arte igual ao do Projeto');
+    assert.deepEqual(await estiloDoRotulo('.cda-saida'), await estiloDoRotulo('.cda-projeto'), 'o rótulo do Output igual ao do Projeto');
     const lapis = secao.locator('.cda-saida .cdc-editar');
     const lapisDoProjeto = secao.locator('.cda-projeto .cdc-editar');
     if (await lapisDoProjeto.count()) {
       const cor = (b) => b.evaluate((e) => getComputedStyle(e).color);
-      assert.equal(await cor(lapis), await cor(lapisDoProjeto), 'o lápis da Saída da arte na cor do lápis do Projeto');
+      // a cor muda com transição (o mouse ficou onde abriu o card): sem o hover e com a animação assentada
+      await p.mouse.move(0, 0);
+      await assentou(p);
+      assert.equal(await cor(lapis), await cor(lapisDoProjeto), 'o lápis do Output na cor do lápis do Projeto');
     }
     await maisSubpasta.click();
     await nova.waitFor();
@@ -157,7 +186,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(await caminhoDe(subs.nth(1)), `${especial}\\${ano}\\CRÉDITOS`.replace(/\s/g, ''), 'o token na subpasta');
     for (const k of [0, 1]) assert.deepEqual(await subs.nth(k).locator('.cdc-acoes button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label').split(' ')[0])), ['Renomear', 'Copiar', 'Tirar'], 'renomear, copiar e tirar, à direita');
     await secao.getByRole('button', { name: 'voltar às da atração' }).waitFor();
-    // a saída solta: só o último nome, o caminho inteiro no title
+    // o output solto: só o último nome, o caminho inteiro no title
     await nova.fill('\\\\outro-ficticio\\SOCIAL\\REDES');
     await nova.press('Enter');
     await subs.nth(2).waitFor();
@@ -185,7 +214,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const voltou = await movimentoDaVaga(p, {
       item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
       vizinho: '.cda-projeto',
-      acao: () => p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
+      acao: () => p.locator('.desfazer', { hasText: 'As subpastas do output mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
       filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-desfazer') : '',
     });
     assert.deepEqual(vagaSemSalto(voltou), [], '#261, a subpasta que volta pelo desfazer');
@@ -217,7 +246,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await campo.waitFor({ state: 'detached' });
     assert.ok(await naQuina(saida), 'com "só no Mac" e "ajustado à mão", os ícones continuam na quina');
     await capturarOCard(p, '254b-05-caminho-longo');
-    // voltar a saída ao da atração, pelo lápis (o modo de edição), com o desfazer: as subpastas seguem, agora embaixo da
+    // voltar o output ao da atração, pelo lápis (o modo de edição), com o desfazer: as subpastas seguem, agora embaixo da
     // base da atração
     const voltarAoDaAtracao = async () => {
       await saida.locator('.cdc-editar').click();
@@ -225,7 +254,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
       await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
     };
     await voltarAoDaAtracao();
-    await p.locator('.desfazer', { hasText: 'A saída da arte voltou ao da atração' }).getByRole('button', { name: 'Desfazer' }).click();
+    await p.locator('.desfazer', { hasText: 'O output voltou ao da atração' }).getByRole('button', { name: 'Desfazer' }).click();
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
     // #261, as vagas: com a linha do tempo aberta, o que acontece entra no topo (#295) abrindo a vaga (sem vizinho: o lápis da
     // saída, que a ação abre e fecha, também mexe no que vem embaixo)
@@ -261,11 +290,11 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(await caminhoDe(subs.nth(0)), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));
     // a linha do tempo conta
     await abrirOTempo(painel);
-    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes ajustou as subpastas da saída deste card/);
-    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes voltou a saída da arte ao da atração/);
+    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes ajustou as subpastas do output deste card/);
+    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes voltou o output ao da atração/);
     // #397: a ação repetida da própria pessoa aparece toda: o desfazer do primeiro ajuste, o voltar e o voltar de novo
     // (depois do desfazer, com o mesmo antes) são três "voltou"; com a regra de antes, o segundo voltar sumia
-    const voltas = (await frasesDoTempo(painel)).join('\n').match(/Lia Moraes voltou a saída da arte ao da atração/g) ?? [];
+    const voltas = (await frasesDoTempo(painel)).join('\n').match(/Lia Moraes voltou o output ao da atração/g) ?? [];
     assert.equal(voltas.length, 3, '#397: os três "voltou ao da atração" na linha do tempo');
     await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
     // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
@@ -282,7 +311,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
   // as duas visões do mesmo card (#254: o card é o que designers e editores mais usam), a designer (a Lia) e o editor
   // (o Edu), no computador e no celular, no claro e no escuro: as subpastas cabem, nada vaza, os ícones na quina; o
   // editor só lê (sem o lápis, sem o tirar, sem o campo, sem o projeto)
-  // a saída com o caminho longo (o "cdesign_…" do usuário): numa linha só, truncada no início, nas duas visões
+  // o output com o caminho longo (o "cdesign_…" do usuário): numa linha só, truncada no início, nas duas visões
   {
     const agora = JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao);
     db.prepare('UPDATE producoes SET caminhos_a_mao = ? WHERE id = ?').run(JSON.stringify({ ...agora, saida: '/Volumes/EDIT_IN_PLACE/PROMO/cdesign_promocional_longo_sem_separador_nenhum_0123456789_abcdefghijklmnopqrstuvwxyz/{atracao}' }), festaId);
@@ -322,7 +351,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
         await ctx.close();
       }
   db.prepare('UPDATE producoes SET caminhos_a_mao = NULL WHERE id = ?').run(festaId);
-  console.log('ok: os caminhos do card (#249, #254): o lápis e o copiar no canto, editar a saída com os tokens, o desfazer, as subpastas por /nome + Enter com o copiar e o tirar com desfazer, o caminho longo sem vazar, o "voltar ao da atração", a linha do tempo e o editor só lendo');
+  console.log('ok: os caminhos do card (#249, #254): o lápis e o copiar no canto, editar o output com os tokens, o desfazer, as subpastas por /nome + Enter com o copiar e o tirar com desfazer, o caminho longo sem vazar, o "voltar ao da atração", a linha do tempo e o editor só lendo');
 }
 
 async function aConversa(navegador, url, db, api, chamadasAoTrello) {
@@ -510,9 +539,71 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
+/**
+ * O caminho sai no sistema de quem vê: o ajuste gravado em `/Volumes/…` aparece, se copia e se edita como caminho de
+ * rede no Windows (o servidor do volume sai do cadastro das atrações), e o caminho de rede do cadastro sai em
+ * `/Volumes/…` no Mac. Ver não muda o que está gravado.
+ */
+async function oCaminhoNoSistema(navegador, url, db) {
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  const gravado = { saida: '/Volumes/PROMO/À MÃO', projeto: '/Volumes/PROMO/PROJETOS/À MÃO', subpastas: [{ rotulo: 'CRÉDITOS', caminho: 'CRÉDITOS' }, { rotulo: 'SOCIAL', caminho: '/Volumes/PROMO/SOCIAL', solta: true }] };
+  const ajusteNoBanco = () => JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao);
+  const semEspacos = (t) => t.replace(/\s/g, '');
+  for (const sistema of ['win', 'mac']) {
+    db.prepare("UPDATE producoes SET atracao = 'Festa na Praça', caminhos_a_mao = ? WHERE id = ?").run(sistema === 'win' ? JSON.stringify(gravado) : null, festaId);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: LIA });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.goto(`${url}?sistema=${sistema}#/designer/producoes`);
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) await sp.click();
+    await festa.click();
+    const secao = p.getByRole('dialog').locator('.cu-secao[data-secao="caminhos"]');
+    await secao.waitFor();
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+    const naTela = async (cartao) => semEspacos(await secao.locator(`${cartao} .cdc-texto`).getAttribute('aria-label'));
+    const copiado = async (botao) => {
+      await botao.click();
+      return p.evaluate(() => navigator.clipboard.readText());
+    };
+    const esperado = sistema === 'win'
+      ? { saida: '\\\\arte-ficticia\\PROMO\\À MÃO', projeto: '\\\\arte-ficticia\\PROMO\\PROJETOS\\À MÃO', subpastas: ['\\\\arte-ficticia\\PROMO\\À MÃO\\CRÉDITOS', '\\\\arte-ficticia\\PROMO\\SOCIAL'] }
+      : { saida: '/Volumes/PROMO/OUTPUT/FESTA NA PRAÇA', projeto: '/Volumes/PROMO/PROJETOS/FESTA NA PRAÇA', subpastas: [] };
+    for (const qual of ['saida', 'projeto']) {
+      assert.equal(await naTela(`.cda-${qual}:not(.cdc-sub)`), semEspacos(esperado[qual]), `${sistema}: o ${qual} na tela`);
+      assert.equal(await copiado(secao.locator(`.cda-${qual}:not(.cdc-sub) .copiar-caminho-icone`)), esperado[qual], `${sistema}: o ${qual} copiado`);
+    }
+    const subs = secao.locator('[data-caminho="subpasta"]');
+    assert.equal(await subs.count(), esperado.subpastas.length);
+    for (const [i, caminho] of esperado.subpastas.entries()) {
+      assert.equal(await subs.nth(i).locator('.cdc-subpasta-nome').getAttribute('data-dica'), caminho, `${sistema}: a subpasta na dica`);
+      assert.equal(await copiado(subs.nth(i).getByRole('button', { name: /^Copiar o caminho da subpasta/ })), caminho, `${sistema}: a subpasta copiada`);
+    }
+    // o lápis abre no sistema de quem vê, e confirmar sem mudar não grava nada
+    await secao.locator('.cda-saida:not(.cdc-sub) .cdc-editar').click();
+    const campo = secao.getByRole('combobox', { name: 'O caminho: Output' });
+    assert.equal(await campo.inputValue(), esperado.saida, `${sistema}: o campo do lápis`);
+    await campo.press('Enter');
+    await campo.waitFor({ state: 'detached' });
+    if (sistema === 'win') {
+      assert.deepEqual(ajusteNoBanco(), gravado, 'ver não muda o gravado');
+      // tirar uma subpasta grava as outras como estavam
+      await secao.locator('[data-rotulo="CRÉDITOS"] .cdc-tirar').click();
+      await secao.locator('[data-rotulo="CRÉDITOS"]').waitFor({ state: 'detached' });
+      for (let i = 0; i < 50 && ajusteNoBanco().subpastas.length !== 1; i++) await p.waitForTimeout(100);
+      assert.deepEqual(ajusteNoBanco().subpastas, [gravado.subpastas[1]]);
+    }
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  db.prepare('UPDATE producoes SET caminhos_a_mao = NULL WHERE id = ?').run(festaId);
+}
+
 const passos = [
   ['osCaminhosEditaveis', (c) => osCaminhosEditaveis(c.navegador, c.url, c.db)],
+  ['oCaminhoNoSistema', (c) => oCaminhoNoSistema(c.navegador, c.url, c.db)],
   ['aConversa', (c) => aConversa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello)],
 ];
 
-module.exports = { passos, funcoes: { osCaminhosEditaveis, aConversa } };
+module.exports = { passos, funcoes: { osCaminhosEditaveis, oCaminhoNoSistema, aConversa } };

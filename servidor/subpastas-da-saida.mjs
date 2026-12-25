@@ -1,6 +1,6 @@
 /*
- * As subpastas da saída de cada atração (#249), no SQLite do PROMeiro: o padrão que o card aberto mostra embaixo da
- * saída da arte (SERVIÇO, CRÉDITOS…) e as saídas soltas, com o rótulo. O cadastro das atrações no Teable não tem o
+ * As subpastas do output de cada atração (#249), no SQLite do PROMeiro: o padrão que o card aberto mostra embaixo do
+ * output (SERVIÇO, CRÉDITOS…) e os outputs soltos, com o rótulo. O cadastro das atrações no Teable não tem o
  * campo: a lista fica aqui, pelo id da atração no cadastro, e cada card a ajusta como exceção (o ajuste da Produção).
  * A forma da lista é a de `lerSubpastas` (src/modelo/caminhosDoCard.ts).
  */

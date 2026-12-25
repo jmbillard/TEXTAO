@@ -60,7 +60,7 @@ export function anoDoFilme(valor: unknown, hoje = new Date()): { valor: number |
 }
 
 /** O nome que o histórico dá a cada campo. */
-const NOME_DO_CAMPO: Record<CampoDoHistorico, string> = { titulo: 'o título', ano: 'o ano', tituloOriginal: 'o título original', poster: 'o pôster', exibicao: 'o filme da exibição', projeto: 'o projeto', saida: 'a saída' };
+const NOME_DO_CAMPO: Record<CampoDoHistorico, string> = { titulo: 'o título', ano: 'o ano', tituloOriginal: 'o título original', poster: 'o pôster', exibicao: 'o filme da exibição', projeto: 'o projeto', saida: 'o output' };
 
 /** A frase de uma mudança: "Ana mudou o ano: 2019 → 2018". O pôster só diz que pôs, trocou ou tirou. */
 export function fraseDaMudanca(m: Pick<MudancaDoFilme, 'campo' | 'antes' | 'depois' | 'porNome' | 'por'>): string {

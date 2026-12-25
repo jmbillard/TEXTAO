@@ -14,7 +14,7 @@
 // Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
 // arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
 // desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso. Os caminhos do filme
-// (#518): o automático segue o título, o Projeto e a Saída à mão na ficha, apagar volta ao automático, e a pasta
+// (#518): o automático segue o título, o Projeto e o Output à mão na ficha, apagar volta ao automático, e a pasta
 // mantida do título antigo leva o asterisco até alguém mexer no caminho.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, e um vídeo curto.
 //
@@ -1014,8 +1014,71 @@ async function aEdicaoDoFilme(navegador, s) {
 }
 
 /** #518: os caminhos do filme na ficha. O automático segue a regra pelo título (mudar o título muda o caminho na hora);
-    o Projeto e a Saída à mão, cada um por si, não mudam com o título; apagar (o vazio, ou o "voltar ao automático")
+    o Projeto e o Output à mão, cada um por si, não mudam com o título; apagar (o vazio, ou o "voltar ao automático")
     volta ao automático, com o desfazer. No computador e no celular, nos temas claro e escuro. */
+/** O `/Volumes/…` à mão no filme aparece, se copia e se edita como caminho de rede no Windows (o servidor do volume sai
+    dos outros caminhos conhecidos), e o de rede sai em `/Volumes/…` no Mac. Ver não muda o gravado. */
+async function oCaminhoDoFilmeNoSistema(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const gravado = { projeto: '\\\\arte-ficticia\\ACERVO\\PROJETOS\\GELO', saida: '/Volumes/ACERVO/OUTPUT/GELO' };
+  assert.equal((await ctx.request.put(`${s.url}api/filmes/pastas/recGeloFic01`, { data: gravado })).status(), 200);
+  for (const [sistema, esperado] of [
+    ['win', { projeto: gravado.projeto, saida: '\\\\arte-ficticia\\ACERVO\\OUTPUT\\GELO' }],
+    ['mac', { projeto: '/Volumes/ACERVO/PROJETOS/GELO', saida: gravado.saida }],
+  ]) {
+    const p = await ctx.newPage();
+    await p.goto(`${s.url}?sistema=${sistema}#/filmes`);
+    await p.locator('.filmes-dias .poster-filme', { hasText: /Corrida n/ }).first().locator('.poster-filme-capa').click();
+    const painel = p.locator('.card-aberto');
+    await painel.locator('.ficha-filme').waitFor();
+    for (const qual of ['projeto', 'saida']) {
+      const caminho = painel.locator(`.caminhos-do-filme [data-caminho="${qual}"]`);
+      const texto = () => caminho.locator('.cdc-texto').getAttribute('aria-label');
+      for (let i = 0; i < 50 && (await texto()) !== esperado[qual]; i++) await p.waitForTimeout(100);
+      assert.equal(await texto(), esperado[qual], `${sistema}: o ${qual} na tela`);
+      await caminho.locator('.copiar-caminho-icone').click();
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), esperado[qual], `${sistema}: o ${qual} copiado`);
+      await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+      const campo = caminho.getByRole('combobox');
+      assert.equal(await campo.inputValue(), esperado[qual], `${sistema}: o campo do lápis`);
+      await campo.press('Enter');
+      await campo.waitFor({ state: 'detached' });
+    }
+    await p.close();
+  }
+  const noBanco = () => s.db.prepare("SELECT projeto_a_mao AS projeto, saida_a_mao AS saida FROM filmes_pastas WHERE filme = 'recGeloFic01'").all().map((l) => ({ ...l }));
+  assert.deepEqual(noBanco(), [gravado], 'ver não muda o gravado');
+
+  // o lápis aberto antes de a rede chegar: o Enter sem mudar não grava; a edição de verdade grava
+  const p = await ctx.newPage();
+  const gravacoes = [];
+  p.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/filmes/pastas/') && gravacoes.push(r.postData()));
+  await p.route('**/api/filmes/cadastro/recGeloFic01', async (r) => {
+    await new Promise((pronto) => setTimeout(pronto, 3000));
+    await r.continue();
+  });
+  await p.goto(`${s.url}?sistema=win#/filmes`);
+  const chegou = p.waitForResponse((r) => r.url().endsWith('/api/filmes/cadastro/recGeloFic01'));
+  await p.locator('.filmes-dias .poster-filme', { hasText: /Corrida n/ }).first().locator('.poster-filme-capa').click();
+  const caminho = p.locator('.card-aberto .caminhos-do-filme [data-caminho="saida"]');
+  await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+  const campo = caminho.getByRole('combobox');
+  assert.equal(await campo.inputValue(), gravado.saida, 'antes da rede, o campo abre com o gravado');
+  await chegou;
+  await p.waitForTimeout(500);
+  await campo.press('Enter');
+  await campo.waitFor({ state: 'detached' });
+  await p.waitForTimeout(1000);
+  assert.deepEqual(gravacoes, [], 'sem mudar, nada se grava');
+  await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+  await campo.fill('S:\\SAIDA\\OUTRA');
+  const gravou = p.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/filmes/pastas/'));
+  await campo.press('Enter');
+  await gravou;
+  assert.deepEqual(noBanco(), [{ ...gravado, saida: 'S:\\SAIDA\\OUTRA' }], 'a edição de verdade grava');
+  await ctx.close();
+}
+
 async function osCaminhosDoFilme(navegador, s) {
   const REGRA = { projeto: 'R:\\FILMES\\_{letra}_\\{atracao} ({ano_producao})', saida: 'S:\\SAIDA\\_{letra}_\\{atracao} ({ano_producao})' };
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
@@ -1037,7 +1100,7 @@ async function osCaminhosDoFilme(navegador, s) {
     for (let i = 0; i < 50 && (await texto(qual).catch(() => null)) !== esperado; i++) await p.waitForTimeout(100);
     assert.equal(await texto(qual), esperado, onde);
   };
-  const lapis = (qual) => caminho(qual).getByRole('button', { name: `Editar o caminho: ${qual === 'projeto' ? 'Projeto' : 'Saída'} (neste filme)` });
+  const lapis = (qual) => caminho(qual).getByRole('button', { name: `Editar o caminho: ${qual === 'projeto' ? 'Projeto' : 'Output'} (neste filme)` });
   const voltar = painel.getByRole('button', { name: 'voltar ao automático' });
 
   // o filme gravado pelo cadastro antes da regra: os dois à mão (a pasta dele já existe); sem selo, só o "voltar"
@@ -1054,7 +1117,7 @@ async function osCaminhosDoFilme(navegador, s) {
   const marca = caminho('projeto').locator('.cdc-marca');
   await marca.waitFor();
   assert.equal(await marca.getAttribute('data-dica'), `Pasta mantida do título antigo: ${ANTIGO}`, 'a Dica do asterisco');
-  assert.equal(await caminho('saida').locator('.cdc-marca').count(), 0, 'a Saída sem a marca');
+  assert.equal(await caminho('saida').locator('.cdc-marca').count(), 0, 'o Output sem a marca');
   await caminho('projeto').scrollIntoViewIfNeeded();
   await p.waitForTimeout(400);
   await capturar(p, 'filmes-29-pasta-do-titulo-antigo');
@@ -1089,37 +1152,37 @@ async function osCaminhosDoFilme(navegador, s) {
   assert.equal(await voltar.count(), 0, 'o automático não tem o "voltar ao automático"');
   await caminho('projeto').getByRole('combobox').press('Escape');
 
-  // o título muda: o Projeto automático acompanha na hora; a Saída à mão fica
+  // o título muda: o Projeto automático acompanha na hora; o Output à mão fica
   await painel.locator('button.cu-titulo').click();
   const titulo = painel.getByRole('textbox', { name: 'Título do filme' });
   await titulo.fill('Corrida na Neve');
   await titulo.press('Enter');
   await caixinhaCom(p, 'Título mudado para');
   await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NA NEVE (2019)', 'o automático segue o título');
-  assert.equal(await texto('saida'), 'O:\\OUTPUT\\CORRIDA NO GELO (2019)', 'a Saída à mão não muda com o título');
+  assert.equal(await texto('saida'), 'O:\\OUTPUT\\CORRIDA NO GELO (2019)', 'o Output à mão não muda com o título');
   await caminho('projeto').scrollIntoViewIfNeeded();
   await p.waitForTimeout(400);
   await capturar(p, 'filmes-32-automatico-segue-o-titulo');
 
-  // a Saída à mão, por si: o texto digitado vale; apagar volta à regra, já com o título novo
+  // o Output à mão, por si: o texto digitado vale; apagar volta à regra, já com o título novo
   await lapis('saida').click();
   const saida = caminho('saida').getByRole('combobox');
   await saida.fill('S:\\OUTRA\\PASTA DE TESTE');
   await saida.press('Enter');
-  await caixinhaCom(p, 'Saída posta à mão');
-  await espera('saida', 'S:\\OUTRA\\PASTA DE TESTE', 'a Saída à mão');
+  await caixinhaCom(p, 'Output posto à mão');
+  await espera('saida', 'S:\\OUTRA\\PASTA DE TESTE', 'o Output à mão');
   assert.equal(await texto('projeto'), 'R:\\FILMES\\_C_\\CORRIDA NA NEVE (2019)', 'o Projeto continua automático');
   await lapis('saida').click();
   await caminho('saida').getByRole('combobox').fill('');
   await caminho('saida').getByRole('combobox').press('Enter');
-  await espera('saida', 'S:\\SAIDA\\_C_\\CORRIDA NA NEVE (2019)', 'a Saída apagada volta à regra, pelo título novo');
+  await espera('saida', 'S:\\SAIDA\\_C_\\CORRIDA NA NEVE (2019)', 'o Output apagada volta à regra, pelo título novo');
 
   // o título de volta (para a próxima vez): o automático acompanha de novo
   await painel.locator('button.cu-titulo').click();
   await titulo.fill('Corrida no Gelo');
   await titulo.press('Enter');
   await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o título de volta, o caminho de volta');
-  await painel.locator('.ficha-filme-historico', { hasText: 'mudou a saída: S:\\OUTRA\\PASTA DE TESTE → automático' }).waitFor();
+  await painel.locator('.ficha-filme-historico', { hasText: 'mudou o output: S:\\OUTRA\\PASTA DE TESTE → automático' }).waitFor();
   await semCheckVerde(p, 'os caminhos do filme');
   assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme)');
   await ctx.close();
@@ -1139,19 +1202,19 @@ async function osCaminhosDoFilme(navegador, s) {
   await noCelular('projeto').scrollIntoViewIfNeeded();
   await semRolagemDeLado(q, 'celular, os caminhos do filme');
   await capturar(q, 'filmes-33-celular-automatico');
-  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Saída (neste filme)' }).tap();
+  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Output (neste filme)' }).tap();
   await noCelular('saida').getByRole('combobox').fill('S:\\OUTRA\\PASTA DE TESTE NO CELULAR COM UM NOME BEM COMPRIDO');
   await noCelular('saida').getByRole('combobox').press('Enter');
-  await caixinhaCom(q, 'Saída posta à mão');
+  await caixinhaCom(q, 'Output posto à mão');
   await semRolagemDeLado(q, 'celular, o caminho à mão longo');
-  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Saída (neste filme)' }).tap();
+  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Output (neste filme)' }).tap();
   await q.getByRole('button', { name: 'voltar ao automático' }).waitFor();
   await q.waitForTimeout(300);
   await alvosDe44(q, 'celular, os caminhos do filme', '.caminhos-do-filme button');
   await semRolagemDeLado(q, 'celular, o caminho à mão em edição');
   await capturar(q, 'filmes-34-celular-a-mao');
   await q.getByRole('button', { name: 'voltar ao automático' }).tap();
-  await caixinhaCom(q, 'Saída de volta ao automático');
+  await caixinhaCom(q, 'Output de volta ao automático');
   await q.waitForTimeout(400);
   await capturar(q, 'filmes-35-celular-depois-de-apagar');
   assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme no celular)');
@@ -1186,7 +1249,10 @@ async function osCaminhosDoFilme(navegador, s) {
     // SO=soltar roda só o mesmo destaque de soltar na Fila e nos Filmes (#419)
     if (process.env.SO === 'soltar') return void (await oMesmoAvisoDeSoltar(navegador, s));
     // SO=caminhos roda só os caminhos do filme na ficha (#518)
-    if (process.env.SO === 'caminhos') return void (await osCaminhosDoFilme(navegador, s));
+    if (process.env.SO === 'caminhos') {
+      await osCaminhosDoFilme(navegador, s);
+      return void (await oCaminhoDoFilmeNoSistema(navegador, s));
+    }
     // SO=desligada roda só a aba desligada e a falha das prévias (#638)
     if (process.env.SO === 'desligada') return void (await aAbaDesligada(navegador, s));
     await noComputador(navegador, s);
@@ -1196,6 +1262,7 @@ async function osCaminhosDoFilme(navegador, s) {
     if (CAPTURAS) await gravarVideo(navegador, s);
     await aEdicaoDoFilme(navegador, s);
     await osCaminhosDoFilme(navegador, s);
+    await oCaminhoDoFilmeNoSistema(navegador, s);
     await aAbaDesligada(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {

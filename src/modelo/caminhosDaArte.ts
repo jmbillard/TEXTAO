@@ -1,4 +1,4 @@
-/* Os caminhos da arte (#202): a pasta de saída (o output, de onde a edição pega o render) e o projeto (o `.aep`) de uma
+/* Os caminhos da arte (#202): o output (de onde a edição pega o render) e o projeto (o `.aep`) de uma
    Produção, nos dois jeitos, Windows e Mac. Vêm do registro do projeto (a tabela `projetos`, #144), que o Padeiro manda
    a cada projeto criado, aberto ou alterado pelo card: a Produção acha os registros pelo card dela.
 
@@ -17,7 +17,7 @@ export interface NosDoisSistemas {
   mac: string;
 }
 
-/** Os caminhos da arte de uma Produção: a pasta de saída e o projeto (null no que o registro não tem). */
+/** Os caminhos da arte de uma Produção: o output e o projeto (null no que o registro não tem). */
 export interface CaminhosDaArte {
   saida: NosDoisSistemas | null;
   projeto: NosDoisSistemas | null;
@@ -75,12 +75,24 @@ export function servidoresMaisUsados(atracoes: readonly (readonly string[])[]): 
 }
 
 /**
+ * As redes conhecidas (`\\\\servidor\\volume`), uma por volume, para trocar o `/Volumes/…` no Windows: o servidor que mais
+ * atrações usam. No empate, o volume fica fora e o caminho fica como está. Os `outros` caminhos conhecidos só valem no
+ * volume que nenhuma atração usa.
+ * @param atracoes os caminhos de cada atração
+ */
+export function redesConhecidas(atracoes: readonly (readonly string[])[], outros: readonly string[] = []): string[] {
+  const usados = { ...servidoresMaisUsados(outros.map((c) => [c])), ...servidoresMaisUsados(atracoes) };
+  return Object.entries(usados).flatMap(([volume, { servidor, empate }]) => (empate ? [] : [`\\\\${servidor}\\${volume}`]));
+}
+
+/**
  * O caminho nos dois sistemas. O de rede dá os dois; o do Mac dá o do Windows quando o servidor do volume é conhecido;
  * a letra do disco e o caminho local ficam só no jeito que vieram. null sem caminho.
  * @param servidores { volume em minúsculas: servidor } (servidoresDosCaminhos)
  */
 export function nosDoisSistemas(caminho: string, servidores: Record<string, string> = {}): NosDoisSistemas | null {
-  const p = semBarraNoFim(comBarras(caminho));
+  // o `//Volumes/…` é o caminho do Mac torto
+  const p = semBarraNoFim(comBarras(caminho)).replace(/^\/\/volumes\//i, '/Volumes/');
   if (!p) return null;
   const rede = REDE.exec(p);
   if (rede) return { win: doWindows(rede[1], rede[2], rede[3] ?? ''), mac: `/Volumes/${rede[2]}${rede[3] ?? ''}` };
@@ -108,7 +120,7 @@ const quando = (r: RegistroDoProjeto) => (Number.isFinite(Date.parse(r.data)) ? 
 
 /**
  * Os caminhos da arte de um card, dos registros do projeto dele: cada caminho do registro mais novo que o tem (o
- * `aberto` e o `alterado` podem vir sem a pasta de saída, que é a da atração e não muda). null sem nenhum dos dois.
+ * `aberto` e o `alterado` podem vir sem o output, que é o da atração e não muda). null sem nenhum dos dois.
  */
 export function caminhosDosRegistros(registros: readonly RegistroDoProjeto[], servidores: Record<string, string> = {}): CaminhosDaArte | null {
   const doMaisNovo = [...registros].sort((a, b) => quando(b) - quando(a));

@@ -158,7 +158,7 @@ for (let i = 0; i < 5; i++) {
 }
 
 /* Os caminhos da arte (#202): os cards (inventados) das duas Produções do Show da Tarde e o registro do projeto do Padeiro
-   de cada um (a tabela projetos, #144): a G5 criada no Windows (com a pasta de saída) e aberta depois no Mac (o .aep
+   de cada um (a tabela projetos, #144): a G5 criada no Windows (com o output) e aberta depois no Mac (o .aep
    mais novo); a SP criada no Mac, com o volume montado de novo. Servidor, volumes e pastas inventados. */
 const CARD_G5 = 'cafe00000000000000e2e0g5';
 const CARD_SP = 'cafe00000000000000e2e0sp';
@@ -1923,8 +1923,8 @@ async function capturarOCard(p, nome) {
 /**
  * #233, o card aberto universal na Pauta: a claquete abre o mesmo card das Produções, com a Produção dela, nos dois
  * papéis. A designer (a Dora) vê as Artes na coluna larga, o fogo, os três caminhos (as bases sem o código das versões,
- * a saída da arte e o projeto pela atração do cadastro) e o ícone do Trello. A editora (a Carla) vê a Edição e editor
- * primeiro, com ela mesma (sem o próprio turno), as Bases e a Saída da arte (sem o Projeto), sem o fogo, sem o Trello,
+ * o output e o projeto pela atração do cadastro) e o ícone do Trello. A editora (a Carla) vê a Edição e editor
+ * primeiro, com ela mesma (sem o próprio turno), as Bases e o Output (sem o Projeto), sem o fogo, sem o Trello,
  * sem o Entregar, a ficha só para ler, o tempo e o selo do roteiro no cabeçalho, e o "Entregar": marca a claquete como
  * editada (com a caixinha do desfazer), a Pauta mostra "editada" no lugar do "provavelmente editada", e o botão vira
  * "Desmarcar editada". No computador, no tablet e no celular, no claro e no escuro, com as capturas.

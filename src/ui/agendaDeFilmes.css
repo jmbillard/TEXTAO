@@ -29,9 +29,6 @@
   .agenda-filmes-topo .agenda-filmes-conta { flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   .agenda-filmes-resumo { line-height: 1.35; padding-block: 12px; }
 }
-/* fechada a busca, a agenda volta subindo de leve (como os blocos de Produções) */
-.agenda-filmes-corpo.voltando { animation: voltar-agenda 0.32s var(--suave) both; }
-@keyframes voltar-agenda { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 
 /* por data: a semana da Agenda (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
    lugar quando a semana troca (ui/trocaDeSemana.ts) */

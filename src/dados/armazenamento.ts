@@ -702,7 +702,7 @@ export interface AtracaoCadastro {
   keys: KeyCadastro[];
   caminhos: Record<string, string>;
   campos: Record<string, string>;
-  /** as subpastas da saída (#249), o padrão do card; ausente sem nenhuma */
+  /** as subpastas do output (#249), o padrão do card; ausente sem nenhuma */
   subpastas?: SubpastaDaSaida[];
   /** a imagem própria da atração (#514), guardada no PROMeiro: o endereço; ausente sem ela */
   imagem?: string;
@@ -775,6 +775,8 @@ export interface Cadastros {
   teableEditores?: string;
   /** as pastas dos projetos que o Padeiro registrou (#244): as referências do autocompletar dos caminhos */
   pastasDoPadeiro?: string[];
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
 }
 /** Um editor que a coordenação escreveu na pauta e não está nos Cadastros (#132), pendente de um administrador. */
 export interface NomeNovoDaPauta {
@@ -814,7 +816,7 @@ export const mudarAcervo = (id: string, acervo: AcervoDaAtracao) =>
 /** Muda a atração na ficha (#220): o nome, a categoria ('' a deixa sem) e os campos das pastas da área de quem muda. */
 export const mudarAtracao = (id: string, mudanca: { nome?: string; categoria?: string; campos?: Record<string, string> }) =>
   pedir<{ id: string; nome: string; categoria: string }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
-/** As subpastas da saída da atração (#249): a lista inteira (a vazia tira todas), de quem muda o Output. */
+/** As subpastas do output da atração (#249): a lista inteira (a vazia tira todas), de quem muda o Output. */
 export const mudarSubpastasDaAtracao = (id: string, subpastas: SubpastaDaSaida[]) =>
   pedir<{ id: string; subpastas: SubpastaDaSaida[] }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}/subpastas`, { method: 'PUT', body: JSON.stringify({ subpastas }) });
 /** A imagem própria da atração (#514), no PROMeiro: trocar ({ mime, dados em base64 }), tirar e desfazer a mudança. */
@@ -1352,7 +1354,7 @@ export const lerTodasAsExibicoes = (filme: string) => pedir<{ exibicoes: Exibica
 /* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
    exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */
 const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`;
-export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
+export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[]; caminhosDeRede?: string[] }>(doFilme(id));
 export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
 export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
   pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: PastasDaFicha }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
@@ -2124,13 +2126,15 @@ export interface ProducaoAberta extends LinhaDoTempo {
   campanhas?: CampanhaDoCard[];
   todasAsCampanhas?: CampanhaDoCard[];
   podeLigarCampanhas?: boolean;
-  /** #202: a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
+  /** #202: o output e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
   caminhos?: CaminhosDaArte;
   /** #233, o card aberto universal: a Produção como o card da tela (a Pauta abre o card só pelo id) */
   card?: CardDaProducao;
   /** #233: as pastas da atração no cadastro (null sem atração) e as raízes, para o caminho sem atração */
   pastas?: PastasDaAtracao | null;
   raizes?: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   /** #260: a categoria da atração no cadastro (o {categoria} das bases); '' sem ela */
   categoria?: string;
   /** #249: os caminhos ajustados à mão neste card (valem sobre os da atração); null sem ajuste */
@@ -2226,10 +2230,12 @@ export interface CardSemProducao {
   /** #260: a categoria da atração no cadastro; '' sem ela */
   categoria?: string;
   raizes: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   pessoas: { nome: string; email: string; papel: string }[];
 }
 export const lerCardSemProducao = (roteiro: string) => pedir<CardSemProducao>(`/api/roteiros/${encodeURIComponent(roteiro)}/card`);
-/** O que um card dos blocos do Hoje traz a mais (#269): nos Meus cards, as artes do checklist e o que o caminho da saída
+/** O que um card dos blocos do Hoje traz a mais (#269): nos Meus cards, as artes do checklist e o que o caminho do output
     pede; no Chegou, quando entrou. */
 export interface ExtrasDoCardNoHoje {
   artesDoCard?: ArteDoCard[];
@@ -2264,6 +2270,8 @@ export interface LeituraDoHoje {
   /** #402: os designers com o e-mail (a cor das bolinhas, a mesma das Produções) */
   pessoas?: { nome: string; email: string }[];
   raizes: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
   mudou?: string[];
   /** os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira,
@@ -2689,10 +2697,10 @@ export const desfazerPosterDaCampanha = (id: string, mudanca: string) => postar<
 
 /** Os pôsteres das prévias postos à mão no PROMeiro (pela Configuração, a seção Filmes): a prévia (quais já têm cópia)
     e um lote gravado. Só administradores. */
-/** A regra dos caminhos dos filmes (#312): o Projeto e a Saída, com os tokens; gravar completa os filmes sem pasta. */
+/** A regra dos caminhos dos filmes (#312): o Projeto e o Output, com os tokens; gravar completa os filmes sem pasta. */
 export const lerRegraDosCaminhosDosFilmes = () => pedir<{ regra: RegraDosCaminhosDosFilmes }>('/api/filmes/regra-dos-caminhos');
 export const gravarRegraDosCaminhosDosFilmes = (regra: RegraDosCaminhosDosFilmes) => pedir<{ regra: RegraDosCaminhosDosFilmes; completados: number }>('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(regra) });
-/** O espelho do Projeto e da Saída dos filmes no Teable (#315): os dois campos, os nomes sugeridos e o espelho inteiro. */
+/** O espelho do Projeto e do Output dos filmes no Teable (#315): os dois campos, os nomes sugeridos e o espelho inteiro. */
 export interface EspelhoDosFilmes {
   campos: LigacaoDoEspelho[];
   sugeridos: Record<CampoDoEspelho, string>;

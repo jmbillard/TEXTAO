@@ -2,6 +2,9 @@
    lugar dela fica com cada tela; aqui, o topo, o fio, as linhas e os movimentos. O estado vai na bolinha. */
 @keyframes chegar-busca { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes sair-busca { to { opacity: 0; transform: translateY(-6px); } }
+/* fechada a busca, a tela volta subindo de leve (como os blocos de Produções) */
+.agenda-filmes-corpo.voltando, .banco-atracoes-corpo.voltando { animation: voltar-da-busca var(--dobra) var(--suave) both; }
+@keyframes voltar-da-busca { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 .prod-busca-topo { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 2px 2px 10px; background: var(--mesa); }
 .prod-busca-topo h2 { margin: 0; font: 400 24px/1.2 var(--serifa); color: var(--tinta); }
 .prod-busca-topo q { font-style: italic; }

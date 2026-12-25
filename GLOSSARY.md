@@ -559,13 +559,13 @@ _Evitar_: notificação, alerta. Não é a bolinha do **aviso** no topo (que som
 
 **Meus cards** (no Hoje):
 O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo prazo: as artes (marcar e desmarcar com um
-toque), o prazo, o copiar da saída da arte e o **Entregar**, com a caixinha do desfazer de sempre. Entregue, o card sai
+toque), o prazo, o copiar do output e o **Entregar**, com a caixinha do desfazer de sempre. Entregue, o card sai
 do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma ideia, numa tela de todos os cards).
 
 **Demandas** (no Hoje):
 Os seus cards no Hoje do designer (#561), no lugar dos Meus cards: as Produções em que a pessoa é designer, ainda por
 entregar, como o card leve das Produções, empilhados direto no fundo da tela, na primeira coluna. Sem o Entregar no card: marcar as artes,
-copiar a saída e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
+copiar o output e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
 _Evitar_: tarefas, pendências (as **Pendências** são a tela do Administrador)
 
 **Chegou** (no Hoje):
@@ -577,7 +577,7 @@ O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes de
 com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligado), sem repetir o card. A Produção só com o
 nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
 Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
-("Arte OK", "Produzindo") e, na arte pronta, o copiar da **saída da arte** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
+("Arte OK", "Produzindo") e, na arte pronta, o copiar do **output** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
 Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com a pauta, dia a dia).
 
 **Próximos dias** (no Hoje):
@@ -864,8 +864,8 @@ claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); a categoria e a atração
 maiúsculas, sem acento); a claquete, sem o que o Windows recusa (a barra da data vira hífen) e sem o **código das
 versões** (#233: igual em todo lugar), mas com o complemento (#448: `GALA 6-12 (MAKING MAES)`).
 O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
-**card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo na ficha da atração, com a troca
-EDIT RJ / EDIT SP; não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
+**card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo nos Caminhos da ficha da atração
+(na pasta da praça de quem olha: EDIT SP para quem só tem a SP); não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
 acessa: o Projeto é só do design, o Output do design e da edição, e cada área muda só as dela.
 _Evitar_: pasta da edição (sozinho), material, bruto
 
@@ -915,7 +915,7 @@ lista) fica sem filme e sem pôster; o card de filme não ganha o vínculo de ou
 _Evitar_: filme (para o card da sessão)
 
 **Caminhos do filme**:
-O Projeto e a Saída de um filme, os mesmos na ficha, no card e no que o Padeiro lê (#312, #518). O **automático** é a
+O Projeto e o Output de um filme, os mesmos na ficha, no card e no que o Padeiro lê (#312, #518). O **automático** é a
 regra dos caminhos dos filmes (Configuração › Filmes, com os **tokens do caminho**) aplicada ao título e ao ano de
 agora: mudar o título muda o caminho na hora. O **à mão** é o que alguém escreve na ficha, cada caminho por si: vale até
 ser apagado e não muda com o título; apagá-lo (o campo vazio) volta ao automático. Só no PROMeiro: nada vai ao Teable, e
@@ -1733,20 +1733,20 @@ chave ligada), que também cadastra a atração nova, liga o card a ela e põe o
 _Evitar_: log do projeto
 
 **Caminhos da arte**:
-A **pasta de saída** (o output, de onde a edição pega o render) e o **projeto** (o `.aep`) de uma Produção, no sistema
+O **output** (de onde a edição pega o render) e o **projeto** (o `.aep`) de uma Produção, no sistema
 de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), com o copiar, no roteiro aberto. Saem do
 **registro do projeto** pelo card da Produção; com vários registros, vale o mais novo de cada caminho. O caminho que
 chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
-aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto, só a pasta,
+aparece. No **card aberto universal**, os caminhos são três (as bases, o **output** e o projeto, só a pasta,
 #349) e vêm das
 pastas da atração no cadastro; no card do filme e no card ligado a um filme cuja atração tem o **acervo da atração**
-"do filme", a saída e o projeto são os **caminhos do filme** (#312). Com o acervo "próprio" (a **Sessão da Tarde**) ou
+"do filme", o output e o projeto são os **caminhos do filme** (#312). Com o acervo "próprio" (a **Sessão da Tarde**) ou
 "sem acervo", ficam as pastas da atração, mesmo com o filme ligado (#390, ADR 0011). A regra é uma só, no servidor; a
 tela segue o que ele manda.
-_Evitar_: path, output (na tela, é a pasta de saída)
+_Evitar_: path
 
 **Caminhos do filme** (#312):
-O **Projeto** e a **Saída** de um filme, os mesmos da ficha, gravados na **tabela dos filmes** do PROMeiro (o cadastro
+O **Projeto** e o **Output** de um filme, os mesmos da ficha, gravados na **tabela dos filmes** do PROMeiro (o cadastro
 dos filmes continua no Teable). Saem da **regra dos caminhos dos filmes** (Configuração › Filmes), escrita com os
 **tokens do caminho** como o tipo de projeto FILME do Padeiro (`…\FILMES\TITULOS\_{letra}_\{atracao} ({ano_producao})`).
 Os filmes que já existiam foram gravados uma vez pelo que a ficha mostrava (a pasta deles já existe); o filme que chega
@@ -1765,25 +1765,26 @@ mudado pela ficha, completar pela regra) vai também para eles, e ligar manda to
 ligados, nada é espelhado; o Teable que falha não muda nada no PROMeiro.
 _Evitar_: pastas da atração (no card do filme)
 
-**Saída da arte** (no card aberto universal, #233):
-A pasta onde a arte fica e de onde a edição pega as artes para importar no projeto dela: a pasta de output da atração
+**Output** (no card aberto universal, #233):
+A pasta onde a arte fica e de onde a edição pega as artes para importar no projeto dela: o campo de output da atração
 no cadastro. Vem em destaque (o fundo
 tingido), entre as bases e o projeto (a pasta de projetos da atração; #349: só a pasta, sem o nome do arquivo `.aep`,
 no que se vê e no que se copia).
 Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
-card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
+card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e o output, não o projeto (não tem
 acesso à pasta).
-Desde o #249, a saída tem uma **base** (a pasta de saída) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
-cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo.
+Desde o #249, o output tem uma **base** (a pasta) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
+cada uma com o caminho inteiro e o seu copiar; o **output solto** é um caminho inteiramente diferente, com o rótulo.
 No cartão, o caminho fica numa linha só, truncado no início ("… \ FESTA NA PRAÇA \ …"), e o inteiro está no lápis e
-no copiar (#254). A subpasta entra por um campo só (#254): `/NOME DA PASTA` e Enter, com o rótulo no nome da pasta; o caminho inteiro
-(`\\servidor…`, `/Volumes/…`) vira a saída solta. As
-subpastas vêm da atração, como padrão (Configuração › Atrações, guardadas no PROMeiro), e os tokens valem nelas. O
+no copiar (#254). A ficha da atração tem os mesmos **Caminhos** (Bases, Output e Projeto), cada um num campo só e
+com o caminho inteiro, em quantas linhas precisar; o que se muda ali é o padrão da atração, não o ajuste de um card. A subpasta entra por um campo só (#254): `/NOME DA PASTA` e Enter, com o rótulo no nome da pasta; o caminho inteiro
+(`\\servidor…`, `/Volumes/…`) vira o output solto. As
+subpastas vêm da atração, como padrão (o "+" do Output na ficha dela, guardadas no PROMeiro), e os tokens valem nelas. O
 índice do buscar do Padeiro manda a base no `out`, como sempre, e as subpastas inteiras em `outs`.
-_Evitar_: output, pasta de saída (no card universal)
+_Evitar_: saída da arte, pasta de saída
 
 **Caminho ajustado à mão** (no card aberto universal, #249):
-A exceção de um card: as bases, a saída da arte, o projeto ou as subpastas da saída mudados só naquela Produção (o
+A exceção de um card: as bases, o output, o projeto ou as subpastas do output mudados só naquela Produção (o
 **ajuste**, guardado nela), valendo sobre os da atração, que não muda. O cartão não leva etiqueta (#254): para quem mexe
 na Produção, o "voltar ao da atração" aparece no modo de edição (o lápis), só no caminho ajustado; a mudança tem o
 desfazer e entra na linha do tempo. O editor só lê. Nada vai ao

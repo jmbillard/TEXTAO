@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
-import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
+import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca } from '../modelo/edicaoDoFilme';
 import type { QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
 import { FORMAS_DA_AGENDA, ROTULO_DO_ESTADO_DO_CARD, bolinhaDoCard, buscarNaAgenda, contarSemCard, estadoDoCard, caminhosDaFicha, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
@@ -57,8 +57,6 @@ const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
   ['filme', 'filmes'],
   ['', ''],
 ];
-/** Quanto a agenda leva voltando, depois que a busca fecha. */
-const VOLTA_MS = 320;
 /** O que sai da semana que troca (os pôsteres, o "nenhum filme", as marcas do dia) e o que entra (como No Trello). */
 const SAI_DA_SEMANA = '.coluna-corpo > *, .coluna-topo .dia-num svg, .coluna-topo .dia-rel';
 const ENTRA_NA_SEMANA = '.coluna-corpo > *';
@@ -171,20 +169,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
   const [busca, setBusca] = useBuscaDaTela();
-  const { ativa: buscaAtiva, presenca } = useBuscaNoLugar(busca, setBusca, !!aberto);
-  const [voltando, setVoltando] = useState(false);
-  const buscouAntes = useRef(false);
-  useEffect(() => {
-    if (presenca.montado) {
-      buscouAntes.current = true;
-      return;
-    }
-    if (!buscouAntes.current) return;
-    buscouAntes.current = false;
-    setVoltando(true);
-    const t = setTimeout(() => setVoltando(false), VOLTA_MS);
-    return () => clearTimeout(t);
-  }, [presenca.montado]);
+  const { ativa: buscaAtiva, presenca, voltando } = useBuscaNoLugar(busca, setBusca, !!aberto);
 
   // a semana, como a Agenda: as setas pedem, e a semana na tela chega lá quando a anterior sai
   const hoje = agenda?.hoje ?? isoLocal(new Date());
@@ -502,8 +487,8 @@ function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
 
 /** O nome de cada campo na caixinha do desfazer. */
 const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
-const NOME_DO_CAMINHO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Saída' };
-const POSTO_A_MAO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto posto à mão', saida: 'Saída posta à mão' };
+const NOME_DO_CAMINHO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Output' };
+const POSTO_A_MAO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto posto à mão', saida: 'Output posto à mão' };
 /** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
 const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
 /** O pôster com a marca da troca: o endereço é o mesmo, e o navegador guardaria o de antes. */
@@ -591,7 +576,7 @@ export function CampoDoCadastro({
 function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; hoje: string; avisar: (t: string) => void; mudou: (id: string, campos: Partial<FilmeDaAgenda>) => void; trocouAExibicao: (exibicao: string) => Promise<void> }) {
   const podeEditar = armazenamento.tipo === 'servidor' && pode('filmes');
   const [editando, setEditando] = useState(false);
-  const [cadastro, setCadastro] = useState<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] } | null>(null);
+  const [cadastro, setCadastro] = useState<Awaited<ReturnType<typeof lerFichaDoFilme>> | null>(null);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [subindo, setSubindo] = useState(false);
   const [trocando, setTrocando] = useState<{ e: ExibicaoDoFilme; ancora: DOMRect } | null>(null);
@@ -638,7 +623,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     );
   };
 
-  // #518: o Projeto e a Saída à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
+  // #518: o Projeto e o Output à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
   const mudarCaminho = async (qual: QualCaminhoDoFilme, valor: string) => {
     try {
       const r = await mudarOCaminhoDoFilme(filme.id, { [qual]: valor });
@@ -648,8 +633,10 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       oferecer(r.depois[qual] ? POSTO_A_MAO[qual] : `${NOME_DO_CAMINHO[qual]} de volta ao automático`, async () => {
         mudou(filme.id, (await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas);
       });
+      return true;
     } catch (e) {
       avisar(`Não mudou o caminho: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      return false;
     }
   };
 
@@ -829,7 +816,8 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       <CaminhosDoFilme
         caminhos={caminhosDaFicha(filme)}
         toqueNoCelular
-        mudar={podeEditar ? (q, v) => void mudarCaminho(q, v) : undefined}
+        caminhosDeRede={cadastro?.caminhosDeRede}
+        mudar={podeEditar ? mudarCaminho : undefined}
         contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
       />
       {historico.length > 0 && (

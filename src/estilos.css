@@ -909,6 +909,12 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .iniciais, .algarismos { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
   .iniciais::before, .algarismos::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula, 1cap / 2)), 1px); }
 }
+/* O título em serifa no meio da linha dele: a métrica da fonte deixa a maiúscula uns 3 px alta. A caixa vai da maiúscula
+   à linha de base, e o resto da linha (1,15) entra igual em cima e embaixo: a altura não muda. O recuo guarda a perna do
+   "ç" de quem corta o que passa. Sem o `text-box`, fica como a fonte manda. */
+@supports (text-box: trim-both cap alphabetic) {
+  .prod-grupo-nome > span:first-child, .banco-pasta .hoje-bloco-cabeca h2, .cfg-ta-nome { text-box: trim-both cap alphabetic; padding-block: calc((1.15em - 1cap) / 2); }
+}
 .perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {

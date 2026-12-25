@@ -49,14 +49,14 @@ export interface FilmeDaAgenda {
   pasta: string;
   projeto: { win: string; mac: string };
   output: { win: string; mac: string };
-  /** #518: o Projeto e a Saída da tabela dos filmes do PROMeiro, com o à mão cru de cada um (o que a ficha edita);
+  /** #518: o Projeto e o Output da tabela dos filmes do PROMeiro, com o à mão cru de cada um (o que a ficha edita);
       sem ele, os dois automáticos */
   caminhos?: CaminhosDoFilme;
   poster: string | null;
   exibicoes: ExibicaoDoFilme[];
 }
 
-/** Os caminhos do filme na ficha (#518): os da tabela dos filmes; sem eles, o Projeto e a Saída que vieram, sem à mão. */
+/** Os caminhos do filme na ficha (#518): os da tabela dos filmes; sem eles, o Projeto e o Output que vieram, sem à mão. */
 export const caminhosDaFicha = (f: Pick<FilmeDaAgenda, 'projeto' | 'output' | 'caminhos'>): CaminhosDoFilme =>
   f.caminhos ?? { projeto: { caminho: f.projeto.win || f.projeto.mac, aMao: null }, saida: { caminho: f.output.win || f.output.mac, aMao: null } };
 

@@ -270,17 +270,20 @@ export function TituloDaAgenda({ icone = 'fila', id, className = '', children }:
 /** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone da Fila (#538), as abas e a conta; com o
     `nav` (a semana: as setas, o "voltar para hoje"), no alto no celular e na ponta no computador. A Agenda e o banco de
     atrações (#510) usam o mesmo, e cada um dá a sua conta. A Sua semana do Hoje (hoje-colunas) também, com o ícone do
-    calendário, sem as abas, com o filtro na conta e as `SetasDoPeriodo` no nav. */
-export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, celular }: { titulo: string; icone?: NomeIcone; abas?: ReactNode; conta: ReactNode; nav?: ReactNode; celular: boolean }) {
+    calendário, sem as abas, com o filtro na conta e as `SetasDoPeriodo` no nav. `navNaConta`: no celular, o nav vem
+    depois da conta, na linha dela (a troca Grade · Tabela do banco), e a ordem do foco segue a da tela. */
+export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, navNaConta = false, celular }: { titulo: string; icone?: NomeIcone; abas?: ReactNode; conta: ReactNode; nav?: ReactNode; navNaConta?: boolean; celular: boolean }) {
   const cabeca = <TituloDaAgenda icone={icone}>{titulo}</TituloDaAgenda>;
   const naConta = conta && <span className="secao-trello-conta">{conta}</span>;
+  const aNav = nav && <span className="semana-nav">{nav}</span>;
   if (celular)
     return (
       <div className="secao-trello-topo">
         {cabeca}
-        {nav && <span className="semana-nav">{nav}</span>}
+        {!navNaConta && aNav}
         {abas && <span className="linha-criterio">{abas}</span>}
         {naConta}
+        {navNaConta && aNav}
       </div>
     );
   return (
@@ -290,7 +293,7 @@ export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, celular
         {abas}
         {naConta}
       </span>
-      {nav && <span className="semana-nav">{nav}</span>}
+      {aNav}
     </div>
   );
 }
