@@ -3226,7 +3226,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       socket.write(`HTTP/1.1 ${codigo}\r\nConnection: close\r\n\r\n`);
       socket.destroy();
     };
+    // enquanto o login é conferido ninguém mais ouve a conexão: a que cai nessa hora derrubaria o servidor
+    socket.on('error', () => socket.destroy());
     try {
+      if (!URL.canParse(req.url, 'http://x')) return recusar('400 Bad Request');
       if (!origemConfere(req)) {
         console.error(`[tempo real] conexão recusada: origem ${req.headers.origin} não é ${req.headers['x-forwarded-host'] ?? req.headers.host}`);
         return recusar('403 Forbidden');
@@ -10044,6 +10047,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   const app = async (req, res) => {
+    // `//` e afins não são endereço: sem a recusa aqui, o erro solto derrubaria o servidor
+    if (!URL.canParse(req.url, 'http://x')) return json(res, 400, { erro: 'Endereço inválido.' });
     const url = new URL(req.url, 'http://x');
     const caminho = url.pathname;
     // o pedido conta na configuração em que começou: ela só é fechada depois que ele termina
