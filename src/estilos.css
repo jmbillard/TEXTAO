@@ -261,8 +261,9 @@ body {
 }
 /* a página tem a mesma largura com e sem a barra de rolagem da janela, em toda tela: 100vw - 100% é a barra que está à
    vista e, sem ela, entra o recuo da mesma largura (a `--largura-da-barra`, do larguraDaBarra.ts). O que é fixo na
-   janela e fica à direita soma o `--recuo-da-barra` também. Sem transição: com o movimento reduzido, a regra geral a
+   janela segue a página: à direita, soma o `--recuo-da-barra`; no meio, usa `left: var(--centro-da-pagina)`. Sem transição: com o movimento reduzido, a regra geral a
    poria em tudo, e a página andaria por um quadro */
+html { --centro-da-pagina: calc(50% - var(--recuo-da-barra, 0px) / 2); }
 @media screen and (min-width: 601px) {
   html { --recuo-da-barra: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
   body { padding-right: var(--recuo-da-barra); transition: none !important; }
@@ -347,7 +348,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 
 /* Avisos e soltar arquivo */
 /* o aviso solto: a mesma pílula preta da caixinha do desfazer (#171), no mesmo lugar, sem o botão */
-.avisos { position: fixed; left: 16px; right: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
+.avisos { position: fixed; left: 16px; right: calc(16px + var(--recuo-da-barra, 0px)); bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
 .aviso {
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
@@ -1008,7 +1009,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* Linha do tempo */
 .linha-do-tempo {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 6px;
+  position: fixed; left: var(--centro-da-pagina); bottom: 20px; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 6px;
   border-radius: 22px; background: var(--cartao); box-shadow: var(--sombra-menu); animation: subir 0.3s var(--suave);
 }
 .linha-do-tempo input[type='range'] {
@@ -1571,7 +1572,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    card aberto; o "Desfazer" em texto sublinhado, o × que fecha e o trilho do tempo, que encolhe até o fim do prazo.
    Sobe com o surgir e desce esmaecendo. No celular, na largura da tela, com os alvos no tamanho do dedo. */
 .desfazer {
-  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
   display: flex; align-items: center; gap: 14px; box-sizing: border-box; max-width: min(560px, calc(100vw - 32px)); overflow: hidden;
   padding: 10px 8px 10px 18px; border-radius: 12px; background: var(--tinta); color: var(--papel);
   box-shadow: var(--sombra-menu); font: 500 13.5px/1.35 var(--sans); animation: surgir 0.25s var(--suave);
@@ -1602,7 +1603,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (prefers-reduced-motion: reduce) { .desfazer-trilho { animation: none !important; } }
 /* a pilha (a opção `caixinhas`, #594): uma caixinha em cima da outra, cada uma na sua vaga, que abre e fecha (as Vagas) */
 .desfazer-pilha {
-  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
   display: flex; flex-direction: column; align-items: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); pointer-events: none;
 }
 .desfazer-pilha .vaga-dentro { padding-top: 8px; }
@@ -2412,7 +2413,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* a comparação por cima da fila (B-S3, a auditoria de 22/12/2026): o véu é o fundo do tema, opaco e sem desfoque; a
    fila fica lá atrás, montada, e some no esmaecer da abertura */
 .comparar.lightbox {
-  position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; inset: 0; z-index: 60; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain;
   background: var(--mesa-fundo, var(--mesa));
   animation: abrir-lightbox var(--medio) var(--suave) both;
 }
@@ -2658,7 +2659,7 @@ html.com-cursor-meu body *:not(input):not(textarea):not(select):not([contentedit
 html { cursor: var(--cursor-meu, auto); }
 html.com-cursor-meu { min-height: 100%; }
 /* o servidor respondeu, mas não reconheceu o login: tudo fica só neste navegador */
-.faixa-sem-login { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 32px));
+.faixa-sem-login { position: fixed; left: var(--centro-da-pagina); bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 32px));
   padding: 10px 16px; border-radius: 10px; background: var(--ultra-tinta); color: var(--papel); font: 500 13.5px/1.4 var(--sans); box-shadow: var(--sombra-menu); text-align: center; }
 .faixa-sem-login a { color: #fff; }
 /* tirar da fila um card que já foi para o Trello: a lixeira aparece no hover, como nas fichas */
@@ -3115,7 +3116,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
 @media (prefers-reduced-motion: reduce) { .previa-pagina .cartao-filme, .cartao-filme .cf-poster, .veu-da-fileira { transition: none; } }
 /* a barra da fileira, presa ao pé da tela: os botões de largura fixa ficam no mesmo lugar de uma fileira à outra */
-.barra-da-fileira { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
+.barra-da-fileira { position: fixed; bottom: 14px; left: var(--centro-da-pagina); transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
 .barra-da-fileira .seta { width: 104px; height: 34px; flex: none; border: 0; border-radius: 17px; background: transparent; color: var(--tinta); font: 600 13.5px var(--sans); cursor: pointer; }
 .barra-da-fileira .seta:hover:not(:disabled) { background: var(--neutro); }
 .barra-da-fileira .seta:disabled { opacity: 0.3; cursor: default; }

@@ -25,7 +25,7 @@
    a moldura tem o tamanho da tela e não pega o toque; a CaixaQueSobe mora nela, presa embaixo (acima da área segura),
    com até 78% da altura visível. Sobe da borda; no arrasto, acompanha o dedo */
 .folha-da-decupagem { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
-.folha-da-decupagem .caixa-que-sobe { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh * 0.78); transform: translateY(calc(100% + 24px)); transition: opacity var(--medio) var(--suave), transform calc(var(--medio) * 1.5) var(--suave), visibility 0s linear var(--medio); }
+.folha-da-decupagem .caixa-que-sobe { left: 8px; right: calc(8px + var(--recuo-da-barra, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh * 0.78); transform: translateY(calc(100% + 24px)); transition: opacity var(--medio) var(--suave), transform calc(var(--medio) * 1.5) var(--suave), visibility 0s linear var(--medio); }
 .folha-da-decupagem .caixa-que-sobe.aberta { transform: none; transition-delay: 0s; }
 .folha-da-decupagem .caixa-que-sobe.arrastando { transition: none; }
 .folha-da-decupagem-cartao.cartao { border-radius: 18px; }

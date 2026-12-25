@@ -6,7 +6,8 @@
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:recuo-da-barra
 const assert = require('node:assert/strict');
-const { montar, abrir, quieta, CHEFE, RITA, ROTEIRO } = require('./temas.cjs');
+const { montar, lembrar, abrir, quieta, CHEFE, LIA, RITA, ROTEIRO } = require('./temas.cjs');
+const { noMenuDoCard } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -89,6 +90,80 @@ async function principal() {
       assert.deepEqual(erros, [], 'sem erro na página');
       await ctx.close();
     }
+
+    // o que fica no meio da janela, com a página rolando e com a barra fora (o card aberto a tira)
+    {
+      const { ctx, p } = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
+      await p.setViewportSize({ width: 1440, height: BAIXA });
+      const abrirOCard = async () => {
+        await p.locator('.prod-card .prod-claquete').first().click();
+        await p.locator('section.card-aberto').waitFor();
+        await quieta(p);
+      };
+      const ondeEsta = (sel) => p.locator(sel).first().evaluate((e) => [e.getBoundingClientRect().left, innerWidth - document.documentElement.clientWidth]);
+      await p.locator('.prod-card').first().waitFor();
+      await abrirOCard();
+      await noMenuDoCard(p.locator('section.card-aberto'), 'Apagar');
+      await p.locator('.cu-apagar-sim').click();
+      await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+      await p.locator('.desfazer', { hasText: 'Apagou' }).waitFor();
+      await quieta(p);
+      const [antes, barra] = await ondeEsta('.desfazer');
+      await abrirOCard();
+      const [depois, semBarra] = await ondeEsta('.desfazer');
+      conferir(barra > 0 && semBarra === 0 && Math.abs(antes - depois) <= 0.5, `o Desfazer não anda quando um card abre (${antes} com barra de ${barra}, ${depois} com ${semBarra})`);
+      await ctx.close();
+    }
+
+    // o Comparar rola por dentro: o miolo tem a mesma largura com e sem a barra dele
+    {
+      const { ctx, p } = await abrir(b, s, LIA, '#/designer', { modo: 'claro' });
+      await p.evaluate(() => (location.hash = '#/comparar/cardficticio0'));
+      await p.locator('.comparar-corpo').waitFor();
+      const miolo = async (altura) => {
+        await p.setViewportSize({ width: 1440, height: altura });
+        await quieta(p);
+        return p.locator('.comparar-corpo').evaluate((e) => [e.getBoundingClientRect().right, e.closest('.comparar').scrollHeight > innerHeight]);
+      };
+      const [baixa, alta] = [await miolo(150), await miolo(ALTA)];
+      conferir(baixa[1] && !alta[1] && baixa[0] === alta[0], `o miolo do Comparar não anda com a barra dele (${baixa}, ${alta})`);
+      await ctx.close();
+    }
+
+    // a folha da Decupagem, abaixo de 1000 px, acompanha a página
+    {
+      const { ctx, p } = await abrir(b, s, RITA, `#/roteiros/${ROTEIRO}`, { modo: 'claro' });
+      await p.locator('.folha-escrita').waitFor();
+      const direita = async (altura) => {
+        await p.setViewportSize({ width: 900, height: altura });
+        await quieta(p);
+        return p.locator('.folha-da-decupagem .caixa-que-sobe').evaluate((e) => e.offsetLeft + e.offsetWidth);
+      };
+      const [baixa, alta] = [await direita(BAIXA), await direita(ALTA)];
+      conferir(baixa === alta, `a folha da Decupagem não anda com a barra (${baixa}, ${alta})`);
+      await ctx.close();
+    }
+
+    // o retrô tem a letra mais larga: no tablet em pé com a barra de rolagem, o topo ainda cabe
+    await lembrar(s, CHEFE, 'retro');
+    {
+      const { ctx, p } = await abrir(b, s, CHEFE, '#/designer/producoes', { modo: 'claro' });
+      await p.addStyleTag({ content: '.pagina { min-height: 2000px !important; }' });
+      for (const [tela, endereco] of [['Produções', '#/designer/producoes'], ['a campanha', `#/campanhas/${s.campanha}`]]) {
+        await p.evaluate((h) => (location.hash = h), endereco);
+        await p.waitForTimeout(1200);
+        for (const largura of [768, 780, 790, 791, 800, 820]) {
+          await p.setViewportSize({ width: largura, height: BAIXA });
+          await p.waitForTimeout(500);
+          await quieta(p);
+          const v = await medir(p);
+          const sobra = await p.evaluate(() => document.documentElement.clientWidth - document.querySelector('.barra-topo .perfil-botao').getBoundingClientRect().right);
+          conferir(v.barra > 0 && v.deLado <= 0 && sobra >= 2, `retrô ${largura}, ${tela}: nada rola de lado (${v.deLado}), e o perfil cabe (sobram ${sobra} px)`);
+        }
+      }
+      await ctx.close();
+    }
+    await lembrar(s, CHEFE, 'classico');
 
     // a barra muda de largura com a tela aberta, como no zoom
     const { ctx, p } = await abrir(b, s, CHEFE, '#/pauta', { modo: 'claro' });
