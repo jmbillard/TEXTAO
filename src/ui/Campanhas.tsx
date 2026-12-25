@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apagarCampanha, buscarProducoes, criarCampanha, desfazerApagarCampanha, escolhaDoGantt, lembrarEscolhaDoGantt, ligarNaCampanha, lerListaDasCampanhas, lerPaginaDaCampanha, lerProducaoAberta, renomearCampanha, type CardDaCampanha, type ClaqueteNaPautaDaCampanha, type PaginaDaCampanha as Pagina, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha, mexidaEscrita, type CampanhaNaLista, type ContagensDaCampanha } from '../modelo/campanhas';
@@ -312,34 +312,11 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
   );
 }
 
-const EXEMPLOS_DO_NOME = ['Lançamento da novela, AESP, chamadas de elenco…', 'Lançamento da novela, AESP…', 'Nome da campanha', 'Nome'];
-/** O exemplo mais comprido que cabe inteiro no campo (#643): com o foco, o Chromium corta o exemplo sem as reticências. */
-function useExemploQueCabe(campo: RefObject<HTMLInputElement | null>) {
-  const [exemplo, setExemplo] = useState(EXEMPLOS_DO_NOME[0]);
-  useLayoutEffect(() => {
-    const e = campo.current;
-    const regua = document.createElement('canvas').getContext('2d');
-    if (!e || !regua || typeof ResizeObserver !== 'function') return;
-    const medir = () => {
-      const css = getComputedStyle(e);
-      regua.font = css.font;
-      const cabe = e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-      setExemplo(EXEMPLOS_DO_NOME.find((x) => regua.measureText(x).width <= cabe + 1) ?? EXEMPLOS_DO_NOME[3]);
-    };
-    medir();
-    const vigia = new ResizeObserver(medir);
-    vigia.observe(e);
-    return () => vigia.disconnect();
-  }, [campo]);
-  return exemplo;
-}
-
 /** O campo do nome (criar e renomear): Enter salva, Esc cancela. `curto`: no lugar do "Nova campanha", na altura de uma
     linha, com o "Criar" e o "Cancelar" da mesma altura, sem empurrar a lista (#634). */
 function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, curto = false }: { inicial: string; rotulo: string; botao: string; salvar: (nome: string) => void; cancelar: () => void; indo?: boolean; curto?: boolean }) {
   const [nome, setNome] = useState(inicial);
   const campo = useRef<HTMLInputElement>(null);
-  const exemplo = useExemploQueCabe(campo);
   useEffect(() => {
     campo.current?.focus();
     campo.current?.select();
@@ -358,7 +335,7 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, c
         value={nome}
         maxLength={80}
         aria-label={rotulo}
-        placeholder={exemplo}
+        placeholder="Nome da campanha"
         onChange={(e) => setNome(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
