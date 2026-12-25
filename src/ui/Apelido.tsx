@@ -43,6 +43,9 @@ export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = '')
   return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha, apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
 }
 
+/** O nome à vista é a claquete (na caixinha, vai na mono), e não o que entra no lugar dela: o apelido, o título do filme. */
+export const ehAClaquete = (claquete: string | null | undefined, ...noLugar: (string | null | undefined)[]): boolean => !!claquete && !noLugar.some(Boolean);
+
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a
     dica do significado e de onde veio. Com a opção desligada, só o nome. Depois, o selo da versão (#508): a letra e a
     versão do roteiro saem do texto do nome e vão só no selo.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
-import { semMovimento } from './util';
+import { copiarTexto, semMovimento } from './util';
 import { Vagas } from './vagas';
 
 /* A caixinha do desfazer, uma só em todas as telas (#171): a caixinha preta embaixo, no meio da janela, com a frase do
@@ -31,8 +31,11 @@ export interface Desfazivel {
   fechar: () => void;
   /** Desfazendo: o botão diz "Desfazendo…" e o prazo para. */
   ocupado?: boolean;
-  /** Quanto tempo fica à vista (ms); sem ele, `PRAZO_DO_DESFAZER`. O apagar do card aberto (#297) fica 60 s. */
+  /** Quanto tempo fica à vista (ms); sem ele, `PRAZO_DO_DESFAZER`. O apagar do card aberto (#297) fica 60 s. Com
+      `Infinity`, fica até alguém fechar, sem o trilho (o texto de um roteiro que foi apagado). */
   prazo?: number;
+  /** Um texto para levar daqui: o botão "Copiar texto", no lugar do Desfazer. */
+  copiar?: string;
 }
 
 /**
@@ -55,13 +58,23 @@ function useSobeDoDesfazer(caixa: HTMLElement | null, medir: boolean) {
   }, [caixa, medir]);
 }
 
+function Copiar({ texto }: { texto: string }) {
+  const [estado, setEstado] = useState('Copiar texto');
+  const copiar = () => void copiarTexto(texto).then(() => setEstado('Copiado'), () => setEstado('Não consegui copiar'));
+  return (
+    <button type="button" className="botao-texto desfazer-botao" aria-live="polite" onClick={copiar}>
+      {estado}
+    </button>
+  );
+}
+
 /** Uma caixinha: a frase, o Desfazer, o × e o trilho. O prazo corre aqui: recomeça a cada `id` e para enquanto desfaz. */
 function Caixinha({ c, saindo = false, className = '', caixaRef }: { c: Desfazivel; saindo?: boolean; className?: string; caixaRef?: (el: HTMLDivElement | null) => void }) {
   const fechar = useRef(c.fechar);
   fechar.current = c.fechar;
   const prazo = c.prazo ?? PRAZO_DO_DESFAZER;
   useEffect(() => {
-    if (saindo || c.ocupado) return;
+    if (saindo || c.ocupado || prazo === Infinity) return;
     const t = setTimeout(() => fechar.current(), prazo);
     return () => clearTimeout(t);
   }, [c.id, c.ocupado, prazo, saindo]);
@@ -73,11 +86,12 @@ function Caixinha({ c, saindo = false, className = '', caixaRef }: { c: Desfaziv
           {c.ocupado ? 'Desfazendo…' : 'Desfazer'}
         </button>
       )}
+      {c.copiar !== undefined && <Copiar texto={c.copiar} />}
       <button type="button" className="desfazer-fechar" aria-label="Fechar" onClick={c.fechar}>
         <Icone nome="fechar" tam={14} traco={2} />
       </button>
       {/* o trilho do tempo: recomeça quando o prazo recomeça (depois de um desfazer que não deu) */}
-      <i key={`${c.id}-${String(c.ocupado)}`} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${prazo}ms` }} aria-hidden="true" />
+      {prazo !== Infinity && <i key={`${c.id}-${String(c.ocupado)}`} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${prazo}ms` }} aria-hidden="true" />}
     </div>
   );
 }

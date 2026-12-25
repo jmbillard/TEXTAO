@@ -12,7 +12,7 @@ import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/cam
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, haCorrecaoDeGrafia, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, reabrirDoJson, haCorrecaoDeGrafia, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
@@ -31,6 +31,7 @@ import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca } from './ui/Biblioteca';
 import { Perfil } from './ui/MenuDoPerfil';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
+import { ouvirOTextoQueSobrou, type TextoQueSobrou } from './dados/textoQueSobrou';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
@@ -43,7 +44,7 @@ import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine'
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
 import { colocarExemplo, exemploNoTrello, ID_DO_EXEMPLO, roteiroDeExemplo } from './tour/exemplo';
-import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDaClaquete, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
+import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDoArquivo, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
 import { reconhecerPraca } from './modelo/pracas';
 import { caminhoDaVolta, origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
 import { fichaAberta, rolarQuandoCouber, type Volta } from './ui/volta';
@@ -184,7 +185,7 @@ async function claquetesNaFila(menos?: string): Promise<Map<string, string>> {
   const limite = new Date(Date.now() - 92 * 86_400_000).toISOString();
   for (const r of await armazenamento.listar().catch(() => [])) {
     if (r.atualizadoEm < limite || (menos && r.escritoDe === menos)) continue;
-    const k = chaveDaClaquete(r.meta.claquete ?? '');
+    const k = chaveDoArquivo(r.meta.claquete ?? '');
     if (k) naFila.set(k, r.id);
   }
   return naFila;
@@ -213,7 +214,7 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
     // ficou sem atração: o servidor fica sabendo o que o navegador tinha, para o diagnóstico
     if (!nome) relatarSemAtracao({ claquete: roteiro.meta.claquete, arquivo, achadoNoNavegador: antes, atracoesNoNavegador: quantasAtracoes(), porLista: acharPrograma(roteiro.meta.claquete)?.nome ?? '' });
   }
-  const k = chaveDaClaquete(roteiro.meta.claquete);
+  const k = chaveDoArquivo(roteiro.meta.claquete);
   if (k && naFila.has(k)) roteiro.meta.substitui = naFila.get(k);
   if (k) naFila.set(k, roteiro.id);
   const chave = roteiro.meta.programa ? `${roteiro.meta.programa.trim().toLowerCase()}|${roteiro.meta.dataExibicao ?? ''}` : '';
@@ -349,6 +350,8 @@ export function App() {
   }, [pronto, identidade?.email]);
 
   const avisar = useCallback((texto: string) => setAviso({ texto, n: Date.now() }), []);
+  const [sobraram, setSobraram] = useState<(TextoQueSobrou & { id: number })[] | null>(null);
+  useEffect(() => ouvirOTextoQueSobrou((t) => setSobraram((l) => [...(l ?? []), { ...t, id: Date.now() + (l?.length ?? 0) }])), []);
   // a tela fechada para quem chega pelo endereço: o aviso e a tela de destino, sem a fechada no histórico
   const levar = useCallback(
     (aviso: string, destino: Tela) => {
@@ -679,16 +682,10 @@ export function App() {
         const dados = await arquivo.arrayBuffer();
         if (/\.json$/i.test(arquivo.name)) {
           const roteiro = roteiroDoJson(JSON.parse(new TextDecoder().decode(dados)));
-                    // reabre com o mesmo ID; se esse ID já é de outra pessoa, entra como um roteiro novo
-          let novo = { ...roteiro, origem: arquivo.name, publico: false, meu: true };
-          try {
-            await armazenamento.salvar(novo);
-          } catch (e) {
-            if ((e as { status?: number }).status !== 403) throw e;
-            novo = { ...novo, id: novoId(), criadoPor: pessoa, alteradoPor: pessoa };
-            await armazenamento.salvar(novo);
-          }
-          ir({ t: 'editor', id: novo.id });
+          const novo = { ...roteiro, origem: arquivo.name, publico: false, meu: true };
+          const { id, noHistorico } = await reabrirDoJson(novo, () => ({ ...novo, id: novoId(), criadoPor: pessoa, alteradoPor: pessoa }));
+          if (noHistorico) avisar('O roteiro já tem uma versão nova: o texto do arquivo ficou no histórico dele.');
+          ir({ t: 'editor', id });
           return;
         }
         await importarParaFila([arquivo]);
@@ -987,6 +984,17 @@ export function App() {
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}
         <CaixinhaDoApagar />
+        {sobraram && (
+          <CaixinhaDoDesfazer
+            caixinhas={sobraram.map(({ id, claquete, texto }) => ({
+              id,
+              texto: <>{claquete || 'O roteiro'} foi apagado antes de receber o que você escreveu sem conexão.</>,
+              copiar: texto,
+              prazo: Infinity,
+              fechar: () => setSobraram((l) => l!.filter((x) => x.id !== id)),
+            }))}
+          />
+        )}
         {aviso && (
           <div className="aviso" key={aviso.n}>
             {aviso.texto}

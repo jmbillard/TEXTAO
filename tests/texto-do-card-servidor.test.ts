@@ -104,5 +104,9 @@ describe('o texto do roteiro no card aberto (#408)', () => {
     const listaDepois = await (await chefe('/api/roteiros/rotFict/versoes')).json();
     expect(listaDepois.map((v: { n: number }) => v.n)).toEqual([2, 1]);
     expect(depois.versao).toEqual(listaDepois[0]);
+    // o que alguém escreveu na versão que saiu do lugar fica na lista, mas não é o texto do card
+    db.prepare("INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES ('rotFict', 4, ?, 'chefe@empresa.com', 'Chefe Ficticio', 'escreveu na versão anterior', ?, ?)").run(ha(0), guardada.meta, JSON.stringify(doc('A ANTERIOR')));
+    expect((await (await chefe(`/api/producoes/texto?producao=${p}`)).json()).versao).toEqual(listaDepois[0]);
+    expect((await (await chefe('/api/roteiros/rotFict/versoes')).json())[0].n).toBe(4);
   });
 });

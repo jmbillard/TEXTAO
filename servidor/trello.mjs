@@ -11,7 +11,7 @@ import { TABELAS_DO_TEABLE } from '../src/modelo/tabelasDoTeable.ts';
 import { vinculos } from './acervo.mjs';
 import { gerarPdf } from './pdf.mjs';
 import { normalizarKey } from './cadastros.mjs';
-import { claquetePadrao, jaFoiExibida } from '../src/modelo/vocabularios.ts';
+import { claquetePadrao, jaFoiExibida, manutPorExtenso } from '../src/modelo/vocabularios.ts';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { alternativa, palavrasDoComeco, palavrasDoFim, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasRegistradas } from '../src/modelo/pracas.ts';
 import { nomeDaProducao } from '../src/modelo/versoesDoRoteiro.ts';
@@ -112,7 +112,24 @@ export const chaveDaAtracao = (claquete, pracas = pracasRegistradas()) =>
 /** Comparação de claquetes escritas de jeitos diferentes ("Festa_19_11" e "Festa 19/11"; "(DIA)" e "(D)", #118: o
     PROMeiro grava o código de versão no padrão, e o que veio antes, ou de fora, pode estar em outra grafia). */
 const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(nomeDaProducao(String(claquete || '').trim()))).replace(/ /g, '');
-export const mesmaClaquete = (a, b) => comparavel(a) === comparavel(b);
+/** A manutenção no nome do arquivo ("25/10 Manut"), que não vem da pauta: é outra Produção, e não a primeira chamada. */
+const deManutencao = (claquete) => /\d\s+MANUT\b/i.test(manutPorExtenso(String(claquete ?? '')));
+/** `comparavel` com o MNT, que a chave do n8n apaga: "25/10 Manut" e "25/10 (MNT)" são a mesma, e não a "25/10". */
+const comparavelComOMnt = (claquete) => chaveN8n(claqueteNoPadrao(nomeDaProducao(String(claquete ?? '').trim())).replace(/MNT/i, 'MANUT')).replace(/ /g, '');
+/** Sem a manutenção no nome, o "(MNT)" é só o código da pauta, e não separa. */
+export const mesmaClaquete = (a, b) => (deManutencao(a) || deManutencao(b) ? comparavelComOMnt(a) === comparavelComOMnt(b) : comparavel(a) === comparavel(b));
+
+/**
+ * A Produção desta claquete numa lista, a mais nova primeiro: pela key, a da claquete como chegou ou a dela no padrão
+ * (#118: a linha gravada antes ou depois do padrão), e, sem key igual, pela claquete comparável.
+ * @param keyDe a key da linha
+ */
+export function aProducaoDaClaquete(linhas, claquete, keyDe = (l) => chaveN8n(l.claquete)) {
+  const chaves = [chaveN8n(claquete), chaveN8n(claqueteNoPadrao(String(claquete).trim()))];
+  const daKey = linhas.filter((l) => chaves.includes(keyDe(l)) && (!(deManutencao(claquete) || deManutencao(l.claquete)) || mesmaClaquete(l.claquete, claquete)));
+  // a key não diz se a linha é "(MNT)": a de MNT igual ao da claquete vem antes
+  return daKey.find((l) => comparavelComOMnt(l.claquete) === comparavelComOMnt(claquete)) ?? daKey[0] ?? linhas.find((l) => mesmaClaquete(l.claquete, claquete));
+}
 
 /** O que o cadastro escreve quando não sabe o caminho (o card fica sem; a importação do acervo também ignora). */
 export const SEM_CAMINHO = /^(cole_aqui_o_caminho|caminho_nao_encontrado)$/;
@@ -683,22 +700,23 @@ export function criarTrello(env, deps = {}) {
   /**
    * As chaves (dentre estas) que são prioridade agora, como no fluxo PRIORIDADE do n8n: a key está numa lista de hoje em
    * diante (a tabela guarda uma lista por dia, o histórico inteiro) e a claquete dela ainda não foi exibida.
+   * @param vale (claquete da lista) => a linha conta, com a key igual
    */
-  async function chavesPrioritarias(chaves, agora) {
+  async function chavesPrioritarias(chaves, agora, vale = () => true) {
     const hoje = agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
     const linhas = await sql(
       `SELECT "key", "claquete" FROM ${t.prioridade}
        WHERE "key" = ANY($1::text[]) AND ("data" AT TIME ZONE 'America/Sao_Paulo')::date >= $2::date`,
       [chaves, hoje],
     );
-    return new Set(linhas.filter((l) => !jaFoiExibida(l.claquete ?? '', agora)).map((l) => l.key));
+    return new Set(linhas.filter((l) => vale(l.claquete) && !jaFoiExibida(l.claquete ?? '', agora)).map((l) => l.key));
   }
 
   /** Alguma das keys está na lista de prioridade (a da claquete como chegou e a dela no padrão, #118). */
-  async function prioridadeAlta(chaves, agora) {
+  async function prioridadeAlta(chaves, agora, vale) {
     const validas = [...new Set(chaves.filter(Boolean))];
     if (!t.prioridade || !c.prioridadeAlta || !validas.length) return false;
-    const na = await chavesPrioritarias(validas, agora);
+    const na = await chavesPrioritarias(validas, agora, vale);
     return validas.some((k) => na.has(k));
   }
 
@@ -814,7 +832,7 @@ export function criarTrello(env, deps = {}) {
     // "é outro roteiro" (a pessoa respondeu na fila): não é o mesmo da produção de hoje
     if (!(r.outro ?? m.outroRoteiro) && (await tentar('conferir a produção de hoje', () => jaEntrouHoje(claquete)))) return { duplicado: true, avisos };
 
-    const chave = chaveN8n(comoChegou);
+    const chave = chaveN8n(manutPorExtenso(comoChegou));
     // a praça que a revisão escolheu; a que não é de nenhuma (ou falta) vai como a padrão
     const daPraca = pracaDaSigla(c.pracas, m.praca) ?? pracaPadrao(c.pracas);
     const praca = daPraca.sigla;
@@ -829,7 +847,7 @@ export function criarTrello(env, deps = {}) {
       tentar('achar o redator', () => acharRedator(m.redator)),
       tentar('achar o editor', () => acharEditor(m.editor)),
       tentar('achar a atração', () => acharAtracao(claquete, m.programa)),
-      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claqueteNoPadrao(claquete))], agora)),
+      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claqueteNoPadrao(claquete))], agora, (daLista) => !deManutencao(claquete) || mesmaClaquete(daLista, claquete))),
     ]);
     const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nomeNoTeable, m.dataExibicao));
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão
@@ -1032,7 +1050,7 @@ export function criarTrello(env, deps = {}) {
         card_ID: card.id,
         data_entrada: entrada,
         atracao: achada?.nomeNoTeable ?? atracao ?? '',
-        key: chaveN8n(claquete),
+        key: chaveN8n(manutPorExtenso(claquete)),
         praca: daPraca.sigla,
         workflow: c.endereco || 'PROMeiro',
         urgencia: 1,
@@ -1167,14 +1185,12 @@ export function criarTrello(env, deps = {}) {
   /** A claquete na produção da arte do Teable (a regra de antes do #355; também o doc do PDF antigo). */
   async function naProducaoNoTeable(claquete) {
     if (!t.producao || !claquete) return null;
-    // a key como chegou e a da claquete no padrão (#118): a linha gravada antes ou depois do padrão
-    const chaves = [chaveN8n(claquete), chaveN8n(claqueteNoPadrao(String(claquete).trim()))];
     const linhas = await sql(
       `SELECT "__id" AS registro, "card_ID", "claquete", "key", "status", "data_entrada", "artes_quantidade", "artes", "texto", "doc", "redator", "editor" FROM ${t.producao}
        WHERE "data_entrada" >= now() - interval '3 months' ORDER BY "data_entrada" DESC NULLS LAST LIMIT 5000`,
     );
     const validas = linhas.filter(daProducao);
-    const l = validas.find((x) => chaves.includes(x.key)) ?? validas.find((x) => mesmaClaquete(x.claquete, claquete));
+    const l = aProducaoDaClaquete(validas, claquete, (x) => x.key);
     if (!l?.card_ID) return null;
     return {
       card: l.card_ID,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demandaNoPadrao } from '../src/modelo/escala';
 import { versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
-import { colunasDoDia, contaDoEditor, cruzarComAProducao, infoNoPadrao, linhaDaPauta, resumoDaPauta, soAsQueCasam, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { chaveNoDia, colunasDoDia, contaDoEditor, cruzarComAProducao, infoNoPadrao, linhaDaPauta, producoesComDia, resumoDaPauta, soAsQueCasam, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
 
 /* Só as claquetes que casam com uma Produção (#199, ADR 0008): a Pauta mostra a claquete que casa (pela chave do
    cruzamento: exata, sem a versão, sem a praça), a info e o aviso; a tarefa e a claquete sem Produção ficam de fora,
@@ -53,6 +53,50 @@ describe('só as claquetes que casam com uma Produção', () => {
     const [mm, outra] = ['Gala(Mm)7/12', 'Gala 7/12'].map((c) => producao(c));
     for (const texto of ['Gala(Mm)7/12', 'Gala(Mm)7/12 (AH)', 'Gala (Mm) 7/12']) expect(cruzar([linha(texto)], [outra, mm])[0].producoes!.map((p) => p.claquete), texto).toEqual(['Gala(Mm)7/12']);
     expect(cruzar([linha('Gala 7/12 (M)')], [mm, outra])[0].producoes!.map((p) => p.claquete)).toEqual(['Gala 7/12']);
+  });
+
+  it('a linha "(MNT)" acha a Produção "Manut" ou "MNT", e sem ela a de sempre; a linha da primeira não acha a manutenção', () => {
+    const achadas = (texto: string, ...ps: string[]) => cruzar([linha(texto)], ps.map((c) => producao(c)))[0].producoes!.map((p) => p.claquete);
+    for (const nome of ['Circo Verde 28/12 Manut', 'Circo Verde 28/12 MNT']) {
+      for (const texto of ['Circo Verde 28/12 (MNT)', 'Circo Verde 28/12 MNT', 'Circo Verde 28/12 Manut']) expect(achadas(texto, nome, 'Circo Verde 28/12'), texto).toEqual([nome]);
+      for (const texto of ['Circo Verde 28/12', 'Circo Verde 28/12 (AH)']) expect(achadas(texto, nome), texto).toEqual([]);
+    }
+    expect(achadas('Circo Verde 28/12 (MNT)', 'Circo Verde 28/12')).toEqual(['Circo Verde 28/12']);
+    expect(achadas('Circo Verde 28/12 (MNT)', 'Circo Verde 28/12 (MNT)')).toEqual(['Circo Verde 28/12 (MNT)']);
+  });
+
+  it.each(['1/12 MNT SP', '1/12 MNT RJ', '1/12 MNT V2', '1/12 MNT (AH)', '1/12 MNT B', '1/12 MNT - 2', '1/12 Manut SP'])('a "%s" posta no dia acha a própria Produção, e não a primeira', (fim) => {
+    const [primeira, dela] = [producao('Circo Verde 1/12'), producao(`Circo Verde ${fim}`)];
+    const gravada = demandaNoPadrao(dela.claquete, '2026-11-27');
+    expect(cruzar([linha(gravada)], [primeira, dela])[0].producoes!.map((p) => p.claquete)).toEqual([dela.claquete]);
+    expect(cruzar([linha(primeira.claquete)], [primeira, dela])[0].producoes!.map((p) => p.claquete)).toEqual([primeira.claquete]);
+    const chave = chaveNoDia([primeira, dela], '2026-11-27', (k) => k.replace(/ (SP|RJ|REDE)$/, ''));
+    expect(chave(gravada)).not.toBe(chave(primeira.claquete));
+  });
+
+  describe('chaveNoDia: a mesma claquete, e a de código solto à parte', () => {
+    const DIA = '2026-11-27';
+    const chave = (...ps: ProducaoNaPauta[]) => chaveNoDia(ps, DIA, (k) => k.replace(/ (SP|RJ|REDE)$/, ''));
+    const [X, N] = [producao('Circo Verde 28/12'), producao('Circo Verde 28/12 N')];
+
+    it.each([['N', '(N)'], ['H', '(H)'], ['Dp', '(DP)'], ['AH', '(AH)'], ['Manut', '(MNT)'], ['MNT', '(MNT)']])('"%s" e a primeira são outras', (fim, gravado) => {
+      const de = chave(X, producao(`Circo Verde 28/12 ${fim}`));
+      expect(de(`Circo Verde 28/12 ${gravado}`)).not.toBe(de('Circo Verde 28/12'));
+      expect(de(`Circo Verde 28/12 ${gravado}`)).toBe(de(`Circo Verde 28/12 ${fim}`));
+      expect(de('Circo Verde 28/12 (NAH)')).toBe(de('Circo Verde 28/12 RJ'));
+    });
+
+    it('sem a Produção de código solto viva e perto do dia, o código não separa', () => {
+      for (const ps of [[X], [X, { ...N, etapa: 'arquivada' as const }], [X, { ...N, entradaEm: '2026-01-05T12:00:00.000Z' }]]) expect(chave(...ps)('Circo Verde 28/12 (N)')).toBe(chave(...ps)('Circo Verde 28/12'));
+    });
+
+    it('producoesComDia: a linha "(N)" é só da "N", também com a primeira noutra praça', () => {
+      const ps = [producao('Circo Verde 28/12', 'entrada', 'SP'), producao('Circo Verde 28/12 N', 'entrada', 'RJ')];
+      const comDia = (texto: string) => [...producoesComDia(cruzar([linha(texto)], ps))];
+      expect(comDia('Circo Verde 28/12 (N)')).toEqual([ps[1].id]);
+      expect(comDia('Circo Verde 28/12 (AH)')).toEqual([ps[0].id]);
+      expect([...producoesComDia(cruzar([linha('Circo Verde 28/12 (N)')], ps.slice(0, 1)))]).toEqual([ps[0].id]);
+    });
   });
 
   describe('a de código solto não toma a linha de quem já casava', () => {
