@@ -129,6 +129,13 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const [busca, setBusca] = useBuscaDaTela();
   const [publicando, setPublicando] = useState(false);
   const [erroAoPublicar, setErroAoPublicar] = useState('');
+  // pedir outro dia volta à grade na hora, com o de antes esmaecido; a releitura do mesmo dia não muda a tela
+  useEffect(() => {
+    setVista('montar');
+    setPublicando(false);
+    setErroAoPublicar('');
+    setErroDaColuna('');
+  }, [dia]);
   // a coluna lateral (#126): quem está fora (da caixa "Ausentes"), com o dia dessa leitura, e o erro da última ação dela
   const [fora, setFora] = useState<{ dia: string; nomes: string[] | null } | null>(null);
   const avisarFora = useCallback((dia: string, nomes: string[] | null) => setFora({ dia, nomes }), []);
@@ -273,8 +280,6 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         const b = base.current;
         if (b?.dia === d.dia && (pendente.current || emCurso.current || (d.versao ?? 0) < b.versao)) chegou(d);
         else mostrar(d);
-        // a releitura do mesmo dia não tira a pessoa da conferência
-        if (b?.dia !== d.dia) setVista('montar');
       })
       .catch((e) => {
         if (!vale()) return;
@@ -282,7 +287,6 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         // o dia já está na tela: a releitura que falhou não o tira de lá
         if (base.current?.dia === dia) return setErroDaColuna(porque);
         setFalha(porque);
-        setVista('montar');
       });
     return () => {
       vivo = false;
@@ -409,6 +413,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const repetir = async (de: DeOndeRepetir) => {
     if (!dados || parado.current) return;
     await gravarAgora();
+    if (pendente.current) throw new Error('Não consegui gravar o que mudou; nada foi repetido.');
     const d = await repetirAEscala(dados.dia, de);
     if (diaPedido.current !== d.dia) return;
     mostrar(d);
@@ -469,7 +474,9 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         }
         setDados((d) => (d?.dia === dia ? { ...d, paraDistribuir: antes.lista } : d));
       }
-      setErroDaColuna(e instanceof Error ? e.message : String(e));
+      // a tela pode já estar em outro dia: o erro diz de qual é
+      const porque = e instanceof Error ? e.message : String(e);
+      setErroDaColuna(diaPedido.current === dia ? porque : `${dataPorExtenso(dia)}: ${porque}`);
       return false;
     }
   };
@@ -575,7 +582,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     const chave = chaveNoDia(demandaNoPadrao(c.claquete, diaDosDados));
     aCaminho.current.set(id, { dia: diaDosDados, chave });
     setEscolhidas((x) => new Set([...x, marca]));
-    setEscolhidasAgora((x) => ({ ...x, [id]: { etapa: c.etapa, pracas: c.pracas, noTrello: c.noTrello } }));
+    setEscolhidasAgora((x) => ({ ...x, [id]: { etapa: c.etapa, pracas: c.pracas } }));
     // a que a tela já mostra no dia (a lista de onde se escolheu é de antes) não aparece de novo: o servidor diz com quem
     const mesma = (x: { texto: string }) => chaveNoDia(x.texto) === chave;
     const naGrade = posicoesAgora.current.some((p) => p.demandas.some(mesma));
@@ -769,35 +776,42 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const conferir = async () => {
     setErroAoPublicar('');
     await gravarAgora();
-    if (parado.current) return;
+    if (diaPedido.current !== dados?.dia) return;
     setVista('conferir');
     window.scrollTo(0, 0);
   };
   const publicar = async () => {
     if (!dados || parado.current) return;
+    // a resposta vale para o dia que a pediu: a pessoa pode já estar em outro
+    const doPedido = dados.dia;
+    const aindaNele = () => diaPedido.current === doPedido;
     setPublicando(true);
     setErroAoPublicar('');
     try {
       // publica o que está gravado: o que falta gravar vai antes
       await gravarAgora();
       if (pendente.current) throw new Error('Não consegui gravar o rascunho; nada foi publicado.');
-      daPublicacao(await publicarODia(dados.dia));
+      daPublicacao(await publicarODia(doPedido));
+      if (!aindaNele()) return;
       setVista('publicada');
       window.scrollTo(0, 0);
     } catch (e) {
-      setErroAoPublicar(e instanceof Error ? e.message : String(e));
+      const porque = e instanceof Error ? e.message : String(e);
+      if (aindaNele()) setErroAoPublicar(porque);
+      else setErroDaColuna(`Não consegui publicar ${dataPorExtenso(doPedido)}: ${porque}`);
     } finally {
-      setPublicando(false);
+      if (aindaNele()) setPublicando(false);
     }
   };
   const desfazer = async () => {
     if (!dados || parado.current) return;
+    const doPedido = dados.dia;
     try {
-      daPublicacao(await desfazerAPublicacao(dados.dia));
-      setVista('montar');
+      daPublicacao(await desfazerAPublicacao(doPedido));
+      if (diaPedido.current === doPedido) setVista('montar');
     } catch (e) {
-      setErroAoGravar(e instanceof Error ? e.message : String(e));
-      setGravacao('erro');
+      setErroDaColuna(`Não consegui desfazer a publicação de ${dataPorExtenso(doPedido)}: ${e instanceof Error ? e.message : String(e)}`);
+      if (diaPedido.current === doPedido) setVista('montar');
     }
   };
   const marcar = (chave: string, certo: boolean) => {
@@ -836,7 +850,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     mudou: () => void carregar(),
     irPara: trocarPara,
   });
-  const naConferencia = atual && vista !== 'montar';
+  const naConferencia = atual && !trocando && vista !== 'montar';
   // no dia vazio, o colar mora só nas opções do dia vazio (#630, A-S2)
   const colarNoTopo = atual && pode.colar && !(vazio && pode.escala && atual.repetir);
   // uma caixinha por vez: o que se apagou, a posição tirada, o aviso de quem já está no dia, a do Mover para… ou a do Distribuir
@@ -866,13 +880,11 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         }}
       >
         {naConferencia ? (
-          <ParadoNaTroca trocando={trocando} vez={atual.dia}>
-            {vista === 'conferir' ? (
-              <ConferirODia dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
-            ) : (
-              <DiaPublicado dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
-            )}
-          </ParadoNaTroca>
+          vista === 'conferir' ? (
+            <ConferirODia dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
+          ) : (
+            <DiaPublicado dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
+          )
         ) : (
           <>
             <MarcasDosOutros outros={outros} dentro={pagina} versao={posicoes} />

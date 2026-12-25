@@ -4,6 +4,10 @@ Esta é a checklist de UI das telas Montar a pauta, Conferir antes de publicar e
 
 A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. O agente marca cada item antes de subir, e o gestor confere cada um pelas capturas.
 
+## Geral
+
+- [x] Pedido do usuário (25/12/2026): nenhum texto, dica, aviso ou erro do Montar, do Conferir, da publicada e do colar da planilha fala do Trello.
+
 ## Componentes
 
 - [x] O voltar é o `BotaoDeVoltar`, sozinho, à esquerda, acima do título, como na `TelaDaEtapa`, nas três telas.
@@ -50,7 +54,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 ## Coluna do que falta pôr
 
 - [x] A ordem é Para distribuir, Em produção, Sem escala, Ausentes e De fora, com o número depois do nome.
-- [x] As claquetes de "Para distribuir" e de "Em produção" são o mesmo card: o nome com o código das versões e, embaixo, a etapa com a bolinha, as praças e o "no Trello".
+- [x] As claquetes de "Para distribuir" e de "Em produção" são o mesmo card: o nome com o código das versões e, embaixo, a etapa com a bolinha e as praças ("Produzindo · G5").
 - [x] O "Distribuir" fica na linha do rótulo do grupo.
 - [x] A coluna que continua para baixo termina esmaecendo.
 - [x] O grupo sem nada mostra só o nome e o 0, sem "ninguém", "todos escalados", "nada de fora" nem frase de ajuda.

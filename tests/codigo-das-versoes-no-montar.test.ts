@@ -38,7 +38,7 @@ const diaCom = (mais: Partial<DiaDaEscala>, demandas: string[] = []): DiaDaEscal
   ...mais,
 });
 const produ = (id: string, claquete: string, mais: Partial<ClaquetesDoMontar['producoesDoDia'][number]> = {}) => ({ id, claquete, praca: '', entradaEm: `${DIA}T12:00:00Z`, ...mais }) as ClaquetesDoMontar['producoesDoDia'][number];
-const escolha = (id: string, claquete: string, mais: Partial<ClaquetesDoMontar['claquetes'][number]> = {}) => ({ claquete, chave: claquete, pracas: [], etapa: 'entrada', noTrello: false, producoes: [id], versoesLidas: [], comApelido: id, ...mais }) as ClaquetesDoMontar['claquetes'][number];
+const escolha = (id: string, claquete: string, mais: Partial<ClaquetesDoMontar['claquetes'][number]> = {}) => ({ claquete, chave: claquete, pracas: [], etapa: 'entrada', producoes: [id], versoesLidas: [], comApelido: id, ...mais }) as ClaquetesDoMontar['claquetes'][number];
 const lista = (mais: Partial<ClaquetesDoMontar>): ClaquetesDoMontar => ({ dia: DIA, claquetes: [], producoesDoDia: [], deFora: [], ...mais });
 
 const servidor = vi.hoisted(() => ({ dia: null as unknown, claquetes: null as unknown, apelidos: [] as unknown[], leituras: 0 }));

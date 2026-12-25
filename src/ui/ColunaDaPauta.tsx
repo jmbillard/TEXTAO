@@ -138,11 +138,11 @@ interface PropsDaClaquete {
   acao?: ReactNode;
 }
 
-/** Uma claquete da coluna: o nome com o código das versões e, embaixo, a etapa com a bolinha, as praças e o "no Trello".
+/** Uma claquete da coluna: o nome com o código das versões e, embaixo, a etapa com a bolinha e as praças.
     Arrasta e tem o "Mover para…" e a ação da ponta no mesmo lugar nas duas listas. */
 function ClaqueteDaColuna({ item, nome, versoes, producao, deQuem, semData = false, travada, fora = false, arraste: { iniciar, arrastado }, destinos, titulo, levar, acao }: PropsDaClaquete) {
   const indo = arrastado?.tipo === item.tipo && arrastado.id === item.id;
-  const leitura = [producao && ROTULO_DA_ETAPA_NA_PAUTA[producao.etapa], producao?.pracas.join(', '), producao?.noTrello && 'no Trello', deQuem && `era de ${primeiroNome(deQuem)}`].filter(Boolean).join(' · ');
+  const leitura = [producao && ROTULO_DA_ETAPA_NA_PAUTA[producao.etapa], producao?.pracas.join(', '), deQuem && `era de ${primeiroNome(deQuem)}`].filter(Boolean).join(' · ');
   return (
     <div className={`coluna-claquete coluna-producao${acao ? '' : ' sem-mais'}${indo ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={item.id} onPointerDown={travada ? undefined : iniciar(item)}>
       {!travada && <Alca />}

@@ -2523,8 +2523,8 @@ export const desfazerAPublicacao = (dia: string) => pedir<DiaDaEscala>(`/api/mon
 const naColuna = (dia: string, acao: string, corpo: unknown) => pedir<DiaDaEscala>(`/api/montar-pauta/${acao}?dia=${dia}`, { method: 'POST', body: JSON.stringify(corpo) });
 /** Junta a lista escrita ou colada em "Para distribuir" (uma claquete por linha, no padrão). */
 export const juntarParaDistribuir = (dia: string, texto: string) => naColuna(dia, 'para-distribuir', { texto });
-/** O que a Produção diz da claquete na coluna do Montar a pauta: a etapa, as praças e se tem card no Trello. */
-export type DaProducao = Pick<ClaqueteParaEscolher, 'etapa' | 'pracas' | 'noTrello'>;
+/** O que a Produção diz da claquete na coluna do Montar a pauta: a etapa e as praças. */
+export type DaProducao = Pick<ClaqueteParaEscolher, 'etapa' | 'pracas'>;
 /** O que a lista das claquetes do Montar a pauta lê (#199). */
 export interface ClaquetesDoMontar {
   dia: string;

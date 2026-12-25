@@ -53,7 +53,7 @@ import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
-import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
+import { json, lerCorpo, LIMITE_CORPO, semVariaveis } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { apagarMiniaturasOrfas, criarMiniaturasDoApp, metaSemAsMiniaturas } from './miniaturas.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
@@ -1462,7 +1462,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
     const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
-    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
+    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comDia }));
   }
   /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
   function comAsVersoesLidas(ps) {
@@ -4369,13 +4369,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         semPracaDaPauta,
       ).flatMap((l) => (l.producoes ?? []).map((p) => p.id)),
     );
-    const comCard = producoes.comCard(desdeOCruzamento(dia));
-    const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { comCard, noDia }));
-    // as de "Para distribuir" saem de `claquetes`, mas a coluna mostra a etapa, as praças e o Trello delas também
+    const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { noDia }));
+    // as de "Para distribuir" saem de `claquetes`, mas a coluna mostra a etapa e as praças delas também
     const paraDistribuir = Object.fromEntries(
       cruzarComAProducao(naLista.map((d) => linhaDaPauta({ id: d.id, claquete: d.texto, data: dia })).filter(Boolean), ps, semPracaDaPauta).flatMap(({ id, producoes: dela }) => {
         const resumo = resumoDaProducao(dela);
-        return resumo ? [[id, { etapa: resumo.etapa, pracas: [...resumo.pracas].sort(), noTrello: dela.some((p) => comCard.has(p.id)) }]] : [];
+        return resumo ? [[id, { etapa: resumo.etapa, pracas: [...resumo.pracas].sort() }]] : [];
       }),
     );
     let deFora = null;
@@ -5907,7 +5906,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
     // quem salvou, pelo nome (o migrado diz que veio do Portainer)
     // #389: o do plantão traz a hora (na véspera), o último envio e o aviso do card que não saiu
-    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => (admin ? c : { ...c, por: semVariaveis(c.por) })).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
     if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
     const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
     const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
@@ -6473,6 +6472,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const recusa = comOVerComo(eu, req.headers[CABECALHO_DO_VER_COMO]);
       if (recusa) return json(res, recusa.status, { erro: recusa.erro });
     }
+    // #643: quem não administra não lê nome de variável no erro nem no aviso da resposta
+    res.semVariaveis = !eu || !pode(eu, 'configuracao');
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar

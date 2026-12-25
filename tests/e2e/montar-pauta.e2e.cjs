@@ -1709,6 +1709,9 @@ const ALVOS = [
   ['.montar-info .montar-apagar', 44, 36],
   ['.montar-avisos .montar-apagar', 44, 38],
 ];
+/** Nada na tela fala do Trello: o texto, a dica e o nome para o leitor de tela. */
+const semTrello = async (p, onde) =>
+  assert.deepEqual(await p.locator('.montar-pagina').evaluate((m) => [m, ...m.querySelectorAll('*')].flatMap((e) => [...e.attributes].filter((a) => /^(title|data-dica|aria-.*|placeholder|alt)$/.test(a.name)).map((a) => a.value).concat(e === m ? e.textContent : [])).filter((t) => /trello/i.test(t))), [], `${onde}: nenhuma menção ao Trello`);
 async function asMedidasDaRevisao(navegador, url, api) {
   const dia = mais(segunda, 37);
   const outro = mais(dia, 1);
@@ -1739,6 +1742,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
     if (largura < 1900) assert.ok(Math.abs(doMontar.x - daEtapa.x) <= 1, `${largura}: a seta do voltar em x ${doMontar.x}, na TelaDaEtapa ${daEtapa.x}`);
     else assert.ok(Math.abs((await caixa(p, '.aberto-voltar')).x - (await caixa(p, '.montar-pagina h1')).x) <= 1, 'a 1920, o voltar na vertical do título');
 
+    await semTrello(p, `${largura}, o Montar`);
     // a posição sem editor na mesma linha das outras, e nada anda com o foco no horário
     const naCelula = async (id, s) => Math.round((await caixa(p, `[data-posicao-id="${id}"] ${s}`)).y - (await caixa(p, `[data-posicao-id="${id}"]`)).y);
     for (const s of ['.cu-bolinha', '.montar-horario', '.montar-sub', '.montar-demanda']) assert.equal(await naCelula('rev-2', s), await naCelula('rev-1', s), `${largura}: "${s}" da posição sem editor na altura das outras`);
@@ -1770,6 +1774,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
       await p.getByRole('button', { name: 'Conferir e publicar' }).click();
       await p.locator('.conferir').waitFor();
       await p.waitForTimeout(300);
+      await semTrello(p, `${largura}, o Conferir`);
       const pontos = async () => [Math.round((await caixa(p, seta)).y), Math.round(await topo(p, '.montar-pagina h1'))];
       const doTitulo = [Math.round(doMontar.y), Math.round(tituloDoMontar)];
       assert.deepEqual(await pontos(), doTitulo, `${largura}: o voltar e o título do Conferir no ponto do Montar`);
@@ -1777,6 +1782,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
       await p.locator('.publicada').waitFor();
       await p.waitForTimeout(300);
       assert.deepEqual(await pontos(), doTitulo, `${largura}: e os da publicada`);
+      await semTrello(p, `${largura}, a publicada`);
     }
     assert.deepEqual(erros, [], `medidas ${largura}: erros na página`);
     await ctx.close();
@@ -1825,12 +1831,12 @@ async function asMedidasDaRevisao(navegador, url, api) {
   await p.waitForTimeout(700);
   assert.equal(await p.locator('.conferir').count(), 1, 'a releitura do mesmo dia não tira da conferência');
 
-  // o endereço muda no meio da conferência: ela fica parada até o outro dia chegar
+  // o endereço muda no meio da conferência: a grade volta na hora, esmaecida, até o outro dia chegar
   segurar = true;
   await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), outro);
-  await p.locator('.parado-na-troca[inert] .conferir').waitFor();
+  await p.locator('.parado-na-troca[inert] .montar-grade').waitFor();
+  assert.equal(await p.locator('.conferir').count(), 0);
   segurar = false;
-  await p.locator('.conferir').waitFor({ state: 'detached' });
   await p.locator('.dia-vazio').waitFor();
   assert.deepEqual(erros, [], 'revisão: erros na página');
   await ctx.close();

@@ -70,7 +70,7 @@ function semanaDaPauta(segunda) {
     resumo: { semEditor: n * 3, semCard: n * 4, alteradoEm: null }, origem: 'banco', copiaEm: null, fora: [], escala: [], turnos: [],
   };
 }
-const PARA_ESCALAR = { claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };
+const PARA_ESCALAR = { claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };
 
 /* ---------- a agenda inventada ---------- */
 
@@ -573,6 +573,7 @@ async function conferirMontar(navegador, s, falhas) {
     await t.fechar({ conferir: false });
   }
   if (doCaso('montar no meio da troca')) await conferirNoMeioDaTroca(navegador, s, falhas);
+  if (doCaso('montar na conferência')) await conferirAVistaNaTroca(navegador, s, falhas);
   if (doCaso('montar que não gravou')) await conferirONaoGravado(navegador, s, falhas);
 }
 
@@ -656,28 +657,135 @@ async function conferirNoMeioDaTroca(navegador, s, falhas) {
   await t.fechar({ conferir: false });
 }
 
-/** O servidor recusa gravar: a tela não sai do dia com o que foi digitado só nela, e volta a trocar quando ele grava. */
+/** O servidor não grava (recusa na hora ou cai no meio do envio): a tela não sai do dia com o que foi digitado só nela, por
+    onde quer que a pessoa troque de dia, nunca diz que guardou, e grava no dia certo quando ele volta. */
 async function conferirONaoGravado(navegador, s, falhas) {
-  const { p, fechar } = await abrirMontar(navegador, s, OUTRO, 1440);
-  const fora = await noServidor(s, VAZIO);
-  await p.context().route(/\/api\/montar-pauta\?/, (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 500, json: { erro: 'fora do ar' } }) : r.fallback()));
-  const horario = p.locator('.montar-celula [data-campo="horario"]').first();
-  await horario.fill('7h às 16h');
-  await abaDoDia(p, VAZIO).click();
-  await p.getByRole('alert').filter({ hasText: 'Não consegui gravar domingo, 20 de dezembro' }).waitFor();
+  const caminhos = {
+    'pela pastilha': (p, dia) => abaDoDia(p, dia).click(),
+    'pelo endereço': (p, dia) => p.evaluate((d) => (location.hash = `#/pauta/montar/${d}`), dia),
+    'pelo voltar do navegador': (p) => p.goBack(),
+  };
+  let vez = 0;
+  for (const [queda, atraso] of [['recusa na hora', 0], ['queda no meio do envio', 900]]) {
+    for (const [por, irPara] of Object.entries(caminhos)) {
+      vez++;
+      // o voltar do navegador leva ao dia vazio, de onde a pessoa veio
+      const { p, fechar } = await abrirMontar(navegador, s, VAZIO, 1440);
+      await abaDoDia(p, OUTRO).click();
+      await p.locator('.montar-celula').first().waitFor();
+      await p.waitForTimeout(900);
+      const fora = await noServidor(s, VAZIO);
+      let caido = true;
+      let chegaram = 0;
+      await p.context().route(/\/api\/montar-pauta\?/, async (r) => {
+        if (r.request().method() !== 'PUT' || !caido) return r.fallback();
+        chegaram++;
+        await new Promise((ok) => setTimeout(ok, atraso));
+        return atraso ? r.abort() : r.fulfill({ status: 500, json: { erro: 'fora do ar' } });
+      });
+      const texto = `recado ${vez} que não gravou`;
+      const horarioNovo = `7h às ${15 + vez}h`;
+      const recado = p.locator('[data-campo="recado"]');
+      if (!(await recado.count())) await p.getByRole('button', { name: '+ recado' }).click();
+      await recado.fill(texto);
+      const horario = p.locator('.montar-celula [data-campo="horario"]').first();
+      await horario.fill(horarioNovo);
+      // no meio do envio: o pedido já saiu quando a pessoa troca de dia
+      if (atraso) for (let n = 0; n < 60 && !chegaram; n++) await p.waitForTimeout(50);
+      await irPara(p, VAZIO);
+      const erros = [];
+      const aviso = p.getByRole('alert').filter({ hasText: 'Não consegui gravar domingo, 20 de dezembro' });
+      await aviso.waitFor({ timeout: 8000 }).catch(() => erros.push('trocou de dia sem dizer que não gravou'));
+      if (await p.locator('.estado-guardado[data-gravacao="guardado"]').count()) erros.push('diz "guardado" sem ter guardado');
+      if ((await noServidor(s, VAZIO)) !== fora) erros.push('o dia vazio mudou');
+      // de volta ao dia, o que foi digitado está lá, e a tela diz que não gravou
+      await abaDoDia(p, OUTRO).click();
+      await p.locator('.montar-celula').first().waitFor();
+      await p.waitForTimeout(300 + 2 * atraso);
+      if ((await recado.inputValue().catch(() => '')) !== texto) erros.push('o recado sumiu da tela');
+      if ((await horario.inputValue()) !== horarioNovo) erros.push(`de volta ao dia, o horário está "${await horario.inputValue()}"`);
+      if (await p.locator('.estado-guardado[data-gravacao="guardado"]').count()) erros.push('de volta ao dia, diz "guardado" sem ter guardado');
+      // o servidor volta: a troca grava antes, no dia certo
+      caido = false;
+      await abaDoDia(p, VAZIO).click();
+      await p.locator('.dia-vazio').waitFor();
+      const gravado = await noServidor(s, OUTRO);
+      if (!gravado.includes(texto) || !gravado.includes(horarioNovo)) erros.push('com o servidor de volta, a mudança não foi gravada no dia dela');
+      if ((await noServidor(s, VAZIO)) !== fora) erros.push('a mudança foi parar no dia vazio');
+      dizer(falhas, `montar que não gravou: ${queda}, ${por}`, erros);
+      await fechar({ conferir: false });
+    }
+  }
+}
+
+/** A conferência e a publicada com o servidor lento: pedir outro dia volta à grade na hora, esmaecida, e a resposta da
+    publicação (e do desfazer) só vale para o dia que a pediu. */
+async function conferirAVistaNaTroca(navegador, s, falhas) {
+  const { p, fechar, espera } = await abrirMontar(navegador, s, CHEIO, 1440);
+  const esmaecida = () => p.locator('.parado-na-troca[inert] .montar-grade').waitFor({ timeout: 700 }).then(() => true, () => false);
+  const pedir = (dia) => p.evaluate((d) => (location.hash = `#/pauta/montar/${d}`), dia);
+  const aCelula = (dia) => p.locator(`.montar-celula[data-posicao-id^="${dia}"]`).first().waitFor();
+  const conferir = async () => {
+    await p.getByRole('button', { name: 'Conferir e publicar' }).click();
+    await p.locator('.conferir').waitFor();
+  };
+  let segurar = 0;
+  await p.context().route(/\/api\/montar-pauta\/(publicar|desfazer)/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, segurar));
+    await r.fallback();
+  });
+
+  await conferir();
+  espera.atraso = 1500;
+  await pedir(NA_OUTRA_SEMANA);
+  dizer(falhas, 'montar na conferência · outro dia pelo endereço', [...((await esmaecida()) ? [] : ['não voltou à grade no pedido']), ...((await p.locator('.conferir').count()) ? ['a conferência do dia de antes ficou na tela'] : [])]);
+  await aCelula(NA_OUTRA_SEMANA);
+
+  // publicar e trocar de dia antes da resposta: o outro dia não vira "no ar", e a publicação vale no dia dela
+  espera.atraso = 0;
+  await conferir();
+  segurar = 1500;
+  await p.getByRole('button', { name: /^Publicar/ }).click();
+  await p.waitForTimeout(200);
+  await pedir(OUTRO);
+  await aCelula(OUTRO);
+  await p.waitForTimeout(2200);
   const erros = [];
-  if ((await noServidor(s, VAZIO)) !== fora) erros.push('o dia vazio mudou');
-  await abaDoDia(p, OUTRO).click();
-  await p.locator('.montar-celula').first().waitFor();
-  const naTela = await horario.inputValue();
-  if (naTela !== '7h às 16h') erros.push(`de volta ao dia, o horário está "${naTela}"`);
-  await p.context().unroute(/\/api\/montar-pauta\?/);
-  await p.context().route(/\/api\/montar-pauta\?/, (r) => r.continue());
-  await abaDoDia(p, VAZIO).click();
+  if (await p.locator('.publicada').count()) erros.push('a tela diz que o outro dia está no ar');
+  if ((await p.locator('.estado-do-dia').getAttribute('data-estado')) !== 'rascunho') erros.push('o outro dia deixou de ser rascunho');
+  const estadoDe = async (dia) => (await (await fetch(`${s.api}/montar-pauta?dia=${dia}`, { headers: comoChefe })).json()).estado;
+  if ((await estadoDe(NA_OUTRA_SEMANA)) !== 'publicado') erros.push('o dia que pediu não foi publicado');
+  if ((await estadoDe(OUTRO)) !== 'rascunho') erros.push('o outro dia foi publicado');
+  if (await p.getByRole('button', { name: 'Conferir e publicar' }).isDisabled()) erros.push('o botão de publicar ficou preso');
+  dizer(falhas, 'montar publicando · trocar de dia antes da resposta', erros);
+
+  // a publicação que falha depois da troca: o aviso diz de que dia ela é
+  await pedir(CHEIO);
+  await aCelula(CHEIO);
+  await p.context().route(/\/api\/montar-pauta\/publicar/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1200));
+    await r.fulfill({ status: 500, json: { erro: 'fora do ar' } });
+  });
+  await conferir();
+  await p.getByRole('button', { name: /^Publicar/ }).click();
+  await p.waitForTimeout(200);
+  await pedir(OUTRO);
+  await aCelula(OUTRO);
+  const avisou = await p.getByRole('alert').filter({ hasText: 'Não consegui publicar sexta, 18 de dezembro: fora do ar' }).waitFor({ timeout: 4000 }).then(() => true, () => false);
+  dizer(falhas, 'montar publicando · a falha depois da troca diz o dia', avisou ? [] : ['a publicação falhou sem aviso']);
+
+  // da publicada, o "Montar …" responde na hora com o servidor lento, e o Desfazer de antes não mexe no dia novo
+  await pedir(NA_OUTRA_SEMANA);
+  await aCelula(NA_OUTRA_SEMANA);
+  await p.context().unroute(/\/api\/montar-pauta\/publicar/);
+  segurar = 0;
+  await conferir();
+  await p.getByRole('button', { name: /^Publicar/ }).click();
+  await p.locator('.publicada').waitFor();
+  espera.atraso = 1500;
+  await p.getByRole('button', { name: /^Montar / }).last().click();
+  dizer(falhas, 'montar publicada · o botão do dia seguinte', [...((await esmaecida()) ? [] : ['não voltou à grade no pedido']), ...((await p.locator('.publicada').count()) ? ['a publicada do dia de antes ficou na tela'] : [])]);
   await p.locator('.dia-vazio').waitFor();
-  if (!(await noServidor(s, OUTRO)).includes('7h às 16h')) erros.push('com o servidor de volta, o horário não foi gravado no dia dele');
-  if ((await noServidor(s, VAZIO)) !== fora) erros.push('o horário foi parar no dia vazio');
-  dizer(falhas, 'montar que não gravou: segura a troca', erros);
   await fechar({ conferir: false });
 }
 
