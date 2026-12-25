@@ -129,23 +129,32 @@ async function oRecadoNoCartao(navegador, url) {
   await ctx.close();
 }
 
-/** #643: o exemplo da Nova campanha aparece inteiro no campo (com o foco, o navegador corta sem as reticências). */
+/** #643: o exemplo da Nova campanha aparece inteiro no campo, e o campo que desce começa onde começa o título. */
 async function oExemploDaCampanha(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/campanhas', HELENA, { viewport: { width: 1440, height: 900 } });
   const conferir = async (onde) => {
     await p.locator('.camp-nova').click();
-    for (const largura of [1440, 1024, 768, 650, 601, 390]) {
+    for (const largura of [1440, 1024, 768, 730, 700, 681, 650, 620, 601, 390, 360]) {
       await p.setViewportSize({ width: largura, height: 900 });
       await p.waitForTimeout(250);
       const campo = await p.locator('.camp-nome-campo input').evaluate((e) => {
         const css = getComputedStyle(e);
         const regua = document.createElement('canvas').getContext('2d');
         regua.font = css.font;
-        return { exemplo: e.placeholder, texto: regua.measureText(e.placeholder).width, cabe: e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), foco: e === document.activeElement };
+        const [caixa, titulo] = [e, document.querySelector('.prod-cabeca h1')].map((x) => x.getBoundingClientRect());
+        return {
+          exemplo: e.placeholder,
+          texto: regua.measureText(e.placeholder).width,
+          cabe: e.offsetWidth - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, l) => n + parseFloat(css[l]), 0),
+          desceu: caixa.top >= titulo.bottom - 8,
+          recuo: Math.round(caixa.left - titulo.left),
+          lado: document.documentElement.scrollWidth - innerWidth,
+        };
       });
-      assert.ok(campo.foco, `${onde} ${largura}: o campo com o foco`);
-      assert.ok(campo.texto <= campo.cabe + 1, `${onde} ${largura}: o exemplo "${campo.exemplo}" cabe no campo (${Math.round(campo.texto)} em ${campo.cabe})`);
-      if (largura === 1440) assert.match(campo.exemplo, /^Lançamento/, `${onde}: com lugar, o exemplo comprido`);
+      assert.equal(campo.exemplo, 'Nome da campanha', `${onde} ${largura}: um exemplo só`);
+      assert.ok(campo.texto <= campo.cabe, `${onde} ${largura}: o exemplo cabe no campo (${Math.round(campo.texto)} em ${campo.cabe})`);
+      if (campo.desceu) assert.equal(campo.recuo, 0, `${onde} ${largura}: na linha de baixo, o campo começa no título`);
+      assert.equal(campo.lado, 0, `${onde} ${largura}: a página não rola de lado`);
     }
   };
   await conferir('no Clássico');
@@ -207,6 +216,18 @@ async function aDataDaFilaInteira(navegador, url) {
   );
   assert.ok(datas.length > 2, `há datas na Fila (${datas.length})`);
   assert.deepEqual(datas.filter((d) => d.linhas > 1), [], 'nenhuma data em duas linhas');
+  // o "·" (o fundo de um espaço) só existe com a data na mesma linha da praça
+  const pontos = await p.evaluate(() =>
+    [...document.querySelectorAll('.ficha')].map((f) => {
+      const ponto = f.querySelector('.ficha-ponto');
+      const data = document.createRange();
+      data.setStart(ponto.nextSibling, 0);
+      data.setEnd(ponto.nextSibling, 3);
+      return { aoLado: data.getBoundingClientRect().top < f.querySelector('.ficha-praca').getBoundingClientRect().bottom - 4, largura: ponto.getBoundingClientRect().width };
+    }),
+  );
+  assert.ok(pontos.some((x) => x.aoLado) && pontos.some((x) => !x.aoLado), 'há data ao lado da praça e data na linha de baixo');
+  assert.deepEqual(pontos.filter((x) => x.aoLado !== x.largura > 0), [], 'o "·" só aparece com a data na mesma linha');
   await ctx.close();
 }
 
