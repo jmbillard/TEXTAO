@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { criarPauta } from '../servidor/pauta.mjs';
 
@@ -34,6 +34,20 @@ describe('claqueteDaPlanilha (#334)', () => {
     expect(com('CCXP 3/12 (D)').claqueteDaPlanilha('CCXP 3/12 D')).toBe('');
     // a A é a primeira chamada, e o código solto continua achando a linha
     for (const fim of ['A', 'AH', 'Dp']) expect(com('CCXP 3/12 (NAH)').claqueteDaPlanilha(`CCXP 3/12 ${fim}`), fim).toBe('CCXP 3/12 (NAH)');
+  });
+
+  it('lida antes de a pauta chegar (o servidor acabou de subir), a linha aparece em 1 segundo, e não em 30', () => {
+    vi.useFakeTimers();
+    try {
+      const linhas: { claquete: string; dia: string }[] = [];
+      const pauta = criarPauta({}, vocabularioCom([]), null, null, copiaCom(linhas));
+      expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('');
+      linhas.push({ claquete: 'CCXP 3/12 (AH)', dia: '2026-12-03' });
+      vi.advanceTimersByTime(1000);
+      expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('CCXP 3/12 (AH)');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a mesma chave em dois dias: vale a linha mais recente; a da cópia vale sobre a da API', () => {

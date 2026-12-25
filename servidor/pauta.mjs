@@ -113,6 +113,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     const copiados = Object.fromEntries(Object.entries(antes.dias).filter(([d]) => d >= desde));
     for (const d of dias) copiados[d] = em;
     copia.guardar(COPIA_DAS_LINHAS, { dias: copiados, linhas });
+    planilha.em = 0;
     diasCopiados = copiados;
   }
   /** As linhas brutas destes dias na cópia e a hora da cópia (a do dia copiado há mais tempo); null se falta um dia. */
@@ -152,11 +153,12 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return achada && { editor: achada.editor, claquete: achada.claquete };
   }
 
-  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos.
+  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos, ou
+      na hora, se a cópia da pauta mudou; a leitura vazia (o servidor acabou de subir) vale 1 segundo.
       A linha "28/12 (N)" vem também em `letra:… 28 12 N`: é assim que a pauta grava a Produção "28/12 N". */
   let planilha = { em: 0, porChave: new Map() };
   function planilhaPorChave() {
-    if (Date.now() - planilha.em < 30_000) return planilha.porChave;
+    if (Date.now() - planilha.em < (planilha.porChave.size ? 30_000 : 1000)) return planilha.porChave;
     const porChave = new Map();
     const quando = new Map();
     const guardar = (k, t, dia) => {
