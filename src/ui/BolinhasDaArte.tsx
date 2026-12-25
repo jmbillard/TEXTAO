@@ -5,6 +5,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* As bolinhas dos designers da arte (#541, a alternativa A do protótipo #540): na linha da arte do card aberto, entre o
    nome e o fogo. As bolinhas do `GenteDoCard` (a mesma `Bolinha` e o limite do `bolinhasDosDesigners`), lado a lado,
@@ -32,7 +33,7 @@ export function BolinhasDaArte({ arte, designers, pessoaDe, voce = null, escolha
         {(d) => <Bolinha p={pessoaDe(d)} dica={escolha ? undefined : ehVoce(d) ? `${d} (você)` : d} />}
       </Vagas>
       <Vagas eixo="x" itens={resto.length ? [`+${resto.length}`] : []} chave={(x) => x}>
-        {(x) => <span className="cu-bolinha pa-bolinha-resto"><span className="iniciais">{x}</span></span>}
+        {(x) => <span className="cu-bolinha pa-bolinha-resto"><TextoDaBolinha texto={x} /></span>}
       </Vagas>
     </span>
   );

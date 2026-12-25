@@ -53,7 +53,7 @@
 .decup-trecho[draggable='true'] { cursor: grab; }
 .decup-trecho:not([data-usar]) { opacity: 0.62; }
 .decup-trecho:not([data-usar]) .decup-tcs { color: var(--tinta3); }
-.decup-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neutro); font: 600 11px/1 var(--sans); color: var(--tinta2); }
+.decup-n { display: inline-grid; place-items: center; width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); font: 600 var(--letra, 11px)/1 var(--sans); color: var(--tinta2); }
 .decup-tcs { display: grid; justify-items: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--tinta); font: 500 13px/1.25 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
 /* #643: o nome do arquivo quebra embaixo dos TCs, na largura deles: não toma o lugar da nota */
 .decup-tcs small { width: 0; min-width: 100%; font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }

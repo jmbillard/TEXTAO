@@ -55,6 +55,7 @@ import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
 import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -693,7 +694,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           >
             <Icone nome="comentario" tam={14} traco={2} />
             <span className="escrita-comentar-nome">Comentar</span>
-            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}>{abertos}</span>}
+            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}><TextoDaBolinha contagem texto={abertos} /></span>}
           </button>
         )}
         {/* quem mais está no roteiro agora (#191): as bolinhas da mesma peça da prévia, com as iniciais na cor de cada um */}

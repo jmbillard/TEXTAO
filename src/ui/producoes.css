@@ -205,7 +205,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-coluna.vazia:not(.aceita) h3::before { border-radius: 10px; }
 }
 .prod-coluna.fina h3 { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 0; }
-.prod-coluna.fina .prod-conta { order: -1; min-width: 20px; padding: 0 4px; }
+.prod-coluna.fina .prod-conta { order: -1; --folga: 4px; }
 .prod-coluna.fina h3 i { order: -2; }
 .prod-coluna.fina .prod-coluna-nome { writing-mode: vertical-rl; transform: rotate(180deg); overflow: visible; }
 .prod-coluna.fina .prod-nada { display: none; }
@@ -243,7 +243,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-coluna:not(.fina) h3 { grid-template-columns: minmax(0, max-content) auto; padding-left: 16px; }
 }
 .prod-coluna[data-coluna='entregue'] h3 i { background: var(--ok); }
-.prod-conta { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 11.5px/20px var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.prod-conta { display: inline-block; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 var(--letra, 11.5px)/1 var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
 .prod-nada { margin: 2px 4px; }
 /* o "nada aqui" na vaga da lista (#217) ocupa a linha toda da grade */
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-nada) { grid-column: 1 / -1; }
@@ -463,7 +463,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 button.pa-bolinhas-da-arte { cursor: pointer; }
 button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
 .pa-bolinhas { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; --vaga-gap: 2px; }
-.pa-bolinhas .cu-bolinha { width: 24px; height: 24px; font-size: 10px; }
+.pa-bolinhas .cu-bolinha { --bolinha: 24px; --letra: 10px; }
 .pa-bolinhas .pa-bolinha-resto, :root[data-theme='dark'] .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 /* #339: fora da pílula, a bolinha marca (o botão) e o texto edita (o botão do texto, que vira o campo ali mesmo) */
@@ -629,9 +629,9 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
 .prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
 .prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
-.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11.5px/1 var(--sans); }
+.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11.5px)/1 var(--sans); }
 .prod-grupo-retrato.sem-designer { background: var(--falta-fundo); color: var(--falta); }
-.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) { border-radius: 8px; font-size: 10.5px; letter-spacing: 0.04em; }
+.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) { border-radius: 8px; --letra: 10.5px; --entre-letras: 0.04; }
 .prod-grupo-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 400 22px/1.15 var(--serifa); color: var(--tinta); }
 .prod-grupo-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a nota (a dos VTs) cede o lugar ao nome: ela é que se corta */
@@ -905,13 +905,13 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-card:not(.linha):not(.item) > .prod-pe { gap: 4px 8px; margin-top: 6px; min-height: 30px; }
 .prod-gente { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .prod-bolinhas { display: inline-flex; align-items: center; border-radius: 999px; }
-.prod-bolinhas .cu-bolinha { position: relative; width: 28px; height: 28px; font-size: 11px; box-shadow: 0 0 0 2px var(--fundo-do-card, var(--papel)); transition: margin var(--rapido) var(--suave); }
+.prod-bolinhas .cu-bolinha { position: relative; --bolinha: 28px; --letra: 11px; box-shadow: 0 0 0 2px var(--fundo-do-card, var(--papel)); transition: margin var(--rapido) var(--suave); }
 .prod-bolinhas .cu-bolinha:nth-child(1) { z-index: 3; }
 .prod-bolinhas .cu-bolinha:nth-child(2) { z-index: 2; }
 
 .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -6px; }
 .prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 3px; }
-.prod-bolinhas .prod-bolinha-resto, :root[data-theme='dark'] .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); font-size: 10.5px; }
+.prod-bolinhas .prod-bolinha-resto, :root[data-theme='dark'] .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); --letra: 10.5px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 .prod-card.seu { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--papel)); }
 /* o "+": o círculo vazio, tracejado; um clique e você entra como designer */
@@ -923,7 +923,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-pegar:is(:hover, :focus-visible):not(:disabled) { border-style: solid; border-color: var(--tinta); background: var(--neutro); color: var(--tinta); }
 .prod-pegar:disabled { opacity: 0.5; cursor: default; }
 .prod-pegar svg { display: block; }
-.prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
+.prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 30px; }
+.prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
 
 /* a seção "Em aprovação" no topo da Produzindo: a divisória que recolhe (a dos dias, #408), com o nome no rótulo de grupo
    da Pauta (caixa-alta, discreto); na Produzindo tingida, na --tinta (o contraste) */
@@ -939,7 +940,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-uma-texto { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .prod-uma-texto .prod-claquete { font-size: 13px; }
 .prod-uma-texto .prod-atracao { font-size: 12.5px; }
-.prod-card.uma .prod-bolinhas .cu-bolinha { width: 22px; height: 22px; font-size: 9px; }
+.prod-card.uma .prod-bolinhas .cu-bolinha { --bolinha: 22px; --letra: 9px; }
 .prod-card.uma .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -8px; }
 .prod-card.uma .prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card.uma:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 2px; }
 .prod-card.uma > .prod-acoes { margin: 0; flex: none; }
@@ -971,7 +972,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 }
 
 @media (max-width: 600px) {
-  .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { width: 32px; height: 32px; font-size: 12px; }
+  .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 32px; --letra: 12px; }
   .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -7px; }
   .prod-coluna[data-coluna='entregue'] .prod-cards { --card-min: 100%; }
   /* o "+" no tamanho do dedo, com o círculo tracejado dentro */

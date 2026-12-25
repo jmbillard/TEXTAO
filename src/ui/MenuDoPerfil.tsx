@@ -12,6 +12,7 @@ import { caminhosDoMenu, type CaminhoDoMenu } from './caminhosDoMenu';
 import { Icone } from './icones';
 import { EscolhaDoTema } from './EscolhaDoTema';
 import { RecomecarADemo } from './RecomecarADemo';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
@@ -131,7 +132,7 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
       >
         {identidade ? (
           <>
-            <span className="perfil-avatar"><span className="iniciais">{iniciais(identidade.nome)}</span></span>
+            <span className="perfil-avatar"><TextoDaBolinha texto={iniciais(identidade.nome)} /></span>
             <span className="perfil-nome">{identidade.nome}</span>
           </>
         ) : (

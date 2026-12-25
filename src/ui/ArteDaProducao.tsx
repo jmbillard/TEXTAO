@@ -6,6 +6,7 @@ import { ITEM_ALTERACAO, ITEM_ARTE, semEspacoSobrando, type TipoDoItem } from '.
 import { Fogo, FogoComTroca, IaComTroca, IconeDaIa, NumeroDoNivel } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './producoes.css';
 
 /* Uma arte da Produção, como a janela do After (#160, #174): a bolinha laranja numerada, a feita riscada (o risco se
@@ -50,7 +51,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
   };
   const bolinha = (
     <>
-      <span className="num algarismos">{n || ''}</span>
+      <TextoDaBolinha className="num" texto={n || ''} />
       <Icone nome="certo" tam={11} traco={2.8} />
     </>
   );

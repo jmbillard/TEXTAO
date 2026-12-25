@@ -29,6 +29,7 @@ import { Claquete, type CampoPedidoDaClaquete, type NaEscrita } from './Claquete
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
    abre ou recolhe sozinho; recolhido, cada cartão mostra o número que importa, e só a pessoa abre e fecha (o navegador
@@ -491,7 +492,7 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
             <div className={`arte-da-escrita${a.marca && a.marca.id === arteAberta ? ' ativa' : ''}`}>
               <button type="button" className="arte-linha" onClick={() => ir(a)}>
                 <span className="b">
-                  <span className="num algarismos">{a.ordem}</span>
+                  <TextoDaBolinha className="num" texto={a.ordem} />
                 </span>
                 <span className="txt">
                   <b>{a.texto}</b>

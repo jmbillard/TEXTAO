@@ -92,6 +92,7 @@ import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { RetratoDaPauta } from '../pecasDaPauta';
+import { TextoDaBolinha } from '../TextoDaBolinha';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
 import { LinkQuebrado } from '../LinkQuebrado';
@@ -2023,6 +2024,18 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a data que abre a semana', () => <DataQueAbre inicial={false} />, { largo: true }),
       v('a semana aberta', () => <DataQueAbre inicial={true} />, { largo: true }),
       v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
+    ],
+  },
+  TextoDaBolinha: {
+    grupo: 'listas',
+    variacoes: [
+      v('os textos difíceis de centrar', () => (
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {['GC', 'MC', 'VM', 'YC', 'LD', 'PA', 'IJ', 'W', '?', '1', '12', '99', '+3', '–'].map((t) => (
+            <span key={t} className="pauta-avatar"><TextoDaBolinha texto={t} /></span>
+          ))}
+        </span>
+      )),
     ],
   },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
