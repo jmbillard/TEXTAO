@@ -1549,6 +1549,8 @@ async function conexoes(navegador, url, app, teable, tema) {
   // no cartão estreito, o nome da tabela cede lugar ao código
   await naLargura(p, 768);
   assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${CONEXOES} .cfg-tabelas code`)), [], `conexões ${nome}, 768 px: o código numa linha`);
+  await naLargura(p, 601);
+  assert.deepEqual(await p.locator(`${CONEXOES} .cfg-con-l > .botao`).evaluateAll((bs) => bs.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent.trim())), [], `conexões ${nome}, 601 px: o texto dentro do botão`);
   await naLargura(p, 1440);
 
   // trocar o quadro: escolher o novo e digitar o nome dele; o nome errado não deixa
@@ -1669,6 +1671,17 @@ const emMaisDeUmaLinha = (alvo) =>
     r.selectNodeContents(x);
     return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1;
   }).map((x) => x.textContent.trim()));
+/** Cada célula da linha tem o rótulo dela para o leitor de tela (o que saiu só da vista conta), e a cabeça presa cobre as linhas que passam. */
+async function cabecaDaTabela(p, tabela, onde) {
+  const m = await p.locator(tabela).evaluate((t) => {
+    const naArvore = (linha) => [...t.querySelector(linha).children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.textContent.trim()).length;
+    const cabeca = t.querySelector('.cfg-tp-cabeca');
+    return { rotulos: naArvore('.cfg-tp-cabeca'), celulas: naArvore('.cfg-tp-linha'), fundo: getComputedStyle(cabeca).backgroundColor, cartao: getComputedStyle(t.closest('.cfg-secao')).backgroundColor, tamanhos: [...new Set([...cabeca.children].filter((c) => c.textContent.trim()).map((c) => getComputedStyle(c).fontSize))] };
+  });
+  assert.equal(m.rotulos, m.celulas, `${onde}: um rótulo para cada célula`);
+  assert.equal(m.fundo, m.cartao, `${onde}: a cabeça presa no fundo do cartão`);
+  assert.equal(m.tamanhos.length, 1, `${onde}: os rótulos do mesmo tamanho (${m.tamanhos})`);
+}
 /** A data em que cada pessoa entrou, à vista uma vez em cada linha: na coluna Entrou ou ao lado do e-mail. */
 async function cadaUmComAData(p, onde) {
   const datas = await p.locator(`${TABELA} .cfg-tp-linha`).evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('.c-entrou, .c-entrou-junto')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())));
@@ -1794,6 +1807,7 @@ async function pessoas(navegador, url, app, tema) {
     await cabecaSemEncosto(p, PESSOAS, `pessoas ${nome}, ${largura} px`);
     await colunasDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
     await cadaUmComAData(p, `pessoas ${nome}, ${largura} px`);
+    await cabecaDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
     const foraDoRotulo = await p.locator(TABELA).evaluate((t) => ['.c-papel', '.c-pracas'].filter((classe, i) => {
       const [rotulo, celula] = ['.cfg-tp-cabeca', '.cfg-tp-linha'].map((l) => t.querySelector(`${l} ${classe}`).getBoundingClientRect());
       return Math.abs(rotulo.left - celula.left) > 1 || (i && celula.left < t.querySelector('.cfg-tp-linha .c-papel').getBoundingClientRect().right);
@@ -2246,6 +2260,7 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.ok((await caixaDe('.c-email')).y >= (await caixaDe('.c-nome')).y + (await caixaDe('.c-nome')).height, 'o e-mail embaixo do nome');
   assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${TABELA} .c-email > span`)), [], `pessoas no celular ${nome}: o e-mail numa linha`);
   await cadaUmComAData(p, `pessoas no celular ${nome}`);
+  await cabecaDaTabela(p, TABELA, `pessoas no celular ${nome}`);
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
   // os papéis, um por vez: as abas escolhem qual
@@ -2583,6 +2598,13 @@ async function bancoEBackup(navegador, url, s, backup, tema, celular = false) {
   assert.equal(await secao.locator('[data-backup="fora"] .bolinha-estado').count(), 1);
   assert.equal(await secao.locator('.falta').count(), 0);
   await capturar(p, `92-banco-com-fora-${nome.replace(/ /g, '-')}`);
+  if (celular) {
+    // sem Produções guardadas, a Carga não tem o que mostrar no celular: só a cabeça
+    await p.route((u) => u.pathname === '/api/producoes', (r) => r.fulfill({ json: { ligado: true, carregando: false, total: 0, podeRecarregar: true, ultimaCarga: null } }));
+    await p.reload();
+    await p.locator('[data-secao="producoes"] .cabeca-estado', { hasText: 'vazio · pode carregar' }).waitFor();
+    assert.equal(await p.locator('[data-secao="producoes"] > .cfg-secao-corpo').count(), 0, `a Carga vazia ${nome}: sem corpo`);
+  }
   assert.deepEqual(erros, [], `banco ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: banco e backup ${nome}: o aviso sem o destino fora, o "ver tudo" e a cópia fora em dia`);
@@ -3688,6 +3710,44 @@ async function semanaDoCartao(secao, onde) {
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
   if (m.rolava) assert.deepEqual([m.fundo, m.esmaece !== 'none'], [m.cartao, true], `${onde}: o nome no fundo do cartão, e a borda esmaece enquanto há mais dias`);
 }
+/** Nenhum título de seção parte uma palavra, nas larguras estreitas e nos três visuais. */
+async function titulosInteiros(navegador, url) {
+  const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light', reducedMotion: 'reduce' }, { hash: '#/configuracao/sistema' });
+  await p.locator('.cfg-secao h2').first().waitFor();
+  const partidos = [];
+  // o Retrô da volta anterior alarga a barra do topo, que não assentaria
+  const noClaro = () => p.evaluate(() => Object.assign(document.documentElement.dataset, { theme: 'light', estilo: '' }));
+  for (const pagina of ['pessoas', 'atracoes', 'edicao', 'design', 'trello', 'sistema']) {
+    await noClaro();
+    await naLargura(p, 1440);
+    await p.evaluate((h) => { location.hash = h; }, `#/configuracao/${pagina}`);
+    await p.locator(`.cfg-pag[aria-current][data-pagina="${pagina}"]`).waitFor();
+    await p.locator('.cfg-secao h2').first().waitFor();
+    for (const largura of [768, 640, 601, 390]) {
+      await noClaro();
+      await naLargura(p, largura);
+      for (const [tema, estilo] of [['light', ''], ['dark', ''], ['light', 'retro']]) {
+        partidos.push(...(await p.evaluate(([tema, estilo, onde]) => {
+          Object.assign(document.documentElement.dataset, { theme: tema, estilo });
+          return [...document.querySelectorAll('.cfg-secao h2')].flatMap((h) => {
+            const texto = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+            const achados = [];
+            while (texto.nextNode()) for (const palavra of texto.currentNode.data.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(texto.currentNode, palavra.index);
+              r.setEnd(texto.currentNode, palavra.index + palavra[0].length);
+              if (new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1) achados.push(`${onde} ${estilo || tema}: ${palavra[0]}`);
+            }
+            return achados;
+          });
+        }, [tema, estilo, `${pagina}, ${largura} px`])));
+      }
+    }
+  }
+  assert.deepEqual(partidos, [], 'os títulos das seções sem palavra partida');
+  await ctx.close();
+  console.log('ok: os títulos das seções inteiros nas larguras estreitas, no claro, no escuro e no Retrô');
+}
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -3746,6 +3806,7 @@ async function escalaDaArte(navegador, url, tema) {
   for (const largura of [601, 700, 768, 1024, 1440]) {
     await naLargura(p, largura);
     await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`);
+    await cabecaDaTabela(p, '.cfg-escala-arte .cfg-tabela-padrao', `escala do design ${nome}, ${largura} px`);
     const passam = await secao.evaluate((s) => {
       const fim = s.getBoundingClientRect().right;
       return [...s.querySelectorAll('.cfg-tp-linha, .c-dias button, .cfg-supervisao, .cfg-arte-grade')].filter((x) => x.getBoundingClientRect().right > fim).map((x) => x.className);
@@ -4596,6 +4657,7 @@ async function principal() {
     if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
+    if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);
