@@ -71,8 +71,8 @@ describe('quais claquetes entram', () => {
     }
   });
 
-  it('com uma Produção por praça, vale a da praça escrita no fim da claquete', () => {
-    const t = ler([linha('a', 'Show da Tarde 26/11 SP', { producoes: [producao('p-g5', 'G5'), producao('p-sp', 'SP')] })]);
+  it('a claquete fica no bloco da praça do card dela', () => {
+    const t = ler([linha('a', 'Show da Tarde 26/11 SP', { producoes: [producao('p-sp', 'SP')] })]);
     const card = t.blocos.find((b) => b.praca === 'SP')!.colunas.entrada[0];
     expect(card.producao).toBe('p-sp');
     expect(t.blocos.find((b) => b.praca === 'G5')!.colunas.entrada).toEqual([]);

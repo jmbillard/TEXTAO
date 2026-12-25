@@ -413,7 +413,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
       const naTela = (sel: string) => document.querySelector<HTMLElement>(sel);
       if (ficha.startsWith(SEM_DIA)) {
         const chave = ficha.slice(SEM_DIA.length);
-        return setSemDia({ chave, origem: naTela(`.pauta-para-escalar [data-chave="${CSS.escape(chave)}"]`) });
+        return setSemDia({ chave, origem: null });
       }
       const doDesign = ficha.startsWith(DO_DESIGN);
       const id = doDesign ? ficha.slice(DO_DESIGN.length) : ficha;

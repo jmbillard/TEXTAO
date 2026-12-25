@@ -666,14 +666,28 @@ function chaveDeCodigoSolto(claquete: string, semPraca: (chave: string) => strin
   return lida?.versoes.length ? chaveComOCodigo(lida, semPraca) : '';
 }
 
+/** Uma Produção do cruzamento, com o que se lê do nome dela só quando uma linha a acha, e uma vez só. */
+interface CardDoCruzamento {
+  p: ProducaoNaPauta;
+  praca: () => string;
+  /** o nome e o código, no padrão, como a linha os escreve */
+  comOCodigo: () => string;
+  /** a palavra da praça padrão está no nome dela ("… MG") */
+  comAPadrao: () => boolean;
+}
+const umaVez = <T>(ler: () => T) => {
+  let lido: { valor: T } | null = null;
+  return () => (lido ??= { valor: ler() }).valor;
+};
+
 /** As Produções de um cruzamento, pelas chaves em que cada tentativa procura. */
 interface ProducoesPelaChave {
   semPraca: (chave: string) => string;
   pracas: readonly Praca[];
   /** só as de código solto no nome ("Feira 28/12 AH"): a chave inteira delas leva o código, e a da linha não */
-  deCodigoSolto: Map<string, ProducaoNaPauta[]>;
-  exatas: Map<string, ProducaoNaPauta[]>;
-  semAPraca: Map<string, ProducaoNaPauta[]>;
+  deCodigoSolto: Map<string, CardDoCruzamento[]>;
+  exatas: Map<string, CardDoCruzamento[]>;
+  semAPraca: Map<string, CardDoCruzamento[]>;
 }
 /* lembradas por lista: o Montar a pauta cruza uma claquete de cada vez com as mesmas Produções, e a chave de cada uma
    custa caro */
@@ -681,22 +695,31 @@ const lembradas = new WeakMap<readonly ProducaoNaPauta[], ProducoesPelaChave>();
 function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string, pracas: readonly Praca[]): ProducoesPelaChave {
   const ja = lembradas.get(producoes);
   if (ja?.semPraca === semPraca && ja.pracas === pracas) return ja;
-  const deCodigoSolto = new Map<string, ProducaoNaPauta[]>();
-  const exatas = new Map<string, ProducaoNaPauta[]>();
-  const semAPraca = new Map<string, ProducaoNaPauta[]>();
-  const juntar = (mapa: Map<string, ProducaoNaPauta[]>, chave: string, p: ProducaoNaPauta) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), p]);
+  const deCodigoSolto = new Map<string, CardDoCruzamento[]>();
+  const exatas = new Map<string, CardDoCruzamento[]>();
+  const semAPraca = new Map<string, CardDoCruzamento[]>();
+  const juntar = (mapa: Map<string, CardDoCruzamento[]>, chave: string, c: CardDoCruzamento) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), c]);
   for (const p of producoes) {
-    const { claquete } = p;
+    const { claquete, praca } = p;
+    const c: CardDoCruzamento = {
+      p,
+      praca: umaVez(() => pracaDoCard({ claquete, praca }, pracas)),
+      comOCodigo: umaVez(() => chaveComOCodigo(lerVersoes(claquete, ''), semPraca)),
+      comAPadrao: umaVez(() => {
+        const { semVersao } = lerVersoesConhecidas(claquete, '');
+        return semAPracaPadrao(semVersao, pracas) !== semVersao;
+      }),
+    };
     // a Produção gravada no padrão (#118) tem "(M)" onde a pauta escreve "(MES)"
     const chave = chaveDaClaqueteNoPadrao(manutPorExtenso(claquete));
-    juntar(exatas, chave, p);
-    juntar(semAPraca, semPraca(chave), p);
-    juntar(deCodigoSolto, chaveDeCodigoSolto(claquete, semPraca), p);
+    juntar(exatas, chave, c);
+    juntar(semAPraca, semPraca(chave), c);
+    juntar(deCodigoSolto, chaveDeCodigoSolto(claquete, semPraca), c);
     // a do Rio sem o "RIO" no nome: a linha dela o leva na frente
-    const comPraca = nomeDoCard(p, pracas);
+    const comPraca = nomeDoCard({ claquete, praca }, pracas);
     if (comPraca !== claquete) {
-      juntar(semAPraca, semPraca(chaveDaClaqueteNoPadrao(manutPorExtenso(comPraca))), p);
-      juntar(deCodigoSolto, chaveDeCodigoSolto(comPraca, semPraca), p);
+      juntar(semAPraca, semPraca(chaveDaClaqueteNoPadrao(manutPorExtenso(comPraca))), c);
+      juntar(deCodigoSolto, chaveDeCodigoSolto(comPraca, semPraca), c);
     }
   }
   const novas = { semPraca, pracas, deCodigoSolto, exatas, semAPraca };
@@ -722,39 +745,34 @@ const viva = (p: ProducaoNaPauta) => p.etapa !== 'arquivada';
 export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string, pracas: readonly Praca[] = pracasRegistradas()): LinhaDaPauta[] {
   const { deCodigoSolto, exatas, semAPraca } = producoesPelaChave(producoes, semPraca, pracas);
   const padrao = pracaPadrao(pracas).sigla;
-  const aUltima = (lista: ProducaoNaPauta[]) => lista.reduce<ProducaoNaPauta | undefined>((a, p) => (!a || (p.entradaEm ?? '') > (a.entradaEm ?? '') ? p : a), undefined);
+  const aUltima = (lista: CardDoCruzamento[]) => lista.reduce<CardDoCruzamento | undefined>((a, c) => (!a || (c.p.entradaEm ?? '') > (a.p.entradaEm ?? '') ? c : a), undefined);
   /** A Produção da linha: a da praça `praca` ou, sem ela, a da primeira praça que tiver uma. */
-  const daPraca = (lista: ProducaoNaPauta[], praca: string | null) => {
-    if (praca) return aUltima(lista.filter((p) => pracaDoCard(p, pracas) === praca));
-    const primeira = lista.map((p) => pracaDoCard(p, pracas)).sort((a, b) => a.localeCompare(b))[0];
-    return aUltima(lista.filter((p) => pracaDoCard(p, pracas) === primeira));
+  const daPraca = (lista: CardDoCruzamento[], praca: string | null) => {
+    if (praca) return aUltima(lista.filter((c) => c.praca() === praca));
+    const primeira = lista.map((c) => c.praca()).sort((a, b) => a.localeCompare(b))[0];
+    return aUltima(lista.filter((c) => c.praca() === primeira));
   };
   const cruzar = (l: LinhaDaPauta): LinhaDaPauta => {
     const perto = pertoDoDia(l.dia);
     const curta = chaveDoArquivo(l.semVersao);
-    const tentativas = [exatas.get(chaveDoArquivo(l.texto)), exatas.get(curta), semAPraca.get(semPraca(curta))].map((ps) => (ps ?? []).filter(perto));
+    const tentativas = [exatas.get(chaveDoArquivo(l.texto)), exatas.get(curta), semAPraca.get(semPraca(curta))].map((cs) => (cs ?? []).filter((c) => perto(c.p)));
     const doCodigo = chaveComOCodigo(l, semPraca);
-    const soltas = (deCodigoSolto.get(doCodigo) ?? []).filter(perto);
-    const temONomeGravado = (p: ProducaoNaPauta) => chaveComOCodigo(lerVersoes(p.claquete, ''), semPraca) === doCodigo;
+    const soltas = (deCodigoSolto.get(doCodigo) ?? []).filter((c) => perto(c.p));
     const achar = (praca: string | null) => {
-      let achada: ProducaoNaPauta | undefined;
-      for (const ps of tentativas) if ((achada = daPraca(ps, praca))) break;
-      for (const p of [daPraca(soltas, praca), daPraca(soltas.filter(viva), praca)]) if (p && (!achada || (viva(achada) === viva(p) ? !temONomeGravado(achada) : viva(p)))) achada = p;
+      let achada: CardDoCruzamento | undefined;
+      for (const cs of tentativas) if ((achada = daPraca(cs, praca))) break;
+      for (const c of [daPraca(soltas, praca), daPraca(soltas.filter((x) => viva(x.p)), praca)]) if (c && (!achada || (viva(achada.p) === viva(c.p) ? achada.comOCodigo() !== doCodigo : viva(c.p)))) achada = c;
       return achada;
     };
     const escrita = pracaNaLinha(l.semVersao, pracas);
-    const p = achar(escrita ?? padrao) ?? achar(null);
-    const praca = escrita ?? (p ? pracaDoCard(p, pracas) : padrao);
-    if (!p) return { ...l, chave: comPracaNaChave(semPraca(curta), praca, pracas), producoes: [] };
+    const c = achar(escrita ?? padrao) ?? achar(null);
+    const praca = escrita ?? c?.praca() ?? padrao;
+    if (!c) return { ...l, chave: comPracaNaChave(semPraca(curta), praca, pracas), producoes: [] };
     // a praça padrão escrita na pauta ("Rede") sai do nome, menos quando o card a tem no nome dele ("… MG")
-    const semPadrao = praca === padrao && !aPadraoNoNome(p) ? semAPracaPadrao(l.semVersao, pracas) : l.semVersao;
+    const semPadrao = praca === padrao && !c.comAPadrao() ? semAPracaPadrao(l.semVersao, pracas) : l.semVersao;
     const semVersao = comAPraca(semPadrao, praca, pracas);
     const chave = comPracaNaChave(semPraca(chaveDoArquivo(semVersao)), praca, pracas);
-    return { ...l, chave, producoes: [p], ...(semVersao === l.semVersao ? {} : { semVersao, nome: l.versoes.length ? `${semVersao} ${codigoDasVersoes(l.versoes)}` : semVersao }) };
-  };
-  const aPadraoNoNome = (p: ProducaoNaPauta) => {
-    const { semVersao } = lerVersoesConhecidas(p.claquete, '');
-    return semAPracaPadrao(semVersao, pracas) !== semVersao;
+    return { ...l, chave, producoes: [c.p], ...(semVersao === l.semVersao ? {} : { semVersao, nome: l.versoes.length ? `${semVersao} ${codigoDasVersoes(l.versoes)}` : semVersao }) };
   };
   return aClaqueteDoRoteiro(
     linhas.map((l) => (l.tipo === 'claquete' ? cruzar(l) : l)),

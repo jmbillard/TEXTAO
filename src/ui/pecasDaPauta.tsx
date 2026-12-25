@@ -458,7 +458,9 @@ export function ClaqueteSemDiaAberta({ claquete, origem, hoje, fechar }: { claqu
   const producao = claquete.comApelido ?? claquete.producoes[0];
   const inicial = useLeituraAntesDeAbrir(producao);
   if (!inicial) return null;
-  return <ProducaoAberta producao={producao} origem={origem} inicial={inicial.lida} hoje={hoje} fechar={fechar} rosto="editor" />;
+  // na volta da revisão, a lista chega depois do card: o cartão dela se procura aqui
+  const cartao = origem ?? document.querySelector<HTMLElement>(`.pauta-para-escalar [data-chave="${CSS.escape(claquete.chave)}"] [aria-haspopup="dialog"]`);
+  return <ProducaoAberta producao={producao} origem={cartao} inicial={inicial.lida} hoje={hoje} fechar={fechar} rosto="editor" />;
 }
 
 /**

@@ -146,7 +146,8 @@ describe('mover a claquete na Pauta', () => {
     expect((await levar(lia, corpo)).status).toBe(403);
     expect((await levar(produtora, corpo)).status).toBe(403);
     expect((await levar(produtora, { ...corpo, claquete: SHOW })).status).toBe(200);
-    expect(await claquetes(chefe, DEPOIS)).toEqual([['Elis Furtado', SHOW, true, true]]);
+    // publicada, a linha do card de SP diz a praça
+    expect(await claquetes(chefe, DEPOIS)).toEqual([['Elis Furtado', `${SHOW} SP`, true, true]]);
   });
 
   it('a que já está no dia de destino não entra duas vezes, e a origem fica como estava', async () => {
