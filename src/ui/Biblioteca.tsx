@@ -615,8 +615,8 @@ const naFila = () => {};
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
     #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #455: na forma em colunas
-    (no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, as 7 da mesma largura, cada uma rolando
-    sozinha; no celular, o seletor e só o dia escolhido). O dia é o da Agenda (AgendaNaSanfona.tsx). */
+    (no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, as 7 da mesma largura, sem rolagem própria
+    (a página rola); no celular, o seletor e só o dia escolhido). O dia é o da Agenda (AgendaNaSanfona.tsx). */
 function NoTrello({ lista, todas, pedirSemana, andamento, abrir, tirar, corrigir, busca = '', eu = '', criterio, abas }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; /** o critério da agenda (exibição, entrada ou entrega) e as abas dele */ criterio: CriterioDaAgenda; abas: React.ReactNode; lista: Resumo[]; /** lê as Produções da semana pedida */ pedirSemana: (criterio: CriterioDaAgenda, deslocamento: number) => void; /** os enviados sem o corte da busca: o card aberto não fecha quando deixa de bater */ todas: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   const [deslocamento, setDeslocamento] = useState(0);
   const [verAnteriores, setVerAnteriores] = useState(false);
@@ -792,6 +792,7 @@ function NoTrello({ lista, todas, pedirSemana, andamento, abrir, tirar, corrigir
           escolher={setPedido}
           conta={(d) => contaDoDiaDaAgenda(cardsDoDia(d).length)}
           colunas
+          semRolagemPropria
           corpoAberto={(d) => <DiaAbertoDaAgenda cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
         </LugarGuardado>

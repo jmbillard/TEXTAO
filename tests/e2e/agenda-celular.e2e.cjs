@@ -360,10 +360,9 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
 }
 
 /**
- * O dia cheio (#455): nas colunas, a coluna do dia cabe na tela e rola sozinha, como nas Produções (#451): rolar uma
- * não mexe nas outras nem na página, a célula do seletor fica parada em cima, a sombra da fenda aparece no alto da que
- * rolou, e a barra fica dentro do raio. No celular, o dia escolhido mostra todos e a página rola. Semeia os cards
- * cheios: roda por último.
+ * O dia cheio: na Agenda, nenhuma coluna rola sozinha (a `semRolagemPropria` da sanfona): a roda do mouse dentro do
+ * bloco do dia rola a página inteira, sem card cortado. No celular, o dia escolhido mostra todos e a página rola.
+ * Semeia os cards cheios: roda por último.
  */
 async function diaCheio(navegador, url, api, conferir) {
   const N = 90;
@@ -378,45 +377,32 @@ async function diaCheio(navegador, url, api, conferir) {
         const m = await p.evaluate(() => ({ cards: [...document.querySelectorAll('.secao-trello .sanfona-so-o-dia .card-semana[data-card]')].filter((c) => c.getBoundingClientRect().height > 0).length, rolos: document.querySelectorAll('.secao-trello .sanfona-rolo').length, pagina: document.documentElement.scrollHeight, tela: innerHeight }));
         conferir(m.cards === N + 2 && m.rolos === 0 && m.pagina > m.tela, rotulo(`o dia escolhido mostra os ${N + 2} cards, e a página rola (${JSON.stringify(m)})`));
       } else {
-        const rolo = `.secao-trello .sanfona-dia[data-coluna-dia="${cheio}"] .sanfona-rolo`;
+        const coluna = `.secao-trello .sanfona-dia[data-coluna-dia="${cheio}"]`;
         const medida = () =>
-          p.evaluate((d) => {
+          p.evaluate((sel) => {
             const cols = [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')];
-            const a = cols.find((c) => c.dataset.colunaDia === d);
-            const r = a.querySelector('.sanfona-rolo');
-            const fenda = getComputedStyle(a.querySelector('.sanfona-aberto'), '::after');
+            const a = document.querySelector(sel);
+            const caixa = a.querySelector('.sanfona-aberto');
+            const cards = [...a.querySelectorAll('.card-semana[data-card]')];
             return {
-              rola: r.scrollHeight > r.clientHeight + 10,
-              topo: Math.round(r.scrollTop),
-              outras: cols.filter((c) => c !== a).map((c) => Math.round(c.querySelector('.sanfona-rolo').scrollTop)),
-              celula: Math.round(a.querySelector('.sanfona-celula').getBoundingClientRect().top),
-              base: Math.round(a.getBoundingClientRect().bottom),
-              tela: innerHeight,
+              rolos: [...document.querySelectorAll('.secao-trello .agenda-sanfona *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length,
               pagina: Math.round(scrollY),
+              cortado: cards.filter((c) => c.getBoundingClientRect().bottom > caixa.getBoundingClientRect().bottom + 0.5).length,
               alturas: [...new Set(cols.map((c) => Math.round(c.querySelector('.sanfona-aberto').getBoundingClientRect().height)))].length,
-              rolada: a.querySelector('.sanfona-aberto').hasAttribute('data-rolada'),
-              fenda: +fenda.opacity,
-              cards: a.querySelectorAll('.card-semana[data-card]').length,
+              cards: cards.length,
             };
-          }, cheio);
+          }, coluna);
         await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello .sanfona').getBoundingClientRect().top + scrollY - 70));
         await p.waitForTimeout(300);
         const antes = await medida();
-        conferir(antes.rola && antes.cards === N + 2 && antes.base <= antes.tela && antes.alturas === 1 && !antes.rolada && antes.fenda === 0, rotulo(`a coluna cheia cabe na tela e rola por dentro, as outras da mesma altura, sem a fenda (${JSON.stringify(antes)})`));
-        await p.hover(rolo);
+        conferir(antes.rolos === 0 && antes.cortado === 0 && antes.cards === N + 2 && antes.alturas === 1, rotulo(`a coluna cheia não rola sozinha nem corta card, as outras da mesma altura (${JSON.stringify(antes)})`));
+        const caixa = await p.locator(coluna).boundingBox();
+        await p.mouse.move(caixa.x + caixa.width / 2, 400);
         await p.mouse.wheel(0, 600);
         await p.waitForTimeout(700);
         const depois = await medida();
-        conferir(depois.topo > 100 && depois.outras.every((t) => t === 0) && depois.pagina === antes.pagina && depois.celula === antes.celula, rotulo(`rolar a coluna cheia não mexe nas outras nem na página; a célula fica parada (${JSON.stringify(depois)})`));
-        conferir(depois.rolada && depois.fenda > 0.99, rotulo('rolada, a sombra da fenda no alto dela'));
-        await p.evaluate((s) => (document.querySelector(s).scrollTop = 0), rolo);
-        await p.waitForTimeout(500);
-        conferir(!(await medida()).rolada, rotulo('de volta ao alto, sem a fenda'));
-        if (CAPTURAS) {
-          await p.evaluate((s) => (document.querySelector(s).scrollTop = 400), rolo);
-          await p.waitForTimeout(500);
-          await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-${nome.replace(/\s+/g, '-')}.png` });
-        }
+        conferir(depois.pagina > antes.pagina + 300, rotulo(`a roda do mouse dentro do bloco do dia rola a página (${antes.pagina} → ${depois.pagina})`));
+        if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-${nome.replace(/\s+/g, '-')}.png` });
       }
       conferir((await rolagemNosCantos(p)).length === 0, rotulo('nenhuma barra de rolagem por cima de canto arredondado'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));

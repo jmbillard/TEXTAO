@@ -57,6 +57,8 @@ export interface PropsDaSanfona {
       as 7 da mesma largura, todas abertas, cada uma rolando sozinha; hoje marcado no seletor. No celular, o seletor e
       só o dia escolhido, como na forma lado a lado. Sem ela, lado a lado */
   colunas?: boolean;
+  /** nas colunas, nenhuma rola sozinha: a página rola, também com o mouse dentro do bloco do dia */
+  semRolagemPropria?: boolean;
   /** o nome da sanfona, para o leitor de tela ("Dias da pauta") */
   rotulo: string;
   className?: string;
@@ -295,7 +297,7 @@ function useColunasRoladas(raiz: RefObject<HTMLElement | null>) {
 /** #455, a forma em colunas (a Agenda, no tablet e no computador): cada dia do seletor com a sua coluna logo abaixo, na
     mesma largura; as 7 iguais, e nada muda de largura. A célula é o cabeçalho da coluna (a data e a Conta num lugar
     só; hoje marcado). Cada coluna cabe na tela e rola sozinha (o `.sanfona-rolo`, recuado do raio), com a sombra da
-    fenda no alto quando rolada. */
+    fenda no alto quando rolada; com `semRolagemPropria`, ela cresce e quem rola é a página. */
 function EmColunas(p: PropsDaSanfona) {
   const raiz = useRef<HTMLDivElement>(null);
   useColunasRoladas(raiz);
@@ -308,7 +310,7 @@ function EmColunas(p: PropsDaSanfona) {
           <section key={i} className={`sanfona-dia em-coluna${hoje ? ' hoje' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)}>
             <CelulaDoSeletor dia={dia} i={i} p={p} marcado={marcado} cabeca />
             <div className={`sanfona-aberto${hoje ? ' hoje' : ''}`}>
-              <div key={dia} className="sanfona-rolo">{p.corpoAberto(dia, { passou: dia < p.hoje })}</div>
+              <div key={dia} className={p.semRolagemPropria ? undefined : 'sanfona-rolo'}>{p.corpoAberto(dia, { passou: dia < p.hoje })}</div>
             </div>
           </section>
         );
