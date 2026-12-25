@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { usePresenca } from './BuscaDasProducoes';
 import { emCampo } from './BuscaNaLupa';
 import { useDeslize } from './movimentoDasProducoes';
@@ -32,7 +32,8 @@ export function useBuscaNoLugar(busca: string, setBusca: (b: string) => void, ab
   }, [ativa, aberto]);
   const [voltando, setVoltando] = useState(false);
   const buscouAntes = useRef(false);
-  useEffect(() => {
+  // antes de pintar: num efeito comum, a tela aparecia inteira num quadro e só então entrava subindo
+  useLayoutEffect(() => {
     if (presenca.montado) {
       buscouAntes.current = true;
       return;
