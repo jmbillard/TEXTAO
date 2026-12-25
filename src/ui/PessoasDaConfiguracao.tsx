@@ -399,7 +399,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
         </div>
       )}
 
-      <div className={`cfg-tabela-pessoas${podeMudar ? ' com-marca' : ''}`} role="table" aria-label="As pessoas e os papéis" aria-rowcount={linhas.length + 1}>
+      <div className={`cfg-tabela-pessoas cfg-tabela-acesso${podeMudar ? ' com-marca' : ''}`} role="table" aria-label="As pessoas e os papéis" aria-rowcount={linhas.length + 1}>
         <div className="cfg-tp-cabeca" role="row">
           {podeMudar && (
             <span role="columnheader" className="c-marca">
@@ -443,10 +443,11 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
                         <Icone nome="chave" tam={11} /> chave-mestra
                       </span>
                     )}
-                    {p.nome && <small className="c-email-junto">{p.email}</small>}
                   </span>
                   <span role="cell" className="c-email">
-                    {p.nome ? p.email : ''}
+                    {p.nome && <span>{p.email}</span>}
+                    {/* sem lugar para a coluna Entrou, a data vai ao lado do e-mail */}
+                    <small className="c-entrou-junto">{p.entrouEm ? `entrou em ${diaCurto(p.entrouEm)}` : 'ainda não entrou'}</small>
                   </span>
                   <span role="cell" className="c-papel">
                     <button type="button" className="cfg-papel-da-pessoa" aria-haspopup="dialog" disabled={!podeMudar || p.mestra || p.eu} title={p.eu ? 'Não dá para mudar o seu próprio papel.' : p.mestra ? 'Chave-mestra: sempre administrador.' : undefined} onClick={abrir(p.email, 'papel')}>

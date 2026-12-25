@@ -301,11 +301,11 @@ async function naoVolta(p, cartao, ms, oQue) {
 }
 
 /** Põe Produções fictícias (entraram ontem) e devolve as claquetes, com a data de `dia`. */
-function maisProducoes(db, prefixo, dia, nomes) {
+function maisProducoes(db, prefixo, dia, nomes, codigo = '') {
   const em = sp(mais(hoje, -1), '11:00');
   const agora = new Date().toISOString();
   return nomes.map((nome, i) => {
-    const claquete = `${nome} ${diaMes(dia)}`;
+    const claquete = `${nome} ${diaMes(dia)}${codigo}`;
     db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`${prefixo}-${i}`, claquete, '', 'entrada', em, null, agora, agora);
     return claquete;
   });
@@ -332,7 +332,10 @@ const jaEsta = (p) => p.locator('.desfazer', { hasText: 'Já está no dia' });
     vale mais que a nova. */
 async function outraPessoa(navegador, url, api, db) {
   const dia = mais(hoje, 6);
-  const [PIPA, DANCA, FORRO, SARAU, FEIJOADA, SERESTA, QUERMESSE] = maisProducoes(db, 'prod-outra', dia, ['Pipa no Ar', 'Dança da Vez', 'Forró do Sítio', 'Sarau da Lua', 'Feijoada Boa', 'Seresta Nova', 'Quermesse Azul']);
+  const [PIPA, DANCA, FORRO, SARAU, FEIJOADA, SERESTA] = maisProducoes(db, 'prod-outra', dia, ['Pipa no Ar', 'Dança da Vez', 'Forró do Sítio', 'Sarau da Lua', 'Feijoada Boa', 'Seresta Nova']);
+  // o código solto no nome: o dia a guarda como "(AH)"
+  const [QUERMESSE_AH] = maisProducoes(db, 'prod-codigo', dia, ['Quermesse Azul'], ' AH');
+  const QUERMESSE = QUERMESSE_AH.slice(0, -3);
   const [MARE, VENTO, SOMBRA, FAROL] = maisProducoes(db, 'prod-pauta', mais(hoje, 4), ['Maré Alta', 'Vento Sul', 'Sombra Fresca', 'Farol Aceso']);
   const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
   const posicoes = [
@@ -444,7 +447,7 @@ async function outraPessoa(navegador, url, api, db) {
     await r.continue();
   });
   antes = () => new Promise((ok) => setTimeout(ok, 1500));
-  await outraEscolhe(QUERMESSE, 'g-rui');
+  await outraEscolhe(QUERMESSE_AH, 'g-rui');
   await com('g-rui', QUERMESSE).waitFor();
   await porNa(QUERMESSE, 'g-elis');
   await continua(p, 2500, [0, 1], [com('g-elis', QUERMESSE), com('g-rui', QUERMESSE)], 'o outro editor');

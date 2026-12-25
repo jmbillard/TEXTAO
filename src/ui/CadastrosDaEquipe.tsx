@@ -22,6 +22,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone, type NomeIcone } from './icones';
 import { AbaDaLista, BotaoDeIncluir, Interruptor, NadaNaBusca, Vazio } from './pecas';
+import { SecaoDaConfiguracao } from './pecasDaConfiguracao';
 import { ChipKey, NovaKey, Remover } from './pecasDosCadastros';
 import { Vagas } from './vagas';
 
@@ -41,6 +42,7 @@ const TIPOS: { id: Tipo; nome: string; icone: NomeIcone; um: string }[] = [
   { id: 'editores', nome: 'Editores', icone: 'edicao', um: 'editor' },
   { id: 'redatores', nome: 'Redatores', icone: 'pena', um: 'redator' },
 ];
+const AJUDA_DOS_CADASTROS = 'Os designers, os editores e os redatores. O e-mail do login liga a pessoa ao cadastro; as keys dos editores e dos redatores são as que o PROMeiro reconhece na claquete.';
 const iniciaisDe = (nome: string) =>
   nome
     .split(/\s+/)
@@ -132,19 +134,26 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
   };
 
   return (
-    <section className="cfg-secao cfg-cadastros-aba" aria-label="Cadastros" data-secao="cadastros">
-      {falha && <p className="cfg-falha">{falha}</p>}
-      <div className="cfg-lista-topo">
-        <div className="abas-cad cfg-cad-tipos" role="tablist" aria-label="Designers, editores e redatores">
-          {TIPOS.map((t) => (
-            <AbaDaLista key={t.id} nome={t.nome} icone={<Icone nome={t.icone} tam={16} />} aba={{ ativa: tipo === t.id, total: dados ? pessoasDo(dados, t.id).length : 0, abrir: () => (setTipo(t.id), setNovo(null), setEditando(null)) }} />
-          ))}
-        </div>
-        {pode && !novo && (
+    <SecaoDaConfiguracao
+      id="cfg-cadastros"
+      className="cfg-cadastros-aba"
+      icone="lista"
+      titulo="Cadastros"
+      ajuda={AJUDA_DOS_CADASTROS}
+      mudaNoComputador
+      extra={
+        pode && !novo && (
           <BotaoDeIncluir className="cfg-mais-pessoa" onClick={() => setNovo({ nome: '', email: '' })}>
             + {doTipo.um[0].toUpperCase() + doTipo.um.slice(1)}
           </BotaoDeIncluir>
-        )}
+        )
+      }
+    >
+      {falha && <p className="cfg-falha">{falha}</p>}
+      <div className="abas-cad cfg-cad-tipos" role="tablist" aria-label="Designers, editores e redatores">
+        {TIPOS.map((t) => (
+          <AbaDaLista key={t.id} nome={t.nome} icone={<Icone nome={t.icone} tam={16} />} aba={{ ativa: tipo === t.id, total: dados ? pessoasDo(dados, t.id).length : 0, abrir: () => (setTipo(t.id), setNovo(null), setEditando(null)) }} />
+        ))}
       </div>
       {novo && (
         <form className="cfg-pessoa-email cfg-cad-novo" onSubmit={incluir}>
@@ -249,6 +258,6 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
         </div>
       </div>
       <CaixinhaDoDesfazer caixinha={desfazerAdiado ?? caixinha} />
-    </section>
+    </SecaoDaConfiguracao>
   );
 }

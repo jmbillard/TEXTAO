@@ -149,6 +149,16 @@ describe('a pergunta de V2 e o "já entrou hoje" pelas Produções do PROMeiro (
     expect(await novo.naProducao('Show da Tarde 4/12 (MÊS)')).toMatchObject({ card: 'cardPadrao', claquete: 'Show da Tarde 4/12 (M)' });
   });
 
+  it('a versão nova da quarta chamada acha a Produção gravada como "(D)", como a da B acha a dela; nenhuma acha a primeira', async () => {
+    const db = abrirBanco(':memory:');
+    const producoes = criarProducoes(db);
+    const noBanco = ['Luta 25/11 (D)', 'Luta 25/11 B', 'Luta 25/11', 'Circo 25/11', 'Rodeio 25/11 D'].map((c, i) => linha(`rec${i}`, `card ${c}`, c, ha(9 - i)));
+    await producoes.carregar(criarTrello(ENV, { buscar, consultar: teable(noBanco).consultar }), criarTrello(ENV, { buscar }).config.pracas);
+    const local = criarProducoesLocais(db);
+    expect(['Luta 25/11 D', 'Luta 25/11 B', 'Luta 25/11', 'Rodeio 25/11 D'].map((c) => local.naProducao(c)?.card)).toEqual(['card Luta 25/11 (D)', 'card Luta 25/11 B', 'card Luta 25/11', 'card Rodeio 25/11 D']);
+    expect(['Circo 25/11 D', 'Circo 25/11 B'].map((c) => local.naProducao(c))).toEqual([undefined, undefined]);
+  });
+
   it('o duplicado do dia: as duas fontes concordam, e com o Teable fora a checagem continua', async () => {
     const { antigo, novo } = await preparar();
     // pelo envio (o mesmo caminho do jaEntrouHoje): a claquete de hoje volta "duplicado" sem criar card

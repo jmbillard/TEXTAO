@@ -44,6 +44,8 @@ function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
   return { titulo: '', sub: '', marca: '' };
 }
 
+const comArtigo = (tipo: ExcecaoDaArte['tipo']) => `${{ folga: 'a', ferias: 'as', plantao: 'o', troca: 'a' }[tipo]} ${nomeDaExcecao(tipo)}`;
+
 /** A escala lida: a semana pedida e o que vale para todas (as pessoas, os turnos e o padrão), da última leitura. */
 function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
   const [semanas, setSemanas] = useState<Record<string, SemanaDaEscalaDaArte>>({});
@@ -185,7 +187,7 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
                   }),
               );
             }}
-            tirar={(p, x) => void fazer(() => tirarExcecaoDaArte(x.id)).then((ok) => ok && comDesfazer(`${p.nome}: sem a ${nomeDaExcecao(x.tipo)} de ${diaCurto(x.de)}.`, () => voltarExcecaoDaArte(x.id)))}
+            tirar={(p, x) => void fazer(() => tirarExcecaoDaArte(x.id)).then((ok) => ok && comDesfazer(`${p.nome}: sem ${comArtigo(x.tipo)} de ${diaCurto(x.de)}.`, () => voltarExcecaoDaArte(x.id)))}
           />
         )}
     </SecaoDaConfiguracao>
@@ -357,7 +359,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" titulo="Semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="cfg-parte sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}
@@ -446,7 +448,7 @@ function RodizioDaSupervisaoNaArte({ pessoas, rodizio, podeMudar, mudar }: { pes
   };
   const fora = pessoas.filter((p) => !ordem.includes(p.email));
   return (
-    <div className="cfg-supervisao" role="group" aria-label="Supervisão do plantão">
+    <div className="cfg-parte cfg-supervisao" role="group" aria-label="Supervisão do plantão">
       <h3>Supervisiona plantão</h3>
       <ol className="cfg-supervisao-ordem" aria-label="O rodízio da supervisão, na ordem">
         {ordem.map((email, i) => (
@@ -540,7 +542,7 @@ function BalaoDaCelula({
   }
   const h = lerHorario(aMao);
   const x = celula.excecao;
-  if (x) opcoes.push({ id: 'tirar', nome: x.tipo === 'ferias' ? `Tirar as férias (${diaCurto(x.de)} a ${diaCurto(x.ate)})` : `Tirar a ${nomeDaExcecao(x.tipo)}`, nota: trabalhaPeloPadrao ? '' : 'volta ao padrão', desligada: false, fazer: () => tirar(x) });
+  if (x) opcoes.push({ id: 'tirar', nome: x.tipo === 'ferias' ? `Tirar as férias (${diaCurto(x.de)} a ${diaCurto(x.ate)})` : `Tirar ${comArtigo(x.tipo)}`, nota: trabalhaPeloPadrao ? '' : 'volta ao padrão', desligada: false, fazer: () => tirar(x) });
   return (
     <BalaoDeEscolha
       titulo={pessoa.nome}
