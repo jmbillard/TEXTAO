@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { armazenamento, mudarPrioridade, pode, type AlvoDaPrioridade } from '../dados/armazenamento';
 import { COM_PRIORIDADE, SEM_PRIORIDADE } from '../modelo/prioridade';
+import { CorpoQueAbre } from './ArtesQueRecolhem';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { SEGURAR_MS, gestoNaLista } from './gestoNaLista';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
@@ -71,8 +72,10 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, ehCl
   const chave = chaveDoAlvo(alvo);
   // a passada do grifo (#247): ao aparecer, uma vez e em cascata curta (passadaDoGrifo.ts); ao ligar, passa já; ao
   // desligar, apaga ao contrário e só então sai. Com o movimento reduzido, o CSS não anima e o desligar tira na hora
+  const corpoQueAbre = useContext(CorpoQueAbre);
   const [{ fase, atraso }, setPassada] = useState<{ fase: FaseDoGrifo | null; atraso: number }>(() => {
     if (!alta) return { fase: null, atraso: 0 };
+    if (corpoQueAbre?.current) passadas.chegouEscondida(chave, performance.now());
     const p = passadas.aoAparecer(chave, performance.now());
     return { fase: p.anima ? 'passando' : 'parado', atraso: p.atrasoMs };
   });
