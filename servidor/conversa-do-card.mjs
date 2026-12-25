@@ -14,8 +14,12 @@ import { ROTA_DOS_ANEXOS } from './anexos.mjs';
 /** O arquivo solto e o do comentário apagado ficam um dia (o desfazer do apagar devolve os dois). */
 const UM_DIA = 86_400_000;
 
-/** @param db o SQLite do PROMeiro (as tabelas da conversa são criadas aqui; a dos anexos já existe) */
-export function criarConversaDoCard(db) {
+/**
+ * @param db o SQLite do PROMeiro (as tabelas da conversa são criadas aqui; a dos anexos já existe)
+ * @param o.ondeEsta (id) => o card em que a Produção está agora (a juntada a outra, #608): o comentário e o arquivo que
+ *   chegam durante a junção vão para ele
+ */
+export function criarConversaDoCard(db, { ondeEsta = (id) => id } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS conversa_do_card (
       id TEXT PRIMARY KEY,
@@ -82,7 +86,7 @@ export function criarConversaDoCard(db) {
     // os avisos não vistos, só dos comentários que ainda estão à vista
     guardarArquivo: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, duracao) VALUES (?, 'conversa', ?, ?, ?, ?, ?, ?, ?, ?)"),
     arquivoSolto: db.prepare("SELECT id FROM anexos WHERE tipo = 'conversa' AND id = ? AND chave = ? AND quem = ? AND comentario IS NULL"),
-    ligarArquivo: db.prepare("UPDATE anexos SET comentario = ? WHERE tipo = 'conversa' AND id = ?"),
+    ligarArquivo: db.prepare("UPDATE anexos SET comentario = ?, chave = ? WHERE tipo = 'conversa' AND id = ?"),
     arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
     arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
     // o arquivo de um comentário à vista (nem ele nem o comentário de cima apagados), ou o solto, que ainda vai sair
@@ -168,12 +172,15 @@ export function criarConversaDoCard(db) {
       return l ? paraFora(l) : null;
     },
     /** Um comentário novo (ou a resposta, com o `fio`), os arquivos que subiram para ele e os avisos dos citados, juntos. */
-    criar({ producao, fio = null, autor, papel, texto, arquivos = [], avisos = [], em }) {
+    criar({ producao: pedida, fio: pai = null, autor, papel, texto, arquivos = [], avisos = [], em }) {
       const id = randomUUID();
+      const producao = ondeEsta(pedida);
+      // o comentário de cima que voltou para o outro card (o desfazer do juntar) não leva a resposta
+      const fio = pai && cru(producao, pai) ? pai : null;
       db.exec('BEGIN');
       try {
         q.criar.run(id, producao, fio, String(autor.email).toLowerCase(), autor.nome, papel, texto, em);
-        for (const arquivo of arquivos) q.ligarArquivo.run(id, arquivo);
+        for (const arquivo of arquivos) q.ligarArquivo.run(id, producao, arquivo);
         for (const email of avisos) q.avisar.run(email, id, producao, em);
         db.exec('COMMIT');
       } catch (e) {
@@ -210,7 +217,7 @@ export function criarConversaDoCard(db) {
     guardarArquivo({ producao, nome, mime, dados, quem, em, duracao = null }) {
       const id = randomUUID();
       const b = Buffer.from(dados);
-      q.guardarArquivo.run(id, producao, nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
+      q.guardarArquivo.run(id, ondeEsta(producao), nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
       return arquivoParaFora({ id, nome, mime, tamanho: b.length, duracao });
     },
     /** A transcrição da mensagem de voz (#531) saiu para o n8n: o arquivo mostra "a caminho" até ela voltar. */

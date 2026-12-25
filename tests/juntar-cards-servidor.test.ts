@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHmac } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
@@ -132,8 +132,8 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
   const escritasNoTeable = () => (teable.estado.pedidos as string[]).filter((p) => !p.startsWith('GET ')).length;
   /** O aviso do Trello (o webhook), assinado como o Trello assina. */
   let n = 0;
-  const avisar = async (type: string, data: Record<string, unknown>) => {
-    const texto = JSON.stringify({ action: { id: `acaoDoAviso${++n}`, idMemberCreator: 'membroAna', type, date: new Date().toISOString(), data: { board: { id: 'quadroFalso', name: 'Quadro' }, ...data }, memberCreator: { id: 'membroAna', fullName: 'Ana Souza', username: 'ana' } } });
+  const avisar = async (type: string, data: Record<string, unknown>, em = new Date().toISOString()) => {
+    const texto = JSON.stringify({ action: { id: `acaoDoAviso${++n}`, idMemberCreator: 'membroAna', type, date: em, data: { board: { id: 'quadroFalso', name: 'Quadro' }, ...data }, memberCreator: { id: 'membroAna', fullName: 'Ana Souza', username: 'ana' } } });
     await fetch(`${base}/api/trello/aviso`, { method: 'POST', body: texto, headers: { 'content-type': 'application/json', 'x-trello-webhook': createHmac('sha1', SEGREDO).update(texto + `${PROMEIRO}/api/trello/aviso`).digest('base64') } });
     await app.avisosEmDia();
     await app.avisosEmDia();
@@ -164,7 +164,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
       atracoesNoTeable: producaoDaArte.map((l) => ((l.fields.atracao ?? []) as { id: string }[]).map((x) => x.id)),
     };
   };
-  return { tudo, partes, juntarCom, retomar: () => (app as unknown as { retomarOJuntar: () => Promise<void> }).retomarOJuntar(), teable, db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
+  return { base, tudo, partes, juntarCom, retomar: () => (app as unknown as { retomarOJuntar: () => Promise<void> }).retomarOJuntar(), teable, db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
 }
 
 describe('juntar cards (#495)', () => {
@@ -820,6 +820,18 @@ describe('juntar cards com as escolhas (#608)', () => {
     expect(JSON.parse((y.db.prepare('SELECT artes_marcadas AS m FROM producoes WHERE id = ?').get(y.c) as { m: string }).m)).toEqual(['HOJE (TV)']);
   });
 
+  it('a GC entregue não entrega a GC (A) e a GC (B) por fazer do outro card', async () => {
+    const { juntarCom, desfazer, post, ana, artes, partes, b, c, rio, db } = await comArtes('GC (A) | GC (B)', 'GC');
+    db.prepare("UPDATE producoes SET praca = 'SP' WHERE id = ?").run(rio);
+    expect((await post(ana, '/api/producoes/arte', { producao: c, arte: 'GC', acao: 'marcar' })).status).toBe(200);
+    expect((await juntarCom(b, c, {})).status).toBe(200);
+    // só a GC fica entregue, como a janela mostrou; a linha das três no card só fica quando todas ficarem
+    expect((await partes(rio, c)).corpo.fica.artes).toEqual([{ nome: 'GC', feita: true }, { nome: 'GC (A)', feita: false }, { nome: 'GC (B)', feita: false }]);
+    expect(await artes(c)).toEqual(['GC:false']);
+    expect((await desfazer(b)).status).toBe(200);
+    expect(await artes(c)).toEqual(['GC:true']);
+  });
+
   it('os designers, o fogo e o uso de IA seguem a arte quando ela passa a ter vários tipos ou deixa de ter', async () => {
     const { juntarCom, post, ana, caio, b, c, aberta, linha } = await comArtes('HOJE (CRT)', 'HOJE (RDP) | GC (A) | GC (B)');
     for (const [arte, nivel] of [['HOJE (RDP)', 3], ['GC', 2]] as const) {
@@ -996,7 +1008,7 @@ describe('a conversa do card que sai passa para o que fica (#608)', () => {
     expect((await juntar(b, c)).status).toBe(200);
     const juntos = await textos(c);
     falhar();
-    expect((await desfazer(b)).status).toBe(500);
+    expect((await desfazer(b)).status).toBe(502);
     expect(await textos(c)).toEqual(juntos);
     db.prepare('DROP TRIGGER falha').run();
     expect((await desfazer(b)).status).toBe(200);
@@ -1008,5 +1020,239 @@ describe('a conversa do card que sai passa para o que fica (#608)', () => {
     const chefe = como('chefe@empresa.com');
     expect((await post(chefe, '/api/pendencias/juntar', { producao: c, fica: b })).status).toBe(200);
     expect(await textos(b)).toEqual(['B1', 'C1', 'B1 resposta', 'B2 @Ana Souza']);
+  });
+});
+
+/** O cabeçalho do pedido chega já, e o corpo só quando o teste manda (`solta`). @returns { status: do pedido, solta } */
+const comOCorpoDepois = (base: string, caminho: string, corpo: string, headers = {}) => {
+  const pedido = request(base + caminho, { method: 'POST', headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json', ...headers } });
+  const status = new Promise<number>((ok, falhou) => pedido.on('response', (r) => (r.resume(), ok(r.statusCode!))).on('error', falhou));
+  pedido.flushHeaders();
+  return { status, solta: () => pedido.end(corpo) };
+};
+const passa = (ms = 40) => new Promise((ok) => setTimeout(ok, ms));
+
+describe('a volta que para no meio não perde conteúdo (#608)', () => {
+  const TUDO = { nome: 'sai', atracao: 'sai', prazo: 'sai', descricao: 'sai', roteiro: 'sai', artes: 'juntar', alteracoes: 'juntar', anexos: 'juntar', designers: 'juntar' };
+  const doCard = (n: number, nome: string) => ({ card: { id: card(n), name: nome } });
+  const arquivado = { ...doCard(52, 'NOVELA SINFONIA 20-12 SP'), old: { closed: false } };
+  const estadoDe = (db: Banco) => (db.prepare('SELECT estado FROM juntadas ORDER BY em DESC').get() as { estado: string }).estado;
+
+  it.each([8, 9, 10, 11])('o desfazer que para na escrita %i do Trello: o aviso de lá e o relógio não atrapalham, e ele termina sozinho', async (ate) => {
+    const { juntarCom, desfazer, b, c, db, tudo, trello, artes, avisar, retomar, naTela } = await cheio();
+    const antes = tudo();
+    expect((await juntarCom(b, c, TUDO, { VINHETA: 'VINHETA NOVA', GC: null })).status).toBe(200);
+    const juntas = await artes(c);
+    let n = 0;
+    trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n >= ate;
+    const parou = await desfazer(b);
+    expect([parou.status, parou.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não terminou.*voltam sozinhos/)]);
+    // o checklist pela metade não muda o card que fica, nem pela leitura nem pelas ações
+    await avisar('addChecklistToCard', { ...doCard(53, 'Jornal'), checklist: { id: trello.estado.checklists.find((l) => l.card === card(53))?.id ?? 'x', name: 'ARTES' } });
+    await avisar('deleteCheckItem', { ...doCard(53, 'Jornal'), checklist: { id: 'x', name: 'ARTES' }, checkItem: { id: 'y', name: 'CHROMA', state: 'incomplete' } });
+    expect(await artes(c)).toEqual(juntas);
+    // nem os 60 s
+    db.prepare("UPDATE juntadas SET em = '2020-01-01T00:00:00.000Z'").run();
+    trello.estado.recusar = null;
+    await retomar();
+    igualAoDeAntes(tudo(), antes);
+    expect(await naTela()).toContain(b);
+    expect((await desfazer(b)).status).toBe(409);
+  });
+
+  it('o segundo Desfazer, depois de o card mudar, também termina; o prazo mudado no meio fica', async () => {
+    const { juntarCom, desfazer, b, c, db, trello, post, como, linha } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    let n = 0;
+    trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n >= 4 && 503;
+    expect((await desfazer(b)).status).toBe(502);
+    trello.estado.recusar = null;
+    const prazo = '2027-02-02T12:00:00.000Z';
+    expect((await post(como('chefe@empresa.com'), '/api/producoes/prazo', { producao: c, prazo })).status).toBe(200);
+    expect((await desfazer(b)).status).toBe(200);
+    expect(linha(b).apagada).toBeNull();
+    expect([trello.cardDe(card(53)).prazo, db.prepare('SELECT prazo_em FROM producoes WHERE id = ?').get(c)]).toEqual([prazo, { prazo_em: prazo }]);
+  });
+
+  it('o servidor que cai com o desfazer no meio termina na subida, uma vez só', async () => {
+    const { juntarCom, desfazer, b, c, tudo, trello, retomar } = await cheio();
+    const antes = tudo();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    trello.estado.recusar = (p) => p.metodo !== 'GET' && 503;
+    expect((await desfazer(b)).status).toBe(502);
+    trello.estado.recusar = null;
+    trello.estado.atraso = 5;
+    await Promise.all([retomar(), retomar(), desfazer(b)]);
+    await retomar();
+    trello.estado.atraso = 0;
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('a leitura do Trello que começou antes do juntar não tira as artes que chegaram', async () => {
+    const { juntarCom, b, c, db, artes, avisar, trello } = await cheio();
+    let solta = () => {};
+    const espera = new Promise<void>((ok) => (solta = ok));
+    const buscar = trello.buscar;
+    let presas = 0;
+    // a primeira leitura do checklist de C responde com o de antes, só depois da junção
+    trello.buscar = async (u, i) => {
+      const r = await buscar(u, i);
+      if (!presas && (i?.method ?? 'GET') === 'GET' && u.includes(`/cards/${card(53)}`)) (presas++, await espera);
+      return r;
+    };
+    const lido = avisar('addChecklistToCard', { ...doCard(53, 'Jornal'), checklist: { id: 'x', name: 'ARTES' } });
+    await passa();
+    expect(presas).toBe(1);
+    const juntou = await juntarCom(b, c, TUDO);
+    solta();
+    await lido;
+    expect(juntou.status).toBe(200);
+    expect((await artes(c)).join()).toMatch(/LETTERING/);
+    expect(db.prepare("SELECT antes FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada'").all(c)).toEqual([]);
+  });
+
+  it.each(['comentario', 'arquivo'])('o %s que chega durante a junção vai para o card que fica', async (tipo) => {
+    const { juntar, b, c, base, db } = await cheio();
+    const pedido =
+      tipo === 'comentario'
+        ? comOCorpoDepois(base, `/api/producoes/${b}/conversa`, JSON.stringify({ texto: 'escrito no meio' }))
+        : comOCorpoDepois(base, `/api/producoes/${b}/conversa/arquivo`, 'conteúdo fictício', { 'content-type': 'application/octet-stream', 'x-arquivo': 'nota.txt' });
+    await passa();
+    expect((await juntar(b, c)).status).toBe(200);
+    pedido.solta();
+    expect(await pedido.status).toBe(201);
+    const onde = tipo === 'comentario' ? db.prepare("SELECT producao AS id FROM conversa_do_card WHERE texto = 'escrito no meio'").get() : db.prepare("SELECT chave AS id FROM anexos WHERE nome = 'nota.txt'").get();
+    expect(onde).toEqual({ id: c });
+  });
+
+  it('o arquivamento que chega depois de "Nada mudou" não tira o card da tela, e o card volta no Trello', async () => {
+    const { juntarCom, b, c, trello, avisar, naTela, retomar, db } = await cheio();
+    trello.estado.recusar = (p) => p.consulta.closed === 'true';
+    expect((await juntarCom(b, c, TUDO)).corpo.erro).toMatch(/Nada mudou\.$/);
+    expect(estadoDe(db)).toBe('falhou');
+    trello.estado.recusar = null;
+    // o Trello arquivou mesmo assim, e o aviso chega atrasado
+    trello.cardDe(card(52)).arquivado = true;
+    await avisar('updateCard', { ...arquivado, card: { ...arquivado.card, closed: true }, list: { id: 'entradaSP', name: 'SP ENTRADA' } });
+    expect(await naTela()).toContain(b);
+    await retomar();
+    expect(trello.cardDe(card(52)).arquivado).toBe(false);
+    // o arquivado de verdade, bem depois da junção, sai da tela
+    db.prepare("UPDATE juntadas SET em = ?, terminou_em = ?").run(ha(0.5), ha(0.4));
+    trello.cardDe(card(52)).arquivado = true;
+    await avisar('updateCard', { ...arquivado, card: { ...arquivado.card, closed: true }, list: { id: 'entradaSP', name: 'SP ENTRADA' } });
+    expect(await naTela()).not.toContain(b);
+    await retomar();
+    expect(trello.cardDe(card(52)).arquivado).toBe(true);
+  });
+
+  it('o arquivamento fora de ordem, depois do desfazer, também não tira o card da tela', async () => {
+    const { juntarCom, desfazer, b, c, avisar, naTela, trello, retomar } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    const quando = new Date().toISOString();
+    expect((await desfazer(b)).status).toBe(200);
+    await avisar('updateCard', { ...arquivado, card: { ...arquivado.card, closed: true }, list: { id: 'entradaSP', name: 'SP ENTRADA' } }, quando);
+    await retomar();
+    expect(await naTela()).toContain(b);
+    expect(trello.cardDe(card(52)).arquivado).toBe(false);
+  });
+
+  it('a volta que o Trello nunca aceita: depois de 5 recusas os cards ficam livres, com o aviso na Manutenção', async () => {
+    const { juntarCom, juntar, b, c, a, trello, retomar, post, como, db } = await cheio();
+    const chefe = como('chefe@empresa.com');
+    const manutencao = async () => ((await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias).itens;
+    const itens = trello.itensDe(card(53));
+    trello.estado.recusar = (p) => p.consulta.closed === 'true' || (p.metodo === 'PUT' && p.consulta.name === 'Jornal da Noite 21/12 SP');
+    expect((await juntarCom(b, c, TUDO)).corpo.erro).toMatch(/ainda não voltou/);
+    expect((await manutencao()).manutencao).toEqual([]);
+    for (let i = 0; i < 4; i++) await retomar();
+    expect(estadoDe(db)).toBe('falhou');
+    // o resto voltou: só o nome recusado ficou
+    expect(trello.itensDe(card(53))).toEqual(itens);
+    const aviso = { id: `juntar:${c}`, tipo: 'juntar', producao: c, desfeita: false, erro: expect.stringMatching(/400/), outro: { titulo: 'NOVELA SINFONIA 20-12 SP', codigo: expect.any(String) } };
+    expect((await manutencao()).manutencao).toEqual([expect.objectContaining(aviso)]);
+    expect((await post(chefe, '/api/pendencias/voltar-o-trello', { producao: c })).status).toBe(502);
+    // "Deixar assim" tira o aviso, e o desfazer do passo o traz de volta
+    expect((await post(chefe, '/api/pendencias/deixar-o-trello', { producao: c })).status).toBe(200);
+    let l = await manutencao();
+    expect(l.manutencao).toEqual([]);
+    expect(l.resolvidos[0]).toMatchObject({ lista: 'manutencao', itens: [{ verbo: 'Voltar a avisar', naoDesfaz: null }] });
+    expect((await post(chefe, '/api/pendencias/desfazer', { passo: l.resolvidos[0].id })).status).toBe(200);
+    l = await manutencao();
+    expect([l.manutencao.length, l.resolvidos.length]).toEqual([1, 0]);
+    // "Tentar de novo", com o Trello aceitando
+    trello.estado.recusar = null;
+    expect((await post(chefe, '/api/pendencias/voltar-o-trello', { producao: c })).status).toBe(200);
+    expect(trello.cardDe(card(53)).nome).toBe('Jornal da Noite 21/12 SP');
+    expect((await manutencao()).manutencao).toEqual([]);
+    expect((await juntar(b, a)).status).toBe(200);
+  });
+
+  it('o desfazer que o Trello nunca aceita termina no PROMeiro, com o aviso', async () => {
+    const { juntarCom, desfazer, b, c, db, trello, retomar, como, linha } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    trello.estado.recusar = (p) => p.metodo === 'PUT' && p.consulta.name === 'Jornal da Noite 21/12 SP';
+    expect((await desfazer(b)).status).toBe(502);
+    for (let i = 0; i < 4; i++) await retomar();
+    expect([estadoDe(db), linha(b).apagada]).toEqual(['desfeita', null]);
+    const { itens } = (await (await como('chefe@empresa.com')('/api/pendencias')).json()) as EntradaDasPendencias;
+    expect(itens.manutencao).toEqual([expect.objectContaining({ tipo: 'juntar', producao: c, desfeita: true })]);
+  });
+
+  it.each([1, 4, 8, 11])('o que o Trello não aceitou voltar, da escrita %i em diante, não mexe nas artes do card; "Tentar de novo" termina', async (ate) => {
+    const { juntarCom, desfazer, b, c, db, tudo, trello, retomar, avisar, artes, post, como } = await cheio();
+    const antes = tudo();
+    const daC = await artes(c);
+    expect((await juntarCom(b, c, TUDO, { VINHETA: 'VINHETA NOVA', GC: null })).status).toBe(200);
+    let n = 0;
+    trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n >= ate;
+    expect((await desfazer(b)).status).toBe(502);
+    for (let i = 0; i < 4; i++) await retomar();
+    expect(estadoDe(db)).toBe('desfeita');
+    const ler = () => avisar('addChecklistToCard', { ...doCard(53, 'Jornal'), checklist: { id: 'x', name: 'ARTES' } });
+    await ler();
+    expect(await artes(c)).toEqual(daC);
+    trello.estado.recusar = null;
+    expect((await post(como('chefe@empresa.com'), '/api/pendencias/voltar-o-trello', { producao: c })).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+    await ler();
+    expect(await artes(c)).toEqual(daC);
+  });
+
+  it('o Trello fora do ar não gasta as tentativas', async () => {
+    const { juntarCom, b, c, db, tudo, trello, retomar } = await cheio();
+    const antes = tudo();
+    trello.estado.perder = (p) => p.consulta.closed === 'true';
+    trello.estado.recusar = (p) => p.consulta.closed === 'false' && 503;
+    expect((await juntarCom(b, c, TUDO)).status).toBe(502);
+    for (let i = 0; i < 8; i++) await retomar();
+    expect(estadoDe(db)).toBe('voltando');
+    trello.estado.recusar = trello.estado.perder = null;
+    await retomar();
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('a volta atrasada não passa por cima do prazo mudado enquanto voltava', async () => {
+    const { juntarCom, b, c, trello, retomar, post, como } = await cheio();
+    trello.estado.perder = (p) => p.consulta.closed === 'true';
+    trello.estado.recusar = (p) => p.consulta.closed === 'false' && 503;
+    expect((await juntarCom(b, c, TUDO)).status).toBe(502);
+    trello.estado.recusar = trello.estado.perder = null;
+    const prazo = '2027-02-02T12:00:00.000Z';
+    expect((await post(como('chefe@empresa.com'), '/api/producoes/prazo', { producao: c, prazo })).status).toBe(200);
+    await retomar();
+    expect(trello.cardDe(card(53)).prazo).toBe(prazo);
+  });
+
+  it('o designer da arte e o fogo mudados durante a gravação: nada se grava, e a mudança fica', async () => {
+    for (const [coluna, valor] of [['fogo_das_artes', '{"CHROMA":3}'], ['designers_das_artes', '{"CHROMA":["Ana Souza"]}']]) {
+      const { juntarCom, b, c, db, trello } = await cheio();
+      trello.estado.recusar = (p) => (p.consulta.closed === 'true' && db.prepare(`UPDATE producoes SET ${coluna} = ? WHERE id = ?`).run(valor, c), false);
+      const r = await juntarCom(b, c, TUDO);
+      expect([r.status, r.corpo.erro], coluna).toEqual([409, expect.stringMatching(/mudou enquanto juntava/)]);
+      expect(db.prepare(`SELECT ${coluna} AS v FROM producoes WHERE id = ?`).get(c)).toEqual({ v: valor });
+      await parar?.();
+      parar = null;
+    }
   });
 });

@@ -30,7 +30,7 @@
  * (as keys numa lista, o caminho ou a categoria num texto) e guarda o passo. A entrada leva os caminhos das pastas de
  * todas as atrações (`caminhos`), para o autocompletar e o sistema de quem vê.
  * A Manutenção (#602, servidor/manutencao-das-pendencias.mjs): a Produção fora do Trello e o apagar que parou no meio,
- * com POST /api/pendencias/manter-sem-card, /tentar-de-novo e /deixar-no-teable { producao } (cada um vira um passo); o
+ * com POST /api/pendencias/manter-sem-card, /tentar-de-novo, /deixar-no-teable, /voltar-o-trello e /deixar-o-trello { producao } (cada um vira um passo); o
  * apagar da Produção fora do Trello (só no PROMeiro) é o /apagar com { lista: 'manutencao' }. Cada ação devolve o passo
  * ({ lista, itens }) e o `agir` o guarda nos Resolvidos.
  *
@@ -150,7 +150,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   let daClaquete = () => '';
   const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
   const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
-  const manutencao = criarManutencao({ db, producoes, apagarDoCard, porDe, relogio });
+  const manutencao = criarManutencao({ db, producoes, apagarDoCard, juntarCards, porDe, relogio });
   const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas });
   /** O cadastro das atrações, lido uma vez por pedido (os nomes do seletor das Produções e a aba Atrações). */
   const lerCadastro = async () => {

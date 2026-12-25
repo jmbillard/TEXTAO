@@ -517,7 +517,9 @@ export function artesDoChecklist({ artes, artesMarcadas, etapa = null }) {
 export function artesFeitas({ artes, artesMarcadas, etapa = null }) {
   const marcadas = new Set(artesMarcadas.map(chaveDeArte));
   // #255: o card Entregue conta como tudo pronto (os entregues de antes, sem as marcas, aparecem riscados)
-  return artesAgrupadas(artes).map((a) => ({ ...a, feita: etapa === 'entregue' || marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
+  // a marca no nome da arte vale para todos os tipos dela, menos quando um item se chama assim (#608): aí, é só dele
+  const naArte = (a) => marcadas.has(chaveDeArte(a.nome)) && !a.itens.some((i) => chaveDeArte(i) === chaveDeArte(a.nome));
+  return artesAgrupadas(artes).map((a) => ({ ...a, feita: etapa === 'entregue' || naArte(a) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
 }
 
 /** Por quanto tempo o pedido avulso que chegou aparece como "novo" na Entrada (#211). */

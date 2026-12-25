@@ -21,10 +21,10 @@ export const apagarProducaoPelasPendencias = (producao: string, fica: string | n
 export const juntarPelasPendencias = ({ sai, ...pedido }: PedidoDoJuntar) =>
   mandarOJuntar({ sai, pedido: pedido.pedido }, () => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, ...pedido }) })).then((r) => r?.passo ?? null);
 /** As ações da Manutenção que escrevem pela própria rota (o Apagar vai pelo `apagarProducaoPelasPendencias`). */
-export type AcaoDaManutencao = 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable';
+export type AcaoDaManutencao = 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable' | 'voltar-o-trello' | 'deixar-o-trello';
 /** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */
 export const agirNaManutencao = (acao: AcaoDaManutencao, producao: string) =>
-  pedir<{ feito: true; producao: string; passo: string }>(`/api/pendencias/${acao}`, { method: 'POST', body: JSON.stringify({ producao }) });
+  pedir<{ feito: true; producao: string; passo?: string }>(`/api/pendencias/${acao}`, { method: 'POST', body: JSON.stringify({ producao }) });
 /** A aba Atrações das Pendências (#600): grava as keys ou a categoria pelo cadastro de atrações e guarda o passo. A key
     que já é de outra atração volta com `conferir`, sem gravar, até o `mesmoAssim`. */
 export const gravarNaAtracaoPelasPendencias = (atracao: string, { campo, valor }: GravarNaAtracao, mesmoAssim = false) =>

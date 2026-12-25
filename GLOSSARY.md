@@ -729,9 +729,10 @@ _Evitar_: Pendências (é a tela)
 A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados, em cinco
 abas: **Atrações** (as do cadastro sem key ou sem categoria, #600), **Produções** (sem atração ou sem redator, #597,
 #598), **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os que a tela antiga ignorou; o endereço
-antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello e o apagar que parou,
-#602) e **Resolvidos**. A praça, acima das abas, vale para todas; a aba sem nada mostra só o ícone, sem o zero. Nas
-Duplicadas, cada caso abre só no clique (no computador, no painel ao lado; no celular, dentro do cartão) com a tabela
+antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello, o apagar que parou,
+#602, e o juntar que o Trello não aceitou voltar, #608) e **Resolvidos**. A praça, acima das abas, vale para todas; a
+aba sem nada mostra só o ícone, sem o zero. Nas Duplicadas, cada caso abre só no clique (no computador, no painel ao
+lado; no celular, dentro do cartão) com a tabela
 dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card X"), com a confirmação embaixo dele: o
 Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o visto. Antes de apagar, o PROMeiro confere
 no Trello o card que sai e o que fica: o que não existe mais lá ganha a marca **fora do Trello** e nada se apaga (com o
@@ -1403,6 +1404,9 @@ abre também pelo arrasto, nas Produções:
   registra, e o card que sai é arquivado no Trello com um comentário apontando para o que fica. No PROMeiro, a Produção
   do card que sai é **apagada**, não arquivada, para não contar duas vezes nos dados da produção (decisão do usuário,
   09/12/2026); o desfazer (60 s) a devolve, como no Apagar, e devolve o card que ficou como era.
+  O desfazer que começa vai até o fim: se o Trello falha no meio, o PROMeiro continua tentando, e até terminar o checklist
+  do Trello não muda os dois cards. O juntar que não vale volta do mesmo jeito. O que o Trello recusa 5 vezes seguidas fica
+  como está lá: os dois cards ficam livres, e a Manutenção das Pendências avisa, com "Tentar de novo" e "Deixar assim".
 As duas têm desfazer e a mesma permissão de atribuir arte na praça.
 _Evitar_: merge, mesclar, fundir
 

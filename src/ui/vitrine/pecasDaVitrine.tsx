@@ -684,7 +684,7 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
 }
 
 const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', url: null, tambem: null } as const;
-const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} } };
+const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} }, juntar: { tentarDeNovo: () => {}, deixar: () => {} } };
 
 const CAMPOS_FEITOS = (['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const).map((id) => ({ id, feito: true }));
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
@@ -1280,6 +1280,9 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('fora do Trello, com a duplicada apagada hoje', () => <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'fora:p3', producao: 'p3', tipo: 'fora', como: 'movido', url: 'https://trello.com/c/ficticio', artes: { entregues: 0, total: 0 }, apagadaHoje: '9ddf' }} acoes={ACOES_DO_AVISO} />, { largo: true }),
       v('o apagar que parou no Teable', () => (
         <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'apagar:p4', producao: 'p4', titulo: 'Giro do Bairro 02/12 RJ', praca: 'RJ', codigo: '4186', tipo: 'apagar', por: 'Ana Exemplo', teable: true, trello: false, erro: 'tempo esgotado' }} acoes={ACOES_DO_AVISO} recusa="Parou de novo: tempo esgotado." />
+      ), { largo: true }),
+      v('o juntar que o Trello não deixou voltar', () => (
+        <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'juntar:p5', producao: 'p5', tipo: 'juntar', url: 'https://trello.com/c/ficticio', outro: { titulo: 'VIRADA NA AVENIDA 31/12', codigo: '9ddf' }, desfeita: false, erro: 'Trello respondeu 400: invalid value' }} acoes={ACOES_DO_AVISO} />
       ), { largo: true }),
     ],
   },

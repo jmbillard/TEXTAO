@@ -58,11 +58,24 @@ export const CORPO_DO_JUNTAR = 64 * 1024;
 /** As colunas da Produção que a junção muda: a foto delas é o que o desfazer devolve. */
 const DA_FOTO = ['claquete', 'claquete_id', 'atracao', 'prazo_em', 'descricao', 'roteiro_id', 'exibicao_em', 'texto_visto', 'etapa', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_renomeadas', 'artes_marcadas', 'artes_origem', 'artes_ordem', 'artes_em_duvida', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes'];
 
+/** A coluna de cada campo que a junção muda, como na foto. */
+const COLUNA_DO_CAMPO = { claquete: 'claquete', atracao: 'atracao', prazo: 'prazo_em', descricao: 'descricao' };
+
 const NAO_ESTA = { status: 404, corpo: { erro: 'Esse card não está mais na tela.' } };
 const SEM_PERMISSAO_DO_PRAZO = { status: 403, corpo: { erro: 'Mudar o prazo do card que fica é de quem tem a permissão do prazo ou de quem criou a Produção: nada foi juntado.' } };
 const OCUPADA = { status: 409, corpo: { erro: 'Um destes cards está sendo juntado agora. Tente de novo daqui a pouco.' } };
 const VOLTANDO = { status: 409, corpo: { erro: 'Um destes cards ainda está voltando no Trello de uma junção que falhou. Tente de novo daqui a pouco.' } };
 const motivo = (e) => (e instanceof Error ? e.message : String(e));
+/** O Trello recusou o pedido em si: repetir não adianta. O excesso (429), o tempo (408) e o acesso (401, 403) passam. */
+const naoAceita = (erro) => / respondeu 4(?!01|03|08|29)\d\d /.test(erro);
+/** Quantas recusas seguidas antes de seguir sem aquela volta, com o aviso na Manutenção das Pendências. */
+const LIMITE_DE_RECUSAS = 5;
+/** Por quanto tempo depois de terminar a junção ainda responde pelo arquivamento atrasado do card que saía. */
+const ARQUIVAMENTO_ATRASADO_MS = 24 * 3_600_000;
+/** O PROMeiro tem a junção gravada (feita, ou ainda se desfazendo)? */
+const gravada = (l) => l.estado === 'feita' || l.estado === 'desfazendo';
+/** O que sobrou de uma junção, como a tabela guarda. */
+const comoResto = (voltas) => (voltas.length ? JSON.stringify(voltas) : null);
 const semTrello = (t) => !t?.config?.chave || !t?.config?.token || !t.arquivarCard;
 /** O card que o Trello tem: com card e não fora do Trello. */
 const noTrello = (p) => !!p.cardId && !p.foraDoTrello;
@@ -104,8 +117,9 @@ const CONTRARIO = {
  * @param deps.depois async (id) => o que muda depois no destino (as etiquetas automáticas)
  * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), podePrazo(eu, id), porDe(eu),
  *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
- *   pessoas dos cards }
- * @returns { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, emCurso, retomar, rota, caminhos }
+ *   pessoas dos cards, mudou() avisa as telas abertas }
+ * @returns { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, parada, vez, arquivouAtrasado, avisos,
+ *   tentarDeNovo, deixarAssim, deixado, voltarAAvisar, emCurso, retomar, rota, caminhos }
  */
 export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS juntadas (
@@ -122,17 +136,30 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     desfeita_em TEXT
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS juntadas_sai ON juntadas (sai, em)');
+  // #608: a volta que o Trello recusa (quantas vezes seguidas, o que sobrou dela, o porquê e quando se deixou de avisar)
+  const colunas = new Set(db.prepare('PRAGMA table_info(juntadas)').all().map((c) => c.name));
+  for (const [nome, tipo] of [['tentativas', 'INTEGER NOT NULL DEFAULT 0'], ['resto', 'TEXT'], ['erro', 'TEXT'], ['deixado_em', 'TEXT'], ['terminou_em', 'TEXT']]) if (!colunas.has(nome)) db.exec(`ALTER TABLE juntadas ADD COLUMN ${nome} ${tipo}`);
   const q = {
     criar: db.prepare("INSERT INTO juntadas (id, sai, fica, em, quem_email, quem_nome, estado, plano) VALUES (?, ?, ?, ?, ?, ?, 'juntando', ?)"),
     voltas: db.prepare('UPDATE juntadas SET voltas = ? WHERE id = ?'),
     estado: db.prepare('UPDATE juntadas SET estado = ? WHERE id = ?'),
     feita: db.prepare("UPDATE juntadas SET estado = 'feita', em = ?, promeiro = ? WHERE id = ?"),
-    desfeita: db.prepare("UPDATE juntadas SET estado = 'desfeita', desfeita_em = ? WHERE id = ?"),
+    um: db.prepare('SELECT * FROM juntadas WHERE id = ?'),
+    desfazendo: db.prepare("UPDATE juntadas SET estado = 'desfazendo', tentativas = 0, plano = json_set(plano, '$.desfazPor', json(?)) WHERE id = ?"),
+    desfeita: db.prepare("UPDATE juntadas SET estado = 'desfeita', desfeita_em = ?1, terminou_em = ?1, resto = ?2, erro = ?3 WHERE id = ?4"),
+    falhou: db.prepare("UPDATE juntadas SET estado = 'falhou', terminou_em = ?, resto = ?, erro = ? WHERE id = ?"),
+    tentou: db.prepare('UPDATE juntadas SET tentativas = ?, erro = ? WHERE id = ?'),
+    resto: db.prepare('UPDATE juntadas SET resto = ? WHERE id = ?'),
+    restoNovo: db.prepare('UPDATE juntadas SET resto = ?, tentativas = 0, deixado_em = NULL WHERE id = ?'),
+    esquecerResto: db.prepare('UPDATE juntadas SET resto = NULL WHERE resto IS NOT NULL AND (sai IN (?1, ?2) OR fica IN (?1, ?2))'),
+    comResto: db.prepare('SELECT * FROM juntadas WHERE resto IS NOT NULL AND deixado_em IS NULL ORDER BY em'),
+    deixar: db.prepare('UPDATE juntadas SET deixado_em = ? WHERE id = ?'),
+    ultimaDoCard: db.prepare('SELECT j.* FROM juntadas j JOIN producoes p ON p.id = j.sai WHERE p.card_id = ? ORDER BY j.em DESC LIMIT 1'),
     ultimaDe: db.prepare('SELECT * FROM juntadas WHERE sai = ? ORDER BY em DESC LIMIT 1'),
     // as que não foram até o fim: a que parou no meio e a que o Trello ainda não deixou voltar
-    paradas: db.prepare("SELECT * FROM juntadas WHERE estado IN ('juntando', 'voltando') ORDER BY em DESC"),
-    paradasDe: db.prepare("SELECT * FROM juntadas WHERE estado IN ('juntando', 'voltando') AND (sai IN (?1, ?2) OR fica IN (?1, ?2)) ORDER BY em DESC"),
-    voltandoNoCard: db.prepare("SELECT 1 FROM juntadas j JOIN producoes p ON p.id IN (j.sai, j.fica) WHERE j.estado IN ('juntando', 'voltando') AND p.card_id = ? LIMIT 1"),
+    paradas: db.prepare("SELECT * FROM juntadas WHERE estado IN ('juntando', 'voltando', 'desfazendo') ORDER BY em DESC"),
+    paradasDe: db.prepare("SELECT * FROM juntadas WHERE estado IN ('juntando', 'voltando', 'desfazendo') AND (sai IN (?1, ?2) OR fica IN (?1, ?2)) ORDER BY em DESC"),
+    voltandoNoCard: db.prepare("SELECT 1 FROM juntadas j JOIN producoes p ON p.id IN (j.sai, j.fica) WHERE j.estado IN ('juntando', 'voltando', 'desfazendo') AND p.card_id = ? LIMIT 1"),
     foto: db.prepare(`SELECT ${DA_FOTO.join(', ')} FROM producoes WHERE id = ?`),
     daClaquete: db.prepare('UPDATE producoes SET claquete_id = ? WHERE id = ?'),
     doRoteiro: db.prepare('UPDATE producoes SET roteiro_id = ?, exibicao_em = COALESCE(exibicao_em, ?), texto_visto = ?, artes_origem = ?, artes_ordem = NULL, artes_em_duvida = ? WHERE id = ?'),
@@ -146,13 +173,19 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   };
   const ocupadas = new Set();
   const emAndamento = new Map();
+  const vezes = new Map();
+  const emVolta = new Set();
   const membroDe = (nome) => designers().find((d) => nomeComparavel(d.nome) === nomeComparavel(nome)) ?? null;
   const agora = () => relogio().toISOString();
 
   /** Os itens das artes do card, um por um: [{ nome, feita, arte (o nome da arte dele no card, a de vários tipos sem o tipo) }]. */
   function itensDasArtes(p) {
     const marcadas = new Set(p.artesMarcadas.map(chaveDeArte));
-    return artesFeitas(p).flatMap((a) => a.itens.map((nome) => ({ nome, arte: a.nome, feita: p.etapa === 'entregue' || marcadas.has(chaveDeArte(a.nome)) || marcadas.has(chaveDeArte(nome)) })));
+    return artesFeitas(p).flatMap((a) => {
+      // a marca no nome da arte vale para todos os tipos dela, menos quando um item se chama assim: aí, é dele
+      const daArte = marcadas.has(chaveDeArte(a.nome)) && !a.itens.some((nome) => chaveDeArte(nome) === chaveDeArte(a.nome));
+      return a.itens.map((nome) => ({ nome, arte: a.nome, feita: p.etapa === 'entregue' || daArte || marcadas.has(chaveDeArte(nome)) }));
+    });
   }
   /** A Produção com as partes que a confirmação compara (src/modelo/escolhasDoJuntar.ts). */
   function comPartes(id, atracaoDaClaquete) {
@@ -371,8 +404,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         const membro = membroDe(nome).membro;
         if (!noCard.includes(membro)) passos.push({ ...passoDoMembro(fica, true, membro, t), volta: () => [{ tipo: 'membro-saiu', card: fica.cardId, membro }] });
       }
-      if (p.claquete !== fica.claquete) passos.push({ nome: 'nome-do-card', fazer: () => t.renomearCard(fica.cardId, p.claquete), volta: () => [{ tipo: 'nome-do-card', card: fica.cardId, nome: fica.claquete }] });
-      if (p.prazo !== fica.prazoEm) passos.push({ nome: 'prazo-mudou', fazer: () => t.mudarPrazoDoCard(fica.cardId, p.prazo), volta: () => [{ tipo: 'prazo', card: fica.cardId, prazo: fica.prazoEm }] });
+      if (p.claquete !== fica.claquete) passos.push({ nome: 'nome-do-card', fazer: () => t.renomearCard(fica.cardId, p.claquete), volta: () => [{ tipo: 'nome-do-card', card: fica.cardId, nome: fica.claquete, posto: p.claquete }] });
+      if (p.prazo !== fica.prazoEm) passos.push({ nome: 'prazo-mudou', fazer: () => t.mudarPrazoDoCard(fica.cardId, p.prazo), volta: () => [{ tipo: 'prazo', card: fica.cardId, prazo: fica.prazoEm, posto: p.prazo }] });
       if (p.reabre) {
         const r = reabrir(fica, { trello: t, pracas: pracas() });
         const saida = pracaDasListas(fica, pracas())?.saida ?? '';
@@ -412,8 +445,26 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     }
   }
 
-  /** Faz um contrário guardado no Trello; o que o Trello já não tem (404) conta como feito. */
-  async function aplicar(t, v) {
+  /** O valor que o card que fica volta a ter no Trello: o de antes da junção ou, se mudou no PROMeiro depois dela, o de
+      agora. Sem a junção gravada no PROMeiro, vale sempre o de agora. */
+  function deVolta(l, { posto }, campo, antes) {
+    const agoraNoCard = producoes.uma(l.fica)?.[campo] ?? null;
+    return gravada(l) && (posto === undefined || (posto ?? '') === (agoraNoCard ?? '')) ? antes : agoraNoCard;
+  }
+  /** Põe no card o valor de volta, e de novo se ele mudou no PROMeiro enquanto o Trello gravava. */
+  async function porDeVolta(valor, por) {
+    for (let i = 0; i < 3; i++) {
+      const v = valor();
+      await por(v);
+      if (valor() === v) return;
+    }
+  }
+  /** O membro está no card do PROMeiro? (sem a junção gravada, é o PROMeiro que diz quem fica no card) */
+  const estaNoCard = (l, membro) => (producoes.uma(l.fica)?.designers ?? []).some((nome) => membroDe(nome)?.membro === membro);
+
+  /** Faz um contrário guardado da junção `l` no Trello; o que o Trello já não tem (404) conta como feito. */
+  async function aplicar(t, v, l) {
+    const etapa = () => producoes.uma(l.fica)?.etapa;
     const feitos = {
       'item-apagado': () => t.apagarItemDoCard(v.lista, v.item),
       'item-incluido': () => tirarOIncluido(t, v),
@@ -421,17 +472,19 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       'item-renomeado': () => t.renomearItemDoCard(v.card, v.item, v.nome),
       'checklist-apagado': () => t.apagarChecklist(v.lista),
       'item-marcado': () => t.marcarItemDoCard(v.card, v.item, v.feito),
-      'membro-saiu': () => t.sairDoCard(v.card, v.membro),
-      'membro-entrou': () => t.entrarNoCard(v.card, v.membro),
-      'nome-do-card': () => t.renomearCard(v.card, v.nome),
-      prazo: () => t.mudarPrazoDoCard(v.card, v.prazo),
+      'membro-saiu': async () => void ((gravada(l) || !estaNoCard(l, v.membro)) && (await t.sairDoCard(v.card, v.membro))),
+      'membro-entrou': async () => void ((gravada(l) || estaNoCard(l, v.membro)) && (await t.entrarNoCard(v.card, v.membro))),
+      'nome-do-card': () => porDeVolta(() => deVolta(l, v, 'claquete', v.nome), (nome) => t.renomearCard(v.card, nome)),
+      prazo: () => porDeVolta(() => deVolta(l, v, 'prazoEm', v.prazo), (prazo) => t.mudarPrazoDoCard(v.card, prazo)),
       'atracao-no-teable': () => noTeable.ligar(v.card, { exatos: v.links }),
-      'card-movido': () => t.moverCardEmSegundo(v.card, v.lista),
+      // a etapa mudada no PROMeiro depois da junção manda: o card não volta para a saída
+      'card-movido': async () => void (etapa() === (gravada(l) ? 'entrada' : 'entregue') && (await t.moverCardEmSegundo(v.card, v.lista))),
       'comentario-apagado': () => t.apagarComentario(v.acao),
       'comentario-posto': async () => {
         for (const c of await t.comentariosDoCard(v.card)) if (c.texto === v.texto) await t.apagarComentario(c.id);
       },
-      'card-arquivado': () => t.arquivarCard(v.card, v.arquivar),
+      // o card que saiu da tela por outro motivo, depois da junção que não valeu, continua arquivado
+      'card-arquivado': async () => void ((gravada(l) || !producoes.uma(l.sai)?.arquivada) && (await t.arquivarCard(v.card, v.arquivar))),
     };
     try {
       await feitos[v.tipo]();
@@ -440,26 +493,41 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     }
   }
 
-  /** Os contrários guardados da junção `id`, na ordem inversa; o que falhou (e o resto) fica guardado. @returns '' ou o erro */
-  async function voltarNoTrello(id, voltas, t) {
+  /**
+   * Os contrários guardados da junção `l`, na ordem inversa; o que falhou (e o resto) fica guardado por `guardar`.
+   * @param o.pular o que o Trello recusa fica para o fim, e os outros seguem
+   * @returns { erro ('' sem ele), recusado (o Trello não aceita, e repetir não adianta), sobram }
+   */
+  async function voltarNoTrello(l, voltas, t, { pular = false, guardar = (v) => q.voltas.run(JSON.stringify(v), l.id) } = {}) {
     const faltam = [...voltas];
+    const recusados = [];
+    let erro = '';
     while (faltam.length) {
+      const v = faltam.pop();
       try {
-        await aplicar(t, faltam[faltam.length - 1]);
+        await aplicar(t, v, l);
       } catch (e) {
-        q.voltas.run(JSON.stringify(faltam), id);
-        return motivo(e);
+        erro = motivo(e);
+        const recusado = naoAceita(erro);
+        if (!pular || !recusado) {
+          const sobram = [...recusados, ...faltam, v];
+          guardar(sobram);
+          return { erro, recusado, sobram };
+        }
+        recusados.unshift(v);
       }
-      faltam.pop();
-      q.voltas.run(JSON.stringify(faltam), id);
+      guardar([...recusados, ...faltam]);
     }
-    return '';
+    return { erro, recusado: !!recusados.length, sobram: recusados };
   }
 
   /** Ocupa os cards durante `f` (as leituras do Trello esperam por `emCurso`), ou recusa quando um já está ocupado. */
   async function ocupando(ids, f) {
     if (ids.some((x) => ocupadas.has(x))) return OCUPADA;
-    for (const x of ids) ocupadas.add(x);
+    for (const x of ids) {
+      ocupadas.add(x);
+      vezes.set(x, vez(x) + 1);
+    }
     const feito = f();
     for (const x of ids) emAndamento.set(x, feito);
     try {
@@ -496,7 +564,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const conferidas = conferirEscolhas({ escolhas, artes }, lidas.fica, lidas.sai);
     if ('erro' in conferidas) return { status: 400, corpo: conferidas };
     if (conferidas.escolhas.prazo === 'sai' && sai.prazoEm !== fica.prazoEm && !tela.podePrazo(eu, fica.id)) return SEM_PERMISSAO_DO_PRAZO;
-    const p = plano(sai, fica, { por, ...conferidas, partes: lidas });
+    const p = { ...plano(sai, fica, { por, ...conferidas, partes: lidas }), visto: vistoDe(lidas.sai, lidas.fica) };
     // o designer que entra no card do Trello precisa do membro (a mesma regra do card aberto)
     if (noTrello(fica)) {
       const semMembro = p.designersNovos.find((n) => !membroDe(n)?.membro);
@@ -510,13 +578,13 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const voltas = [];
     if (comTrello || p.atracao !== undefined) {
       const erro = await fazerOsPassos(id, voltas, () => passosNoTrello(p, t, por));
-      if (erro) return { status: 502, corpo: { erro: `${erro}. ${await desistir(id, voltas, t)}` } };
+      if (erro) return { status: 502, corpo: { erro: `${erro}. ${await desistir(id, voltas)}` } };
     }
     try {
       gravar(id, p, { por, atracaoDaClaquete, voltas });
     } catch (e) {
       // nada foi gravado no PROMeiro: o Trello volta
-      const resto = await desistir(id, voltas, t);
+      const resto = await desistir(id, voltas);
       if (e?.recusa) return { ...e.recusa, corpo: { erro: `${e.message} ${resto}` } };
       console.warn(`[juntar] não gravei a junção de ${sai.claquete} em ${fica.claquete}: ${motivo(e)}`);
       return { status: 500, corpo: { erro: `Não deu para juntar: ${motivo(e)}. ${resto}` } };
@@ -561,9 +629,10 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
 
   /** A junção que não foi até o fim: o que ela fez no Trello volta agora ou, se ele não deixar, na próxima `retomar`.
       @returns a frase de como ficou */
-  async function desistir(id, voltas, t) {
-    const erro = await voltarNoTrello(id, voltas, t);
-    q.estado.run(erro ? 'voltando' : 'falhou', id);
+  async function desistir(id, voltas) {
+    q.voltas.run(JSON.stringify(voltas), id);
+    q.estado.run('voltando', id);
+    const erro = await voltarAParada(q.um.get(id));
     if (!erro) return 'Nada mudou.';
     console.warn(`[juntar] a junção ${id} não voltou no Trello: ${erro}`);
     return 'No PROMeiro nada mudou, mas o Trello ainda não voltou ao que era: o PROMeiro continua tentando.';
@@ -633,7 +702,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     try {
       const { sai, fica, recusa: r } = osDois(p.sai.id, p.fica.id);
       if (r) throw recusa('Um dos cards saiu da tela enquanto juntava: nada mudou.');
-      if (vistoDe(comPartes(sai.id, atracaoDaClaquete), comPartes(fica.id, atracaoDaClaquete)) !== vistoDe(p.partes.sai, p.partes.fica)) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
+      if (vistoDe(comPartes(sai.id, atracaoDaClaquete), comPartes(fica.id, atracaoDaClaquete)) !== p.visto) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
       const doSai = (parte) => p.escolhas[parte] === 'sai';
       const antes = q.foto.get(fica.id);
       const roteiros = [...q.roteirosDe.all(fica.roteiroId, fica.cardId), ...q.roteirosDe.all(sai.roteiroId, sai.cardId)];
@@ -667,6 +736,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
 
       const deSai = producoes.doPROMeiro(sai.id, [{ tipo: 'cards-juntados', campo: 'saiu', antes: null, depois: p.claquete }], por);
       producoes.apagar(sai.id, { quem: por, como: 'juntada' });
+      // o que sobrou de uma junção de antes não mexe mais nestes cards
+      q.esquecerResto.run(sai.id, fica.id);
       q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, conversa: { em: conversaEm, soltos }, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
       db.exec('COMMIT');
     } catch (e) {
@@ -679,13 +750,15 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   function aDesfazer(sai, marca = null) {
     const l = sai ? q.ultimaDe.get(sai) : null;
     if (!l || (marca && l.em !== marca)) return { recusa: { status: 404, corpo: { erro: 'Esse card não foi juntado a outro.' } } };
+    const fica = producoes.uma(l.fica);
+    // o desfazer que já começou vai até o fim: nem os 60 s nem a mudança no card o param
+    if (l.estado === 'desfazendo') return { j: { ...l, fica } };
     if (l.estado === 'desfeita') return { recusa: { status: 409, corpo: { erro: 'A junção já foi desfeita.' } } };
     if (l.estado !== 'feita') return { recusa: { status: 404, corpo: { erro: 'Esse card não foi juntado a outro.' } } };
     if (relogio().getTime() - Date.parse(l.em) > DESFAZER_MS) return { recusa: { status: 409, corpo: { erro: 'Já passou o tempo de desfazer a junção.' } } };
-    const fica = producoes.uma(l.fica);
     if (!fica || fica.arquivada) return { recusa: { status: 409, corpo: { erro: 'O card que ficou não está mais na tela: a junção não se desfaz.' } } };
     if (producoes.mudouDepois(l.fica, l.em)) return { recusa: { status: 409, corpo: { erro: `${fica.claquete} mudou depois da junção: não dá mais para desfazer.` } } };
-    return { j: { ...l, plano: lerJson(l.plano, {}), voltas: lerJson(l.voltas, []), promeiro: lerJson(l.promeiro, {}), fica } };
+    return { j: { ...l, fica } };
   }
 
   /** O checklist visto do destino como antes da junção, com o id novo do item que foi apagado e voltou. null sem ele. */
@@ -709,56 +782,73 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const l = sai ? q.ultimaDe.get(sai) : null;
     if (!l) return Promise.resolve({ status: 404, corpo: { erro: 'Esse card não foi juntado a outro.' } });
     return ocupando([sai, l.fica], async () => {
-      const { j, recusa: r } = aDesfazer(sai);
+      const { recusa: r } = aDesfazer(sai);
       if (r) return r;
-      const t = trello();
-      if (j.voltas.some((v) => v.tipo !== 'atracao-no-teable') && semTrello(t)) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
-      const recusou = (erro) => ({ status: 502, corpo: { erro: `O Trello ou o Teable recusou o desfazer (${erro}). O PROMeiro continua com a junção: tente de novo.` } });
-      const erro = await voltarNoTrello(j.id, j.voltas, t);
-      if (erro) return recusou(erro);
-      let visto;
-      try {
-        visto = await vistoDeAntes(j, t);
-      } catch (e) {
-        return recusou(motivo(e));
-      }
-      db.exec('BEGIN');
-      try {
-        const contrarias = [...j.plano.mudancas].reverse().map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
-        const { antes, depois: depoisDela, semMarcaNoRoteiro, roteiros, envios, pdfs, notas: dasNotas, incluir, renomear } = j.promeiro;
-        const deAgora = q.foto.get(j.fica.id);
-        producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz });
-        // cada coluna volta como a foto a guardou; a que outra leitura mudou sem evento fica como está
-        for (const c of DA_FOTO) if (c === 'claquete_id' || deAgora[c] === depoisDela[c]) db.prepare(`UPDATE producoes SET ${c} = ? WHERE id = ?`).run(antes[c], j.fica.id);
-        for (const { marca, chave } of semMarcaNoRoteiro) if (noRoteiro.marcada(depoisDela.roteiro_id, marca, chave)) noRoteiro.desmarcar(depoisDela.roteiro_id, marca, chave);
-        for (const r of roteiros) q.claqueteDoRoteiro.run(r.claquete_id, r.id);
-        for (const e of envios) q.mudarEnvio.run(e.card_id, e.url, e.roteiro_id);
-        for (const a of pdfs) q.mudarPdf.run(a.card, a.id);
-        for (const a of j.promeiro.anexos) {
-          anexos.passarParaAProducao(a.id, a.para, a.de, a.card ?? producoes.uma(a.de).cardId);
-          if (a.trello) anexos.noTrello(a.id, { trello: a.trello });
-        }
-        for (const a of [...renomear, ...incluir.map((x) => ({ antes: x.item, depois: x.nome }))]) if (a.antes !== a.depois) notas.renomear(j.fica.id, a.depois, a.antes);
-        notas.voltar(dasNotas, sai);
-        // a junção de antes desta versão não levou a conversa
-        if (j.promeiro.conversa) conversa.devolver({ juntada: j.id, de: sai, para: j.fica.id, ...j.promeiro.conversa });
-        // a nota escrita depois numa alteração que veio do outro card volta com ela
-        notas.passar(j.fica.id, sai, incluir.map((a) => a.item));
-        if (visto) producoes.guardarChecklistVisto(j.fica.id, visto);
-        producoes.doPROMeiro(sai, [{ tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.fica }], por, { desfaz: j.promeiro.desfazSai });
-        producoes.devolver(sai);
-        q.desfeita.run(agora(), j.id);
-        db.exec('COMMIT');
-      } catch (e) {
-        db.exec('ROLLBACK');
-        console.warn(`[juntar] o desfazer de ${j.plano.sai} não foi gravado: ${motivo(e)}`);
-        return { status: 500, corpo: { erro: `O Trello voltou, mas o PROMeiro não: ${motivo(e)}.` } };
-      }
-      console.log(`[juntar] ${por.email} desfez a junção de ${j.plano.sai} em ${j.plano.fica}`);
-      conversa.mudou([sai, j.fica.id]);
-      await depois(j.fica.id);
-      return { status: 200, corpo: { feito: true, producao: sai, destino: j.fica.id } };
+      if (lerJson(l.voltas, []).some((v) => v.tipo !== 'atracao-no-teable') && semTrello(trello())) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
+      // daqui em diante o desfazer termina, agora ou pela `retomar`
+      if (q.um.get(l.id).estado !== 'desfazendo') q.desfazendo.run(JSON.stringify(por), l.id);
+      const erro = await voltarAParada(q.um.get(l.id));
+      if (erro) return { status: 502, corpo: { erro: `O desfazer ainda não terminou (${erro}). O PROMeiro continua tentando, e os dois cards voltam sozinhos.` } };
+      return { status: 200, corpo: { feito: true, producao: sai, destino: l.fica } };
     });
+  }
+
+  /**
+   * O PROMeiro volta ao que era antes da junção `l`, depois do Trello.
+   * @param o { sobram (o que o Trello não aceitou voltar), erro } @returns '' ou o erro
+   */
+  async function terminarDeDesfazer(l, { sobram, erro: doTrello }) {
+    const j = { ...l, plano: lerJson(l.plano, {}), promeiro: lerJson(l.promeiro, {}), fica: producoes.uma(l.fica) };
+    const { sai } = l;
+    const por = j.plano.desfazPor ?? { email: l.quem_email, nome: l.quem_nome };
+    let visto;
+    try {
+      visto = (await vistoDoQueFicou(l, sobram, trello())) ?? (await vistoDeAntes(j, trello()));
+    } catch (e) {
+      if (!naoAceita(motivo(e))) return motivo(e);
+      visto = j.promeiro.visto;
+    }
+    db.exec('BEGIN');
+    try {
+      const { antes, depois: depoisDela, semMarcaNoRoteiro, roteiros, envios, pdfs, notas: dasNotas, incluir, renomear } = j.promeiro;
+      const deAgora = q.foto.get(j.fica.id);
+      // o que alguém mudou enquanto o desfazer terminava fica como está
+      const mudouDepois = (m) => {
+        const coluna = m.tipo === 'etapa' ? 'etapa' : m.tipo === 'campo' && COLUNA_DO_CAMPO[m.campo];
+        return coluna && deAgora[coluna] !== depoisDela[coluna];
+      };
+      const contrarias = [...j.plano.mudancas].reverse().filter((m) => !mudouDepois(m)).map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
+      producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz });
+      // cada coluna volta como a foto a guardou; a que outra leitura mudou sem evento fica como está
+      for (const c of DA_FOTO) if (c === 'claquete_id' || deAgora[c] === depoisDela[c]) db.prepare(`UPDATE producoes SET ${c} = ? WHERE id = ?`).run(antes[c], j.fica.id);
+      for (const { marca, chave } of semMarcaNoRoteiro) if (noRoteiro.marcada(depoisDela.roteiro_id, marca, chave)) noRoteiro.desmarcar(depoisDela.roteiro_id, marca, chave);
+      for (const r of roteiros) q.claqueteDoRoteiro.run(r.claquete_id, r.id);
+      for (const e of envios) q.mudarEnvio.run(e.card_id, e.url, e.roteiro_id);
+      for (const a of pdfs) q.mudarPdf.run(a.card, a.id);
+      for (const a of j.promeiro.anexos) {
+        anexos.passarParaAProducao(a.id, a.para, a.de, a.card ?? producoes.uma(a.de).cardId);
+        if (a.trello) anexos.noTrello(a.id, { trello: a.trello });
+      }
+      for (const a of [...renomear, ...incluir.map((x) => ({ antes: x.item, depois: x.nome }))]) if (a.antes !== a.depois) notas.renomear(j.fica.id, a.depois, a.antes);
+      notas.voltar(dasNotas, sai);
+      // a junção de antes desta versão não levou a conversa
+      if (j.promeiro.conversa) conversa.devolver({ juntada: j.id, de: sai, para: j.fica.id, ...j.promeiro.conversa });
+      // a nota escrita depois numa alteração que veio do outro card volta com ela
+      notas.passar(j.fica.id, sai, incluir.map((a) => a.item));
+      if (visto) producoes.guardarChecklistVisto(j.fica.id, visto);
+      producoes.doPROMeiro(sai, [{ tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.fica }], por, { desfaz: j.promeiro.desfazSai });
+      producoes.devolver(sai);
+      q.desfeita.run(agora(), comoResto(sobram), doTrello || null, j.id);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      console.warn(`[juntar] o desfazer de ${j.plano.sai} não foi gravado: ${motivo(e)}`);
+      return `o Trello voltou, mas o PROMeiro não: ${motivo(e)}`;
+    }
+    console.log(`[juntar] ${por.email} desfez a junção de ${j.plano.sai} em ${j.plano.fica}`);
+    conversa.mudou([sai, j.fica.id]);
+    await depois(j.fica.id);
+    return '';
   }
 
   /** Por que o desfazer da junção de `sai` (a hora dela, `marca`) não vale mais, ou null (os Resolvidos das Pendências). */
@@ -771,31 +861,141 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   /** O card em que `id` está agora: o que ficou, quando ele foi juntado a outro. */
   const ondeEsta = (id) => {
     const l = q.ultimaDe.get(id);
-    return l?.estado === 'feita' ? ondeEsta(l.fica) : id;
+    return l && gravada(l) ? ondeEsta(l.fica) : id;
   };
+  /** O card está no meio de uma volta que o Trello ainda não deixou terminar: o que ele diz dos cards agora não vale. */
+  const parada = (id) => q.paradasDe.get(id, id) !== undefined;
+  /** Muda a cada junção (ou desfazer) que mexe no card: a leitura do Trello que começou antes dela é velha. */
+  const vez = (id) => vezes.get(id) ?? 0;
   /** A junção em andamento do card `id` (ou de qualquer card, sem ele), para as leituras do Trello esperarem. */
   const emCurso = (id = null) => (id ? emAndamento.get(id) : emAndamento.size ? Promise.all(emAndamento.values()) : undefined)?.catch(() => {});
 
-  /** O que a junção `l`, que não foi até o fim, deixou no Trello volta. @returns '' ou o erro (e ela continua guardada) */
-  async function voltarAParada(l) {
+  /**
+   * O checklist visto do card que fica quando o Trello não deixou voltar `voltas`: o que está lá agora. Assim a leitura
+   * seguinte não toma o que sobrou por mudança de alguém, e as artes do PROMeiro ficam.
+   * @returns null quando nada sobrou no checklist
+   */
+  async function vistoDoQueFicou(l, voltas, t) {
+    if (!voltas.some((v) => /^(item|checklist)-/.test(v.tipo))) return null;
+    const itens = await t.itensDoCard(producoes.uma(l.fica).cardId);
+    return { em: agora(), itens: itens.map(({ id, nome, feito }) => ({ id, nome, feito })) };
+  }
+
+  /**
+   * A junção `l` que parou (a que não valeu, ou a que se desfaz) volta no Trello e, no desfazer, também no PROMeiro.
+   * Depois de LIMITE_DE_RECUSAS seguidas do Trello, segue sem o que ele não aceita: os cards ficam livres, e o que
+   * sobrou vira um aviso na Manutenção das Pendências.
+   * @returns '' ou o erro (e ela continua guardada)
+   */
+  async function voltarAParada({ id }) {
+    if (emVolta.has(id)) return 'ela já está voltando';
+    emVolta.add(id);
+    try {
+      const l = q.um.get(id);
+      return ['juntando', 'voltando', 'desfazendo'].includes(l.estado) ? await voltarAte(l) : '';
+    } finally {
+      emVolta.delete(id);
+    }
+  }
+  async function voltarAte(l) {
     const voltas = lerJson(l.voltas, []);
     const t = trello();
-    const erro = voltas.length && semTrello(t) ? 'o Trello não está configurado' : await voltarNoTrello(l.id, voltas, t);
-    if (erro) return erro;
-    q.estado.run('falhou', l.id);
-    console.log(`[juntar] a junção de ${l.sai} em ${l.fica}, que não foi até o fim, voltou no Trello`);
+    if (voltas.length && semTrello(t)) return 'o Trello não está configurado';
+    let r = await voltarNoTrello(l, voltas, t);
+    if (r.erro) {
+      const seguidas = r.recusado ? (r.sobram.length < voltas.length ? 1 : l.tentativas + 1) : 0;
+      q.tentou.run(seguidas, r.erro, l.id);
+      if (seguidas < LIMITE_DE_RECUSAS) return r.erro;
+      r = await voltarNoTrello(l, r.sobram, t, { pular: true });
+      if (r.erro && !r.recusado) return r.erro;
+      if (r.sobram.length) console.warn(`[juntar] o Trello não aceita ${r.sobram.length} volta(s) da junção de ${l.sai} em ${l.fica}: ${r.erro}`);
+    }
+    if (l.estado === 'desfazendo') return terminarDeDesfazer(l, { sobram: r.sobram, erro: r.erro });
+    let visto;
+    try {
+      visto = await vistoDoQueFicou(l, r.sobram, t);
+    } catch (e) {
+      if (!naoAceita(motivo(e))) return motivo(e);
+    }
+    if (visto) producoes.guardarChecklistVisto(l.fica, visto);
+    q.falhou.run(agora(), comoResto(r.sobram), r.erro || null, l.id);
     return '';
   }
 
-  /** Na subida e de tempo em tempo: a junção que parou no meio (o servidor caiu) ou que não conseguiu voltar no Trello
-      volta lá. O PROMeiro não gravou nada dela. */
-  async function retomar() {
-    for (const l of q.paradas.all()) {
-      if ([l.sai, l.fica].some((x) => ocupadas.has(x))) continue;
-      const erro = await ocupando([l.sai, l.fica], () => voltarAParada(l));
-      if (erro) console.warn(`[juntar] a junção de ${l.sai} em ${l.fica} ainda não voltou no Trello: ${erro}`);
-    }
+  /** O que sobrou no Trello da junção `l`, já terminada. @returns '' ou o erro */
+  async function voltarOResto(l) {
+    const t = trello();
+    if (semTrello(t)) return 'o Trello não está configurado';
+    const voltas = lerJson(l.resto, []);
+    const { erro, recusado, sobram } = await voltarNoTrello(l, voltas, t, { pular: true, guardar: (v) => q.resto.run(comoResto(v), l.id) });
+    const visto = await vistoDoQueFicou(l, voltas, t).catch(() => null);
+    if (visto) producoes.guardarChecklistVisto(l.fica, visto);
+    if (erro) q.tentou.run(recusado ? l.tentativas + 1 : l.tentativas, erro, l.id);
+    return sobram.length ? erro : '';
   }
+
+  /** Na subida e de tempo em tempo: a junção que parou no meio (o servidor caiu), a que não conseguiu voltar no Trello e o
+      desfazer que não terminou vão até o fim. */
+  async function retomar() {
+    let desfez = false;
+    for (const l of [...q.paradas.all(), ...q.comResto.all().filter((x) => x.tentativas < LIMITE_DE_RECUSAS)]) {
+      if ([l.sai, l.fica].some((x) => ocupadas.has(x))) continue;
+      const erro = await ocupando([l.sai, l.fica], () => (l.resto ? voltarOResto(q.um.get(l.id)) : voltarAParada(l)));
+      if (erro) console.warn(`[juntar] a junção de ${l.sai} em ${l.fica} ainda não voltou: ${erro}`);
+      else desfez ||= l.estado === 'desfazendo';
+    }
+    if (desfez) tela.mudou();
+  }
+
+  /**
+   * O aviso de arquivado do card que saía numa junção que não valeu (ou já desfeita) e que chegou depois dela: foi ela
+   * quem arquivou, e o card volta no Trello.
+   * @param quando a hora da ação no Trello @returns o aviso é da junção
+   */
+  function arquivouAtrasado(cardId, quando) {
+    const l = q.ultimaDoCard.get(cardId);
+    if (!l?.terminou_em || !['falhou', 'desfeita'].includes(l.estado)) return false;
+    const [fez, comecou, terminou] = [Date.parse(quando), Date.parse(l.em) - 60_000, Date.parse(l.terminou_em)];
+    if (relogio().getTime() - terminou > ARQUIVAMENTO_ATRASADO_MS || fez < comecou || fez > terminou + 120_000) return false;
+    // o card que saiu da tela por outro motivo depois dela continua fora
+    const sai = producoes.uma(l.sai);
+    if (!sai || sai.arquivada) return false;
+    const volta = { tipo: 'card-arquivado', card: cardId, arquivar: false };
+    q.restoNovo.run(JSON.stringify([...lerJson(l.resto, []).filter((v) => v.tipo !== volta.tipo), volta]), l.id);
+    void retomar();
+    return true;
+  }
+
+  /** O que o Trello não aceitou voltar, para a Manutenção das Pendências, um aviso por Produção de cada vez:
+      [{ id, producao (a que ficou), outra, em, por, erro, desfeita }]. */
+  const avisos = () =>
+    q.comResto
+      .all()
+      .filter((l) => l.tentativas >= LIMITE_DE_RECUSAS)
+      .map((l) => ({ id: l.id, producao: l.fica, outra: l.sai, em: l.terminou_em, por: l.quem_nome || l.quem_email, erro: l.erro, desfeita: l.estado === 'desfeita' }))
+      .filter((a, i, todos) => todos.findIndex((x) => x.producao === a.producao) === i);
+  const avisoDe = (producao) => avisos().find((a) => a.producao === producao);
+  const semAviso = { status: 404, corpo: { erro: 'Este aviso já saiu da Manutenção.' } };
+  /** "Tentar de novo": o que sobrou, outra vez. */
+  function tentarDeNovo(producao) {
+    const a = avisoDe(producao);
+    if (!a) return Promise.resolve(semAviso);
+    return ocupando([a.producao, a.outra], async () => {
+      const erro = await voltarOResto(q.um.get(a.id));
+      return erro ? { status: 502, corpo: { erro: `O Trello recusou de novo: ${erro}` } } : { status: 200, corpo: { feito: true, producao } };
+    });
+  }
+  /** "Deixar assim": o Trello fica como está, e o aviso sai. @returns com a `marca`, para o `voltarAAvisar` */
+  function deixarAssim(producao) {
+    const a = avisoDe(producao);
+    if (!a) return semAviso;
+    const marca = agora();
+    q.deixar.run(marca, a.id);
+    return { status: 200, corpo: { feito: true, producao }, marca, id: a.id };
+  }
+  const deixado = (id) => q.um.get(id)?.deixado_em ?? null;
+  const voltarAAvisar = (id) => (deixado(id) ? (q.deixar.run(null, id), {}) : { erro: 'O aviso já voltou.' });
+
   /** O card está no meio da volta de uma junção que falhou: o que o Trello diz dele agora não é o de verdade. */
   const voltando = (cardId) => q.voltandoNoCard.get(cardId) !== undefined;
 
@@ -803,7 +1003,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   function comoFicou(sai, pedido) {
     if (ocupadas.has(sai)) return 'juntando';
     const l = q.ultimaDe.get(sai);
-    return l?.estado === 'feita' && lerJson(l.plano, {}).pedido === pedido ? 'feita' : 'nao';
+    return l && gravada(l) && lerJson(l.plano, {}).pedido === pedido ? 'feita' : 'nao';
   }
 
   /** A rota: GET ?producao&busca? os destinos; GET …/partes?producao&destino as partes dos dois cards, para a confirmação;
@@ -850,5 +1050,5 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
   }
 
-  return { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, emCurso, retomar, rota, caminhos: CAMINHOS };
+  return { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, parada, vez, arquivouAtrasado, avisos, tentarDeNovo, deixarAssim, deixado, voltarAAvisar, emCurso, retomar, rota, caminhos: CAMINHOS };
 }

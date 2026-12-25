@@ -61,3 +61,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] No leitor de tela, cada opção diz a coluna ("do que fica", "do que sai", "os dois juntos") e se cada arte está entregue.
 - [x] Se a resposta do servidor se perde, a janela confere se juntou antes de dizer qualquer coisa: juntados, ela fecha e a caixinha do Desfazer aparece.
 - [x] Cada linha da tabela é uma parada do Tab, e as setas trocam a opção.
+- [x] O Desfazer que para no meio, porque o Trello falhou, termina sozinho, e nenhuma arte some enquanto isso.
+- [x] O comentário ou o arquivo que chega ao servidor durante o juntar vai para o card que fica.
+- [x] O aviso atrasado de arquivamento, depois de um juntar que não valeu, não tira o card da tela, e o card volta no Trello.
+- [x] O que o Trello recusa voltar 5 vezes vira um aviso na Manutenção das Pendências, e os dois cards ficam livres.
