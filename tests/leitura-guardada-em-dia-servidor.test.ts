@@ -63,6 +63,7 @@ const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE
 
 type Producoes = {
   naPauta: (desde: string) => { id: string; claquete: string }[];
+  naPautaRepartida: (desde: string) => { id: string; claquete: string }[];
   sugerirPrazo: (o: { praca: string; artes: number | null; exibe: string }) => unknown;
   guardarPelaVersao: (v: () => number) => void;
   anotar: (eventos: unknown[], pracas?: unknown, o?: unknown) => unknown;
@@ -108,7 +109,7 @@ async function subir() {
   const guardada: Producoes = criarProducoes(db);
   guardada.guardarPelaVersao(app.mudancas.versao);
   const nova: Producoes = criarProducoes(db);
-  const ler = (p: Producoes) => ({ pauta: p.naPauta(ha(120)), prazo: p.sugerirPrazo({ praca: 'SP', artes: null, exibe: new Date(Date.now() + 20 * DIA).toISOString().slice(0, 10) }) });
+  const ler = (p: Producoes) => ({ pauta: p.naPauta(ha(120)), repartida: p.naPautaRepartida(`${ha(120).slice(0, 10)}T12:00:00.000Z`), prazo: p.sugerirPrazo({ praca: 'SP', artes: null, exibe: new Date(Date.now() + 20 * DIA).toISOString().slice(0, 10) }) });
   const emDia = (passo: string) => expect(ler(guardada), passo).toEqual(ler(nova));
   return { db, app, linha, noTrello, como, ana: como('ana@empresa.com'), guardada, nova, ler, emDia, novela: String(nova.naPauta('').find((p) => p.claquete.startsWith('Novela'))?.id) };
 }
@@ -199,7 +200,8 @@ describe('a leitura guardada das Produções e os gatilhos das mudanças', () =>
     const noCodigo = [...readFileSync('servidor/producoes.mjs', 'utf8').matchAll(/guardada\.ler\(\s*`(\w+)/g)].map((m) => m[1]);
     expect(noCodigo.length).toBeGreaterThan(0);
     expect([...espia.chaves].sort()).toEqual([...new Set(noCodigo)].sort());
-    expect(lidas.size).toBeGreaterThanOrEqual(noCodigo.length);
+    // a `naPautaRepartida` lê pela `naPauta`: a consulta das duas é uma só
+    expect(lidas.size).toBeGreaterThanOrEqual(noCodigo.filter((c) => c !== 'naPautaRepartida').length);
     for (const sql of lidas) expect(semGatilho(db, app.mudancas.versao, sql), `sem gatilho em servidor/mudancas.mjs, a leitura guardada mostraria o dado velho:\n${sql}`).toEqual([]);
   });
 
@@ -293,7 +295,7 @@ describe('a leitura guardada depois de cada caminho que muda a Produção', () =
     // o dia que faz 183 dias na virada troca de ano, e com ele a versão que a arte com o dia da semana diz
     const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, criada_em, atualizada_em) VALUES (?, 'Arraial 25/6 RJ', 'RJ', 'entregue', '[\"SEXTA\",\"QUINTA\"]', '2026-12-20T15:00:00.000Z', 'x', 'x')");
     for (const id of ['v1', 'v2', 'v3']) inserir.run(id);
-    const ler = (p: Producoes) => ({ pauta: p.naPauta(''), prazo: p.sugerirPrazo({ praca: 'RJ', artes: null, exibe: '2027-12-01' }) });
+    const ler = (p: Producoes) => ({ pauta: p.naPauta(''), repartida: p.naPautaRepartida(''), prazo: p.sugerirPrazo({ praca: 'RJ', artes: null, exibe: '2027-12-01' }) });
     const vistas = new Set<string>();
     // 24/12 em São Paulo e no servidor (UTC); 25/12 só no servidor; 25/12 nos dois
     for (const t of ['2026-12-24T23:30:00Z', '2026-12-25T00:30:00Z', '2026-12-25T03:30:00Z']) {
