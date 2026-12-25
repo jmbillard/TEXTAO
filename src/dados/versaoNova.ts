@@ -25,3 +25,33 @@ export async function adiantarAVersaoNova() {
     document.head.append(link);
   }
 }
+
+/** Pergunta ao servidor se o pedaço que não chegou sumiu dele: a versão trocou. Sem rede ou com o servidor fora, não. */
+async function sumiuDoServidor(erro: unknown): Promise<boolean> {
+  // o navegador diz na mensagem o arquivo que falhou, menos o Safari: nele, vale a página do servidor já ser outra
+  const arquivo = /\S*\/assets\/[\w.-]+/.exec(erro instanceof Error ? erro.message : '')?.[0];
+  const r = await fetch(arquivo ?? '/', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+  // o servidor de antes do 404 respondia o arquivo que falta com a página de início
+  if (arquivo) return r?.status === 404 || !!(r?.ok && r.headers.get('content-type')?.includes('html'));
+  if (!r?.ok) return false;
+  const texto = await r.text().catch(() => '');
+  return arquivosDe(new DOMParser().parseFromString(texto, 'text/html')).some((a) => !arquivosDe(document).includes(a));
+}
+
+/**
+ * A tela que a pessoa pediu e não chegou (#477). Com uma versão nova no ar, o pedaço da velha some do servidor: a página
+ * recarrega no mesmo endereço, uma vez só. Em qualquer outro caso (sem rede, o servidor fora), a falha segue para quem
+ * pediu: recarregar sem rede perderia a tela aberta.
+ */
+export async function recarregarSeSumiu(erro: unknown): Promise<never> {
+  if (await sumiuDoServidor(erro)) {
+    const antes = Number(sessionStorage.getItem('promeiro.recarregou-a-versao') || 0);
+    if (Date.now() - antes >= 60_000) {
+      sessionStorage.setItem('promeiro.recarregou-a-versao', String(Date.now()));
+      location.reload();
+      // a tela fica na espera até a página sair
+      return new Promise<never>(() => {});
+    }
+  }
+  throw erro;
+}
