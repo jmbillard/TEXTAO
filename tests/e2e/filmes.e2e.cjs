@@ -670,6 +670,7 @@ async function aAbaDesligada(navegador, s) {
       const p = await ctx.newPage();
       const erros = [];
       p.on('pageerror', (e) => erros.push(String(e)));
+      const agenda = p.waitForResponse((r) => new URL(r.url()).pathname === '/api/filmes/agenda', { timeout: 30000 });
       await p.goto(`${s.url}#/filmes`);
       await p.locator('.titulo-da-pagina').first().waitFor({ timeout: 30000 });
       await assentou(p);
@@ -677,7 +678,7 @@ async function aAbaDesligada(navegador, s) {
       soltar();
       await p.locator('.falha-da-leitura', { hasText: caso === 'desligada' ? FRASE : 'Não deu para ler as prévias' }).waitFor({ timeout: 30000 });
       // a agenda tem a leitura dela, que não pode repetir a frase nem abrir o aviso
-      await p.waitForLoadState('networkidle');
+      await (await agenda).finished();
       await assentou(p);
       const alertas = await p.locator('[role="alert"]').allInnerTexts();
       assert.equal(await p.locator('.aviso').count(), 0, `${onde}, ${caso}: sem o aviso flutuante`);

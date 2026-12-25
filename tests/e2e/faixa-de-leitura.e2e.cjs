@@ -44,8 +44,11 @@ async function conferir(navegador, s, id, rotulo, opcoes) {
   assert.ok(m.folga === null || m.folga >= 8, `${rotulo}: respiro dos seletores (${m.folga})`);
   assert.equal(m.vaza, false, `${rotulo}: nada vaza`);
   // B-S6 (auditoria de 22/12/2026): quem só lê não vê as dicas de marcar nem o "para revisar" com as setas da fila
-  // o "para revisar" viria com a lista da fila: confere depois que os pedidos acabam
-  await p.waitForLoadState('networkidle');
+  // o "para revisar" viria com a lista da fila: confere depois que ela chega à tela
+  const lista = p.waitForResponse((r) => new URL(r.url()).pathname === '/api/roteiros');
+  await p.reload();
+  await (await lista).finished();
+  await faixa.waitFor();
   await assentou(p);
   assert.doesNotMatch(await p.locator('.folha-fim').innerText(), /marca como arte|é locução/, `${rotulo}: sem as dicas de marcar`);
   assert.equal(await p.locator('.nav-folha').count(), 0, `${rotulo}: sem o "para revisar" de quem revisa`);
