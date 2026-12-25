@@ -1,9 +1,8 @@
 /* As peças que a Pauta e o Montar a pauta dividem: a coluna da equipe, o cartão com fios, a pessoa, o bloco da pessoa (com
    o horário na ponta) e o seletor em cima da semana. Só o desenho: quem usa dá os textos e o conteúdo. */
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { Icone, type NomeIcone } from '../../../src/ui/icones';
-import { rubricaDoNome } from '../../../src/modelo/cardResumido';
 import { primeiroNome } from '../../../src/dados/cores';
 import { BolinhaDeEstado, Conta } from '../../../src/ui/pecas';
 import { BalaoDaPessoa, Bolinha } from '../../../src/ui/pecasDoCard';
@@ -66,16 +65,15 @@ function BotaoDaPessoa({ nome, papel, className, rotulo = nome, children }: { no
   );
 }
 
-/** A pessoa na Pauta: a pílula da `PessoaNoCard`, com a bolinha `neutra`. Com `xara` (outra pessoa do dia tem o mesmo
-    primeiro nome), o nome leva a inicial do último, a rubrica do app; na implementação as duas viram opções da
-    `PessoaNoCard`. */
-export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, xara = false }: { nome: string; papel: string; eu?: boolean; xara?: boolean }) {
+/** A pessoa na Pauta: a pílula da `PessoaNoCard`, com a bolinha `neutra`. `chamado`: como ela aparece quando outra pessoa
+    do dia tem o mesmo primeiro nome; na implementação as duas viram opções da `PessoaNoCard`. */
+export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, chamado }: { nome: string; papel: string; eu?: boolean; chamado?: string }) {
   return (
     <span className="pr-pessoa">
       <span className="cu-pessoa-lugar">
         <BotaoDaPessoa nome={nome} papel={papel} className={`cu-pessoa${eu ? ' voce' : ''}`} rotulo={eu ? `${nome} (você)` : nome}>
           <Bolinha p={{ nome, email: '', papel }} neutra />
-          <span className="cu-nome">{xara ? rubricaDoNome(nome) : primeiroNome(nome.trim())}</span>
+          <span className="cu-nome">{chamado ?? primeiroNome(nome.trim())}</span>
         </BotaoDaPessoa>
       </span>
     </span>
@@ -96,28 +94,59 @@ export const BolinhasQueAbrem = pecaNova('bolinhas que abrem o balão', function
   );
 });
 
+/** Se o nome e o horário não cabem na mesma linha. Mede o tamanho natural dos dois, que não muda quando o horário desce. */
+function useHorarioDesce() {
+  const bloco = useRef<HTMLDivElement>(null);
+  const [desce, setDesce] = useState(false);
+  useLayoutEffect(() => {
+    const el = bloco.current;
+    if (!el) return;
+    const medir = () => {
+      const [topo, pilula, nome, horario] = ['.pr-editor-topo', '.pr-pessoa [class~="cu-pessoa"]', '.pr-pessoa [class~="cu-nome"]', '.pr-horario'].map((s) => el.querySelector<HTMLElement>(s));
+      if (!topo || !pilula || !nome || !horario) return setDesce(false);
+      const emVolta = nome.getBoundingClientRect().left - topo.getBoundingClientRect().left + parseFloat(getComputedStyle(pilula).paddingRight);
+      setDesce(emVolta + nome.scrollWidth + parseFloat(getComputedStyle(topo).columnGap) + horario.offsetWidth > topo.clientWidth);
+    };
+    medir();
+    let vivo = true;
+    // a letra que chega depois muda a largura do nome sem mudar a do bloco
+    void document.fonts.ready.then(() => vivo && medir());
+    const o = new ResizeObserver(medir);
+    o.observe(el);
+    return () => {
+      vivo = false;
+      o.disconnect();
+    };
+  });
+  return { bloco, desce };
+}
+
 /** O bloco de uma pessoa no turno, num `li` do `CartaoComFios`, igual para o editor e para o designer: a pessoa e o
     horário na linha de cima; embaixo do nome, a ilha e as marcas (o ⚑ e o balão de info), que não empurram o nome nem o
     horário. `andamento`: quanto do turno já passou, de 0 a 1; `null` fora dele. No turno, a barra embaixo do horário fica
-    cheia até a hora de agora. `semHorario`: o que aparece no lugar do horário que falta; vazio, nada. */
-export const BlocoDaPessoa = pecaNova('bloco da pessoa', function BlocoDaPessoa({ nome, papel, eu = false, xara = false, ilha = '', sub = [], marcas, horario, semHorario = SEM_HORARIO, andamento = null, recebe, solta, children }: { nome: string; papel: 'Editor' | 'Designer'; eu?: boolean; xara?: boolean; ilha?: string; sub?: readonly string[]; marcas?: ReactNode; horario: string; semHorario?: string; andamento?: number | null; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
+    cheia até a hora de agora. `semHorario`: o que aparece no lugar do horário que falta; vazio, nada. O nome que
+    não cabe ao lado do horário aparece inteiro, e o horário desce para a linha da ilha, ainda na ponta. */
+export const BlocoDaPessoa = pecaNova('bloco da pessoa', function BlocoDaPessoa({ nome, papel, eu = false, chamado, ilha = '', sub = [], marcas, horario, semHorario = SEM_HORARIO, andamento = null, recebe, solta, children }: { nome: string; papel: 'Editor' | 'Designer'; eu?: boolean; chamado?: string; ilha?: string; sub?: readonly string[]; marcas?: ReactNode; horario: string; semHorario?: string; andamento?: number | null; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
   const noTurno = andamento !== null;
   const linhaDeBaixo = [ilha, ...sub].filter(Boolean).join(' · ');
+  const { bloco, desce } = useHorarioDesce();
+  const naPonta = (horario || semHorario) && <span className={`pr-horario${horario ? '' : ' pr-sem'}${noTurno ? ' pr-aceso' : ''}`} title={noTurno ? NO_TURNO : undefined}>
+      {(horario || semHorario === SEM_HORARIO) && <Icone nome="relogio" tam={14} />}
+      {horario || semHorario}
+      {noTurno && <span className="pr-trilho" style={{ '--pr-andou': `${andamento * 100}%` } as CSSProperties} />}
+      {noTurno && <span className="pauta-leitor">, {NO_TURNO}</span>}
+    </span>;
   return (
-    <div className="pr-editor" data-pessoa={nome} data-solta={solta} data-recebe={recebe}>
+    <div ref={bloco} className="pr-editor" data-pessoa={nome} data-solta={solta} data-recebe={recebe}>
       <div className="pr-editor-topo">
-        <PessoaDaPauta nome={nome} eu={eu} xara={xara} papel={papelNoBalao(papel, ilha, horario || semHorario || 'sem turno', noTurno ? NO_TURNO : undefined)} />
-        {(horario || semHorario) && <span className={`pr-horario${horario ? '' : ' pr-sem'}${noTurno ? ' pr-aceso' : ''}`} title={noTurno ? NO_TURNO : undefined}>
-          {(horario || semHorario === SEM_HORARIO) && <Icone nome="relogio" tam={14} />}
-          {horario || semHorario}
-          {noTurno && <span className="pr-trilho" style={{ '--pr-andou': `${andamento * 100}%` } as CSSProperties} />}
-          {noTurno && <span className="pauta-leitor">, {NO_TURNO}</span>}
-        </span>}
+        <PessoaDaPauta nome={nome} eu={eu} chamado={chamado} papel={papelNoBalao(papel, ilha, horario || semHorario || 'sem turno', noTurno ? NO_TURNO : undefined)} />
+        {!desce && naPonta}
       </div>
-      {(linhaDeBaixo || marcas) && (
+      {(linhaDeBaixo || marcas || desce) && (
         <div className="pr-editor-sub">
           {linhaDeBaixo && <span>{linhaDeBaixo}</span>}
           {marcas}
+          {desce && naPonta}
         </div>
       )}
       <div className="pr-editor-corpo">{children}</div>

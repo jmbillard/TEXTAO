@@ -296,13 +296,18 @@ function NoComputador({ espera: esperaMs, espiavel, ...p }: PropsDaSanfona & DaE
   useLayoutEffect(() => {
     if (ultima.current === disposicao) return;
     ultima.current = disposicao;
-    if (raiz.current) raiz.current.style.minHeight = '';
-    if (!antes || !raiz.current) return;
+    if (!raiz.current) return;
+    const estilo = raiz.current.style;
+    // a margem segura a página enquanto a altura nova é medida: curta por um instante, ela rolaria de uma vez
+    if (antes) estilo.marginBottom = `${antes.altura}px`;
+    estilo.minHeight = '';
+    if (!antes) return;
     deslizando.current = true;
     const o = { duration: DESLIZE_MS, easing: SUAVE };
     const depois = fotografar();
     // um dia encolhe enquanto o outro cresce: a semana vai direto da altura de antes à nova, e a página rolada não balança
     raiz.current.animate([{ minHeight: `${antes.altura}px` }, { minHeight: `${depois.altura}px` }], o);
+    estilo.marginBottom = '';
     for (const corpo of raiz.current.querySelectorAll<HTMLElement>('[data-pr-corpo]')) {
       const dia = corpo.dataset.prCorpo!;
       const [de, para] = [antes.corpos.get(dia), depois.corpos.get(dia)];
@@ -351,9 +356,10 @@ function NoComputador({ espera: esperaMs, espiavel, ...p }: PropsDaSanfona & DaE
         return (
           <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}${espiando ? ' espiando' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={nome} onMouseMove={(e) => !arrastando() && diaDe(e.target as Element) && sobre(dia, e)}>
             <div className="pr-cab-preso">
+              <span className="pr-cab-fundo" aria-hidden="true"><i /></span>
               <div className={`sanfona-cab${aberto ? ' largo' : ''}${aberto ? '' : ' clicavel'}`} {...clicavel}>
                 <span className={`sanfona-rotulo${dia === p.hoje ? ' hoje' : ''}`}>{rotuloDoDiaNaSanfona(dia, p.hoje, aberto)}</span>
-                <span className="pr-conta-do-dia">
+                <span className="pr-conta-do-dia" title={c.n ? c.rotulo : undefined}>
                   {c.n > 0 && <Conta n={c.n} rotulo={c.rotulo} />}
                   {!aberto && <AnelDaEspera fase={espera?.dia === dia ? espera.fase : undefined} />}
                 </span>

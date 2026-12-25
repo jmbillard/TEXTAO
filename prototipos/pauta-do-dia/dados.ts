@@ -50,6 +50,7 @@ const VICTOR_L = 'Victor Lemos';
 const NINA = 'Nina Falcão';
 /** Faz arte e não está na escala. */
 const CAIO = 'Caio Bastos';
+const LARA_X = 'Lara Peixoto';
 
 const email = (nome: string) => `${nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(' ', '.')}@exemplo.com`;
 const SEG_A_SEX = [1, 2, 3, 4, 5];
@@ -90,6 +91,14 @@ export const DADOS: Dados = {
     },
     '2026-12-26': { posicoes: [{ editor: 'Elena Varanda', inicio: '10:00', fim: '19:00', turno: 'Manhã', ilha: 'VDI 5', itens: [{ c: 'Quem Canta 28/12', artes: 3 }] }], sobra: [{ c: 'Vale Prata 29/12', artes: 2, d: [LARA] }, { c: 'Vento 28/12', artes: 3 }] },
     '2026-12-28': { posicoes: [{ editor: 'Gilberto Cordeiro', inicio: '06:00', fim: '15:00', turno: 'Manhã', ilha: 'AVID 22', itens: [{ c: 'Mais Cedo 29/12 (AH)', etapa: 'entrada', d: [IVO] }, { c: 'Bom Dia Vila 29/12 (AH)', etapa: 'entrada', d: [VICTOR] }] }] },
+    // nomes e quantidades que apertam: xarás com a mesma inicial, nome comprido, 7 claquetes, 4 designers com 3 versões
+    '2026-12-30': {
+      posicoes: [
+        { editor: 'Elena Varanda', inicio: '10:00', fim: '19:00', turno: 'Manhã', ilha: 'VDI 5', itens: ['Bom Dia Vila 31/12 (AH)', 'Por Aqui 31/12 (AH)', 'Mais Cedo 31/12 (AH)', 'Vento 31/12 (AH)', 'Ilha Bela 31/12', 'Rumo Certo 31/12', 'Quem Canta 31/12 (AH)'].map((c) => ({ c, artes: 3, d: [LARA_P] })) },
+        { editor: 'Maximiliano Figueiredo', inicio: '06:00', fim: '15:00', turno: 'Manhã', ilha: 'AVID 22', itens: [] },
+        { editor: 'Elena Vasques', inicio: '14:00', fim: '23:00', turno: 'Tarde', ilha: 'ILHA 12', itens: [{ c: 'Matinê 02/01 (NAH)', artes: 7, prontas: 3, etapa: 'produzindo', montadas: ['N'], d: [LARA, IVO, NINA, LARA_X], divide: [2, 2, 2, 1] }] },
+      ],
+    },
     '2026-12-29': { recado: ['A coordenação confere tudo às 17h.'], posicoes: [{ editor: 'Lino Duarte', inicio: '12:00', fim: '19:00', turno: 'Tarde', ilha: 'ILHA 12', itens: [{ c: 'Matinê 01/01 (NAH)', artes: 7, prontas: 3, etapa: 'produzindo', d: [IVO] }] }] },
   },
   paraEscalar: [
@@ -117,7 +126,7 @@ export const DADOS: Dados = {
 /** A Produção com a divisão das artes entre os designers, que a leitura da Pauta de hoje não traz. */
 export type ProducaoDividida = ProducaoNaPauta & { artesDe?: Record<string, number> };
 
-/** A claquete que já tinha dia e ganhou editor no rascunho. Ela já estava na pauta: continua na conta do dia e no designer,
-    ao contrário da que entra agora (`noRascunho`). */
+/** A claquete que já tinha dia e ganhou editor no rascunho. Ela não espera entrar na pauta, ao contrário da que entra agora
+    (`noRascunho`); nas contas, as duas valem igual. */
 export type LinhaQueMudou = LinhaDaPauta & { mudouNoRascunho?: true };
 export const mudouNoRascunho = (l: LinhaDaPauta) => !!(l as LinhaQueMudou).mudouNoRascunho;

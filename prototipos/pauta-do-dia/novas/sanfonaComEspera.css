@@ -3,9 +3,14 @@
 /* o dia vai até o pé da semana, para o cabeçalho dele ficar preso no alto enquanto ela passa; o que rola passa por baixo */
 .pr-sanfona[class~='sanfona'] { align-items: stretch; overflow-anchor: none; }
 .pr-sanfona > [class~='sanfona-dia'], .pr-sanfona > * > [class~='sanfona-dia'] { gap: 0; }
-.pr-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; background: var(--mesa); }
-/* no Retrô, a mesma trama do fundo da página */
-:root[data-estilo='retro'] .pr-cab-preso { background: var(--mesa-fundo, var(--mesa)); }
+.pr-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; }
+/* o fundo só com a semana presa: o da página inteira, no ponto em que a faixa está (useFundoDoCabecalho) */
+.pr-cab-fundo { position: absolute; inset: 0; z-index: -1; overflow: clip; visibility: hidden; }
+.pr-cab-fundo > i { position: absolute; top: 0; left: 0; background: var(--mesa-fundo, var(--mesa)); background-color: var(--mesa); }
+[data-preso] .pr-cab-fundo { visibility: visible; }
+.pr-corpo:not([data-preso]) [class~='sanfona-tablet'] > [class~='sanfona-celula']:not([class~='marcada']) { box-shadow: none; }
+.pr-corpo:not([data-preso]) [class~='sanfona-tablet'] > [class~='marcada'] { box-shadow: var(--sanfona-hoje-fio); }
+.pr-corpo:not([data-preso]) [class~='sanfona-seletor'] { background: transparent; }
 .pr-sanfona [class~='sanfona-aberto'], .pr-sanfona [class~='sanfona-fechado'] { overflow: clip; }
 /* o dia aberto guarda o foco de quem o abriu pelo teclado */
 .pr-sanfona [tabindex='-1']:focus { outline: none; }
@@ -35,7 +40,7 @@
    partir da coluna e volta para ela */
 .pr-sanfona > :has(> .pr-espiada) { z-index: 6; }
 .pr-sanfona > :has(> .pr-espiada[data-saindo]) { z-index: 5; }
-.pr-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container-type: inline-size; animation: pr-espiada-abre 0.28s var(--suave) both; }
+.pr-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container: pr-espiada / inline-size; animation: pr-espiada-abre 0.28s var(--suave) both; }
 /* a página rola um pouco além do fim do painel */
 .pr-espiada::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 24px; pointer-events: none; }
 .pr-espiada.pr-hoje { background: var(--sanfona-hoje); }
@@ -50,18 +55,14 @@
 .pr-espiada-cab:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 .pr-sanfona > :has(> .pr-espiada:not([data-saindo])) [class~='sanfona-rotulo'] { color: var(--tinta); }
 
-/* no vão estreito, o horário desce para baixo do nome: o nome aparece inteiro */
-@container (max-width: 270px) {
+/* no vão estreito, o recuo menor */
+@container pr-espiada (max-width: 270px) {
   .pr-espiada .pr-cartao, .pr-espiada .pr-dia { --pr-recuo: 10px; }
   .pr-espiada .pr-dia { padding: 2px; }
-  .pr-espiada .pr-editor-topo:has(> .pr-horario) { flex-direction: column; align-items: stretch; gap: 2px; }
-  .pr-espiada .pr-horario { align-self: flex-start; margin: 0 0 2px var(--pr-nome); }
-  .pr-espiada .pr-horario.pr-aceso { margin-bottom: 10px; }
-  .pr-espiada .pr-claquete-direita { flex-wrap: wrap; margin-left: 12px; }
 }
 /* com uma coluna só de vão (terça ou sábado aberto), tudo começa na borda do cartão, e o nome que não cabe ao
    lado da bolinha desce inteiro */
-@container (max-width: 210px) {
+@container pr-espiada (max-width: 210px) {
   .pr-espiada-cab span { display: none; }
   .pr-espiada .pr-dia { --pr-recuo: 8px; padding: 0; }
   .pr-espiada .pr-cartao { --pr-recuo: 8px; }
@@ -70,7 +71,7 @@
   .pr-espiada .pr-pessoa [class~='cu-pessoa'] { flex-wrap: wrap; height: auto; padding-right: 0; border-radius: 12px; text-align: left; }
   .pr-espiada .pr-pessoa [class~='cu-nome'] { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .pr-espiada .pr-editor-topo { flex-wrap: wrap; gap: 0 6px; }
-  .pr-espiada .pr-horario, .pr-espiada .pr-editor-sub { margin-left: 0; }
+  .pr-espiada .pr-editor-sub { margin-left: 0; }
   .pr-espiada .pr-editor-corpo { margin-left: -4px; }
 }
 

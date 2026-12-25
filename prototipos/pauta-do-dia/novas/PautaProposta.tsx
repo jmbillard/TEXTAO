@@ -3,12 +3,13 @@
    recado, a Minha pauta) mora no dia aberto, com a Edição à esquerda e o Design à direita, cada equipe nos seus turnos. A
    leitura, a busca, a troca de semana e o arrastar são os da tela de hoje. Só a página rola. */
 import { createPortal } from 'react-dom';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { desfazerEscalarNaPauta, escalarNaPauta, lembrarCodigoDasVersoes, lerEscalaDaArte, lerSemanaDaPauta, souAdministrador, souCoordenacao, type SemanaDaEscalaDaArte } from '../../../src/dados/armazenamento';
 import { buscarNaPauta, colunasDoDia, agoraNaRegua, diaDaPautaAgora, diasDaSemana, ehDaPessoa, fimNaRegua, naRegua, reaparicoesNaPauta, recadoDoDia, resumoDaProducao, segundaDaSemana, semanaVizinha, veOQueSobrou, type ClaqueteParaEscolher, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../../../src/modelo/pauta';
-import { claquetesDoDia, comOsEscalados, designersDoDia, diaDoMontar, turnosDoDia, type TurnoNaSanfona } from '../../../src/modelo/pautaNaSanfona';
+import { comOsEscalados, designersDoDia, diaDoMontar, turnosDoDia, type TurnoNaSanfona } from '../../../src/modelo/pautaNaSanfona';
 import { primeiroNome } from '../../../src/dados/cores';
+import { rubricaDoNome } from '../../../src/modelo/cardResumido';
 import { horarioNoPadrao } from '../../../src/modelo/escala';
 import { nomeDaExcecao, turnoDaArteNoDia } from '../../../src/modelo/escalaDaArte';
 import { nomeComparavel } from '../../../src/modelo/ligarPeloNome';
@@ -46,19 +47,31 @@ import './pautaProposta.css';
 /** A semana da pauta com a escala da arte dela (`null`: a escala não veio). */
 type Semana = SemanaDaPauta & LeituraDaPauta & { arte: SemanaDaEscalaDaArte | null };
 const claquetes = (n: number) => `${n} ${n === 1 ? 'claquete' : 'claquetes'}`;
-const soClaquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete' && !l.noRascunho);
-/** Os primeiros nomes de mais de uma pessoa. */
-const primeirosNomesRepetidos = (nomes: readonly string[]) => {
-  const deQuem = new Map<string, Set<string>>();
-  for (const n of nomes) deQuem.set(primeiroNome(n), (deQuem.get(primeiroNome(n)) ?? new Set()).add(n));
-  return new Set([...deQuem].filter(([, quem]) => quem.size > 1).map(([primeiro]) => primeiro));
-};
+/** As claquetes que a tela mostra, também as que ainda estão no rascunho: a conta bate com o que se vê. */
+const soClaquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete');
+/** Como cada pessoa do dia é chamada: o primeiro nome; com xará, a rubrica ("Lara P."); com a mesma inicial, o último
+    nome inteiro ("Lara Pires"); e, se nem assim, o nome todo. */
+function comoChamar(nomes: readonly string[]): ReadonlyMap<string, string> {
+  const formas = [
+    (n: string) => primeiroNome(n.trim()),
+    rubricaDoNome,
+    (n: string) => [...new Set([primeiroNome(n.trim()), n.trim().split(/\s+/).at(-1)!])].join(' '),
+  ];
+  const todos = [...new Set(nomes)];
+  return new Map(todos.map((n) => [n, formas.map((f) => f(n)).find((escrito, i) => todos.every((o) => o === n || formas[i](o) !== escrito)) ?? n]));
+}
 /** Quanto do turno já passou (0 a 1), ou `null` fora dele: a conta do `noArAgora`. */
 function andamentoDoTurno(dia: string, turno: LinhaDaPauta['turno'], agora: number): number | null {
   const m = agoraNaRegua(dia, agora);
   if (!turno || m === null) return null;
   const [de, ate] = [naRegua(turno.inicio), fimNaRegua(turno)];
   return m >= de && m < ate ? (m - de) / (ate - de) : null;
+}
+/** A ordem das pessoas num turno, a das `colunasDoDia`: quem entra antes, quem sai antes e o nome. */
+function peloHorario(a: { nome: string; turno: LinhaDaPauta['turno'] }, b: { nome: string; turno: LinhaDaPauta['turno'] }) {
+  const porNome = a.nome.localeCompare(b.nome, 'pt-BR');
+  if (!a.turno || !b.turno) return a.turno ? -1 : b.turno ? 1 : porNome;
+  return naRegua(a.turno.inicio) - naRegua(b.turno.inicio) || fimNaRegua(a.turno) - fimNaRegua(b.turno) || porNome;
 }
 const etapaDe = (l: LinhaDaPauta) => resumoDaProducao(l.producoes)?.etapa ?? 'sem-card';
 
@@ -83,8 +96,8 @@ interface DoDia {
   hoje: string;
   agora: number;
   abrir: AbrirClaquete;
-  /** os primeiros nomes que se repetem no dia: a pessoa leva a inicial do último nome */
-  xaras: ReadonlySet<string>;
+  /** como cada pessoa do dia é chamada (`comoChamar`) */
+  nomes: ReadonlyMap<string, string>;
 }
 
 function EditorDoTurno({ c, turno, praca, p, minha = false }: { c: ColunaDoDia; turno?: string; praca: string | null; p: DoDia; minha?: boolean }) {
@@ -98,7 +111,7 @@ function EditorDoTurno({ c, turno, praca, p, minha = false }: { c: ColunaDoDia; 
       nome={c.editor}
       papel="Editor"
       eu={ehDaPessoa(c.editor, semana.voce.editor)}
-      xara={p.xaras.has(primeiroNome(c.editor))}
+      chamado={p.nomes.get(c.editor)}
       ilha={naIlha?.ilha}
       sub={minha ? [turno?.toLowerCase() ?? '', praca ?? ''] : []}
       horario={horarioNoPadrao(quando)}
@@ -131,9 +144,10 @@ function pracaDeTodas(cs: readonly ColunaDoDia[]): string | null {
 }
 
 function Turno({ t, p }: { t: TurnoNaSanfona; p: DoDia }) {
+  const n = t.editores.reduce((soma, c) => soma + soClaquetes(c).length, 0);
   const praca = pracaDeTodas(t.editores);
   return (
-    <CartaoComFios titulo={t.nome || 'Sem horário'} nota={praca} n={t.n} rotulo={claquetes(t.n)}>
+    <CartaoComFios titulo={t.nome || 'Sem horário'} nota={praca} n={n || undefined} rotulo={claquetes(n)}>
       {t.editores.map((c) => (
         <li key={c.editor}>
           <EditorDoTurno c={c} praca={praca} p={p} />
@@ -203,11 +217,10 @@ function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: Seman
     itensDe.delete(chave);
   }
   for (const [chave, d] of itensDe) por(SEM_TURNO, '~~', { nome: d.designer, turno: null, itens: d.itens, semHorario: foraDoTurno.get(chave) ?? '' });
-  const inicioDe = (d: DesignerNoTurno) => (d.turno ? naRegua(d.turno.inicio) : Infinity);
   return {
     turnos: [...grupos]
       .sort(([, a], [, b]) => (a.inicio < b.inicio ? -1 : Number(a.inicio > b.inicio)))
-      .map(([nome, g]) => ({ nome, designers: g.designers.sort((a, b) => Number(ehDaPessoa(b.nome, voce)) - Number(ehDaPessoa(a.nome, voce)) || (inicioDe(a) === inicioDe(b) ? a.nome.localeCompare(b.nome, 'pt-BR') : inicioDe(a) - inicioDe(b))) })),
+      .map(([nome, g]) => ({ nome, designers: g.designers.sort((a, b) => Number(ehDaPessoa(b.nome, voce)) - Number(ehDaPessoa(a.nome, voce)) || peloHorario(a, b)) })),
     ausentes,
   };
 }
@@ -224,7 +237,7 @@ function DesignerDoTurno({ d, p }: { d: DesignerNoTurno; p: DoDia }) {
       nome={d.nome}
       papel="Designer"
       eu={ehDaPessoa(d.nome, p.semana.voce.designer)}
-      xara={p.xaras.has(primeiroNome(d.nome))}
+      chamado={p.nomes.get(d.nome)}
       horario={horarioNoPadrao(turnoEscrito(d.turno))}
       semHorario={d.semHorario}
       andamento={andamentoDoTurno(p.dia, d.turno, p.agora)}
@@ -254,17 +267,19 @@ function TurnoDosDesigners({ t, p }: { t: TurnoDoDesign; p: DoDia }) {
 }
 
 /** Quem está ausente, na coluna da equipe dele. */
-function Ausentes({ papel, ausentes, xaras }: { papel: 'Editor' | 'Designer'; ausentes: readonly { nome: string; motivo?: string }[]; xaras: ReadonlySet<string> }) {
+function Ausentes({ papel, ausentes, nomes }: { papel: 'Editor' | 'Designer'; ausentes: readonly { nome: string; motivo?: string }[]; nomes: ReadonlyMap<string, string> }) {
   if (!ausentes.length) return null;
   return (
     <div className="pr-ausentes">
       <b>Ausentes</b>
-      {ausentes.map((f) => (
+      <div className="pr-ausentes-quem">
+        {ausentes.map((f) => (
         <span key={f.nome} className="pr-ausente">
-          <PessoaDaPauta nome={f.nome} papel={`${papel} · ausente${f.motivo ? ` · ${f.motivo}` : ''}`} xara={xaras.has(primeiroNome(f.nome))} />
+          <PessoaDaPauta nome={f.nome} papel={`${papel} · ausente${f.motivo ? ` · ${f.motivo}` : ''}`} chamado={nomes.get(f.nome)} />
           {f.motivo}
         </span>
       ))}
+      </div>
     </div>
   );
 }
@@ -289,7 +304,7 @@ function Minha({ coluna, turno, p }: { coluna: ColunaDoDia | undefined; turno: s
   const fora = p.semana.fora?.some((f) => f.dia === p.dia && ehDaPessoa(f.editor, voce));
   const praca = coluna ? pracaDeTodas([coluna]) : null;
   return (
-    <CartaoComFios titulo="Minha pauta" nota={coluna && !fora && <ContaDoDia itens={coluna.itens} sua />} rotulo="Minha pauta">
+    <CartaoComFios titulo="Minha pauta" nota={coluna && !fora && <span className="pr-conta-da-minha" title="com a arte entregue"><ContaDoDia itens={coluna.itens} sua /></span>} rotulo="Minha pauta">
       <li>{coluna && !fora ? <EditorDoTurno c={coluna} turno={turno} praca={praca} p={p} minha /> : <Vazio className="pr-vazio-do-cartao">{fora ? 'você está ausente neste dia' : 'você não está na pauta deste dia'}</Vazio>}</li>
     </CartaoComFios>
   );
@@ -314,7 +329,7 @@ function DiaFechado({ linhas, dia, voce }: { linhas: readonly LinhaDaPauta[]; di
   );
 }
 
-function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolean }) {
+function DiaAberto({ passou, ...resto }: Omit<DoDia, 'nomes'> & { passou: boolean }) {
   const { semana, dia } = resto;
   const voce = semana.voce.editor;
   const colunas = colunasDoDia(semana.linhas.filter((l) => l.dia === dia));
@@ -323,17 +338,18 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
   // quem escala vê o que falta na lista de cima, de hoje em diante
   const naLateral = souCoordenacao() && dia >= resto.hoje ? [] : sobra;
   const escalados = !!useContext(Arraste)?.escalados;
-  const editores = escalados ? comOsEscalados(comPauta, semana.escala, dia) : comPauta;
+  // o escalado sem claquete entra na ordem do horário; na implementação, é o `comOsEscalados` que ordena
+  const editores = escalados ? [...comOsEscalados(comPauta, semana.escala, dia)].sort((a, b) => peloHorario({ nome: a.editor, turno: a.turno }, { nome: b.editor, turno: b.turno })) : comPauta;
   const todos = turnosDoDia(editores, { dia, escala: semana.escala, turnos: semana.turnos, voce });
   // a sua pauta sai do turno: ela já está em cima, inteira
   const minha = editores.find((c) => ehDaPessoa(c.editor, voce));
-  const turnos = todos.map((t) => ({ ...t, editores: t.editores.filter((c) => c !== minha), n: t.n - (minha && t.editores.includes(minha) ? soClaquetes(minha).length : 0) })).filter((t) => t.editores.length);
+  const turnos = todos.map((t) => ({ ...t, editores: t.editores.filter((c) => c !== minha) })).filter((t) => t.editores.length);
   const ausentes = (semana.fora ?? []).filter((f) => f.dia === dia).map((f) => ({ nome: f.editor, motivo: f.motivo }));
-  const daArte = [...editores.flatMap((c) => c.itens), ...sobra].filter((l) => l.tipo === 'claquete' && !l.noRascunho);
+  const daArte = [...editores.flatMap((c) => c.itens), ...sobra].filter((l) => l.tipo === 'claquete');
   // o motivo da ausência é do administrador, como na edição
   const design = designDoDia(designersDoDia(daArte).filter((d) => d.designer), semana.arte, dia, { voce: semana.voce.designer, comVazios: escalados, motivos: souAdministrador() });
   const daDesign = design.turnos.flatMap((t) => t.designers);
-  const p: DoDia = { ...resto, xaras: primeirosNomesRepetidos([...editores.map((c) => c.editor), ...[...ausentes, ...design.ausentes].map((f) => f.nome), ...daDesign.map((d) => d.nome)]) };
+  const p: DoDia = { ...resto, nomes: comoChamar([...editores.map((c) => c.editor), ...[...ausentes, ...design.ausentes].map((f) => f.nome), ...daDesign.map((d) => d.nome)]) };
   const temPauta = todos.length > 0 || sobra.length > 0;
   const temEdicao = temPauta || ausentes.length > 0;
   const temDesign = daDesign.length > 0 || design.ausentes.length > 0;
@@ -353,14 +369,14 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
               <Turno key={t.nome} t={t} p={p} />
             ))}
             <SemEditor sobra={naLateral} abrir={p.abrir} />
-            <Ausentes papel="Editor" ausentes={ausentes} xaras={p.xaras} />
+            <Ausentes papel="Editor" ausentes={ausentes} nomes={p.nomes} />
           </ColunaDaEquipe>
           <ColunaDaEquipe equipe="design" titulo="Design" icone="arte" n={nDoDesign} rotulo={claquetes(nDoDesign)}>
             {!temDesign && <Vazio className="pr-vazio-da-equipe">{escalados ? 'ninguém do design neste dia' : 'nada para o design neste dia'}</Vazio>}
             {design.turnos.map((t) => (
               <TurnoDosDesigners key={t.nome} t={t} p={p} />
             ))}
-            <Ausentes papel="Designer" ausentes={design.ausentes} xaras={p.xaras} />
+            <Ausentes papel="Designer" ausentes={design.ausentes} nomes={p.nomes} />
           </ColunaDaEquipe>
         </div>
       )}
@@ -397,7 +413,8 @@ function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, ch
   );
   const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
   useLugarAoRolar(!!arrastado);
-  const recusa = useSoltarOndeNaoDa(arrastado?.id, (d) => !editoresDe(d).length);
+  // o dia que passou recebe como os outros: é o que a tela de hoje e o servidor fazem
+  const recusa = useSoltarOndeNaoDa(arrastado?.id, (d, noDesign) => (!editoresDe(d).length ? `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.` : noDesign ? 'A claquete vai para um editor: solte na coluna Edição.' : ''));
   return (
     <>
       {/* a lista única espera a semana: aparecer com metade e crescer empurraria a semana duas vezes */}
@@ -408,7 +425,7 @@ function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, ch
               claquetes={lista}
               erro={erro}
               destinos={(c) => editoresDe(c.linha?.dia ?? dia)}
-              semDestino={dia < hoje ? 'O dia aberto já passou. Abra um dia de hoje em diante.' : 'Este dia ainda não tem editor na pauta.'}
+              semDestino={dia < hoje ? 'Este dia passou sem editor na pauta.' : 'Este dia ainda não tem editor na pauta.'}
               porEm={(c, v) => {
                 const lugar = lerLugar(v);
                 if (lugar?.tipo === 'editor' && lugar.dia) soltar(c.chave, lugar.dia, lugar.id);
@@ -465,25 +482,27 @@ function useMudancaDeDia(reler: () => void) {
 
 const VOLTA_AO_LUGAR_MS = 280;
 const AVISO_MS = 4000;
-/** Solta num dia sem editor, a claquete volta do mouse para o lugar dela na lista, e o aviso diz por quê. O `useArrastar`
+/** Solta num dia sem editor ou na coluna Design, a claquete volta do mouse para o lugar dela na lista, e o aviso diz por quê. O `useArrastar`
     só conhece os lugares que aceitam; na implementação, isto é dele. */
-function useSoltarOndeNaoDa(chave: string | undefined, semEditor: (dia: string) => boolean) {
+function useSoltarOndeNaoDa(chave: string | undefined, porQueNao: (dia: string, noDesign: boolean) => string) {
   const [aviso, setAviso] = useState('');
   useEffect(() => {
     if (!aviso) return;
     const fim = setTimeout(() => setAviso(''), AVISO_MS);
     return () => clearTimeout(fim);
   }, [aviso]);
-  const daqui = useRef(semEditor);
-  daqui.current = semEditor;
+  const daqui = useRef(porQueNao);
+  daqui.current = porQueNao;
   useEffect(() => {
     if (!chave) return;
     setAviso('');
     const soltou = (e: PointerEvent) => {
-      const dia = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
+      const embaixo = document.elementFromPoint(e.clientX, e.clientY);
+      const dia = embaixo?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
       const naMao = document.querySelector('.arrasto-fantasma')?.getBoundingClientRect();
-      if (!dia || !naMao || !daqui.current(dia)) return;
-      setAviso(`${diaCurto(dia)} ainda não tem editor na pauta.`);
+      const motivo = dia && naMao ? daqui.current(dia, !!embaixo?.closest('[data-equipe="design"]')) : '';
+      if (!motivo || !naMao) return;
+      setAviso(motivo);
       const cartao = document.querySelector<HTMLElement>(`.pr-para-escalar [data-chave="${CSS.escape(chave)}"]`);
       if (!cartao || semMovimento()) return;
       const r = cartao.getBoundingClientRect();
@@ -582,15 +601,74 @@ function useNomeDaPauta(pagina: RefObject<HTMLElement | null>) {
   }, [pagina]);
 }
 
-/** Outro dia aberto com a página rolada: ela volta ao alto da semana, para o dia novo aparecer do começo. */
-function useDiaDoComeco(semana: RefObject<HTMLElement | null>, aberto: string) {
+/** Outro dia aberto com a página rolada: ela volta ao alto da semana, para o dia novo aparecer do começo. No tablet e no
+    celular, o dia curto encolheria a página de uma vez: a altura fica segura até a rolagem acabar. No computador, quem
+    segura é a sanfona, que anima a altura. */
+function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string, computador: boolean) {
   const era = useRef(aberto);
-  useEffect(() => {
-    if (era.current === aberto) return;
+  const el = semana.current;
+  if (era.current !== aberto && el && !computador) el.style.minHeight = `${el.offsetHeight}px`;
+  useLayoutEffect(() => {
+    const corpo = semana.current;
+    if (era.current === aberto || !corpo) return;
     era.current = aberto;
-    const topo = semana.current?.querySelector('[class~="sanfona"]')?.getBoundingClientRect().top ?? 0;
-    if (topo < 0) window.scrollBy({ top: topo, behavior: semMovimento() ? 'instant' : 'smooth' });
-  }, [semana, aberto]);
+    const topoDaSemana = () => corpo.querySelector('[class~="sanfona"]')?.getBoundingClientRect().top ?? 0;
+    const behavior = semMovimento() ? 'instant' : 'smooth';
+    if (computador) {
+      // no quadro seguinte, com a animação da altura já valendo: medir antes encolheria a página
+      const quadro = requestAnimationFrame(() => topoDaSemana() < 0 && window.scrollBy({ top: topoDaSemana(), behavior }));
+      return () => cancelAnimationFrame(quadro);
+    }
+    const pe = Math.max(...[...corpo.children].map((c) => c.getBoundingClientRect().bottom));
+    const fim = document.documentElement.scrollHeight - (corpo.getBoundingClientRect().bottom - pe) - window.innerHeight;
+    const alvo = Math.max(0, Math.min(window.scrollY + Math.min(0, topoDaSemana()), fim));
+    const soltar = () => (corpo.style.minHeight = '');
+    if (Math.abs(alvo - window.scrollY) < 1) return void soltar();
+    window.scrollTo({ top: alvo, behavior });
+    if (behavior === 'instant') return void soltar();
+    // quem não tem o `scrollend` solta pelo relógio
+    const relogio = setTimeout(acabou, 1500);
+    function acabou() {
+      clearTimeout(relogio);
+      window.removeEventListener('scrollend', acabou);
+      soltar();
+    }
+    window.addEventListener('scrollend', acabou);
+    return acabou;
+  }, [semana, aberto, computador]);
+}
+
+/** Com a semana presa no alto da janela, o cabeçalho dos dias ganha o fundo da página naquele ponto: a cor, a trama ou o
+    degradê do estilo, sem emenda. Solto, não tem fundo. */
+function useFundoDoCabecalho(semana: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    let quadro = 0;
+    const pintar = () => {
+      quadro = 0;
+      const el = semana.current?.querySelector<HTMLElement>('[class~="sanfona"]');
+      if (!el || !semana.current) return;
+      const preso = el.getBoundingClientRect().top < 0;
+      semana.current.toggleAttribute('data-preso', preso);
+      if (!preso) return;
+      const pagina = document.documentElement;
+      for (const fundo of el.querySelectorAll<HTMLElement>('.pr-cab-fundo > i')) {
+        const r = fundo.parentElement!.getBoundingClientRect();
+        Object.assign(fundo.style, { width: `${pagina.clientWidth}px`, height: `${pagina.offsetHeight}px`, transform: `translate(${-r.left}px, ${-window.scrollY - r.top}px)` });
+      }
+    };
+    const pedir = () => (quadro ||= requestAnimationFrame(pintar));
+    pintar();
+    const tamanho = new ResizeObserver(pedir);
+    semana.current?.querySelectorAll('.pr-cab-preso').forEach((c) => tamanho.observe(c));
+    window.addEventListener('scroll', pedir, { passive: true });
+    window.addEventListener('resize', pedir);
+    return () => {
+      cancelAnimationFrame(quadro);
+      tamanho.disconnect();
+      window.removeEventListener('scroll', pedir);
+      window.removeEventListener('resize', pedir);
+    };
+  });
 }
 
 /** A página que rola sozinha com a claquete na mão muda o que está embaixo do mouse parado, e o `useArrastar` só olha
@@ -673,8 +751,11 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
   const dias = diasDaSemana(mostrada);
   const aberto = diaEscolhidoNaSanfona(dias, dia, hoje);
   const sentido = useSentidoDaTroca(aberto);
-  useDiaDoComeco(corpo, aberto);
-  const celular = useFaixaDaSanfona() === 'celular';
+
+  const faixa = useFaixaDaSanfona();
+  const celular = faixa === 'celular';
+  useDiaDoComeco(corpo, aberto, faixa === 'computador');
+  useFundoDoCabecalho(corpo);
   const doDia = dados && { semana: dados, hoje, agora, abrir };
   const daSemana = (
     <>
@@ -709,10 +790,12 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
               className="pauta-sanfona"
               escolher={(d) => irPara({ dia: d })}
               conta={(d) => {
-                const n = claquetesDoDia(dados.linhas, d, true).length;
-                return { n, rotulo: claquetes(n) };
+                const doDia = dados.linhas.filter((l) => l.dia === d && l.tipo === 'claquete');
+                const comEditor = doDia.filter((l) => l.editor).length;
+                const semEditor = doDia.length - comEditor;
+                return { n: doDia.length, rotulo: semEditor ? `${comEditor} com editor, ${semEditor} para escalar` : claquetes(doDia.length) };
               }}
-              espiavel={(d, comClaquete) => (comClaquete ? destinosDoDia(d, dados.linhas, dados.escala, dados.origem === 'promeiro') : claquetesDoDia(dados.linhas, d, true)).length > 0}
+              espiavel={(d, comClaquete) => (comClaquete ? destinosDoDia(d, dados.linhas, dados.escala, dados.origem === 'promeiro') : dados.linhas.filter((l) => l.dia === d && l.tipo === 'claquete')).length > 0}
               corpoAberto={(d, { passou }) => <DiaAberto {...doDia!} dia={d} passou={passou} abrir={d === aberto ? abrir : abrirNoEspiado(d)} />}
               corpoFechado={(d) => <DiaFechado linhas={dados.linhas} dia={d} voce={dados.voce.editor} />}
             />
@@ -741,7 +824,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
                 </div>
               </div>
               <Achados termo={busca.trim()} linhas={lidas} hoje={hoje} abrir={abrir} irPara={irPara} />
-              <div ref={corpo}>
+              <div ref={corpo} className="pr-corpo">
                 {souCoordenacao() ? (
                   <ParaEscalar dia={aberto} semana={dados} lidas={todasLidas} hoje={hoje} falhou={!!falha} abrir={abrir} busca={busca} reler={ler}>
                     {daSemana}

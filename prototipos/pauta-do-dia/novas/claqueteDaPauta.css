@@ -7,17 +7,25 @@
 .pr-claquete-botao::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
 .pr-claquete-botao > * { position: relative; z-index: 1; }
 .pr-claquete-botao:focus-visible::after { outline: 2px solid var(--ultra); outline-offset: -1px; }
-.pr-claquete-baixo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-width: 0; }
-.pr-claquete-direita { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: calc(100% - 12px); min-height: 24px; margin-left: auto; pointer-events: none; }
+.pr-claquete-baixo { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; min-width: 0; }
+.pr-claquete-baixo > .pr-claquete-producao { margin-right: auto; }
+/* quem faz e as versões descem juntos quando não cabem; se nem assim couberem, as versões vão para a linha de baixo */
+.pr-claquete-direita { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 4px 8px; max-width: calc(100% - 12px); margin-left: auto; pointer-events: none; }
 .pr-claquete-direita > * { pointer-events: auto; }
 .pr-claquete-direita:empty { display: none; }
+.pr-claquete-direita > * { position: relative; z-index: 1; }
+.pr-claquete-baixo:has(.pr-claquete-direita > *) { min-height: 24px; }
+.pr-claquete [class='versoes-da-claquete'] { flex: none; justify-content: flex-end; min-height: 24px; padding: 0; }
+/* o "editando" fica numa linha dele, embaixo das versões; na coluna larga, ao lado */
+.pr-claquete-baixo:has([class~='versoes-falta']) { align-items: flex-start; }
+.pr-claquete [class~='versoes-falta'] { display: flex; justify-content: flex-end; width: 0; min-width: 100%; white-space: nowrap; }
+@container pr-equipe (min-width: 330px) { .pr-claquete [class~='versoes-falta'] { width: auto; min-width: 0; } }
 .pr-claquete-producao { display: block; padding: 3px 0 4px 12px; font: 400 12px/17px var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 /* a última só com texto: a folga de baixo do bloco conta do texto, não da altura das pílulas */
 .pr-claquetes > li:last-child .pr-claquete-baixo:not(:has(.pr-claquete-direita > *)) .pr-claquete-producao, .pr-achado .pr-claquete-baixo:not(:has(.pr-claquete-direita > *)) .pr-claquete-producao { padding-bottom: 0; }
 .pr-claquete-producao b { font-weight: 600; color: var(--tinta2); }
 .pr-claquete-producao[data-etapa='produzindo'] b { color: var(--ultra-tinta); }
 .pr-claquete-producao[data-etapa='entregue'] b { color: var(--ok); }
-.pr-claquete [class='versoes-da-claquete'] { flex: 0 1 auto; padding: 0; }
 .pr-claquete [class*='balao-info-botao'] { position: absolute; top: 2px; right: 4px; width: 22px; height: 20px; z-index: 1; }
 .pr-claquete [class*='balao-info-texto'] { padding: 0 0 4px 12px; }
 .pr-claquete [class='campanhas'] { position: relative; z-index: 1; padding-left: 12px; }

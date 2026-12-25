@@ -13,7 +13,8 @@
 .pr-equipes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 12px; align-items: start; min-width: 0; }
 @container (min-width: 480px) { .pr-equipes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* na menor janela de computador, o recuo menor deixa o nome e o horário inteiros nas duas */
-@container (min-width: 480px) and (max-width: 560px) { .pr-equipes { --pr-recuo: 12px; } .pr-equipes .pr-editor-topo { gap: 6px; } }
+@container (min-width: 480px) and (max-width: 560px) { .pr-equipes { --pr-recuo: 12px; } }
+@container pr-equipe (max-width: 270px) { .pr-editor-topo { gap: 6px; } }
 @container (min-width: 600px) { .pr-equipes { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
 .pr-vazio-da-equipe { padding: 2px calc(var(--pr-recuo) + 1px); }
 /* à mesma distância do nome que a primeira claquete */
@@ -22,13 +23,16 @@
 .pr-vazio-da-equipe { line-height: 19px; }
 .pr-vazio-do-cartao { padding: 14px var(--pr-recuo); }
 .pr-dia-vazio { margin: 0; padding: 16px; font: 500 14px/1.4 var(--sans); color: var(--tinta3); }
-.pr-ausentes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 calc(var(--pr-recuo) + 1px) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
+.pr-ausentes { display: flex; flex-direction: column; gap: 4px; padding: 0 calc(var(--pr-recuo) + 1px) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
+.pr-ausentes-quem { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .pr-ausentes b { font-weight: 600; color: var(--tinta3); }
 .pr-ausente { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
 
 /* o dia fechado: a bolinha de cada editor e a etapa das claquetes */
 .pr-fechado { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.pr-fechado-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+/* os pontos ficam sempre ao lado da bolinha; os que não cabem descem na coluna deles */
+.pr-fechado-editor { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pr-fechado-editor > :first-child { flex: none; }
 .pr-fechado-editor.pr-eu { align-self: flex-start; margin: -3px; padding: 3px 9px 3px 3px; border-radius: 999px; background: var(--ultra-suave); }
 .pr-fechado-etapas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 /* a vaga de quem falta: a da Pauta de hoje */
@@ -57,11 +61,13 @@
 .pr-para-escalar [class*='coluna-todas'] { line-height: 17px; }
 [class~='pauta-sanfona'] [class~='sanfona-num'] { line-height: 21px; }
 
-/* a conta da Minha pauta, numa linha do cabeçalho */
-.pr-cartao-nota > [class~='pauta-conta'] { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; }
-.pr-cartao-nota [class~='pauta-conta-num'], .pr-cartao-nota [class~='pauta-conta-num'] em { font-size: 14px; line-height: 18px; }
-.pr-cartao-nota [class~='pauta-conta-rot'], .pr-cartao-nota [class~='pauta-conta-bolinhas'] { margin: 0; line-height: 16px; }
-.pr-cartao-nota [class~='pauta-conta-bolinhas'] { flex-basis: 100%; }
+/* a conta da Minha pauta, numa linha só: na coluna larga, tudo; na média, o número e o que ele conta; na estreita, o número
+   e os pontos */
+.pr-conta-da-minha > [class~='pauta-conta'] { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pr-conta-da-minha [class~='pauta-conta-num'], .pr-conta-da-minha [class~='pauta-conta-num'] em { font-size: 14px; line-height: 18px; }
+.pr-conta-da-minha [class~='pauta-conta-rot'], .pr-conta-da-minha [class~='pauta-conta-bolinhas'] { margin: 0; line-height: 16px; }
+@container pr-equipe (max-width: 329px) { .pr-conta-da-minha [class~='pauta-conta-rot'] { display: none; } }
+@container pr-equipe (min-width: 330px) and (max-width: 399px) { .pr-conta-da-minha [class~='pauta-conta-bolinhas'] { display: none; } }
 /* o dia aberto vazio tem a altura de um dia fechado */
 .pr-sanfona [class~='sanfona-aberto'] { min-height: 120px; }
 /* sobre o fundo do dia, a bolinha neutra some: ali ela é da cor do cartão */
