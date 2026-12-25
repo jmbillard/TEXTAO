@@ -27,6 +27,15 @@ describe('nomeSemALetra: o nome que a letra nova procura', () => {
     expect(nomeSemALetra('Chef(Fut)3/11 V2', null, [])).toEqual({ chave: 'CHEF FUT 3 11', letra: 'A' });
   });
 
+  it.each(['B', 'D', 'M', 'P', 'N', 'H'])('a %s é a letra da chamada; o código entre parênteses, não', (letra) => {
+    expect(nomeSemALetra(`Chef(Fut)3/11 ${letra}`, null, [])).toEqual({ chave: 'CHEF FUT 3 11', letra });
+    expect(nomeSemALetra('Chef(Fut)3/11 (D)', null, [])).toEqual({ chave: 'CHEF FUT 3 11', letra: 'A' });
+  });
+
+  it.each(['A', 'A V2', 'AH', 'Dp', 'Manut', '(N)'])('"%s" no fim é a primeira chamada, na mesma chave', (fim) => {
+    expect(nomeSemALetra(`Chef(Fut)3/11 ${fim}`, null, [])).toEqual({ chave: 'CHEF FUT 3 11', letra: 'A' });
+  });
+
   it('a letra guardada no roteiro (#166) vale sobre o nome', () => {
     expect(nomeSemALetra('Chef(Fut)3/11', 'C', [])).toEqual({ chave: 'CHEF FUT 3 11', letra: 'C' });
   });

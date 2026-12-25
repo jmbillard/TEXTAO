@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { atracaoParecida, atracoesParecidas, casaComOTermo, claqueteNoPadrao, parDeFichas, propostaDaClaquete, termoDaBusca } from '../src/modelo/correcaoDeGrafia';
 import { cruzarComAProducao, linhaDaPauta, lerVersoes, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { chaveDoNome, claqueteComAsVersoes, nomeSemOCodigo, versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
+import { claqueteDoArquivo } from '../src/modelo/vocabularios';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
 /* A correção de grafia da pauta da edição (#114): o código de versão no fim da claquete passa para o padrão, uma letra
@@ -37,6 +39,40 @@ describe('propostaDaClaquete: cada letra', () => {
 
   it.each(['A', 'H', 'N', 'P', 'D', 'M'])('(%s) já está no padrão', (letra) => {
     expect(propostaDaClaquete(`Novela Sol 28/11 (${letra})`)).toBeNull();
+  });
+});
+
+describe('a letra da chamada no fim não é código: o D como o B e o C', () => {
+  it.each(['B', 'C', 'D'])('"25/11 %s" fica como está', (letra) => {
+    const nome = `Luta Livre 25/11 ${letra}`;
+    expect(propostaDaClaquete(nome)).toBeNull();
+    expect(claqueteNoPadrao(nome)).toBe(nome);
+    expect(lerVersoes(nome, '2026-11-24')).toEqual({ versoes: [], semVersao: nome });
+    expect(claqueteNoPadrao(claqueteDoArquivo(`Luta_Livre_25_11_${letra}.docx`, [], '2026-11-20'))).toBe(`LUTA LIVRE 25/11 ${letra}`);
+    // a pasta, e o código digitado no apelido
+    expect(nomeSemOCodigo(nome)).toBe(nome);
+    expect(versoesDaChamada({ lidas: [], claquete: nome, apelido: nome, dia: '' })).toEqual({ lista: [], de: null });
+  });
+
+  it.each(['B', 'D', 'M', 'P', 'N', 'H'])('no nome do arquivo e da Produção, "25/11 %s" fica com a letra: na pasta, na chave e com o código das artes', (letra) => {
+    const nome = `Luta Livre 25/11 ${letra}`;
+    expect(nomeSemOCodigo(nome)).toBe(nome);
+    expect(nomeSemOCodigo(`${nome} RJ`)).toBe(`${nome} RJ`);
+    expect(chaveDoNome(nome)).toBe(`LUTA LIVRE 25 11 ${letra}`);
+    expect(claqueteComAsVersoes(nome, 'AH')).toBe(`${nome} (AH)`);
+  });
+
+  it('no nome, o código solto de mais letras e a letra A saem da pasta e da chave', () => {
+    for (const fim of ['A', 'AH', 'Dp', 'Manut', '(N)']) {
+      expect(nomeSemOCodigo(`Luta Livre 25/11 ${fim}`), fim).toBe('Luta Livre 25/11');
+      expect(chaveDoNome(`Luta Livre 25/11 ${fim}`), fim).toBe('LUTA LIVRE 25 11');
+      expect(claqueteComAsVersoes(`Luta Livre 25/11 ${fim}`, 'NAH'), fim).toBe('Luta Livre 25/11 (NAH)');
+    }
+  });
+
+  it('o "dia" da pauta e os outros códigos soltos continuam código', () => {
+    expect(['DIA', '(DIA)', 'dia', 'd', 'H', 'A', 'N', 'P', 'M', 'Dp'].map((c) => para(`Luta Livre 25/11 ${c}`))).toEqual(['(D)', '(D)', '(D)', '(D)', '(H)', '(A)', '(N)', '(P)', '(M)', '(DP)'].map((c) => `Luta Livre 25/11 ${c}`));
+    expect(lerVersoes('Luta Livre 25/11 (D)', '2026-11-24').versoes.map((v) => v.rotulo)).toEqual(['dia 25']);
   });
 });
 

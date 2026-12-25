@@ -1,11 +1,11 @@
 /* A checagem das regras de UI (#447): as regras do `CLAUDE.md` viram teste. Falha com cor solta fora dos tokens, "unha",
-   check verde, o `Rabisco` fora da barra do topo, o `SeletorComIcones` com mais de 3 opções, duração solta e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
+   check verde, o `Rabisco` fora da barra do topo, o `SeletorComIcones` com mais de 3 opções, duração solta, token definido duas vezes no mesmo bloco de tema e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
    `tests/ui-excecoes.ts` (cada uma com o motivo): só coisa nova falha. A prova de que a checagem pega fica no fim: um CSS
    e um TSX de exemplo, montados aqui, em memória. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharTokensRepetidos, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
 import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
@@ -71,6 +71,11 @@ describe('as regras de UI (#447)', () => {
     const duracoes = [...nomes(/^[\d.]+m?s$/)];
     expect(duracoes).toContain('--tempo-do-realce');
     expect(duracoes.filter((n) => cores.has(n))).toEqual([]);
+  });
+
+  it('nenhum token definido duas vezes no mesmo bloco de tema: o de baixo apaga o de cima', () => {
+    const achados = todos.flatMap((f) => acharTokensRepetidos(f.nome, f.conteudo));
+    expect(achados.map((a) => `${a.arquivo}:${a.linha} ${a.trecho}`), 'dê um nome para cada valor').toEqual([]);
   });
 
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {
@@ -141,6 +146,19 @@ describe('a prova de que a checagem pega (#447)', () => {
     expect(novos([...cores, ...unhas], {})).toHaveLength(1);
     expect(novos(cores, { 'src/ui/exemplo.css': { max: 2, motivo: 'exemplo da prova do teste' } })).toEqual([]);
     expect(novos([...cores, ...unhas], { 'src/ui/exemplo.css': { max: 2, motivo: 'exemplo da prova do teste' } })).toHaveLength(1);
+  });
+
+  it('acusa o token definido duas vezes no mesmo bloco de tema, e deixa passar o do outro tema', () => {
+    const css = `
+:root { --realce: #fde5da; /* --realce: em comentário não conta */
+  --rapido: 0.15s;
+  --realce: 1.6s; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --realce: #2b201b; } }
+:root[data-theme='dark'] { --realce: #2b201b; }
+:root { --rapido: 0.2s; }
+.item { --colunas: 1fr; --colunas: 2fr; }
+`;
+    expect(acharTokensRepetidos('src/estilos.css', css).map((a) => [a.linha, a.trecho])).toEqual([[4, '--realce: 1.6s'], [7, '--rapido: 0.2s']]);
   });
 
   it('acusa a cor solta, a unha e o check verde de um TSX de exemplo', () => {

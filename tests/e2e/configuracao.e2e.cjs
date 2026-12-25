@@ -930,6 +930,8 @@ async function posteresDaPrevia(navegador, url, app, tema) {
   assert.deepEqual(await textos(bloco.locator('.cfg-posteres-nome')), ['O Céu Azul']);
   await bloco.getByLabel('Buscar filme no pacote').fill('');
   await semRolagemDeLado(p, `pôsteres ${nome}, prévia`);
+  const vaos = await bloco.locator('.cfg-posteres-previa').evaluate((b) => [...b.children].slice(1).map((c, i) => Math.round(c.getBoundingClientRect().top - b.children[i].getBoundingClientRect().bottom)));
+  assert.ok(vaos.every((v) => v >= 10), `pôsteres ${nome}: as partes da prévia separadas (${vaos.join(', ')} px)`);
   await bloco.scrollIntoViewIfNeeded();
   await capturar(p, `35-filmes-posteres-previa-${nome}`);
   await bloco.locator('.botao.primario', { hasText: 'Gravar 3 pôsteres' }).click();
@@ -1536,7 +1538,20 @@ async function conexoes(navegador, url, app, teable, tema) {
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: 'Produção da arte' }).locator('> span')), ['Produção da arte', 'arte_producao_x7', 'achada pelo nome']);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: /^\s*Designers/ }).locator('> span')), ['Designers', 'designers_x6', 'achada pelo nome']);
   await semRolagemDeLado(p, `conexões ${nome}, aberta`);
+  // o mesmo cartão das outras seções, com a cabeça que recolhe o corpo
+  assert.equal(await p.locator(`${CONEXOES}.cartao-do-grupo > .hoje-bloco-cabeca`).count(), 1, 'as Conexões num cartão');
+  await p.locator(`${CONEXOES} .prod-grupo-chev`).click();
+  await p.locator(`${CONEXOES}[data-recolhido]`).waitFor();
+  await p.locator(`${CONEXOES} .cfg-con-l`).first().waitFor({ state: 'hidden' });
+  await p.locator(`${CONEXOES} .prod-grupo-chev`).click();
+  await p.locator(`${CONEXOES} .cfg-con-l`).first().waitFor();
   await capturar(p, `41-conexoes-aberta-${nome}`);
+  // no cartão estreito, o nome da tabela cede lugar ao código
+  await naLargura(p, 768);
+  assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${CONEXOES} .cfg-tabelas code`)), [], `conexões ${nome}, 768 px: o código numa linha`);
+  await naLargura(p, 601);
+  assert.deepEqual(await p.locator(`${CONEXOES} .cfg-con-l > .botao`).evaluateAll((bs) => bs.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent.trim())), [], `conexões ${nome}, 601 px: o texto dentro do botão`);
+  await naLargura(p, 1440);
 
   // trocar o quadro: escolher o novo e digitar o nome dele; o nome errado não deixa
   await p.locator(`${CONEXOES} .cfg-con-l`, { hasText: 'Quadro do Trello' }).locator('.botao', { hasText: 'Trocar' }).click();
@@ -1644,6 +1659,63 @@ const lupa = (p) => p.locator('.lupa-do-topo .busca.lupa input');
 /** Espera as vagas que fecham sumirem da tabela. */
 const semVagasSaindo = (p) => p.waitForFunction(() => !document.querySelector('.cfg-tp-corpo > .vaga-y.saindo'));
 
+/** Muda a largura da janela e espera a barra do topo assentar: ela recolhe os nomes aos poucos até caber. */
+async function naLargura(p, largura) {
+  await p.setViewportSize({ width: largura, height: 1000 });
+  await p.waitForFunction((largura) => innerWidth === largura && [...document.querySelectorAll('.barra-topo, .barra-topo *')].every((x) => !x.getClientRects().length || x.closest('.caminhos-do-topo') || x.getBoundingClientRect().right <= largura + 1), largura);
+}
+/** Os textos (com o seletor) que quebram em mais de uma linha. */
+const emMaisDeUmaLinha = (alvo) =>
+  alvo.evaluateAll((xs) => xs.filter((x) => x.getClientRects().length).filter((x) => {
+    const r = document.createRange();
+    r.selectNodeContents(x);
+    return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1;
+  }).map((x) => x.textContent.trim()));
+/** Cada célula da linha tem o rótulo dela para o leitor de tela (o que saiu só da vista conta), e a cabeça presa cobre as linhas que passam. */
+async function cabecaDaTabela(p, tabela, onde) {
+  const m = await p.locator(tabela).evaluate((t) => {
+    const naArvore = (linha) => [...t.querySelector(linha).children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.textContent.trim()).length;
+    const cabeca = t.querySelector('.cfg-tp-cabeca');
+    return { rotulos: naArvore('.cfg-tp-cabeca'), celulas: naArvore('.cfg-tp-linha'), fundo: getComputedStyle(cabeca).backgroundColor, cartao: getComputedStyle(t.closest('.cfg-secao')).backgroundColor, tamanhos: [...new Set([...cabeca.children].filter((c) => c.textContent.trim()).map((c) => getComputedStyle(c).fontSize))] };
+  });
+  assert.equal(m.rotulos, m.celulas, `${onde}: um rótulo para cada célula`);
+  assert.equal(m.fundo, m.cartao, `${onde}: a cabeça presa no fundo do cartão`);
+  assert.equal(m.tamanhos.length, 1, `${onde}: os rótulos do mesmo tamanho (${m.tamanhos})`);
+}
+/** A data em que cada pessoa entrou, à vista uma vez em cada linha: na coluna Entrou ou ao lado do e-mail. */
+async function cadaUmComAData(p, onde) {
+  const datas = await p.locator(`${TABELA} .cfg-tp-linha`).evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('.c-entrou, .c-entrou-junto')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim())));
+  assert.ok(datas.length && datas.every((d) => d.length === 1 && /\d\d\/\d\d\/\d\d|ainda não/.test(d[0])), `${onde}: a data em que entrou em cada linha (${JSON.stringify(datas)})`);
+}
+/** A cabeça de um grupo: a ação na ponta não fica por cima do título, e nada passa da cabeça. */
+async function cabecaSemEncosto(p, secao, onde) {
+  const m = await p.locator(`${secao} > .hoje-bloco-cabeca`).evaluate((c) => {
+    const caixa = (el) => el.getBoundingClientRect();
+    const texto = document.createRange();
+    texto.selectNodeContents(c.querySelector('h2'));
+    const [titulo, acao, cabeca] = [texto.getBoundingClientRect(), caixa(c.querySelector('.cabeca-extra')), caixa(c)];
+    return { encosta: acao.left < titulo.right + 8 && acao.top < titulo.bottom && titulo.top < acao.bottom, passa: Math.max(titulo.right, acao.right) > cabeca.right };
+  });
+  assert.deepEqual(m, { encosta: false, passa: false }, `${onde}: a ação da cabeça e o título`);
+}
+/** A tabela densa: cada coluna começa no mesmo lugar em todas as linhas, e o que há numa célula não entra na vizinha nem
+    passa da linha. */
+async function colunasDaTabela(p, tabela, onde) {
+  const erradas = await p.locator(tabela).evaluate((t) => {
+    const linhas = [...t.querySelectorAll('.cfg-tp-linha')].map((l) => ({ fim: l.getBoundingClientRect().right, celulas: [...l.children].map((c) => {
+      const conteudo = document.createRange();
+      conteudo.selectNodeContents(c);
+      const { left, top, bottom } = c.getBoundingClientRect();
+      return { classe: c.className, x: Math.round(left), topo: top, base: bottom, largura: c.getBoundingClientRect().width, fim: Math.max(0, ...[...c.querySelectorAll('*')].map((x) => x.getBoundingClientRect().right), conteudo.getBoundingClientRect().right) };
+    }).filter((c) => c.largura > 0) }));
+    return linhas.flatMap((l, i) => l.celulas.flatMap((c, j) => {
+      const limite = Math.min(l.fim, ...l.celulas.filter((v) => v.x > c.x && v.topo < c.base && c.topo < v.base).map((v) => v.x));
+      return [c.x !== linhas[0].celulas[j].x && `linha ${i + 1}, ${c.classe}: começa em ${c.x}, e na primeira em ${linhas[0].celulas[j].x}`, c.fim > limite + 1 && `linha ${i + 1}, ${c.classe}: passa ${Math.round(c.fim - limite)} px`].filter(Boolean);
+    }));
+  });
+  assert.deepEqual(erradas, [], `${onde}: as colunas da tabela`);
+}
+
 async function pessoas(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecarPessoas(app, url);
@@ -1729,6 +1801,22 @@ async function pessoas(navegador, url, app, tema) {
   await semRolagemDeLado(p, `pessoas ${nome}, a tabela`);
   await p.locator(TABELA).scrollIntoViewIfNeeded();
   await capturar(p, `54-pessoas-tabela-${nome}`);
+  // com a coluna da Configuração aberta, o cartão é estreito no tablet e no notebook: a cabeça e a tabela se arrumam nele
+  for (const largura of [601, 768, 901, 1024, 1140, 1440]) {
+    await naLargura(p, largura);
+    await cabecaSemEncosto(p, PESSOAS, `pessoas ${nome}, ${largura} px`);
+    await colunasDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
+    await cadaUmComAData(p, `pessoas ${nome}, ${largura} px`);
+    await cabecaDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
+    const foraDoRotulo = await p.locator(TABELA).evaluate((t) => ['.c-papel', '.c-pracas'].filter((classe, i) => {
+      const [rotulo, celula] = ['.cfg-tp-cabeca', '.cfg-tp-linha'].map((l) => t.querySelector(`${l} ${classe}`).getBoundingClientRect());
+      return Math.abs(rotulo.left - celula.left) > 1 || (i && celula.left < t.querySelector('.cfg-tp-linha .c-papel').getBoundingClientRect().right);
+    }));
+    assert.deepEqual(foraDoRotulo, [], `pessoas ${nome}, ${largura} px: o papel e as praças lado a lado, cada um embaixo do rótulo`);
+    assert.equal(await p.locator(`${TABELA} .cfg-tp-cabeca .c-entrou button`).isVisible(), largura > 900, `pessoas ${nome}, ${largura} px: ordenar pela data`);
+    assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${TABELA} .c-email > span`)), [], `pessoas ${nome}, ${largura} px: o e-mail numa linha`);
+    await semRolagemDeLado(p, `pessoas ${nome}, ${largura} px`);
+  }
 
   // a ordem: pelo nome (a seta), e pelo papel, que inverte no segundo clique (o que muda de lugar desliza)
   const cabeca = (coluna) => p.locator(`${TABELA} .cfg-tp-cabeca [role="columnheader"]`, { hasText: coluna });
@@ -2168,8 +2256,11 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal(await p.locator(`${PESSOAS} .cfg-papel-da-pessoa:not([disabled])`).count(), 0);
   // a tabela no celular: o nome com o e-mail embaixo, o papel e as praças
   await linhaNaTabela(p, OTAVIO).waitFor();
-  assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email').isVisible(), false);
-  assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email-junto').isVisible(), true);
+  const caixaDe = (classe) => linhaNaTabela(p, OTAVIO).locator(classe).boundingBox();
+  assert.ok((await caixaDe('.c-email')).y >= (await caixaDe('.c-nome')).y + (await caixaDe('.c-nome')).height, 'o e-mail embaixo do nome');
+  assert.deepEqual(await emMaisDeUmaLinha(p.locator(`${TABELA} .c-email > span`)), [], `pessoas no celular ${nome}: o e-mail numa linha`);
+  await cadaUmComAData(p, `pessoas no celular ${nome}`);
+  await cabecaDaTabela(p, TABELA, `pessoas no celular ${nome}`);
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
   // os papéis, um por vez: as abas escolhem qual
@@ -2181,6 +2272,9 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal((await p.locator(`${PAPEIS} [data-permissao="editar"] .cfg-do-papel`).textContent()).trim(), 'do Editor');
   assert.equal(await p.locator(`${PAPEIS} .interruptor:not([aria-disabled="true"])`).count(), 0);
   assert.equal(await p.locator(`${PAPEIS} .cfg-matriz`).count(), 0);
+  // cada grupo de permissões se separa do anterior, e o rótulo, da primeira linha dele
+  const vaos = await p.locator(`${PAPEIS} .cfg-papel .cfg-grupo`).evaluateAll((gs) => gs.map((g) => { const r = (x) => x.getBoundingClientRect(); return { antes: Math.round(r(g).top - r(g.previousElementSibling).bottom), depois: Math.round(r(g.nextElementSibling).top - r(g).bottom) }; }));
+  assert.ok(vaos.length > 2 && vaos.every((v) => v.antes >= 24 && v.depois >= 14), `papéis no celular ${nome}: os grupos separados (${JSON.stringify(vaos)})`);
   await semRolagemDeLado(p, `papéis no celular ${nome}`);
   await capturar(p, `73-papeis-celular-${nome}`);
   assert.deepEqual(erros, [], `pessoas no celular ${nome}: erros na página`);
@@ -2504,6 +2598,13 @@ async function bancoEBackup(navegador, url, s, backup, tema, celular = false) {
   assert.equal(await secao.locator('[data-backup="fora"] .bolinha-estado').count(), 1);
   assert.equal(await secao.locator('.falta').count(), 0);
   await capturar(p, `92-banco-com-fora-${nome.replace(/ /g, '-')}`);
+  if (celular) {
+    // sem Produções guardadas, a Carga não tem o que mostrar no celular: só a cabeça
+    await p.route((u) => u.pathname === '/api/producoes', (r) => r.fulfill({ json: { ligado: true, carregando: false, total: 0, podeRecarregar: true, ultimaCarga: null } }));
+    await p.reload();
+    await p.locator('[data-secao="producoes"] .cabeca-estado', { hasText: 'vazio · pode carregar' }).waitFor();
+    assert.equal(await p.locator('[data-secao="producoes"] > .cfg-secao-corpo').count(), 0, `a Carga vazia ${nome}: sem corpo`);
+  }
   assert.deepEqual(erros, [], `banco ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: banco e backup ${nome}: o aviso sem o destino fora, o "ver tudo" e a cópia fora em dia`);
@@ -3582,6 +3683,71 @@ const segundaDesta = () => {
 };
 /** A escala do design abre na semana de segunda a domingo, como no protótipo; o dia dela (0 segunda a 6 domingo). */
 const diaDaJanela = (k) => maisDias(segundaDesta(), k);
+/** A semana no cartão: a separação e a linha de base do rótulo; os dias sem encostar; e, rolando até o fim, a pessoa à vista. */
+async function semanaDoCartao(secao, onde) {
+  const m = await secao.evaluate(async (s) => {
+    const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
+    const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
+    const [supervisao, semana] = [s.querySelector('.cfg-supervisao'), s.querySelector('.cfg-arte-semana')];
+    const doFio = (parte) => texto(parte.querySelector('h3')).top - parte.getBoundingClientRect().top;
+    const grade = s.querySelector('.cfg-arte-grade');
+    const cabecas = [...grade.querySelectorAll('.cabeca .sanfona-celula')].map((c) => ({ caixa: c.getBoundingClientRect(), textos: [...c.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim()).map(texto) }));
+    const rolava = grade.scrollWidth > grade.clientWidth;
+    grade.scrollLeft = grade.scrollWidth;
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    grade.scrollIntoView({ block: 'center' });
+    const esquerda = grade.getBoundingClientRect().left;
+    const escondidas = [...grade.querySelectorAll('.cfg-arte-quem')].filter((q) => { const t = texto(q); return Math.abs(q.getBoundingClientRect().left - esquerda) > 1 || !q.contains(document.elementFromPoint(t.left + 2, t.top + t.height / 2)); }).map((q) => q.textContent);
+    const fundo = getComputedStyle(grade.querySelector('.cfg-arte-linha:not(.cabeca) .cfg-arte-quem')).backgroundColor;
+    const esmaece = getComputedStyle(grade).maskImage;
+    grade.scrollLeft = 0;
+    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
+  });
+  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
+  assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
+  assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
+  assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
+  assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
+  if (m.rolava) assert.deepEqual([m.fundo, m.esmaece !== 'none'], [m.cartao, true], `${onde}: o nome no fundo do cartão, e a borda esmaece enquanto há mais dias`);
+}
+/** Nenhum título de seção parte uma palavra, nas larguras estreitas e nos três visuais. */
+async function titulosInteiros(navegador, url) {
+  const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light', reducedMotion: 'reduce' }, { hash: '#/configuracao/sistema' });
+  await p.locator('.cfg-secao h2').first().waitFor();
+  const partidos = [];
+  // o Retrô da volta anterior alarga a barra do topo, que não assentaria
+  const noClaro = () => p.evaluate(() => Object.assign(document.documentElement.dataset, { theme: 'light', estilo: '' }));
+  for (const pagina of ['pessoas', 'atracoes', 'edicao', 'design', 'trello', 'sistema']) {
+    await noClaro();
+    await naLargura(p, 1440);
+    await p.evaluate((h) => { location.hash = h; }, `#/configuracao/${pagina}`);
+    await p.locator(`.cfg-pag[aria-current][data-pagina="${pagina}"]`).waitFor();
+    await p.locator('.cfg-secao h2').first().waitFor();
+    for (const largura of [768, 640, 601, 390]) {
+      await noClaro();
+      await naLargura(p, largura);
+      for (const [tema, estilo] of [['light', ''], ['dark', ''], ['light', 'retro']]) {
+        partidos.push(...(await p.evaluate(([tema, estilo, onde]) => {
+          Object.assign(document.documentElement.dataset, { theme: tema, estilo });
+          return [...document.querySelectorAll('.cfg-secao h2')].flatMap((h) => {
+            const texto = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+            const achados = [];
+            while (texto.nextNode()) for (const palavra of texto.currentNode.data.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(texto.currentNode, palavra.index);
+              r.setEnd(texto.currentNode, palavra.index + palavra[0].length);
+              if (new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1) achados.push(`${onde} ${estilo || tema}: ${palavra[0]}`);
+            }
+            return achados;
+          });
+        }, [tema, estilo, `${pagina}, ${largura} px`])));
+      }
+    }
+  }
+  assert.deepEqual(partidos, [], 'os títulos das seções sem palavra partida');
+  await ctx.close();
+  console.log('ok: os títulos das seções inteiros nas larguras estreitas, no claro, no escuro e no Retrô');
+}
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -3635,6 +3801,20 @@ async function escalaDaArte(navegador, url, tema) {
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
   await ana.locator('.cfg-dia-do-padrao[data-dica="sáb"][aria-pressed="false"]').waitFor();
   assert.equal((await noDia(maisDias(segunda, 5))).motivo, 'fora-do-padrao');
+
+  // com a coluna da Configuração aberta, no tablet e no notebook, nada passa do cartão: a semana que não cabe rola nele
+  for (const largura of [601, 700, 768, 1024, 1440]) {
+    await naLargura(p, largura);
+    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`);
+    await cabecaDaTabela(p, '.cfg-escala-arte .cfg-tabela-padrao', `escala do design ${nome}, ${largura} px`);
+    const passam = await secao.evaluate((s) => {
+      const fim = s.getBoundingClientRect().right;
+      return [...s.querySelectorAll('.cfg-tp-linha, .c-dias button, .cfg-supervisao, .cfg-arte-grade')].filter((x) => x.getBoundingClientRect().right > fim).map((x) => x.className);
+    });
+    assert.deepEqual(passam, [], `escala do design ${nome}, ${largura} px: o que passa do cartão`);
+    assert.ok(await secao.locator('.cfg-arte-grade').evaluate((g) => g.scrollWidth <= g.clientWidth || getComputedStyle(g).overflowX === 'auto'), `escala do design ${nome}, ${largura} px: a semana rola dentro dela`);
+    await semRolagemDeLado(p, `escala do design ${nome}, ${largura} px`);
+  }
 
   // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ARTE_ANA}"]`);
@@ -4477,6 +4657,7 @@ async function principal() {
     if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
+    if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);

@@ -5,11 +5,12 @@
    - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem);
    - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias);
    - o `SeletorComIcones` com mais de 3 opções (com mais, a escolha vai na `EscolhaNoBalao`);
-   - duração solta (o movimento anda nos tokens `--rapido`, `--medio`, `--dobra`, `--aceso`, `--tempo-do-realce`).
+   - duração solta (o movimento anda nos tokens `--rapido`, `--medio`, `--dobra`, `--aceso`, `--tempo-do-realce`);
+   - token definido duas vezes no mesmo bloco de tema (o de baixo apaga o de cima em silêncio).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -113,6 +114,27 @@ export function acharDuracoesSoltas(arquivo: string, conteudo: string): Achado[]
     for (const m of l.matchAll(/\bduration\s*:\s*(\d*\.?\d+)(?![\w.])/g)) if (Number(m[1]) > 0) push(m[0]);
     for (const m of l.matchAll(/\b(?:transition|animation)(?:Duration|Delay)?\s*:\s*(['"`])([^'"`]*)\1/g)) if (temDuracao(m[2])) push(m[0]);
   });
+  return achados;
+}
+
+/** O token (`--nome`) definido duas vezes no mesmo bloco de tema (o `:root`, com ou sem `[data-…]`): a segunda definição
+    apaga a primeira sem avisar. Dois blocos com o mesmo seletor, no mesmo arquivo e na mesma `@media`, valem por um. */
+export function acharTokensRepetidos(arquivo: string, conteudo: string): Achado[] {
+  if (!arquivo.endsWith('.css')) return [];
+  const texto = semComentarios(conteudo, true);
+  const achados: Achado[] = [];
+  const definidos = new Set<string>();
+  const abertos: string[] = [];
+  // o que abre um bloco, o que fecha, e a definição de um token
+  for (const m of texto.matchAll(/([^{};]*)\{|\}|(--[\w-]+)\s*:[^;{}]*/g)) {
+    if (m[0] === '}') abertos.pop();
+    else if (m[0].endsWith('{')) abertos.push(m[1].trim().replace(/\s+/g, ' '));
+    else if (abertos.at(-1)?.startsWith(':root')) {
+      const chave = `${abertos.join(' > ')} > ${m[2]}`;
+      if (definidos.has(chave)) achados.push({ tipo: 'token-repetido', arquivo, linha: texto.slice(0, m.index).split('\n').length, trecho: m[0].trim().slice(0, 60) });
+      definidos.add(chave);
+    }
+  }
   return achados;
 }
 

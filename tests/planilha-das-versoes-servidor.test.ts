@@ -17,11 +17,23 @@ describe('claqueteDaPlanilha (#334)', () => {
   it('acha a linha da planilha pela chave, com o código dela; sem a linha, ""', () => {
     const pauta = criarPauta({}, vocabularioCom([]), null, null, copiaCom([{ claquete: 'CCXP 3/12 (AH)', dia: '2026-12-03' }]));
     expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('CCXP 3/12 (AH)');
-    // o código e a letra do nome do arquivo não atrapalham a chave
+    // o código não atrapalha a chave; a letra da chamada é outra claquete
     expect(pauta.claqueteDaPlanilha('CCXP 3/12 (H)')).toBe('CCXP 3/12 (AH)');
-    expect(pauta.claqueteDaPlanilha('CCXP 3/12 D')).toBe('CCXP 3/12 (AH)');
+    for (const letra of ['B', 'D']) expect(pauta.claqueteDaPlanilha(`CCXP 3/12 ${letra}`), letra).toBe('');
     expect(pauta.claqueteDaPlanilha('Outra 3/12')).toBe('');
     expect(pauta.claqueteDaPlanilha('')).toBe('');
+  });
+
+  it('a Produção "3/12 N" acha a linha que a pauta grava como "(N)", e não a de outro código; a escrita com a letra vem antes', () => {
+    const com = (...claquetes: string[]) => criarPauta({}, vocabularioCom([]), null, null, copiaCom(claquetes.map((claquete) => ({ claquete, dia: '2026-12-03' }))));
+    for (const letra of ['M', 'P', 'N', 'H']) {
+      for (const linha of [`CCXP 3/12 (${letra})`, `CCXP 3/12 ${letra}`]) expect(com(linha).claqueteDaPlanilha(`CCXP 3/12 ${letra}`), linha).toBe(linha);
+      expect(com('CCXP 3/12 (AH)', 'CCXP 3/12').claqueteDaPlanilha(`CCXP 3/12 ${letra}`)).toBe('');
+      expect(com(`CCXP 3/12 ${letra} (AH)`, `CCXP 3/12 (${letra})`).claqueteDaPlanilha(`CCXP 3/12 ${letra}`)).toBe(`CCXP 3/12 ${letra} (AH)`);
+    }
+    expect(com('CCXP 3/12 (D)').claqueteDaPlanilha('CCXP 3/12 D')).toBe('');
+    // a A é a primeira chamada, e o código solto continua achando a linha
+    for (const fim of ['A', 'AH', 'Dp']) expect(com('CCXP 3/12 (NAH)').claqueteDaPlanilha(`CCXP 3/12 ${fim}`), fim).toBe('CCXP 3/12 (NAH)');
   });
 
   it('a mesma chave em dois dias: vale a linha mais recente; a da cópia vale sobre a da API', () => {
