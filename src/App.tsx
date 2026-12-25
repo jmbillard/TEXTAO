@@ -16,6 +16,7 @@ import { armazenamento, reabrirDoJson, haCorrecaoDeGrafia, leRoteirosDeTodos, ma
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
+import { fraseDoQueNaoChegou } from './dados/versaoNova';
 import { ouvirEmSilencio } from './dados/eventos';
 import { AvisoDeQueRecomecou } from './ui/RecomecarADemo';
 import { RoteiroDaDemonstracao } from './ui/RoteiroDaDemonstracao';
@@ -643,7 +644,7 @@ export function App() {
           if (ENVIO_AUTOMATICO && temTrello() && !travamTrello(roteiro.meta.revisar).length && !roteiro.meta.substitui && !roteiro.meta.naProducao)
             void guardado.then(() => mandarParaTrello(roteiro)).catch((e) => avisar(`${roteiro.meta.claquete || arquivo.name} não foi para o Trello: ${e instanceof Error ? e.message : e}`)).finally(() => setChegou((n) => n + 1));
         } catch (e) {
-          const motivo = await import('./importar/paraEscrever').then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e)));
+          const motivo = (await fraseDoQueNaoChegou(e)) ?? (await import('./importar/paraEscrever').then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e))));
           setFalhas((f) => [...f.filter((x) => x.nome !== arquivo.name), { nome: arquivo.name, motivo }]);
         }
         setLendo(null);

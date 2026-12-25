@@ -1,7 +1,7 @@
 /* A tela sob demanda que não chegou: a página só recarrega quando o servidor diz que o arquivo sumiu (a versão trocou).
    O fio inteiro, com a rede caindo e o site compilado, fica no e2e:sem-rede. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { recarregarSeSumiu } from '../src/dados/versaoNova';
+import { fraseDoQueNaoChegou, recarregarSeSumiu } from '../src/dados/versaoNova';
 
 const NAO_CHEGOU = new TypeError('Failed to fetch dynamically imported module: http://exemplo.com/assets/Tela-velha.js');
 const recarregar = vi.fn();
@@ -53,4 +53,34 @@ it('no Safari, que não diz o arquivo, vale a página do servidor já ser outra'
   expect(await pedir(semArquivo)).toBe(semArquivo);
   servidor(() => new Response('<link rel="modulepreload" href="/assets/index-2.js">'));
   expect(await pedir(semArquivo)).toBe('recarregou');
+});
+
+const ATUALIZADO = 'O PROMeiro foi atualizado. Recarregue a página e tente de novo.';
+const SEM_CONEXAO = 'Sem conexão. Tente de novo quando a internet voltar.';
+
+it('o exportar e o importar que não chegaram dizem o que fazer, em português e sem recarregar', async () => {
+  servidor(() => new Response(null, { status: 404 }));
+  expect(await fraseDoQueNaoChegou(NAO_CHEGOU)).toBe(ATUALIZADO);
+  servidor(() => {
+    throw new TypeError('Failed to fetch');
+  });
+  for (const doNavegador of [
+    'Failed to fetch dynamically imported module: http://exemplo.com/assets/a.js',
+    'error loading dynamically imported module: http://exemplo.com/assets/a.js',
+    'Importing a module script failed.',
+    'Unable to preload CSS for /assets/a.css',
+    'Não consegui iniciar a leitura de imagem (OCR): Failed to fetch dynamically imported module: http://exemplo.com/assets/a.js',
+    'Failed to fetch',
+    'NetworkError when attempting to fetch resource.',
+    'Load failed',
+  ])
+    expect(await fraseDoQueNaoChegou(new TypeError(doNavegador)), doNavegador).toBe(SEM_CONEXAO);
+  expect(recarregar).not.toHaveBeenCalled();
+});
+
+it('o erro do próprio arquivo fica com a frase dele', async () => {
+  const pedido = vi.fn();
+  vi.stubGlobal('fetch', pedido);
+  expect(await fraseDoQueNaoChegou(new Error('Não achei texto para começar o roteiro.'))).toBeNull();
+  expect(pedido).not.toHaveBeenCalled();
 });

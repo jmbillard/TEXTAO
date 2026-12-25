@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { abrirPrevia, type PaginaDaPrevia, type PreviaNaLista } from '../dados/armazenamento';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { corDe } from '../dados/cores';
 import {
   andamentoDaPrevia,
@@ -106,7 +107,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
         } else setSubida((s) => s && { ...s, passos: { ...s.passos, [passo.numero]: passo.tipo } });
       });
     } catch (e) {
-      avisar(`Não deu para subir a prévia: ${e instanceof Error ? e.message : e}`);
+      avisar(`Não deu para subir a prévia: ${(await fraseDoQueNaoChegou(e)) ?? (e instanceof Error ? e.message : e)}`);
     }
     // o que chegou ao servidor segue lá; o que não chegou fica esperando o mesmo PDF de novo
     if (id) await recarregar(id, true);

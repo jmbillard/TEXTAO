@@ -38,6 +38,14 @@ async function sumiuDoServidor(erro: unknown): Promise<boolean> {
   return arquivosDe(new DOMParser().parseFromString(texto, 'text/html')).some((a) => !arquivosDe(document).includes(a));
 }
 
+const NAO_CHEGOU = /failed to fetch|dynamically imported module|importing a module script|unable to preload css|networkerror|load failed/i;
+/** O que dizer do exportar ou do importar que parou porque um arquivo do PROMeiro não chegou, no lugar do texto do
+    navegador em inglês; `null` quando o erro é outro. Aqui a página não recarrega sozinha: só a tela pedida. */
+export async function fraseDoQueNaoChegou(erro: unknown): Promise<string | null> {
+  if (!(erro instanceof Error) || !NAO_CHEGOU.test(erro.message)) return null;
+  return (await sumiuDoServidor(erro)) ? 'O PROMeiro foi atualizado. Recarregue a página e tente de novo.' : 'Sem conexão. Tente de novo quando a internet voltar.';
+}
+
 /**
  * A tela que a pessoa pediu e não chegou (#477). Com uma versão nova no ar, o pedaço da velha some do servidor: a página
  * recarrega no mesmo endereço, uma vez só. Em qualquer outro caso (sem rede, o servidor fora), a falha segue para quem
