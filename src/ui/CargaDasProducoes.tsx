@@ -25,35 +25,24 @@ export const resumoDaCarga = (c: ContagemDasProducoes | null, falha: string) =>
           ? `${plural(c.total, 'Produção guardada', 'Produções guardadas')}`
           : 'vazio · pode carregar';
 
-interface Props {
-  ler?: () => Promise<ContagemDasProducoes>;
-  recarregar?: () => Promise<{ linhas: number; novas: number }>;
-  /** avisa a seção quando a contagem muda (o resumo do topo) */
-  mudou?: (c: ContagemDasProducoes | null, falha: string) => void;
-  podeMudar?: boolean;
-}
-
-export function CargaDasProducoes({
-  ler = lerContagemDasProducoes,
-  recarregar = recarregarAsProducoes,
-  mudou,
-  podeMudar = true,
-}: Props) {
+/** A contagem lida e a carga: a seção mostra o resumo, e o corpo dela, o resto. */
+export function useCargaDasProducoes(
+  ler: () => Promise<ContagemDasProducoes> = lerContagemDasProducoes,
+  recarregar: () => Promise<{
+    linhas: number;
+    novas: number;
+  }> = recarregarAsProducoes,
+) {
   const [contagem, setContagem] = useState<ContagemDasProducoes | null>(null);
   const [falha, setFalha] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [feito, setFeito] = useState('');
   const atualizar = useCallback(
     () =>
-      ler().then(
-        (c) => (setContagem(c), mudou?.(c, '')),
-        (e) => {
-          const m = e instanceof Error ? e.message : String(e);
-          setFalha(m);
-          mudou?.(null, m);
-        },
+      ler().then(setContagem, (e) =>
+        setFalha(e instanceof Error ? e.message : String(e)),
       ),
-    [ler, mudou],
+    [ler],
   );
   useEffect(() => {
     void atualizar();
@@ -74,6 +63,27 @@ export function CargaDasProducoes({
       await atualizar();
     }
   };
+  return { contagem, falha, carregando, feito, carregar };
+}
+
+type Carga = ReturnType<typeof useCargaDasProducoes>;
+
+/** Se o corpo da seção tem o que mostrar: sem poder carregar (no celular), só o que impede a carga ou o erro. */
+export const temCorpoDaCarga = (
+  { contagem, falha }: Pick<Carga, 'contagem' | 'falha'>,
+  podeMudar: boolean,
+) =>
+  podeMudar ||
+  !!falha ||
+  (!!contagem && (!contagem.ligado || contagem.total > 0));
+
+export function CargaDasProducoes({
+  carga: { contagem, falha, carregando, feito, carregar },
+  podeMudar = true,
+}: {
+  carga: Carga;
+  podeMudar?: boolean;
+}) {
   const travado = !contagem?.podeRecarregar || carregando;
   return (
     <div className='cfg-carga'>

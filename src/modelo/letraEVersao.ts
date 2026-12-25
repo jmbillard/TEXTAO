@@ -65,6 +65,10 @@ export function letraEVersaoNoFimDoNome(nome: string): { nome: string; marca: st
   return null;
 }
 
+/** A letra sozinha no fim do nome é a da chamada ("Feira 28/12 D" é a quarta), também quando é igual a um código das
+    versões. M, P, N e H são o código: as chamadas não chegam a elas. */
+export const terminaNaLetraDaChamada = (nome: string): boolean => /^[^MPNH]$/.test(LETRA_NO_FIM.exec(nome.trimEnd())?.[1] ?? '');
+
 /** A letra e a versão de quem fica, guardadas na meta (#166), com a anterior e a resposta para corrigir depois. */
 export const comLetraEVersao = (meta: Meta, anterior: LetraEVersao, liberada: boolean): Meta => {
   const { letra, versao } = proximaLetraEVersao(anterior, liberada);
