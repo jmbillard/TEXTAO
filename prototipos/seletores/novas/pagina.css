@@ -12,6 +12,8 @@
 [data-lado] > h4 { margin-bottom: 8px; font: 500 13px var(--sans); color: var(--tinta2); }
 /* o formulário da ausência fora do véu: sem a sombra de janela nem a largura fixa */
 [data-moldura-do-pedaco] > [role="dialog"] { width: 100%; padding: 0; box-shadow: none; }
+[data-lados="coluna"] { grid-template-columns: minmax(0, 1fr); }
+[data-moldura-do-pedaco] > [class="comparar-corpo"] { max-width: none; padding: 0; }
 @media (max-width: 900px) {
   [data-lados] { grid-template-columns: minmax(0, 1fr); }
 }
@@ -21,12 +23,15 @@
   [data-lado="novo"] [role="switch"] { min-height: 44px; }
 }
 /* os botões da decisão: sem sobra embaixo e, no celular, empilhados com a mesma largura */
-[data-moldura-do-pedaco] > [class="comparar-cabeca"]:last-child { margin-bottom: 0; }
+[class="comparar-corpo"] > [class="comparar-cabeca"]:last-child { margin-bottom: 0; }
 @media (max-width: 600px) {
-  [data-lado="novo"] [class="comparar-decisao"] { flex-direction: column; align-items: stretch; width: 100%; }
-  [data-lado="novo"] [class="comparar-decisao"] > button { text-align: center; }
+  [data-lado="novo"] [class="comparar-decisao"]:not(:has([role="radiogroup"])) { flex-direction: column; align-items: stretch; width: 100%; }
+  [data-lado="novo"] [class="comparar-decisao"]:not(:has([role="radiogroup"])) > button { text-align: center; }
 }
 /* a marca da peça nova sem afastar o campo dos vizinhos */
 [data-campo-novo] .pr-peca-nova { margin: 0; }
-[data-campo-novo] .pr-peca-nova-selo { top: -4px; left: auto; right: -6px; }
-[role="dialog"] > .pr-peca-nova { margin: 32px 6px 6px; }
+[data-campo-novo] .pr-peca-nova-selo { top: 0; left: auto; right: 0; }
+[role="dialog"] > .pr-peca-nova { margin: 40px 10px 10px; }
+[role="dialog"] > .pr-peca-nova input { box-sizing: border-box; width: 100%; min-width: 0; }
+/* as horas do balão do app dão lugar à pílula */
+[data-hora-na-pilula] > [role="radiogroup"], [data-hora-na-pilula] > input { display: none; }
