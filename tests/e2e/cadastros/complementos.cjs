@@ -110,12 +110,18 @@ const EQUIPE = {
     { nome: 'Marcelina Albuquerque', email: 'marcelina.albuquerque.inventada@exemplo.com.br', idNoTrello: MEMBRO_COMPRIDO.id },
     { nome: 'Téo Reis', email: '', idNoTrello: '' },
   ],
-  editores: [{ nome: 'Nina Paz', email: 'nina.queiroz@exemplo.com', keys: ['NINA', 'PAZ', 'NINAPAZ', 'NPAZ', 'PAZNINA', 'NINAP'] }],
-  redatores: [{ nome: 'Rui Campos', email: 'rui.campos@exemplo.com', keys: ['RUI'] }],
+  editores: [
+    { nome: 'Nina Paz', email: 'nina.queiroz@exemplo.com', keys: ['NINA', 'PAZ', 'NINAPAZ', 'NPAZ', 'PAZNINA', 'NINAP', 'NINAPAZEDITORA', 'NQ', 'NPZ', 'PAZ N'] },
+    { nome: 'Bartolomeu Constantino', email: 'bartolomeu@exemplo.com', keys: ['BARTOLOMEU', 'BCONST', 'BART'] },
+  ],
+  redatores: [
+    { nome: 'Rui Campos', email: 'rui.campos@exemplo.com', keys: ['RUI'] },
+    { nome: 'Helena Sarmento', email: 'helena.sarmento@exemplo.com', keys: ['HELENA', 'HSARMENTO', 'LENA'] },
+  ],
 };
 
 /** Cadastros com o Trello ligado, da tela larga à estreita: nenhum nome parte a palavra, nenhum rótulo encosta no vizinho,
-    o e-mail comum fica numa linha, e a edição dele não empurra as linhas de baixo. */
+    o nome fica ao lado das iniciais, com o e-mail logo embaixo no mesmo alinhamento, o e-mail comum fica numa linha, e a edição dele não empurra as linhas de baixo. */
 async function larguras(navegador, s) {
   const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas', { trello: true });
   await p.route((u) => u.pathname === '/api/cadastros/membros-do-trello', (r) => r.fulfill({ json: { ligado: true, membros: [...MEMBROS, MEMBRO_COMPRIDO] } }));
@@ -139,7 +145,7 @@ async function larguras(navegador, s) {
       const alternar = p.locator('.cfg-coluna-recolher');
       if ((await alternar.getAttribute('aria-expanded')) === String(recolhida)) await alternar.click();
       await p.locator(`.cfg-coluna-recolher[aria-expanded="${!recolhida}"]`).waitFor();
-      for (const largura of [390, 601, 680, 768, 901, 955, 1140, 1440]) {
+      for (const largura of [390, 601, 680, 768, 901, 955, 1140, 1200, 1440]) {
         await p.setViewportSize({ width: largura, height: 900 });
         const defeitos = await p.locator(`${ABA} .cfg-tabela-cadastro`).evaluate(async (t) => {
           await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
@@ -158,6 +164,16 @@ async function larguras(navegador, s) {
             const cs = [...linha.children].filter((c) => c.textContent.trim()).flatMap((c) => [...(c.children.length ? c.children : [c])].map((x) => [c.className, x.getBoundingClientRect()]));
             cs.forEach(([a, x], i) => cs.slice(i + 1).forEach(([b, y]) => a !== b && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1 && achados.push(`${a} por cima de ${b}`)));
           }
+          const embaixo = t.querySelector('.cfg-tp-cabeca > .c-email').offsetWidth <= 1;
+          const texto = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+          const distancias = [...t.querySelectorAll('.cfg-tp-linha')].map((linha) => {
+            const b = linha.querySelector('.c-nome b');
+            const [iniciais, nome, email] = [linha.querySelector('.cfg-pessoa-av').getBoundingClientRect(), texto(b), texto(linha.querySelector('.c-email'))];
+            if (Math.abs(nome.left - iniciais.right - 10) > 1 || nome.top > iniciais.bottom) achados.push(`${b.textContent} fora do lado das iniciais`);
+            if (embaixo && Math.abs(nome.left - email.left) > 1) achados.push(`${b.textContent} desalinhado do e-mail`);
+            return email.top - nome.bottom;
+          });
+          if (embaixo && (Math.max(...distancias) > 12 || Math.max(...distancias) - Math.min(...distancias) > 0.5)) achados.push(`do nome ao e-mail: ${distancias.map(Math.round)} px`);
           return achados;
         });
         assert.deepEqual(defeitos, [], `${aba} com o Trello, ${largura} px, coluna ${recolhida ? 'recolhida' : 'aberta'}`);
@@ -173,6 +189,14 @@ async function larguras(navegador, s) {
   await linha.locator('.cfg-cad-email-botao').click();
   await linha.locator('.cfg-cad-email input').waitFor();
   assert.ok((await altura()) <= antes + 0.5, `a linha não cresce ao editar o e-mail (de ${antes} a ${await altura()} px)`);
+  // no cartão estreito, o membro do Trello fica logo embaixo do campo
+  await p.setViewportSize({ width: 601, height: 900 });
+  await p.locator(`${ABA} .cfg-cad-tipos [role="tab"]`).first().click();
+  const designer = p.locator(`${ABA} .cfg-tp-linha`, { hasText: 'Nara Queiroz' });
+  await designer.locator('.cfg-cad-email-botao').click();
+  await designer.locator('.cfg-cad-email input').waitFor();
+  const folga = await designer.evaluate((l) => l.querySelector('.cfg-cad-membro').getBoundingClientRect().top - l.querySelector('.cfg-cad-email input').getBoundingClientRect().bottom);
+  assert.ok(folga >= 3.5, `o campo do e-mail não encosta no membro do Trello (${folga} px)`);
   assert.deepEqual(erros, [], 'larguras: erros na página');
   await ctx.close();
   console.log('ok: Cadastros com o Trello nas três abas, de 390 a 1440 px: nomes, e-mails e rótulos inteiros; editar não empurra');
