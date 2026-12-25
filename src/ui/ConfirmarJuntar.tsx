@@ -57,7 +57,7 @@ export function cardDaConfirmacao(c: CardDaProducao | (CardNaComparacao & { prod
   if ('codigo' in c) return { id: c.producao, claquete: c.claquete, etapa: c.etapa, artes: fraseDasArtes(c.artes.filter((a) => a.entregue).length, c.artes.length) };
   return { id: c.id, claquete: c.claquete, etapa: c.etapa, artes: fraseDasArtes(c.artes.entregues, c.artes.aProduzir ?? 0) };
 }
-const comoLido = (c: CardComPartes): CardDaConfirmacao => ({ id: c.id, claquete: c.apelido || c.claquete, etapa: c.etapa, artes: fraseDasArtes(c.artes.filter((a) => a.feita).length, c.artes.length) });
+const comoLido = (c: CardComPartes): CardDaConfirmacao => ({ id: c.id, claquete: c.apelido || c.claquete, etapa: c.etapa, artes: fraseDasArtes(c.conta.entregues, c.conta.total) });
 
 const ICONE_DA_PARTE: Record<IdDaParte, NomeIcone> = { nome: 'filme', atracao: 'atracao', prazo: 'calendario', descricao: 'texto', roteiro: 'folha', artes: 'arte', alteracoes: 'lapis', anexos: 'arquivo', designers: 'pessoas' };
 

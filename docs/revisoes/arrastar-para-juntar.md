@@ -50,7 +50,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] Decisão do usuário (25/12/2026): a janela tem o botão de fechar (×) no canto de cima, à direita, na linha do título. Ele faz o mesmo que o Cancelar e o Esc, e fica à vista com a tabela rolada.
 - [x] O campo vazio no card que fica e preenchido no que sai vem marcado no preenchido, também depois do inverter.
 - [x] Sem anexo, o "nenhum anexo" tem o tamanho e o tom dos outros vazios da tabela.
-- [x] O topo e o botão dizem "entregues": "1 de 3 artes entregues" e "1 arte entregue sai do card".
+- [x] O topo e o botão dizem "entregues": "1 de 4 artes entregues" e "1 arte entregue sai do card". O número do topo é o do card na tela: as artes e as alterações juntas, e a arte de vários tipos uma vez.
 - [x] A arte entregue que não fica no card aparece na coluna dela com o risco em cinza e o "sai", e o botão conta quantas saem. A arte renomeada continua no card e não conta.
 - [x] A arte entregue num card e por fazer no outro aparece entregue em "os dois juntos" e na coluna escolhida.
 - [x] O inverter mantém as escolhas e as artes renomeadas e apagadas.

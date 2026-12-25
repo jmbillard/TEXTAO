@@ -38,6 +38,8 @@ export interface CardComPartes {
   prazo: string | null;
   descricao: string;
   roteiro: { id: string; em: string | null; versao: number } | null;
+  /** a conta do card na tela (#569): as artes e as alterações juntas, a de vários tipos uma vez */
+  conta: { entregues: number; total: number };
   artes: ArteDoJuntar[];
   /** com o prefixo do checklist */
   alteracoes: ArteDoJuntar[];

@@ -792,7 +792,10 @@ describe('juntar cards com as escolhas (#608)', () => {
 
   it('a arte de vários tipos: renomear um tipo mexe só nele, e nenhuma arte some', async () => {
     const { juntarCom, desfazer, partes, artes, b, c, db } = await comArtes('GC (A) | VINHETA', 'GC (A) | GC (B) | VINHETA');
-    expect((await partes(b, c)).corpo.fica.artes.map((a) => a.nome)).toEqual(['GC (A)', 'GC (B)', 'VINHETA']);
+    const { fica } = (await partes(b, c)).corpo;
+    expect(fica.artes.map((a) => a.nome)).toEqual(['GC (A)', 'GC (B)', 'VINHETA']);
+    // o topo da janela conta como o card: a de vários tipos vale uma
+    expect(fica.conta).toEqual({ entregues: 0, total: 2 });
     const itens = () => { const l = db.prepare('SELECT artes, artes_renomeadas, artes_novas, artes_apagadas FROM producoes WHERE id = ?').get(c); return l; };
     const antes = itens();
     expect((await juntarCom(b, c, {}, { 'GC A': 'ABERTURA NOVA' })).status).toBe(200);

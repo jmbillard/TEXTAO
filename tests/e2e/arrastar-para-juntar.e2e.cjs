@@ -399,6 +399,8 @@ async function semResposta(m) {
   const tela = await abrirAsProducoes(m);
   const { p } = tela;
   const janela = await abrirOJuntar(p, m);
+  const noQuadro = (await doCard(p, m.id.domingo).locator('.barra-das-artes-conta').first().textContent()).trim();
+  assert.equal(await janela.locator('.juntar-card').last().locator('.juntar-sobre').innerText().then((t) => t.trim()), `${noQuadro} artes entregues`, 'o topo conta como o card do quadro');
   // o leitor de tela ouve a coluna e o estado de cada arte
   assert.equal(await valor(janela, 'artes', DO_FICA).getAttribute('aria-label'), 'do que fica: HOJE, entregue; AMANHÃ, por fazer; DOMINGO, por fazer');
   assert.match(await valor(janela, 'prazo', DO_SAI).getAttribute('aria-label'), /^do que sai: .* às 10h$/);

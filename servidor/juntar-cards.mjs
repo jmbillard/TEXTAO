@@ -158,6 +158,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   function comPartes(id, atracaoDaClaquete) {
     const p = producoes.uma(id);
     const artes = itensDasArtes(p).map(({ nome, feita }) => ({ nome, feita }));
+    const naTela = artesFeitas(p);
     const roteiro = p.roteiroId ? producoes.roteiroDe(id) : null;
     return {
       id,
@@ -169,6 +170,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       prazo: p.prazoEm,
       descricao: p.descricao,
       roteiro: p.roteiroId ? { id: String(p.roteiroId), em: roteiro?.criadoEm ?? null, versao: Math.max(Number(roteiro?.meta.versao) || 1, roteiro?.meta.v2De ? 2 : 1) } : null,
+      conta: { entregues: naTela.filter((a) => a.feita).length, total: naTela.length },
       artes: artes.filter((a) => !ehAlteracao(a.nome)),
       alteracoes: artes.filter((a) => ehAlteracao(a.nome)),
       anexos: anexos.doCard(id).map(({ id: anexo, nome, mime, tamanho, em, quem, caminho }) => ({ id: anexo, nome, mime, tamanho, em, quem, caminho })),

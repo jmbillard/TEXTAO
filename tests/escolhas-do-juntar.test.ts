@@ -3,7 +3,7 @@ import { PARTES, artesQueFicam, avisoDasEntregues, conferirEscolhas, daListaQueF
 
 /* As escolhas do Juntar (#608): a regra pura, com o caso do protótipo aprovado (dois cards da mesma chamada). Fictício. */
 const arte = (nome: string, feita = false) => ({ nome, feita });
-const card = (o: Partial<CardComPartes>): CardComPartes => ({ id: 'x', claquete: 'Domingo 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo', prazo: null, descricao: '', roteiro: null, artes: [], alteracoes: [], anexos: [], designers: [], ...o });
+const card = (o: Partial<CardComPartes>): CardComPartes => ({ id: 'x', claquete: 'Domingo 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo', prazo: null, descricao: '', roteiro: null, conta: { entregues: 0, total: 0 }, artes: [], alteracoes: [], anexos: [], designers: [], ...o });
 const FICA = card({ id: 'fica', artes: [arte('HOJE', true), arte('AMANHÃ'), arte('DOMINGO')], designers: ['Ana Prado'] });
 const SAI = card({ id: 'sai', claquete: 'Domingo Final 20/12 SP', descricao: 'A final.', artes: [arte('VINHETA'), arte('Domingo', true)], designers: ['Clara Reis'] });
 const nomes = (l: { arte: { nome: string; feita: boolean } }[]) => l.map((a) => `${a.arte.nome}:${a.arte.feita}`);
