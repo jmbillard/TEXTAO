@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, releitura, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, releitura, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Lapide, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, mostraAClaquete, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
@@ -15,7 +15,7 @@ import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
-import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
+import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { useComentariosDoRoteiro } from './comentariosDoRoteiro';
@@ -171,16 +171,16 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar ?? 'Roteiros'} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
+  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
-function Folha({ inicial, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
-  const escreve = !envio && (meu || !!inicial.podeEditar);
+  const escreve = !envio && !apagado && (meu || !!inicial.podeEditar);
   // os comentários são do roteiro escrito: o envio do roteiro fechado abre sem eles
-  const comenta = !envio || envio.comenta;
+  const comenta = !apagado && (!envio || envio.comenta);
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);
   const [compartilhando, setCompartilhando] = useState(false);
@@ -785,7 +785,8 @@ function Folha({ inicial, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, top
           polegar={celular && naFolha}
         />
       )}
-      {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
+      <FaixaDoApagado lapide={apagado} texto={apagado ? exportar(nucleo.roteiro()).texto.completo : ''} />
+      {(envio || !escreve) && !apagado && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       {/* a grade com a Dock (#612): as colunas medidas pela janela, no estilo, e as marcas que o CSS da Dock lê */}
       <main className="escrita" style={editor ? estadoDaFolha.grade.estilo : undefined} {...(editor ? estadoDaFolha.grade.dados : {})}>

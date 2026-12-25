@@ -20,8 +20,8 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
-import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
-import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
+import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Lapide, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
+import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
@@ -434,10 +434,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -491,7 +491,7 @@ function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, compar
   const sou = inicial.meu !== false; // dono (ou modo sem servidor)
   // só para ver: o roteiro de outra pessoa sem a permissão de editar; e, na tela única do roteiro (#248), quem é da edição
   // (edita chamadas e não atribui arte) só lê, aberto de onde for
-  const leitura = !sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor');
+  const leitura = !!apagado || (!sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor'));
   /* o nome de quem escreveu, como o cadastro o guarda (#467): o do login que o roteiro leva é de quando ela o criou */
   const [cadastroDePessoas, setCadastroDePessoas] = useState<Pessoa[]>([]);
   useEffect(() => {
@@ -1931,7 +1931,8 @@ function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, compar
                 )}
               </nav>
             )}
-            {leitura && (
+            <FaixaDoApagado lapide={apagado} texto={saida.texto.completo} />
+            {leitura && !apagado && (
               <div className="faixa-leitura">
                 <span>Roteiro de <strong>{nomeDoCadastro(inicial.criadoPor?.email, inicial.criadoPor?.nome, cadastroDePessoas) ?? 'um colega'}</strong>. Você pode ler e exportar.</span>
                 <button className="botao" onClick={duplicarParaEditar}><Icone nome="duplicar" tam={14} /> Duplicar para editar</button>

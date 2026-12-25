@@ -366,4 +366,32 @@ describe('Roteiro aberto: o texto trocado por fora', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(vezes).toEqual(['leu com 1', 'leu com 0']);
   });
+
+  it('o servidor ainda não recebeu o que faltava: a tela não lê de novo, avisa uma vez e insiste até entregar', async () => {
+    const aoTrocar = vi.fn();
+    const aoFalhar = vi.fn();
+    const { aberto, gravacao } = abrir({ aoTrocar, aoFalhar });
+    aberto.textoMudou();
+    gravacao.falhar(new Error('sem rede'));
+    aberto.largar();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(gravacao.gravados).toHaveLength(3);
+    expect(aberto.ler().salvamento).toBe('erro');
+    expect(aoFalhar).toHaveBeenCalledTimes(1);
+    expect(aoTrocar).not.toHaveBeenCalled();
+    gravacao.falhar(Object.assign(new Error('recusado'), { status: 410 }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(aoTrocar).toHaveBeenCalledTimes(1);
+  });
+
+  it('quem sai antes de o servidor receber tenta uma última vez, e para', async () => {
+    const { aberto, gravacao } = abrir();
+    aberto.textoMudou();
+    gravacao.falhar(new Error('sem rede'));
+    aberto.largar();
+    await vi.advanceTimersByTimeAsync(0);
+    aberto.sair();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(gravacao.gravados).toHaveLength(2);
+  });
 });

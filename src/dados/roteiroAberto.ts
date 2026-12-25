@@ -112,6 +112,9 @@ export interface RoteiroAberto {
   gravarJa(): void;
 }
 
+/** Quanto se espera para entregar de novo o que o servidor não recebeu. */
+const ENTREGAR_DE_NOVO_MS = 5000;
+
 export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escreve, espera, montar = (b) => b, aoFalhar, aoTrocar }: OpcoesDoRoteiroAberto): RoteiroAberto {
   let estado: EstadoDoRoteiroAberto = { meta: { ...metaVazia(), ...inicial.meta }, salvamento: 'salvo', volta: null };
   const ouvintes = new Set<() => void>();
@@ -119,6 +122,9 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
   // sem sala, não há o que esperar: o texto é o do roteiro
   let liberado = !sala;
   let largado = false;
+  // o que sobrou ao largar ainda não chegou ao servidor
+  let entregando = false;
+  let saiu = false;
   let mexeu = false;
   // quantas mudanças houve: a gravação que volta só deixa salvo se nada mudou enquanto ela ia e voltava
   let mudancas = 0;
@@ -150,11 +156,26 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
   const largar = () => {
     if (largado) return;
     clearTimeout(prazo);
-    // o que falta gravar vai assim mesmo: o servidor recusa e o guarda no histórico
     const falta = podeGravar() && mexeu && estado.salvamento !== 'salvo';
     largado = true;
-    const foi = falta ? gravacao.salvar(roteiro(), marco).catch(() => {}) : Promise.resolve();
-    void foi.then(() => aoTrocar?.());
+    if (falta) entregar();
+    else aoTrocar?.();
+  };
+  /** o que falta gravar vai assim mesmo: o servidor recusa e o guarda no histórico. Até ele receber, a tela não lê de
+      novo: o texto só existe nela */
+  const entregar = () => {
+    prazo = undefined;
+    entregando = true;
+    const entregue = () => {
+      entregando = false;
+      aoTrocar?.();
+    };
+    gravacao.salvar(roteiro(), marco).then(entregue, (e: Error & { status?: number }) => {
+      if (e.status === 409 || e.status === 410) return entregue();
+      if (estado.salvamento !== 'erro') aoFalhar?.(e);
+      mudar({ salvamento: 'erro' });
+      if (!saiu) prazo = setTimeout(entregar, ENTREGAR_DE_NOVO_MS);
+    });
   };
   const agendar = () => {
     clearTimeout(prazo);
@@ -258,7 +279,8 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     sair: () => {
       clearTimeout(prazo);
       prazo = undefined;
-      if (podeGravar() && mexeu && estado.salvamento !== 'salvo') void gravacao.salvar(roteiro(), marco).catch(() => {});
+      saiu = true;
+      if ((podeGravar() || entregando) && mexeu && estado.salvamento !== 'salvo') void gravacao.salvar(roteiro(), marco).catch(() => {});
     },
   };
 }
