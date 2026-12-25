@@ -430,6 +430,9 @@ async function noDedo(m) {
   assert.ok(etiqueta.y + etiqueta.height <= debaixo.y, 'no dedo, a etiqueta em cima do card de baixo');
   await juntarAberto(p).locator('.juntar-tabela').waitFor({ timeout: 4000 });
   await d.soltar();
+  await juntarAberto(p).locator('.juntar-tabela').waitFor();
+  assert.equal(await p.locator('.dica-lugar').count(), 0, 'a dica que o segurar abriu no card não fica por cima da janela');
+  assert.deepEqual(await juntarAberto(p).locator('.juntar-valor .txt b').evaluateAll((l) => l.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)), [], 'o nome da arte quebra, sem corte');
   await p.waitForTimeout(300);
   assert.equal(await juntarAberto(p).count(), 1, 'soltar o dedo não fecha');
   const fechar = await areaDeToque(juntarAberto(p).locator('.janela-fechar'));

@@ -27,6 +27,7 @@
 .juntar-valor > .artes.so-lista.pa-artes { margin: -9px -10px; }
 .juntar-valor > .artes.so-lista.pa-artes li.pa-arte { padding: 0 6px 0 4px; }
 .juntar-valor > .artes.so-lista.pa-artes li.pa-arte:hover { background: none; }
+.juntar-valor > .artes.so-lista.pa-artes li.toque .txt b { white-space: normal; overflow-wrap: anywhere; }
 .juntar-valor > .cu-anexos.lista { min-width: 0; margin: -5px -8px; }
 .juntar-valor > .cu-pessoas { margin: -5px -3px; }
 /* a arte entregue que sai do card: o risco e o texto apagados, e o "sai" ao lado */
