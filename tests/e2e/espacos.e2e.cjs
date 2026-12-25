@@ -11,6 +11,8 @@ const { chromium } = require('playwright');
 
 const MARINA = 'marina.lobo@exemplo.com';
 const TEO = 'teo.arantes@exemplo.com';
+const HELENA = 'helena.sarmento@exemplo.com';
+const CAIO = 'caio.tavares@exemplo.com';
 const PAULA = 'paula.viana@exemplo.com';
 const RUI = 'rui.bastos@exemplo.com';
 const CELULAR = { viewport: { width: 390, height: 844 } };
@@ -127,6 +129,152 @@ async function oRecadoNoCartao(navegador, url) {
   await ctx.close();
 }
 
+/** #643: o exemplo da Nova campanha aparece inteiro no campo, e o campo que desce começa onde começa o título. */
+async function oExemploDaCampanha(navegador, url) {
+  const { ctx, p } = await entrar(navegador, url, '#/campanhas', HELENA, { viewport: { width: 1440, height: 900 } });
+  const conferir = async (onde) => {
+    await p.locator('.camp-nova').click();
+    for (const largura of [1440, 1024, 768, 730, 700, 681, 650, 620, 601, 390, 360]) {
+      await p.setViewportSize({ width: largura, height: 900 });
+      await p.waitForTimeout(250);
+      const campo = await p.locator('.camp-nome-campo input').evaluate((e) => {
+        const css = getComputedStyle(e);
+        const regua = document.createElement('canvas').getContext('2d');
+        regua.font = css.font;
+        const [caixa, titulo] = [e, document.querySelector('.prod-cabeca h1')].map((x) => x.getBoundingClientRect());
+        return {
+          exemplo: e.placeholder,
+          texto: regua.measureText(e.placeholder).width,
+          cabe: e.offsetWidth - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, l) => n + parseFloat(css[l]), 0),
+          desceu: caixa.top >= titulo.bottom - 8,
+          recuo: Math.round(caixa.left - titulo.left),
+          lado: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      assert.equal(campo.exemplo, 'Nome da campanha', `${onde} ${largura}: um exemplo só`);
+      assert.ok(campo.texto <= campo.cabe, `${onde} ${largura}: o exemplo cabe no campo (${Math.round(campo.texto)} em ${campo.cabe})`);
+      if (campo.desceu) assert.equal(campo.recuo, 0, `${onde} ${largura}: na linha de baixo, o campo começa no título`);
+      assert.equal(campo.lado, 0, `${onde} ${largura}: a página não rola de lado`);
+    }
+  };
+  await conferir('no Clássico');
+  await ctx.request.put(`${url}api/eu/preferencias`, { data: { 'tema.estilo': 'retro' } });
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.reload();
+  await p.locator('html[data-estilo="retro"]').waitFor();
+  await conferir('no Retrô');
+  await ctx.request.put(`${url}api/eu/preferencias`, { data: { 'tema.estilo': 'classico' } });
+  await ctx.close();
+}
+
+const BRUTO = 'CAPTACAO_EXTERNA_PRACA_CENTRAL_DRONE_PLANO_ABERTO_TOMADA_014_REVISADA_FINAL_v2.mov';
+/** #643: com dois materiais de nome comprido na Decupagem, a página não rola de lado e a nota fica com largura útil. */
+async function aDecupagemDeNomeComprido(navegador, url) {
+  const { ctx, p, pedir } = await entrar(navegador, url, '#/roteiros', CAIO);
+  const { id } = (await pedir('/roteiros-escritos')).corpo.roteiros.find((r) => JSON.stringify(r).includes('Caio'));
+  await p.evaluate((i) => { location.hash = `#/roteiros/${i}`; }, id);
+  await p.locator('.folha-escrita:not(.chegando) .texto-escrita').waitFor();
+  await p.keyboard.press('Alt+1');
+  for (const [i, nome] of [BRUTO, 'segundo_material_da_camera_b_plano_fechado_014.mov'].entries()) {
+    await p.locator('.decup input[type="file"]').setInputFiles({ name: nome, mimeType: 'video/quicktime', buffer: Buffer.from('não é vídeo') });
+    const gravar = p.getByRole('button', { name: 'Gravar' });
+    await gravar.waitFor();
+    await p.getByLabel(/caminho na rede/i).last().fill(`\\\\servidor-ficticio\\bruto\\${nome}`);
+    await gravar.click();
+    await gravar.waitFor({ state: 'detached' });
+    for (const [campo, tc] of [['TC de entrada', `${i + 1}00`], ['TC de saída', `${i + 1}30`]]) {
+      await p.getByLabel(campo).fill(tc);
+      await p.getByLabel(campo).press('Enter');
+    }
+    await p.locator('.decup-acoes').getByRole('button', { name: /Aproveitar/ }).click();
+    await p.locator('.decup-trecho').nth(i).waitFor();
+  }
+  for (const largura of [1440, 1280, 1024, 901, 768, 650, 390]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.waitForTimeout(300);
+    const m = await p.evaluate(() => ({ lado: document.documentElement.scrollWidth - innerWidth, notas: [...document.querySelectorAll('.decup-nota')].map((n) => Math.round(n.getBoundingClientRect().width)) }));
+    assert.equal(m.lado, 0, `${largura}: a Decupagem não rola a página de lado`);
+    assert.ok(m.notas.length === 2 && m.notas.every((n) => n >= 160), `${largura}: a nota com largura útil (${m.notas})`);
+  }
+  await ctx.close();
+}
+
+/** #643: na Fila do celular, "dom, 27/12" não quebra entre o dia da semana e a data. */
+async function aDataDaFilaInteira(navegador, url) {
+  const { ctx, p } = await entrar(navegador, url, '#/designer', TEO, CELULAR);
+  // as datas, depois que a Fila assenta: uma ao lado da praça e outra na linha de baixo
+  const lidas = await p.waitForFunction(() => {
+    const fichas = [...document.querySelectorAll('.ficha')].flatMap((f) => {
+      const [ponto, praca] = [f.querySelector('.ficha-ponto'), f.querySelector('.ficha-praca')];
+      const data = ponto?.nextSibling;
+      if (!praca || !/\d\d\/\d\d/.test(data?.data ?? '')) return [];
+      const r = document.createRange();
+      r.selectNodeContents(data);
+      const linhas = [...new Set([...r.getClientRects()].map((x) => Math.round(x.top)))];
+      return [{ data: data.data, linhas: linhas.length, aoLado: linhas[0] < praca.getBoundingClientRect().bottom - 4, ponto: ponto.getBoundingClientRect().width }];
+    });
+    return fichas.some((x) => x.aoLado) && fichas.some((x) => !x.aoLado) && fichas;
+  });
+  const datas = await lidas.jsonValue();
+  assert.deepEqual(datas.filter((x) => x.linhas > 1), [], 'nenhuma data em duas linhas');
+  // o "·" (o fundo de um espaço) só existe com a data na mesma linha da praça
+  assert.deepEqual(datas.filter((x) => x.aoLado !== x.ponto > 0), [], 'o "·" só aparece com a data na mesma linha');
+  await ctx.close();
+}
+
+/** Quanto do contorno do foco passa, em cada lado, da caixa de cada ancestral que corta (nada: `[]`). */
+const contornoCortado = (p) =>
+  p.evaluate(() => {
+    const e = document.activeElement;
+    const c = getComputedStyle(e);
+    const r = e.getBoundingClientRect();
+    const fora = parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset);
+    const corta = [];
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).overflow === 'visible') continue;
+      const b = a.getBoundingClientRect();
+      const passa = [b.top - (r.top - fora), b.left - (r.left - fora), r.bottom + fora - b.bottom, r.right + fora - b.right].map(Math.round);
+      if (passa.some((n) => n > 0)) corta.push(`${a.className} ${passa}`);
+    }
+    return c.outlineStyle === 'none' ? ['sem contorno'] : corta;
+  });
+
+/** #643: nas abas do Montar a pauta, o contorno do foco de cada dia aparece inteiro. */
+async function oFocoNasAbasDoMontar(navegador, url) {
+  const { ctx, p } = await entrar(navegador, url, '#/pauta/montar', PAULA, { viewport: { width: 1440, height: 900 } });
+  await p.locator('.montar-abas .botao-icone').first().focus();
+  for (let i = 0; i < 7; i++) {
+    await p.keyboard.press('Tab');
+    assert.ok(await p.evaluate(() => document.activeElement.matches('.montar-aba')), `o Tab ${i + 1} está numa aba`);
+    assert.deepEqual(await contornoCortado(p), [], `o contorno da aba ${i + 1} inteiro`);
+  }
+  await ctx.close();
+}
+
+/** #643: a pilha das praças vazias só recebe o Tab com praça escondida para rolar, e aí o contorno aparece inteiro. */
+async function oFocoNaPilha(navegador, url) {
+  const { ctx, p } = await entrar(navegador, url, '#/editor/producoes', PAULA, { viewport: { width: 1024, height: 900 } });
+  await p.locator('.prod-pilha .prod-bloco').first().waitFor();
+  const oTabChega = async () => {
+    await p.locator('.prod-cabeca button').last().focus();
+    await p.keyboard.press('Tab');
+    return p.evaluate(() => document.activeElement.matches('.prod-pilha'));
+  };
+  // só a folga da sombra fica fora da vista: as praças cabem
+  const altura = await p.evaluate(() => Math.ceil(document.querySelector('.prod-pilha').lastElementChild.getBoundingClientRect().bottom) + 12);
+  await p.setViewportSize({ width: 1024, height: altura });
+  await p.waitForTimeout(300);
+  assert.ok(await p.locator('.prod-pilha').evaluate((e) => e.scrollHeight > e.clientHeight), 'a pilha rola só a folga');
+  assert.equal(await oTabChega(), false, 'com as praças à vista, a pilha não recebe o Tab');
+  await p.setViewportSize({ width: 1024, height: 700 });
+  await p.waitForTimeout(300);
+  assert.equal(await oTabChega(), true, 'com praça escondida, a pilha recebe o Tab');
+  assert.deepEqual(await contornoCortado(p), [], 'o contorno da pilha inteiro');
+  await p.keyboard.press('End');
+  await p.waitForFunction(() => document.querySelector('.prod-pilha').scrollTop > 0);
+  await ctx.close();
+}
+
 async function principal() {
   const servidor = await subirADemonstracao();
   const vite = await subirOVite(servidor.porta);
@@ -140,6 +288,11 @@ async function principal() {
     ['o copiar na linha do designer, no celular', () => oCopiarNaLinhaDoDesigner(navegador, vite.url)],
     ['o campo do ponto de montagem da altura do botão', () => oCampoDaAlturaDoBotao(navegador, vite.url)],
     ['as colunas da folha sem o realce', () => asColunasSemRealce(navegador, vite.url)],
+    ['o exemplo da Nova campanha inteiro no campo', () => oExemploDaCampanha(navegador, vite.url)],
+    ['a Decupagem com nome de arquivo comprido', () => aDecupagemDeNomeComprido(navegador, vite.url)],
+    ['a data da Fila numa linha, no celular', () => aDataDaFilaInteira(navegador, vite.url)],
+    ['o contorno do foco nas abas do Montar', () => oFocoNasAbasDoMontar(navegador, vite.url)],
+    ['o foco na pilha das praças recolhidas', () => oFocoNaPilha(navegador, vite.url)],
   ];
   try {
     for (const [nome, rodar] of partes) {

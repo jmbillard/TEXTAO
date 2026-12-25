@@ -68,7 +68,7 @@ import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, RedatorDaRevis
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
 import { BlocosDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { irAoTrecho } from './irAoTrecho';
-import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
+import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha, souAdministrador } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
 import { MaisArte, TituloDoCard } from './pecasDoCard';
@@ -409,6 +409,9 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 }
 
 /* ---------- tela ---------- */
+
+/** Por que o envio ao Trello está desligado: o administrador lê o que falta; os outros, o que fazer (#643). */
+export const porQueOEnvioDesligado = () => `O envio está desligado neste servidor: ${souAdministrador() ? 'faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.' : 'fale com o administrador.'}`;
 
 export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -1486,7 +1489,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {/* #436: só com o Trello configurado (falta a lista); sem o conector, nada fala dele */}
       {comServidor && temConector('trello') && !temTrello() && !leitura && (
         <section className="cartao trello-lado desligado" aria-label="Trello">
-          <small><LogoDoTrello tam={13} /> O envio está desligado neste servidor: faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.</small>
+          <small><LogoDoTrello tam={13} /> {porQueOEnvioDesligado()}</small>
         </section>
       )}
     </>

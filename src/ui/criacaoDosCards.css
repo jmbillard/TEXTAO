@@ -4,7 +4,7 @@
 .cdc-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 18px; }
 .cdc-topo h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .cdc-conta { margin: 0; color: var(--tinta2); font-variant-numeric: tabular-nums; }
-.cdc-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.cdc-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; align-items: start; }
 .cdc-card { min-width: 0; }
 .cdc-card .prod-card.leve { min-width: 0; overflow-wrap: anywhere; transition: box-shadow var(--medio) var(--suave); }
 /* o que espera esmaece só a capa (cinza e apagada): o texto continua legível, é a lista do que vai nascer */
