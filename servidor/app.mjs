@@ -6,7 +6,6 @@ import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistori
 import { extname, join, normalize, resolve } from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
-import { gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import * as sinc from 'y-protocols/sync';
@@ -119,7 +118,7 @@ import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido,
 import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
-import { codigosArrumados, codigosDaConfiguracao, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
+import { codigosArrumados, codigosDaConfiguracao, codigosRegistrados, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
 import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
@@ -190,6 +189,7 @@ import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { lembrarPeloTexto } from '../src/modelo/lembrar.ts';
 import { confirmaATroca, conexoesDaTela, lerQuadros, mudancasDaBaseNova, religarNoQuadroNovo } from './configuracao-conexoes.mjs';
 import { VARIAVEIS_DO_CARD, cardDoPedido, conferirSecaoDoCard, mudancasDoCard, secaoDoCard } from './configuracao-card.mjs';
 import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
@@ -453,8 +453,13 @@ const semAcentoMin = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g,
  * @param programas [{ nome, chaves }]  @returns o nome, ou '' se nenhuma reconhece
  */
 export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistradas()) {
-  return atracaoPelaEstrutura(String(claquete ?? ''), programas, pracas).naCabeca[0] ?? '';
+  let lidas = atracoesLidas.get(programas);
+  // os códigos de versão também decidem: o parêntese que é código não é complemento
+  if (lidas?.pracas !== pracas || lidas.codigos !== codigosRegistrados()) atracoesLidas.set(programas, (lidas = { pracas, codigos: codigosRegistrados(), ler: lembrarPeloTexto((c) => atracaoPelaEstrutura(c, programas, pracas).naCabeca[0] ?? '') }));
+  return lidas.ler(String(claquete ?? ''));
 }
+/* a atração de cada claquete, lembrada por lista de atrações: a mesma claquete é lida em toda tela */
+const atracoesLidas = new WeakMap();
 
 /** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
 const NAO_E_DA_ARTE = 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).';
@@ -480,12 +485,8 @@ function debaixoDoCaminho(prefixo, cru, caminho) {
   return comeco(veio) || comeco(String(caminho ?? ''));
 }
 
-/** O JSON grande (o índice do buscar do Padeiro, #143), comprimido em gzip para quem aceita. */
-const jsonComprimido = (req, res, status, corpo) => {
-  if (!/\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''))) return json(res, status, corpo);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-encoding': 'gzip', vary: 'accept-encoding' });
-  res.end(gzipSync(JSON.stringify(corpo)));
-};
+/** O JSON em gzip de qualquer tamanho, para quem aceita: o índice do buscar do Padeiro (#143) e a API das Produções. */
+const jsonComprimido = (req, res, status, corpo) => json(res, status, corpo, { gzip: true });
 /** Corpo binário (o arquivo original). Grande demais: o resto é lido e descartado, sem derrubar a conexão,
     para a resposta 413 chegar a quem enviou. */
 const lerBinario = (req, limite) =>
@@ -661,11 +662,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       segue o que vem): as do filme valem no card do próprio filme (o da prévia) e no card cuja atração tem o acervo
       "do filme" (ou que não tem atração no cadastro). Com o acervo próprio (a Sessão da Tarde) ou sem acervo, ficam as
       da atração; o filme continua ligado (o pôster). */
-  const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id)) => {
+  const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id), lerCadastro = (filme) => pastasDosFilmes.lerCadastro([filme])) => {
     const filme = producao?.filmeId;
     if (pastasSaoDoFilme(producao, daAtracao)) {
       // #518: pelo título e pelo ano do cadastro agora
-      const p = pastasDosFilmes.das([filme], await pastasDosFilmes.lerCadastro([filme]))[filme];
+      const p = pastasDosFilmes.das([filme], await lerCadastro(filme))[filme];
       return { saida: p?.saida.caminho ?? '', projeto: p?.projeto.caminho ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
@@ -686,13 +687,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     const daAtracaoDe = new Map(cadastro.map((a) => [nomeComparavel(a.nome), a]));
     const lidas = producoes.dasVarias(cards.map((c) => c.id));
-    const caminhosDeRede = await redesDasPastas(cadastro);
+    const atracaoDo = (c) => (c.atracao ? (daAtracaoDe.get(nomeComparavel(c.atracao)) ?? null) : null);
+    // o cadastro dos filmes de todos os cards numa ida só ao Teable, junto com as redes
+    const doFilme = cards.map((c) => lidas.get(c.id)).filter((p, i) => pastasSaoDoFilme(p, atracaoDo(cards[i])));
+    const [caminhosDeRede, filmes] = await Promise.all([redesDasPastas(cadastro), pastasDosFilmes.lerCadastro(doFilme.map((p) => p.filmeId))]);
+    const filmeDoCadastro = new Map(filmes.map((l) => [String(l.__id), [l]]));
     return Promise.all(
       cards.map(async (c) => {
         try {
-          const daAtracao = c.atracao ? (daAtracaoDe.get(nomeComparavel(c.atracao)) ?? null) : null;
+          const daAtracao = atracaoDo(c);
           const producao = lidas.get(c.id) ?? null;
-          const pastas = await pastasDaProducao(c.id, daAtracao, producao);
+          const pastas = await pastasDaProducao(c.id, daAtracao, producao, (filme) => filmeDoCadastro.get(String(filme)) ?? []);
           const ajuste = producao?.caminhosAMao ?? null;
           const textos = new Set();
           for (const sistema of ['win', 'mac']) {
@@ -1293,7 +1298,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function pautaDasProducoes(cards) {
     const ids = new Set(cards.map((c) => c.id));
-    const naPauta = producoes.naPauta('').filter((p) => ids.has(p.id));
+    const naPauta = producoes.naPautaPorId(ids);
     const hoje = diaEmSaoPaulo(Date.now());
     const inicios = naPauta.map((p) => (p.entradaEm ? diaEmSaoPaulo(Date.parse(p.entradaEm)) : hoje));
     // o fim: o dia mais longe de cada card, entre o prazo e a exibição (#222: o prazo é só o definido; a Pauta é das exibições)
@@ -1318,16 +1323,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
    * não muda a etapa nem as datas.
    */
-  function comAsCampanhasNaAgenda(dados, enviados, atracaoDaClaquete) {
+  function comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, atracaoDaClaquete) {
     const campanhasDe = campanhas.porRoteiroECard();
     const saida = { ...dados };
     const vazio = { status: [], designers: [], entregue: false, entrega: null };
     // #455: o card da Produção vai junto (o mesmo das Produções, para o card compacto da coluna): as campanhas e as artes
     // de todos lidas de uma vez
-    const daProducao = enviados.map((l) => producoes.doRoteiro({ roteiro: l.id, card: l.envio_card }));
+    const daProducao = enviados.map((l) => dosRoteiros.doRoteiro(l.id));
     const ids = daProducao.filter((p) => p?.id).map((p) => p.id);
     const campanhasDaProducao = ids.length ? campanhas.porProducao() : null;
     const artesDe = ids.length ? producoes.artesDeVarias(ids) : null;
+    const cards = producoes.variasNaTela(ids, atracaoDaClaquete);
     for (const [i, l] of enviados.entries()) {
       const daqui = campanhasDe(l.id, l.envio_card);
       if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
@@ -1337,7 +1343,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const producao = daProducao[i];
       if (producao?.prazoEm) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo: producao.prazoEm };
       if (producao?.id) {
-        const card = comAsVersoes(producoes.umaNaTela(producao.id, atracaoDaClaquete), campanhasDaProducao, artesDe);
+        const card = comAsVersoes(cards.get(producao.id), campanhasDaProducao, artesDe);
         saida[l.id] = { ...(saida[l.id] ?? vazio), producao: producao.id, ...(card ? { card } : {}) };
       }
     }
@@ -2561,8 +2567,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
 
   /** Os roteiros que esta pessoa vê, como a fila os recebe (o mesmo para "meus roteiros", #101). Com `escritos`, os
-      Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. */
-  const resumosPara = (eu, { escritos = false } = {}) => {
+      Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. Com
+      `soSemCard`, só os que ainda não foram ao Trello (o que a Fila conta sai deles). */
+  const resumosPara = (eu, { escritos = false, soSemCard = false } = {}) => {
     // cada roteiro na Claquete dele (#492) antes de ler os apelidos
     claquetes.acertar();
     const forte = escritos ? coordenaOuAdministra(eu) : false;
@@ -2577,7 +2584,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const etapa = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.etapa;
       return ['entrada', 'produzindo', 'entregue'].includes(etapa) ? { etapaDaProducao: etapa } : {};
     };
-    return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
+    const temCard = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado';
+    return linhasPara(eu, { escritos }).filter((l) => (!escritos || !emBrancoAinda(l)) && !(soSemCard && temCard(l))).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
       const planilha = planilhaDe(String(meta?.claquete ?? ''));
@@ -4581,9 +4589,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #425: também os de que a pessoa é redatora sem ser a autora: a convidada que escreve e quem já mandou para aprovação
     const mandou = area === 'redator' ? aprovacao.mandadosPor(eu.email) : new Set();
     const meusEscritos = escritos.filter((r) => r.meu || (r.convidado && r.podeEditar) || mandou.has(r.id));
-    const daFila = nome ? dosMeusRoteiros(resumosPara(eu), area, nome) : [];
+    const todos = resumosPara(eu);
+    const daFila = nome ? dosMeusRoteiros(todos, area, nome) : [];
     // o último envio de um Roteiro que a pessoa escreveu (#194) é dela no Redator, também sem o cadastro de redator
-    if (area === 'redator') for (const r of resumosPara(eu)) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
+    if (area === 'redator') for (const r of todos) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
     // o último envio abre o escrito (#194): ele leva a bolinha dos avisos do escrito, os comentários e as sugestões
     // da revisão (#196) que chegaram depois do Enviar
     const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
@@ -7009,12 +7018,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a prioridade que vale (#247): a da lista do e-mail, ou o ajuste à mão enquanto a lista não muda a claquete
       // #352: com o aviso do Trello ligado, o andamento de cada enviado é o da Produção do PROMeiro (ao vivo), pela
       // mesma ligação do prazo e do id dela (o card do envio ou o Roteiro); o Teable só enquanto ela não existe
-      const doPROMeiro = avisoLigado(env) ? (i) => producoes.andamentoDoRoteiro({ roteiro: i.id, card: i.card }) : null;
+      const enviados = linhas.filter(enviado);
+      const dosRoteiros = producoes.dosRoteiros(enviados.map((l) => ({ roteiro: l.id, card: l.envio_card })));
+      const doPROMeiro = avisoLigado(env) ? (i) => dosRoteiros.andamento(i.id) : null;
       const dados = prioridade.noAndamento(await trello.andamento(itens, doPROMeiro ? { doPROMeiro } : undefined), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const daAgenda = comAsCampanhasNaAgenda(dados, linhas.filter(enviado), (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      const daAgenda = comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
       // #458: o card da Produção leva os caminhos, para a lupa da Agenda achar por um pedaço deles
       const comCard = Object.entries(daAgenda).filter(([, a]) => a?.card);
       if (comCard.length) {
@@ -7774,22 +7785,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // campanhas dela (#181): a etiqueta da claquete sai deste cruzamento, a claquete não guarda nada
       const campanhasDe = campanhas.porProducao();
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
       const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
-      const cardDe = producoes.cardsDe(daPauta.map((p) => p.id));
-      const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
       const montadasDe = versoesMontadas.todas();
-      const comAsLidas = daPauta.map((p) => {
-        const { lidas } = claquetes.roteiroDaProducao(p.id);
-        const caminhos = caminhosDe[cardDe[p.id]];
-        const montadas = montadasDe.get(p.id);
-        return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };
-      });
       // #424: quem monta a pauta vê também as claquetes que estão só no rascunho do dia publicado (a levada do "para
       // escalar"), no bloco do editor, marcadas "no rascunho"
       const doRascunho = pode(eu, 'pauta') ? escala.publicadas(dias[0], dias.at(-1)).flatMap((p) => linhasDoRascunho(p, escala.lerDia(p.dia).posicoes)) : [];
-      const cruzadas = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, comAsLidas, semPraca);
+      const cruzadasSo = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, daPauta, semPraca);
+      // o que é caro de ler vai só nas Produções que casaram (o cruzamento não olha nada disso)
+      const casaram = new Map(cruzadasSo.flatMap((l) => l.producoes ?? []).map((p) => [p.id, p]));
+      // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
+      const cardDe = producoes.cardsDe([...casaram.keys()]);
+      const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
+      for (const [id, p] of casaram) {
+        const { lidas } = claquetes.roteiroDaProducao(id);
+        const caminhos = caminhosDe[cardDe[id]];
+        const montadas = montadasDe.get(id);
+        casaram.set(id, { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) });
+      }
+      const cruzadas = cruzadasSo.map((l) => (l.producoes ? { ...l, producoes: l.producoes.map((p) => casaram.get(p.id)) } : l));
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
@@ -8315,11 +8329,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
     if (!id) {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      return json(
-        res,
-        200,
-        resumosPara(eu),
-      );
+      // o topo de toda tela conta a fila a cada minuto: pede só os sem card, uma fração da lista
+      return json(res, 200, resumosPara(eu, { soSemCard: new URL(req.url, 'http://x').searchParams.get('soSemCard') === '1' }));
     }
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
     const { linha: atual, meu, editar: podeEditar, ler: podeLer } = acesso(id, eu);
@@ -9313,7 +9324,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       voceEditor: quemE?.editor?.nome ?? null,
       // o roteiro para ler (#233, o "Ver o roteiro"): o escrito no PROMeiro (o último envio) ou o que chegou à fila
       ...(() => {
-        const daPauta = producoes.naPauta('').find((p) => p.id === id);
+        const daPauta = producoes.naPautaPorId([id])[0];
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
       // #418: sem a marca "fora do texto": a arte que não está no texto é como as outras. #487: com o nome de origem
@@ -9845,6 +9856,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */
   mudancas = criarMudancas(db);
+  producoes.guardarPelaVersao(mudancas.versao);
   app.mudancas = { versao: () => mudancas.versao(), olhar: olharAsMudancas };
   return app;
 }

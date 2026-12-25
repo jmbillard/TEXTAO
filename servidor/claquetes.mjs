@@ -110,6 +110,10 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
     comApelido: db.prepare("SELECT * FROM claquetes WHERE apelido <> '' OR versoes IS NOT NULL ORDER BY criada_em, id"),
     roteirosDe: db.prepare('SELECT id, meta, versoes_lidas, criado_em, claquete_id FROM roteiros WHERE claquete_id IN (SELECT value FROM json_each(?)) ORDER BY criado_em, id'),
     producoesDe: db.prepare('SELECT id, claquete, claquete_id, COALESCE(entrada_em, criada_em) AS quando FROM producoes WHERE claquete_id IN (SELECT value FROM json_each(?)) ORDER BY id'),
+    daProducao: db.prepare(
+      `SELECT p.claquete_id, r.versoes_lidas, c.apelido, c.versoes FROM producoes p
+       LEFT JOIN roteiros r ON r.id = p.roteiro_id LEFT JOIN claquetes c ON c.id = p.claquete_id WHERE p.id = ?`,
+    ),
     producao: db.prepare('SELECT id, claquete, roteiro_id, claquete_id FROM producoes WHERE id = ?'),
     roteiro: db.prepare('SELECT id, meta, versoes_lidas, claquete_id FROM roteiros WHERE id = ?'),
     roteiroMaisNovo: db.prepare('SELECT meta FROM roteiros WHERE claquete_id = ? ORDER BY criado_em DESC, id DESC LIMIT 1'),
@@ -281,10 +285,12 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
     /** O roteiro da Produção (#121): as versões lidas dele (vazia sem roteiro) e, pela Claquete dela, o apelido ('' sem
         apelido) e as versões à mão ('' sem elas, #152). */
     roteiroDaProducao(id) {
-      const p = q.producao.get(id);
-      const r = p?.roteiro_id ? q.roteiro.get(p.roteiro_id) : null;
-      const c = p ? q.uma.get(claqueteDaProducao(id) ?? '') : null;
-      return { lidas: lidasDe(r?.versoes_lidas), apelido: c?.apelido ?? '', mao: c?.versoes ?? '' };
+      let p = q.daProducao.get(id);
+      if (p && !p.claquete_id) {
+        acertar();
+        p = q.daProducao.get(id);
+      }
+      return { lidas: lidasDe(p?.versoes_lidas), apelido: p?.apelido ?? '', mao: p?.versoes ?? '' };
     },
     /** O id da Claquete do roteiro; null quando ele não existe. */
     claqueteDoRoteiro,

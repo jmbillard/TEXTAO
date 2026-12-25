@@ -129,7 +129,7 @@ function useFilaParaRevisar(ligado: boolean) {
     if (!ligado) return;
     let vivo = true;
     const ler = () =>
-      void armazenamento.listar().then(
+      void armazenamento.listar({ soSemCard: true }).then(
         (l) => {
           if (!vivo) return;
           const p = pendentes(l);
