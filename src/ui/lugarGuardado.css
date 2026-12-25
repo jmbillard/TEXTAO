@@ -7,10 +7,5 @@
 .calco-da-pagina { transition: none !important; position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
 /* na troca, quem acerta a rolagem é o código, igual em todo navegador */
 html.lugar-mudando { overflow-anchor: none; }
-/* a semana cheia e a vazia têm a mesma largura: a barra de rolagem da página tem o lugar dela, à vista ou não */
-@media (min-width: 601px) {
-  /* 100vw - 100% é a barra que está na tela: sem ela, entra o recuo da mesma largura */
-  html.com-lugar-guardado body { padding-right: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
-}
 /* o dia de antes, enquanto o pedido não chega: só esmaece se ele demorar (o atraso) */
 .parado-na-troca[aria-busy='true'] { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }

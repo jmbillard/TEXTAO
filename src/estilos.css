@@ -256,6 +256,14 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
+/* a página tem a mesma largura com e sem a barra de rolagem da janela, em toda tela: 100vw - 100% é a barra que está à
+   vista e, sem ela, entra o recuo da mesma largura (a `--largura-da-barra`, do larguraDaBarra.ts). O que é fixo na
+   janela e fica à direita soma o `--recuo-da-barra` também. Sem transição: com o movimento reduzido, a regra geral a
+   poria em tudo, e a página andaria por um quadro */
+@media screen and (min-width: 601px) {
+  html { --recuo-da-barra: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
+  body { padding-right: var(--recuo-da-barra); transition: none !important; }
+}
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3, p, ul { margin: 0; }
@@ -1667,7 +1675,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 .estatisticas {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; height: 34px;
-  padding: 0 max(20px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(20px, env(safe-area-inset-left, 0px));
+  padding: 0 calc(max(20px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)) env(safe-area-inset-bottom, 0px) max(20px, env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--mesa) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid var(--regua); font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; overflow: hidden;
 }
@@ -2911,7 +2919,7 @@ html.com-cursor-meu { min-height: 100%; }
 
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
-  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
   width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
   font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }

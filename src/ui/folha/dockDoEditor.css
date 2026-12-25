@@ -28,7 +28,7 @@ main[data-grade-da-folha='media'] > :is(.folha-escrita, .minimapa-trilho) { grid
 main[data-grade-da-folha='media'] > .dock-do-editor { z-index: 36; }
 main[data-grade-da-folha='media'] > .dock-do-editor[data-sobreposta] { box-shadow: var(--sombra-menu); }
 main[data-gaveta] > .escrita-lado {
-  display: flex; position: fixed; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
+  display: flex; position: fixed; z-index: 35; top: 16px; right: calc(16px + var(--recuo-da-barra, 0px)); bottom: calc(var(--altura-do-rodape, 34px) + 12px);
   width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: gaveta-entra var(--medio) var(--suave) both;
 }
