@@ -93,15 +93,18 @@ function UmCaminho({ tipo, caminho, sistema, ordem }: { tipo: 'saida' | 'projeto
 }
 
 /**
- * As bases da edição (#220): o exemplo da pasta por onde a edição manda as bases para o design, pela regra
- * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a claquete sem o código das versões), com o copiar, no sistema de quem vê,
- * na página Atrações da Configuração (no card aberto e na ficha da atração, as bases vão nos Caminhos). Um exemplo só,
- * o do RJ. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado.
+ * As bases da edição (#220): a pasta por onde a edição manda as bases para o design, pela regra
+ * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP; a claquete sem o código das versões), com o
+ * copiar, no sistema de quem vê. O PROMeiro
+ * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. Com
+ * `exemplo`, na página Atrações da Configuração (no card aberto e na ficha da atração, as bases vão nos Caminhos).
  * @param categoria sem ela, a do cadastro da atração (o vocabulário)
+ * @param exemplo a claquete é de exemplo: o rótulo diz
  */
-export function BasesDaEdicao({ atracao, claquete, categoria }: { atracao: string; claquete: string; categoria?: string }) {
+export function BasesDaEdicao({ praca, atracao, claquete, categoria, exemplo = false }: { praca: string; atracao: string; claquete: string; categoria?: string; exemplo?: boolean }) {
   const sistema = SISTEMA_DE_QUEM_VE;
-  const b = baseDaEdicao({ praca: 'RJ', atracao, claquete, categoria: categoria ?? categoriaDaAtracao(atracao) });
+  const b = baseDaEdicao({ praca, atracao, claquete, categoria: categoria ?? categoriaDaAtracao(atracao) });
+  const pasta = pastaDaEdicao(praca);
   const falta = b.partes.filter((p) => p.falta).map((p) => (p.texto === 'CATEGORIA?' ? 'a categoria da atração' : 'a atração'));
   return (
     <section className="bases-da-edicao" aria-label="Bases da edição">
@@ -112,9 +115,9 @@ export function BasesDaEdicao({ atracao, claquete, categoria }: { atracao: strin
         <div className="cda-cabeca-do-caminho">
           <span className="cda-rotulo">
             <Icone nome="edicao" tam={14} traco={1.8} />
-            exemplo
+            {exemplo ? 'exemplo' : pasta}
           </span>
-          <span className="cda-dica">a praça da claquete decide; o PROMeiro não cria a pasta</span>
+          <span className="cda-dica">{exemplo ? 'a praça da claquete decide; o PROMeiro não cria a pasta' : 'a edição põe as bases aqui; o PROMeiro não cria a pasta'}</span>
         </div>
         <code className="cda-texto bde-texto" key={sistema} title={b.completa ? b[sistema] : `Falta ${falta.join(' e ')}`}>
           {b.partes.map((p, i) => (

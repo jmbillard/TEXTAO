@@ -3220,6 +3220,7 @@ async function atracoes(navegador, url, tema) {
     await p.waitForFunction(() => document.querySelectorAll('.cfg-atr-categorias > li:not(.saindo)').length === 4);
     assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-raiz b')), ['EDIT RJ', 'EDIT SP']);
     assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-regra .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
+    assert.equal(await p.locator('.cfg-secao[data-secao="bases-da-edicao"] [role="radio"]').count(), 0, 'o exemplo mostra um caminho só');
     for (const id of ['cfg-raizes', 'cfg-compartilhamentos']) await p.locator(`#${id}`).waitFor();
     assert.equal(await p.locator('.cfg-tabela-atracoes').count(), 0, 'o cadastro saiu da página');
     await semRolagemDeLado(p, `atrações ${nome}`);

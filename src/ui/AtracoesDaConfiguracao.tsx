@@ -884,7 +884,7 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             <div className="cfg-atr-regra" data-pasta="edicao">
               <b>A regra</b>
               <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />
-              {exemplo && <BasesDaEdicao atracao={exemplo.nome} categoria={exemplo.categoria} claquete={`${exemplo.keys[0]?.key ?? exemplo.nome} ${hojeNaClaquete()}`} />}
+              {exemplo && <BasesDaEdicao praca="RJ" atracao={exemplo.nome} categoria={exemplo.categoria} claquete={`${exemplo.keys[0]?.key ?? exemplo.nome} ${hojeNaClaquete()}`} exemplo />}
             </div>
           </SecaoDaConfiguracao>
 
