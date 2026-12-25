@@ -231,7 +231,10 @@ export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracas
  */
 export function comAPraca(claquete: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const praca = pracasDoTrello(pracas).find((p) => p.sigla === sigla);
-  if (!praca || praca === pracaPadrao(pracas) || pracaNaLinha(claquete, pracas) === sigla) return claquete;
+  if (!praca || praca === pracaPadrao(pracas)) return claquete;
+  // "RIO Feira 28/12 RJ": a praça uma vez só
+  if (comecaComAPraca(claquete, praca)) return claquete.replace(reDaPracaNoFim(praca) ?? /$^/, '');
+  if (pracaNaLinha(claquete, pracas) === sigla) return claquete;
   const nome = semAPracaPadrao(claquete, pracas);
   const palavra = praca.regra?.palavras[0];
   return palavra && praca.regra?.onde === 'comeco' ? `${palavra} ${nome}` : `${nome} ${palavra ?? praca.sigla}`;

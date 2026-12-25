@@ -48,8 +48,8 @@ export const letraEVersaoNaTela = (lv: LetraEVersao): string => marcaNaTela(marc
 
 /** A letra e a versão escritas no fim do nome, com espaço, "_" ou "-" antes: "V2", "B V2" (a letra maiúscula). */
 const VERSAO_NO_FIM = /[\s_-]+(?:([B-Z])[\s_-]+)?[Vv]([1-9]\d{0,2})$/;
-/** Só a letra no fim ("… B"), maiúscula, da B em diante: a A não aparece. */
-const LETRA_NO_FIM = /\s+([B-Z])$/;
+/** Só a letra no fim ("… B", "… - B"), maiúscula, da B em diante: a A não aparece. */
+const LETRA_NO_FIM = /\s+(?:[-–]\s*)?([B-Z])$/;
 
 /**
  * A letra e a versão do roteiro escritas no fim do nome (#508): "VEM AI 2027 V2", "… B", "… B V2". Volta o nome sem

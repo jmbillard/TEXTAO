@@ -157,7 +157,7 @@ function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
   // o apelido também diz a praça do card: o de SP termina em "SP"
   const texto = apelido ? claqueteComPraca(apelido, pracaDoCard(l.producoes![0])) : (l.nome ?? l.texto);
   // #439: o nome mostrado tira só o código que o PROMeiro conhece; o "(Making Maes)" é do título e fica nele
-  return { ...l, texto, semVersao: lerVersoesConhecidas(texto, l.dia).semVersao, versoes: v.lista, de: v.de, ...(apelido ? { original: l.texto } : {}) };
+  return { ...l, texto, semVersao: nomeSemOCodigoSolto(lerVersoesConhecidas(texto, l.dia).semVersao, v.lista), versoes: v.lista, de: v.de, ...(apelido ? { original: l.texto } : {}) };
 }
 
 /** O que a busca lê da claquete da pauta: o nome como a linha o mostra, o da pauta e o do card, e os designers. */
