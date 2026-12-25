@@ -24,6 +24,7 @@ import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesParaOCard, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
 import { manterAsDuas, substituirVersao } from '../modelo/versoes';
+import { SUBSTITUIU } from '../modelo/versoesDoTexto';
 import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -110,6 +111,15 @@ export interface ConteudoVersao {
   doc: NoJSON;
 }
 
+/** A releitura de um roteiro aberto: com o mesmo texto guardado, a tela fica com a leitura que já tinha. */
+export const releitura = (antes: Leitura | undefined, agora: Leitura): Leitura => {
+  if (antes?.estado !== 'ok') return agora;
+  // foi apagado, e o que está na tela não ficou em histórico nenhum: a folha continua, só para ler e copiar
+  if (agora.estado === 'apagado' && agora.lapide && !agora.lapide.guardado) return { ...antes, apagado: agora.lapide };
+  const mesma = agora.estado === 'ok' ? agora.roteiro.troca === antes.roteiro.troca : agora.estado === 'erro' && !!antes.roteiro.semSala;
+  return mesma ? antes : agora;
+};
+
 /** O roteiro apagado, como o servidor lembra dele: a claquete, quem apagou, quando e, se houver, a versão nova. */
 export interface Lapide {
   claquete: string;
@@ -118,10 +128,12 @@ export interface Lapide {
   em: string;
   /** o id da versão nova (um roteiro vivo com a mesma chave da claquete) */
   substituto?: string;
+  /** o que esta pessoa escreveu nele foi para o histórico da versão nova */
+  guardado?: true;
 }
 /** O que veio ao abrir um roteiro pelo id: ele, ou por que não deu (a tela de link quebrado diz qual). */
 export type Leitura =
-  | { estado: 'ok'; roteiro: Roteiro }
+  | { estado: 'ok'; roteiro: Roteiro; /** foi apagado com a folha aberta */ apagado?: Lapide }
   | { estado: 'apagado'; lapide?: Lapide }
   | { estado: 'sem-permissao' }
   | { estado: 'nao-existe' }
@@ -291,8 +303,8 @@ export async function lerDoServidor(id: string, abreAFolha = false): Promise<Lei
   if (r.ok && corpo) return { estado: 'ok', roteiro: corpo as Roteiro };
   if (r.status === 410) {
     if (!ehLapide(corpo)) return { estado: 'apagado' };
-    const { claquete, por, em, substituto } = corpo;
-    return { estado: 'apagado', lapide: { claquete, por, em, ...(typeof substituto === 'string' ? { substituto } : {}) } };
+    const { claquete, por, em, substituto, guardado } = corpo;
+    return { estado: 'apagado', lapide: { claquete, por, em, ...(typeof substituto === 'string' ? { substituto } : {}), ...(guardado ? { guardado: true } : {}) } };
   }
   if (r.status === 403) return { estado: 'sem-permissao' };
   if (r.status === 404 || r.status === 400) return { estado: 'nao-existe' };
@@ -307,6 +319,7 @@ const noServidor: Armazenamento = {
   async salvar(roteiro, marco, automatico) {
     await pedir(`/api/roteiros/${encodeURIComponent(roteiro.id)}`, {
       method: 'PUT',
+      headers: { 'x-aba-do-editor': abaDoEditor() },
       body: JSON.stringify({ roteiro, nArtes: quantasAProduzir(exportar(roteiro)), marco, ...(automatico ? { automatico: true } : {}) }),
     });
   },
@@ -1120,7 +1133,7 @@ export const versaoNova = {
       return { roteiro, herdadas: 0, cardHerdado: false };
     }
     const { roteiro, herdadas } = substituirVersao(rn, ra, { liberada });
-    await armazenamento.salvar(roteiro, 'substituiu a versão anterior');
+    await armazenamento.salvar(roteiro, SUBSTITUIU);
     // o card que a anterior já tinha fica com a nova, antes que ela saia
     const cardHerdado = await anteriorNoTrello(ra.id);
     if (cardHerdado) await herdarEnvio(rn.id, ra.id).catch(() => {});
@@ -1150,6 +1163,24 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
     method: 'POST',
     body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
+}
+
+/**
+ * O roteiro de um .json exportado volta com o mesmo id; se esse id é de outra pessoa ou foi apagado, com o de `comOutroId`.
+ * @returns `noHistorico`: o roteiro tem uma versão nova desde a exportação, e o texto do arquivo foi para o histórico dele
+ */
+export async function reabrirDoJson(roteiro: Roteiro, comOutroId: () => Roteiro): Promise<{ id: string; noHistorico: boolean }> {
+  try {
+    await armazenamento.salvar(roteiro);
+  } catch (e) {
+    const status = (e as { status?: number }).status ?? 0;
+    if (status === 409) return { id: roteiro.id, noHistorico: true };
+    if (![403, 404, 410].includes(status)) throw e;
+    const outro = comOutroId();
+    await armazenamento.salvar(outro);
+    return { id: outro.id, noHistorico: false };
+  }
+  return { id: roteiro.id, noHistorico: false };
 }
 
 /** Apaga mesmo com a página fechando ou recarregando (o pedido sobrevive à saída). */

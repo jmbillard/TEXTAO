@@ -30,9 +30,9 @@ const contraste = (a: string, b: string) => {
 
 describe('o contraste do texto de apoio (#266)', () => {
   for (const [nome, t] of [['claro', CLARO], ['escuro', ESCURO]] as const) {
-    it(`no ${nome}, o --tinta3 e o --ultra-tinta passam de 4,5:1 sobre a mesa, o papel, o cartão, o neutro e o laranja suave`, () => {
+    it(`no ${nome}, o --tinta3 e o --ultra-tinta passam de 4,5:1 sobre a mesa, o papel, o cartão, o neutro, o laranja suave e o realce`, () => {
       for (const texto of ['tinta3', 'ultra-tinta'])
-        for (const fundo of ['mesa', 'papel', 'cartao', 'neutro', 'ultra-suave']) {
+        for (const fundo of ['mesa', 'papel', 'cartao', 'neutro', 'ultra-suave', 'realce']) {
           expect(t[texto], `--${texto}`).toBeTruthy();
           expect(contraste(t[texto], t[fundo]), `--${texto} sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
         }
@@ -63,9 +63,9 @@ describe('o contraste nos temas visuais (#265)', () => {
   });
 
   for (const [nome, t] of combinacoes)
-    it(`${nome}: o texto (--tinta, --tinta2, --tinta3 e --ultra-tinta) passa de 4,5:1 sobre a mesa, o papel, o cartão, o neutro e o tingido`, () => {
+    it(`${nome}: o texto (--tinta, --tinta2, --tinta3 e --ultra-tinta) passa de 4,5:1 sobre a mesa, o papel, o cartão, o neutro, o tingido e o realce`, () => {
       for (const texto of ['tinta', 'tinta2', 'tinta3', 'ultra-tinta'])
-        for (const fundo of ['mesa', 'papel', 'cartao', 'neutro', 'ultra-suave']) {
+        for (const fundo of ['mesa', 'papel', 'cartao', 'neutro', 'ultra-suave', 'realce']) {
           expect(t[texto], `--${texto}`).toMatch(/^#/);
           expect(contraste(t[texto], t[fundo]), `--${texto} sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
         }

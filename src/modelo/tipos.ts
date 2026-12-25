@@ -249,6 +249,8 @@ export interface Roteiro {
   aberto?: boolean;
   /** O arquivo que subiu, guardado no servidor para baixar de novo. */
   original?: { nome: string; tipo: string; tamanho: number; em: string };
+  /** Qual texto o servidor guardava ao abrir (muda quando uma versão nova toma o lugar dele): volta no salvar e na sala. */
+  troca?: number;
   /** Outra pessoa é a dona, mas autorizou esta a editar. */
   podeEditar?: boolean;
   /** O documento compartilhado ainda está vazio e cabe a esta sessão preenchê-lo. */

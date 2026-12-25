@@ -64,6 +64,15 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, DURACOES_SOLTAS_CONHECIDAS), 'use um token de duração de src/estilos.css (no código, o msDoToken), ou crie o token').toEqual([]);
   });
 
+  it('o token é duração ou cor, nunca os dois: o tema que troca a cor apagava a duração de mesmo nome', () => {
+    const css = todos.filter((f) => /^src\/estilos(Visuais)?\.css$/.test(f.nome)).map((f) => semComentarios(f.conteudo, true)).join('\n');
+    const nomes = (valor: RegExp) => new Set([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].filter((m) => valor.test(m[2])).map((m) => m[1]));
+    const cores = nomes(/^(#|rgb|hsl|color-mix)/);
+    const duracoes = [...nomes(/^[\d.]+m?s$/)];
+    expect(duracoes).toContain('--tempo-do-realce');
+    expect(duracoes.filter((n) => cores.has(n))).toEqual([]);
+  });
+
   it('nenhum token definido duas vezes no mesmo bloco de tema: o de baixo apaga o de cima', () => {
     const achados = todos.flatMap((f) => acharTokensRepetidos(f.nome, f.conteudo));
     expect(achados.map((a) => `${a.arquivo}:${a.linha} ${a.trecho}`), 'dê um nome para cada valor').toEqual([]);
