@@ -8,4 +8,7 @@ button.estado-palavra:is(:hover, [aria-expanded='true']) { background: var(--neu
 .estado-guardado > span { grid-area: 1 / 1; opacity: 0; transition: opacity var(--rapido) var(--suave); }
 .estado-guardado[data-gravacao='guardado'] > :nth-child(1), .estado-guardado[data-gravacao='indo'] > :nth-child(2), .estado-guardado[data-gravacao='erro'] > :nth-child(3) { opacity: 1; }
 .estado-guardado > :nth-child(3) { color: var(--falta); }
+/* sozinho na linha, encosta na margem direita */
+.estado-do-dia:last-child .estado-palavra { padding-right: 0; }
+.estado-do-dia:last-child .estado-guardado { justify-items: end; }
 @media (pointer: coarse) { .estado-palavra { height: 44px; } }

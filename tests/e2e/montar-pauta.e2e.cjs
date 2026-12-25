@@ -1185,7 +1185,7 @@ async function distribuirSozinho(navegador, url, api) {
   // o motivo na dica de cada demanda distribuída, no fundo tingido, sem faixa na borda
   const linha = (id) => p.locator(`.montar-celula[data-posicao-id="${id}"] .montar-demanda.distribuida`);
   assert.equal(await linha('dist-3').getAttribute('data-dica'), `Distribuída: pegou a atração em ${diaMes(mais(distDia, -2))}`);
-  assert.equal(await linha('dist-2').getAttribute('data-dica'), 'Distribuída: menos demandas');
+  assert.equal(await linha('dist-2').getAttribute('data-dica'), 'Distribuída: menos claquetes');
   const borda = await linha('dist-3').evaluate((el) => getComputedStyle(el).borderLeftWidth);
   assert.ok(parseFloat(borda) <= 1, 'nada de faixa na borda esquerda');
   // arrastada para outro editor, a claquete deixa de mostrar o motivo (ele era de onde o Distribuir a pôs)
@@ -1255,7 +1255,7 @@ async function colarDaPlanilha(navegador, url) {
   await lido.getByText(/^Entendi/).waitFor();
   assert.equal(
     (await lido.locator('.colar-resumo').innerText()).replace(/\s+/g, ' ').trim(),
-    'Entendi 4 posições, 4 demandas, 1 aviso e 1 ausência. 9 grafias vão para o padrão.',
+    'Entendi 4 posições, 4 claquetes, 1 aviso e 1 ausência. 9 grafias vão para o padrão.',
     'o resumo antes de aplicar',
   );
   await lido.getByText('1 nome para confirmar', { exact: false }).waitFor();
@@ -1357,7 +1357,7 @@ async function ladoALado(navegador, url, api) {
   await lado.getByRole('button', { name: 'ver as diferenças' }).click();
   const lista = lado.getByRole('list', { name: 'Diferenças por posição' });
   const textos = async () => (await lista.locator('.lado-pos').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-  assert.deepEqual(await textos(), [`Elis Furtado Manhã PROMEIRO PLANILHA Demandas Terra Viva ${dm(colarDia)} (A) —`]);
+  assert.deepEqual(await textos(), [`Elis Furtado Manhã PROMEIRO PLANILHA Claquetes Terra Viva ${dm(colarDia)} (A) —`]);
   await lado.getByText('A foto crua da aba SEXTA').click();
   await lado.locator('.lado-grade td', { hasText: 'TOMÁS NOVO' }).waitFor();
   await semRolagemDeLado(p, 'lado a lado');
@@ -1668,6 +1668,181 @@ async function escalaDaEdicao(navegador, url, api) {
   console.log('ok: a Escala da edição (#373): o editor de Papéis e o Montar a pauta só com a pauta e só com a escala');
 }
 
+/* ---------- as medidas e os casos da revisão da tela nova ---------- */
+/** O tanto que responde ao dedo em volta do centro de cada alvo, na horizontal e na vertical: anda pixel a pixel enquanto
+    o ponto ainda é do alvo. A área de um vizinho por cima encurta a dele. */
+const areasDoDedo = (p, seletor) =>
+  p.locator(seletor).evaluateAll((els) =>
+    els.map((el) => {
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      const dele = (px, py) => {
+        const em = document.elementFromPoint(px, py);
+        return !!em && (el.contains(em) || (em.tagName === 'LABEL' && em.contains(el)));
+      };
+      const anda = (dx, dy) => {
+        let n = 0;
+        while (n < 80 && dele(x + dx * (n + 1), y + dy * (n + 1))) n++;
+        return n;
+      };
+      return { nome: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 40), noCentro: dele(x, y), largura: anda(-1, 0) + anda(1, 0) + 1, altura: anda(0, -1) + anda(0, 1) + 1 };
+    }),
+  );
+/** Os alvos do Montar no dedo e o mínimo de cada um: 44 × 44, menos onde a linha não tem essa altura. */
+const ALVOS = [
+  ['.aberto-voltar', 44, 44],
+  ['.seletor-de-dias [role="tab"]', 43, 44],
+  ['.montar-mover button', 44, 44],
+  ['.montar-mais-info', 44, 44],
+  ['.montar-trocar', 44, 44],
+  ['.montar-tirar', 44, 44],
+  ['.montar-demanda .arrasto-alca', 44, 44],
+  ['.coluna-claquete .arrasto-alca', 44, 44],
+  // a alça da pessoa: até a pílula do nome, que também responde
+  ['.coluna-pessoa .arrasto-alca', 32, 44],
+  ['.coluna-producao .mover-menu button', 44, 44],
+  ['.coluna-mais', 44, 44],
+  ['input.hora', 44, 44],
+  // a ilha: da linha da pessoa até a primeira claquete; o "×": a linha da info (36 px e o fio) e a do aviso (com o vão)
+  ['input.ilha', 44, 25],
+  ['.montar-info .montar-apagar', 44, 36],
+  ['.montar-avisos .montar-apagar', 44, 38],
+];
+async function asMedidasDaRevisao(navegador, url, api) {
+  const dia = mais(segunda, 37);
+  const outro = mais(dia, 1);
+  const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
+  const posicao = (id, turno, editor, horario, demandas = [], avisos = []) => ({ id, turno, editor, ilha: '', horario, demandas: demandas.map((texto, i) => ({ id: `${id}-d${i}`, texto })), avisos: avisos.map((texto, i) => ({ id: `${id}-a${i}`, texto })) });
+  const gravar = async (quando, pre = 'rev', d = diaMes(quando)) => assert.equal((await fetch(`${api}/montar-pauta?dia=${quando}`, { method: 'PUT', headers: h, body: JSON.stringify({ recado: '', posicoes: [
+    posicao(`${pre}-1`, 'manha', 'Rui Teixeira', '6h às 15h', [`Noite de Gala ${d} (DP)`, 'OBS: com a trilha nova', `Corujão ${d}`], ['chega cedo', 'sai cedo']),
+    posicao(`${pre}-2`, 'manha', '', '6h às 15h', [`Terra Viva ${d} (A)`]),
+    posicao(`${pre}-3`, 'tarde', 'Elis Furtado', '14h às 23h', []),
+  ] }) })).status, 200);
+  await gravar(dia);
+  const caixa = (p, seletor) => p.locator(seletor).first().boundingBox();
+  const topo = async (p, seletor) => Math.round((await caixa(p, seletor)).y * 2) / 2;
+
+  for (const [largura, altura, opcoes] of [[390, 844, { hasTouch: true, isMobile: true }], [768, 1024, { hasTouch: true }], [820, 1180, { hasTouch: true }], [1024, 768, {}], [1440, 900, {}], [1920, 1080, {}]]) {
+    const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/roteiros/novo', { viewport: { width: largura, height: altura }, ...opcoes });
+    // o voltar no ponto da TelaDaEtapa (a 1920, na vertical do título: o Montar é centralizado)
+    await p.locator('.etapa-voltar').waitFor();
+    const seta = '.aberto-voltar svg';
+    const daEtapa = await caixa(p, seta);
+    await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), dia);
+    await p.locator('.montar-celula').nth(2).waitFor();
+    await p.locator('.coluna-producao').first().waitFor();
+    await p.waitForTimeout(400);
+    const doMontar = await caixa(p, seta);
+    const tituloDoMontar = await topo(p, '.montar-pagina h1');
+    assert.ok(Math.abs(doMontar.y - daEtapa.y) <= 1, `${largura}: a seta do voltar em y ${doMontar.y}, na TelaDaEtapa ${daEtapa.y}`);
+    if (largura < 1900) assert.ok(Math.abs(doMontar.x - daEtapa.x) <= 1, `${largura}: a seta do voltar em x ${doMontar.x}, na TelaDaEtapa ${daEtapa.x}`);
+    else assert.ok(Math.abs((await caixa(p, '.aberto-voltar')).x - (await caixa(p, '.montar-pagina h1')).x) <= 1, 'a 1920, o voltar na vertical do título');
+
+    // a posição sem editor na mesma linha das outras, e nada anda com o foco no horário
+    const naCelula = async (id, s) => Math.round((await caixa(p, `[data-posicao-id="${id}"] ${s}`)).y - (await caixa(p, `[data-posicao-id="${id}"]`)).y);
+    for (const s of ['.cu-bolinha', '.montar-horario', '.montar-sub', '.montar-demanda']) assert.equal(await naCelula('rev-2', s), await naCelula('rev-1', s), `${largura}: "${s}" da posição sem editor na altura das outras`);
+    const cartoes = await naCelula('rev-1', '.montar-demanda');
+    const hora = p.locator('[data-posicao-id="rev-1"] input.hora');
+    await hora.focus();
+    await p.locator('.montar-da-hora').waitFor();
+    assert.equal(await naCelula('rev-1', '.montar-demanda'), cartoes, `${largura}: as claquetes não andam com o foco no horário`);
+    await hora.fill('de manhã');
+    await hora.blur();
+    await p.locator('.montar-da-hora.montar-alerta').waitFor();
+    assert.equal(await naCelula('rev-1', '.montar-demanda'), cartoes, `${largura}: nem com o horário que não se entende`);
+    await hora.fill('6h às 15h');
+    await hora.blur();
+    await p.waitForTimeout(800);
+
+    if (opcoes.hasTouch) {
+      for (const [seletor, larguraMinima, alturaMinima] of ALVOS) {
+        const areas = await areasDoDedo(p, seletor);
+        assert.ok(areas.length, `${largura}: "${seletor}" está na tela`);
+        for (const a of areas) assert.ok(a.noCentro && a.largura >= larguraMinima && a.altura >= alturaMinima, `${largura}: "${seletor}" (${a.nome}) responde em ${a.largura} × ${a.altura}, esperava ${larguraMinima} × ${alturaMinima}`);
+      }
+      await p.evaluate(() => scrollTo(0, 0));
+      await semRolagemDeLado(p, `alvos ${largura}`);
+    }
+
+    // o título e o voltar no mesmo ponto no Montar, no Conferir e na publicada
+    if (largura !== 1920) {
+      await p.getByRole('button', { name: 'Conferir e publicar' }).click();
+      await p.locator('.conferir').waitFor();
+      await p.waitForTimeout(300);
+      const pontos = async () => [Math.round((await caixa(p, seta)).y), Math.round(await topo(p, '.montar-pagina h1'))];
+      const doTitulo = [Math.round(doMontar.y), Math.round(tituloDoMontar)];
+      assert.deepEqual(await pontos(), doTitulo, `${largura}: o voltar e o título do Conferir no ponto do Montar`);
+      await p.getByRole('button', { name: /^Publicar/ }).click();
+      await p.locator('.publicada').waitFor();
+      await p.waitForTimeout(300);
+      assert.deepEqual(await pontos(), doTitulo, `${largura}: e os da publicada`);
+    }
+    assert.deepEqual(erros, [], `medidas ${largura}: erros na página`);
+    await ctx.close();
+  }
+
+  // a claquete que foi para outra posição não volta com o Desfazer da posição tirada
+  // (num dia sem publicação: a claquete publicada não volta para a lista)
+  const semPublicar = mais(dia, 2);
+  const d = diaMes(semPublicar);
+  await gravar(semPublicar, 'dup');
+  const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${semPublicar}`);
+  const gala = `Noite de Gala ${d} (DP)`;
+  await p.locator('.montar-celula').nth(2).waitFor();
+  await p.locator('[data-posicao-id="dup-1"]').hover();
+  await p.getByRole('button', { name: 'Tirar a posição de Rui Teixeira' }).click();
+  await p.keyboard.press('/');
+  await p.getByRole('searchbox', { name: 'Buscar no dia' }).fill(`noite de gala ${d}`);
+  await escolherNoBalao(p.getByRole('region', { name: 'Em produção' }).getByLabel(`Pôr ${gala} em…`), 'posicao:dup-3');
+  await p.locator('[data-posicao-id="dup-3"] .montar-claquete', { hasText: gala }).waitFor();
+  await p.locator('.desfazer', { hasText: 'saiu com as claquetes' }).getByRole('button', { name: 'Desfazer' }).click();
+  await p.locator('[data-posicao-id="dup-1"]').waitFor();
+  await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.id, x.demandas]), [['dup-1', [`Corujão ${d}`]], ['dup-2', [`Terra Viva ${d} (A)`]], ['dup-3', [gala]]], 'a posição volta sem a que já está no dia, e sem a info dela'));
+  await p.getByRole('searchbox', { name: 'Buscar no dia' }).press('Escape');
+  await esperarGuardar(p);
+
+  // marcar a ausência relê o dia: quem já foi para a conferência fica nela
+  await p.getByRole('button', { name: '+ marcar ausência' }).click();
+  const dialogo = p.getByRole('dialog', { name: 'Marcar ausência' });
+  await dialogo.getByLabel('Quem').fill('Gil Moura');
+  await dialogo.getByRole('radio', { name: 'Folga' }).click();
+  let segurar = true;
+  let leituras = 0;
+  await ctx.route((u) => u.pathname === '/api/montar-pauta', async (r) => {
+    if (r.request().method() === 'GET') {
+      leituras++;
+      while (segurar) await new Promise((ok) => setTimeout(ok, 50));
+    }
+    await r.continue().catch(() => {});
+  });
+  await dialogo.getByRole('button', { name: 'Marcar folga' }).click();
+  await dialogo.waitFor({ state: 'detached' });
+  await ate(async () => assert.ok(leituras > 0, 'a ausência relê o dia'));
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
+  await p.locator('.conferir').waitFor();
+  segurar = false;
+  await p.waitForTimeout(700);
+  assert.equal(await p.locator('.conferir').count(), 1, 'a releitura do mesmo dia não tira da conferência');
+
+  // o endereço muda no meio da conferência: ela fica parada até o outro dia chegar
+  segurar = true;
+  await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), outro);
+  await p.locator('.parado-na-troca[inert] .conferir').waitFor();
+  segurar = false;
+  await p.locator('.conferir').waitFor({ state: 'detached' });
+  await p.locator('.dia-vazio').waitFor();
+  assert.deepEqual(erros, [], 'revisão: erros na página');
+  await ctx.close();
+
+  // no dedo, o motivo do Distribuir desligado fica à vista
+  assert.equal((await fetch(`${api}/montar-pauta/escolher?dia=${outro}`, { method: 'POST', headers: h, body: JSON.stringify({ claquete: `Mundo Animal ${diaMes(outro)} (P)` }) })).status, 200);
+  const cel = await abrir(navegador, url, BIA, `#/pauta/montar/${outro}`, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await cel.p.getByRole('region', { name: 'Para distribuir' }).getByText('Ninguém escalado no dia para receber', { exact: false }).waitFor();
+  await cel.ctx.close();
+  console.log('ok: as medidas da revisão (o voltar, o título, o horário, os alvos do dedo), a claquete uma vez só e a conferência que não some');
+}
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: CHEFE }, { buscar: buscarNoTeable });
@@ -1686,6 +1861,8 @@ async function principal() {
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     // SO=373 roda só a Escala da edição separada da pauta
     if (process.env.SO === '373') return void (await escalaDaEdicao(navegador, s.url, s.api));
+    // SO=revisao roda só as medidas e os casos da revisão da tela nova
+    if (process.env.SO === 'revisao') return void (await asMedidasDaRevisao(navegador, s.url, s.api));
     // SO=332 roda só o começo (as ilhas e o rascunho) e a lateral com os números na Inter (#332)
     if (process.env.SO === '332') {
       await cadastrarAsIlhas(navegador, s.url, s.api);
@@ -1721,6 +1898,7 @@ async function principal() {
     await ladoALado(navegador, s.url, s.api);
     await pracaDoProdutor(navegador, s.url, s.api, s.db);
     await escalaDaEdicao(navegador, s.url, s.api);
+    await asMedidasDaRevisao(navegador, s.url, s.api);
   } catch (e) {
     falhou = true;
     console.error(e);

@@ -19,7 +19,7 @@ const diaMes = (iso: string) => {
   return `${p.dia}/${p.mes + 1}`;
 };
 const quando = (iso: string) => `${diaMes(iso)} às ${hora(iso)}`;
-const NOME_DO_CAMPO: Record<CampoDaDiferenca, string> = { turno: 'Turno', ilha: 'Ilha', horario: 'Horário', demandas: 'Demandas', avisos: 'Avisos' };
+const NOME_DO_CAMPO: Record<CampoDaDiferenca, string> = { turno: 'Turno', ilha: 'Ilha', horario: 'Horário', demandas: 'Claquetes', avisos: 'Avisos' };
 
 /** As posições como o servidor grava: o horário no padrão, sem as linhas de demanda e de aviso vazias. */
 const comoGravadas = (ps: readonly PosicaoDaEscala[]) =>

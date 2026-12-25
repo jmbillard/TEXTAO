@@ -53,20 +53,20 @@ describe('distribuir as claquetes (#151)', () => {
       itens: [item('c1', 'Mundo Animal 30/11 (P)')],
       historico: [pegou('2026-11-12', 'Rui Teixeira', 'Mundo Animal'), pegou('2026-11-27', 'Rui Teixeira', 'Mundo Animal'), pegou('2026-11-28', 'Rui Teixeira', 'Mundo Animal')],
     });
-    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Elis Furtado (menos demandas)']);
+    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Elis Furtado (menos claquetes)']);
     // o de 14 dias antes ainda conta
     expect(quem(distribuir({ posicoes: r.posicoes.map((p) => ({ ...p, demandas: p.id === 'p1' ? p.demandas : [] })), itens: [item('c2', 'Mundo Animal 30/11 (P)')], historico: [pegou('2026-11-13', 'Rui Teixeira', 'Mundo Animal')] }))).toEqual([
       'Mundo Animal 30/11 (P) → Rui Teixeira (pegou a atração em 13/11)',
     ]);
   });
 
-  it('a carga: sem histórico, vai para quem tem menos demandas, contando o que a própria distribuição vai pondo', () => {
+  it('a carga: sem histórico, vai para quem tem menos claquetes, contando o que a própria distribuição vai pondo', () => {
     const r = distribuir({
       posicoes: [posicao('p1', 'Rui Teixeira', ['Noite de Gala 27/11 (DP)', 'COMUNICAÇÃO']), posicao('p2', 'Elis Furtado', ['Mundo Animal 30/11 (P)', '']), posicao('p3', 'Gil Moura')],
       itens: [item('c1', 'Terra Viva 28/11 (A)'), item('c2', 'Cozinha Mágica 28/11 (P)'), item('c3', 'Sala de Estar 29/11 (C)')],
     });
     // a linha vazia não conta; o Gil começa sem nada, recebe a primeira e empata com a Elis
-    expect(quem(r)).toEqual(['Terra Viva 28/11 (A) → Gil Moura (menos demandas)', 'Cozinha Mágica 28/11 (P) → Elis Furtado (sorteio)', 'Sala de Estar 29/11 (C) → Gil Moura (menos demandas)']);
+    expect(quem(r)).toEqual(['Terra Viva 28/11 (A) → Gil Moura (menos claquetes)', 'Cozinha Mágica 28/11 (P) → Elis Furtado (sorteio)', 'Sala de Estar 29/11 (C) → Gil Moura (menos claquetes)']);
   });
 
   it('o empate na continuidade vai para a carga', () => {
@@ -75,7 +75,7 @@ describe('distribuir as claquetes (#151)', () => {
       itens: [item('c1', 'Mundo Animal 30/11 (P)')],
       historico: [pegou('2026-11-25', 'Rui Teixeira', 'Mundo Animal'), pegou('2026-11-25', 'Elis Furtado', 'Mundo Animal')],
     });
-    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Elis Furtado (pegou a atração em 25/11 · menos demandas)']);
+    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Elis Furtado (pegou a atração em 25/11 · menos claquetes)']);
   });
 
   it('o sorteio decide o que ainda empata, pelo gerador que o teste fixa', () => {
@@ -94,12 +94,12 @@ describe('distribuir as claquetes (#151)', () => {
       historico: [pegou('2026-11-26', 'Elis Furtado', 'Mundo Animal'), pegou('2026-11-26', 'Ana Prado', 'Terra Viva')],
       fora: ['elis furtado'],
     });
-    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Rui Teixeira (menos demandas)', 'Terra Viva 28/11 (A) → Rui Teixeira (sorteio)']);
+    expect(quem(r)).toEqual(['Mundo Animal 30/11 (P) → Rui Teixeira (menos claquetes)', 'Terra Viva 28/11 (A) → Rui Teixeira (sorteio)']);
     expect(r.posicoes.find((p) => p.id === 'p2')?.demandas).toEqual([]);
     expect(r.posicoes.find((p) => p.id === 'p3')?.demandas).toEqual([]);
   });
 
-  it('o editor com duas posições recebe na que tem menos demandas, e a carga é a das duas', () => {
+  it('o editor com duas posições recebe na que tem menos claquetes, e a carga é a das duas', () => {
     const r = distribuir({
       posicoes: [posicao('p1', 'Rui Teixeira', ['COMUNICAÇÃO'], 'manha'), posicao('p2', 'Rui Teixeira', [], 'noite'), posicao('p3', 'Elis Furtado', ['CALHAUS'])],
       itens: [item('c1', 'Mundo Animal 30/11 (P)')],

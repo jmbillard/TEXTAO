@@ -2500,13 +2500,17 @@ export async function lerPautaDaEdicao(semanas: readonly string[]) {
 }
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);
+const LIMITE_DO_KEEPALIVE = 60_000;
 /**
  * Grava o rascunho do dia com as posições e o recado do dia (#125); o servidor grava o horário e a claquete no padrão e
  * devolve o dia gravado. Com a `base` (o dia como a tela o leu, #131), o servidor junta o que mudou desde ela com o que
  * outra pessoa gravou nesse meio-tempo; sem ela, troca o dia inteiro.
  */
-export const gravarRascunhoDoDia = (dia: string, posicoes: PosicaoDaEscala[], recado: string, base?: { posicoes: PosicaoDaEscala[]; recado: string }) =>
-  pedir<DiaDaEscala>(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body: JSON.stringify({ posicoes, recado, ...(base ? { base } : {}) }) });
+export const gravarRascunhoDoDia = (dia: string, posicoes: PosicaoDaEscala[], recado: string, base?: { posicoes: PosicaoDaEscala[]; recado: string }) => {
+  const body = JSON.stringify({ posicoes, recado, ...(base ? { base } : {}) });
+  // a gravação continua com a página fechando; o navegador recusa o keepalive com mais de 64 KB a caminho
+  return pedir<DiaDaEscala>(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body, keepalive: new Blob([body]).size < LIMITE_DO_KEEPALIVE });
+};
 /** Diz que uma pendência da conferência está certa (ou a reabre), pela chave (#127); devolve o dia. */
 export const marcarPendencia = (dia: string, chave: string, certo: boolean) => pedir<DiaDaEscala>(`/api/montar-pauta/conferida?dia=${dia}`, { method: 'POST', body: JSON.stringify({ chave, certo }) });
 /** Publica o rascunho gravado do dia, mesmo com pendências (#127); devolve o dia, com a publicação. */

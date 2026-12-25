@@ -1,5 +1,7 @@
 /* Montar a pauta (#123): a disposição da tela e a coluna do que falta pôr. A posição mora na posicaoDoDia.css. */
-.montar-pagina { position: relative; padding-top: 14px; }
+.pauta-pagina.montar-pagina { position: relative; padding-top: 4px; }
+/* o voltar é o mesmo nas três telas, no ponto da `TelaDaEtapa` */
+.montar-pagina .aberto-voltar { position: relative; }
 
 /* o título e, na ponta direita da linha dele, o estado do dia e os botões. O lugar dos botões fica guardado com a altura
    deles, com ou sem botão: trocar de dia ou de estado não mexe no que vem embaixo */
@@ -56,6 +58,7 @@
 .coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--tinta3); }
 .coluna-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
 .coluna-ninguem { margin: 0; }
+@media (hover: hover) { .coluna-porque { display: none; } }
 .coluna-ninguem:not(.vazio-a-mao) { font-size: 13px; color: var(--tinta3); }
 .coluna-itens { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; --vaga-gap: 6px; }
 .coluna-itens:empty { display: none; }
@@ -135,16 +138,24 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
   .montar-coluna::before, .montar-coluna::after { display: none; }
   .montar-recado { flex-direction: column; align-items: stretch; }
 }
-@media (max-width: 640px) { .montar-pagina { padding-inline: 16px; } }
+@media (max-width: 640px) {
+  .montar-pagina { padding-inline: 16px; }
+  .montar-pagina .aberto-voltar { margin-left: 16px; }
+}
 @media (pointer: coarse) {
-  .montar-pagina > .aberto-voltar { min-height: 44px; }
+  .montar-pagina .aberto-voltar::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }
   .montar-acoes { --altura-do-botao: 44px; min-height: 44px; }
-  .arrasto-alca { width: 22px; font-size: 16px; }
+  .arrasto-alca { position: relative; width: 22px; font-size: 16px; }
+  .arrasto-alca::after { content: ''; position: absolute; top: calc(50% - 23px); left: calc(50% - 22px); width: 44px; height: 44px; }
   /* a área do dedo passa do desenho: o rótulo e os cards não crescem */
   .coluna-cabeca { height: 28px; }
   .coluna-cabeca > .botao { height: 32px; }
   .coluna-cabeca > button::after { content: ''; position: absolute; inset: -8px; }
-  .coluna-mais { right: 0; width: 36px; height: 44px; }
+  /* a área começa onde acaba a do "Mover para…" e passa da borda do card */
+  /* a vaga da lista corta o que passa do card */
+  .coluna-itens .arrasto-alca::after { left: -4px; }
+  .coluna-mais { height: 44px; }
+  .coluna-mais::after { content: ''; position: absolute; inset: 0 -16px 0 0; }
   .coluna-pessoa { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {

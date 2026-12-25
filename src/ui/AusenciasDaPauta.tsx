@@ -128,6 +128,7 @@ export function AusenciasDoDia({ dia, turnos, editores, xaras, antes, mudou, for
   );
   return (
     <GrupoDaColuna titulo="Ausentes" n={doDia?.fora.length ?? null} acao={acao} className="coluna-ausentes aus-painel">
+      {!doDia && !erro && <p className="coluna-ninguem">lendo quem está ausente…</p>}
       <ul className="coluna-itens">
         <Vagas como="li" itens={doDia?.fora ?? []} chave={(a) => a.id}>
           {(a) => (

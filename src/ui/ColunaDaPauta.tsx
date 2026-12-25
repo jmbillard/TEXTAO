@@ -19,11 +19,6 @@ import { Vagas } from './vagas';
 /** A busca do Montar a pauta (#171), a lupa das outras telas: as claquetes que batem ficam, as outras esmaecem (a
     grade continua inteira, para arrastar e digitar). Vazia, nada esmaece. */
 export const BuscaNoMontar = createContext('');
-/** A claquete fica fora da busca de agora? */
-export function useForaDaBusca(texto: string) {
-  const termo = useContext(BuscaNoMontar);
-  return !!termo && !semAcento(texto).includes(termo);
-}
 /** Por que a pessoa não pode mexer nesta claquete do dia (#212: "é do RJ: só para quem é do SP"), pelo texto, ou
     null. A claquete de outra praça fica na tela só para ler, sem as ações, com o motivo. */
 export const TravaDaClaquete = createContext<(texto: string) => string | null>(() => null);
@@ -206,6 +201,8 @@ export function ParaDistribuir({ dia, itens, producoes, tirar, destinos, mover, 
         </button>
       }
     >
+      {/* no dedo não há dica: o porquê do botão desligado fica à vista */}
+      {itens.length > 0 && porQueNao && <p className="coluna-ninguem coluna-porque">{porQueNao}</p>}
       {/* a claquete que chega ao "para distribuir" abre a vaga e a que sai (distribuída, arrastada) fecha (#261); a
           lista fica montada vazia (some pelo CSS), para a última fechar a dela */}
       <ul className="coluna-itens">
@@ -255,6 +252,7 @@ interface PropsDoSemEscala {
 export function SemEscala({ pessoas, xaras, destinos, escalar, arraste: { iniciar, arrastado } }: PropsDoSemEscala) {
   return (
     <GrupoDaColuna titulo="Sem escala" n={pessoas?.length ?? null} className="coluna-sem-escala">
+      {!pessoas && <p className="coluna-ninguem">lendo quem está ausente…</p>}
       <ul className="coluna-itens">
         {/* quem é escalado sai fechando a vaga; quem volta abre (#261) */}
         <Vagas como="li" itens={pessoas ?? []} chave={(nome) => nome}>
@@ -315,6 +313,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
           {erro}
         </p>
       )}
+      {!claquetes && !erro && <p className="coluna-ninguem">lendo as Produções…</p>}
       {vazio && claquetes?.length === 0 && <Vazio className="coluna-ninguem">{vazio}</Vazio>}
       {!!claquetes?.length && !batem.length && <NadaNaBusca termo={termo} className="coluna-ninguem" />}
       <ul className="coluna-itens">
@@ -374,6 +373,7 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
       }
     >
       {erro && <p className="aus-erro">Não li o Teable deste dia: {erro}</p>}
+      {deFora === undefined && !erro && <p className="coluna-ninguem">lendo o Teable…</p>}
       <ul className="coluna-itens">
         <Vagas como="li" itens={aberta ? itens : []} chave={(d) => d.id}>
           {(d) => (

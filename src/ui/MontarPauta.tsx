@@ -3,7 +3,7 @@ import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribui
 import { useApelidos } from '../dados/apelidos';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { xarasDe } from '../modelo/cardResumido';
-import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
+import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semAsClaquetes, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import { demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala, type TurnoDaEscala } from '../modelo/escala';
 import { juntarODia } from '../modelo/juntarODia';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -273,11 +273,15 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         const b = base.current;
         if (b?.dia === d.dia && (pendente.current || emCurso.current || (d.versao ?? 0) < b.versao)) chegou(d);
         else mostrar(d);
-        setVista('montar');
+        // a releitura do mesmo dia não tira a pessoa da conferência
+        if (b?.dia !== d.dia) setVista('montar');
       })
       .catch((e) => {
         if (!vale()) return;
-        setFalha(e instanceof Error ? e.message : String(e));
+        const porque = e instanceof Error ? e.message : String(e);
+        // o dia já está na tela: a releitura que falhou não o tira de lá
+        if (base.current?.dia === dia) return setErroDaColuna(porque);
+        setFalha(porque);
         setVista('montar');
       });
     return () => {
@@ -376,7 +380,11 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const devolverPosicao = () => {
     if (!tirada || tirada.dia !== dados?.dia) return;
     setTirada(null);
-    mudar((ps) => [...ps.slice(0, tirada.onde), tirada.p, ...ps.slice(tirada.onde)], true);
+    // a claquete dela que nesse meio-tempo foi para outra posição, ou para "Para distribuir", fica onde está
+    mudar((ps) => {
+      const noDia = new Set([...ps.flatMap((p) => p.demandas), ...listaDoDia].map((d) => chaveNoDia(d.texto)));
+      return [...ps.slice(0, tirada.onde), semAsClaquetes(tirada.p, (texto) => noDia.has(chaveNoDia(texto))), ...ps.slice(tirada.onde)];
+    }, true);
   };
   // a info ou o aviso apagado: com texto, volta pelo Desfazer
   const [apagado, setApagado] = useState<{ vez: number; dia: string; posicao: string; lista: ListaDaPosicao; onde: number; item: { id: string; texto: string } } | null>(null);
@@ -858,11 +866,13 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         }}
       >
         {naConferencia ? (
-          vista === 'conferir' ? (
-            <ConferirODia dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
-          ) : (
-            <DiaPublicado dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
-          )
+          <ParadoNaTroca trocando={trocando} vez={atual.dia}>
+            {vista === 'conferir' ? (
+              <ConferirODia dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
+            ) : (
+              <DiaPublicado dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
+            )}
+          </ParadoNaTroca>
         ) : (
           <>
             <MarcasDosOutros outros={outros} dentro={pagina} versao={posicoes} />

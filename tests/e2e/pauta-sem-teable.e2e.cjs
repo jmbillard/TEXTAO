@@ -416,6 +416,8 @@ async function outraPessoa(navegador, url, api, db) {
   const irAoDia = async (d) => {
     await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${d}`);
     await p.locator(`.seletor-de-dias [data-dia="${d}"][aria-selected="true"]`).waitFor();
+    // a pastilha muda na hora; o dia, só quando chega
+    await p.locator('.parado-na-troca[inert]').first().waitFor({ state: 'detached' });
   };
   await irAoDia(mais(dia, 1));
   await aviso.waitFor({ state: 'detached', timeout: 3000 });

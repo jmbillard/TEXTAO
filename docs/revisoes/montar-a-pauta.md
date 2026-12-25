@@ -24,11 +24,14 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] Embaixo das pastilhas não há linha de botões: vem o dia.
 - [x] No tablet e no celular, os botões descem juntos para baixo do título.
 - [x] O voltar do Montar diz "Pauta"; o do Conferir e o da publicada dizem "Montar a pauta".
+- [x] O voltar fica no ponto da `TelaDaEtapa` (`#/roteiros/novo`), e o título não muda de lugar entre o Montar, o Conferir e a publicada.
 - [x] O estado é uma bolinha e uma palavra do tamanho do texto: "Rascunho" (laranja), "Publicada" (verde) ou "Alterada" (marrom), a mesma cor da pastilha do dia.
 - [x] Ao lado do estado, em cinza, "guardado", "gravando" ou "não gravou", no mesmo lugar.
 - [x] O clique no estado de um dia já publicado abre o balão com as publicações e o "Desfazer a publicação".
 - [x] Quem mais está no dia aparece na linha dos botões, sem empurrar a tela.
 - [x] O dia vazio guarda o lugar dos botões: o seletor não sobe nem desce.
+- [x] O estado sozinho na linha encosta na margem direita.
+- [x] Desfeita a publicação, a palavra volta a "Rascunho" e o balão mostra a publicação riscada, com "desfeita" e a hora. A frase "Publicação desfeita" não aparece.
 
 ## Seletor de dias
 
@@ -50,6 +53,10 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] As claquetes de "Para distribuir" e de "Em produção" são o mesmo card: o nome com o código das versões e, embaixo, a etapa com a bolinha, as praças e o "no Trello".
 - [x] O "Distribuir" fica na linha do rótulo do grupo.
 - [x] A coluna que continua para baixo termina esmaecendo.
+- [x] O grupo sem nada mostra só o nome e o 0, sem "ninguém", "todos escalados", "nada de fora" nem frase de ajuda.
+- [x] Enquanto lê, o grupo diz "lendo as Produções…", "lendo quem está ausente…" ou "lendo o Teable…", sem número.
+- [x] No toque, o motivo do "Distribuir" desligado aparece embaixo do rótulo; no mouse, fica na dica do botão.
+- [x] O motivo da ausência fica na ponta da linha da pessoa; a observação fica na dica dele e no balão da pessoa.
 
 ## Turnos e posições
 
@@ -66,6 +73,15 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] A posição sem claquete tem um lugar tracejado só, "sem claquete".
 - [x] O "+ aviso" fica embaixo das claquetes, à esquerda; a lixeira fica na outra ponta, na posição sob o mouse (no toque, sempre).
 - [x] A tela não tem rodapé com os atalhos do teclado.
+- [x] A lista de editores não tem a legenda das teclas; a das ilhas tem.
+- [x] A lista de ilhas marca a "de costume" no alto; o campo da ilha escolhida não repete a etiqueta.
+- [x] Focar o horário, ou escrever um que não se entende, abre um balão por cima e não move as claquetes. Com o "nome novo" na linha da ilha, o balão abre em cima do horário.
+- [x] A posição sem editor tem o nome, a ilha e as claquetes na mesma altura das outras, também no toque.
+
+## Toque
+
+- [x] O desenho dos botões é o da Proposta; a área que responde ao dedo tem 44 × 44 px e não cobre a do vizinho.
+- [x] Onde não cabem 44: a ilha (44 × 25, entre a linha da pessoa e a primeira claquete), o "×" da info (44 × 36), o "×" do aviso (44 × 40) e a alça da pessoa na coluna (32 × 44, até a pílula do nome).
 
 ## Conferir e publicada
 
