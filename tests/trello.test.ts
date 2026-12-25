@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer, type Server } from 'node:http';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { artesDaProducao, chaveDaAtracao, chaveN8n, criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -311,41 +311,129 @@ describe('envio para o Trello', () => {
     expect(semChecklist.pedidos.find((p) => p.url.pathname === '/1/cards/card1/attachments')!.corpo).toMatchObject({ name: 'Festa na Praça 19_11 SP.pdf' });
   });
 
-  it('o PROMeiro não passa do limite do Trello: com 90 pedidos em 10 s, o próximo espera a janela virar', async () => {
-    const f = falsos();
-    const esperas: number[] = [];
-    const trello = criarTrello(ENV, { buscar: f.buscar, consultar: banco().consultar, dormir: async (ms: number) => void esperas.push(ms) });
-    const artes = Array.from({ length: 100 }, (_, i) => `ARTE ${i}`);
-    const r = await trello.enviar({ meta, artes });
-    const noTrello = f.pedidos.filter((p) => p.url.host === 'api.trello.com');
-    expect(esperas).toHaveLength(noTrello.length - 90);
-    expect(Math.min(...esperas)).toBeGreaterThan(10_000);
-    expect(noTrello.filter((p) => p.url.pathname.endsWith('/checkItems')).map((p) => p.url.searchParams.get('name'))).toEqual(artes);
-    expect(r.avisos).toEqual([]);
+  describe('o limite de pedidos do Trello', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
+    afterEach(() => void vi.useRealTimers());
+    /** Anda o relógio até a promessa acabar; devolve o que ela deu e quanto demorou. */
+    const correr = async <T,>(p: Promise<T>) => {
+      const comeco = performance.now();
+      let fim: { valor?: T; erro?: Error } | null = null;
+      p.then((valor) => (fim = { valor }), (erro) => (fim = { erro }));
+      while (!fim) {
+        await new Promise((ok) => setImmediate(ok));
+        if (!fim) await vi.advanceTimersByTimeAsync(20);
+      }
+      return { ...(fim as { valor?: T; erro?: Error }), ms: performance.now() - comeco };
+    };
+    const valorDe = (r: { valor?: unknown }) => r.valor as { card: { id: string }; avisos: string[] };
+    /** O Trello com `latencia`, que recusa (429) o que `recusar` disser; guarda a hora e a resposta de cada pedido. */
+    const comRecusas = (recusar: (rota: string, metodo: string, url: URL) => boolean, latencia = 100) => {
+      const f = falsos();
+      const noTrello: { rota: string; metodo: string; em: number; nome: string | null; recusado: boolean }[] = [];
+      const buscar = async (e: string, init: RequestInit = {}) => {
+        const url = new URL(e);
+        if (url.host !== 'api.trello.com') return f.buscar(e, init);
+        const rota = url.pathname.replace('/1', '');
+        const metodo = init.method ?? 'GET';
+        const recusado = recusar(rota, metodo, url);
+        noTrello.push({ rota, metodo, em: performance.now(), nome: url.searchParams.get('name'), recusado });
+        await new Promise((ok) => setTimeout(ok, latencia));
+        return recusado ? { ok: false, status: 429, text: async () => 'API_TOKEN_LIMIT_EXCEEDED', json: async () => ({}) } : f.buscar(e, init);
+      };
+      return { f, noTrello, buscar };
+    };
+    const itens = (l: { rota: string; nome: string | null; recusado: boolean }[]) => l.filter((p) => p.rota.endsWith('/checkItems') && !p.recusado).map((p) => p.nome);
+
+    it('os envios ficam em 70 pedidos em 10 s, e quem está na tela não espera por eles', async () => {
+      const t = comRecusas(() => false, 5);
+      const trello = criarTrello(ENV, { buscar: t.buscar, consultar: banco().consultar });
+      const artes = Array.from({ length: 100 }, (_, i) => `ARTE ${i}`);
+      const envio = correr(trello.enviar({ meta, artes }));
+      while (t.noTrello.length < 70) await new Promise((ok) => setImmediate(ok));
+      await vi.advanceTimersByTimeAsync(1000);
+      const antes = performance.now();
+      const tela = trello.marcarItemDoCard('card9', 'item9', true);
+      const daTela = t.noTrello.find((p) => p.rota.includes('item9'));
+      expect(daTela?.em).toBe(antes);
+      await tela;
+      const r = await envio;
+      expect(valorDe(r).avisos).toEqual([]);
+      expect(itens(t.noTrello)).toEqual(artes);
+      const doEnvio = t.noTrello.filter((p) => p !== daTela);
+      for (const p of doEnvio) expect(doEnvio.filter((o) => o.em >= p.em && o.em < p.em + 10_000).length).toBeLessThanOrEqual(70);
+    });
+
+    it('no envio, a gravação recusada (429) vai de novo: nenhuma arte some nem repete; a leitura não insiste', async () => {
+      let recusas = 1;
+      const t = comRecusas((rota, metodo, url) => (rota === '/cards/cardFilme' && metodo === 'GET') || (url.searchParams.get('name') === 'DOIS' && recusas-- > 0));
+      const trello = criarTrello({ ...ENV, TRELLO_CAMPOS_FILME: 'cIA' }, { buscar: t.buscar, consultar: banco({ sessao: true }).consultar });
+      const r = await correr(trello.enviar({ meta: { ...meta, programa: 'Sessão da Tarde' }, artes: ['UM', 'DOIS', 'TRÊS'] }));
+      expect(itens(t.noTrello)).toEqual(['UM', 'DOIS', 'TRÊS']);
+      expect(valorDe(r).avisos).toEqual([expect.stringMatching(/ler o card do filme: Trello respondeu 429/)]);
+      expect(t.noTrello.filter((p) => p.rota === '/cards/cardFilme')).toHaveLength(1);
+    });
+
+    it('fora do envio (as telas, o Entregar do Padeiro, que desiste em 8 s), a recusa volta na hora, sem insistir', async () => {
+      const t = comRecusas(() => true);
+      const trello = criarTrello(ENV, { buscar: t.buscar, consultar: banco().consultar });
+      const gravacoes = [() => trello.marcarItemDoCard('card1', 'i1', true), () => trello.moverCard('card1', 'lista2'), () => trello.mudarPrazoDoCard('card1', null), () => trello.entrarNoCard('card1', 'm1'), () => trello.comentar('card1', 'oi')];
+      for (const [i, gravar] of gravacoes.entries()) {
+        const r = await correr(gravar() as Promise<unknown>);
+        expect(r.erro?.message).toMatch(/Trello respondeu 429/);
+        expect(r.ms).toBeLessThan(1000);
+        expect(t.noTrello).toHaveLength(i + 1);
+      }
+    });
+
+    it('com tudo recusado, o envio responde em menos de 1 minuto, com os avisos, e não pede mais nada depois', async () => {
+      const t = comRecusas((rota) => rota !== '/cards');
+      const trello = criarTrello(ENV, { buscar: t.buscar, consultar: banco({ sessao: true }).consultar });
+      const r = await correr(trello.enviar({ meta: { ...meta, programa: 'Sessão da Tarde' }, artes: ['UM', 'DOIS'] }));
+      expect(valorDe(r).card.id).toBe('card1');
+      expect(valorDe(r).avisos).toEqual(expect.arrayContaining([expect.stringMatching(/criar a checklist: /), expect.stringMatching(/anexar o PDF: /)]));
+      expect(r.ms).toBeLessThan(60_000);
+      const pedidos = t.noTrello.length;
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(t.noTrello).toHaveLength(pedidos);
+    });
+
+    it('o card só começa a nascer com tempo para a resposta inteira: recusado três vezes, o envio falha, e o reenvio faz um só', async () => {
+      let recusar = true;
+      const t = comRecusas((rota) => recusar && rota === '/cards');
+      const trello = criarTrello(ENV, { buscar: t.buscar, consultar: banco().consultar });
+      const r = await correr(trello.enviar({ meta, artes: ['UM'] }));
+      expect(r.erro?.message).toMatch(/Trello respondeu 429 em POST \/cards/);
+      const nascimentos = t.noTrello.filter((p) => p.rota === '/cards');
+      expect(nascimentos.at(-1)!.em - nascimentos[0].em).toBeLessThan(25_000);
+      recusar = false;
+      expect(valorDe(await correr(trello.enviar({ meta, artes: ['UM'] }))).card.id).toBe('card1');
+      expect(t.noTrello.filter((p) => p.rota === '/cards' && !p.recusado)).toHaveLength(1);
+    });
   });
 
-  it('o pedido recusado por excesso (429) espera e vai de novo: nenhuma arte some nem repete; se seguir recusado, vira aviso', async () => {
+  it('juntos, os passos guardam a ordem que importa: os campos do filme por cima dos do envio, o link antes do PDF, a entrada no fim', async () => {
     const f = falsos();
-    let recusas = 1;
-    const esperas: number[] = [];
-    const itens: string[] = [];
+    const feitos: string[] = [];
+    // os campos que o envio preenche e o link do filme demoram: sem a espera, o que vem depois passaria na frente
     const buscar = async (e: string, init: RequestInit = {}) => {
       const url = new URL(e);
-      if (url.pathname.endsWith('/checkItems')) {
-        const nome = url.searchParams.get('name')!;
-        if (nome === 'DOIS' && recusas-- > 0) return { ok: false, status: 429, text: async () => 'API_TOKEN_LIMIT_EXCEEDED', json: async () => ({}) };
-        itens.push(nome);
-      }
-      return f.buscar(e, init);
+      const corpo = typeof init.body === 'string' ? init.body : '';
+      const doFilme = corpo.includes('"checked":"true"') && url.pathname.includes('cIA');
+      const doEnvio = url.pathname.includes('/customField/') && !doFilme;
+      if (doEnvio || url.searchParams.has('url')) await new Promise((ok) => setTimeout(ok, doEnvio ? 200 : 60));
+      const r = await f.buscar(e, init);
+      if (url.pathname.includes('/customField/')) feitos.push(doFilme ? 'campo do filme' : url.pathname.includes('cEntrada') ? 'entrada' : 'campo do envio');
+      else if (url.pathname.endsWith('/attachments')) feitos.push(url.searchParams.has('url') ? 'link do filme' : 'PDF');
+      return r;
     };
-    const trello = criarTrello(ENV, { buscar, consultar: banco().consultar, dormir: async (ms: number) => void esperas.push(ms) });
-    expect((await trello.enviar({ meta, artes: ['UM', 'DOIS', 'TRÊS'] })).avisos).toEqual([]);
-    expect(itens).toEqual(['UM', 'DOIS', 'TRÊS']);
-    expect(esperas).toHaveLength(1);
-
-    recusas = 99;
-    expect((await trello.enviar({ meta, artes: ['UM', 'DOIS'] })).avisos).toEqual([expect.stringMatching(/criar a checklist: Trello respondeu 429/)]);
-    expect(esperas).toHaveLength(3);
+    const trello = criarTrello({ ...ENV, TRELLO_CAMPOS_FILME: 'cIA', TRELLO_CAMPO_ENTRADA: 'cEntrada' }, { buscar, consultar: banco({ sessao: true }).consultar });
+    const r = await trello.enviar({ meta: { ...meta, programa: 'Sessão da Tarde' }, artes: ['UM'] });
+    expect(r.avisos).toEqual([]);
+    expect(feitos.indexOf('campo do filme')).toBeGreaterThan(feitos.lastIndexOf('campo do envio'));
+    expect(feitos.indexOf('link do filme')).toBeGreaterThanOrEqual(0);
+    expect(feitos.indexOf('PDF')).toBeGreaterThan(feitos.indexOf('link do filme'));
+    // a resposta só sai com a entrada marcada, a última
+    expect(feitos.at(-1)).toBe('entrada');
   });
 
   it('desligado sem chave, token e lista', () => {

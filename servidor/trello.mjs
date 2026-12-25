@@ -4,6 +4,7 @@
    o card do filme. Depois registra a entrada na tabela de produção da arte do Teable.
    Tudo o que é ID do quadro e das tabelas vem do ambiente: este repositório é público. */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { abrirPg, nomeLimpoPg, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { TABELAS_DO_TEABLE } from '../src/modelo/tabelasDoTeable.ts';
@@ -27,12 +28,20 @@ import { MAIOR_USO_DE_IA, nivelDeUsoDeIa, usoDeIaDoCard } from '../src/modelo/us
 /** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
 const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
 
+const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const API_PADRAO = 'https://api.trello.com/1';
 /* O Trello recusa (429) o token que passa de 100 pedidos em 10 s. O PROMeiro inteiro usa um token só: o teto fica abaixo
-   disso, com 1 s a mais na janela para o que atrasa na rede. */
+   disso, com 1 s a mais na janela para o que atrasa na rede. Só o envio espera a vez: as telas e o Padeiro (que desiste
+   em 8 s) vão na hora, e 20 vagas ficam para eles. */
 const TETO_DA_JANELA = 90;
+const TETO_DOS_ENVIOS = 70;
 const JANELA_DO_TRELLO_MS = 11_000;
+/** Depois disso o envio não pede mais nada ao Trello e responde com os avisos do que faltou: o Cloudflare desiste em 100 s. */
+const TETO_DO_ENVIO_MS = 55_000;
+const PEDIDO_AO_TRELLO_MS = 30_000;
+/** O envio em curso, para cada pedido dele ao Trello saber o prazo: { ate } em `performance.now()`. */
+const envioEmCurso = new AsyncLocalStorage();
 
 /** Chave da claquete como o n8n e a pauta escrevem: "Quem Ama(Prologo)26/10 Rede" → "QUEM AMA PROLOGO 26 10 REDE". */
 export const chaveN8n = (claquete) =>
@@ -296,14 +305,12 @@ export function artesAgrupadas(itens) {
  * @param deps.buscar fetch
  * @param deps.consultar (sql, params) => linhas; sem ele, abre o Postgres de TEABLE_PG_URL (com deps.abrirPg, se vier)
  * @param deps.agora () => Date; o relógio da lista de prioridade no andamento (o envio usa o `agora` do próprio envio)
- * @param deps.dormir (ms) => Promise; a espera do limite de pedidos do Trello
  * @param deps.anexos os anexos guardados pelo PROMeiro (servidor/anexos.mjs, #90): o PDF do envio fica lá, ligado ao
  *   card da Produção (nenhum link do PDF vai ao Teable)
  * @param deps.fichas () => [{ nome, noTeable, projeto, saida }], as atrações do cadastro do PROMeiro (a atração do card é
  *   a ficha daqui)
  */
 export function criarTrello(env, deps = {}) {
-  const dormir = deps.dormir ?? ((ms) => new Promise((ok) => setTimeout(ok, ms)));
   const c = configDoTrello(env);
   const buscar = deps.buscar ?? fetch;
   const relogio = deps.agora ?? (() => new Date());
@@ -340,29 +347,49 @@ export function criarTrello(env, deps = {}) {
 
   /* ---------- Trello ---------- */
   const autenticar = (url) => `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(c.chave)}&token=${encodeURIComponent(c.token)}`;
-  // o começo dos últimos pedidos: com TETO_DA_JANELA deles em 10 s, o próximo espera o mais antigo sair da janela
-  const comecos = [];
-  let fila = Promise.resolve();
-  const vez = () =>
-    (fila = fila.then(async () => {
-      if (comecos.length >= TETO_DA_JANELA) {
-        const falta = comecos.shift() + JANELA_DO_TRELLO_MS - performance.now();
-        if (falta > 0) await dormir(falta);
+  /** Os pedidos da última janela: { em, doEnvio }. */
+  let recentes = [];
+  const comecou = (doEnvio) => {
+    const em = performance.now();
+    recentes = [...recentes.filter((p) => em - p.em < JANELA_DO_TRELLO_MS), { em, doEnvio }];
+  };
+  /** Quanto falta para o envio poder pedir: os envios juntos têm TETO_DOS_ENVIOS vagas, e nunca passam do teto geral. */
+  const esperaDoEnvio = () => {
+    const agora = performance.now();
+    const vaga = (lista, teto) => (lista.length < teto ? 0 : lista.at(-teto).em + JANELA_DO_TRELLO_MS - agora);
+    return Math.max(vaga(recentes, TETO_DA_JANELA), vaga(recentes.filter((p) => p.doEnvio), TETO_DOS_ENVIOS));
+  };
+  let filaDosEnvios = Promise.resolve();
+  /** @param limite até quando o pedido do envio pode começar */
+  const vezDoEnvio = (limite) => {
+    const vez = filaDosEnvios.then(async () => {
+      for (let falta = esperaDoEnvio(); falta > 0; falta = esperaDoEnvio()) {
+        if (performance.now() + falta > limite) throw new Error('o Trello está recebendo pedidos demais agora');
+        await dormir(falta);
       }
-      comecos.push(performance.now());
-    }));
+      if (performance.now() > limite) throw new Error('o envio passou do tempo');
+      comecou(true);
+    });
+    filaDosEnvios = vez.catch(() => {});
+    return vez;
+  };
   async function trello(metodo, rota, { consulta, corpo, form } = {}, vezes = 3) {
-    await vez();
+    const envio = envioEmCurso.getStore();
+    // o card só começa a nascer com tempo para a resposta inteira: cortado no meio, ele poderia existir sem o PROMeiro
+    // saber, e o reenvio faria outro
+    const limite = envio && envio.ate - (rota === '/cards' ? PEDIDO_AO_TRELLO_MS : PEDIDO_AO_TRELLO_MS / 3);
+    if (envio) await vezDoEnvio(limite);
+    else comecou(false);
     const qs = consulta ? `?${new URLSearchParams(Object.entries(consulta).filter(([, v]) => v !== undefined && v !== ''))}` : '';
     const r = await buscar(autenticar(`${API}${rota}${qs}`), {
       method: metodo,
       headers: corpo ? { 'content-type': 'application/json' } : undefined,
       body: form ?? (corpo ? JSON.stringify(corpo) : undefined),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(envio ? Math.round(Math.min(PEDIDO_AO_TRELLO_MS, envio.ate - performance.now())) : PEDIDO_AO_TRELLO_MS),
     });
-    // o Trello recusou a gravação por excesso, sem fazer nada (outro programa usa o mesmo token): espera a janela virar e
-    // grava de novo. A leitura não espera: a tela que a pediu tem o que mostrar sem ela
-    if (r.status === 429 && metodo !== 'GET' && vezes > 1) {
+    // o Trello recusou por excesso, sem gravar nada: o envio espera a janela virar e grava de novo. Só ele: quem está na
+    // tela, ou o Padeiro, recebe a recusa na hora e decide
+    if (r.status === 429 && envio && metodo !== 'GET' && vezes > 1 && performance.now() + JANELA_DO_TRELLO_MS < limite) {
       await dormir(JANELA_DO_TRELLO_MS);
       return trello(metodo, rota, { consulta, corpo, form }, vezes - 1);
     }
@@ -716,13 +743,16 @@ export function criarTrello(env, deps = {}) {
   }
 
   async function converterNoStirling(original) {
+    // no envio, sobra tempo para fazer o PDF pelo texto e anexá-lo
+    const envio = envioEmCurso.getStore();
+    const prazo = envio ? Math.max(0, envio.ate - performance.now() - PEDIDO_AO_TRELLO_MS / 2) : 60_000;
     const form = new FormData();
     form.append('fileInput', new Blob([original.dados], { type: original.tipo || 'application/octet-stream' }), original.nome);
     const r = await buscar(`${c.stirling.url}/api/v1/convert/file/pdf`, {
       method: 'POST',
       headers: c.stirling.chave ? { 'X-API-KEY': c.stirling.chave } : undefined,
       body: form,
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(Math.round(prazo)),
     });
     if (!r.ok) throw new Error(`o Stirling respondeu ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
@@ -748,7 +778,8 @@ export function criarTrello(env, deps = {}) {
    * @param r.roteiro o id do roteiro no PROMeiro (a chave do PDF guardado)
    * @returns { card: { id, url }, avisos: string[] } ou { duplicado: true }
    */
-  async function enviar(r, agora = new Date()) {
+  const enviar = (r, agora = new Date()) => envioEmCurso.run({ ate: performance.now() + TETO_DO_ENVIO_MS }, () => fazerOEnvio(r, agora));
+  async function fazerOEnvio(r, agora) {
     if (!c.ligado) throw new Error('O Trello não está configurado (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA).');
     const m = r.meta;
     // sem claquete, o card leva o título ou o nome do arquivo: nada impede o envio. A data vai sempre com barra
