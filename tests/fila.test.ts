@@ -484,7 +484,7 @@ describe('No Trello: a semana de agenda', () => {
     expect(s.dias.map((d) => [d.diaDaSemana, d.numero])).toEqual([['seg', 23], ['ter', 24], ['qua', 25], ['qui', 26], ['sex', 27], ['sáb', 28], ['dom', 29]]);
     expect(s.dias.map((d) => d.marca)).toEqual(['ontem', 'hoje', 'amanhã', '', '', '', '']);
     expect(s.dias.filter((d) => d.fimDeSemana).map((d) => d.numero)).toEqual([28, 29]);
-    expect(s.periodo).toBe('23 – 29 de novembro');
+    expect(s.periodo).toBe('23 – 29 nov');
   });
 
   it('ontem no mês anterior: a semana começa no último dia do mês que passou', async () => {
@@ -492,7 +492,7 @@ describe('No Trello: a semana de agenda', () => {
     const s = montarSemana([], {}, new Date(2026, 11, 1, 9, 0)); // ter, 1/12
     expect(s.dias.map((d) => d.iso)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
     expect(s.dias.map((d) => d.marca).slice(0, 3)).toEqual(['ontem', 'hoje', 'amanhã']);
-    expect(s.periodo).toBe('30 de novembro – 6 de dezembro');
+    expect(s.periodo).toBe('30 nov – 6 dez');
   });
 
   it('as setas andam de sete em sete dias, atravessando o mês', async () => {
@@ -500,11 +500,11 @@ describe('No Trello: a semana de agenda', () => {
     const seguinte = montarSemana([], {}, agora, 1);
     expect(seguinte.dias.map((d) => d.iso)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
     expect(seguinte.dias.some((d) => d.marca)).toBe(false);
-    expect(seguinte.periodo).toBe('30 de novembro – 6 de dezembro');
+    expect(seguinte.periodo).toBe('30 nov – 6 dez');
     const anterior = montarSemana([], {}, agora, -1);
     expect([anterior.dias[0].iso, anterior.dias[6].iso]).toEqual(['2026-11-16', '2026-11-22']);
     expect(anterior.dias.some((d) => d.marca)).toBe(false);
-    expect(montarSemana([], {}, new Date(2026, 10, 27), 0).periodo).toBe('26 de novembro – 2 de dezembro');
+    expect(montarSemana([], {}, new Date(2026, 10, 27), 0).periodo).toBe('26 nov – 2 dez');
   });
 
   it('cada card enviado fica no dia de exibição dele; o que não foi ao Trello fica de fora', async () => {
@@ -687,17 +687,17 @@ describe('No Trello: o período e o resumo dos dias à vista', () => {
 
   it('o período escrito curto: o mês uma vez só, ou nos dois lados na virada do mês e do ano', async () => {
     const { periodoCurto } = await import('../src/ui/fila');
-    expect(periodoCurto('2026-11-25', '2026-11-26')).toBe('25 – 26/11');
-    expect(periodoCurto('2026-11-30', '2026-12-01')).toBe('30/11 – 1/12');
-    expect(periodoCurto('2026-12-31', '2027-01-01')).toBe('31/12 – 1/1');
-    expect(periodoCurto('2026-12-01', '2026-12-02')).toBe('1 – 2/12');
+    expect(periodoCurto('2026-11-25', '2026-11-26')).toBe('25 – 26 nov');
+    expect(periodoCurto('2026-11-30', '2026-12-01')).toBe('30 nov – 1 dez');
+    expect(periodoCurto('2026-12-31', '2027-01-01')).toBe('31 dez – 1 jan');
+    expect(periodoCurto('2026-12-01', '2026-12-02')).toBe('1 – 2 dez');
   });
 
   it('o período por extenso é um só em todas as telas (#171): a agenda, a Pauta e a agenda de filmes', async () => {
     const { periodoPorExtenso } = await import('../src/ui/fila');
-    expect(periodoPorExtenso('2026-11-23', '2026-11-29')).toBe('23 – 29 de novembro');
-    expect(periodoPorExtenso('2026-11-30', '2026-12-06')).toBe('30 de novembro – 6 de dezembro');
-    expect(periodoPorExtenso('2026-12-28', '2027-01-03')).toBe('28 de dezembro – 3 de janeiro');
+    expect(periodoPorExtenso('2026-11-23', '2026-11-29')).toBe('23 a 29 de novembro');
+    expect(periodoPorExtenso('2026-11-30', '2026-12-06')).toBe('30 de novembro a 6 de dezembro');
+    expect(periodoPorExtenso('2026-12-28', '2027-01-03')).toBe('28 de dezembro a 3 de janeiro');
   });
 
   it('o contador vai do valor antigo ao novo sempre em inteiros, rápido no começo e devagar no fim', async () => {
@@ -715,8 +715,8 @@ describe('No Trello: o período e o resumo dos dias à vista', () => {
 
   it('o período em partes: o dia e o mês de cada lado, com o mês da esquerda só na virada', async () => {
     const { partesDoPeriodo } = await import('../src/ui/fila');
-    expect(partesDoPeriodo('2026-11-25', '2026-11-26')).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: '/11' });
-    expect(partesDoPeriodo('2026-12-31', '2027-01-01')).toEqual({ dia1: 31, mes1: '/12', dia2: 1, mes2: '/1' });
+    expect(partesDoPeriodo('2026-11-25', '2026-11-26')).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: ' nov' });
+    expect(partesDoPeriodo('2026-12-31', '2027-01-01')).toEqual({ dia1: 31, mes1: ' dez', dia2: 1, mes2: ' jan' });
   });
 
   it('o período contando na virada do mês: os dias passam pelas datas e os meses somem até o fim, sem nunca mostrar um mês errado', async () => {
@@ -725,18 +725,18 @@ describe('No Trello: o período e o resumo dos dias à vista', () => {
     const hoje = isos.indexOf('2026-11-25');
     const virada = isos.indexOf('2026-11-30');
     const instantes = [0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99];
-    // 25 – 26/11 → 30/11 – 1/12: os dias contam 25, 26… 30 (e 26, 27… 1, pelas datas); os meses ficam apagados, com a
+    // 25 – 26 nov → 30 nov – 1 dez: os dias contam 25, 26… 30 (e 26, 27… 1, pelas datas); os meses ficam apagados, com a
     // vaga do mês da esquerda como estava (fechada)
     const indo = instantes.map((p) => periodoNaContagem(isos, hoje, virada, p));
-    expect(indo[0]).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: '/11', mesesApagados: true });
-    expect(indo.every((q) => q.mesesApagados && q.mes1 === '' && q.mes2 === '/11')).toBe(true);
+    expect(indo[0]).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: ' nov', mesesApagados: true });
+    expect(indo.every((q) => q.mesesApagados && q.mes1 === '' && q.mes2 === ' nov')).toBe(true);
     expect([...new Set(indo.map((q) => `${q.dia1}-${q.dia2}`))]).toEqual(['25-26', '27-28', '29-30', '30-1']);
-    expect(periodoNaContagem(isos, hoje, virada, 1)).toEqual({ dia1: 30, mes1: '/11', dia2: 1, mes2: '/12', mesesApagados: false });
-    // de volta: a vaga do "/11" da esquerda fica aberta durante a contagem e só fecha no fim
+    expect(periodoNaContagem(isos, hoje, virada, 1)).toEqual({ dia1: 30, mes1: ' nov', dia2: 1, mes2: ' dez', mesesApagados: false });
+    // de volta: a vaga do " nov" da esquerda fica aberta durante a contagem e só fecha no fim
     const voltando = instantes.map((p) => periodoNaContagem(isos, virada, hoje, p));
-    expect(voltando.every((q) => q.mesesApagados && q.mes1 === '/11' && q.mes2 === '/12')).toBe(true);
+    expect(voltando.every((q) => q.mesesApagados && q.mes1 === ' nov' && q.mes2 === ' dez')).toBe(true);
     expect(voltando.map((q) => q.dia1)).toEqual([...voltando.map((q) => q.dia1)].sort((a, b) => b - a));
-    expect(periodoNaContagem(isos, virada, hoje, 1)).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: '/11', mesesApagados: false });
+    expect(periodoNaContagem(isos, virada, hoje, 1)).toEqual({ dia1: 25, mes1: '', dia2: 26, mes2: ' nov', mesesApagados: false });
   });
 
   it('o período na virada do mês: os dias esperam parados até os meses terminarem de apagar, e só então contam', async () => {
@@ -765,7 +765,7 @@ describe('No Trello: o período e o resumo dos dias à vista', () => {
     const { periodoNaContagem } = await import('../src/ui/fila');
     const isos = diasSeguidos('2026-11-10', 35);
     const hoje = isos.indexOf('2026-11-25');
-    for (const p of [0, 0.3, 0.6, 1]) expect(periodoNaContagem(isos, hoje, hoje + 3, p)).toMatchObject({ mes1: '', mes2: '/11', mesesApagados: false });
+    for (const p of [0, 0.3, 0.6, 1]) expect(periodoNaContagem(isos, hoje, hoje + 3, p)).toMatchObject({ mes1: '', mes2: ' nov', mesesApagados: false });
     expect(periodoNaContagem(isos, hoje, hoje + 3, 0.1)).toMatchObject({ dia1: 26, dia2: 27 }); // 25 + 3 × 0,34 ≈ 26
   });
 
@@ -786,13 +786,13 @@ describe('No Trello no computador: a semana que conta', () => {
   const agora = new Date(2026, 10, 25, 15, 0); // qua, 25/11
 
   it('o período da semana em partes: o mês por extenso, o da esquerda só na virada', async () => {
-    const { partesDoPeriodo, mesPorExtenso, montarSemana } = await import('../src/ui/fila');
-    expect(partesDoPeriodo('2026-11-24', '2026-11-30', mesPorExtenso)).toEqual({ dia1: 24, mes1: '', dia2: 30, mes2: ' de novembro' });
-    expect(partesDoPeriodo('2026-12-29', '2027-01-04', mesPorExtenso)).toEqual({ dia1: 29, mes1: ' de dezembro', dia2: 4, mes2: ' de janeiro' });
+    const { partesDoPeriodo, montarSemana } = await import('../src/ui/fila');
+    expect(partesDoPeriodo('2026-11-24', '2026-11-30')).toEqual({ dia1: 24, mes1: '', dia2: 30, mes2: ' nov' });
+    expect(partesDoPeriodo('2026-12-29', '2027-01-04')).toEqual({ dia1: 29, mes1: ' dez', dia2: 4, mes2: ' jan' });
     // o período escrito da semana sai das mesmas partes
-    expect(montarSemana([], {}, agora).periodo).toBe('24 – 30 de novembro');
-    expect(montarSemana([], {}, agora, 1).periodo).toBe('1 – 7 de dezembro');
-    expect(montarSemana([], {}, agora, 5).periodo).toBe('29 de dezembro – 4 de janeiro');
+    expect(montarSemana([], {}, agora).periodo).toBe('24 – 30 nov');
+    expect(montarSemana([], {}, agora, 1).periodo).toBe('1 – 7 dez');
+    expect(montarSemana([], {}, agora, 5).periodo).toBe('29 dez – 4 jan');
   });
 
   it('a semana no eixo: a posição é o primeiro dia contado de hoje, e o período tem sete dias', async () => {
@@ -800,36 +800,36 @@ describe('No Trello no computador: a semana que conta', () => {
     const eixo = eixoDaSemana(agora);
     expect([inicioDaSemana(0), inicioDaSemana(1), inicioDaSemana(-1)]).toEqual([-1, 6, -8]);
     expect(eixo.dia(inicioDaSemana(0))).toBe('2026-11-24');
-    expect(periodoNaContagem(eixo, inicioDaSemana(0), inicioDaSemana(0), 1)).toEqual({ dia1: 24, mes1: '', dia2: 30, mes2: ' de novembro', mesesApagados: false });
+    expect(periodoNaContagem(eixo, inicioDaSemana(0), inicioDaSemana(0), 1)).toEqual({ dia1: 24, mes1: '', dia2: 30, mes2: ' nov', mesesApagados: false });
   });
 
   it('trocar de semana na virada do mês: os meses apagam primeiro, os dias contam pelas datas e o mês errado nunca aparece', async () => {
     const { eixoDaSemana, inicioDaSemana, periodoNaContagem, posicaoNaContagem, duracaoDoPeriodo, MESES_APAGAM_MS } = await import('../src/ui/fila');
     const eixo = eixoDaSemana(agora);
-    const [de, para] = [inicioDaSemana(0), inicioDaSemana(1)]; // 24 – 30 de novembro → 1 – 7 de dezembro
+    const [de, para] = [inicioDaSemana(0), inicioDaSemana(1)]; // 24 – 30 nov → 1 – 7 dez
     const total = duracaoDoPeriodo(eixo, de, para);
     expect(total).toBe(MESES_APAGAM_MS + 340);
     const quadros = Array.from({ length: 41 }, (_, i) => periodoNaContagem(eixo, de, para, i / 40));
-    // enquanto conta, os meses ficam apagados, com o "de novembro" da partida guardando a vaga
-    expect(quadros.slice(0, -1).every((q) => q.mesesApagados && q.mes1 === '' && q.mes2 === ' de novembro')).toBe(true);
+    // enquanto conta, os meses ficam apagados, com o "nov" da partida guardando a vaga
+    expect(quadros.slice(0, -1).every((q) => q.mesesApagados && q.mes1 === '' && q.mes2 === ' nov')).toBe(true);
     // os dias ficam parados enquanto os meses apagam
     for (let ms = 0; ms <= MESES_APAGAM_MS; ms += 10) expect(posicaoNaContagem(eixo, de, para, ms / total)).toBe(de);
     // e depois passam pelas datas, sempre para a frente: 24, 25… 30, 1
     const primeiros = [...new Set(quadros.map((q) => q.dia1))];
     expect(primeiros[0]).toBe(24);
     expect(primeiros[primeiros.length - 1]).toBe(1);
-    expect(quadros[40]).toEqual({ dia1: 1, mes1: '', dia2: 7, mes2: ' de dezembro', mesesApagados: false });
+    expect(quadros[40]).toEqual({ dia1: 1, mes1: '', dia2: 7, mes2: ' dez', mesesApagados: false });
     // de volta para trás, a mesma coisa ao contrário
     const voltando = Array.from({ length: 41 }, (_, i) => posicaoNaContagem(eixo, para, de, i / 40));
     expect(voltando).toEqual([...voltando].sort((a, b) => b - a));
-    expect(periodoNaContagem(eixo, para, de, 1)).toMatchObject({ dia1: 24, dia2: 30, mes2: ' de novembro', mesesApagados: false });
+    expect(periodoNaContagem(eixo, para, de, 1)).toMatchObject({ dia1: 24, dia2: 30, mes2: ' nov', mesesApagados: false });
   });
 
   it('voltar para hoje de longe: conta todas as datas do caminho, no mesmo tempo', async () => {
     const { eixoDaSemana, inicioDaSemana, posicaoNaContagem, duracaoDoPeriodo } = await import('../src/ui/fila');
     const eixo = eixoDaSemana(agora);
     const [de, para] = [inicioDaSemana(3), inicioDaSemana(0)];
-    expect(duracaoDoPeriodo(eixo, de, para)).toBe(80 + 340); // 15 – 21 de dezembro → novembro: há virada
+    expect(duracaoDoPeriodo(eixo, de, para)).toBe(80 + 340); // 15 – 21 dez → nov: há virada
     expect(posicaoNaContagem(eixo, de, para, 0)).toBe(de);
     expect(posicaoNaContagem(eixo, de, para, 1)).toBe(para);
     // sem virada, conta desde o primeiro instante
@@ -914,8 +914,8 @@ describe('No Trello: o critério da agenda (exibição, entrada ou entrega)', ()
     const s = montarSemana([], {}, agora, 0, 'entrada');
     expect(s.dias.map((d) => d.iso)).toEqual(['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25']);
     expect(s.dias.map((d) => d.marca)).toEqual(['', '', '', '', '', 'ontem', 'hoje']);
-    expect(s.periodo).toBe('19 – 25 de novembro');
-    expect(montarSemana([], {}, agora, 1, 'entrada').periodo).toBe('26 de novembro – 2 de dezembro');
+    expect(s.periodo).toBe('19 – 25 nov');
+    expect(montarSemana([], {}, agora, 1, 'entrada').periodo).toBe('26 nov – 2 dez');
     expect([inicioDaSemana(0, 'entrada'), inicioDaSemana(-1, 'entrada'), inicioDaSemana(0, 'entrega'), inicioDaSemana(0, 'exibicao')]).toEqual([-6, -13, -1, -1]);
   });
 

@@ -1,6 +1,6 @@
 # Revisões do protótipo: Montar a pauta
 
-Esta é a checklist de UI das telas Montar a pauta, Conferir antes de publicar e a pauta publicada, tirada da Proposta do protótipo `montar-a-pauta`, que o usuário aprovou com três mudanças (25/12/2026): os botões na linha do título, o voltar acima do título e o texto "Pauta". Ela confere só o que se vê e o que se faz. As regras (quem pode, a gravação, a troca de dia) ficam no `GLOSSARY.md` e nos testes `e2e:montar-pauta`, `e2e:montar-pauta-juntos` e `e2e:montar-pauta-troca`.
+Esta é a checklist de UI das telas Montar a pauta, Conferir antes de publicar e a pauta publicada, tirada da Proposta do protótipo `montar-a-pauta`, que o usuário aprovou com três mudanças (25/12/2026): os botões na linha do título, o voltar acima do título e o texto "Pauta". Ela confere só o que se vê e o que se faz. As regras (quem pode, a gravação, a troca de dia) ficam no `GLOSSARY.md` e nos testes `e2e:montar-pauta`, `e2e:montar-pauta-juntos` e `e2e:troca-de-semana`.
 
 A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. O agente marca cada item antes de subir, e o gestor confere cada um pelas capturas.
 

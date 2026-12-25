@@ -4,8 +4,6 @@
 .seletor-de-dias .secao-trello-topo { box-sizing: border-box; flex-wrap: nowrap; align-items: center; height: 62px; padding-top: 20px; }
 .seletor-de-dias .semana-nav { flex: none; align-self: center; min-height: 34px; white-space: nowrap; }
 .seletor-de-dias .ct-voltar { margin-left: -4px; padding-left: 4px; }
-/* a largura do maior período ("28 de novembro – 4 de dezembro"): as setas ficam paradas, sempre embaixo do mouse */
-.seletor-de-dias .semana-setas > b { min-width: 230px; text-align: center; }
 
 .seletor-de-dias-celulas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .seletor-de-dias-celulas > .sanfona-celula { min-height: 32px; }

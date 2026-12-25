@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { colunasDaSanfona, diaMarcadoNaSanfona, faixaDaSanfona, roladaComFolga, rotuloDoDiaNaSanfona, textoDoDiaVazio, type FaixaDaSanfona } from '../modelo/sanfona';
 import { Conta, Vazio } from './pecas';
 import './producoes.css';
@@ -20,6 +20,9 @@ import './sanfona.css';
    seletor com a sua coluna logo abaixo, as 7 da mesma largura e todas abertas (sem peso e sem espiada: nada muda de
    largura); a célula do seletor é o cabeçalho da coluna e hoje fica marcado nela; cada coluna cabe na tela e rola
    sozinha, com a sombra da fenda no alto. No celular, o seletor e só o dia escolhido. */
+
+/* A troca de semana: os sete lugares ficam (a chave deles é a posição na semana, não a data) e só o miolo de cada um
+   troca (a chave dele é o dia): os cabeçalhos, as caixas e a largura das colunas não andam. */
 
 /** A largura da janela, que acompanha o redimensionamento. */
 const assinar = (f: () => void) => (window.addEventListener('resize', f), () => window.removeEventListener('resize', f));
@@ -131,13 +134,13 @@ function VazioDoDia({ dia, p }: { dia: string; p: PropsDaSanfona }) {
 function Rolo({ p, children }: { p: PropsDaSanfona; children: ReactNode }) {
   return p.alturaNaTela ? <div className="sanfona-rolo">{children}</div> : <>{children}</>;
 }
-const corpoAberto = (p: PropsDaSanfona, dia: string) => <Rolo p={p}>{p.corpoAberto(dia, { passou: dia < p.hoje })}</Rolo>;
+const corpoAberto = (p: PropsDaSanfona, dia: string) => <Rolo key={dia} p={p}>{p.corpoAberto(dia, { passou: dia < p.hoje })}</Rolo>;
 
 /** O corpo do dia fechado (o computador e o tablet): o clique ou o Enter abre o dia. */
 function DiaFechado({ dia, p, abrir }: { dia: string; p: PropsDaSanfona; abrir: () => void }) {
   return (
     <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${p.conta(dia).rotulo}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
-      <Rolo p={p}>{p.conta(dia).n && p.corpoFechado ? p.corpoFechado(dia) : <VazioDoDia dia={dia} p={p} />}</Rolo>
+      <Rolo key={dia} p={p}>{p.conta(dia).n && p.corpoFechado ? p.corpoFechado(dia) : <VazioDoDia dia={dia} p={p} />}</Rolo>
     </div>
   );
 }
@@ -183,7 +186,7 @@ function NoComputador(p: PropsDaSanfona) {
       style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso ?? 3, espiado }) }}
       onMouseLeave={() => (parar(), setEspiado(null))}
     >
-      {p.dias.map((dia) => {
+      {p.dias.map((dia, i) => {
         const aberto = dia === p.aberto;
         const espiando = dia === espiado;
         const largo = aberto || espiando;
@@ -192,12 +195,14 @@ function NoComputador(p: PropsDaSanfona) {
         const abrir = () => fixar(dia);
         const cabeca = (
           <>
-            <span className={`sanfona-rotulo${dia === p.hoje ? ' hoje' : ''}`}>{rotulo}</span>
+            <span className={`sanfona-rotulo${dia === p.hoje ? ' hoje' : ''}${largo ? '' : ' lugar-do-maior a-esquerda'}`} data-maior={largo ? undefined : 'QUA 30/12'}>
+              {rotulo}
+            </span>
             {c.n > 0 && <Conta n={c.n} rotulo={c.rotulo} />}
           </>
         );
         return (
-          <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}${espiando ? ' espiando' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} onMouseMove={() => sobre(dia)}>
+          <section key={i} className={`sanfona-dia${aberto ? ' aberto' : ''}${espiando ? ' espiando' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} onMouseMove={() => sobre(dia)}>
             {aberto ? (
               <div className="sanfona-cab largo">{cabeca}</div>
             ) : (
@@ -227,12 +232,12 @@ function NoTablet(p: PropsDaSanfona) {
   return (
     <div className={`sanfona sanfona-tablet${p.alturaNaTela ? ' altura-na-tela' : ''} ${p.className ?? ''}`} role="tablist" aria-label={p.rotulo} style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso ?? 3 }) }}>
       {p.dias.map((dia, i) => (
-        <CelulaDoSeletor key={`s-${dia}`} dia={dia} i={i} p={p} estilo={{ gridRow: 1 }} />
+        <CelulaDoSeletor key={`s-${i}`} dia={dia} i={i} p={p} estilo={{ gridRow: 1 }} />
       ))}
       {p.dias.map((dia, i) => {
         const aberto = dia === p.aberto;
         return (
-          <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} style={{ gridRow: 2, gridColumn: i + 1 }}>
+          <section key={i} className={`sanfona-dia${aberto ? ' aberto' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} style={{ gridRow: 2, gridColumn: i + 1 }}>
             {aberto ? <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{corpoAberto(p, dia)}</div> : <DiaFechado dia={dia} p={p} abrir={() => p.escolher(dia)} />}
           </section>
         );
@@ -247,11 +252,11 @@ function NoCelular(p: PropsDaSanfona) {
     <div className={`sanfona sanfona-celular ${p.className ?? ''}`}>
       <div className="sanfona-seletor" role="tablist" aria-label={p.rotulo}>
         {p.dias.map((dia, i) => (
-          <CelulaDoSeletor key={dia} dia={dia} i={i} p={p} />
+          <CelulaDoSeletor key={i} dia={dia} i={i} p={p} />
         ))}
       </div>
       <section className={`sanfona-aberto sanfona-so-o-dia${p.aberto === p.hoje ? ' hoje' : ''}`} data-dia={p.aberto} data-coluna-dia={p.aberto} aria-label={rotuloDoDiaNaSanfona(p.aberto, p.hoje, true)}>
-        {p.corpoAberto(p.aberto, { passou: p.aberto < p.hoje })}
+        <Fragment key={p.aberto}>{p.corpoAberto(p.aberto, { passou: p.aberto < p.hoje })}</Fragment>
       </section>
     </div>
   );
@@ -300,10 +305,10 @@ function EmColunas(p: PropsDaSanfona) {
       {p.dias.map((dia, i) => {
         const hoje = dia === p.hoje;
         return (
-          <section key={dia} className={`sanfona-dia em-coluna${hoje ? ' hoje' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)}>
+          <section key={i} className={`sanfona-dia em-coluna${hoje ? ' hoje' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)}>
             <CelulaDoSeletor dia={dia} i={i} p={p} marcado={marcado} cabeca />
             <div className={`sanfona-aberto${hoje ? ' hoje' : ''}`}>
-              <div className="sanfona-rolo">{p.corpoAberto(dia, { passou: dia < p.hoje })}</div>
+              <div key={dia} className="sanfona-rolo">{p.corpoAberto(dia, { passou: dia < p.hoje })}</div>
             </div>
           </section>
         );

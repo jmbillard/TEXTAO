@@ -4,11 +4,10 @@
 import { useRef } from 'react';
 import type { EstadoDoDia } from '../modelo/escala';
 import { diaVizinho, segundaDaSemana } from '../modelo/pauta';
-import { periodoNaContagem } from './fila';
 import { BolinhaDeEstado } from './pecas';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { useFaixaDaSanfona } from './SanfonaDaSemana';
-import { Periodo, SetasDoPeriodo, TopoDaAgenda, useContagemDoPeriodo, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
+import { PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { EIXO_DA_SEMANA, numeroDoDia } from './trocaDaPauta';
 import { dataPorExtenso } from './util';
 import './seletorDeDias.css';
@@ -24,11 +23,10 @@ export function SeletorDeDias({ dia, hoje, semana, irPara }: { dia: string; hoje
   // os estados já lidos ficam: voltar a uma semana vista mostra as bolinhas na hora
   const estados = useRef(new Map<string, EstadoDoDia>());
   for (const s of semana) estados.current.set(s.dia, s.estado);
-  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(segunda));
   const sentido = useSentidoDaTroca(dia);
   const celular = useFaixaDaSanfona() === 'celular';
   const voltar = <VoltarParaHoje ver={!dias.includes(hoje)} sentido={sentido} voltar={() => irPara(hoje)} abreVaga={!celular} />;
-  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(EIXO_DA_SEMANA, c.de, c.para, c.p)} largura="suave" />} anterior={() => irPara(diaVizinho(dia, -7))} proxima={() => irPara(diaVizinho(dia, 7))} />;
+  const setas = <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={numeroDoDia(segunda)} />} anterior={() => irPara(diaVizinho(dia, -7))} proxima={() => irPara(diaVizinho(dia, 7))} />;
   return (
     <div className="seletor-de-dias">
       <TopoDaAgenda titulo="Semana" icone="calendario" celular={celular} conta={celular ? voltar : null} nav={celular ? setas : <>{voltar}{setas}</>} />

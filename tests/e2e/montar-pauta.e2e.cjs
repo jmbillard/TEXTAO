@@ -423,6 +423,8 @@ async function montarPeloTeclado(navegador, url) {
   await oDiaNoSeletor(p, outro).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, outro);
   await esperarOEstado(p, 'vazio');
+  // o dia de antes fica, parado, até o outro chegar
+  await p.locator('.parado-na-troca[inert]').first().waitFor({ state: 'detached' });
   assert.equal(await p.locator('.montar-celula').count(), 0, 'o outro dia não tem posição');
   // o dia vazio oferece Repetir, Colar da planilha e Começar do zero (#129)
   await p.locator('.dia-vazio').getByRole('button', { name: /Começar do zero/ }).waitFor();
@@ -1096,11 +1098,11 @@ async function colunaEArrastar(navegador, url) {
   // para baixo: o dedo só arrasta com os dois na tela, senão a soltura cai fora da célula do Rui
   await tablet.p.getByRole('region', { name: 'Ausentes', exact: true }).waitFor();
   await tablet.p.getByRole('region', { name: 'Sem escala' }).locator('.coluna-pessoa').first().waitFor();
+  // com a célula do Rui abaixo da janela, a rolagem do arrasto a tiraria de baixo do dedo: a claquete e ela ficam à vista antes
+  await tablet.p.evaluate(() => scrollTo(0, 300));
   // a tela mostra o levar antes de o servidor gravar: fechar o tablet antes da resposta pode cortar o pedido
   const levado = tablet.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/montar-pauta/levar' && r.request().method() === 'POST');
   levado.catch(() => {});
-  // no tablet a coluna fica em cima da grade: rola até o item e a célula do Rui caberem juntos na janela, longe das bordas
-  await tablet.p.evaluate(() => scrollTo(0, 300));
   await arrastarComODedo(tablet.p, tColuna.locator('.coluna-claquete', { hasText: 'Mundo Animal' }), tablet.p.locator(`.montar-celula[data-posicao-id="${rui}"]`));
   await ate(async () => assert.deepEqual((await aGrade(tablet.p)).map((x) => x.demandas), [[`Mundo Animal ${diaMes(depois)} (P)`], [`Noite de Gala ${diaMes(depois)} (DP)`]]));
   assert.deepEqual(await daLista(tablet.p), [`Terra Viva ${diaMes(depois)} (A)`]);
