@@ -11,7 +11,7 @@ import { diaEHoraEmSaoPaulo, diaVizinho, horaEmSaoPaulo } from '../modelo/pauta'
 import { partes } from './pecasDaPauta';
 import { dataPorExtenso } from './util';
 import './conferirPauta.css';
-import { Vazio } from './pecas';
+import { CartaoDeAviso, Vazio } from './pecas';
 
 /* Montar a pauta, conferir e publicar (#127): as telas "conferir" e "publicada" do protótipo aprovado, e a faixa da
    publicação na tela de montar (o estado, o Desfazer da última e o histórico). A conferência é a regra pura de
@@ -196,10 +196,9 @@ export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara
         </button>
       </div>
       {recado.trim() && (
-        <div className="pauta-balao-aviso pub-recado" role="note" aria-label="Recado do dia">
-          <span className="pauta-balao-titulo">recado do dia</span>
-          <span className="pauta-aviso-texto">{recado.trim()}</span>
-        </div>
+        <CartaoDeAviso className="pub-recado" rotuloAria="Recado do dia" rotulo="Recado do dia">
+          <p>{recado.trim()}</p>
+        </CartaoDeAviso>
       )}
       <div className="pub-grade">
         {dados.turnos.map((t) => {

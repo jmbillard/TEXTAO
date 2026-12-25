@@ -1481,4 +1481,5 @@ async function principal() {
   }
   process.exit(falhou ? 1 : 0);
 }
-void principal();
+module.exports = { subirADemonstracao, subirOVite, abrir };
+if (require.main === module) void principal();

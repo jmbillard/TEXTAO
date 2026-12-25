@@ -1296,7 +1296,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 .fichas { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .ficha {
-  display: grid; grid-template-columns: 24px minmax(0, 2.8fr) minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center;
+  /* cada ficha é uma grade: a base das duas últimas colunas é a mesma em todas, e elas não andam de linha para linha */
+  display: grid; grid-template-columns: 24px minmax(0, 2.8fr) minmax(0, 1fr) minmax(140px, auto) minmax(136px, auto); gap: 6px 16px; align-items: center;
   background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 12px 14px 12px 16px;
   box-shadow: var(--sombra-leve); transition: border-color var(--medio) var(--suave), box-shadow var(--medio) var(--suave), transform var(--medio) var(--suave);
 }
@@ -3304,6 +3305,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .fila-topo h2 { font-size: 27px; }
   .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 10px; }
   .fila-conta { gap: 0 4px; }
+  /* os 4px do gap não pagam o recuo negativo da primeira pílula: a contagem devolve, e a pílula que quebra de linha
+     segue alinhada à esquerda */
+  .fila-conta .fila-total { margin-right: 12px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }
   /* o "R revisar o próximo" é de teclado */
   .tecla-proximo { display: none; }
@@ -3330,6 +3334,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .ficha-claquete { grid-area: claquete; padding: 0; min-height: 44px; }
   .ficha-claquete > b { font-size: 16.5px; }
   .ficha-claquete > span { font-size: 12.5px; }
+  /* "escrito no PROMeiro" na linha dele: quebrando no meio da frase, ficava recuado e colado no selo da praça */
+  .ficha-escrito { display: block; width: fit-content; margin: 4px 0 0; }
   /* a claquete quebra inteira (#631), também o pedaço sem sublinhado, e a conta das artes fica na linha do programa */
   .ficha-claquete .seg { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   .ficha-conta-na-linha { float: right; margin: -5px -6px 0 4px; }
