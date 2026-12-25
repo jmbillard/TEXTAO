@@ -114,6 +114,9 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
       `SELECT p.claquete_id, r.versoes_lidas, c.apelido, c.versoes FROM producoes p
        LEFT JOIN roteiros r ON r.id = p.roteiro_id LEFT JOIN claquetes c ON c.id = p.claquete_id WHERE p.id = ?`,
     ),
+    lidasDeVarias: db.prepare(
+      "SELECT p.id, r.versoes_lidas FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE r.versoes_lidas <> '' AND p.id IN (SELECT value FROM json_each(?))",
+    ),
     producao: db.prepare('SELECT id, claquete, roteiro_id, claquete_id FROM producoes WHERE id = ?'),
     roteiro: db.prepare('SELECT id, meta, versoes_lidas, claquete_id FROM roteiros WHERE id = ?'),
     roteiroMaisNovo: db.prepare('SELECT meta FROM roteiros WHERE claquete_id = ? ORDER BY criado_em DESC, id DESC LIMIT 1'),
@@ -292,6 +295,9 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
       }
       return { lidas: lidasDe(p?.versoes_lidas), apelido: p?.apelido ?? '', mao: p?.versoes ?? '' };
     },
+    /** As versões lidas dos roteiros de muitas Produções, numa consulta só (o Montar a pauta lê milhares): Map do id da
+        Produção às versões, sem as que não têm nenhuma. */
+    lidasDasProducoes: (ids) => new Map(q.lidasDeVarias.all(JSON.stringify(ids)).map((l) => [l.id, lidasDe(l.versoes_lidas)]).filter(([, lidas]) => lidas.length)),
     /** O id da Claquete do roteiro; null quando ele não existe. */
     claqueteDoRoteiro,
     /** O id da Claquete da Produção; null quando ela não existe. */
