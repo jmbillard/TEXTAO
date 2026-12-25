@@ -39,20 +39,28 @@ export const nomeDaPasta = (chave: string) => (chave === SEM_PASTA ? 'Sem pasta'
 
 /** A ordem das pastas: as letras, depois "0–9" e por fim "Sem pasta". */
 const lugarDaPasta = (chave: string) => (chave === SEM_PASTA ? 2 : chave === PASTA_DOS_NUMEROS ? 1 : 0);
-/** A ordem dos filmes: pelo título sem o artigo, sem acento nem caixa; no empate, pelo título inteiro e pelo ano. */
-export const porTitulo = (a: FilmeDaAgenda, b: FilmeDaAgenda) =>
-  nomeSemArtigo(a.titulo).localeCompare(nomeSemArtigo(b.titulo), 'pt-BR', { numeric: true }) || a.titulo.localeCompare(b.titulo, 'pt-BR') || (a.ano ?? 0) - (b.ano ?? 0);
+const pelosNumeros = new Intl.Collator('pt-BR', { numeric: true });
+/** Os filmes em ordem: pelo título sem o artigo (tirado uma vez por filme, que são milhares), sem acento nem caixa; no
+    empate, pelo título inteiro e pelo ano. */
+function emOrdemDeTitulo(filmes: readonly FilmeDaAgenda[]): FilmeDaAgenda[] {
+  return filmes
+    .map((f) => ({ f, nome: nomeSemArtigo(f.titulo) }))
+    .sort((a, b) => pelosNumeros.compare(a.nome, b.nome) || a.f.titulo.localeCompare(b.f.titulo, 'pt-BR') || (a.f.ano ?? 0) - (b.f.ano ?? 0))
+    .map((x) => x.f);
+}
 
 /** O banco em pastas, na ordem da tela. */
 export function pastasDoBanco(filmes: readonly FilmeDaAgenda[]): PastaDoBanco[] {
   const pastas = new Map<string, FilmeDaAgenda[]>();
   for (const f of filmes) {
     const chave = pastaDoFilme(f);
-    pastas.set(chave, [...(pastas.get(chave) ?? []), f]);
+    const lista = pastas.get(chave);
+    if (lista) lista.push(f);
+    else pastas.set(chave, [f]);
   }
   return [...pastas]
     .sort(([a], [b]) => lugarDaPasta(a) - lugarDaPasta(b) || a.localeCompare(b, 'pt-BR'))
-    .map(([chave, lista]) => ({ chave, nome: nomeDaPasta(chave), filmes: lista.sort(porTitulo) }));
+    .map(([chave, lista]) => ({ chave, nome: nomeDaPasta(chave), filmes: emOrdemDeTitulo(lista) }));
 }
 
 /** As palavras do termo, do jeito de buscar (a busca dos bancos: a de filmes e a de atrações, #510). */
@@ -68,7 +76,7 @@ export const temTodas = (texto: string, palavras: string[]) => {
 export function buscarNoBanco(filmes: readonly FilmeDaAgenda[], termo: string): FilmeDaAgenda[] {
   const palavras = palavrasDe(termo);
   if (!palavras.length) return [];
-  return filmes.filter((f) => temTodas([f.titulo, f.ano ?? '', ...f.exibicoes.map((e) => e.sessao)].join(' '), palavras)).sort(porTitulo);
+  return emOrdemDeTitulo(filmes.filter((f) => temTodas([f.titulo, f.ano ?? '', ...f.exibicoes.map((e) => e.sessao)].join(' '), palavras)));
 }
 
 /** A exibição que a linha da busca mostra: entre as da sessão buscada (quando o termo é dela), senão entre todas, a

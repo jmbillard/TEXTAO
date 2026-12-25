@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { armazenamento, mudarPrazoDaProducao, pode, souEu, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import type { Desfazivel } from './desfazer';
@@ -71,10 +71,13 @@ export function useDefinirPrazo(mudou: (c: CardDaProducao) => void, aoResponder?
       setRecusa(`Não mudou o prazo de ${c.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
     }
   };
-  const definir: DefinirPrazo = (c, prazo) => {
+  const enviarAgora = useRef(enviar);
+  enviarAgora.current = enviar;
+  // estável: os cards da tela o leem pelo contexto
+  const definir = useCallback<DefinirPrazo>((c, prazo) => {
     if ((c.prazo ?? null) === prazo) return;
-    void enviar(c, prazo, false);
-  };
+    void enviarAgora.current(c, prazo, false);
+  }, []);
   const desfazivel: Desfazivel | null = aberta && {
     id: aberta.id,
     texto: aberta.texto,

@@ -33,8 +33,9 @@ import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRec
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
-import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
-import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
+import { atrasou, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
+import { corDe } from '../dados/cores';
+import { podeDefinirPrazo, PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DockDasProducoes } from './DockDasProducoes';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -315,6 +316,19 @@ const telasLembradas = new Map<boolean, TelaLembrada>();
 
 /** A mesma tela (a leitura nova sem nada mudado não redesenha as Produções). */
 const mesmaTela = (a: TelaDeProducoes | null, b: TelaDeProducoes) => !!a && JSON.stringify(a) === JSON.stringify(b);
+
+/** A leitura nova com os cards que não mudaram sendo os da tela: só o card mudado se redesenha. */
+function comOsQueNaoMudaram(tela: TelaDeProducoes | null, nova: TelaDeProducoes): TelaDeProducoes {
+  if (!tela) return nova;
+  const naTela = new Map(todosOsCards(tela).map((c) => [c.id, c]));
+  const omesmo = (c: CardDaProducao) => {
+    const antes = naTela.get(c.id);
+    return antes && JSON.stringify(antes) === JSON.stringify(c) ? antes : c;
+  };
+  const blocos = nova.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.map(omesmo), produzindo: b.colunas.produzindo.map(omesmo), entregue: b.colunas.entregue.map(omesmo) } }));
+  const pessoas = JSON.stringify(tela.pessoas) === JSON.stringify(nova.pessoas) ? tela.pessoas : nova.pessoas;
+  return { ...nova, blocos, pessoas };
+}
 
 /** A frase da caixinha: o que a mudança fez. `c` é o card de antes; `artes`, as do card já mudado (no arrasto para a
     Entregue, as artes já saem riscadas). */
@@ -923,7 +937,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           )}
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} etapa={c.etapa} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
-            <Dobra dobrada={!verArtes} className="prod-leve-artes">
+            <Dobra soAberta dobrada={!verArtes} className="prod-leve-artes">
               {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas
                   dos designers de cada arte, como no card aberto para quem só vê (sem o balão) */}
               <ListaDasArtes n={lista.length} fogo={false}>
@@ -1462,13 +1476,16 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
       );
     });
   }, [volta, edicao, pauta, lido, lembrada]);
+  // o card que o aviso pede: a coluna dele monta antes de o card abrir
+  const [daConversa, setDaConversa] = useState<string>();
   /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
-     painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
+     painel cresce do card, se ele está no quadro) assim que monta, e também quando o pedido chega com ela já aberta */
   useEffect(() => {
     let vivo = true;
     const abrirOPedido = () => {
       const id = conversaPedida();
       if (!id) return;
+      setDaConversa(id);
       void lerProducaoAberta(id).then(
         (l) => {
           if (!vivo || !l.card) return;
@@ -1598,7 +1615,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
           if (!porCima) return;
           // #507: só o que mudou: a leitura igual à tela não redesenha nada
           const nova = porCima.reduce((t, c) => comOCard(t, c), d);
-          setLido((t) => (mesmaTela(t, nova) ? t : nova));
+          setLido((t) => (mesmaTela(t, nova) ? t : comOsQueNaoMudaram(t, nova)));
           setErro('');
           setHoje(hojeEmSaoPaulo());
         },
@@ -1626,7 +1643,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   // na edição (#236): o editor ligado à pessoa (o "meus cards" e o seu card) e quem muda o estado da edição
   const editor = edicao ? (pauta?.editor ?? null) : null;
   const mexe = edicao ? armazenamento.tipo === 'servidor' && pode('editar') : !!designer;
-  const voce = edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const };
+  const voce = useMemo(() => (edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const }), [edicao, editor, designer]);
   /** Pegar, voltar ou entregar (a peça única, `useEtapaDoCard`); nas Produções da edição (#236), o estado da edição. */
   const etapa = useEtapaDoCard({
     designer,
@@ -1745,10 +1762,34 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     if (!a) return 'Você não muda a etapa dos cards desta praça.';
     return a.indo ? 'O card ainda está mudando: espere um instante.' : null;
   };
+  // o mesmo elemento enquanto nada do card muda: o React não redesenha os cards a cada passo do arrasto ou letra da busca.
+  // O `de` tem tudo o que o card lê de fora dele (o prazo que venceu, a cor que a pessoa trocou, a permissão); os botões
+  // leem as ações de agora
+  const acoesAgora = useRef(acoes);
+  acoesAgora.current = acoes;
+  const coresDasPessoas = (lido?.pessoas ?? []).map((p) => corDe(p.email)).join();
+  const cardsDesenhados = useRef(new Map<string, { de: unknown[]; card: ReactNode }>());
   /** O card do quadro (#520): o card leve, com as ações (sem as setas e sem o arrasto de antes: o quadro arrasta). */
   const cardDoQuadro = (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha'; etapa?: boolean }) => {
     const a = acoes(c);
-    return <CardDaTela como="div" c={c} hoje={hoje} acoes={a && { ...a, arrastar: null, botoes: false }} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, etapa: o.etapa, tomDe }} />;
+    const de = [c, hoje, atrasou(c), abrirAProducao, pracasRegistradas(), coresDasPessoas, pode('producoes', c.praca), podeDefinirPrazo(c), o.sigla, o.densidade, o.etapa, tomDe, !!a, a?.indo, a?.mais, !!a?.sair, !!a?.sairDoCard, !!a?.reabrir];
+    const chave = `${c.id}|${o.densidade}|${o.sigla}`;
+    const antes = cardsDesenhados.current.get(chave);
+    if (antes && antes.de.every((x, i) => x === de[i])) return antes.card;
+    const agora = () => acoesAgora.current(c);
+    const daVez = a && {
+      ...a,
+      arrastar: null,
+      botoes: false,
+      fazer: (para: ColunaDoBloco) => agora()?.fazer(para),
+      juntar: () => agora()?.juntar?.(),
+      ...(a.sair && { sair: () => agora()?.sair?.() }),
+      ...(a.sairDoCard && { sairDoCard: () => agora()?.sairDoCard?.() }),
+      ...(a.reabrir && { reabrir: () => agora()?.reabrir?.() }),
+    };
+    const card = <CardDaTela como="div" c={c} hoje={hoje} acoes={daVez} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, etapa: o.etapa, tomDe }} />;
+    cardsDesenhados.current.set(chave, { de, card });
+    return card;
   };
   /** A ordem livre dos cards (#520): vale na hora; o servidor guarda só os cards que ainda estão no quadro. */
   const mudarAOrdemDosCards = (o: OrdemDosCards) => {
@@ -2217,6 +2258,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
                   revelar={revelar}
+                  cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
                   aoRevelar={() => setRevelar(undefined)}
                 />
               </DockDasProducoes>
