@@ -149,6 +149,33 @@ async function semLado(p, onde) {
         await ctx.close();
       }
     }
+    // #643: a Vitrine e o Sistema nas larguras do meio
+    {
+      const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, '#/vitrine', { email: CHEFE, estilo: 'classico' });
+      await p.locator('#peca-MenuDeContexto').waitFor();
+      await p.waitForTimeout(1500);
+      for (const largura of [390, 601, 650, 670, 768, 901, 1024, 1170, 1440]) {
+        await p.setViewportSize({ width: largura, height: 900 });
+        await p.waitForTimeout(300);
+        assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${largura}: a Vitrine não rola para o lado`);
+      }
+      await p.evaluate(() => { location.hash = '#/configuracao/sistema'; });
+      await p.locator('.cfg-tabelas').waitFor();
+      // o pior caso: o código comprido e a tabela renomeada no Teable
+      await p.locator('.cfg-tabelas .cfg-tudo-l').first().evaluate((l) => {
+        l.querySelector('code').textContent = 'atracoes_da_programacao';
+        l.querySelector('.cfg-tudo-como').textContent = 'pelo id (renomeada no Teable)';
+      });
+      for (const largura of [390, 650, 768, 1024, 1440]) {
+        await p.setViewportSize({ width: largura, height: 900 });
+        await p.waitForTimeout(300);
+        const linhas = await p.locator('.cfg-tabelas code').first().evaluate((e) => e.getClientRects().length);
+        assert.ok(linhas <= 2, `${largura}: o código da tabela não quebra letra por letra (${linhas} linhas)`);
+        assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${largura}: o Sistema não rola para o lado`);
+      }
+      assert.deepEqual(erros, [], 'a Vitrine e o Sistema: sem erro na página');
+      await ctx.close();
+    }
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não
     {
       const deitado = { ...devices['iPhone 13 landscape'], colorScheme: 'light' };
