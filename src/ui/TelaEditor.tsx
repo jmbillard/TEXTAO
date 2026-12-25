@@ -40,7 +40,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
-import { ResumoDoEnviar } from './ResumoDoMandar';
+import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -1295,8 +1295,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
   const abrirOResumo = () => {
     if (resumoDoEnvio) return;
-    const r = document.activeElement?.closest('.acao-principal')?.getBoundingClientRect() ?? document.querySelector('.acao-principal')?.getBoundingClientRect();
-    setResumoDoEnvio(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    setResumoDoEnvio(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
     if (await mandarTrello()) await irAoProximo();

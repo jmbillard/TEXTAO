@@ -46,7 +46,7 @@ import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVers
 import { ExportarNoMenu, ForaDaFolha, type SaidaDaFolha } from './ForaDaFolha';
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
-import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
+import { ancoraDoResumo, MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
 import type { CampoPedidoDaClaquete } from './Claquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
@@ -353,8 +353,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #460: o botão abre sempre o resumo ("Pronto para mandar" ou "Falta para mandar"); no celular, no alto da tela
   const mandar = (origem?: HTMLElement | null) => {
     if (resumoDoMandar) return;
-    const r = origem?.getBoundingClientRect();
-    setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    setResumoDoMandar(ancoraDoResumo(celular, origem));
   };
   // P18 (teste de uso, 19/12/2026): em aprovação, o texto que quem escreve gravou pode ter mudado o mandado; a faixa
   // pergunta de novo ao servidor (o "mudou depois de mandar" é a conta dele)
