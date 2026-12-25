@@ -608,8 +608,8 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 
 /* a tabela densa: as colunas são da tabela, e o cabeçalho, as vagas animadas e as linhas as herdam (subgrid): a coluna
    que mede pelo conteúdo tem a mesma largura em todas as linhas */
-.cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(184px, 1.2fr) fit-content(200px) fit-content(160px) minmax(76px, auto); position: relative; display: grid; grid-template-columns: var(--colunas); column-gap: 12px; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
-.cfg-tabela-pessoas.com-marca { --colunas: 34px minmax(160px, 1.3fr) minmax(184px, 1.2fr) fit-content(200px) fit-content(160px) minmax(76px, auto); }
+.cfg-tabela-pessoas { --colunas: minmax(150px, 1.3fr) minmax(190px, 1.2fr) fit-content(200px) fit-content(160px) minmax(76px, auto); position: relative; display: grid; grid-template-columns: var(--colunas); column-gap: 12px; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
+.cfg-tabela-pessoas.com-marca { --colunas: 34px minmax(150px, 1.3fr) minmax(190px, 1.2fr) fit-content(200px) fit-content(160px) minmax(76px, auto); }
 .cfg-tp-cabeca, .cfg-tp-corpo, .cfg-tp-corpo > .vaga-y, .cfg-tp-corpo > .vaga-y > .vaga-dentro, .cfg-tp-linha { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .cfg-tp-corpo > .vaga-y > .vaga-dentro > * { grid-column: 1 / -1; }
 .cfg-tp-cabeca, .cfg-tp-linha { align-items: center; padding: 0 14px; }
@@ -756,13 +756,15 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
   .cfg-tabela-acesso .cfg-tp-linha > .c-nome { grid-row: 1; }
   .cfg-tabela-acesso .cfg-tp-linha > .c-email { grid-row: 2; font-size: 12px; }
 }
+@container corpo-do-grupo (max-width: 560px) {
+  .cfg-tabela-acesso .cfg-tp-linha > :is(.c-papel, .c-pracas, .c-entrou) { grid-row: 1; }
+  .cfg-tabela-acesso .cfg-tp-linha > .c-email { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+  .cfg-tabela-acesso.com-marca .cfg-tp-linha > .c-email { grid-column: 2 / -1; }
+}
 @container corpo-do-grupo (max-width: 540px) {
   .cfg-tabela-acesso { --colunas: minmax(0, 1fr) fit-content(40%) fit-content(28%); }
   .cfg-tabela-acesso.com-marca { --colunas: 20px minmax(0, 1fr) fit-content(40%) fit-content(28%); }
   .cfg-tabela-acesso .c-entrou { display: none; }
-  .cfg-tabela-acesso .cfg-tp-linha > :is(.c-papel, .c-pracas) { grid-row: 1; }
-  .cfg-tabela-acesso .cfg-tp-linha > .c-email { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
-  .cfg-tabela-acesso.com-marca .cfg-tp-linha > .c-email { grid-column: 2 / -1; }
   .cfg-tabela-acesso .c-entrou-junto { display: inline; font-size: 12px; }
 }
 /* com as caixinhas e a coluna da Configuração aberta numa janela estreita, o papel e as praças descem para baixo da pessoa */
@@ -1054,6 +1056,10 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-cadastro .cfg-tp-linha > * { grid-row: 1 / span 2; }
   .cfg-tabela-cadastro .cfg-tp-linha > .c-nome { grid-row: 1; }
   .cfg-tabela-cadastro .cfg-tp-linha > .c-email { grid-area: 2 / 1; padding-left: 38px; }
+}
+@container corpo-do-grupo (max-width: 440px) {
+  .cfg-tabela-cadastro .cfg-tp-linha > :not(.c-email) { grid-row: 1; }
+  .cfg-tabela-cadastro .cfg-tp-linha > .c-email { grid-column: 1 / -1; }
 }
 
 /* o balão preso ao pé da tela (o `evitar` sem espaço ao lado) e o balão ao lado da faixa que bate no chão (a barra da
