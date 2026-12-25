@@ -7,8 +7,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 Ainda em escolha pelo usuário:
 
 - o recado do dia (o lugar e a forma);
-- a espera antes de espiar um dia (0,7 s, 1 s ou 1,5 s; o protótipo abre em 1 s);
-- a largura da espiada quando só cabe uma coluna ao lado do dia aberto (a segunda com a terça aberta).
+- a espera antes de espiar um dia (0,7 s, 1 s ou 1,5 s; o protótipo abre em 1 s).
 
 ## Componentes
 
@@ -81,6 +80,7 @@ Ainda em escolha pelo usuário:
 - [ ] A etapa só aparece por extenso quando falta fazer.
 - [ ] A praça que é de todas as claquetes do turno vai uma vez na cabeça do cartão.
 - [ ] No Design, a claquete é só a bolinha de estado e o nome com o código. A claquete de mais de um designer diz quantas artes são da pessoa.
+- [ ] No Design, a data e o código da claquete ficam juntos na mesma linha ("31/12 (NAH)"). O "· 2 artes" pode descer.
 - [ ] Com o mouse ou o foco numa claquete, a mesma claquete acende na outra coluna.
 - [ ] O apelido fica no clique direito e no segurar.
 
@@ -88,7 +88,8 @@ Ainda em escolha pelo usuário:
 
 - [ ] O dia fechado mostra a bolinha de cada editor e, sempre ao lado dela, os pontos das etapas das claquetes.
 - [ ] Com o mouse parado sobre um dia fechado, um anel se fecha em volta da conta dele e o dia abre num painel. Ao sair, o anel se abre antes de o painel fechar.
-- [ ] O painel não cobre o dia aberto e não muda nenhuma coluna de lugar nem de largura.
+- [ ] O painel fica no vão entre o dia aberto e a borda da janela, sem cobrir o dia aberto. Se o vão tem menos de 240 px, ele fica com 240 px e cobre só o que falta.
+- [ ] O painel não muda nenhuma coluna de lugar nem de largura.
 - [ ] O dia vazio não abre painel.
 - [ ] Com uma claquete na mão, a espiada funciona igual, e o painel recebe a claquete.
 - [ ] O clique fixa o dia. A claquete clicada no painel abre o card e deixa aquele dia aberto.
@@ -103,3 +104,9 @@ Ainda em escolha pelo usuário:
 - [ ] O dia escolhido com a página rolada aparece do começo, com a página deslizando, no computador, no tablet e no celular.
 - [ ] Na borda da janela, o arrasto rola a página, e a claquete cai em quem está embaixo do mouse.
 - [ ] O foco do teclado nunca fica embaixo do cabeçalho preso.
+
+## Para o glossário
+
+Regra que muda com esta tela. A implementação a leva ao `GLOSSARY.md`; aqui ela não é item da checklist.
+
+- **Conta da Pauta** (do dia, da equipe e do turno): conta as claquetes que a tela mostra a quem olha, também as que estão só no rascunho. Hoje, a claquete que está só no rascunho não conta. A claquete de mais de um designer conta uma vez em cada cartão e uma vez no total do Design.

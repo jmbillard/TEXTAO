@@ -60,20 +60,6 @@
   .pr-espiada .pr-cartao, .pr-espiada .pr-dia { --pr-recuo: 10px; }
   .pr-espiada .pr-dia { padding: 2px; }
 }
-/* com uma coluna só de vão (terça ou sábado aberto), tudo começa na borda do cartão, e o nome que não cabe ao
-   lado da bolinha desce inteiro */
-@container pr-espiada (max-width: 210px) {
-  .pr-espiada-cab span { display: none; }
-  .pr-espiada .pr-dia { --pr-recuo: 8px; padding: 0; }
-  .pr-espiada .pr-cartao { --pr-recuo: 8px; }
-  .pr-espiada .pr-painel { padding-inline: 8px; }
-  .pr-espiada .pr-cartao-cabeca { flex-wrap: wrap; gap: 0 8px; }
-  .pr-espiada .pr-pessoa [class~='cu-pessoa'] { flex-wrap: wrap; height: auto; padding-right: 0; border-radius: 12px; text-align: left; }
-  .pr-espiada .pr-pessoa [class~='cu-nome'] { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-  .pr-espiada .pr-editor-topo { flex-wrap: wrap; gap: 0 6px; }
-  .pr-espiada .pr-editor-sub { margin-left: 0; }
-  .pr-espiada .pr-editor-corpo { margin-left: -4px; }
-}
 
 /* o corpo já na largura final, revelado pelo dia que se alarga */
 .pr-medida { container-type: inline-size; animation: pr-surge var(--medio) var(--suave) both; }

@@ -80,10 +80,16 @@ const Arraste = createContext<{ sobre: string; indo: boolean; escalados: boolean
 
 /** O nome da claquete com o código das versões, na lateral e nos achados. */
 function NomeDaClaquete({ linha }: { linha: LinhaDaPauta }) {
+  // a data é a última palavra do nome: ela e o código ficam na mesma linha
+  const corte = linha.semVersao.lastIndexOf(' ') + 1;
+  const [comeco, fim] = [linha.semVersao.slice(0, corte), linha.semVersao.slice(corte)];
   return (
     <>
-      {linha.semVersao}
-      <SufixoDasVersoes versoes={versoesDaClaqueteNaPauta(linha).lista} />
+      {comeco}
+      <span className="pr-data-e-codigo">
+        {fim}
+        <SufixoDasVersoes versoes={versoesDaClaqueteNaPauta(linha).lista} />
+      </span>
     </>
   );
 }

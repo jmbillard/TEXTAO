@@ -41,9 +41,9 @@ const PARTES = 13;
 const CABECA = 34;
 const CABECA_PRESA = 38;
 
-/** A largura do painel da espiada, quando cabe, e o recuo dele da borda da janela (px). Ele nunca passa do vão entre o dia
-    aberto e a borda. */
-const PAINEL = { largura: 384, borda: 12 };
+/** A largura do painel da espiada, quando cabe, a menor em que ele se lê e o recuo dele da borda da janela (px). Ele fica
+    no vão entre o dia aberto e a borda; se o vão é menor que o mínimo, cobre só o que falta do dia aberto. */
+const PAINEL = { largura: 384, minima: 240, borda: 12 };
 /** O segundo clique de um duplo clique cai no que deslizou para baixo do mouse: por este tempo (ms), não vale. */
 const DUPLO_CLIQUE_MS = 500;
 /** Quanto o painel leva para sumir (ms). */
@@ -258,7 +258,7 @@ function NoComputador({ espera: esperaMs, espiavel, ...p }: PropsDaSanfona & DaE
   /** o corpo já nasce na largura em que vai ficar: o dia revela o que tem, sem refazer as linhas a cada quadro */
   const medida = (dia: string, recuo: number): CSSProperties => (largura ? { width: larguraDe(dia) - 2 * recuo } : {});
 
-  /** o lugar do painel: só no vão entre o dia aberto e a borda da janela, no lado do dia espiado */
+  /** o lugar do painel: no vão entre o dia aberto e a borda da janela, no lado do dia espiado */
   const lugarDoPainel = (dia: string) => {
     const [i, a] = [p.dias.indexOf(dia), p.dias.indexOf(p.aberto)];
     const esquerda = (n: number) => p.dias.slice(0, n).reduce((x, d) => x + larguraDe(d) + VAO, 0);
@@ -266,8 +266,10 @@ function NoComputador({ espera: esperaMs, espiavel, ...p }: PropsDaSanfona & DaE
     const [antes, depois] = caixa ? [caixa.left - PAINEL.borda, document.documentElement.clientWidth - caixa.right - PAINEL.borda] : [0, 0];
     const vao = i < a ? esquerda(a) - VAO : largura - esquerda(a + 1);
     // a margem da página só entra quando o vão dos dias não basta
-    const w = Math.min(PAINEL.largura, vao + Math.max(0, i < a ? antes : depois));
-    const x = i < a ? Math.min(Math.max(esquerda(i), 0), esquerda(a) - VAO - w) : Math.max(esquerda(a + 1), Math.min(esquerda(i), Math.max(largura, esquerda(a + 1) + w) - w));
+    const w = Math.max(PAINEL.minima, Math.min(PAINEL.largura, vao + Math.max(0, i < a ? antes : depois)));
+    const noVao = i < a ? Math.min(Math.max(esquerda(i), 0), esquerda(a) - VAO - w) : Math.max(esquerda(a + 1), Math.min(esquerda(i), Math.max(largura, esquerda(a + 1) + w) - w));
+    // nunca sai da janela: o que não cabe no vão avança sobre o dia aberto
+    const x = i < a ? Math.max(noVao, -Math.max(0, antes)) : Math.min(noVao, largura + Math.max(0, depois) - w);
     const daColuna = esquerda(i) - x;
     return { top: topo, left: -daColuna, width: w, '--pr-corte': `${w - daColuna - parte}px`, '--pr-corte-e': `${daColuna}px` } as CSSProperties;
   };

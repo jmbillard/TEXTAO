@@ -68,7 +68,8 @@
 .pr-fina { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 0 6px; align-items: baseline; width: 100%; min-width: 0; border-radius: 5px; cursor: pointer; font: 500 12.5px/18px var(--mono); color: var(--tinta); transition: background-color var(--medio) var(--suave); }
 .pr-fina > i { transform: translateY(-1px); }
 .pr-fina-nome { min-width: 0; overflow-wrap: anywhere; }
-/* o código das versões pode ir para a outra linha sem levar a data junto */
+/* a data e o código descem juntos; só se separam quando os dois sozinhos passam da linha */
+.pr-data-e-codigo { display: inline-block; max-width: 100%; }
 .pr-fina [class~='sufixo-versoes'] { white-space: normal; }
 .pr-fina small { font: 400 12px/18px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .pr-fina:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tinta) 5%, transparent); }
