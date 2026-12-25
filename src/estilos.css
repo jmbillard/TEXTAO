@@ -942,7 +942,14 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  .barra-topo .caminhos-do-topo > a { min-width: min(40px + var(--vao-da-barra), 44px); padding-inline: max(4px, var(--vao-da-barra)); }
+  .barra-topo .caminhos-do-topo > a { min-width: min(var(--caminho-fechado, 40px) + var(--vao-da-barra), 44px); padding-inline: max(4px, var(--vao-da-barra)); }
+  /* #640: o que passava da janela e um corte da barra escondia. Com os Filmes são sete caminhos, e os de nome comprido,
+     abertos, empurravam o perfil: os fechados estreitam. O texto de quem está online ganha reticências, e a dica
+     comprida (o aviso, a frase da Fila) quebra em duas linhas */
+  .barra-topo:has(.topo-filmes):has(:is(.topo-producoes, .topo-campanhas, .topo-roteiros).aberto) { --caminho-fechado: 33px; }
+  .barra-topo .na-fila { min-width: 0; }
+  .barra-topo .na-fila-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }

@@ -113,13 +113,26 @@ async function semLado(p, onde) {
     // da Chefe; a Lia nas Campanhas, o caminho aberto mais longo): nada passa da largura e a página não anda para o lado.
     // #639: também no Retrô, de letra mais larga, até 768 px (o tablet em pé)
     for (const estilo of ['classico', 'retro']) {
-      for (const [quem, email, telas] of [['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']], ['a Lia', LIA, ['as Campanhas']]]) {
+      // #640: com os Filmes ligados são sete caminhos; os de nome comprido, abertos, não empurram o perfil para fora
+      for (const [quem, email, telas, filmes] of [
+        ['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']],
+        ['a Lia', LIA, ['as Campanhas']],
+        ['a Chefe com os Filmes', CHEFE, ['as Produções', 'os Roteiros', 'as Campanhas'], true],
+      ]) {
         const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email, estilo });
+        if (filmes) {
+          await ctx.route((u) => u.pathname === '/api/eu', async (r) => {
+            const resposta = await r.fetch();
+            await r.fulfill({ response: resposta, json: { ...(await resposta.json()), filmes: true } });
+          });
+          await p.reload();
+          await p.locator('.barra-topo .topo-filmes').waitFor();
+        }
         await p.waitForTimeout(1200);
         for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
           await p.evaluate((h) => { location.hash = h; }, hash);
           await p.waitForTimeout(1200);
-          for (const largura of [601, 620, 621, 650, 680, 681, 700, 760, 761, 767, 768]) {
+          for (const largura of filmes ? [601, 621, 650, 681, 760] : [601, 620, 621, 650, 680, 681, 700, 760, 761, 767, 768]) {
             await p.setViewportSize({ width: largura, height: 900 });
             await p.waitForTimeout(300);
             achados[`${largura} ${estilo} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
@@ -131,7 +144,7 @@ async function semLado(p, onde) {
             });
             if (email === CHEFE) assert.ok(folga !== null, `${estilo} ${largura}: ${nome}: a Chefe tem o "Ver como"`);
             if (folga !== null) assert.ok(folga >= 4, `${estilo} ${largura}: ${nome}, com ${quem}: o "Ver como" a ${folga} px do logo (no mínimo 4)`);
-            // o clip da barra não corta o contorno do foco do perfil (#638, R635-10: a Chefe em Campanhas, a 601 px)
+            // o contorno do foco do perfil cabe na barra (#638, R635-10: a Chefe em Campanhas, a 601 px)
             await p.locator('.barra-topo .perfil-botao').focus();
             await p.keyboard.press('Shift+Tab');
             await p.keyboard.press('Tab');
