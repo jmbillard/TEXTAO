@@ -818,6 +818,12 @@ const TEMPO_DE_EXEMPLO: TempoDaChamada = {
 const VOCAB_DA_ETAPA: VocabularioDaLinha = { atracoes: [{ nome: 'Programa Fictício', chaves: ['prog'] }], redatores: ['Ana Fictícia'], pracas: [{ sigla: 'RJ', nomes: ['rj'] }, { sigla: 'SP', nomes: ['sp'] }] };
 
 /* ---------- a Pauta ---------- */
+/** As peças do dia aberto contam com os vãos e a largura da página da Pauta. */
+const NoDiaDaPauta = ({ children }: { children: ReactNode }) => (
+  <div className="pauta-corpo" style={{ width: 380, maxWidth: '100%' }}>
+    <div className="pauta-dia-aberto">{children}</div>
+  </div>
+);
 const LINHA_SEM_EDITOR: LinhaDaPauta = { id: 'v', dia: HOJE, editor: '', tipo: 'claquete', texto: 'Festa na Praça 5/12', semVersao: 'Festa na Praça 5/12', versoes: [], turno: null, producoes: [] };
 const PARA_ESCALAR: ClaqueteDaLista[] = [
   { chave: 'v', linha: LINHA_SEM_EDITOR },
@@ -2041,26 +2047,26 @@ export const VITRINE: Record<string, NaVitrine> = {
   CartaoComFios: {
     grupo: 'listas',
     variacoes: [
-      v('o turno', () => <CartaoComFios nivel="h4" titulo="Manhã" n={2} rotulo="2 claquetes" acao="G5"><li>Uma pessoa</li><li>Outra pessoa</li></CartaoComFios>, { largo: true }),
-      v('recebendo', () => <CartaoComFios titulo="Tarde" recebe="sobre"><li>Uma pessoa</li></CartaoComFios>, { largo: true }),
+      v('o turno', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Manhã" n={2} rotulo="2 claquetes" acao="G5"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h">Festa na Praça 5/12</BlocoDaPessoa></li><li><BlocoDaPessoa nome="Beto Fictício" papel="Editor" horario="8h às 17h">Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
+      v('recebendo', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Tarde" recebe="sobre"><li><BlocoDaPessoa nome="Clara Inventada" papel="Editor" horario="14h às 23h">fila vazia</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
     ],
   },
   ColunaDaEquipe: {
     grupo: 'listas',
     variacoes: [
       v('a equipe no dia', () => (
-        <ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={3} rotulo="3 claquetes">
+        <NoDiaDaPauta><ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={3} rotulo="3 claquetes">
           <CartaoComFios nivel="h4" titulo="Manhã" n={1} rotulo="1 claquete"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h" ilha="AVID 22">Festa na Praça 5/12</BlocoDaPessoa></li></CartaoComFios>
-        </ColunaDaEquipe>
+        </ColunaDaEquipe></NoDiaDaPauta>
       ), { largo: true }),
     ],
   },
   BlocoDaPessoa: {
     grupo: 'listas',
     variacoes: [
-      v('o editor', () => <CartaoComFios titulo="Manhã"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h" ilha="AVID 22">Festa na Praça 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
-      v('no turno agora', () => <CartaoComFios titulo="Manhã"><li><BlocoDaPessoa nome="Beto Fictício" papel="Designer" horario="8h às 17h" andamento={0.4} eu>Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
-      v('sem horário', () => <CartaoComFios titulo="Sem turno"><li><BlocoDaPessoa nome="Clara Inventada" papel="Designer" horario="" semHorario="ausente">Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
+      v('o editor', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Manhã"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h" ilha="AVID 22">Festa na Praça 5/12</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
+      v('no turno agora', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Manhã"><li><BlocoDaPessoa nome="Beto Fictício" papel="Designer" horario="8h às 17h" andamento={0.4} eu>Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
+      v('sem horário', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Sem turno"><li><BlocoDaPessoa nome="Clara Inventada" papel="Designer" horario="" semHorario="ausente">Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
     ],
   },
   ClaqueteFina: {
@@ -2073,12 +2079,12 @@ export const VITRINE: Record<string, NaVitrine> = {
   ListaParaEscalar: {
     grupo: 'listas',
     variacoes: [
-      v('quem monta a pauta', () => <ListaParaEscalar claquetes={PARA_ESCALAR} erro="" destinos={() => [{ valor: 'v', grupo: 'Manhã', rotulo: 'Ana Exemplo' }]} semDestino={() => ''} porEm={nada} abrir={nada} achou={nada} iniciar={() => nada} arrastado={null} />, { largo: true }),
+      v('quem monta a pauta', () => <div className="pauta-corpo" style={{ width: 640, maxWidth: '100%' }}><div className="pauta-para-escalar"><ListaParaEscalar claquetes={PARA_ESCALAR} erro="" destinos={() => [{ valor: 'v', grupo: 'Manhã', rotulo: 'Ana Exemplo' }]} semDestino={() => ''} porEm={nada} abrir={nada} achou={nada} iniciar={() => nada} arrastado={null} /></div></div>, { largo: true }),
     ],
   },
   PainelDeApoio: {
     grupo: 'listas',
-    variacoes: [v('para o editor', () => <PainelDeApoio rotulo="Para escalar" n={1} conta="1 claquete">{[<ClaqueteParaEscalar key="v" linha={LINHA_SEM_EDITOR} abrir={nada} />]}</PainelDeApoio>, { largo: true })],
+    variacoes: [v('para o editor', () => <NoDiaDaPauta><PainelDeApoio rotulo="Para escalar" n={1} conta="1 claquete">{[<ClaqueteParaEscalar key="v" linha={LINHA_SEM_EDITOR} abrir={nada} />]}</PainelDeApoio></NoDiaDaPauta>, { largo: true })],
   },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {

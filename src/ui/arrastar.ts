@@ -125,6 +125,8 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         olhar();
       };
       const fim = (soltou: boolean) => {
+        // solto no meio da rolagem, vale quem está embaixo do ponteiro agora
+        if (soltou && comecou) olhar();
         window.removeEventListener('pointermove', mover);
         window.removeEventListener('pointerup', solto);
         window.removeEventListener('pointercancel', cancelado);
