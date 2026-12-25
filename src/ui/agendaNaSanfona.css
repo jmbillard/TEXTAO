@@ -62,7 +62,12 @@
 /* #455: o card com Produção é o card compacto das Produções (CardDaTela, producoes.css), o mesmo: as bolinhas dos
    designers, o título numa linha (o inteiro no title) e a atração embaixo; a bolinha da etapa da Agenda no fim. O x de
    tirar da fila fica no lugar dela, no hover (no toque, sempre à vista ao lado dela, com o lugar guardado) */
-.card-semana-producao { position: relative; min-width: 0; }
+.card-semana-producao { position: relative; min-width: 0; container: card / inline-size; }
+/* na coluna estreita (o tablet), como no minicard: sem as bolinhas, o título e a bolinha da etapa; quem é o designer
+   fica no card aberto */
+@container card (max-width: 140px) {
+  .card-semana-producao > .prod-card .prod-gente { display: none; }
+}
 .card-semana-producao > .prod-card { margin: 0; box-shadow: var(--sombra-colada); }
 .card-semana-producao > .prod-card .card-semana-sinal { display: block; flex: none; transition: opacity var(--rapido) var(--suave); }
 .card-semana-producao.caiu > .prod-card { opacity: 0.75; }
