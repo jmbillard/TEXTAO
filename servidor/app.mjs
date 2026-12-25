@@ -53,7 +53,7 @@ import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
-import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
+import { json, lerCorpo, LIMITE_CORPO, semVariaveis } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { apagarMiniaturasOrfas, criarMiniaturasDoApp, metaSemAsMiniaturas } from './miniaturas.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
@@ -5898,7 +5898,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
     // quem salvou, pelo nome (o migrado diz que veio do Portainer)
     // #389: o do plantão traz a hora (na véspera), o último envio e o aviso do card que não saiu
-    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => (admin ? c : { ...c, por: semVariaveis(c.por) })).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
     if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
     const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
     const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
@@ -6464,6 +6464,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const recusa = comOVerComo(eu, req.headers[CABECALHO_DO_VER_COMO]);
       if (recusa) return json(res, recusa.status, { erro: recusa.erro });
     }
+    // #643: quem não administra não lê nome de variável no erro nem no aviso da resposta
+    res.semVariaveis = !eu || !pode(eu, 'configuracao');
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar

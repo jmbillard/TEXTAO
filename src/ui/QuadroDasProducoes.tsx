@@ -12,7 +12,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { avaliarArrasto, colunasDoConjunto, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porAtracao, SEM_ATRACAO, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
@@ -250,7 +250,7 @@ interface MenuDaColunaProps {
   subgrupo?: { opcoes: readonly SubgrupoDoMenu[]; escolhida: Subgrupo; escolher: (s: Subgrupo) => void };
   sentido?: Sentido;
   ordenar: (s: Sentido) => void;
-  atracoes: { id: string; n: number }[];
+  atracoes: { id: string; nome: string; n: number }[];
   /** as atrações marcadas; ausente, todas */
   marcadas?: string[];
   filtrar: (ids: string[] | null) => void;
@@ -277,7 +277,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
         <BalaoDeEscolha
           titulo={nome}
           ancora={ancora}
-          opcoes={atracoes.map((a) => ({ id: a.id, nome: nomeNoFiltro(a.id), nota: String(a.n), desligada: false }))}
+          opcoes={atracoes.map((a) => ({ id: a.id, nome: a.nome, nota: String(a.n), desligada: false }))}
           candidatos={[]}
           atuais={agora}
           escolher={alternar}
@@ -360,14 +360,6 @@ function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: s
     </ul>
   );
 }
-
-/** As atrações da coluna para o filtro: o id é a atração do card, vazio no card sem atração. */
-const atracoesDe = (cards: readonly CardDaProducao[]) => {
-  const n = new Map<string, number>();
-  for (const c of cards) n.set(c.atracao, (n.get(c.atracao) ?? 0) + 1);
-  return [...n.entries()].map(([id, x]) => ({ id, n: x })).sort((a, b) => nomeNoFiltro(a.id).localeCompare(nomeNoFiltro(b.id), 'pt-BR'));
-};
-const nomeNoFiltro = (atracao: string) => atracao || SEM_ATRACAO;
 
 /** O celular em pé (a pilha das colunas e, #521, a faixa no lugar da Dock). */
 export function useNoCelularEmPe() {
@@ -771,7 +763,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const k = `${j.id}/${col.id}`;
     lugares.current.set(k, { j, col });
     const marcadas = filtros[k];
-    const doFiltro = (marcadas ? col.cards.filter((c) => marcadas.includes(c.atracao)) : col.cards).filter((c) => !saiuDaColuna(k, c));
+    // a marcada que já não tem card nesta coluna: o nome vem de outro card do quadro
+    const nomesMarcados = marcadas?.map((id) => nomeDaAtracao(id, [...col.cards, ...p.blocos.flatMap((b) => Object.values(b.colunas).flat())])).join(', ');
+    const doFiltro = comAsAtracoes(col.cards, marcadas).filter((c) => !saiuDaColuna(k, c));
     const ordem = ordemDe(k);
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
     const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
@@ -860,7 +854,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             </span>
           </button>
           {marcadas && (
-            <span className="quadro-coluna-asterisco" title={`Só ${plural(marcadas.length, 'atração', 'atrações')}: ${marcadas.map(nomeNoFiltro).join(', ')}`} aria-label={`Filtro da coluna: ${marcadas.map(nomeNoFiltro).join(', ')}`}>
+            <span className="quadro-coluna-asterisco" title={`Só ${plural(marcadas.length, 'atração', 'atrações')}: ${nomesMarcados}`} aria-label={`Filtro da coluna: ${nomesMarcados}`}>
               *
             </span>
           )}
@@ -876,7 +870,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
               subgrupo={{ opcoes: subgruposDoMenu(escolha, j.id), escolhida: subgrupo, escolher: (s) => p.mudarEscolha(escolherOSubgrupo(escolha, j.id, col.id, s), true) }}
               sentido={ordem.sentido}
               ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje))}
-              atracoes={atracoesDe(col.cards)}
+              atracoes={atracoesDaColuna(col.cards)}
               marcadas={marcadas}
               filtrar={(ids) =>
                 setFiltros((f) => {

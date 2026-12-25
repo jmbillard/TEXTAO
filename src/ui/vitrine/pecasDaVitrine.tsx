@@ -246,7 +246,7 @@ function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
       separar={{ ligado: !escolha.semSeparar.length, mudar: (ligado) => setEscolha((e) => mudarOSeparar(e, 'promeiro:pracas', ligado)) }}
       subgrupo={{ opcoes: subgruposDoMenu(escolha, 'promeiro:pracas'), escolhida: subgrupoDaColuna(escolha, 'promeiro:pracas', 'entrada'), escolher: (sub) => setEscolha((e) => escolherOSubgrupo(e, 'promeiro:pracas', 'entrada', sub)) }}
       ordenar={nada}
-      atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]}
+      atracoes={[{ id: 'FESTA NA PRACA', nome: 'Festa na Praça', n: 1 }, { id: 'SHOW DA NOITE', nome: 'Show da Noite', n: 2 }]}
       marcadas={marcadas}
       filtrar={(ids) => setMarcadas(ids ?? undefined)}
     />

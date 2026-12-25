@@ -1,6 +1,6 @@
 import { SecaoDasEtiquetasDaEdicao } from './EtiquetasDaConfiguracao';
 import { useState } from 'react';
-import type { NomeNovoDaPauta } from '../dados/armazenamento';
+import { souAdministrador, type NomeNovoDaPauta } from '../dados/armazenamento';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { DOS_TURNOS, oQueMudaNosTurnos, turnosArrumados, type QualTurno } from '../modelo/turnos';
@@ -170,7 +170,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
                         Abrir no Teable <Icone nome="seta" tam={12} />
                       </a>
                     ) : (
-                      <span className="cfg-no-teable-sem" title="Sem o endereço do Teable (TEABLE_LINK)">
+                      <span className="cfg-no-teable-sem" title={souAdministrador() ? 'Sem o endereço do Teable (TEABLE_LINK)' : 'Sem o endereço do Teable'}>
                         na tabela dos editores do Teable
                       </span>
                     )}
