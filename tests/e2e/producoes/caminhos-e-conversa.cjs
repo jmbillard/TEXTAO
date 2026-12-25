@@ -159,6 +159,9 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const lapisDoProjeto = secao.locator('.cda-projeto .cdc-editar');
     if (await lapisDoProjeto.count()) {
       const cor = (b) => b.evaluate((e) => getComputedStyle(e).color);
+      // a cor muda com transição (o mouse ficou onde abriu o card): sem o hover e com a animação assentada
+      await p.mouse.move(0, 0);
+      await assentou(p);
       assert.equal(await cor(lapis), await cor(lapisDoProjeto), 'o lápis do Output na cor do lápis do Projeto');
     }
     await maisSubpasta.click();
@@ -536,9 +539,71 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
+/**
+ * O caminho sai no sistema de quem vê: o ajuste gravado em `/Volumes/…` aparece, se copia e se edita como caminho de
+ * rede no Windows (o servidor do volume sai do cadastro das atrações), e o caminho de rede do cadastro sai em
+ * `/Volumes/…` no Mac. Ver não muda o que está gravado.
+ */
+async function oCaminhoNoSistema(navegador, url, db) {
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  const gravado = { saida: '/Volumes/PROMO/À MÃO', projeto: '/Volumes/PROMO/PROJETOS/À MÃO', subpastas: [{ rotulo: 'CRÉDITOS', caminho: 'CRÉDITOS' }, { rotulo: 'SOCIAL', caminho: '/Volumes/PROMO/SOCIAL', solta: true }] };
+  const ajusteNoBanco = () => JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao);
+  const semEspacos = (t) => t.replace(/\s/g, '');
+  for (const sistema of ['win', 'mac']) {
+    db.prepare("UPDATE producoes SET atracao = 'Festa na Praça', caminhos_a_mao = ? WHERE id = ?").run(sistema === 'win' ? JSON.stringify(gravado) : null, festaId);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: LIA });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.goto(`${url}?sistema=${sistema}#/designer/producoes`);
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) await sp.click();
+    await festa.click();
+    const secao = p.getByRole('dialog').locator('.cu-secao[data-secao="caminhos"]');
+    await secao.waitFor();
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+    const naTela = async (cartao) => semEspacos(await secao.locator(`${cartao} .cdc-texto`).getAttribute('aria-label'));
+    const copiado = async (botao) => {
+      await botao.click();
+      return p.evaluate(() => navigator.clipboard.readText());
+    };
+    const esperado = sistema === 'win'
+      ? { saida: '\\\\arte-ficticia\\PROMO\\À MÃO', projeto: '\\\\arte-ficticia\\PROMO\\PROJETOS\\À MÃO', subpastas: ['\\\\arte-ficticia\\PROMO\\À MÃO\\CRÉDITOS', '\\\\arte-ficticia\\PROMO\\SOCIAL'] }
+      : { saida: '/Volumes/PROMO/OUTPUT/FESTA NA PRAÇA', projeto: '/Volumes/PROMO/PROJETOS/FESTA NA PRAÇA', subpastas: [] };
+    for (const qual of ['saida', 'projeto']) {
+      assert.equal(await naTela(`.cda-${qual}:not(.cdc-sub)`), semEspacos(esperado[qual]), `${sistema}: o ${qual} na tela`);
+      assert.equal(await copiado(secao.locator(`.cda-${qual}:not(.cdc-sub) .copiar-caminho-icone`)), esperado[qual], `${sistema}: o ${qual} copiado`);
+    }
+    const subs = secao.locator('[data-caminho="subpasta"]');
+    assert.equal(await subs.count(), esperado.subpastas.length);
+    for (const [i, caminho] of esperado.subpastas.entries()) {
+      assert.equal(await subs.nth(i).locator('.cdc-subpasta-nome').getAttribute('data-dica'), caminho, `${sistema}: a subpasta na dica`);
+      assert.equal(await copiado(subs.nth(i).getByRole('button', { name: /^Copiar o caminho da subpasta/ })), caminho, `${sistema}: a subpasta copiada`);
+    }
+    // o lápis abre no sistema de quem vê, e confirmar sem mudar não grava nada
+    await secao.locator('.cda-saida:not(.cdc-sub) .cdc-editar').click();
+    const campo = secao.getByRole('combobox', { name: 'O caminho: Output' });
+    assert.equal(await campo.inputValue(), esperado.saida, `${sistema}: o campo do lápis`);
+    await campo.press('Enter');
+    await campo.waitFor({ state: 'detached' });
+    if (sistema === 'win') {
+      assert.deepEqual(ajusteNoBanco(), gravado, 'ver não muda o gravado');
+      // tirar uma subpasta grava as outras como estavam
+      await secao.locator('[data-rotulo="CRÉDITOS"] .cdc-tirar').click();
+      await secao.locator('[data-rotulo="CRÉDITOS"]').waitFor({ state: 'detached' });
+      for (let i = 0; i < 50 && ajusteNoBanco().subpastas.length !== 1; i++) await p.waitForTimeout(100);
+      assert.deepEqual(ajusteNoBanco().subpastas, [gravado.subpastas[1]]);
+    }
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  db.prepare('UPDATE producoes SET caminhos_a_mao = NULL WHERE id = ?').run(festaId);
+}
+
 const passos = [
   ['osCaminhosEditaveis', (c) => osCaminhosEditaveis(c.navegador, c.url, c.db)],
+  ['oCaminhoNoSistema', (c) => oCaminhoNoSistema(c.navegador, c.url, c.db)],
   ['aConversa', (c) => aConversa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello)],
 ];
 
-module.exports = { passos, funcoes: { osCaminhosEditaveis, aConversa } };
+module.exports = { passos, funcoes: { osCaminhosEditaveis, oCaminhoNoSistema, aConversa } };

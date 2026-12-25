@@ -230,6 +230,17 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok(`a arte pronta com o copiar do output (${copiado})`);
       await coerente(p, 'só a pauta');
       await capturar(p, 'hoje-editor-com-pauta-computador-claro');
+      // o copiar no sistema de quem vê: o ajuste gravado em /Volumes sai como caminho de rede no Windows, e o do cadastro
+      // sai em /Volumes no Mac
+      const noSistema = async (sistema, ajuste) => {
+        s.db.prepare('UPDATE producoes SET caminhos_a_mao = ? WHERE claquete = ?').run(ajuste, COZINHA);
+        await p.goto(`${s.url}?sistema=${sistema}#/`);
+        await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar o output' }).click();
+        return p.evaluate(() => navigator.clipboard.readText());
+      };
+      assert.equal(await noSistema('win', JSON.stringify({ saida: '/Volumes/PROMO/À MÃO' })), '\\\\arte-ficticia\\PROMO\\À MÃO');
+      assert.equal(await noSistema('mac', null), '/Volumes/PROMO/OUTPUT/COZINHA DE VO');
+      ok('o copiar do output no sistema de quem vê, no Windows e no Mac');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

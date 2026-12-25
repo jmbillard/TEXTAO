@@ -1140,6 +1140,7 @@ export function FichaDaAtracao({
   // a pasta das bases é a da praça de quem olha: só quem tem apenas a SP vê a EDIT SP
   const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca: unicaPraca(minhasPracasNoPapel()) ?? 'RJ' };
   const conhecidos = useMemo(() => [...dados.atracoes.flatMap((x) => Object.values(x.caminhos ?? {})), ...(dados.pastasDoPadeiro ?? []), REGRA_DAS_BASES], [dados]);
+  const caminhosDeRede = useMemo(() => dados.caminhosDeRede ?? [], [dados]);
   const gravadas = pastasDaAtracao(a.caminhos);
   const editarAsPastas = Object.fromEntries(
     PASTAS_DA_FICHA.flatMap((p) => {
@@ -1224,6 +1225,7 @@ export function FichaDaAtracao({
         <CaminhosDaAtracao
           pastas={{ saida: pastasIndo.saida ?? gravadas.saida, projeto: pastasIndo.projeto ?? gravadas.projeto, subpastas }}
           conhecidos={conhecidos}
+          caminhosDeRede={caminhosDeRede}
           contexto={contexto}
           editar={editarAsPastas}
           mudarSubpastas={pode.pastas.includes('output') ? (l) => gravarSubpastas(l, subpastas) : undefined}

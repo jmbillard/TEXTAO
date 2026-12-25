@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
-import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
+import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca } from '../modelo/edicaoDoFilme';
 import type { QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
 import { FORMAS_DA_AGENDA, ROTULO_DO_ESTADO_DO_CARD, bolinhaDoCard, buscarNaAgenda, contarSemCard, estadoDoCard, caminhosDaFicha, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
@@ -576,7 +576,7 @@ export function CampoDoCadastro({
 function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; hoje: string; avisar: (t: string) => void; mudou: (id: string, campos: Partial<FilmeDaAgenda>) => void; trocouAExibicao: (exibicao: string) => Promise<void> }) {
   const podeEditar = armazenamento.tipo === 'servidor' && pode('filmes');
   const [editando, setEditando] = useState(false);
-  const [cadastro, setCadastro] = useState<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] } | null>(null);
+  const [cadastro, setCadastro] = useState<Awaited<ReturnType<typeof lerFichaDoFilme>> | null>(null);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [subindo, setSubindo] = useState(false);
   const [trocando, setTrocando] = useState<{ e: ExibicaoDoFilme; ancora: DOMRect } | null>(null);
@@ -816,6 +816,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       <CaminhosDoFilme
         caminhos={caminhosDaFicha(filme)}
         toqueNoCelular
+        caminhosDeRede={cadastro?.caminhosDeRede}
         mudar={podeEditar ? mudarCaminho : undefined}
         contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
       />
