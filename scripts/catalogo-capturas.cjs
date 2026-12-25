@@ -1,6 +1,6 @@
 // As capturas do catálogo (#447): sobe o app em desenvolvimento (o servidor e o Vite dos e2e, com dados fictícios e nada
 // para a rede), abre a Vitrine (`#/vitrine`), captura cada peça que tem vitrine, no claro e no escuro, e grava em
-// `docs/componentes/<peça>-claro.png` e `-escuro.png` (PNG, densidade 1, no máximo 1100 x 1400 px). Depois põe a imagem
+// `docs/componentes/<peça>-claro.png` e `-escuro.png` (PNG, densidade 1, numa janela de 1100 x 1400 px). Depois põe a imagem
 // na linha da peça em `docs/componentes.md` (e, na peça que mora dentro de outra, a imagem da peça de fora).
 // Junto das imagens vai o `<peça>.hash` do que as desenhou: o `tests/capturas-em-dia.test.ts` acusa a captura velha (#642).
 // Rode quando uma peça mudar ou entrar: NODE_PATH=$(npm root -g) npm run catalogo:capturas -- velhas
@@ -9,7 +9,6 @@ const { execFileSync } = require('node:child_process');
 const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { montar, abrir, CHEFE } = require('../tests/e2e/temas.cjs');
 
 let chromium;
 try {
@@ -18,6 +17,8 @@ try {
   console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run catalogo:capturas');
   process.exit(2);
 }
+// depois da checagem do Playwright: sem ele, a ajuda dos e2e responderia primeiro, com o comando de outra bateria
+const { montar, abrir, CHEFE } = require('../tests/e2e/temas.cjs');
 
 const RAIZ = join(__dirname, '..');
 const PASTA = join(RAIZ, 'docs', 'componentes');
@@ -92,14 +93,8 @@ async function capturarModo(b, s, modo, pecas, reduzido) {
       document.getElementById(`peca-${id}`).setAttribute('data-foto', '');
     }, peca.id);
     await p.waitForTimeout(150);
-    // a peça no topo da janela (que tem o tamanho máximo da captura): o recorte é em coordenadas da janela
-    const caixa = await alvo.evaluate((e) => {
-      e.scrollIntoView({ block: 'start', behavior: 'instant' });
-      const r = e.getBoundingClientRect();
-      return { x: Math.max(0, Math.floor(r.left)), y: Math.max(0, Math.floor(r.top)), width: Math.ceil(r.width), height: Math.ceil(r.height) };
-    });
-    const clip = { ...caixa, width: Math.min(caixa.width, LARGURA - caixa.x), height: Math.min(caixa.height, ALTURA_MAXIMA - caixa.y) };
-    await p.screenshot({ path: join(PASTA, arquivoDe(peca.id, modo)), clip });
+    // o elemento inteiro, também o mais alto que a janela
+    await alvo.screenshot({ path: join(PASTA, arquivoDe(peca.id, modo)) });
     feitas.push(peca.id);
   }
   await ctx.close();

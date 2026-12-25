@@ -1026,7 +1026,7 @@ interface DoBloco {
 /** O bloco recolhido (#113): uma coluna estreita com a sigla deitada no topo (#267; o nome inteiro só no leitor de tela) e a contagem de cada coluna;
     um clique mostra de novo. #284: as recolhidas ficam empilhadas numa coluna só, à esquerda (a `prod-pilha`); a vazia
     (sem nenhuma Produção) fica na pilha, com as contagens em zero, e não abre. */
-function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: DoBloco }) {
+export function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: DoBloco }) {
   const sigla = siglaDoBloco(b);
   const chegando = useChegando();
   const abre = !bloco.vazio;
@@ -1200,7 +1200,7 @@ const ICONE_DO_TAMANHO = { compacto: 'tamanho-compacto', medio: 'tamanho-medio',
 /** O botão do tamanho dos cards da coluna (#440; antes, o grande e compacto do #412), no canto direito do topo dela: só
     o ícone do tamanho de agora, com o nome no title e no aria-label ("Cards da Entrada: médios. Passar para
     completos"). Cada clique gira compacto → médio → completo, na coluna só desta praça (#457). */
-function BotaoDoTamanho({ k, tamanho, girar }: { k: ColunaDoBloco; tamanho: TamanhoDoCard; girar: (k: ColunaDoBloco) => void }) {
+export function BotaoDoTamanho({ k, tamanho, girar }: { k: ColunaDoBloco; tamanho: TamanhoDoCard; girar: (k: ColunaDoBloco) => void }) {
   const nome = `Cards da ${ROTULO_DA_COLUNA[k]}: ${NOME_DO_TAMANHO[tamanho]}. Passar para ${NOME_DO_TAMANHO[proximoTamanho(tamanho)]}`;
   return (
     <button type="button" className="botao-icone pequeno prod-tamanho" data-tamanho={tamanho} title={nome} aria-label={nome} onClick={() => girar(k)}>
@@ -1215,7 +1215,7 @@ type ItemDaColuna = { tipo: 'dia'; dia: string | null; n: number; recolhida: boo
 /** O rótulo da seção "Em aprovação" no topo da Produzindo (#402): o rótulo de grupo da Pauta (em caixa-alta, discreto).
     Só separa: o status muda pelo card (soltar um card ali não muda nada). #408: recolhe como as divisórias do dia (a
     mesma peça, a `DivisoriaRecolhivel`), com a contagem à vista quando recolhida, e fica lembrada por pessoa. */
-function SecaoEmAprovacao({ n, recolhida, alternar }: { n: number; recolhida: boolean; alternar: () => void }) {
+export function SecaoEmAprovacao({ n, recolhida, alternar }: { n: number; recolhida: boolean; alternar: () => void }) {
   return <DivisoriaRecolhivel nome={EM_APROVACAO} n={n} conta={plural(n, 'card', 'cards')} recolhida={recolhida} alternar={alternar} className="prod-secao" atributos={{ 'data-secao': 'em-aprovacao' }} />;
 }
 

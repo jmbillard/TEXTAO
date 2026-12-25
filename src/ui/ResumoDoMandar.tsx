@@ -109,7 +109,7 @@ type CampoQueVai = [nome: string, valor: ReactNode];
  * @param corpo as seções do meio; `sair` fecha o balão e, fechado, faz o que pediram
  * @param aoMandar o que o botão principal (ou o Enter) faz, depois de o balão fechar
  */
-function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, corpo, aoMandar, fechar }: { ancora: DOMRect; celular: boolean; titulo: string; subtitulo: string; pode: boolean; rotulo: ReactNode; vai: CampoQueVai[]; corpo: (sair: (entao?: () => void) => void) => ReactNode; aoMandar: () => void; fechar: () => void }) {
+function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, corpo, aoMandar, fechar, emLinha }: { emLinha?: boolean; ancora: DOMRect; celular: boolean; titulo: string; subtitulo: string; pode: boolean; rotulo: ReactNode; vai: CampoQueVai[]; corpo: (sair: (entao?: () => void) => void) => ReactNode; aoMandar: () => void; fechar: () => void }) {
   const [fechando, setFechando] = useState(false);
   const depois = useRef<(() => void) | null>(null);
   const aoFechar = useRef(fechar);
@@ -140,11 +140,13 @@ function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, 
       e.preventDefault();
       enter.current();
     };
+    if (emLinha) return;
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, []);
+  }, [emLinha]);
   return (
     <BalaoDeEscolha
+      emLinha={emLinha}
       className={`resumo-do-mandar${fechando ? ' fechando' : ''}`}
       // P28 (teste de uso, 19/12/2026): o segundo clique no botão que abriu não fecha o resumo
       ancoraFica
@@ -197,7 +199,7 @@ function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, 
  * @param mandar manda; com palpites, o botão principal os confirma antes (`comPalpites`: há o que gravar antes de ir)
  * @param fechar chamado depois que o balão termina de fechar
  */
-export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = true, ir, confirmarTodos, mandar, fechar }: { ancora: DOMRect; resumo: Resumo; vai: OQueVai; celular?: boolean; pronto?: boolean; ir: (linha: LinhaDoMandar) => void; confirmarTodos: () => void; mandar: (comPalpites: boolean) => void; fechar: () => void }) {
+export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = true, ir, confirmarTodos, mandar, fechar, emLinha }: { /** o balão no lugar (a Vitrine) */ emLinha?: boolean; ancora: DOMRect; resumo: Resumo; vai: OQueVai; celular?: boolean; pronto?: boolean; ir: (linha: LinhaDoMandar) => void; confirmarTodos: () => void; mandar: (comPalpites: boolean) => void; fechar: () => void }) {
   const { palpites } = resumo;
   const campos: CampoQueVai[] = [
     ['Claquete', vai.claquete || '—'],
@@ -218,6 +220,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
   };
   return (
     <CascaDoResumo
+      emLinha={emLinha}
       ancora={ancora}
       celular={celular}
       titulo={resumo.titulo}
@@ -286,7 +289,7 @@ export interface OQueEnvia {
  * @param pronto nada sendo mandado: o botão do balão espera por ele
  * @param ir leva às pendências; o balão fecha antes
  */
-export function ResumoDoEnviar({ ancora, celular = false, vai, pendencias, rotulo, icone, oQueFaz, pronto = true, ir, enviar, fechar }: { ancora: DOMRect; celular?: boolean; vai: OQueEnvia; pendencias: readonly { id: string; texto: string }[]; rotulo: string; icone?: ReactNode; oQueFaz: string; pronto?: boolean; ir: (pendencia: string) => void; enviar: () => void; fechar: () => void }) {
+export function ResumoDoEnviar({ ancora, celular = false, vai, pendencias, rotulo, icone, oQueFaz, pronto = true, ir, enviar, fechar, emLinha }: { emLinha?: boolean; ancora: DOMRect; celular?: boolean; vai: OQueEnvia; pendencias: readonly { id: string; texto: string }[]; rotulo: string; icone?: ReactNode; oQueFaz: string; pronto?: boolean; ir: (pendencia: string) => void; enviar: () => void; fechar: () => void }) {
   const { titulo, subtitulo } = resumoDoEnviar(pendencias.length, rotulo);
   const campos: CampoQueVai[] = [
     ['Claquete', vai.claquete || '—'],
@@ -296,6 +299,7 @@ export function ResumoDoEnviar({ ancora, celular = false, vai, pendencias, rotul
   ];
   return (
     <CascaDoResumo
+      emLinha={emLinha}
       ancora={ancora}
       celular={celular}
       titulo={titulo}

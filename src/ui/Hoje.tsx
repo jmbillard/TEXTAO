@@ -147,7 +147,7 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
  * botão à direita), para o roteiro, que não é uma Produção. No Voltou para você, o comentário e a alteração embaixo.
  * O clique abre o roteiro (o escrito, na folha de escrita).
  */
-function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode; /** o que o item pede embaixo (#425: quem mandou para aprovar) */ pedido?: ReactNode }) {
+export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode; /** o que o item pede embaixo (#425: quem mandou para aprovar) */ pedido?: ReactNode }) {
   useApelidos();
   const apelido = apelidoDoRoteiro(r.id);
   const nome = apelido || r.claquete;
@@ -274,7 +274,7 @@ const MARCA_DA_CURTA: Record<OndeMora, { marca: string; bloco: string }> = {
  * "sua pauta", "no Panorama") e "atrasada"; o toque leva até ele no bloco dele (a rolagem e o foco), sem repetir o card
  * inteiro.
  */
-function LinhaCurta({ c, onde, ir, abre = false }: { c: CardDaProducao; onde: OndeMora; ir: (origem: HTMLElement) => void; /** #573: o toque abre o card (o do Panorama), em vez de levar até ele */ abre?: boolean }) {
+export function LinhaCurta({ c, onde, ir, abre = false }: { c: CardDaProducao; onde: OndeMora; ir: (origem: HTMLElement) => void; /** #573: o toque abre o card (o do Panorama), em vez de levar até ele */ abre?: boolean }) {
   useApelidos();
   const nome = apelidoDaProducao(c.id) || c.claquete || 'Sem claquete';
   const { marca, bloco } = MARCA_DA_CURTA[onde];
@@ -301,7 +301,7 @@ function comQuem(t: PessoaDaEquipe['trabalho']): string {
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
     (de folga, na cor do atraso) com quem ela divide cards, e a carga, a mesma peça da cabeça dos grupos das
     Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). */
-function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
+export function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
   const fora = foraHoje(p.hoje);
   const com = comQuem(p.trabalho);
   return (
@@ -398,7 +398,7 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
  * o mesmo desenho do item do `CardDaTela` (a bolinha à esquerda, o título com a etiqueta numa linha, os números
  * embaixo e o botão à direita), para o que não é um card.
  */
-function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
+export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
   return (
     <div className="prod-card item hoje-resumo-item" data-resumo={id}>
       <BolinhaDeEstado estado={estado} />
@@ -522,7 +522,7 @@ function useAvisosDoHoje() {
 /** Um aviso: a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card. O clique leva ao card; o × tira. Com
     `curto` (#561, a linha de cabeças): o primeiro nome, o que fez, quando e em qual card numa linha e, embaixo, o que
     disse numa linha só, cortado. */
-function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void; curto?: boolean }) {
+export function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void; curto?: boolean }) {
   const quando = quandoDoAviso(a.quando, hoje);
   // a versão nova do roteiro (#572) já está no que a pessoa fez ("passou o roteiro para a V2"): sem a frase entre aspas
   const frase = a.tipo !== 'versao' && (!!a.texto || !!a.arquivos);

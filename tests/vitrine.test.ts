@@ -77,6 +77,8 @@ describe('a tela da Vitrine (#445)', () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    // o jsdom não tem o `scrollIntoView`, que a lista aberta chama
+    Element.prototype.scrollIntoView = () => {};
     const { createElement, act } = await import('react');
     const { createRoot } = await import('react-dom/client');
     const { Vitrine } = await import('../src/ui/Vitrine');

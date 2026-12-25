@@ -8,7 +8,8 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { vi } from 'vitest';
 import captura from '../../scripts/captura.json';
-import { indexar, lerFolha, mediaVale, type Regra } from './css';
+import { passadas } from '../../src/ui/passadaDoGrifo';
+import { indexar, lerFolha, mediaVale, type Folha, type Regra } from './css';
 
 /** Os atributos que não mudam pixel; o que muda por causa deles já vem pelas regras de CSS que casam. */
 const NAO_APARECE = /^(class|id|title|for|role|tabindex|name|href|target|rel|alt|autocomplete|autocorrect|autocapitalize|spellcheck|draggable|translate|enterkeyhint|inputmode|contenteditable|inert|data-.*|aria-.*)$/;
@@ -30,17 +31,19 @@ export function prepararAmbiente() {
   vi.stubGlobal('fetch', () => new Promise(() => {}));
   Element.prototype.scrollIntoView = () => {};
   HTMLCanvasElement.prototype.getContext = () => null;
+  // a passada do grifo lembra quem já passou: sem isto, o desenho de uma peça dependia das montadas antes
+  passadas.aoAparecer = () => ({ anima: false, atrasoMs: 0 });
 }
 
 function matchMediaDe(reduzido: boolean) {
   return (q: string) => ({ matches: q.includes('prefers-reduced-motion') ? reduzido : mediaVale(q.replace(/^\s*screen and /, '')), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 }
 
-/** O que muda com a ordem da montagem: os ids que o React e as peças geram e o atraso da cascata (a passada do grifo). */
-const semVariaveisDaRodada = (t: string) => t.replace(/(«|:|_)r[0-9a-z]*(»|:|_)/g, '#').replace(/blob:[^\s"')]+/g, 'blob:').replace(/--atraso: \d+ms;?/g, '');
+/** O que muda com a ordem da montagem: os ids que o React e as peças geram. */
+const semVariaveisDaRodada = (t: string) => t.replace(/(«|:|_)r[0-9a-z]*(»|:|_)/g, '#').replace(/blob:[^\s"')]+/g, 'blob:');
 
-export function desenhista(regras: Regra[] = lerFolha()) {
-  const indice = indexar(regras);
+export function desenhista(folha: Folha = lerFolha()) {
+  const indice = indexar(folha.regras);
   const usados = (texto: string) => [...texto.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
   const escrever = (r: Regra, d: string) => `${r.condicao}${r.pseudo}{${d}}`;
 
@@ -52,18 +55,29 @@ export function desenhista(regras: Regra[] = lerFolha()) {
     const andar = (e: Element, fundo: number) => {
       const regras = casam(e);
       const estilo: string[] = [];
+      const animacoes: string[] = [];
       for (const r of regras)
         for (const d of r.declaracoes) {
           const token = /^(--[\w-]+)\s*:/.exec(d)?.[1];
           if (token) tokens.set(token, [...(tokens.get(token) ?? []), escrever(r, d)]);
+          else if (d.startsWith('animation')) animacoes.push(d);
           else {
             estilo.push(escrever(r, d));
             usados(d).forEach((u) => pedidos.add(u));
           }
         }
+      // a captura zera a duração: da animação só fica o último quadro, e só quando ela o segura (`forwards`, `both`)
+      if (animacoes.some((d) => /\b(forwards|both)\b/.test(d)))
+        for (const nome of new Set(animacoes.flatMap((d) => d.split(/[\s,:]+/)))) {
+          const fim = folha.quadros.get(nome);
+          if (!fim?.length) continue;
+          estilo.push(`@${nome}{${fim.join(';')}}`);
+          fim.forEach((d) => usados(d).forEach((u) => pedidos.add(u)));
+        }
       const atributos = [...e.attributes]
-        .filter((a) => !NAO_APARECE.test(a.name))
-        .map((a) => `${a.name}=${a.value}`)
+        // `style=""` é o que sobra de um estilo tirado: não desenha nada
+        .filter((a) => !NAO_APARECE.test(a.name) && !(a.name === 'style' && !a.value.trim()))
+        .map((a) => `${a.name}=${a.value.replace(/#[0-9a-f]{3,8}\b/gi, (cor) => cor.toLowerCase())}`)
         .sort();
       atributos.forEach((a) => usados(a).forEach((u) => pedidos.add(u)));
       const valor = e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement ? `valor=${e.value}` : '';
@@ -104,6 +118,8 @@ export function desenhista(regras: Regra[] = lerFolha()) {
     const raiz = createRoot(caixa, { onUncaughtError: (e) => erros.push(String(e)) });
     try {
       await act(async () => raiz.render(conteudo));
+      // o que chega sob demanda (o editor do texto do card) precisa chegar antes, ou o hash dependia da ordem
+      await act(async () => void (await vi.dynamicImportSettled()));
       for (let i = 0; i < 10; i++) await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
       return { hash: createHash('sha256').update(assinar(reduzido)).digest('hex').slice(0, 16), erros };
     } finally {

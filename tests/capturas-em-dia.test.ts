@@ -67,5 +67,19 @@ describe('a prova de que a checagem pega (#642)', () => {
     expect(await hashDe(CSS.replace('--outro: white', '--outro: blue'))).toBe(antes);
     expect(await hashDe(`${CSS} .caixa:hover { color: red; } :root[data-estilo='retro'] .caixa { color: red; } @media (max-width: 600px) { .caixa { color: red; } }`)).toBe(antes);
     expect(await hashDe(CSS.replaceAll('.caixa', '.moldura'), 'Show', 'moldura')).toBe(antes);
+    expect(await hashDe(`${CSS} .caixa { color: #fffefb; }`)).toBe(await hashDe(`${CSS} .caixa { color: #FFFEFB; }`));
+  });
+
+  it('da animação, só o último quadro que ela segura', async () => {
+    const com = (fim: string, enchimento = 'both', duracao = '1s') => hashDe(`${CSS} .caixa { animation: entra ${duracao} ${enchimento}; } @keyframes entra { from { opacity: 0; } to { opacity: ${fim}; } }`);
+    const antes = await com('1');
+    expect(await com('0.5')).not.toBe(antes);
+    expect(await com('1', 'both', '2s')).toBe(antes);
+    expect(await com('0.5', 'ease')).toBe(await com('1', 'ease'));
+  });
+
+  it('o style vazio não conta', async () => {
+    const com = async (style?: object) => (await desenhista(lerFolha([CSS])).desenhar('Exemplo', createElement('p', { className: 'caixa', ref: (e: HTMLElement | null) => void (style && e?.setAttribute('style', '')) }, 'Show'))).hash;
+    expect(await com({})).toBe(await com());
   });
 });

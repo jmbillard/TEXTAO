@@ -99,7 +99,7 @@ const COLUNAS: { id: ColunaDaOrdem | null; nome: string; classe: string }[] = [
  * A aba Pessoas: o "Precisa de você" e a tabela densa.
  * @param mudar a ação nas Pessoas (vale na hora), com a frase do aviso; devolve se deu certo
  */
-function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: Mudar; busca: string; recarregar: () => void; avisar: (t: string) => void }) {
+export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: Mudar; busca: string; recarregar: () => void; avisar: (t: string) => void }) {
   const [escolha, setEscolha] = useState<Escolha>(null);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [filtro, setFiltro] = useState<Omit<FiltroDasPessoas, 'busca'>>({ papel: null, praca: null });

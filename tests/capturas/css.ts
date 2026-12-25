@@ -112,26 +112,40 @@ function peso(seletor: string): number {
   return ids * 10000 + classes * 100 + elementos;
 }
 
-/** A captura zera as animações e as transições: a duração, o atraso e os quadros não mudam a imagem. */
-const NAO_APARECE = /^(animation|transition|cursor|caret-color|will-change|user-select|-webkit-user-select|touch-action|scroll-behavior|overscroll-behavior|-webkit-tap-highlight-color)/;
+/** O que não aparece numa imagem parada. A animação fica: o último quadro dela pode valer na captura (`desenho.ts`). */
+const NAO_APARECE = /^(transition|cursor|caret-color|will-change|user-select|-webkit-user-select|touch-action|scroll-behavior|overscroll-behavior|-webkit-tap-highlight-color)/;
 /** Estados que a captura nunca tem: o ponteiro em cima, o clique e o foco do teclado. */
 const SO_NO_GESTO = /:(hover|active|focus-visible)\b/;
 const PSEUDO = /::?(before|after|placeholder|selection|marker|backdrop|first-letter|first-line|file-selector-button|-webkit-[\w-]+|-moz-[\w-]+)(\([^)]*\))?/g;
 
+export interface Folha {
+  regras: Regra[];
+  /** as declarações do último quadro (`to`, `100%`) de cada `@keyframes`, pelo nome */
+  quadros: Map<string, string[]>;
+}
+
+/** As declarações que aparecem numa imagem parada; as cores em hexadecimal, em minúsculas (maiúscula não muda a cor). */
+const declaracoesDe = (corpo: string) =>
+  partes(corpo, ';')
+    .map((d) => d.replace(/\s+/g, ' ').replace(/#[0-9a-f]{3,8}\b/gi, (cor) => cor.toLowerCase()))
+    .filter((d) => !NAO_APARECE.test(d));
+
+const ultimoQuadro = (corpo: string) => blocos(corpo).flatMap((q) => (partes(q.cabeca, ',').some((p) => p === 'to' || p === '100%') ? declaracoesDe(q.corpo) : []));
+
 /** As regras de `css` (os arquivos do app, na ordem), sem as que a captura nunca vê. */
-export function lerFolha(css: string[] = arquivosNaOrdem().map((f) => readFileSync(f, 'utf8'))): Regra[] {
+export function lerFolha(css: string[] = arquivosNaOrdem().map((f) => readFileSync(f, 'utf8'))): Folha {
   const regras: Regra[] = [];
+  const quadros = new Map<string, string[]>();
   let ordem = 0;
   const ler = (css: string, condicao: string, reduzido: boolean) => {
     for (const { cabeca, corpo } of blocos(css)) {
       if (cabeca.startsWith('@media')) {
         const consulta = cabeca.slice(6).trim();
         if (mediaVale(consulta)) ler(corpo, `${condicao}${cabeca} `, reduzido || /prefers-reduced-motion:\s*reduce/.test(consulta));
-      } else if (cabeca.startsWith('@container') || cabeca.startsWith('@supports') || cabeca.startsWith('@layer')) ler(corpo, `${condicao}${cabeca} `, reduzido);
+      } else if (cabeca.startsWith('@keyframes')) quadros.set(cabeca.slice('@keyframes'.length).trim(), ultimoQuadro(corpo));
+      else if (cabeca.startsWith('@container') || cabeca.startsWith('@supports') || cabeca.startsWith('@layer')) ler(corpo, `${condicao}${cabeca} `, reduzido);
       else if (!cabeca.startsWith('@')) {
-        const declaracoes = partes(corpo, ';')
-          .map((d) => d.replace(/\s+/g, ' '))
-          .filter((d) => !NAO_APARECE.test(d));
+        const declaracoes = declaracoesDe(corpo);
         if (!declaracoes.length) continue;
         ordem++;
         for (const completo of partes(cabeca.replace(/\s+/g, ' '), ',')) {
@@ -148,7 +162,7 @@ export function lerFolha(css: string[] = arquivosNaOrdem().map((f) => readFileSy
     }
   };
   for (const folha of css) ler(folha.replace(/\/\*[\s\S]*?\*\//g, ''), '', false);
-  return regras;
+  return { regras, quadros };
 }
 
 /** O que o elemento precisa ter para a regra casar: o id, a classe ou a marca do último pedaço do seletor. */

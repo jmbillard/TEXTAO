@@ -101,7 +101,7 @@
 
 /* o balão que, no app, abre solto embaixo do botão (absoluto): na vitrine ele fica dentro do palco, na caixa da variação */
 .vitrine-palco .painel-compartilhar { position: relative; top: auto; right: auto; max-width: 100%; animation: none; }
-.vitrine-palco :is(h1, h2, h3) { max-width: 100%; overflow-wrap: anywhere; }
+.vitrine-palco :is(h1, h2, h3):not(.quadro-coluna-topo, .quadro-coluna-topo *, .prod-bloco *) { max-width: 100%; overflow-wrap: anywhere; }
 
 /* o convite compacto (`container: compacto / inline-size`) não tem largura de conteúdo: solto no palco, que é flex, ele
    encolhe a zero e o título quebra uma letra por linha. No app ele ocupa a coluna da faixa da Fila: aqui, a largura do palco */
@@ -128,3 +128,24 @@
 /* a Ajuda aberta: o balão desce do "?" e precisa do lugar dele */
 .vitrine-ajuda { min-height: 130px; }
 .vitrine-ajuda .cfg-ajuda-texto { width: 280px; }
+/* o que no app abre por cima (o seletor da atração, a lista dos nomes), aberto no lugar */
+.vitrine-aberto .seletor-atracao { position: static; animation: none; }
+/* a largura que a peça tem no app (#642): solta no palco, que é flex, ela encolhia até o conteúdo e a captura a mostrava
+   cortada. A lateral do roteiro (280 px no mínimo), o cartão das Pendências, os campos da ficha do filme e o bloco do Hoje
+   (com o recuo que o `.hoje-arranjo` dá) */
+.vitrine-lateral { width: 280px; }
+.vitrine-palco > .pd-tela, .vitrine-palco > .falta-linha { width: 100%; max-width: 860px; margin: 0; }
+.vitrine-ficha { width: 100%; max-width: 360px; margin: 0; }
+.vitrine-hoje { --recuo: 18px; width: 100%; }
+/* a peça que na tela é fixa e cobre tudo: a caixa a segura (o `translate` faz dela a janela do que é fixo) */
+.vitrine-tela { position: relative; translate: 0; width: 100%; height: 300px; overflow: hidden; }
+.vitrine-capa { width: 120px; aspect-ratio: 2 / 3; position: relative; }
+.vitrine-mapa { width: 100%; height: 40px; position: relative; }
+.vitrine-inteira { width: 100%; min-width: 0; }
+.vitrine-palco .vista-folha { position: static; }
+.vitrine-palco .pagina { min-height: 0; padding: 0; }
+.vitrine-ficha-larga .ficha-filme-campo:first-child { flex: 1 1 auto; }
+.vitrine-menu { position: relative; width: 100%; min-height: 130px; }
+/* a Lista das Produções ocupa a janela inteira no app: aqui, na largura dela, reduzida para caber (como a barra da fileira) */
+.vitrine-janela { width: 1040px; max-width: none; zoom: 0.66; }
+.vitrine-palco > .vitrine-janela { max-width: none; }
