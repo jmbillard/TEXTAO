@@ -7,7 +7,7 @@ import { codigoDasVersoes, letraDoPadrao, lerVersoesConhecidas, type Versao } fr
 export interface LinhaDaEdicao {
   dia: string;
   editor: string;
-  /** a claquete como a pauta da edição a escreve */
+  /** a claquete como a Pauta a escreve */
   claquete: string;
   turno: { inicio: string; fim?: string } | null;
 }

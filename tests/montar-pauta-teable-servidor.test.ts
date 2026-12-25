@@ -1,11 +1,11 @@
 // @vitest-environment node
 /* Montar a pauta: gravar no Teable e a chave da virada (#134), pela API, com o Teable falso (nada sai para a rede).
    A chave fica na Configuração, só para administradores, e vem desligada: publicar não grava no Teable. Ligada,
-   publicar grava o dia na tabela da pauta da edição (EDICAO_producao), no formato do n8n: uma linha por demanda, com a
+   publicar grava o dia na tabela da pauta (EDICAO_producao), no formato do n8n: uma linha por demanda, com a
    claquete, o editor (o link para o cadastro), a data e o expediente; os avisos e o recado do dia como linhas com a
    caixinha de anotação. Republicar ajusta as linhas do dia sem duplicar (o vínculo de cada item publicado com o registro
    fica no SQLite), o rascunho nunca vai, e desfazer a publicação volta o Teable para a anterior (ou tira o dia). Depois
-   da virada, na Pauta da edição vale o publicado: o Teable daquele dia é o espelho. Publicar só apaga do dia o que o
+   da virada, na Pauta vale o publicado: o Teable daquele dia é o espelho. Publicar só apaga do dia o que o
    n8n gravou e casa com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no Teable, fora da
    tela. Nomes e claquetes fictícios; 27/11/2026 é uma sexta. */
 import { createServer, type Server } from 'node:http';
@@ -155,11 +155,11 @@ describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
       { claquete: 'Corujão 28/11 (A)', editor: { id: 'recE2' }, data: sp(SEXTA, '00:00'), expediente_inicio: sp(SEXTA, '14:00'), expediente_fim: sp(SEXTA, '22:53'), anotacao: null, alterado_em: d.publicacao.em },
       { claquete: 'Reunião geral às 15h', editor: null, data: sp(SEXTA, '00:00'), expediente_inicio: null, expediente_fim: null, anotacao: true, alterado_em: d.publicacao.em },
     ]);
-    // só na tabela da pauta da edição, da base do PROMeiro
+    // só na tabela da pauta, da base do PROMeiro
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).every((p: string) => p.includes(`/api/table/${TABELA_DA_PAUTA}/record`))).toBe(true);
   });
 
-  it('depois da virada, na Pauta da edição vale o publicado; o dia que o PROMeiro não gravou continua com o Teable', async () => {
+  it('depois da virada, na Pauta vale o publicado; o dia que o PROMeiro não gravou continua com o Teable', async () => {
     const p: { linhas: Linha[] } = await (await lia(`/api/pauta/dia?dia=${SEXTA}`)).json();
     // a COMUNICAÇÃO publicada (uma tarefa de um rascunho de antes do #199) vai ao Teable, mas fica fora da tela
     expect(p.linhas.map((l) => `${l.editor || '—'}: ${l.texto}`)).toEqual(['Rui Teixeira: Noite de Gala 27/11 (DP)', 'Rui Teixeira: VEM PRONTA', 'Elis Furtado: Corujão 28/11 (A)', '—: Reunião geral às 15h']);

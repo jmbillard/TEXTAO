@@ -36,7 +36,7 @@ const linhas = () => [
 ];
 const designers = () => [registro('recDesignerAna', { designer: 'Ana Souza', email: 'ana@empresa.com', designer_ID: 'membroAna', status: 'ativo' })];
 const redatores = () => [registro('recRedRita', { redator: 'Rita Lemos', email: 'rita@empresa.com' })];
-/** Uma linha da Pauta da edição: o dia (AAAA-MM-DD) e o editor, com o turno da manhã. */
+/** Uma linha da Pauta: o dia (AAAA-MM-DD) e o editor, com o turno da manhã. */
 function naPauta(id: string, claquete: string, editor: string, dia: string) {
   const sp = (h: string) => new Date(`${dia}T${h}:00-03:00`).toISOString();
   return { id, fields: { claquete, key: claquete.toUpperCase(), editor: { id: `rec${editor.replace(/\W/g, '')}`, title: editor }, data: sp('00:00'), expediente_inicio: sp('06:00'), expediente_fim: sp('15:00'), anotacao: null, alterado_em: ha(0) } };

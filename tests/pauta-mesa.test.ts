@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buscarNaPauta, contaDoEditor, ehDaPessoa, recadoDoDia, veOQueSobrou, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
 
-/* A Pauta da edição como no mock-up (#162): o "Minha pauta" de quem é editor, a contagem do dia (as claquetes com a
+/* A Pauta como no mock-up (#162): o "Minha pauta" de quem é editor, a contagem do dia (as claquetes com a
    arte entregue), o recado do dia (o aviso sem editor) e a busca por claquete, atração e editor. */
 
 let n = 0;

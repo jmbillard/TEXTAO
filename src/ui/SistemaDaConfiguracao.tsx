@@ -26,7 +26,7 @@ import { Vagas } from './vagas';
 const AJUDA_DO_BANCO =
   'O banco do PROMeiro e o backup diário: uma cópia inteira por dia, guardada pelos dias de BACKUPS, no volume do banco e, com BACKUP_FORA (um caminho montado de fora), também fora da máquina. Os roteiros, as versões e os originais ficam para sempre; os avisos já vistos e os envios antigos do cartão do Teams saem sozinhos. O "ver tudo" mede cada tabela. Muda no Portainer.';
 const AJUDA_DA_VIRADA =
-  'A virada da pauta da edição (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta da edição do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
+  'A virada da pauta (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
 
 /* ---------- as Conexões (#76) ---------- */
 

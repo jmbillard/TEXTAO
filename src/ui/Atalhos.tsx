@@ -123,7 +123,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
   },
   comparar: { titulo: 'Comparar', linhas: [['Esc', 'Fecha menus e balões']] },
   pauta: {
-    titulo: 'Pauta da edição',
+    titulo: 'Pauta',
     linhas: [
       ['← →', 'Semana (ou dia) anterior e próxima'],
       ['Esc', 'Fecha o balão do aviso e a ficha'],

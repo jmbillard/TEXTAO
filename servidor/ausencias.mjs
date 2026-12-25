@@ -163,7 +163,7 @@ export function criarAusencias(db) {
       if (typeof id !== 'string' || !ID.test(id)) throw erro('Falta a demanda.');
       q.distribuida.run(dia, id);
     },
-    /** As ausências que tocam o período (de `primeiro` a `ultimo`), para a Pauta da edição. */
+    /** As ausências que tocam o período (de `primeiro` a `ultimo`), para a Pauta. */
     noPeriodo: (primeiro, ultimo) => q.noPeriodo.all(ultimo, primeiro).map(daLinha),
     /** O histórico de uma pessoa (ou de todas): as marcadas e as apagadas, a mais nova primeiro. */
     historico: (editor) => {

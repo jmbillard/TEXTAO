@@ -146,7 +146,7 @@ const OPCOES_DO_AGRUPAMENTO: readonly OpcaoDoSeletor<Agrupamento>[] = [
 ];
 
 interface Props {
-  /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
+  /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta e o perfil */
   topo: ReactNode;
   /** as Produções da edição (#236): a mesma tela, com as claquetes da pauta da praça de quem edita e o estado da edição
       (src/modelo/producoesDaEdicao.ts); o card abre o card aberto universal da Pauta, no ponto de vista do editor */

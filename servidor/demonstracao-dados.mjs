@@ -2,7 +2,7 @@
    ou servidor é de verdade. Entram pelo próprio app (as rotas das telas), cada pedido como uma das pessoas fictícias,
    com o relógio andando: a história começa duas semanas antes de hoje e chega até agora.
    - os cadastros: as atrações (com a categoria e as pastas), os redatores, os designers e os editores;
-   - a escala da arte e a pauta da edição dos últimos dias (publicada) e de amanhã (rascunho);
+   - a escala da arte e a Pauta dos últimos dias (publicada) e de amanhã (rascunho);
    - os roteiros escritos no PROMeiro em todos os estados do ciclo e um roteiro de fora, na Fila;
    - uma campanha com algumas Produções;
    - as Produções em todas as etapas, com a linha do tempo. */
@@ -343,7 +343,7 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   const { campanha } = await p(NARA, 'POST', '/api/campanhas', { nome: 'Fim de ano no ar' });
   await p(NARA, 'POST', `/api/campanhas/${campanha.id}/producoes`, { producoes: [arena.id, domingo.id, cozinha.id, pipoca.id], liga: true });
 
-  /* ---------- a pauta da edição: os dias publicados e o rascunho de amanhã ---------- */
+  /* ---------- a Pauta: os dias publicados e o rascunho de amanhã ---------- */
   const base = (claquete) => claquete.replace(/\s*\([A-Z]+\)$/, '');
   const posicoes = (dia, linhas) => linhas.map(([turno, editor, horario, demandas, avisos = []], i) => ({ id: `demo-${dia}-${i}`, turno, editor, ilha: '', horario, demandas: demandas.map((texto, k) => ({ id: `demo-${dia}-${i}-${k}`, texto })), avisos: avisos.map((texto, k) => ({ id: `demo-${dia}-${i}-a${k}`, texto })) }));
   const pauta = {

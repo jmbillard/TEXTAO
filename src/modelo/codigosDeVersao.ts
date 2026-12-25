@@ -1,5 +1,5 @@
 /* O universo dos códigos de versão (#442): os códigos das versões da chamada que o PROMeiro aceita, cada um com o que
-   quer dizer, como dado da Configuração. A pauta da edição manda, mas só vale o código que está no universo; o que não
+   quer dizer, como dado da Configuração. A Pauta manda, mas só vale o código que está no universo; o que não
    está nele é nome (o título ou o complemento), nunca versão (#439). Sem nada salvo, valem os de fábrica.
 
    As seis letras do dia (M D P N A H) combinam entre si ("AH", "PNAH") e saem na ordem de exibição (#280); qualquer

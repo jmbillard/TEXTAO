@@ -1123,7 +1123,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       },
     },
   });
-  // as preferências de cada pessoa (#101), no SQLite: a última área usada, o arranjo da Pauta da edição…
+  // as preferências de cada pessoa (#101), no SQLite: a última área usada, o arranjo da Pauta…
   const preferencias = criarPreferencias(db);
   // a claquete editada, marcada por quem editou no card aberto (#233)
   const editadas = criarEditadas(db);
@@ -1240,7 +1240,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * a coordenação, o designer e o redator: POST …/nome { nome } (renomear), POST …/producoes { producoes: [ids], liga }
    * (ligar ou tirar várias) e o pôster (#256: PUT …/poster, POST …/poster/tirar e …/poster/desfazer; o GET …/poster
    * é de todos). Só o administrador e quem criou: POST …/apagar e …/desfazer-apagar. Só o PROMeiro: nada vai ao Trello
-   * nem ao Teable (a Pauta da edição é só lida).
+   * nem ao Teable (a Pauta é só lida).
    */
   async function rotaDaCampanha(req, res, eu, id, acao) {
     const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
@@ -1291,7 +1291,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Quantos dias da Pauta a página da campanha lê, no máximo (#180). */
   const DIAS_DA_PAUTA_DA_CAMPANHA = 42;
   /**
-   * As claquetes da Pauta da edição das Produções (#180, a página da campanha): a mesma junção da Pauta (a do Teable e
+   * As claquetes da Pauta das Produções (#180, a página da campanha): a mesma junção da Pauta (a do Teable e
    * a publicada no PROMeiro) e o mesmo cruzamento com a Produção (`cruzarComAProducao`). Os dias: da entrada mais velha
    * ao prazo ou à exibição mais longe (no máximo os últimos 42). Com a Pauta fora do ar, só a publicada, e o motivo em `erro`.
    * @returns { linhas: [{ producao, dia, editor, claquete, turno }], erro? }
@@ -1426,7 +1426,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const limiteDaApi = criarLimiteDePedidos({ agora: relogio });
   // a API da escala da arte (#385): os pedidos com um token certo, por minuto, à parte dos da API das Produções
   const limiteDaApiDaEscala = criarLimiteDePedidos({ agora: relogio });
-  // a virada (#134): com a chave da Configuração ligada, publicar grava o dia na pauta da edição do Teable (o vínculo de
+  // a virada (#134): com a chave da Configuração ligada, publicar grava o dia na pauta do Teable (o vínculo de
   // cada item com o registro fica no SQLite); os editores do cadastro dão o link, e o Postgres, as linhas do dia
   const pautaNoTeable = criarPautaNoTeable(db, {
     escala,
@@ -4320,7 +4320,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * o apelido da planilha, e o aplicar usa o PUT e as ausências.
    */
   /**
-   * A escala dos dias para a Pauta da edição (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha, o turno e
+   * A escala dos dias para a Pauta (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha, o turno e
    * quem divide a ilha de cada editor (src/modelo/escalaNaPauta.ts) e quem a planilha diz que está fora. Enquanto a
    * montagem vem da planilha, as posições saem da foto que o n8n manda (#133), lida pelo colar da planilha (lerAFoto);
    * no dia publicado que vale (#134), da escala publicada. Sem foto e sem publicação, nada. Só lê.
@@ -4426,7 +4426,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const doTeable = await pauta.dia(dia);
       deFora = soAsQueCasam(cruzarComAProducao(doTeable.linhas, ps, semPracaDaPauta)).deFora;
     } catch (e) {
-      erroDeFora = e instanceof Error ? e.message : 'A Pauta da edição não respondeu.';
+      erroDeFora = e instanceof Error ? e.message : 'A Pauta não respondeu.';
     }
     // as Produções vão junto: o Montar cruza com elas o que está escrito no dia, para o código das versões. O Roteiro
     // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10")
@@ -4598,7 +4598,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O histórico da continuidade do distribuir (#151): as claquetes da pauta dos 14 dias antes do dia, com o editor, da
-   * mesma junção da Pauta da edição (a do Teable e a publicada no PROMeiro, src/modelo/pautaPublicada.ts). Com o Teable
+   * mesma junção da Pauta (a do Teable e a publicada no PROMeiro, src/modelo/pautaPublicada.ts). Com o Teable
    * fora do ar (e sem a cópia local), só a publicada.
    */
   async function historicoDaContinuidade(dia) {
@@ -4609,7 +4609,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * As linhas da Pauta da edição de alguns dias seguidos, na junção da Pauta (a do Teable e a publicada no PROMeiro,
+   * As linhas da Pauta de alguns dias seguidos, na junção da Pauta (a do Teable e a publicada no PROMeiro,
    * src/modelo/pautaPublicada.ts): o histórico do distribuir (#151) e a página da campanha (#180). Com o Teable fora do
    * ar (e sem a cópia local), só a publicada, e o motivo em `erro`.
    */
@@ -4617,7 +4617,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let erro;
     const doTeable = await pauta.dias(dias).then(
       (r) => r.linhas,
-      (e) => ((erro = e instanceof Error ? e.message : 'A Pauta da edição não respondeu.'), []),
+      (e) => ((erro = e instanceof Error ? e.message : 'A Pauta não respondeu.'), []),
     );
     const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
     const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
@@ -5885,7 +5885,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function mudarAVirada(res, eu, corpo) {
     if (typeof corpo?.ligada !== 'boolean') return json(res, 400, { erro: 'Diga se a chave fica ligada ou desligada.' });
-    if (corpo.ligada && !pautaNoTeable.temTabela()) return json(res, 422, { erro: 'A tabela da pauta da edição (EDICAO_producao) não foi achada na base do Teable: nada foi ligado.' });
+    if (corpo.ligada && !pautaNoTeable.temTabela()) return json(res, 422, { erro: 'A tabela da pauta (EDICAO_producao) não foi achada na base do Teable: nada foi ligado.' });
     mudarConfiguracao({ [CHAVE_DA_VIRADA]: corpo.ligada ? '1' : '0' }, { por: eu.email });
     console.log(`[configuração] ${eu.email} ${corpo.ligada ? 'ligou' : 'desligou'} a gravação da pauta no Teable (a virada)`);
     return json(res, 200, { virada: secaoDaVirada() });
@@ -6667,7 +6667,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/eu/preferencias') {
       // as preferências da pessoa (#101), uma chave por vez ou várias: { area: 'redator' } ou a exibição de uma área dos
-      // roteiros (#103): { 'exibicao.redator': 'quadro' }, ou a visão e os arranjos da Pauta da edição (#98), que é de
+      // roteiros (#103): { 'exibicao.redator': 'quadro' }, ou a visão e os arranjos da Pauta (#98), que é de
       // todo mundo: { 'pauta.visao': 'dia' }, ou os blocos recolhidos da tela de produções (#113), também de todo mundo:
       // { 'producoes.recolhidos': ['RJ'] }, a ordem das praças arrumada arrastando (#159): { 'producoes.ordem': ['SP', 'RJ'] },
       // a forma de ver a agenda de filmes (#169): { 'filmes.agenda': 'sessao' }, e a lista das artes recolhida ao lado do
@@ -7840,7 +7840,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/cadastros/padeiros' || caminho.startsWith('/api/cadastros/padeiros/')) return rotaDosPadeiros(req, res, eu, caminho);
     if (caminho === '/api/cadastros' || caminho.startsWith('/api/cadastros/')) return rotaDosCadastros(req, res, eu, caminho);
     if (caminho === '/api/pauta/semana' || caminho === '/api/pauta/dia') {
-      // a Semana (#94) e o Dia (#97) da pauta da edição, para qualquer pessoa logada: lidos do Postgres do Teable (só
+      // a Semana (#94) e o Dia (#97) da Pauta, para qualquer pessoa logada: lidos do Postgres do Teable (só
       // leitura), nada do Trello. Na Semana, ?inicio= é qualquer dia dela; no Dia, ?dia= (sem eles, hoje, em São Paulo).
       // Com o banco fora do ar, da última cópia local (#99: `origem` e `copiaEm` dizem)
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -8327,7 +8327,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const acaoDoMontar = /^\/api\/montar-pauta\/(conferida|publicar|desfazer|repetir|para-distribuir|levar|mover|devolver|escalar|distribuir|desfazer-distribuicao|escolher)$/.exec(caminho);
     if (acaoDoMontar) return rotaDeMontarAPauta(req, res, eu, acaoDoMontar[1]);
     if (caminho === '/api/correcoes/pauta') {
-      // a correção de grafia da pauta da edição (#114), só para administradores e só leitura: uma página das propostas
+      // a correção de grafia da Pauta (#114), só para administradores e só leitura: uma página das propostas
       // de um grupo (?grupo=corrigir, o padrão, ou nao-reconhecido; ?pagina= a partir de 1; ?busca=, #277) e quantas há em cada um
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não tem a permissão de manutenção não vê a correção de grafia.' });

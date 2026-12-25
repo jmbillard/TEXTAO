@@ -6,7 +6,7 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
-/* Aplicar e desfazer a correção de grafia da pauta da edição (#115) pela API, com o Teable de mentira: o administrador
+/* Aplicar e desfazer a correção de grafia da Pauta (#115) pela API, com o Teable de mentira: o administrador
    marca as propostas e aplica; o PROMeiro confere a hora da última mudança da linha, grava a claquete no padrão pela
    API do Teable (só na base do PROMeiro), guarda no SQLite o que era e o que ficou, e desfaz depois, com a mesma
    conferência. Só administradores. Nomes e claquetes fictícios. */

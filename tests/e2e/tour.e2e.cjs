@@ -73,7 +73,7 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
   const db = abrirBanco(join(pasta, 'roteirista.db'));
   // `teable`: o Teable de mentira da descoberta das tabelas (#76, tests/fixtures/teable-falso.mjs)
   // `github`: o GitHub de mentira do Andamento (#92, tests/fixtures/github-falso.mjs)
-  // `pg`: o Postgres do Teable de mentira (o `abrirPg` do teable-falso), para a pauta da edição (#94)
+  // `pg`: o Postgres do Teable de mentira (o `abrirPg` do teable-falso), para a Pauta (#94)
   // `agendar`: os trabalhos de tempo em tempo do servidor (a releitura do Teable a cada minuto…), como no criarApp
   // `backup`: as pastas do backup (#205), como o servidor passa: { pasta, fora, manter }
   // `teste`: o servidor do e2e confia no cabeçalho do Access sem o JWT, como no vitest (#213)

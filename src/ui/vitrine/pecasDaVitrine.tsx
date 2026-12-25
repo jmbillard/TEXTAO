@@ -80,6 +80,7 @@ import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazen
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { palavraDaPraca } from '../../modelo/pracas';
+import type { LinhaDaPauta } from '../../modelo/pauta';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from '../GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from '../SuaSemana';
@@ -92,6 +93,9 @@ import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { RetratoDaPauta } from '../pecasDaPauta';
+import { CartaoComFios } from '../CartaoComFios';
+import { BlocoDaPessoa, ClaqueteFina, ColunaDaEquipe, PainelDeApoio } from '../pecasDoDiaDaPauta';
+import { ClaqueteParaEscalar, ListaParaEscalar, type ClaqueteDaLista } from '../ListaParaEscalar';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
 import { LinkQuebrado } from '../LinkQuebrado';
@@ -813,6 +817,13 @@ const TEMPO_DE_EXEMPLO: TempoDaChamada = {
 /** Os nomes fictícios da etapa da claquete na vitrine. */
 const VOCAB_DA_ETAPA: VocabularioDaLinha = { atracoes: [{ nome: 'Programa Fictício', chaves: ['prog'] }], redatores: ['Ana Fictícia'], pracas: [{ sigla: 'RJ', nomes: ['rj'] }, { sigla: 'SP', nomes: ['sp'] }] };
 
+/* ---------- a Pauta ---------- */
+const LINHA_SEM_EDITOR: LinhaDaPauta = { id: 'v', dia: HOJE, editor: '', tipo: 'claquete', texto: 'Festa na Praça 5/12', semVersao: 'Festa na Praça 5/12', versoes: [], turno: null, producoes: [] };
+const PARA_ESCALAR: ClaqueteDaLista[] = [
+  { chave: 'v', linha: LINHA_SEM_EDITOR },
+  { chave: 'w', semDia: { claquete: 'Show da Noite 9/12', chave: 'w', pracas: ['G5'], etapa: 'entrada', noTrello: false, producoes: ['w'] } },
+];
+
 export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- fundamentos
   Icone: {
@@ -1474,6 +1485,7 @@ export const VITRINE: Record<string, NaVitrine> = {
         </ComValor>
       )),
       v('vazio', () => <EscolhaNoBalao rotulo="Categoria" valor="" escolher={nada} opcoes={[{ id: 'a', nome: 'Variedades' }]} />),
+      v('sem opções', () => <EscolhaNoBalao rotulo="Pôr em…" valor="" escolher={nada} opcoes={[]} semOpcoes="Este dia ainda não tem editor na pauta." />),
       v('desligado', () => <EscolhaNoBalao rotulo="Praça" valor="sp" escolher={nada} opcoes={[{ id: 'sp', nome: 'SP' }]} disabled />),
       v('grade de ícones', () => <ComValor inicial="megafone">{(e, m) => <EscolhaNoBalao grade rotulo="Ícone de Internacional" titulo="Ícone" subtitulo="Internacional" valor={e} escolher={m} opcoes={OPCOES_DO_ICONE} largura={260} />}</ComValor>),
     ],
@@ -1791,6 +1803,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('a pessoa', () => <PessoaNoCard p={ANA} />),
       v('você', () => <PessoaNoCard p={CLARA} voce />),
+      v('neutra, com xará no dia', () => <PessoaNoCard p={ANA} neutra chamado="Ana F." />),
       v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
     ],
   },
@@ -2024,6 +2037,48 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a semana aberta', () => <DataQueAbre inicial={true} />, { largo: true }),
       v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
     ],
+  },
+  CartaoComFios: {
+    grupo: 'listas',
+    variacoes: [
+      v('o turno', () => <CartaoComFios nivel="h4" titulo="Manhã" n={2} rotulo="2 claquetes" acao="G5"><li>Uma pessoa</li><li>Outra pessoa</li></CartaoComFios>, { largo: true }),
+      v('recebendo', () => <CartaoComFios titulo="Tarde" recebe="sobre"><li>Uma pessoa</li></CartaoComFios>, { largo: true }),
+    ],
+  },
+  ColunaDaEquipe: {
+    grupo: 'listas',
+    variacoes: [
+      v('a equipe no dia', () => (
+        <ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={3} rotulo="3 claquetes">
+          <CartaoComFios nivel="h4" titulo="Manhã" n={1} rotulo="1 claquete"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h" ilha="AVID 22">Festa na Praça 5/12</BlocoDaPessoa></li></CartaoComFios>
+        </ColunaDaEquipe>
+      ), { largo: true }),
+    ],
+  },
+  BlocoDaPessoa: {
+    grupo: 'listas',
+    variacoes: [
+      v('o editor', () => <CartaoComFios titulo="Manhã"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h" ilha="AVID 22">Festa na Praça 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
+      v('no turno agora', () => <CartaoComFios titulo="Manhã"><li><BlocoDaPessoa nome="Beto Fictício" papel="Designer" horario="8h às 17h" andamento={0.4} eu>Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
+      v('sem horário', () => <CartaoComFios titulo="Sem turno"><li><BlocoDaPessoa nome="Clara Inventada" papel="Designer" horario="" semHorario="ausente">Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios>, { largo: true }),
+    ],
+  },
+  ClaqueteFina: {
+    grupo: 'listas',
+    variacoes: [
+      v('a claquete', () => <ClaqueteFina linha="v1" estado="produzindo" nome="Festa na Praça 5/12 (AH)" abrir={nada} />),
+      v('de mais de um designer', () => <ClaqueteFina linha="v2" estado="entregue" nome="Show da Noite 5/12 (H)" nota="2 artes" abrir={nada} />),
+    ],
+  },
+  ListaParaEscalar: {
+    grupo: 'listas',
+    variacoes: [
+      v('quem monta a pauta', () => <ListaParaEscalar claquetes={PARA_ESCALAR} erro="" destinos={() => [{ valor: 'v', grupo: 'Manhã', rotulo: 'Ana Exemplo' }]} semDestino="" porEm={nada} abrir={nada} achou={nada} iniciar={() => nada} arrastado={null} />, { largo: true }),
+    ],
+  },
+  PainelDeApoio: {
+    grupo: 'listas',
+    variacoes: [v('para o editor', () => <PainelDeApoio rotulo="Para escalar" n={1} conta="1 claquete">{[<ClaqueteParaEscalar key="v" linha={LINHA_SEM_EDITOR} abrir={nada} />]}</PainelDeApoio>, { largo: true })],
   },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {

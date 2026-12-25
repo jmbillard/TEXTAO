@@ -200,10 +200,10 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
     assert.ok(leituras.length > antes, 'a tela se lê de novo depois de um minuto');
   }
 
-  // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta da edição", com
+  // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta", com
   // as Produções abertas e as telas de todo mundo (#238) por último, sem a bolinha (#335) e sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 6), ['Hoje', 'Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 6), ['Hoje', 'Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator(':scope > :not(a)').count(), 0, 'sem a bolinha separadora (#335): só os caminhos');
   assert.equal(await caminhos.locator('.topo-campanhas + .topo-roteiros + .topo-pauta').count(), 1, 'os Roteiros e a Pauta logo depois das Campanhas');

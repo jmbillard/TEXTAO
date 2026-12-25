@@ -137,9 +137,9 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
     ],
   },
   pauta: {
-    nome: 'Pauta da edição',
+    nome: 'Pauta',
     passos: [
-      { id: 'semana', etapa: 'a semana', texto: 'A Pauta da edição, semana a semana. As setas mudam a semana.', ancora: '.pauta-cabeca .pauta-nav' },
+      { id: 'semana', etapa: 'a semana', texto: 'A Pauta, semana a semana. As setas mudam a semana.', ancora: '.pauta-semana .semana-setas' },
       { id: 'ver', etapa: 'para ler', texto: 'Aqui você lê a pauta: quem edita o quê, dia a dia. Quem escala as chamadas é o Produtor da edição.', ancora: '.pauta-cabeca h1', semPoder: 'pauta' },
       { id: 'minha', etapa: 'a sua', texto: 'A sua pauta do dia fica em cima, para quem edita.', ancora: '.pauta-minha' },
       { id: 'escalar', etapa: 'para escalar', texto: 'Estas chamadas ainda não têm editor. Arraste uma para um editor do dia.', ancora: '.pauta-para-escalar .coluna-itens', pode: 'pauta' },

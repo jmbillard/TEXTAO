@@ -48,7 +48,7 @@ interface Props {
   agora: number;
   escolha: EscolhaDoGantt;
   escolher: (e: Partial<EscolhaDoGantt>) => void;
-  /** os editores da Pauta da edição de cada peça */
+  /** os editores da Pauta de cada peça */
   editoresDe: (id: string) => readonly string[];
   abrir: (c: CardDaCampanha, origem: HTMLElement) => void;
   /** a busca da página: o que fica de fora não aparece (a linha do tempo não muda) */

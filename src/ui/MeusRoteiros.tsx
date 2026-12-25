@@ -37,7 +37,7 @@ import { useAoMudar } from './aoVivo';
 
 interface Props {
   area: AreaDosRoteiros;
-  /** a linha do logo: o caminho "PROMeiro / redator ▾", a Pauta da edição e o perfil */
+  /** a linha do logo: o caminho "PROMeiro / redator ▾", a Pauta e o perfil */
   topo: ReactNode;
   /** o roteiro aberto (#104): a tela do roteiro, a mesma da revisão (#248), que `roteiro` desenha */
   aberto?: string;

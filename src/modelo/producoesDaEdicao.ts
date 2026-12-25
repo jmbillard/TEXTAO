@@ -1,5 +1,5 @@
 /* As Produções da edição (#236): a mesma tela das Produções do design (os blocos por praça, as colunas, os cards), com
-   outra fonte, as claquetes da pauta da edição. Entram só as claquetes com Produção (a tarefa, o aviso e a claquete sem
+   outra fonte, as claquetes da Pauta. Entram só as claquetes com Produção (a tarefa, o aviso e a claquete sem
    Produção ficam na Pauta), da praça de quem edita (a da Produção da claquete), de todos os editores dela; o Produtor
    da edição (e quem é de todas as praças) vê todas. As colunas são o estado da edição da claquete naquela posição da
    pauta (servidor/editadas.mjs, #233): na pauta é a Entrada, editando é Produzindo, editada é Entregue. A Entrada é de

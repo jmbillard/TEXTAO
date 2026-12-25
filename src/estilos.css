@@ -428,7 +428,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .demo-recomecou p { margin: 0; font: 400 15px/1.5 var(--sans); color: var(--tinta2); text-wrap: pretty; overflow-wrap: anywhere; }
 .demo-recomecou .demo-recomecar-botoes { margin-top: 6px; justify-content: flex-end; }
 .barra-topo .na-fila { margin-right: 6px; }
-/* a entrada da Pauta da edição (#94), ao lado do logo; no celular, só o ícone */
+/* a entrada da Pauta (#94), ao lado do logo; no celular, só o ícone */
 /* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
 .biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
 @media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: 32px; } }
@@ -2171,7 +2171,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .card-semana-linha .sep { opacity: 0.6; }
 .card-semana-artes { font: 500 13px/1 var(--sans); color: var(--tinta2); letter-spacing: 0.01em; }
 .card-semana-etapa { display: inline-flex; align-items: center; gap: 5px; color: var(--tinta2); white-space: nowrap; }
-/* a bolinha de estado (BolinhaDeEstado, #172): a mesma na agenda e na Pauta da edição; sem estado conhecido, neutra */
+/* a bolinha de estado (BolinhaDeEstado, #172): a mesma na agenda e na Pauta; sem estado conhecido, neutra */
 .bolinha-estado { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--tinta3); flex: none; }
 .bolinha-estado.produzindo { background: var(--ultra); }
 .bolinha-estado.aprovacao { background: var(--producao); }

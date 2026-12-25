@@ -1,7 +1,7 @@
 /* Montar a pauta, ausências (#128): as regras puras do período em que uma pessoa está fora (férias, folga, DM ou
    licença), as mesmas no servidor e no navegador (só sintaxe que o Node apaga). A ausência é marcada uma vez, por
    pessoa, e vale para todos os dias do período: nas férias e na licença, de "de" a "até"; na folga e no DM, um dia só.
-   Na Pauta da edição, todos veem só "fora"; o motivo (o tipo e o período) e a observação, só a coordenação e os
+   Na Pauta, todos veem só "fora"; o motivo (o tipo e o período) e a observação, só a coordenação e os
    administradores, porque o motivo é pessoal. */
 import { nomeComparavel } from './ligarPeloNome.ts';
 
@@ -40,7 +40,7 @@ export function motivoDaAusencia(a: Pick<Ausencia, 'tipo' | 'de' | 'ate'>): stri
   return temPeriodo(a.tipo) || a.de !== a.ate ? `${nome} até ${diaMes(a.ate)}` : nome;
 }
 
-/** Quem está fora num dia da Pauta da edição; o motivo e a observação só para quem pode ver. */
+/** Quem está fora num dia da Pauta; o motivo e a observação só para quem pode ver. */
 export interface ForaNaPauta {
   dia: string;
   editor: string;

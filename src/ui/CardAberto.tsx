@@ -12,7 +12,7 @@ export const focoDoCardAoAbrir = (alvo: EventTarget | null) => alvo instanceof E
 /* O card aberto no centro (a alternativa A do #160, escolhida pelo usuário): um painel de 720 px sobre um véu leve,
    preso perto do topo da janela. Ele nasce do retângulo do card clicado e cresce até o meio (FLIP); ao fechar (o X, o
    Esc ou o clique no véu), volta para o card. No celular (até 600 px), ocupa a tela toda. Com o movimento reduzido, só
-   esmaece. A Pauta da edição (#162) abre a ficha da claquete nele; a tela de Produções (#160) usa o mesmo painel. */
+   esmaece. A Pauta (#162) abre a ficha da claquete nele; a tela de Produções (#160) usa o mesmo painel. */
 
 /** Quanto o painel leva para abrir e para voltar ao card, em ms (no movimento reduzido, só o esmaecer). */
 const ABRE_MS = 300;

@@ -58,7 +58,7 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
     pg: ['card_ID', 'claquete', 'key', 'status', 'data_entrada', 'artes_quantidade', 'artes', 'texto', 'doc', 'redator', 'editor', 'entregue', 'data_entrega', 'praca', 'arquivado', 'filme', 'atracao', 'complexidade'],
   },
   // pauta.mjs e vocabulario.mjs (quem está com a claquete); pauta.mjs (a Semana da pauta, #94)
-  { nome: 'EDICAO_producao', titulo: 'Pauta da edição', variavel: 'TEABLE_PAUTA', api: ['key', 'data', 'editor', 'claquete'], pg: ['key', 'editor', 'data', 'expediente_inicio', 'expediente_fim', 'anotacao', 'alterado_em'], opcional: true },
+  { nome: 'EDICAO_producao', titulo: 'Pauta', variavel: 'TEABLE_PAUTA', api: ['key', 'data', 'editor', 'claquete'], pg: ['key', 'editor', 'data', 'expediente_inicio', 'expediente_fim', 'anotacao', 'alterado_em'], opcional: true },
   {
     nome: 'ARTES_acervo',
     titulo: 'Acervo',

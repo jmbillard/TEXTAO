@@ -79,7 +79,7 @@
 }
 
 /* as demandas do dia publicado: a claquete em mono com a bolinha, a tarefa em itálico (o desenho da Semana de antes do
-   #162, que a Pauta da edição deixou para os cards) */
+   #162, que a Pauta deixou para os cards) */
 .pub-itens { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .pub-item { position: relative; overflow-wrap: break-word; }
 .pub-claquete { padding-left: 11px; font: 600 12.5px/1.35 var(--mono); color: var(--tinta); }

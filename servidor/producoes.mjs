@@ -486,7 +486,7 @@ export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidad
     (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND +ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
-/** O que a pauta da edição (#96) lê da Produção, com o Roteiro ligado. */
+/** O que a Pauta (#96) lê da Produção, com o Roteiro ligado. */
 const DA_PAUTA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
   -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
   -- não religou), o da cópia mais nova enviada ao card
@@ -663,7 +663,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     dosIds: db.prepare('SELECT * FROM producoes WHERE id IN (SELECT value FROM json_each(?))'),
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND apagada IS NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
-    // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
+    // a Pauta (#96): as que entraram desde a data (e as sem data de entrada)
     daPauta: db.prepare(`${DA_PAUTA} AND (p.entrada_em IS NULL OR p.entrada_em >= ?)`),
     // só as pedidas (o card aberto, a campanha), de qualquer data, na ordem da outra
     daPautaPorId: db.prepare(`${DA_PAUTA} AND p.id IN (SELECT value FROM json_each(?)) ORDER BY p.rowid`),
@@ -2081,7 +2081,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   const guardada = criarLeituraGuardada(db, () => [pracasRegistradas(), codigosRegistrados(), vocabularioRegistrado()]);
 
   /**
-   * As Produções que entraram desde `desde` (ISO), como a pauta da edição mostra (#96, src/modelo/pauta.ts,
+   * As Produções que entraram desde `desde` (ISO), como a Pauta mostra (#96, src/modelo/pauta.ts,
    * ProducaoNaPauta): as artes a produzir sem repetir (a conta da agenda, `artesDaProducao`; sem a lista, a quantidade
    * da coluna), quantas já estão prontas (marcadas no checklist, a conta da janela do After, #146), a prioridade ALTA
    * da produção da arte, a atração (a escolhida no card aberto, a do Roteiro ou a do filme; sem elas, `atracaoDaClaquete`)

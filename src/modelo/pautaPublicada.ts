@@ -1,4 +1,4 @@
-/* A Pauta da edição com o dia publicado no PROMeiro (#127), a regra pura que junta as duas fontes, e o formato em que o
+/* A Pauta com o dia publicado no PROMeiro (#127), a regra pura que junta as duas fontes, e o formato em que o
    dia publicado vai ao Teable (#134).
    Antes da virada (a chave da Configuração desligada), o fluxo do n8n continua gravando a planilha no Teable, e a pauta
    do Teable continua valendo: as linhas dela ficam todas, sempre. Do dia publicado no PROMeiro entra só o que o Teable

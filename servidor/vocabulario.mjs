@@ -202,7 +202,7 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
       novo.editores = [...new Set(nomes)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     }
     if (env.TEABLE_PAUTA) {
-      // pauta da edição: quem está com cada claquete. Para a mesma chave, vale o expediente mais recente.
+      // Pauta: quem está com cada claquete. Para a mesma chave, vale o expediente mais recente.
       const porChave = new Map();
       // do mais novo para o mais antigo, até passar de 45 dias: a mesma chave volta no ano seguinte
       const limite = new Date(Date.now() - DIAS_PAUTA * 86400000).toISOString().slice(0, 10);

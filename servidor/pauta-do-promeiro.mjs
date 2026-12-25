@@ -1,4 +1,4 @@
-/* A pauta da edição no PROMeiro (#424, ADR 0013): a carga inicial do Teable. O PROMeiro manda na Pauta: sem o Teable,
+/* A Pauta no PROMeiro (#424, ADR 0013): a carga inicial do Teable. O PROMeiro manda na Pauta: sem o Teable,
    ela é feita dos dias publicados no Montar a pauta (servidor/escala.mjs). Para não perder a pauta de antes, na primeira
    subida com o Postgres do Teable conectado, as linhas da pauta recente dele (de DIAS antes de hoje até ADIANTE dias
    depois, as de servidor/pauta.mjs) são copiadas para cá, já lidas, uma vez só (fica marcado em pauta_carga_feita, o

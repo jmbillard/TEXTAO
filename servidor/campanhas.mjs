@@ -15,7 +15,7 @@
  * antes (tirou) é o nome.
  *
  * A página da campanha (#180): as Produções dela (também as arquivadas, que ficam de fora das contagens), as claquetes
- * na Pauta da edição (pelo cruzamento que já existe, `cruzarComAProducao`) e as sugestões da mesma atração. Renomear e
+ * na Pauta (pelo cruzamento que já existe, `cruzarComAProducao`) e as sugestões da mesma atração. Renomear e
  * ligar ou tirar várias são dos mesmos papéis; apagar é só do administrador e de quem criou, e com desfazer: a campanha
  * apagada fica marcada (`apagada_em`) e some de tudo, com as ligações guardadas, até o desfazer ou até um dia depois
  * (aí sai de vez). O nome dela fica livre na hora: criar ou renomear com ele tira a apagada de vez.

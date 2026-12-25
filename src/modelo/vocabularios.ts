@@ -519,7 +519,7 @@ export interface VocabularioExterno {
       os nomes: valem como ativos, sem keys. */
   redatores: (string | { nome: string; keys?: string[]; ativo?: boolean })[];
   editores?: string[];
-  /** Pauta da edição: chave da claquete → quem está editando. */
+  /** Pauta: chave da claquete → quem está editando. */
   pauta?: { chave: string; editor: string; claquete?: string }[];
 }
 
@@ -589,7 +589,7 @@ export function chaveDaClaquete(claquete: string): string {
 }
 
 /**
- * A chave da claquete para cruzar dentro do PROMeiro (a pauta da edição com as Produções, as Duplicadas): a de
+ * A chave da claquete para cruzar dentro do PROMeiro (a Pauta com as Produções, as Duplicadas): a de
  * `chaveDaClaquete`, sem também o (M) do padrão das versões. O PROMeiro grava "(M)" onde vinha "(MES)" ou "(MÊS)"
  * (#118), e a fórmula do Teable não conhece o (M): para cruzar com a key do Teable, vale `chaveDaClaquete`. Com M, só
  * sai o que está escrito como código: sem letra repetida e não colado antes da data ("Gala(Mm)7/2" é nome).
@@ -612,7 +612,7 @@ function chaveSemAsVersoes(claquete: string, versoes: RegExp): string {
     .trim();
 }
 
-/** O que a pauta da edição sabe desta claquete: quem está editando e, se a chave bate inteira, como ela é escrita lá. */
+/** O que a Pauta sabe desta claquete: quem está editando e, se a chave bate inteira, como ela é escrita lá. */
 export function naPauta(claquete: string): { editor: string; claquete: string } {
   const chave = chaveDaClaquete(claquete);
   const exata = pauta.get(chave);

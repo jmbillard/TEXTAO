@@ -168,7 +168,7 @@ async function aEditora(navegador, url, api) {
   // #349: o balão da conversa inteiro, dentro da área que rola (não sai cortado em cima)
   const [balaoDaConversa, area] = await Promise.all([card.locator('.cu-conversa').boundingBox(), p.locator('.card-aberto-rolar').boundingBox()]);
   assert.ok(balaoDaConversa.y >= area.y + 2, `o balão da conversa inteiro (${JSON.stringify([balaoDaConversa, area])})`);
-  // #459: o card do editor não tem a seção Edição: o "Abrir na Pauta" fica no menu "…", e leva à Pauta da edição, já no
+  // #459: o card do editor não tem a seção Edição: o "Abrir na Pauta" fica no menu "…", e leva à Pauta, já no
   // dia da claquete, na mesma aba
   assert.equal(await card.locator('.cu-secao[data-secao="edicao"]').count(), 0, 'sem a seção Edição no card do editor');
   const naPauta = (await itensDoMenuDoCard(card)).find((i) => i.nome === 'Abrir na Pauta');

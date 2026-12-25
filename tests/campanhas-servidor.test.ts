@@ -36,7 +36,7 @@ const designers = () => [registro('recDesignerAna', { designer: 'Ana Souza', ema
 const redatores = () => [registro('recRedRita', { redator: 'Rita Lemos', email: 'rita@empresa.com' })];
 /** O dia de hoje em São Paulo (AAAA-MM-DD), o da pauta pedida. */
 const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-/** Uma linha da pauta da edição (#181), hoje, de manhã, com o editor. */
+/** Uma linha da Pauta (#181), hoje, de manhã, com o editor. */
 const naPauta = (id: string, claquete: string) =>
   registro(id, { claquete, key: claquete.toUpperCase(), editor: { id: 'recEdEva', title: 'Eva Manhã' }, data: new Date(`${HOJE}T00:00:00-03:00`).toISOString(), expediente_inicio: new Date(`${HOJE}T06:00:00-03:00`).toISOString(), expediente_fim: new Date(`${HOJE}T15:00:00-03:00`).toISOString(), anotacao: null, alterado_em: ha(0) });
 const pauta = () => [naPauta('recPtNovela', 'Novela Sinfonia 20/12'), naPauta('recPtCozinha', 'Cozinha de Vó 20/12'), naPauta('recPtTarefa', 'COMUNICAÇÃO')];
@@ -266,7 +266,7 @@ describe('as Campanhas (#178)', () => {
   });
 });
 
-/* A etiqueta da campanha também na Pauta da edição e na Agenda, e a busca de Produções pelo nome da campanha
+/* A etiqueta da campanha também na Pauta e na Agenda, e a busca de Produções pelo nome da campanha
    (#181). Na Pauta, a campanha vem do cruzamento da claquete com a Produção (a claquete não guarda nada); na agenda, das
    Produções do card do roteiro enviado. */
 describe('a campanha na Pauta, na agenda e na busca (#181)', () => {

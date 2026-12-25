@@ -53,7 +53,7 @@ export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qu
 }
 
 const AJUDA_DOS_CODIGOS =
-  'Os códigos das versões da chamada que o PROMeiro aceita, cada um com o que quer dizer. A pauta da edição manda, mas só vale o código que está nesta lista: o que não está nela fica no nome da claquete e não é versão. As letras M, D, P, N, A e H combinam entre si (AH, PNAH); os outros códigos são inteiros. Só o admin muda; sem nada salvo, valem os de fábrica.';
+  'Os códigos das versões da chamada que o PROMeiro aceita, cada um com o que quer dizer. A Pauta manda, mas só vale o código que está nesta lista: o que não está nela fica no nome da claquete e não é versão. As letras M, D, P, N, A e H combinam entre si (AH, PNAH); os outros códigos são inteiros. Só o admin muda; sem nada salvo, valem os de fábrica.';
 
 /** Os códigos de versão (#442) na lista dos turnos (ListaDosTurnos com qual="versoes"): o código no lugar do nome, o
     que quer dizer no lugar do horário. */
@@ -238,7 +238,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
               id="cfg-grafia"
               icone="borracha"
               titulo="Correção de grafia"
-              ajuda="As claquetes da pauta da edição com o código de versão fora do padrão, de → para, e as atrações que parecem ser a mesma. Marque, aplique e desfaça."
+              ajuda="As claquetes da Pauta com o código de versão fora do padrão, de → para, e as atrações que parecem ser a mesma. Marque, aplique e desfaça."
               resumo="o padrão das versões"
               extra={
                 <button type="button" className="botao-texto cfg-abrir" onClick={grafia}>

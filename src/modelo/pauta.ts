@@ -1,4 +1,4 @@
-/* A pauta da edição (#94): as regras puras da Semana, as mesmas no servidor e no navegador (só sintaxe que o Node
+/* A Pauta (#94): as regras puras da Semana, as mesmas no servidor e no navegador (só sintaxe que o Node
    apaga). Cada linha da tabela EDICAO_producao do Teable vira uma claquete, uma tarefa ou um aviso; o turno sai do
    início e do fim do expediente, no fuso de São Paulo; o dia da pauta é o campo data (um turno que passa da
    meia-noite conta no dia em que começou). Os editores vêm na ordem do turno de costume; sem editor, no fim. As versões

@@ -3,7 +3,7 @@ import { escalaNaPauta, ilhaDaSemana, naEscala, foraPelaPlanilha } from '../src/
 import type { Ilha } from '../src/modelo/ilhas';
 import type { TurnoDaEscala } from '../src/modelo/escala';
 
-/* A escala na Pauta da edição (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha e o turno de cada editor
+/* A escala na Pauta (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha e o turno de cada editor
    no dia e o aviso de dois editores na mesma ilha, lidos da planilha (a foto que o n8n manda, #133) ou da escala
    publicada. A regra da ilha ocupada é a do Montar a pauta (ilhasOcupadas: o mesmo turno, a mesma sala). */
 

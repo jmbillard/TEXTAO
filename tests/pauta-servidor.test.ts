@@ -9,7 +9,7 @@ import { criarCadastros } from '../servidor/cadastros.mjs';
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { porProducoes } from './fixtures/producoes-falsas';
 
-/* A Semana da pauta da edição (#94) pela API: a tabela EDICAO_producao do Teable de mentira (achada pelo nome, o
+/* A Semana da Pauta (#94) pela API: a tabela EDICAO_producao do Teable de mentira (achada pelo nome, o
    Postgres respondendo as linhas inteiras, sem olhar o WHERE), lida só para a semana pedida. Cada linha vem
    classificada (claquete, tarefa ou aviso), com o turno no fuso de São Paulo e o dia da pauta. Só vêm as claquetes que
    casam com uma Produção (#199, ADR 0008), a info e o aviso: a tarefa e a claquete sem Produção ficam de fora. As
@@ -89,7 +89,7 @@ const semana = async (r: Response) => {
   return (await r.json()) as Semana;
 };
 
-describe('a Semana da pauta da edição', () => {
+describe('a Semana da Pauta', () => {
   it('lê só a semana pedida, de segunda a domingo, na ordem dos dias; qualquer pessoa logada vê', async () => {
     const { ana, teable } = await comServidor();
     const s = await semana(await ana('/api/pauta/semana?inicio=2026-11-26'));
@@ -226,7 +226,7 @@ const diaDaPauta = async (r: Response) => {
   return (await r.json()) as Dia;
 };
 
-describe('o Dia da pauta da edição (#97)', () => {
+describe('o Dia da Pauta (#97)', () => {
   it('lê só o dia pedido, de 00:00 a 00:00 em São Paulo; o turno que passa da meia-noite fica no dia em que começou', async () => {
     const { ana, teable } = await comServidor();
     const d = await diaDaPauta(await ana('/api/pauta/dia?dia=2026-11-24'));

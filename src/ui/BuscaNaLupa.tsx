@@ -5,7 +5,7 @@ import { Icone } from './icones';
 export const emCampo = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
 
 /**
- * A busca recolhida numa lupa (a da fila e a da Pauta da edição, #162): "/" ou um clique abrem o campo; Esc limpa e
+ * A busca recolhida numa lupa (a da fila e a da Pauta, #162): "/" ou um clique abrem o campo; Esc limpa e
  * recolhe; sem texto, perder o foco recolhe. No Esc o foco fica na lupa recolhida (#628), e o Enter, o Espaço, o "/" ou
  * digitar a reabrem; o Esc seguinte passa para a tela (na fixa, o Esc sem texto).
  * @param ativa o "/" vale (a tela está à vista, sem nada por cima)

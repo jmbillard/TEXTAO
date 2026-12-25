@@ -108,8 +108,8 @@ describe('os caminhos do topo', () => {
   it('cada caminho tem o nome na dica e no aria-label', async () => {
     await montar({ ...todos, atual: 'producoes' });
     const as = [...caixa.querySelectorAll('nav a')];
-    expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
-    expect(as.map((a) => a.getAttribute('data-nome-do-caminho'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
+    expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta']);
+    expect(as.map((a) => a.getAttribute('data-nome-do-caminho'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta']);
   });
 
   it('a Fila (hoje-colunas): o número na aba, depois do nome e no canto do ícone, com a frase na dica; só para quem revisa, e some com a fila vazia', async () => {
@@ -205,7 +205,7 @@ describe('os caminhos do topo', () => {
   it('a ordem (#238): Fila, Produções, Filmes, Campanhas, Roteiros e Pauta, sem bolinha (#335; o Montar não é caminho, #286)', async () => {
     await montar({ ...todos, campanhas: nada, roteiros: nada, atual: 'campanhas' });
     expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', 'topo-roteiros', 'topo-pauta']);
-    expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+    expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta']);
     expect(caixa.querySelector('nav a[href*="montar"]')).toBeNull();
   });
 

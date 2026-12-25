@@ -73,7 +73,8 @@ const TELAS = {
   },
   pauta: {
     fontes: ui(
-      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'LugarGuardado', 'SanfonaDaSemana',
+      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'LugarGuardado', 'SanfonaDaSemana', 'SanfonaNoComputador',
+      'paginaDaPauta', 'pecasDoDiaDaPauta', 'ListaParaEscalar', 'CartaoComFios', 'cartaoComFios', 'diaDaPauta',
       'ConferirPauta', 'JuntosNoDia', 'gestoDaSemana',
     ),
     baterias: ['pauta', 'troca-de-semana', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],

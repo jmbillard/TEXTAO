@@ -1,6 +1,6 @@
 // @vitest-environment node
 /* Montar a pauta: os avisos por posição e o recado do dia (#125), pela API. Cada posição tem os seus avisos (⚑), à
-   parte das demandas; o dia tem o recado, para todos. O rascunho os guarda; publicados, aparecem na Pauta da edição
+   parte das demandas; o dia tem o recado, para todos. O rascunho os guarda; publicados, aparecem na Pauta
    como os avisos de hoje (as linhas com a caixinha de anotação): o aviso no editor da posição, o recado sem editor. O
    que o Teable já tem no dia não dobra. Nada vai ao Teable. Nomes, e-mails e textos fictícios; 27/11/2026 é uma
    sexta. */

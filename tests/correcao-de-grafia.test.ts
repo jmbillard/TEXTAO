@@ -5,7 +5,7 @@ import { chaveDoNome, claqueteComAsVersoes, nomeSemOCodigo, versoesDaChamada } f
 import { claqueteDoArquivo } from '../src/modelo/vocabularios';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
-/* A correção de grafia da pauta da edição (#114): o código de versão no fim da claquete passa para o padrão, uma letra
+/* A correção de grafia da Pauta (#114): o código de versão no fim da claquete passa para o padrão, uma letra
    por versão, maiúscula, entre parênteses, no fim e na ordem escrita (DIA vira D, MES e MÊS viram M, MNT continua
    inteiro). Só o código muda. Claquetes fictícias. */
 
@@ -258,7 +258,7 @@ describe('a claquete gravada no padrão cruza com a grafia antiga', () => {
     ['Especial 29/11 (DIA)', 'Especial 29/11(D)'],
     ['Especial 29/11 Dp', 'Especial 29/11(DP)'],
     ['Especial 29/11 (M)', 'Especial 29/11(MES)'],
-  ])('na pauta da edição: %s acha a Produção %s', (pauta, gravada) => {
+  ])('na Pauta: %s acha a Produção %s', (pauta, gravada) => {
     expect(achadas(pauta, gravada)).toEqual(['p1']);
   });
 

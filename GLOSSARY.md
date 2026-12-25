@@ -581,7 +581,7 @@ com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligad
 nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
 Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
 ("Arte OK", "Produzindo") e, na arte pronta, o copiar do **output** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
-Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com a pauta, dia a dia).
+Não confundir com a "Minha pauta" da Pauta (a mesma ideia, só com a pauta, dia a dia).
 
 **Próximos dias** (no Hoje):
 O bloco do Editor (#272) com as claquetes dele na pauta dos próximos seis dias e as Produções com o nome dele que vão
@@ -709,7 +709,7 @@ revisão. O Produzir continua livre antes da revisão.
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
 Sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto fica no card aberto. Não há
 mais a escolha entre a forma grande e a reduzida. Desde o #379, a semana é a **sanfona da semana**, a mesma peça da
-Pauta, e o card leva o designer (as iniciais; o primeiro nome quando cabe). Os "Designers do dia" ficam só na Pauta.
+Pauta, e o card leva o designer (as iniciais; o primeiro nome quando cabe). A coluna **Design** fica só na Pauta.
 "No Trello" continua só onde diz o estado de verdade do card no Trello (o card aberto da Agenda, o lado do card que
 já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
@@ -1449,7 +1449,7 @@ Pelo **aviso do Trello**, a fonte (ADR 0006, #322), a lista para onde o card foi
 a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra lista do
 quadro, Produzindo. O membro e a etiqueta seguem a regra da etapa: o designer leva a Produzindo, como o **Produzir**.
 Na **carga** (o começo do zero), a regra da etapa é aplicada à produção da arte do Teable.
-Na **Pauta da edição** (a do dia, a da semana e a do Montar), a etapa Entregue se escreve **Arte OK** (#227): lá,
+Na **Pauta** (a do dia, a da semana e a do Montar), a etapa Entregue se escreve **Arte OK** (#227): lá,
 "Entregue" fazia o editor achar que a chamada é que foi entregue. Produções, o card aberto da Produção e as outras telas
 continuam com Entregue.
 _Evitar_: status, coluna, lista (a lista é do Trello); "Entregue" na Pauta
@@ -1924,9 +1924,9 @@ keys, as regras e as ligações (roteiros e filmes) das outras passam para ela, 
 a ficha que saiu (com outro id) e religa a ela o que tinha passado.
 _Evitar_: normalização, limpeza, saneamento
 
-## Pauta da edição
+## Pauta
 
-**Pauta da edição**:
+**Pauta**:
 **O que fazer**: o que cada editor vai editar em cada dia. "Pauta é o que fazer. Escala é quando fazer." (o
 usuário). São as claquetes que casam com uma **Produção** (ADR 0008), com as **infos**
 delas, e os **avisos** de cada **posição** da **escala**, mais o **recado do dia**. A **tarefa** e a claquete sem
@@ -1937,26 +1937,26 @@ pauta recente dele, copiada uma vez, na primeira subida com o Postgres conectado
 conector: a tabela EDICAO_producao (quem edita cada claquete, em que dia e em que turno, a planilha que o n8n grava)
 continua lida, e depois da **Virada** recebe a cópia do dia publicado. A **correção de grafia** também escreve nela.
 Quem monta a pauta vê, no alto, o **Para escalar**. É também a página do PROMeiro,
-aberta a qualquer pessoa logada, na **sanfona da semana** (#378): as visões Semana e Dia viraram uma só, os 7 dias lado
-a lado com o dia escolhido largo. O dia aberto mostra um cartão por **turno** (o nome do turno da escala do dia; sem
+aberta a qualquer pessoa logada, na **sanfona da semana** (#378): os 7 dias lado a lado com o dia escolhido largo. O dia
+aberto mostra o **recado do dia** em cima e, embaixo, as duas equipes: a **Edição** e o **Design**, cada uma com um
+cartão por **turno** (o nome do turno da escala do dia; sem
 ele, o dos **Turnos da edição** que começa na hora do editor ou, sem nenhum, o período em que o turno começa; veja
-**Turno**), com um bloco por editor; o cartão "Sobrou · sem editor"; os **Ausentes** na
-última linha; e o painel **Designers do dia**. No alto, o **Minha pauta** de quem é editor, com a **contagem do dia** (as
-claquetes com a arte entregue) do dia escolhido. No Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou
-um **aviso**; na tela, só a claquete que casa, a info e o aviso. O que sobrou sem editor aparece só para o
-**Produtor** e os editores. O horário do editor só aparece no bloco dele quando é diferente do horário do turno (troca
-de turno, plantão, #227).
+**Turno**), um bloco por pessoa e os **Ausentes** no fim. O primeiro cartão da Edição é o **Minha pauta** de quem é
+editor, com a **contagem do dia** (as claquetes com a arte entregue). No Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou
+um **aviso**; na tela, só a claquete que casa, a info e o aviso. A claquete sem editor aparece só para o **Produtor** (na
+lista **Para escalar**) e para os editores (no fim da Edição). Cada pessoa tem o horário dela ao lado do nome.
 Confirmado pelo usuário (#392): a **ilha** aparece ao lado do editor, no bloco dele, e não na linha da claquete; a
-claquete com dois designers aparece com cada um no painel **Designers do dia**; o editor ausente que tem claquetes no
-dia continua no turno dele e também aparece em **Ausentes**; o "hoje" da Pauta vira às 6h (a **régua** do dia); a
-contagem de cada dia da sanfona (a **Conta** no cabeçalho, no seletor e no dia fechado) conta as claquetes; e hoje
-aparece em `--ultra-tinta`.
-_Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
+claquete com dois designers aparece com cada um no **Design**; o editor ausente que tem claquetes no dia continua no
+turno dele e também aparece em **Ausentes**; o "hoje" da Pauta vira às 6h (a **régua** do dia); e hoje aparece em
+`--ultra-tinta`.
+_Evitar_: Pauta da edição (o nome antigo da tela), escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
 
 **Sanfona da semana**:
-A peça das telas por dia da semana (#378; a Pauta da edição e, desde o #379, a Agenda da Fila): os 7 dias lado a lado, o dia
+A peça das telas por dia da semana (#378; a Pauta e, desde o #379, a Agenda da Fila): os 7 dias lado a lado, o dia
 escolhido largo e os outros fechados, com o resumo deles. No computador (a partir de 1240 px), o cabeçalho de cada dia
-leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada** (o dia abre tracejado, sem fixar);
+leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada**: um anel se fecha em volta da conta
+em 1 segundo e o dia abre num painel por cima dos vizinhos, sem mudar nenhuma coluna de lugar; o clique fixa. Só a
+página rola, com os cabeçalhos dos dias presos no alto;
 no tablet (701 a 1239 px), o **seletor** (uma célula por dia) fica preso no alto, cada célula em cima da coluna do seu
 dia; no celular (até 700 px), o seletor e só o dia escolhido. A data e a contagem de cada dia aparecem num lugar só.
 Na **forma em colunas** (#455, a Agenda da Fila; desfaz a forma empilhada do #413), no tablet e no computador, cada
@@ -1965,13 +1965,21 @@ da coluna, hoje (o de Brasília) fica marcado nela, e cada coluna rola sozinha. 
 No celular, o seletor e só o dia escolhido. A Pauta continua lado a lado.
 _Evitar_: régua (era o nome no protótipo), abas dos dias, fita
 
-**Designers do dia**:
-O painel da Pauta da edição, ao lado do dia aberto (embaixo, quando o dia é estreito): cada designer das Produções das
-claquetes do dia, com a **Conta** e as claquetes dele em linha fina; a claquete na Entrada que já tem designer vai para
-ele, e a com dois designers aparece com cada um. A claquete sem designer fica em "sem designer", no fim.
+**Design** (na Pauta):
+A coluna da equipe de design no dia aberto da Pauta, ao lado da **Edição** (embaixo dela, quando o dia é estreito): os
+designers da escala da arte, por turno, com as claquetes do dia em que cada um tem arte. A claquete na Entrada que já
+tem designer vai para ele, e a de mais de um designer aparece com cada um e diz quantas artes são da pessoa. O designer
+com claquete e sem escala no dia fica no **Sem turno**, o último cartão. Quem está no turno sem claquete ("fila vazia")
+aparece só para quem monta a pauta e para o próprio designer.
+_Evitar_: Designers do dia (o painel antigo), sem designer (a falta fica na claquete, do lado da Edição)
+
+**Conta da Pauta** (do dia, da equipe e do turno):
+Quantas claquetes a tela mostra a quem olha, também as que estão só no rascunho. A claquete de mais de um designer conta
+uma vez em cada cartão e uma vez no total do **Design**.
+_Evitar_: contagem do dia (o "N de M" do editor)
 
 **Contagem do dia**:
-O "N de M" do editor na Pauta da edição: quantas das claquetes dele naquele dia já têm a arte entregue (ou
+O "N de M" do editor na Pauta: quantas das claquetes dele naquele dia já têm a arte entregue (ou
 arquivada), com uma bolinha por claquete. Só contam as claquetes que casam com uma Produção (as que estão na tela); a
 tarefa e o aviso não contam.
 _Evitar_: editadas (a contagem é da arte entregue; a **editada** é outra marca)
@@ -2149,7 +2157,7 @@ _Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
-ocupa a tela toda. A tela de Produções, a Pauta da edição, os Filmes e o card da Agenda abrem nele (#171); as
+ocupa a tela toda. A tela de Produções, a Pauta, os Filmes e o card da Agenda abrem nele (#171); as
 Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista.
 
 **Card aberto universal** (#233):
@@ -2293,15 +2301,16 @@ publicado vale inteiro.
 _Evitar_: migração, corte
 
 **Para escalar** (na Pauta):
-A seção da Pauta da edição em que a Produção fica sem dia, até quem monta a pauta levá-la para o dia e o editor (veja
-**Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
-arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
+A lista do que ainda está sem editor, em cima da semana da Pauta, só para quem monta a pauta (#424). Tem duas partes. As
+claquetes que já têm dia, de hoje em diante, e estão sem editor (na pauta ou no rascunho): primeiro as do dia aberto,
+depois as dos outros dias; cada uma mostra o dia e abre o card. E, no fim, as sem dia (veja **Aprovação do roteiro**): as
+Produções que entraram nos últimos 14 dias, sem as arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
 por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
-tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor
-do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
-o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
-do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o
-publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
+tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor, em
+qualquer dia, também o que passou, põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a
+publicação, o histórico e o Teams não mudam. A que já tem dia sai do lugar de antes. Quem monta a pauta a vê no bloco do
+editor, marcada "no rascunho", com a caixinha do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao
+lugar de antes; quem não monta vê só o publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
 receber.
 _Evitar_: sem dia, para distribuir, pendente
 
@@ -2480,7 +2489,7 @@ entra direto nela, depois de a lista carregar; quem tem, na Meus. O que antes er
 as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que filtram ao toque) e do filtro
 **escritos no PROMeiro**. Na linha do logo, os
 **caminhos do topo**, na mesma ordem em todas as áreas (#231): **Fila · Produções · Filmes · Roteiros · Campanhas**,
-a bolinha e o resto (**Pauta da edição**; o **Montar a pauta** não é caminho do topo, #286: entra pelo "Montar a
+a bolinha e o resto (**Pauta**; o **Montar a pauta** não é caminho do topo, #286: entra pelo "Montar a
 pauta →" na cabeça da Pauta, só para quem monta a pauta) (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
 edição. A Configuração (que inclui os Padeiros) e as Preferências ficam no menu do perfil, fora das áreas; as Duplicadas saíram de lá
@@ -2517,7 +2526,7 @@ _Evitar_: configurações (a Configuração é a tela; as Preferências, uma pá
 
 **Preferências da pessoa**:
 O que o PROMeiro lembra por pessoa no servidor e vale em qualquer aparelho: a última área usada, a **exibição** de cada
-área, a visão da Pauta da edição, os blocos recolhidos da tela de produções, a coluna da Configuração recolhida, a
+área, a visão da Pauta, os blocos recolhidos da tela de produções, a coluna da Configuração recolhida, a
 textura do papel, o estilo e o código das versões. No SQLite, uma chave por linha, gravada pela rota de quem está
 logado. Não confundir com a página **Preferências**, onde algumas delas se escolhem.
 _Evitar_: configurações

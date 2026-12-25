@@ -40,7 +40,7 @@
 // celular (escuro), o filtro e o perfil cabem na tela.
 //
 // Os caminhos do topo (#156), sem o "De todo mundo" e sem o traço que o separava: na Designer, "Produções · Filmes ·
-// Pauta da edição", sem nada entre eles (#335: sem a bolinha separadora); a bolinha do ícone dos Filmes fica laranja só quando há filme esperando revisão na
+// Pauta", sem nada entre eles (#335: sem a bolinha separadora); a bolinha do ícone dos Filmes fica laranja só quando há filme esperando revisão na
 // aba Filmes (a lista das prévias, de mentira aqui) e volta a ser neutra quando não há. No computador e no celular,
 // claro e escuro; no celular, só os ícones, sem rolar para o lado.
 //
@@ -176,7 +176,7 @@ async function trocarDeArea(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/designer', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   // na Fila (#/designer): a área Designer (a raiz é o Hoje, #269, com a barra da área do trabalho da pessoa)
   await p.locator('.biblioteca.fila').waitFor();
-  assert.ok(await p.locator('.topo-pauta').isVisible(), 'a Pauta da edição continua no topo');
+  assert.ok(await p.locator('.topo-pauta').isVisible(), 'a Pauta continua no topo');
   // #276: o seletor ao lado do logo é só do Administrador (o "ver como"); o Caio troca de área pelo endereço
   assert.equal(await p.locator('.seletor-area').count(), 0, 'o Caio não vê o seletor');
   await escolherArea(p, 'Redator');
@@ -559,7 +559,7 @@ async function administradora(navegador, url) {
   for (const c of await claquetes(p)) assert.ok(c !== 'FESTIVAL_VER REDE', 'o Festival é do Davi, não do Bruno');
   console.log('ok: a administradora vê os roteiros de todos no Redator e no Editor, com o filtro "de quem"');
 
-  // os caminhos do topo, em todas as áreas: levam à Pauta da edição; o "De todo mundo" saiu (#156)
+  // os caminhos do topo, em todas as áreas: levam à Pauta; o "De todo mundo" saiu (#156)
   const grupo = p.locator('.barra-topo nav.caminhos-do-topo');
   assert.equal((await grupo.getAttribute('aria-label')), 'Caminhos');
   assert.ok(await grupo.locator('.topo-pauta').isVisible(), 'a Pauta nos caminhos, no Editor');
@@ -811,7 +811,7 @@ async function caminhosDoTopo(navegador, url) {
         await nav.locator('.topo-pauta').hover();
         await p.waitForTimeout(650);
         assert.equal((await dica('.topo-pauta')).mostra, false, 'no hover, sem a dica: o nome à vista (#305)');
-        assert.equal(await nav.locator('.topo-pauta').getAttribute('aria-label'), 'Pauta da edição');
+        assert.equal(await nav.locator('.topo-pauta').getAttribute('aria-label'), 'Pauta');
         // no aberto, sem a dica; com o número da Fila (hoje-colunas), a dica é a frase da fila
         if (await nav.locator('.topo-agenda .caminho-conta').count()) assert.match((await dica('.topo-agenda')).texto, /para revisar/, 'a Fila com o número: a frase na dica');
         else assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');

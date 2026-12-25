@@ -163,7 +163,7 @@ async function naPauta(navegador, servidor, claquete) {
   await p.mouse.move(de.x + 60, de.y + de.height / 2);
   await p.mouse.down();
   for (let i = 1; i <= 12; i++) await p.mouse.move(de.x + 60 + ((para.x + 80 - de.x - 60) * i) / 12, de.y + de.height / 2 + ((para.y + 20 - de.y - de.height / 2) * i) / 12);
-  await p.waitForFunction(() => document.querySelector('.pauta-turno-editor.sobre'));
+  await p.waitForFunction(() => document.querySelector('.pauta-turno-editor[data-recebe="sobre"]'));
   await p.mouse.up();
   // a claquete no bloco da Elis (o código das versões vai à parte, no fim)
   const base = claquete.replace(/\s*\([A-Z]+\)$/, '');

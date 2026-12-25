@@ -7,7 +7,7 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { porProducoes } from './fixtures/producoes-falsas';
 
-/* A escala na Pauta da edição (o mock-up aprovado): a rota da Semana traz a ilha, o turno e quem divide a ilha de cada
+/* A escala na Pauta (o mock-up aprovado): a rota da Semana traz a ilha, o turno e quem divide a ilha de cada
    editor em cada dia, lidos da foto da planilha que o n8n manda (#133), e soma ao "Fora no dia" quem a planilha diz que
    está fora. Enquanto a montagem vem da planilha, é ela que diz; nada é gravado. Nomes e claquetes inventados; nada do
    Trello, e o Teable falso só é lido. */

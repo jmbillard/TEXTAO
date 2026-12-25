@@ -1,5 +1,5 @@
 /* A pauta publicada no Teable (#134, ADR 0006): a virada. Com a chave da Configuração ligada (PAUTA_NO_TEABLE, só o
-   administrador liga), publicar grava o dia na tabela da pauta da edição (EDICAO_producao) da base do PROMeiro, pela API
+   administrador liga), publicar grava o dia na tabela da pauta (EDICAO_producao) da base do PROMeiro, pela API
    do Teable, no formato que o fluxo do n8n grava (src/modelo/pautaPublicada.ts, registrosDoDia): uma linha por demanda
    e uma por aviso, e o recado do dia, com a caixinha de anotação. Desligada (o padrão), nada vai ao Teable.
    - O Teable é o espelho da publicação que vale: publicar e desfazer chamam `gravar(dia)`, que deixa o dia no Teable
@@ -71,7 +71,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       signal: AbortSignal.timeout(15_000),
     });
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta da edição' : `o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta' : `o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
     return r.json().catch(() => ({}));
   }
 
@@ -89,7 +89,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
   /** Deixa o dia no Teable igual à publicação (null: sem publicação, o dia sai). Lança no primeiro erro do Teable. */
   async function espelhar(dia, publicada) {
     const { tabela } = doTeable();
-    if (!tabela) throw new Error('a tabela da pauta da edição (EDICAO_producao) não foi achada na base do Teable');
+    if (!tabela) throw new Error('a tabela da pauta (EDICAO_producao) não foi achada na base do Teable');
     const caminho = `/table/${encodeURIComponent(tabela)}/record`;
     const agora = new Date().toISOString();
     const desejados = publicada ? await camposDoDia(publicada) : [];
@@ -114,7 +114,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       const lote = novos.slice(i, i + POR_POST);
       const r = await pedir('POST', caminho, { fieldKeyType: 'name', typecast: true, records: lote.map((n) => ({ fields: n.fields })) });
       const criados = r?.records ?? [];
-      if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o Teable não devolveu as linhas criadas na pauta da edição');
+      if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o Teable não devolveu as linhas criadas na pauta');
       lote.forEach((n, j) => q.ligar.run(dia, n.item, criados[j].id, JSON.stringify(n.campos), agora));
     }
     // o que saiu da publicação

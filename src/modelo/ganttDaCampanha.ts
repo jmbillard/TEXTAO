@@ -221,7 +221,7 @@ function ordemDasPecas(hoje: string) {
   };
 }
 
-/** As pessoas da peça em cada papel: os designers, o redator e os editores (o do Roteiro e os da Pauta da edição). */
+/** As pessoas da peça em cada papel: os designers, o redator e os editores (o do Roteiro e os da Pauta). */
 export function pessoasDaPeca(p: PecaDaCampanha, editoresDaPauta: readonly string[] = []): Record<PapelNoGantt, string[]> {
   const unicos = (xs: readonly (string | undefined)[]) => {
     const vistos = new Map<string, string>();
@@ -240,7 +240,7 @@ export function pessoasDaPeca(p: PecaDaCampanha, editoresDaPauta: readonly strin
  * - por praça e por atração: um grupo por valor, na ordem do nome (sem praça e sem atração por último);
  * - por pessoa: um grupo por pessoa em cada papel (designers, depois redatores, depois editores, cada um na ordem do
  *   nome); a peça com várias pessoas entra no grupo de cada uma. A peça sem ninguém num papel não entra naquele papel.
- * @param editoresDe os editores da Pauta da edição de cada peça
+ * @param editoresDe os editores da Pauta de cada peça
  */
 export function gruposDoGantt<T extends PecaDaCampanha>(pecas: readonly T[], agrupamento: AgrupamentoDoGantt, hoje: string, editoresDe: (id: string) => readonly string[] = () => []): GrupoDoGantt<T>[] {
   const ordem = ordemDasPecas(hoje);

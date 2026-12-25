@@ -605,7 +605,7 @@ describe('vocabulário do Teable', () => {
   });
 });
 
-describe('pauta da edição no Teable', () => {
+describe('Pauta no Teable', () => {
   it('para a mesma claquete vale o expediente mais recente; a visão entra no pedido', async () => {
     // @ts-expect-error módulo JS sem tipos
     const { criarVocabulario } = await import('../servidor/vocabulario.mjs');

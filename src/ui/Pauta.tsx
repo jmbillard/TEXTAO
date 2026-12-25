@@ -292,7 +292,7 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
 
   // numa sequência de toques que passa por hoje, o "voltar para hoje" não some e volta: vale a semana que está na tela
   const foraDeHoje = alvo !== desta || (!falha && segunda !== desta) || aberto !== hoje;
-  const voltar = <VoltarParaHoje ver={foraDeHoje} sentido={useSentidoDaTroca(aberto)} voltar={() => irPara({})} abreVaga={!celular} />;
+  const voltar = <VoltarParaHoje ver={foraDeHoje} sentido={useSentidoDaTroca(aberto)} voltar={() => irPara({})} />;
   const setas = <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={numeroDoDia(falha ? alvo : periodo)} />} anterior={() => ir(-1)} proxima={() => ir(1)} />;
   const conta = !falha && <ResumoDaSemana r={dados?.resumo} />;
   const semana = (

@@ -1,6 +1,6 @@
 /* O registro da correção de grafia (#115): cada correção aplicada, no SQLite do PROMeiro (e por isso no backup), com o
    que era, o que ficou, quem aplicou e quando; e o desfazer de cada uma, mais tarde. Serve a todos os tipos de correção:
-   a pauta da edição (#115) e, depois, juntar atrações (#117). Cada tipo dá o seu `desfazer`, que confere "mudou desde
+   a Pauta (#115) e, depois, juntar atrações (#117). Cada tipo dá o seu `desfazer`, que confere "mudou desde
    então" e grava o valor antigo de volta; o registro só guarda, lista e marca a desfeita.
    O SQL é o comum ao SQLite e ao Postgres: o id é texto (randomUUID), as datas são texto ISO, os valores são JSON em
    texto (sem json_extract), e o "desfeita" é um UPDATE condicional (… WHERE desfeita_em IS NULL). */

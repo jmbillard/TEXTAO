@@ -67,7 +67,7 @@ function semanaDaPauta(segunda) {
   if (segunda === SEGUNDA) linhas.push({ id: 'l-recado', dia: HOJE, editor: '', tipo: 'aviso', texto: 'Reunião geral às 10h na ilha 4', semVersao: 'Reunião geral às 10h na ilha 4', versoes: [], turno: null });
   return {
     inicio: segunda, dias, editores: EDITORES.map(([e]) => e), linhas, alteradoEm: null, filtro: null, voce: { editor: 'Carla Duarte', designer: null },
-    resumo: { semEditor: n * 3, semCard: n * 4, alteradoEm: null }, origem: 'banco', copiaEm: null, fora: [], escala: [], turnos: [],
+    resumo: { semEditor: n * 3, semCard: n * 4, alteradoEm: `${HOJE}T11:00:00.000Z` }, origem: 'banco', copiaEm: null, fora: [], escala: [], turnos: [],
   };
 }
 const PARA_ESCALAR = { comDia: [], claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };

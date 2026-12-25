@@ -1,4 +1,4 @@
-/* A correção de grafia (#108) da pauta da edição: as propostas (#114), lidas da pauta inteira no Postgres do Teable (só
+/* A correção de grafia (#108) da Pauta: as propostas (#114), lidas da pauta inteira no Postgres do Teable (só
    SELECT), como a Semana da pauta. A pauta tem milhares de linhas: o Postgres separa as linhas com código de versão fora
    do padrão, conta e devolve uma página; a regra pura (propostaDaClaquete) faz a claquete no padrão e confirma cada
    linha. Cada proposta leva a hora da última mudança da linha (o "__last_modified_time" do Teable).
@@ -38,7 +38,7 @@ export const TEXTOS = {
   'mudou-desde-entao': 'A linha mudou desde então no Teable: o valor antigo não foi gravado de volta.',
   sumiu: 'A linha não existe mais na pauta do Teable.',
   key: 'Espera a fórmula nova da key no Teable, que ainda não entende o (M).',
-  base: 'A tabela da pauta da edição não está na base do PROMeiro: a correção só mostra as propostas.',
+  base: 'A tabela da pauta não está na base do PROMeiro: a correção só mostra as propostas.',
   teable: 'O Teable não está configurado para gravar (o endereço e o token).',
 };
 /** As letras com acento e sem ele, na mesma ordem (o Postgres do Teable pode não ter a extensão unaccent). */
@@ -139,7 +139,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
       signal: AbortSignal.timeout(15_000),
     });
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta da edição' : `o Teable respondeu ${r.status}`);
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta' : `o Teable respondeu ${r.status}`);
     return r.json().catch(() => ({}));
   }
   const gravarClaquete = (registro, claquete) => pedir('PATCH', registro, { fieldKeyType: 'name', typecast: true, record: { fields: { claquete } } });

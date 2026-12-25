@@ -1868,7 +1868,7 @@ function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly Li
               <dt>Na pauta</dt>
               <dd>
                 <DiasNaPauta entrada={e} hoje={hoje} />
-                {/* #349: a Pauta da edição já no dia da claquete (o último da entrada) */}
+                {/* #349: a Pauta já no dia da claquete (o último da entrada) */}
                 <a className="botao-icone pequeno cu-ir-pauta" href={hashDaPauta({ dia: ultimo })} title={`Abrir a Pauta de ${diaComASemana(ultimo)}`} aria-label={`Abrir a Pauta de ${diaComASemana(ultimo)}`}>
                   <Icone nome="edicao" tam={15} traco={1.8} />
                 </a>

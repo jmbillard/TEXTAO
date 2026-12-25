@@ -1,4 +1,4 @@
-/* O dia aberto da Pauta da edição na sanfona da semana (#378): os turnos (um cartão por turno, um bloco por editor),
+/* O dia aberto da Pauta na sanfona da semana (#378): os turnos (um cartão por turno, um bloco por editor),
    as claquetes do dia (a Conta de cada dia), o painel "Designers do dia" e a linha da produção da claquete. Regras
    puras, sem tela; só sintaxe que o Node apaga. */
 import { PERIODOS, artesNaClaquete, ehDaPessoa, fimNaRegua, naRegua, periodoDoTurno, resumoDaProducao, type ColunaDoDia, type LinhaDaPauta, type ProducaoNaPauta, type Turno } from './pauta.ts';

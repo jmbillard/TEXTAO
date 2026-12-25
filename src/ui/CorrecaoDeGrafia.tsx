@@ -34,7 +34,7 @@ import "./correcoes.css";
 /* A correção de grafia (#114), de quem tem a manutenção: desde o #267, uma página da Configuração, ao lado da Pauta e
    escala (#/configuracao/grafia; o menu do perfil e o endereço antigo, #/correcoes, levam para lá), com a cabeça das
    páginas e as tabelas (`.cor-tabela`) no desenho da tabela densa das Pessoas. As
-   claquetes da pauta da edição inteira com o código de versão fora do padrão, "de → para", com o dia e o editor da
+   claquetes da Pauta inteira com o código de versão fora do padrão, "de → para", com o dia e o editor da
    linha, em páginas; os códigos que a pauta não reconhece, à parte, sem correção. Nesta fatia, só para conferir. No
    computador e no celular (no celular, cada linha vira um cartão).
    As atrações (#116): as fichas que parecem ser a mesma atração, juntas num grupo com o motivo e, em cada ficha,
@@ -49,7 +49,7 @@ import "./correcoes.css";
    lista, e a caixinha de desfazer (e o registro) recria as fichas que saíram.
    A busca (#277): a lupa do topo (`useBuscaDaTela` + `BuscaDaTela`), como nas outras telas de lista. As listas vêm do
    servidor página por página, então a busca vai ao servidor (?busca=, depois de a pessoa parar de digitar) e as páginas
-   voltam à primeira: a pauta da edição e o não reconhecido (pela claquete ou pelo editor), as atrações (pelo nome ou
+   voltam à primeira: a Pauta e o não reconhecido (pela claquete ou pelo editor), as atrações (pelo nome ou
    pela categoria de uma ficha) e o registro. A conta de cada seção passa a ser a do que achou; a seção sem nada mostra
    o `NadaNaBusca`, que entra pela vaga. A cabeça da página continua com o resumo da pauta inteira. */
 
@@ -285,7 +285,7 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
             {falha}
           </FalhaDaLeitura>
         ) : !resumo ? (
-          <p className="cfg-lendo">Lendo a pauta da edição…</p>
+          <p className="cfg-lendo">Lendo a Pauta…</p>
         ) : (
           <>
             <p className="cor-linha">
@@ -310,7 +310,7 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
             )}
             <Grupo
               grupo="corrigir"
-              titulo="Pauta da edição"
+              titulo="Pauta"
               total={dados.corrigir?.achadas?.corrigir ?? resumo.corrigir}
               termo={dados.corrigir?.achadas ? termo : ""}
               dados={dados.corrigir}
@@ -421,7 +421,7 @@ function resumoDaCorrecao(
       atracoes?.total && plural(atracoes.total, "grupo de atrações parecidas", "grupos de atrações parecidas"),
     ].filter(Boolean).join(" · "),
     partes: [
-      !resumo.corrigir && "a pauta da edição no padrão",
+      !resumo.corrigir && "a Pauta no padrão",
       resumo.naoReconhecido > 0 && plural(resumo.naoReconhecido, "código não reconhecido", "códigos não reconhecidos"),
       atracoes && !atracoes.total && "nenhuma atração parecida com outra",
     ].filter((x): x is string => !!x),
@@ -822,10 +822,10 @@ function Grupo({
       icone={grupo === "corrigir" ? "edicao" : "atencao"}
       titulo={titulo}
       conta={{ n: total, rotulo: plural(total, "claquete", "claquetes") }}
-      ajuda={explicacao ?? "As claquetes da pauta da edição com o código da versão fora do padrão, e como ficam."}
+      ajuda={explicacao ?? "As claquetes da Pauta com o código da versão fora do padrão, e como ficam."}
       resumo={grupo === "corrigir" ? "claquetes com o código fora do padrão" : "o código no fim não é uma versão conhecida"}
     >
-      <NadaNaSecao termo={termo} onde={grupo === "corrigir" ? "na Pauta da edição" : "no Não reconhecido"} nada={!!termo && !total} />
+      <NadaNaSecao termo={termo} onde={grupo === "corrigir" ? "na Pauta" : "no Não reconhecido"} nada={!!termo && !total} />
       {!total ? (
         !termo && <p className="cor-linha cor-vazio">{vazio}</p>
       ) : !dados ? (

@@ -228,7 +228,7 @@ async function asPaginas(navegador, url) {
     pedidas.push(`${busca.get('grupo')}:${pagina}`);
     const resumo = { corrigir: 120, naoReconhecido: 0 };
     // a tabela da pauta fora da base do PROMeiro: a tela só mostra
-    const escrita = { pode: false, aviso: 'A tabela da pauta da edição não está na base do PROMeiro: a correção só mostra as propostas.' };
+    const escrita = { pode: false, aviso: 'A tabela da pauta não está na base do PROMeiro: a correção só mostra as propostas.' };
     if (busca.get('grupo') !== 'corrigir') return r.fulfill({ json: { grupo: busca.get('grupo'), pagina, porPagina: 50, resumo, escrita, propostas: [] } });
     const quantas = pagina === 3 ? 20 : 50;
     return r.fulfill({ json: { grupo: 'corrigir', pagina, porPagina: 50, resumo, escrita, propostas: Array.from({ length: quantas }, (_, i) => proposta(pagina, i)) } });
@@ -241,7 +241,7 @@ async function asPaginas(navegador, url) {
   assert.equal((await corrigir.locator('.cor-pagina').textContent()).trim(), 'página 1 de 3');
   assert.equal(await corrigir.getByRole('button', { name: 'Anteriores' }).isDisabled(), true);
   assert.equal(await corrigir.locator('.cor-tabela tbody tr').count(), 50);
-  assert.equal((await p.locator('.cor-aviso').textContent()).trim(), 'A tabela da pauta da edição não está na base do PROMeiro: a correção só mostra as propostas.');
+  assert.equal((await p.locator('.cor-aviso').textContent()).trim(), 'A tabela da pauta não está na base do PROMeiro: a correção só mostra as propostas.');
   assert.equal(await p.locator('.cor-marcar input').count(), 0, 'fora da base do PROMeiro: sem marcar');
   assert.equal(await p.getByRole('button', { name: /^Aplicar/ }).count(), 0);
   await corrigir.getByRole('button', { name: 'Próximas' }).click();
@@ -352,7 +352,7 @@ async function aBusca(navegador, url, opcoes, sufixo) {
   await atracoes.locator('.hoje-bloco-cabeca .prod-conta', { hasText: /^1$/ }).waitFor();
   assert.deepEqual(await atracoes.locator('.cor-grupo').evaluateAll((g) => g.map((x) => x.dataset.id)), ['recAtrE2e1+recAtrE2e2']);
   await corrigir.locator('.nada-na-busca').waitFor();
-  assert.equal((await corrigir.locator('.nada-na-busca').textContent()).trim(), 'nada com “clinica” na Pauta da edição');
+  assert.equal((await corrigir.locator('.nada-na-busca').textContent()).trim(), 'nada com “clinica” na Pauta');
   assert.equal(await corrigir.locator('.cor-tabela').count(), 0);
   assert.equal((await corrigir.locator('.hoje-bloco-cabeca .prod-conta').textContent()).trim(), '0');
   await capturar(p, `21-busca-${sufixo}-atracao`);

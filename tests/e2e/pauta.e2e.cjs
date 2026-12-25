@@ -1,4 +1,4 @@
-// Ponta a ponta da Pauta da edição (#94; no desenho do mock-up aprovado, #162), rodado à parte do vitest:
+// Ponta a ponta da Pauta (#94; no desenho do mock-up aprovado, #162), rodado à parte do vitest:
 // `npm run e2e:pauta`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso
@@ -2245,7 +2245,7 @@ async function abrirOCardPelaPauta(navegador, servidor, db) {
     await tela.fechar();
   };
   await abrirEConferir();
-  // as Produções da edição moram aqui: são lidas da pauta da edição, que este servidor tem
+  // as Produções da edição moram aqui: são lidas da Pauta, que este servidor tem
   {
     const tela = await abrirTela(navegador, servidor, 'producoes-da-edicao', { pessoa: CARLA, vocab: VOCAB });
     await abrirCard(tela, { claquete: new RegExp(`${claquete}(?! SP)`) });

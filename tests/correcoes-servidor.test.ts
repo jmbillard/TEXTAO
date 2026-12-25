@@ -6,7 +6,7 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
-/* A correção de grafia da pauta da edição (#114) pela API, só leitura: a pauta inteira da tabela EDICAO_producao do
+/* A correção de grafia da Pauta (#114) pela API, só leitura: a pauta inteira da tabela EDICAO_producao do
    Teable de mentira (achada pelo nome; o Postgres dele responde as linhas inteiras, sem olhar o WHERE nem a página),
    as propostas "de → para" em páginas e os códigos que a pauta não reconhece, à parte. Só administradores. Nada é
    gravado no Teable. Nomes e claquetes fictícios. */
@@ -77,7 +77,7 @@ const pagina = async (r: Response) => {
   return (await r.json()) as Pagina;
 };
 
-describe('as propostas da pauta da edição', () => {
+describe('as propostas da Pauta', () => {
   it('cada claquete fora do padrão vem "de → para", com o dia e o editor da linha', async () => {
     const { chefe } = await comServidor();
     const p = await pagina(await chefe('/api/correcoes/pauta'));

@@ -1,7 +1,7 @@
 // Ponta a ponta do Gantt das peças na página da campanha (#256), rodado à parte do vitest: `npm run e2e:gantt`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso: a produção
-// da arte e a Pauta da edição, fictícias. A Lia (designer) cria a campanha pela API.
+// da arte e a Pauta, fictícias. A Lia (designer) cria a campanha pela API.
 // - Os números do topo: as atrasadas contam só a aberta com o prazo vencido (a entregue com atraso fica de fora).
 // - O Gantt: a barra da aberta com o tracejado até o prazo, o vermelho da aberta atrasada e o da entregue com atraso.
 // - O agrupamento (praça, atração, pessoa) e a escala (dia, semana): a regra do ícone (a não escolhida só com o ícone),
@@ -57,7 +57,7 @@ const ARTE = [
   linha('recGantt4', { card_ID: card(4), claquete: `SHOW DA VIRADA SORTEIO ${dm(12)}`, artes: 'VINHETA', data_entrada: as(-1, '10:00') }),
   linha('recGantt5', { card_ID: card(5), claquete: `SHOW DA VIRADA ELENCO ${dm(-4)} SP`, status: '["FINALIZADO"]', entregue: true, designers: '["Caio Prates"]', artes: 'HOJE', data_entrada: as(-9, '10:00'), data_entrega: as(-7, '12:00') }),
 ];
-/** A Pauta da edição (fictícia): o Final com a Carla daqui a seis dias. */
+/** A Pauta (fictícia): o Final com a Carla daqui a seis dias. */
 function naPauta(id, claquete, editor, dia) {
   const sp = (h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
   return { id, fields: { claquete, key: claquete.toUpperCase(), editor: { id: `rec${editor.replace(/\W/g, '')}`, title: editor }, data: sp('00:00'), expediente_inicio: sp('06:00'), expediente_fim: sp('15:00'), anotacao: null, alterado_em: new Date(agora).toISOString() } };

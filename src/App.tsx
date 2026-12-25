@@ -134,7 +134,7 @@ const telaDoHash = (h: string = location.hash): Tela => {
   // as áreas de trabalho (#101): cada uma com o seu endereço; a Designer é a fila
   const a = /^#\/(designer|redator|editor)\/?$/.exec(h);
   if (a) return ehAreaDosRoteiros(a[1]) ? { t: 'area', area: a[1] } : { t: 'biblioteca' };
-  // a pauta da edição: a Semana (#94) de hoje ou da segunda-feira do endereço; o Dia (#97) de hoje ou da data
+  // a Pauta: a Semana (#94) de hoje ou da segunda-feira do endereço; o Dia (#97) de hoje ou da data
   // montar a pauta (#123): amanhã ou o dia do endereço (só a coordenação)
   const mp = /^#\/pauta\/montar(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/.exec(h);
   if (mp) return { t: 'montar', dia: mp[1] ?? '' };
@@ -592,7 +592,7 @@ export function App() {
       // #477: a leitura do arquivo (o .docx, o editor do texto) desce só quando um arquivo chega, fora do pacote inicial
       const [{ interpretar, lerArquivo }, { docDaImportacao, textoDoOriginal }] = await Promise.all([import('./importar'), import('./importar/paraEscrever')]);
       const imp: Importacao = interpretar(await lerArquivo(await arquivo.arrayBuffer(), arquivo.name, aoProgredir));
-      // o editor vem da pauta da edição, pela claquete
+      // o editor vem da Pauta, pela claquete
       const pauta = await consultarPauta(imp.meta.claquete);
       if (!imp.meta.editor) imp.meta.editor = pauta.editor;
       // quando a claquete bate com a pauta, vale a grafia de lá: "Flor de Sal(Prologo)26/10 Rede"
@@ -657,7 +657,7 @@ export function App() {
       await atualizarVocabulario();
       const copia = roteiroDoEnvio(escrito, conferida, novoId());
       Object.assign(copia, { criadoPor: pessoa, alteradoPor: pessoa });
-      // o editor vem da pauta da edição, pela claquete, como no arquivo que chega
+      // o editor vem da Pauta, pela claquete, como no arquivo que chega
       if (!copia.meta.editor) copia.meta.editor = (await consultarPauta(copia.meta.claquete).catch(() => ({ editor: '' }))).editor;
       copia.meta.revisar = pendencias(exportar(copia));
       const paragrafos = (copia.doc.content ?? []).map((p) => textoDoTrecho(p));

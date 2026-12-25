@@ -3,7 +3,7 @@ import { juntarAPublicada, registrosDoDia } from '../src/modelo/pautaPublicada';
 import { linhaDaPauta, type LinhaDaPauta } from '../src/modelo/pauta';
 import type { PosicaoDaEscala } from '../src/modelo/escala';
 
-/* A Pauta da edição com o dia publicado no PROMeiro (#127). Até a virada (#134), a pauta do Teable continua valendo:
+/* A Pauta com o dia publicado no PROMeiro (#127). Até a virada (#134), a pauta do Teable continua valendo:
    as linhas dela ficam todas. Do dia publicado no PROMeiro entra só o que o Teable ainda não tem naquele dia: a mesma
    claquete (sem olhar a grafia nem as versões) ou a mesma tarefa do mesmo editor aparece uma vez só, a do Teable.
    Nomes e claquetes fictícios; 27/11/2026 é uma sexta. */

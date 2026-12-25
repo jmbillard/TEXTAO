@@ -1,7 +1,7 @@
 // Ponta a ponta da página da campanha e da lista das campanhas (#180), rodado à parte do vitest: `npm run e2e:campanhas`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso: a produção
-// da arte e a Pauta da edição, fictícias. A Lia (designer) cria as campanhas pela API; o Rui não tem papel (só lê).
+// da arte e a Pauta, fictícias. A Lia (designer) cria as campanhas pela API; o Rui não tem papel (só lê).
 // - A lista (#/campanhas): o caminho "Campanhas" no topo, um cartão por campanha com as contagens por etapa (sem a
 //   arquivada) e quando foi mexida; a lupa filtra pelo nome sem caixa nem acento, e Esc limpa.
 // - A página (#/campanhas/<id>, #256): o nome, os números e o Gantt das peças (sem o Kanban nem as contagens), a
@@ -52,7 +52,7 @@ const ARTE = [
   linha('recCampE2e6', { card_ID: card(6), claquete: `Cozinha de Vó ${dm(2)} SP`, artes: 'VINHETA', data_entrada: ha(1) }),
   linha('recCampE2e7', { card_ID: card(7), claquete: `Show da Noite ${dm(3)} SP`, artes: 'HOJE', data_entrada: ha(1) }),
 ];
-/** A Pauta da edição (fictícia): a claquete do Elenco daqui a dois dias, com a Carla. */
+/** A Pauta (fictícia): a claquete do Elenco daqui a dois dias, com a Carla. */
 function naPauta(id, claquete, editor, dia) {
   const sp = (h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
   return { id, fields: { claquete, key: claquete.toUpperCase(), editor: { id: `rec${editor.replace(/\W/g, '')}`, title: editor }, data: sp('00:00'), expediente_inicio: sp('06:00'), expediente_fim: sp('15:00'), anotacao: null, alterado_em: ha(0) } };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codigoDasVersoes, leituraDasVersoes, lerVersoes, ORDEM_DAS_VERSOES, nomeSemAsVersoes, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
 
-/* As versões da chamada na pauta da edição (#95): o código no fim da claquete, uma letra por versão (A amanhã, H hoje,
+/* As versões da chamada na Pauta (#95): o código no fim da claquete, uma letra por versão (A amanhã, H hoje,
    N nesta <dia>, P próxima <dia>, D dia X) ou um código inteiro (DIA, MES/MÊS, MNT). O dia da semana, o número e o
    mês saem da data escrita na claquete; sem ela, do dia da linha da pauta. Claquetes fictícias. A semana de 23/11/2026
    começa numa segunda: 27/11 é sexta, 28/11 sábado, 29/11 domingo, 4/12 sexta. */

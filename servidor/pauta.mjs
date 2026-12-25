@@ -1,4 +1,4 @@
-/* Pauta da edição: quem está com cada claquete.
+/* Pauta: quem está com cada claquete.
    Sem o Teable conectado (nem TEABLE_URL nem TEABLE_PG_URL, #424, ADR 0013), o PROMeiro manda: a Pauta é feita dos dias
    publicados no Montar a pauta (a rota junta) e das linhas que a carga inicial trouxe do Teable (pauta-do-promeiro.mjs),
    com a origem 'promeiro'. Com TEABLE_PG_URL, pergunta direto ao Postgres do Teable (só leitura): uma consulta por chave, sem depender
@@ -54,10 +54,10 @@ export class ForaDaPauta extends Error {
 /** O Teable está conectado para a pauta? (a API ou o Postgres configurados) Sem ele, o PROMeiro é a única fonte (#424). */
 export const teableNaPauta = (env) => !!(String(env?.TEABLE_URL ?? '').trim() || String(env?.TEABLE_PG_URL ?? '').trim());
 
-/** Por que a pauta da edição não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
+/** Por que a Pauta não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
     Postgres dele é que falta. Nunca o nome da variável: quem lê é a tela. */
 export const motivoSemOPostgres = (env) =>
-  teableNaPauta(env) ? 'A pauta da edição é lida do Postgres do Teable, que não está ligado.' : 'A Pauta da edição não está ligada nesta instância.';
+  teableNaPauta(env) ? 'A Pauta é lida do Postgres do Teable, que não está ligado.' : 'A Pauta não está ligada nesta instância.';
 
 /** @param carga a carga inicial da pauta do Teable no PROMeiro (criarCargaDaPauta), ou null */
 export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null, carga = null) {

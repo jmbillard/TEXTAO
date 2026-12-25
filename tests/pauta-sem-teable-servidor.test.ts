@@ -1,5 +1,5 @@
 // @vitest-environment node
-/* A Pauta da edição sem o Teable (#424, ADR 0013): o PROMeiro manda. Sem nenhuma conexão (nem a API nem o Postgres do
+/* A Pauta sem o Teable (#424, ADR 0013): o PROMeiro manda. Sem nenhuma conexão (nem a API nem o Postgres do
    Teable), a Pauta abre com os dias publicados no Montar a pauta (o SQLite do PROMeiro), a claquete marca a editada e as
    versões montadas, e a seção "para escalar" lista as Produções sem dia, que quem monta a pauta põe no dia e no editor.
    Com o Teable conectado, a carga inicial copia a pauta recente dele para o PROMeiro, uma vez só: desligado o Teable
@@ -61,7 +61,7 @@ const RASCUNHO = [
   { id: 'pos-2', turno: 'tarde', editor: 'Elis Furtado', horario: '14h às 22h53', demandas: [] },
 ];
 
-describe('a Pauta da edição sem o Teable (#424)', () => {
+describe('a Pauta sem o Teable (#424)', () => {
   it('abre com o dia publicado no PROMeiro: os dias, as linhas e a origem; nada vai à rede', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: AMANHA });

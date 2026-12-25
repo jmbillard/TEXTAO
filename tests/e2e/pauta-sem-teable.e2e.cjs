@@ -1,4 +1,4 @@
-// Ponta a ponta da Pauta da edição sem o Teable (#424, ADR 0013), rodado à parte do vitest:
+// Ponta a ponta da Pauta sem o Teable (#424, ADR 0013), rodado à parte do vitest:
 // `npm run e2e:pauta-sem-teable`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco e pasta temporários, portas livres), SEM nenhum conector: nem o
@@ -14,7 +14,7 @@
 //   a que falha e a desfeita;
 // - outra pessoa no mesmo dia: o aviso "Já está no dia, com…", sem aviso no clique duplo; a escolha a caminho fica na
 //   tela e não esconde a claquete noutro dia; a leitura velha do "para escalar" não vale;
-// - o código das versões no "para escalar", nos "Design", no Montar a pauta e no Hoje, ligado e desligado;
+// - o código das versões no "para escalar", no Design, no Montar a pauta e no Hoje, ligado e desligado;
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pauta-sem-teable
@@ -217,11 +217,12 @@ function comRoteiro(db, claquete, codigos) {
     db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, roteiro_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`prod-${claquete}`, claquete, '', 'entrada', em, id, agora, agora);
 }
 
-/** "Mostrar o código das versões": o sufixo no "Para escalar", nos "Design", no Montar a pauta e no Hoje,
+/** "Mostrar o código das versões": o sufixo no "Para escalar", no Design, no Montar a pauta e no Hoje,
     ligado e desligado; sem versão, só o nome; escrito na claquete, uma vez só. */
 async function codigoDasVersoes(navegador, url, db) {
   const GALA = `Gala das Estrelas ${diaMes(mais(hoje, 3))}`;
   comRoteiro(db, NOVELA, 'AH');
+  db.prepare('UPDATE producoes SET designers = ? WHERE claquete = ?').run(JSON.stringify(['Dora Lima']), NOVELA);
   comRoteiro(db, SHOW, 'H');
   comRoteiro(db, FESTA, 'AH');
   comRoteiro(db, `${GALA} (AH)`, 'AH');

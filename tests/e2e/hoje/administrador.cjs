@@ -531,7 +531,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.areas-menu .area-item', { hasText: 'Redator' }).click();
       await p.locator('.hoje-grupo[data-bloco="escrevendo"]').waitFor();
       const visiveis = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.filter((a) => getComputedStyle(a).display !== 'none').map((a) => a.getAttribute('aria-label')));
-      assert.deepEqual(visiveis, ['Hoje', 'Roteiros', 'Pauta da edição'], 'no celular, só os caminhos do Redator');
+      assert.deepEqual(visiveis, ['Hoje', 'Roteiros', 'Pauta'], 'no celular, só os caminhos do Redator');
       ok('no celular, o "ver como" Redator deixa no topo só os caminhos do Redator');
       assert.deepEqual(erros, []);
       await ctx.close();

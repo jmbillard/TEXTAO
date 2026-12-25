@@ -35,9 +35,9 @@ export function ChaveDaVirada({ virada, podeMudar, mudou }: Props) {
     <>
       <p className={`cfg-virada-estado ${virada.ligada ? 'ligada' : ''}`} role="status">
         <span className="cfg-virada-bolinha" aria-hidden />
-        {virada.ligada ? 'Ligada: publicar grava o dia na pauta da edição do Teable, e na Pauta vale o publicado.' : 'Desligada: publicar fica no PROMeiro, e a pauta do Teable continua vindo da planilha (pelo n8n).'}
+        {virada.ligada ? 'Ligada: publicar grava o dia na pauta do Teable, e na Pauta vale o publicado.' : 'Desligada: publicar fica no PROMeiro, e a pauta do Teable continua vindo da planilha (pelo n8n).'}
       </p>
-      {!virada.tabela && <p className="cfg-virada-falta">A tabela da pauta da edição (EDICAO_producao) não foi achada na base do Teable: sem ela, não dá para ligar.</p>}
+      {!virada.tabela && <p className="cfg-virada-falta">A tabela da pauta (EDICAO_producao) não foi achada na base do Teable: sem ela, não dá para ligar.</p>}
       {podeMudar &&
         (confirmando ? (
           <div className="cfg-virada-confirma" role="group" aria-label="Confirmar a virada">

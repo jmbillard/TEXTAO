@@ -104,7 +104,7 @@ interface Props {
   filmes?: () => void;
   /** A Configuração (sem página, a primeira; com ela, a pedida): as Preferências e a Configuração do menu do perfil. */
   configuracao: (pagina?: IdDaPagina) => void;
-  /** Abre a Pauta da edição (#94): no topo, para qualquer pessoa logada. */
+  /** Abre a Pauta (#94): no topo, para qualquer pessoa logada. */
   pauta?: () => void;
   /** montar a pauta (#123): só para a coordenação */
   /** abre a tela de produções (#109), ao lado da agenda */
@@ -1224,7 +1224,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       <header className="barra-topo">
         <MarcaDoTopo hoje={hoje} />
         {seletorDeArea}
-        {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta da edição (#94) */}
+        {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta (#94) */}
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
         {colegas.length > 0 && (

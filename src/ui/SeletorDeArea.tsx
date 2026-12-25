@@ -205,8 +205,6 @@ interface Caminho {
   id: IdDoCaminho;
   href: string;
   nome: string;
-  /** o nome à vista no caminho aberto (#266, #288), quando o nome é longo: "Pauta" (o nome inteiro fica no aria-label) */
-  curto?: string;
   icone: NomeIcone;
   ir: () => void;
 }
@@ -340,7 +338,7 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
 /**
  * Os caminhos da linha do logo (#105, #156, #168), o menu do topo: todos com o nome quando cabem, senão só o da tela
  * atual (#305, pela medida da barra: `useNomesDoTopo`); sempre na mesma ordem e no mesmo lugar — na Designer,
- * "No Trello · Produções · Campanhas (#180) · Filmes · Pauta da edição"; no Redator e no Editor, só a Pauta. O da tela atual não some: se
+ * "No Trello · Produções · Campanhas (#180) · Filmes · Pauta"; no Redator e no Editor, só a Pauta. O da tela atual não some: se
  * abre com o texto, como as abas dos Cadastros, e a largura anima (a tela nova começa com o caminho da anterior aberto e
  * troca no quadro seguinte). O Montar a pauta (#123) não é caminho (#286): entra pela cabeça da Pauta, e na tela dele
  * a Pauta fica aberta (`dentro`), com o clique que volta a ela. As telas de todo mundo (#238), Roteiros e Pauta,
@@ -390,7 +388,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
     ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'megafone' as const, ir: campanhas }] : []),
     // por último, as telas de todo mundo: os Roteiros escritos no PROMeiro (#189) e a Pauta (o Montar mora nela, #286)
     ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
-    ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', curto: 'Pauta', icone: 'edicao' as const, ir: pauta }] : []),
+    ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta', icone: 'edicao' as const, ir: pauta }] : []),
   ];
   if (!caminhos.length) return null;
   // a mesma bolinha: o filme para revisar (#156), o comentário novo para a pessoa (#192) e a menção na conversa (#246)
@@ -451,7 +449,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             <span className="caminho-nome" aria-hidden="true">
               <span>
                 <span className="caminho-texto">
-                  {c.curto ?? c.nome}
+                  {c.nome}
                   {daFila && (
                     <span className="caminho-conta no-nome">
                       <Conta n={daFila.n} rotulo={daFila.frase} escolhida={c.id === aberto} />

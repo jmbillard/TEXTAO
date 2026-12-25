@@ -27,7 +27,7 @@
 // claquete que a Bia montou; uma tarefa e uma claquete sem Produção, que o Montar mostra no "2 de fora", #199). A Bia
 // abre uma posição vazia na Noite e arrasta a Vale a Pena Rever das Produções para a Elis; "Conferir e publicar" mostra
 // o placar e a pendência "Turno sem editor"; o "Corrigir" volta à grade com o foco no editor. O "está certo" do turno o leva para as
-// conferidas, e publicar mostra "publicada!", com a aba de amanhã publicada. Na Pauta da edição, a Lia vê o dia com a
+// conferidas, e publicar mostra "publicada!", com a aba de amanhã publicada. Na Pauta, a Lia vê o dia com a
 // do Teable inteira e o que só o PROMeiro tem, sem a claquete em dobro. Mexer depois deixa o dia "alterado"; publicar
 // de novo entra no histórico; Desfazer volta à publicação anterior e, de novo, tira a publicação: a Pauta volta a ser
 // só a do Teable.
@@ -41,7 +41,7 @@
 // Os avisos e o recado do dia (#125): a Bia escreve o recado do dia, no campo acima da grade, e, no Rui, abre os avisos
 // pelo "+ aviso" (Enter cria outro, Backspace na vazia apaga), à parte das demandas. Recarregada, tudo volta como foi
 // gravado. A conferência conta os avisos (o recado conta como um) e a tela "publicada" mostra o recado e os avisos. Na
-// Pauta da edição, a Lia vê os avisos no balão do Rui e o recado no da coluna "sem editor"; o aviso que o Teable já tem
+// Pauta, a Lia vê os avisos no balão do Rui e o recado no da coluna "sem editor"; o aviso que o Teable já tem
 // não dobra. Desfeita a publicação, a Pauta volta a ser só a do Teable.
 //
 // A coluna lateral e o arrastar (#126): no dia seguinte a amanhã, vazio, a coluna mostra "Sem escala" (os editores
@@ -90,7 +90,7 @@ const { esquemasDaRodada } = require('./variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-/** O dia aberto da Pauta da edição (#378: a sanfona da semana; no computador, a coluna larga; no celular, o único dia). */
+/** O dia aberto da Pauta (#378: a sanfona da semana; no computador, a coluna larga; no celular, o único dia). */
 const DIA_ABERTO = '.pauta-sanfona :is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
 const { escolherNoBalao, letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -657,7 +657,7 @@ async function conferirEPublicar(navegador, url, teable) {
   assert.equal((await p.locator('.pub-item.pub-claquete', { hasText: 'Vale a Pena Rever' }).textContent()).replace(/\s+/g, ' ').trim(), `Vale a Pena Rever ${diaMes(amanha)} (AH)`, 'publicada: o código no fim do nome');
   await capturar(p, '06-publicada', { fullPage: true });
 
-  // na Pauta da edição (a Lia): a do Teable inteira e o que só o PROMeiro tem, sem dobrar
+  // na Pauta (a Lia): a do Teable inteira e o que só o PROMeiro tem, sem dobrar
   const lia = await abrir(navegador, url, LIA, `#/pauta/dia/${amanha}`);
   await lia.p.locator(DIA_ABERTO).waitFor();
   const naPauta = async () => lia.p.locator(`${DIA_ABERTO} .pauta-item`).allInnerTexts().then((t) => t.join('\n'));
@@ -820,11 +820,15 @@ async function avisosERecado(navegador, url) {
   assert.match(await p.getByRole('list', { name: 'Avisos para Rui Teixeira' }).innerText(), /Redator vem acompanhar[\s\S]*Chega às 21h/);
   await capturar(p, '12-publicada-com-avisos', { fullPage: true });
 
-  // na Pauta da edição (a Lia): os avisos no balão do Rui, o recado no "sem editor"
+  // na Pauta (a Lia): os avisos no balão do Rui, o recado no "sem editor"
   const lia = await abrir(navegador, url, LIA, `#/pauta/dia/${amanha}`);
   await lia.p.locator(DIA_ABERTO).waitFor();
   // (#162: os avisos no ⚑ da coluna, com o balão; o recado do dia no alto)
-  await lia.p.getByRole('button', { name: '2 avisos para Rui Teixeira' }).click();
+  const doRui = lia.p.getByRole('button', { name: '2 avisos para Rui Teixeira' });
+  // a rolagem até ele termina antes do clique: rolar fecha o balão
+  await doRui.scrollIntoViewIfNeeded();
+  await lia.p.waitForTimeout(200);
+  await doRui.click();
   const balao = lia.p.locator('.pauta-aviso-balao');
   await balao.waitFor();
   assert.deepEqual(await balao.locator('.pauta-aviso-texto').allInnerTexts(), ['Redator vem acompanhar', 'Chega às 21h']);
@@ -904,12 +908,12 @@ async function ausencias(navegador, url, api) {
   await semRolagemDeLado(p, 'ausências');
   await capturar(p, '09-ausencia-tirada-do-publicado', { fullPage: true });
 
-  // na Pauta da edição: todos veem os Ausentes (#378: a última linha do dia aberto da sanfona); o motivo, só a
-  // coordenação e os administradores
+  // na Pauta: todos veem os Ausentes (#378: a última linha da Edição no dia aberto); o motivo, só os
+  // administradores
   const lia = await abrir(navegador, url, LIA, `#/pauta/dia/${amanha}`);
   const fora = lia.p.locator(`${DIA_ABERTO} .pauta-ausentes`);
   await fora.waitFor();
-  assert.equal((await fora.locator('.rotulo').textContent()).trim(), 'Ausentes');
+  assert.equal((await fora.locator('b').first().textContent()).trim(), 'Ausentes');
   assert.deepEqual((await fora.locator('.cu-nome').allTextContents()).sort(), ['Elis', 'Rui']);
   assert.doesNotMatch(await fora.innerText(), /férias|folga|volta depois|comp/, 'a Lia não vê o motivo');
   await capturar(lia.p, '10-pauta-fora');

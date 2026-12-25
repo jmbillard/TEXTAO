@@ -3,7 +3,7 @@ import { lerVersoesConhecidas } from '../src/modelo/pauta';
 import { nomeNaTela, sufixoDasVersoes, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 import { entradasDaEdicao, trechosDosDias } from '../src/modelo/entradasDaEdicao';
 
-/* #439: o código da versão vem da pauta da edição; no máximo, o texto do roteiro preenche quando a pauta não traz (a
+/* #439: o código da versão vem da Pauta; no máximo, o texto do roteiro preenche quando a pauta não traz (a
    chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. O que está entre parênteses e o PROMeiro não
    conhece ("(Making Maes)") é do título, não é versão. Claquetes fictícias; 3/12/2026 é uma quinta. */
 

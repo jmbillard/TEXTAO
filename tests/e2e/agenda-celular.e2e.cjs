@@ -107,7 +107,7 @@ const aparelho = (nome) => {
 async function abrirNoCelular(navegador, url, nome, { pauta, ...opcoes } = {}) {
   const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...aparelho(nome), ...opcoes });
   await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
-  // #334: a pauta da edição do vocabulário (a planilha, de onde vêm as versões da chamada): a rota mais nova vale
+  // #334: a Pauta do vocabulário (a planilha, de onde vêm as versões da chamada): a rota mais nova vale
   if (pauta)
     await ctx.route('**/api/vocabulario', async (r) => {
       const vocab = await (await r.fetch()).json().catch(() => ({}));
@@ -976,7 +976,7 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       const b0 = await botaoDoFiltro(p);
       conferir(b0?.botao && b0.pressionado === 'false' && b0.nome === 'prioridades' && b0.numero === '1' && !b0.risco, rotulo(`a pílula "prioridades 1", desligada e sem risco (${JSON.stringify(b0)})`));
       conferir(todos.includes('agdhoje2') && todos.length > 2, rotulo(`abre com todos os cards (${todos.length})`));
-      // a etapa do card na bolinha de estado (BolinhaDeEstado, #172), a mesma da Pauta da edição
+      // a etapa do card na bolinha de estado (BolinhaDeEstado, #172), a mesma da Pauta
       const bolinhaDaEtapa = await p.$eval('.secao-trello [data-card="agdhoje2"] .card-semana-etapa', (e) => e.querySelector('.bolinha-estado')?.dataset.estado ?? null);
       conferir(bolinhaDaEtapa === 'aprovacao', rotulo(`a etapa na bolinha de estado compartilhada (${bolinhaDaEtapa})`));
 

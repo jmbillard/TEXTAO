@@ -1,4 +1,4 @@
-/* A escala na Pauta da edição (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha e o turno de cada editor
+/* A escala na Pauta (o mock-up aprovado: "06:00–15:00 · AVID 30 · manhã"): a ilha e o turno de cada editor
    em cada dia e o aviso de dois editores na mesma ilha. Enquanto a montagem vem da planilha (ADR 0006, antes da
    virada), as posições saem da foto da planilha que o n8n manda (#133), lida pelo colar da planilha (lerAFoto); no dia
    publicado pelo Montar que vale, da escala publicada. A ilha ocupada segue a regra do Montar (ilhasOcupadas: o mesmo

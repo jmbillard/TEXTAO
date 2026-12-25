@@ -2,7 +2,7 @@
 //
 // A ronda pelas telas, no computador, no tablet (escuro) e no celular: a lupa fica na barra do topo do app, à esquerda do perfil, e no
 // mesmo lugar (x e y, no máximo 1 px) na fila (com a Agenda), nas Produções, nas Campanhas e na página de uma
-// campanha, nos Roteiros, na Pauta da edição, no Montar a pauta, nos Cadastros e na Configuração (as Pessoas, o banco de
+// campanha, nos Roteiros, na Pauta, no Montar a pauta, nos Cadastros e na Configuração (as Pessoas, o banco de
 // atrações, a Edição, a Arte, a Correção de grafia e o Sistema). É o lugar único dessa conferência (#558): as outras
 // baterias não chamam o `lugarDaLupa`. A tela sem busca (a fila vazia, os Filmes sem nenhum filme) não mostra a lupa,
 // mas guarda o lugar dela. Em cada tela, o "/" abre a lupa do topo, o texto

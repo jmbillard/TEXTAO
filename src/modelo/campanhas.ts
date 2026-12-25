@@ -34,7 +34,7 @@ export function etiquetasDoCard(campanhas: readonly CampanhaDoCard[] | undefined
 export const campanhasParaLigar = (todas: readonly CampanhaDoCard[], daProducao: readonly CampanhaDoCard[]) => todas.filter((c) => !daProducao.some((x) => x.id === c.id));
 
 /**
- * As campanhas de um conjunto de Produções (#181): a claquete da Pauta da edição (uma Produção por praça) e o card da
+ * As campanhas de um conjunto de Produções (#181): a claquete da Pauta (uma Produção por praça) e o card da
  * Agenda. Sem repetir, na ordem: as da primeira Produção, depois as novas das outras.
  */
 export function campanhasDasProducoes(producoes: readonly { campanhas?: readonly CampanhaDoCard[] }[] | undefined): CampanhaDoCard[] {

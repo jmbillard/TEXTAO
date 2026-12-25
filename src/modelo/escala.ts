@@ -68,7 +68,7 @@ export interface PosicaoDaEscala {
   /** os avisos (⚑) para o editor da posição, à parte das demandas (#125) */
   avisos: AvisoDaEscala[];
   /** a posição que o Repetir deixou vaga, com o motivo ("Elis Furtado está de férias até 4/12", #129); sai quando ganha
-      editor. Só a coordenação vê: não vai para a Pauta da edição. */
+      editor. Só a coordenação vê: não vai para a Pauta. */
   vaga?: string;
 }
 /** O dia como a rota devolve (GET e PUT /api/montar-pauta). */

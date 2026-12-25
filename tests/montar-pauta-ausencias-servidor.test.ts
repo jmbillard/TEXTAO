@@ -2,7 +2,7 @@
 /* Montar a pauta, ausências com período (#128), pela API: a ausência (quem, tipo, período e observação) marcada uma
    vez vale para todos os dias do período; ao marcar, o PROMeiro diz onde a pessoa está escalada, e essas posições
    viram vaga nos rascunhos. Num dia já publicado, ele não mexe sozinho: oferece tirar a pessoa, e tirar manda as
-   demandas dela para "Para distribuir" e deixa o dia alterado. Na Pauta da edição, todos veem "fora"; o motivo e a
+   demandas dela para "Para distribuir" e deixa o dia alterado. Na Pauta, todos veem "fora"; o motivo e a
    observação, só a coordenação e os administradores. Nada vai ao Teable. Nomes, e-mails e claquetes fictícios;
    27/11/2026 é uma sexta. */
 import { createServer, type Server } from 'node:http';
@@ -135,7 +135,7 @@ describe('montar a pauta: ausências com período (#128)', () => {
     expect((await lia(`/api/montar-pauta/ausencias?dia=${SEXTA}`)).status).toBe(403);
   });
 
-  it('na Pauta da edição, todos veem "fora"; o motivo e a observação, só a coordenação e os administradores', async () => {
+  it('na Pauta, todos veem "fora"; o motivo e a observação, só a coordenação e os administradores', async () => {
     expect(await foraNaPauta(lia)).toEqual([{ dia: SEXTA, editor: 'Elis Furtado' }]);
     const comMotivo = [{ dia: SEXTA, editor: 'Elis Furtado', motivo: 'férias até 1/12', observacao: 'volta dia 2' }];
     expect(await foraNaPauta(bia)).toEqual(comMotivo);

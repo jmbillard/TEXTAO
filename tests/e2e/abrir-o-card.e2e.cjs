@@ -3,7 +3,7 @@
 // mostra a claquete no título em poucos segundos, nunca o "Lendo a Produção…" para sempre. Na Agenda, o card compacto
 // (#513) passa o card que a tela já tem e abre na hora, sem nem um instante de "Lendo a Produção…", mesmo com a leitura
 // da Produção demorando; o minicard da Produção arquivada só tem o id dela. A Pauta e as Produções da edição, que leem a
-// pauta da edição, têm o passo no pauta.e2e.cjs (SO=abrir-o-card), que o `npm run e2e:abrir-o-card` também roda.
+// Pauta, têm o passo no pauta.e2e.cjs (SO=abrir-o-card), que o `npm run e2e:abrir-o-card` também roda.
 // Roda primeiro sempre que o helper ou uma tela da tabela muda.
 //
 //   NODE_PATH=$(npm root -g) npm run e2e:abrir-o-card
@@ -14,7 +14,7 @@ const { semearAgenda, prepararOResumo, andamentoComOCard } = require('./agenda-c
 const { abrirTela, abrirCard, fecharCard, TELAS } = require('./chegar.cjs');
 
 // as telas cujo passo mora em outra bateria, com o servidor e os dados dela
-const EM_OUTRA_BATERIA = { pauta: 'pauta.e2e.cjs (SO=abrir-o-card)', 'producoes-da-edicao': 'pauta.e2e.cjs (SO=abrir-o-card), que tem a pauta da edição' };
+const EM_OUTRA_BATERIA = { pauta: 'pauta.e2e.cjs (SO=abrir-o-card)', 'producoes-da-edicao': 'pauta.e2e.cjs (SO=abrir-o-card), que tem a Pauta' };
 
 /** Abre a tela, abre o card, fecha o card e confere que a página não teve erro nem rolou para o lado. */
 async function abrirEFechar(navegador, servidor, tela, alvo, opcoes) {

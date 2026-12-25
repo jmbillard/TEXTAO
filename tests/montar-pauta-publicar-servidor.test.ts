@@ -1,7 +1,7 @@
 // @vitest-environment node
 /* Montar a pauta, conferir e publicar (#127), pela API: o "está certo" que dispensa uma pendência, publicar (mesmo com
    pendências, contando as que ficaram), o estado do dia (publicado e alterado), o histórico das publicações e o
-   Desfazer da última. O dia publicado aparece na Pauta da edição junto com a do Teable, sem dobrar e sem sumir com
+   Desfazer da última. O dia publicado aparece na Pauta junto com a do Teable, sem dobrar e sem sumir com
    ela. Na Pauta, só as claquetes que casam com uma Produção (#199): a claquete sem data ("Mundo Animal (AH)") é lida
    como tarefa e fica fora da tela. Nada vai ao Teable: o Teable falso só responde a leitura (os cadastros e o Postgres
    da pauta). Nomes, e-mails e claquetes fictícios; 27/11/2026 é uma sexta. */
@@ -120,7 +120,7 @@ describe('montar a pauta: conferir e publicar (#127)', () => {
     expect(d.semana.find((s) => s.dia === SEXTA)?.estado).toBe('publicado');
   });
 
-  it('o dia publicado aparece na Pauta da edição, com a do Teable, sem dobrar', async () => {
+  it('o dia publicado aparece na Pauta, com a do Teable, sem dobrar', async () => {
     const p = await pautaDoDia();
     expect(textos(p.linhas)).toEqual([
       // a do Teable fica inteira; "Noite de Gala 27/11 (DP)" é a mesma claquete, e não dobra

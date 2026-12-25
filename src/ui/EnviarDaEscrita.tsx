@@ -19,7 +19,7 @@ import './enviar.css';
 /* O Enviar da folha de escrita (#194, spec #186). O botão Enviar (e o Ctrl+Enter) abre o painel no card aberto (a peça
    `CardAberto`, que cresce do botão): a claquete proposta (a atração da lista, a data e as versões lidas nas artes),
    que o redator confere ou corrige, com os avisos de "não bate" da fila; as pendências (os comentários abertos e o que
-   segura o envio automático); e os destinos (a fila da arte e a Pauta da edição). O reenvio pergunta "já foi liberada
+   segura o envio automático); e os destinos (a fila da arte e a Pauta). O reenvio pergunta "já foi liberada
    para exibição?" (a `PerguntaDaLiberacao` da fila) e vira a V2 ou a letra B.
 
    Ao lado da folha, o andamento da arte (entrada, produzindo, entregue, pela Produção do último envio) e o histórico
@@ -226,7 +226,7 @@ function ConteudoDoEnviar({ escrito, ultimo, comentariosAbertos, sugestoesAberta
           <li>
             <Icone nome="calendario" tam={15} traco={2} />
             <span>
-              <b>A Pauta da edição</b> <small>{editor ? `com ${editor}` : 'a claquete ainda não está na pauta'}{data ? ` · ${dataCurtaComDia(data)}` : ''}</small>
+              <b>A Pauta</b> <small>{editor ? `com ${editor}` : 'a claquete ainda não está na pauta'}{data ? ` · ${dataCurtaComDia(data)}` : ''}</small>
             </span>
           </li>
         </ul>

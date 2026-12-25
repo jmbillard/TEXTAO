@@ -115,7 +115,7 @@
    partir da coluna e volta para ela */
 .sanfona-com-espiada > :has(> .sanfona-espiada) { z-index: 6; }
 .sanfona-com-espiada > :has(> .sanfona-espiada[data-saindo]) { z-index: 5; }
-.sanfona-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container: sanfona-espiada / inline-size; animation: sanfona-espiada-abre 0.28s var(--suave) both; }
+.sanfona-espiada { position: absolute; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container: sanfona-espiada / inline-size; animation: sanfona-espiada-abre var(--medio) var(--suave) both; }
 /* a página rola um pouco além do fim do painel */
 .sanfona-espiada::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 24px; pointer-events: none; }
 .sanfona-espiada.hoje { background: var(--sanfona-hoje); }

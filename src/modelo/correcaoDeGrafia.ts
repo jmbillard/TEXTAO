@@ -1,7 +1,7 @@
 /* A correção de grafia (#108): as propostas "de → para" das grafias antigas, conferidas por um administrador antes de
    aplicar. Regras puras, as mesmas no servidor e no navegador (só sintaxe que o Node apaga).
 
-   Na pauta da edição (#114), só o código de versão no fim da claquete muda: vai para o padrão, uma letra por versão,
+   Na Pauta (#114), só o código de versão no fim da claquete muda: vai para o padrão, uma letra por versão,
    maiúscula, entre parênteses, no fim e na ordem de exibição (M D P N A H, #280: "(HA)" vai para "(AH)"). DIA vira
    (D), MES e MÊS viram (M), MANUT vira (MNT) (#442), MNT e PRO continuam. O código é achado pela mesma leitura da
    pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado, e só quando parece código (#448: as letras

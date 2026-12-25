@@ -16,7 +16,7 @@ import { CartaoDeAviso, Vazio } from './pecas';
 /* Montar a pauta, conferir e publicar (#127): as telas "conferir" e "publicada" do protótipo aprovado, e a faixa da
    publicação na tela de montar (o estado, o Desfazer da última e o histórico). A conferência é a regra pura de
    src/modelo/conferenciaDaEscala.ts, sobre o que está na tela; as pendências avisam, não travam: publicar funciona com
-   elas e guarda quantas "para olhar" ficaram. Com a chave da virada desligada, o dia publicado aparece na Pauta da edição
+   elas e guarda quantas "para olhar" ficaram. Com a chave da virada desligada, o dia publicado aparece na Pauta
    junto com a do Teable; ligada (#134), publicar grava o dia no Teable, e a tela diz quando gravou (ou o erro). Os avisos de cada posição e o recado do dia (#125) entram no placar
    e na tela "publicada". */
 
@@ -146,7 +146,7 @@ export function ConferirODia({ dados, posicoes, recado, hoje, publicando, erro, 
                 {erro}
               </p>
             )}
-            <p>{dados.noTeable?.ligada ? 'Os editores veem na Pauta da edição, e o dia vai para o Teable. Dá para mudar depois e publicar de novo.' : `Os editores veem na Pauta da edição${temConector('teable') ? ', junto com o que vem do Teable' : ''}. Dá para mudar depois e publicar de novo.`}</p>
+            <p>{dados.noTeable?.ligada ? 'Os editores veem na Pauta, e o dia vai para o Teable. Dá para mudar depois e publicar de novo.' : `Os editores veem na Pauta${temConector('teable') ? ', junto com o que vem do Teable' : ''}. Dá para mudar depois e publicar de novo.`}</p>
           </div>
         </aside>
       </div>
@@ -176,7 +176,7 @@ export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara
       <div className="pub-cabeca">
         <span className="pub-carimbo">publicada!</span>
         <h1>A pauta de {dataPorExtenso(dados.dia)} está no ar</h1>
-        {pub && <p className="pauta-sub">às {hora(pub.em)} · os editores já veem na Pauta da edição</p>}
+        {pub && <p className="pauta-sub">às {hora(pub.em)} · os editores já veem na Pauta</p>}
         <NoTeable dados={dados} />
       </div>
       <div className="pub-cartoes">
