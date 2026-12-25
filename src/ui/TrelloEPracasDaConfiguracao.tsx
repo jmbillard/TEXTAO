@@ -614,7 +614,8 @@ function TudoDasPracas(props: PropsDaSecao & { estado: NonNullable<PropsDaSecao[
     </div>
   );
   return (
-    <div className="cfg-tudo" aria-label="Tudo o que está ligado">
+    <div className="cfg-parte cfg-tudo" role="group" aria-label="Tudo o que está ligado">
+      <h3>No Trello</h3>
       {linha('Campo Praça', estado.campo, '', 'campo')}
       {estado.pracas.map((p) => (
         <div className="cfg-tudo-praca" key={p.sigla}>

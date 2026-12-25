@@ -353,7 +353,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .bdd-tcs .copiar-caminho { height: 28px; padding: 0 9px; font: 500 12px var(--mono); }
 .bdd-ate { color: var(--tinta3); }
 /* a linha a que o bloco levou: o fundo tingido que esmaece */
-:is(.folha, .folha-escrita-corpo) > .linha-realcada { position: absolute; z-index: 0; pointer-events: none; border-radius: 4px; animation: linha-realcada var(--realce) var(--suave) both; }
+:is(.folha, .folha-escrita-corpo) > .linha-realcada { position: absolute; z-index: 0; pointer-events: none; border-radius: 4px; animation: linha-realcada var(--tempo-do-realce) var(--suave) both; }
 /* na folha de escrita, o realce fica atrás do texto (o corpo isola a pilha) */
 .folha-escrita-corpo:has(> .linha-realcada) { isolation: isolate; }
 .folha-escrita-corpo > .linha-realcada { z-index: -1; }

@@ -80,6 +80,14 @@ async function noComputador(navegador, s, tema) {
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'rolagem de lado');
   await p.waitForTimeout(800);
   await capturar(p, `01-cadastros-designers-${nome}`);
+  // o e-mail do login à vista em toda largura, com um rótulo para cada célula
+  for (const largura of [601, 768, 901, 955]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    assert.equal(await p.locator(`${ABA} .cfg-tp-linha`, { hasText: 'Téo Reis' }).locator('.c-email').isVisible(), true, `cadastros ${nome}, ${largura} px: o e-mail do login`);
+    const naArvore = (linha) => p.locator(`${ABA} ${linha}`).first().evaluate((l) => [...l.children].filter((c) => getComputedStyle(c).display !== 'none').length);
+    assert.equal(await naArvore('.cfg-tp-cabeca'), await naArvore('.cfg-tp-linha'), `cadastros ${nome}, ${largura} px: um rótulo para cada célula`);
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
   await escolher(p, 'Editores');
   await p.locator(`${ABA} .cfg-tp-linha b`, { hasText: 'Nina Paz' }).waitFor();
   await p.waitForTimeout(700);

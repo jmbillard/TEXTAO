@@ -13,7 +13,7 @@ import { codigoDasVersoes, dataDaVersao, lerVersoes, lerVersoesConhecidas, MESES
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
-import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
+import { letraEVersaoNoFimDoNome, letraSozinhaNoNome } from './letraEVersao.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { codigosRegistrados, lerCodigoDeVersao, letrasDoUniverso, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
@@ -116,21 +116,45 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
   return { codigo: letra, rotulo: rotuloDaSemana(letra, dia), conhecida: true, aConferir: true };
 }
 
-/** A claquete com outro código de versão, no padrão (entre parênteses, no fim): o resto dela fica como está, com o
+/** O nome sem a letra A depois da data ("Feira 28/12 A", "Feira 28/12 A V2", "Feira 28/12 A RJ"): é a primeira chamada,
+    que fica sem letra. */
+function semALetraA(nome: string): string {
+  const data = lerDataDaClaquete(nome);
+  if (!data) return nome;
+  const semPraca = semPracaNoFim(nome);
+  const m = /\s+A(?=(?:[\s_-]+V[1-9]\d{0,2})?\s*$)/i.exec(semPraca);
+  return m && m.index >= data.fim ? semPraca.slice(0, m.index) + semPraca.slice(m.index + m[0].length) + nome.slice(semPraca.length) : nome;
+}
+
+/** O nome do card e da Produção que nasce do arquivo: como veio, sem a letra A. O código solto no fim não ganha
+    parênteses (ele só vem da pauta); o que já está entre parênteses vai para o padrão ("(DIA)" → "(D)", #118). */
+export function nomeDaProducao(nome: string): string {
+  const texto = semALetraA(nome);
+  return texto.endsWith(')') ? claqueteNoPadrao(texto) : texto;
+}
+
+/** O código no fim do nome do arquivo ou da Produção, para tirá-lo da chave e da pasta. A letra sozinha é a da chamada
+    e fica ("Feira 28/12 N"); o código solto de mais letras sai ("Feira 28/12 AH"), como o entre parênteses. */
+function lerOCodigoNoNome(nome: string): { versoes: Versao[]; semVersao: string } {
+  const texto = semALetraA(nome.trim());
+  return letraSozinhaNoNome(texto) ? { versoes: [], semVersao: texto } : lerOCodigoNoFim(texto, '');
+}
+
+/** O nome da claquete com o código de versão, no padrão (entre parênteses, no fim): o resto dele fica como está, com o
     complemento (#448: "Fant(Interpol)" vira "Fant(Interpol) (AH)"). */
 export function claqueteComAsVersoes(claquete: string, codigo: string): string {
-  const texto = claqueteNoPadrao(claquete.trim());
-  const { versoes, semVersao } = lerOCodigoNoFim(texto, '');
+  const texto = nomeDaProducao(claquete.trim());
+  const { versoes, semVersao } = lerOCodigoNoNome(texto);
   const espaco = versoes.length ? /^\s*/.exec(texto.slice(semVersao.length))![0] : ' ';
   return `${semVersao}${espaco}(${codigo})`;
 }
 
 /**
- * O nome da claquete no padrão, sem o código das versões e sem a praça no fim (a mesma chave que a pauta e as Produções
+ * A claquete da pauta no padrão, sem o código das versões e sem a praça no fim (a mesma chave que a pauta e as Produções
  * usam para cruzar, `chaveDaClaqueteNoPadrao`): junta as grafias e os códigos do mesmo nome. O complemento entre
  * parênteses fica na chave (#448: "Gala 6/12 (Making Maes)" não é "Gala 6/12"); só o código sai (`lerOCodigoNoFim`).
- * Acha a linha da planilha da edição (#334) e liga a letra nova à anterior (ADR 0015). Não é a chave do apelido: o
- * apelido mora no id da Claquete (ADR 0015), nunca no nome.
+ * Acha a linha da planilha da edição (#334). O nome do arquivo ou da Produção tem a dele, `chaveDoNome`. Não é a chave
+ * do apelido: o apelido mora no id da Claquete (ADR 0015), nunca no nome.
  * @param pracas as praças da configuração (a do fim sai da chave)
  */
 export function chaveSemAsVersoes(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
@@ -138,6 +162,11 @@ export function chaveSemAsVersoes(claquete: string, pracas: readonly Praca[] = p
   if (!texto) return '';
   return semPracaNoFim(chaveDaClaqueteNoPadrao(lerOCodigoNoFim(texto, '').semVersao), pracas, [MARCA_TODAS]);
 }
+
+/** `chaveSemAsVersoes` do nome do arquivo ou da Produção, em que a letra sozinha é a da chamada ("Feira 28/12 N" fica
+    com o N na chave; a A sai). Liga a letra nova à anterior (ADR 0015). */
+export const chaveDoNome = (nome: string, pracas: readonly Praca[] = pracasRegistradas()): string =>
+  semPracaNoFim(chaveDaClaqueteNoPadrao(lerOCodigoNoNome(nome).semVersao), pracas, [MARCA_TODAS]);
 
 /** De onde vieram as versões da claquete (#121, #152, #334): à mão no apelido (as versões à mão ou o código digitado
     no nome do apelido), da planilha da edição (a claquete da linha da pauta) ou das artes do roteiro. O nome da
@@ -215,32 +244,30 @@ export function nomeComOSufixo(nome: string, versoes: readonly Versao[], mostrar
     RJ"): o sufixo vai depois de tudo, e o código não aparece duas vezes. Sem código, o nome como está; o complemento
     entre parênteses fica (#448: o caminho da pasta de "Gala 6/12 (Making Maes)" leva o parêntese). */
 export function nomeSemOCodigo(nome: string): string {
-  const texto = nome.trim();
-  const direto = lerOCodigoNoFim(texto, '');
+  const texto = semALetraA(nome.trim());
+  const direto = lerOCodigoNoNome(texto);
   if (direto.versoes.length) return direto.semVersao;
   const semPraca = semPracaNoFim(texto);
   if (semPraca === texto) return texto;
-  const antes = lerOCodigoNoFim(semPraca, '');
+  const antes = lerOCodigoNoNome(semPraca);
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
 }
-
-/** As letras do dia que, sozinhas no fim do nome, são o código: a chamada não chega a elas. O D é a quarta chamada. */
-const LETRA_SOLTA_E_CODIGO = /^[MPNH]$/;
 
 /**
  * O nome da claquete nas listas da pauta, onde o código solto depois da data ("Feira 28/12 AH", também antes da praça)
  * é a mesma informação do sufixo: sai do nome quando há sufixo, para o código não aparecer duas vezes. Sem versão, o
  * nome como está. A letra da chamada fica no nome, também quando é igual ao código ("Feira 28/12 D" com "(D)"); só M,
  * P, N e H sozinhos saem, e quando são o código do sufixo.
+ * @param daProducao o nome é o da Produção, e não o texto da pauta: M, P, N e H sozinhos também são a letra e ficam
  */
-export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[]): string {
+export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[], daProducao = false): string {
   const sufixo = sufixoDasVersoes(versoes);
   if (!sufixo) return nome;
   const texto = nomeNaTela(nome);
   const semPraca = lerVersoesConhecidas(texto, '').versoes.length ? texto : semPracaNoFim(texto);
   const { versoes: soltas, semVersao } = lerVersoesConhecidas(semPraca, '');
   const letra = letraEVersaoNoFimDoNome(semPraca)?.marca;
-  if (!soltas.length || (letra && !(LETRA_SOLTA_E_CODIGO.test(letra) && sufixo === `(${letra})`))) return texto;
+  if (!soltas.length || (letra && (daProducao || sufixo !== `(${letra})`))) return texto;
   return `${semVersao}${texto.slice(semPraca.length)}`;
 }
 
@@ -254,10 +281,10 @@ const ehCodigoConhecido = (bruto: string) => {
 /**
  * O nome da claquete (do roteiro, da Produção, do apelido) como a tela mostra (#334): como está, sem só o código das
  * versões entre parênteses no fim (também antes da praça: "Show 27/11 (H) RJ" → "Show 27/11 RJ"), porque o sufixo das
- * versões que valem toma o lugar dele. A letra da chamada e a versão do roteiro ("D", "B V2"), as letras soltas, o ano
- * e o código que o PROMeiro não conhece ("(CCXP)") ficam no nome: não são versão (#508: a tela tira a letra e a versão
- * do roteiro com `nomeESeloNaTela` e as leva ao selo da versão). A linha da planilha tem a leitura
- * dela (`lerVersoes`).
+ * versões que valem toma o lugar dele, e sem a letra A depois da data. As outras letras da chamada, a versão do roteiro,
+ * o ano e o código que o PROMeiro não conhece ("(CCXP)") ficam no nome: não são versão (#508: a tela tira a letra e a
+ * versão do roteiro com `nomeESeloNaTela` e as leva ao selo da versão). A linha da planilha tem a leitura dela
+ * (`lerVersoes`).
  */
 export function nomeNaTela(nome: string): string {
   const texto = nome.trim();
@@ -266,11 +293,10 @@ export function nomeNaTela(nome: string): string {
     return m && m[1] && ehCodigoConhecido(m[1]) ? t.slice(0, m.index) : null;
   };
   const direto = tirar(texto);
-  if (direto !== null) return direto;
+  if (direto !== null) return semALetraA(direto);
   const semPraca = semPracaNoFim(texto);
-  if (semPraca === texto) return texto;
-  const antes = tirar(semPraca);
-  return antes !== null ? `${antes}${texto.slice(semPraca.length)}` : texto;
+  const antes = semPraca !== texto ? tirar(semPraca) : null;
+  return semALetraA(antes !== null ? `${antes}${texto.slice(semPraca.length)}` : texto);
 }
 
 /**

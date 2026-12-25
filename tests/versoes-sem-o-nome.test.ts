@@ -113,6 +113,10 @@ describe('nomeNaTela: o nome como está, sem o código das versões entre parên
     expect(nomeNaTela('Show 27/11 (H) RJ')).toBe('Show 27/11 RJ');
   });
 
+  it('a letra A depois da data nunca aparece', () => {
+    expect(['CCXP 3/12 A', 'CCXP 3/12 A V2', 'CCXP 3/12 A RJ', 'CCXP 3/12 A (AH)', 'Vitamina A'].map(nomeNaTela)).toEqual(['CCXP 3/12', 'CCXP 3/12 V2', 'CCXP 3/12 RJ', 'CCXP 3/12', 'Vitamina A']);
+  });
+
   it('a letra, a versão do roteiro, o ano e o código que o PROMeiro não conhece ficam no nome', () => {
     for (const nome of ['CCXP 3/12 D', 'CCXP 3/12 B V2', 'CCXP 3/12 AH', 'CCXP 3/12 (CCXP)', 'VEM AI (2027)', 'CCXP 2026 VT2 3/12']) expect(nomeNaTela(nome)).toBe(nome);
   });
@@ -128,6 +132,11 @@ describe('nomeSemOCodigoSolto: nas listas da pauta, o código solto do nome dá 
     expect(nomeSemOCodigoSolto('Feira 28/12 H', doCodigo('H'))).toBe('Feira 28/12');
     // a planilha diz outro código: o do nome também sai
     expect(nomeSemOCodigoSolto('Feira 28/12 NAH', doCodigo('AH'))).toBe('Feira 28/12');
+  });
+
+  it('no nome da Produção, a letra sozinha é a da chamada e fica', () => {
+    for (const letra of ['D', 'M', 'P', 'N', 'H']) for (const praca of ['', ' RJ']) expect(nomeSemOCodigoSolto(`Feira 28/12 ${letra}${praca}`, doCodigo(letra), true)).toBe(`Feira 28/12 ${letra}${praca}`);
+    expect(nomeSemOCodigoSolto('Feira 28/12 AH', doCodigo('AH'), true)).toBe('Feira 28/12');
   });
 
   it('fica a letra da chamada, o complemento, e o nome inteiro quando não há sufixo', () => {
@@ -168,11 +177,19 @@ describe('a chave dos cruzamentos não muda (#334 trava o que já batia)', () =>
     ['CCXP(AH) 3/12', 'CCXP 3 12', 'CCXP 3 12', 'CCXP 3 12'],
     ['VEM AI (2027)', 'VEM AI 2027', 'VEM AI 2027', 'VEM AI 2027'],
     ['SHOW 27/11 (H) RJ', 'SHOW 27 11 RJ', 'SHOW 27 11 RJ', 'SHOW 27 11 RJ'],
-    ['SHOW 27/11 D', 'SHOW 27 11 D', 'SHOW 27 11 D', 'SHOW 27 11'],
+    // a letra da chamada fica na chave, o D como o B
+    ['SHOW 27/11 D', 'SHOW 27 11 D', 'SHOW 27 11 D', 'SHOW 27 11 D'],
+    ['SHOW 27/11 B', 'SHOW 27 11 B', 'SHOW 27 11 B', 'SHOW 27 11 B'],
     ['SHOW 27/11 B V2', 'SHOW 27 11 B', 'SHOW 27 11 B', 'SHOW 27 11 B'],
     ['TERRA 20/11-2 (AH)', 'TERRA 20 11 2', 'TERRA 20 11 2', 'TERRA 20 11 2'],
     ['FESTIVAL 3/1 (MES)', 'FESTIVAL 3 1', 'FESTIVAL 3 1', 'FESTIVAL 3 1'],
     ['NOVELA SOL 4/12 NAH SP', 'NOVELA SOL 4 12 NAH SP', 'NOVELA SOL 4 12 NAH SP', 'NOVELA SOL 4 12 NAH SP'],
+    ['FESTIVAL 3/1 (M)', 'FESTIVAL 3 1 M', 'FESTIVAL 3 1', 'FESTIVAL 3 1'],
+    ['FESTIVAL 3/1 (DMN) SP', 'FESTIVAL 3 1 DMN SP', 'FESTIVAL 3 1 SP', 'FESTIVAL 3 1 SP'],
+    // o "(Mm)" do nome não é o (M)
+    ['Gala(Mm)7/2', 'GALA MM 7 2', 'GALA MM 7 2', 'GALA MM 7 2'],
+    ['Gala (Mm) 7/2 (AH)', 'GALA MM 7 2', 'GALA MM 7 2', 'GALA MM 7 2'],
+    ['Gala(Md)7/2 (M)', 'GALA MD 7 2 M', 'GALA MD 7 2', 'GALA MD 7 2'],
     ['QUEM AMA 20/11 (MNT)', 'QUEM AMA 20 11', 'QUEM AMA 20 11', 'QUEM AMA 20 11'],
   ];
   it.each(casos)('%s', (claquete, teable, noPadrao, doApelido) => {

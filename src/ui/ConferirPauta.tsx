@@ -112,7 +112,7 @@ export function ConferirODia({ dados, posicoes, recado, hoje, publicando, erro, 
           <p className="pauta-sub">{dataPorExtenso(dados.dia)}</p>
         </div>
       </div>
-      <div className="conf-placar">
+      <div className="pauta-placar">
         <span><b>{n.posicoes}</b>{n.posicoes === 1 ? 'posição' : 'posições'}</span>
         <span><b>{n.editores}</b>{n.editores === 1 ? 'editor' : 'editores'}</span>
         <span><b>{n.demandas}</b>{n.demandas === 1 ? 'demanda' : 'demandas'}</span>
