@@ -930,29 +930,16 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
-/* #638: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
-   página), e nada passa da janela. A dica escondida de um caminho perto da borda não alarga a página (o clip corta só
-   de lado; o menu e a dica que descem continuam à vista). #639: o "Ver como" fica a 4 px do logo com qualquer vão (o
-   recuo negativo do `.caminho-area` é do vão de 16 px), e o botão dele aperta os lados */
+/* #638, #640: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
+   página), e nada passa da janela. Tudo sai do vão: 6 px, 4 px até 680 (o logo diminui: cabem o caminho aberto mais longo,
+   Campanhas, e o "Ver como") e 2 px até 620 (cada caminho fechado perde 2 px de largura, e o contorno do foco do perfil
+   cabe na barra). #639: o "Ver como" fica a 4 px do logo com qualquer vão, e o botão dele aperta os lados */
 @media (min-width: 601px) and (max-width: 760px) {
-  .barra-topo { --vao-da-barra: 6px; gap: var(--vao-da-barra); overflow-x: clip; }
+  .barra-topo { --vao-da-barra: clamp(2px, 2px + round(up, 100vw - 620px, 60px) / 30, 6px); gap: var(--vao-da-barra); }
+  .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  .barra-topo .caminhos-do-topo { margin-left: 0; }
-  .barra-topo .caminhos-do-topo > a { padding-inline: 6px; }
-}
-/* até 680 px, com o caminho aberto mais longo (Campanhas) e o menu "Ver como", o logo diminui e os vãos apertam mais */
-@media (min-width: 601px) and (max-width: 680px) {
-  .barra-topo { --vao-da-barra: 4px; }
-  .barra-topo .bib-marca .logo-app { font-size: 22px; }
-  .barra-topo .caminhos-do-topo { gap: 0; }
-  .barra-topo .caminhos-do-topo > a { padding-inline: 4px; }
-}
-/* até 620 px, a Chefe em Campanhas (o "Ver como" e o caminho aberto mais longo) ainda encostava o perfil na borda, e o clip
-   cortava o contorno do foco dele: os vãos da barra apertam mais, e cada caminho fechado perde 2 px de largura */
-@media (min-width: 601px) and (max-width: 620px) {
-  .barra-topo { --vao-da-barra: 2px; }
-  .barra-topo .caminhos-do-topo > a { min-width: 42px; }
+  .barra-topo .caminhos-do-topo > a { min-width: min(40px + var(--vao-da-barra), 44px); padding-inline: max(4px, var(--vao-da-barra)); }
 }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
