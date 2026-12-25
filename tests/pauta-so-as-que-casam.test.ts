@@ -65,6 +65,15 @@ describe('só as claquetes que casam com uma Produção', () => {
     expect(achadas('Circo Verde 28/12 (MNT)', 'Circo Verde 28/12 (MNT)')).toEqual(['Circo Verde 28/12 (MNT)']);
   });
 
+  it.each(['1/12 MNT SP', '1/12 MNT RJ', '1/12 MNT V2', '1/12 MNT (AH)', '1/12 MNT B', '1/12 MNT - 2', '1/12 Manut SP'])('a "%s" posta no dia acha a própria Produção, e não a primeira', (fim) => {
+    const [primeira, dela] = [producao('Circo Verde 1/12'), producao(`Circo Verde ${fim}`)];
+    const gravada = demandaNoPadrao(dela.claquete, '2026-11-27');
+    expect(cruzar([linha(gravada)], [primeira, dela])[0].producoes!.map((p) => p.claquete)).toEqual([dela.claquete]);
+    expect(cruzar([linha(primeira.claquete)], [primeira, dela])[0].producoes!.map((p) => p.claquete)).toEqual([primeira.claquete]);
+    const chave = chaveNoDia([primeira, dela], '2026-11-27', (k) => k.replace(/ (SP|RJ|REDE)$/, ''));
+    expect(chave(gravada)).not.toBe(chave(primeira.claquete));
+  });
+
   describe('chaveNoDia: a mesma claquete, e a de código solto à parte', () => {
     const DIA = '2026-11-27';
     const chave = (...ps: ProducaoNaPauta[]) => chaveNoDia(ps, DIA, (k) => k.replace(/ (SP|RJ|REDE)$/, ''));

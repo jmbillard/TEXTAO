@@ -68,7 +68,7 @@ import { conectoresDe } from './conectores.mjs';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
-import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
+import { chaveDoArquivo, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
@@ -3411,9 +3411,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const podia = l && (aberto || l.publico || l.por_email === eu.email || JSON.parse(l.leitores).includes(eu.email));
     if (!podia) return json(res, 404, { erro: 'Roteiro não encontrado.' });
     // a versão nova: o roteiro vivo (e legível) com a mesma chave da claquete, dos últimos 3 meses, como na fila
-    const chave = chaveDaClaquete(l.claquete);
+    const chave = chaveDoArquivo(l.claquete);
     const limite = new Date(Date.now() - 92 * 86_400_000).toISOString();
-    const substituto = chave ? q.vivosDesde.all(limite).find((r) => r.id !== id && chaveDaClaquete(r.claquete ?? '') === chave && acesso(r.id, eu).ler)?.id : undefined;
+    const substituto = chave ? q.vivosDesde.all(limite).find((r) => r.id !== id && chaveDoArquivo(r.claquete ?? '') === chave && acesso(r.id, eu).ler)?.id : undefined;
     return json(res, 410, { claquete: l.claquete, por: l.por_nome, em: l.em, ...(substituto ? { substituto } : {}) });
   }
 

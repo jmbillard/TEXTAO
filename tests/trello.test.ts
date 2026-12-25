@@ -1416,6 +1416,12 @@ describe('o envio grava a claquete no padrão (#118)', () => {
       expect(await criarTrello(ENV, { buscar, consultar: jaTem }).enviar({ meta: { ...meta, claquete: `${PRIMEIRA} Manut` }, artes: [], original })).toMatchObject({ duplicado: true });
     });
 
+    it('o card do Pedido registra a key da manutenção', async () => {
+      const { buscar, pedidos } = falsos();
+      await criarTrello(ENV, { buscar, consultar: banco().consultar }).criarCardDoPedido({ claquete: `${PRIMEIRA} MNT`, praca: 'G5', artes: ['X'] });
+      expect(registroDe(pedidos)).toMatchObject({ claquete: `${PRIMEIRA} MNT`, key: 'FESTA NA PRACA 19 11 MANUT' });
+    });
+
     it('a prioridade da primeira não é dela', async () => {
       const { buscar, pedidos } = falsos();
       const { consultar } = banco({ prioridade: [{ claquete: PRIMEIRA, data: '2026-11-19' }] });

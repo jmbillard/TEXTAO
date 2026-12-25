@@ -247,6 +247,22 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       }
     });
 
+    it.each(['Roda 1/12 MNT SP', 'Roda 1/12 MNT V2', 'Roda 1/12 MNT (AH)', 'Roda 1/12 MNT B', 'Roda 1/12 MNT - 2', 'Top 10 MNT 1/12'])('"%s" entra no dia com a primeira, que segue na lista', async (nome) => {
+      const d = '2026-12-03';
+      const PRIMEIRA = nome.startsWith('Top') ? 'Top 10 1/12' : 'Roda 1/12';
+      const ids = porProducoes(db, [PRIMEIRA, nome], { perto: SEXTA });
+      try {
+        const r = await bia(`/api/montar-pauta/escolher?dia=${d}`, { method: 'POST', body: JSON.stringify({ claquete: nome }) });
+        expect(r.status).toBe(200);
+        const naLista = (await lista(d)).claquetes.map((c) => c.claquete);
+        expect(naLista).toContain(PRIMEIRA);
+        expect(naLista).not.toContain(nome);
+      } finally {
+        for (const id of ids) (db as { prepare(sql: string): { run(id: string): void } }).prepare('DELETE FROM producoes WHERE id = ?').run(id);
+        await bia(`/api/montar-pauta?dia=${d}`, { method: 'PUT', body: JSON.stringify({ posicoes: [] }) });
+      }
+    });
+
     it('pôr a mesma em dois editores pela grade continua valendo, e o que já está duplicado fica', async () => {
       const outro = '2026-11-29';
       const posicoes = ['Rui Teixeira', 'Elis Furtado'].map((editor, i) => ({ id: `pos-${i}-29`, turno: 'manha', editor, horario: '6h às 15h', demandas: [{ id: `d-${i}-29`, texto: 'Noite de Gala 27/11' }] }));
@@ -278,6 +294,23 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     expect(await paraEscalar()).toEqual([nome]);
     expect((await bia(`/api/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', body: JSON.stringify({ claquete: nome }) })).status).toBe(200);
     expect(await paraEscalar()).toEqual([]);
+  });
+
+  it('o "para escalar" guarda a primeira de uma praça quando só a "N", de outra, tem dia', async () => {
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const nome = `Arena Azul ${Number(hoje.slice(8))}/${Number(hoje.slice(5, 7))}`;
+    porProducoes(db, [nome], { perto: hoje, praca: 'SP' });
+    porProducoes(db, [`${nome} N`], { perto: hoje, praca: 'RJ' });
+    expect((await bia(`/api/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', body: JSON.stringify({ claquete: `${nome} N` }) })).status).toBe(200);
+    const paraEscalar = ((await (await bia('/api/pauta/para-escalar')).json()).claquetes as Escolha[]).map((c) => c.claquete).filter((c) => c.startsWith(nome));
+    expect(paraEscalar).toEqual([nome]);
+  });
+
+  it('as Produções do dia que vão à tela dizem qual está arquivada', async () => {
+    porProducoes(db, ['Quintal 1/12'], { perto: SEXTA });
+    porProducoes(db, ['Quintal 1/12 N'], { perto: SEXTA, etapa: 'arquivada' });
+    const { producoesDoDia } = (await lista()) as unknown as { producoesDoDia: { claquete: string; etapa?: string }[] };
+    expect(producoesDoDia.filter((p) => p.claquete.startsWith('Quintal')).map((p) => [p.claquete, p.etapa]).sort()).toEqual([['Quintal 1/12 N', 'arquivada'], ['Quintal 1/12', undefined]]);
   });
 
   it('só a coordenação', async () => {

@@ -390,7 +390,7 @@ letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou
 (a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
 edição escreve a versão dia por extenso, "(DIA)" (#334). No nome do arquivo e da Produção, toda letra sozinha no fim é a
 letra da chamada, também M, P, N e H: no card, na chave e na pasta ("Luta 25/10 N", nunca "Luta 25/10 (N)"). A letra A
-logo depois da data, do "-2" ou da praça sai do nome ("Luta 25/10 A" é "Luta 25/10"); noutro lugar ela é do nome
+logo depois da data (também com o ano, "-2", "V2", "Manut" ou a praça antes dela) sai do nome ("Luta 25/10 A" é "Luta 25/10"); noutro lugar ela é do nome
 ("Copa 28/12 Serie A"). Na pauta, o D sozinho também é a letra, como o B e o C; M, P, N, A e H
 sozinhos são o código.
 _Evitar_: versão (sozinha), opção

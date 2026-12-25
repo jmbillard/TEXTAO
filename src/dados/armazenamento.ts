@@ -9,7 +9,7 @@ import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida }
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
 import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
-import { chaveDaClaquete, manutPorExtenso, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
+import { chaveDoArquivo, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { ADMIN, TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
@@ -353,7 +353,7 @@ export const gravarApelido = (alvo: AlvoDoApelido, mudanca: { apelido?: string; 
 /** Quem está com a claquete na pauta da edição. Pergunta ao servidor; sem resposta, usa a pauta que já veio no vocabulário. */
 export async function consultarPauta(claquete: string): Promise<{ editor: string; claquete: string }> {
   if (armazenamento.tipo === 'servidor') {
-    const r = await pedir<{ editor: string; claquete: string }>(`/api/pauta?chave=${encodeURIComponent(chaveDaClaquete(manutPorExtenso(claquete)))}`).catch(() => null);
+    const r = await pedir<{ editor: string; claquete: string }>(`/api/pauta?chave=${encodeURIComponent(chaveDoArquivo(claquete))}`).catch(() => null);
     if (r) return r;
   }
   return naPauta(claquete);

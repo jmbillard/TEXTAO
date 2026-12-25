@@ -14,7 +14,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { reconhecerPraca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
@@ -703,8 +703,8 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     return umaPorPraca([...porPraca.values()]);
   };
   const cruzar = (l: LinhaDaPauta): LinhaDaPauta => {
-    const exata = chaveDaClaquete(l.texto);
-    const curta = chaveSemVersao(l);
+    const exata = chaveDoArquivo(l.texto);
+    const curta = chaveDoArquivo(l.semVersao);
     const tentativas: [Map<string, ProducaoNaPauta[]>, string][] = [
       [exatas, exata],
       [exatas, curta],
@@ -830,7 +830,7 @@ export function chaveNoDia(producoes: readonly ProducaoNaPauta[], dia: string, s
   const deCodigoSolto = chavesDasDeCodigoSolto(producoes, dia);
   return (texto) => {
     const comCodigo = chaveComOCodigo(lerVersoesConhecidas(texto, ''));
-    return deCodigoSolto.has(comCodigo) ? comCodigo : semPraca(chaveDaClaqueteNoPadrao(texto));
+    return deCodigoSolto.has(comCodigo) ? comCodigo : semPraca(chaveDaClaqueteNoPadrao(manutPorExtenso(texto)));
   };
 }
 

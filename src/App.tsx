@@ -43,7 +43,7 @@ import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine'
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
 import { colocarExemplo, exemploNoTrello, ID_DO_EXEMPLO, roteiroDeExemplo } from './tour/exemplo';
-import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDaClaquete, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
+import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDoArquivo, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
 import { reconhecerPraca } from './modelo/pracas';
 import { caminhoDaVolta, origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
 import { fichaAberta, rolarQuandoCouber, type Volta } from './ui/volta';
@@ -184,7 +184,7 @@ async function claquetesNaFila(menos?: string): Promise<Map<string, string>> {
   const limite = new Date(Date.now() - 92 * 86_400_000).toISOString();
   for (const r of await armazenamento.listar().catch(() => [])) {
     if (r.atualizadoEm < limite || (menos && r.escritoDe === menos)) continue;
-    const k = chaveDaClaquete(r.meta.claquete ?? '');
+    const k = chaveDoArquivo(r.meta.claquete ?? '');
     if (k) naFila.set(k, r.id);
   }
   return naFila;
@@ -213,7 +213,7 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
     // ficou sem atração: o servidor fica sabendo o que o navegador tinha, para o diagnóstico
     if (!nome) relatarSemAtracao({ claquete: roteiro.meta.claquete, arquivo, achadoNoNavegador: antes, atracoesNoNavegador: quantasAtracoes(), porLista: acharPrograma(roteiro.meta.claquete)?.nome ?? '' });
   }
-  const k = chaveDaClaquete(roteiro.meta.claquete);
+  const k = chaveDoArquivo(roteiro.meta.claquete);
   if (k && naFila.has(k)) roteiro.meta.substitui = naFila.get(k);
   if (k) naFila.set(k, roteiro.id);
   const chave = roteiro.meta.programa ? `${roteiro.meta.programa.trim().toLowerCase()}|${roteiro.meta.dataExibicao ?? ''}` : '';

@@ -616,13 +616,29 @@ function chaveSemAsVersoes(claquete: string, versoes: RegExp): string {
     MNT, e a manutenção ficaria com a chave da primeira chamada. O "(MNT)", o da pauta, fica como está. */
 export const manutPorExtenso = (nome: string): string => nome.replace(/(\d\s+)MNT\b/i, '$1MANUT');
 
+/** A chave do nome do arquivo ou da Produção: a de `chaveDaClaquete`, com a manutenção ("25/10 MNT") separada da primeira. */
+export const chaveDoArquivo = (claquete: string): string => chaveDaClaquete(manutPorExtenso(claquete));
+
+/** Na `chaveDoArquivo` da manutenção, a chave da linha "(MNT)" da pauta, que não leva o MNT ("X 25 10 MANUT" → "X 25 10");
+    '' nas outras. A primeira tem essa mesma chave: só vale a linha em que `ehLinhaDeManutencao`. */
+export const chaveDaLinhaDeManutencao = (chave: string): string => (/\d MANUT\b/.test(chave) ? chave.replace(/(\d) MANUT\b/, '$1') : '');
+export const ehLinhaDeManutencao = (claquete: string): boolean => /\(MNT\)/i.test(claquete);
+
 /** O que a pauta da edição sabe desta claquete: quem está editando e, se a chave bate inteira, como ela é escrita lá. */
 export function naPauta(claquete: string): { editor: string; claquete: string } {
-  const chave = chaveDaClaquete(manutPorExtenso(claquete));
+  const chave = chaveDoArquivo(claquete);
+  const semPraca = (k: string) => semPracaNoFim(k, pracasRegistradas(), [MARCA_TODAS]);
   const exata = pauta.get(chave);
   if (exata) return exata;
   // sem a praça no fim, ainda serve para achar o editor, mas a grafia já não é desta claquete
-  return { editor: pauta.get(semPracaNoFim(chave, pracasRegistradas(), [MARCA_TODAS]))?.editor ?? '', claquete: '' };
+  const editor = pauta.get(semPraca(chave))?.editor;
+  const daLinha = chaveDaLinhaDeManutencao(chave);
+  if (editor || !daLinha) return { editor: editor ?? '', claquete: '' };
+  const deManutencao = (k: string) => {
+    const linha = pauta.get(k);
+    return linha && ehLinhaDeManutencao(linha.claquete) ? linha : undefined;
+  };
+  return deManutencao(daLinha) ?? { editor: deManutencao(semPraca(daLinha))?.editor ?? '', claquete: '' };
 }
 export const editorDaPauta = (claquete: string): string => naPauta(claquete).editor;
 /** O editor do roteiro (#564): o que o roteiro guarda ou, sem ele, o da Pauta, o mesmo que a revisão e o card leem. */
