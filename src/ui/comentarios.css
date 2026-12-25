@@ -25,17 +25,19 @@
    modo Folha, e o clique no trecho abre o balão de novo, na altura dele */
 .texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
 .texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
-  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  content: attr(data-numero); display: inline-grid; place-items: start center; box-sizing: border-box; min-width: round(15px, var(--pixel-da-tela)); height: round(15px, var(--pixel-da-tela)); margin: 0 1px 0 3px; padding: var(--alto-do-numero-no-trecho) round(4px, var(--pixel-da-tela)) 0;
   border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
-  font: 700 9.5px/15px var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  font: 700 9.5px/0 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
+  /* como na folha do foco (`escrita.css`): a bolinha e o número encaixam juntos no pixel */
+  will-change: transform;
 }
 /* o número do comentário (19/12/2026): todo comentário é numerado, na ordem do texto; no balão, a mesma marca do fechado,
    no canto de cima (o comentário preso na folha usa a mesma) */
 .comentario-numero {
-  position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px;
+  position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; box-sizing: border-box; min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 5px), var(--pixel-da-tela));
   border-radius: 9px; background: var(--comentario-ponto); color: var(--comentario-numero); box-shadow: 0 0 0 2px var(--cartao);
-  font: 700 10.5px/1 var(--sans); pointer-events: none;
+  font: 700 var(--letra, 10.5px)/1 var(--sans); pointer-events: none;
 }
 /* fechado, o número é o botão de abrir (19/12/2026, a análise de UI): alcança pelo Tab e pelo clique */
 button.comentario-numero { border: 0; pointer-events: auto; cursor: pointer; transition: transform var(--rapido) var(--suave); }
@@ -109,9 +111,9 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 .comentario-item + .comentario-item, .comentario-item + .balao-respostas { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--regua); }
 .balao-respostas { display: block; margin-left: 38px; font-size: 12.5px; }
 .comentario-avatar {
-  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 600 11px var(--sans); letter-spacing: 0.02em;
+  display: grid; place-items: center; width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; color: #fff; font: 600 var(--letra, 11px)/1 var(--sans); --entre-letras: 0.02;
 }
-.comentario-avatar.pequeno { width: 22px; height: 22px; font-size: 9.5px; }
+.comentario-avatar.pequeno { --bolinha: 22px; --letra: 9.5px; }
 .comentario-corpo { min-width: 0; }
 .comentario-quem { display: flex; align-items: center; gap: 7px; margin: 0; padding-right: 22px; line-height: 1.3; }
 .comentario-quem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -170,8 +172,8 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 /* o botão Comentar da barra */
 .escrita-comentar { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 9px; font-size: 13px; }
 .escrita-comentar-conta {
-  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--neutro);
-  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta2);
+  display: inline-grid; place-items: center; min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 9px; background: var(--neutro);
+  font-size: var(--letra, 11.5px); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta2);
 }
 
 @media (prefers-reduced-motion: reduce) {

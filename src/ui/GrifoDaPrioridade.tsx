@@ -33,7 +33,7 @@ const mudadas = new Map<string, { valor: boolean; base: boolean }>();
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
 const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f));
-const chaveDoAlvo = (alvo: AlvoDaPrioridade) => ('roteiro' in alvo ? `r:${alvo.roteiro}` : `p:${[...alvo.producoes].sort().join(',')}`);
+export const chaveDoAlvo = (alvo: AlvoDaPrioridade) => ('roteiro' in alvo ? `r:${alvo.roteiro}` : `p:${[...alvo.producoes].sort().join(',')}`);
 
 /** A prioridade que a peça mostra: a mudada aqui (enquanto a tela não relê) ou a da tela. */
 export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): boolean {

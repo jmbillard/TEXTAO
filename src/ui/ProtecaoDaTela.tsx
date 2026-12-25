@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { CartaoDeAviso } from './pecas';
+import { renovarAsQueFalharam } from './telasSobDemanda';
 
 /* A proteção de erro por tela (#266): um dado inesperado (no levantamento, o editor que chegou como {id, title}) derruba
    só a tela em que estava, e não o app inteiro em branco. A barra do topo fica (a pessoa segue para outra tela), com o
@@ -23,6 +24,7 @@ export class ProtecaoDaTela extends Component<Props, { erro: Error | null }> {
 
   componentDidCatch(erro: Error, info: ErrorInfo) {
     console.error(`[tela ${this.props.chave}] não abriu:`, erro, info.componentStack);
+    renovarAsQueFalharam();
   }
 
   componentDidUpdate(antes: Props) {

@@ -32,6 +32,10 @@ export function criarPassadas() {
       vistas.set(chave, { em: agora, passada });
       return passada;
     },
+    /** A claquete grifada está na coluna recolhida, sem montar: a passada dela conta como feita. */
+    chegouEscondida(chave: string, agora: number) {
+      if (!vistas.has(chave)) vistas.set(chave, { em: agora, passada: { anima: false, atrasoMs: 0 } });
+    },
     /** A prioridade foi ligada à mão: passa já. */
     aoLigar(chave: string, agora: number): Passada {
       const passada = { anima: true, atrasoMs: 0 };

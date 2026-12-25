@@ -20,6 +20,7 @@ import {
   type Previa,
   type PreviaNaLista,
 } from "../dados/armazenamento";
+import { fraseDoQueNaoChegou } from "../dados/versaoNova";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
@@ -46,6 +47,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
 import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
 import { TituloDaPagina } from './TituloDaPagina';
 import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
+import { TextoDaBolinha } from "./TextoDaBolinha";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -97,10 +99,10 @@ export function Presentes({ pessoas, texto }: { pessoas: PessoaNaPrevia[]; texto
     >
       {pessoas.slice(0, 5).map((c) => (
         <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>
-          {iniciais(c.nome)}
+          <TextoDaBolinha texto={iniciais(c.nome)} />
         </span>
       ))}
-      {pessoas.length > 5 && <span className="presente mais"><span className="algarismos">+{pessoas.length - 5}</span></span>}
+      {pessoas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${pessoas.length - 5}`} /></span>}
       {texto && (
         <span className="na-fila-texto">
           {pessoas.length === 1 ? `${primeiro(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}
@@ -276,7 +278,7 @@ function ListaDePrevias({
       abrir(id);
     } catch (e) {
       avisar(
-        `Não deu para subir a prévia: ${e instanceof Error ? e.message : e}`,
+        `Não deu para subir a prévia: ${(await fraseDoQueNaoChegou(e)) ?? (e instanceof Error ? e.message : e)}`,
       );
       setSubindo(null);
     }
@@ -590,7 +592,7 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
       setPreparo(null);
     } catch (e) {
       setPreparo({ feito: 0, total: 0, parou: true });
-      avisar(`Não deu para preparar a prévia: ${e instanceof Error ? e.message : e}`);
+      avisar(`Não deu para preparar a prévia: ${(await fraseDoQueNaoChegou(e)) ?? (e instanceof Error ? e.message : e)}`);
     } finally {
       preparando.current = false;
       void carregar();

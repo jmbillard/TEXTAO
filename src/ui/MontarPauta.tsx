@@ -38,7 +38,7 @@ import { jaEstaNoDia, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import { novoId, PosicaoDoDia, type Foco, type ListaDaPosicao } from './PosicaoDoDia';
 import { SeletorDeDias } from './SeletorDeDias';
 import { TituloDaPagina } from './TituloDaPagina';
-import { avisarDaAcao, esperarPor, esquecerODia, guardarODia, largarODia, usarODia } from '../dados/pautaPorGravar';
+import { avisarDaAcao, esperarPor, esquecerODia, guardarODia, juntarOGuardado, largarODia, usarODia } from '../dados/pautaPorGravar';
 import { dataPorExtenso, plural } from './util';
 import './pauta.css';
 import './montarPauta.css';
@@ -174,7 +174,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   /** O dia da tela com a base dele, para guardar o que falta gravar. */
   const paraGuardar = () => {
     const b = base.current;
-    return b && { dia: b.dia, posicoes: posicoesAgora.current, recado: recadoAgora.current, base: { posicoes: b.posicoes, recado: b.recado, versao: b.versao } };
+    return b && { dia: b.dia, posicoes: posicoesAgora.current, recado: recadoAgora.current, base: { posicoes: b.posicoes, recado: b.recado } };
   };
   // a caixa "Ausentes" lê de novo quando a sala avisa que o dia mudou (#131)
   const [releitura, setReleitura] = useState(0);
@@ -296,10 +296,12 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         else {
           mostrar(d);
           if (guardado && b?.dia !== dia) {
-            base.current = { dia, ...guardado.base, versao: 0 };
-            posicoesAgora.current = guardado.posicoes;
-            recadoAgora.current = guardado.recado;
-            chegou(d);
+            const juntado = juntarOGuardado(d, guardado);
+            if (!juntado.falta) return esquecerODia(dia);
+            posicoesAgora.current = juntado.posicoes;
+            setPosicoes(juntado.posicoes);
+            recadoAgora.current = juntado.recado;
+            setRecado(juntado.recado);
             gravarDepois(dia, true);
           }
         }

@@ -56,7 +56,7 @@
 .coluna-cabeca > button { position: relative; flex: none; font-size: 12px; }
 .coluna-cabeca > .botao { height: 26px; min-height: 0; padding: 0 10px; border-radius: 8px; }
 .coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--tinta3); }
-.coluna-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
+.coluna-n { display: inline-grid; place-items: center; min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); margin-left: 4px; padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
 .coluna-ninguem { margin: 0; }
 @media (hover: hover) { .coluna-porque { display: none; } }
 .coluna-ninguem:not(.vazio-a-mao) { font-size: 13px; color: var(--tinta3); }
@@ -107,7 +107,7 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
    o clique: o campo continua livre. */
 .juntos-no-dia { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--tinta2); font: 500 13px var(--sans); }
 .juntos-no-dia .presentes { padding-left: 6px; }
-.juntos-no-dia .presente { width: 24px; height: 24px; font-size: 10px; line-height: 24px; box-shadow: 0 0 0 2px var(--mesa); }
+.juntos-no-dia .presente { --bolinha: 24px; --letra: 10px; box-shadow: 0 0 0 2px var(--mesa); }
 /* a marca anda pelo transform (#171), sem animar o layout */
 .marca-do-outro { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; border-radius: 8px; box-shadow: 0 0 0 2px var(--cor-do-outro); transition: transform var(--rapido) var(--suave), width var(--rapido) var(--suave), height var(--rapido) var(--suave); }
 .marca-do-outro-nome { position: absolute; right: 6px; bottom: 100%; margin-bottom: 1px; padding: 2px 7px; border-radius: var(--raio-etiqueta); background: var(--cor-do-outro); color: #fff; font: 600 10.5px/1.3 var(--sans); white-space: nowrap; }

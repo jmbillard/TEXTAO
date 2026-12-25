@@ -10,6 +10,7 @@ import { BotaoDeIncluir } from './pecas';
 import { nomeCurto } from '../modelo/cardResumido';
 import { GrupoDaColuna } from './ColunaDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import { Vagas } from './vagas';
 
 /* Montar a pauta, ausências (#128): a caixa "Ausentes" da coluna lateral (#126). Ela mostra quem está fora no dia, com o
@@ -297,7 +298,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
               {marcadas.map((a) => (
                 <li key={a.id}>
                   <span className="pauta-avatar" aria-hidden="true">
-                    <span className="iniciais">{iniciais(a.editor)}</span>
+                    <TextoDaBolinha texto={iniciais(a.editor)} />
                   </span>
                   <span className="aus-ja-nome">{a.editor}</span>
                   <span className="aus-motivo">

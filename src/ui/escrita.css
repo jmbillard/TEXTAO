@@ -430,7 +430,7 @@ footer.rodape-da-escrita {
   .margem-dos-tipos { display: none; }
   .escrita-lado { padding: 0 12px; }
   /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) > .vaga-y { width: auto; margin-inline: 12px; }
   .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
   .menu.menu-da-barra.menu-do-comentario { width: calc(100vw - 24px); min-width: 0; }
@@ -587,10 +587,12 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .pagina-escrita .folha-escrita.modo-folha .folha-escrita-corpo { padding-right: 0; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho { background: none; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho:not(:has(+ .comentario-trecho))::after {
-  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  content: attr(data-numero); display: inline-grid; place-items: start center; box-sizing: border-box; min-width: round(15px, var(--pixel-da-tela)); height: round(15px, var(--pixel-da-tela)); margin: 0 1px 0 3px; padding: var(--alto-do-numero-no-trecho) round(4px, var(--pixel-da-tela)) 0;
   border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
-  font: 700 9.5px/15px var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  font: 700 9.5px/0 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
+  /* no texto que se edita não cabe o TextoDaBolinha: numa camada só dela, a bolinha e o número encaixam juntos no pixel */
+  will-change: transform;
 }
 .folha-escrita.modo-folha .comentarios-da-folha { left: 0; width: auto; z-index: 5; }
 .folha-escrita.modo-folha .comentarios-da-folha .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }

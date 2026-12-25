@@ -143,7 +143,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.match(await texto(confirma.locator('.confirmar-apagar-texto')), /^Apaga o card 0001 e a Produção dele, também no Trello\. Fica o card 0002\.$/);
   const botao = confirma.getByRole('button', { name: 'Apagar o card 0001' });
   const dica = await botao.getAttribute('aria-describedby');
-  assert.equal(await texto(p.locator(`[id="${dica}"]`)), 'No teclado, Shift + Enter apaga.', 'a dica, à vista e no aria-describedby');
+  assert.equal(await texto(p.locator(`[id="${dica}"]`)), 'Shift + Enter apaga.', 'a dica, à vista e no aria-describedby');
   assert.ok(await p.locator(`[id="${dica}"]`).isVisible());
   assert.equal(await botao.isDisabled(), true, 'o visto antes do apagar');
   await confirma.locator('.confirmar-apagar-visto input').check();

@@ -25,6 +25,7 @@ import { AbaDaLista, BotaoDeIncluir, Interruptor, NadaNaBusca, Vazio } from './p
 import { SecaoDaConfiguracao } from './pecasDaConfiguracao';
 import { ChipKey, NovaKey, Remover } from './pecasDosCadastros';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* A aba Cadastros da página Pessoas e papéis (#423, ADR 0013): os designers, os editores e os redatores vivem no
    cadastro do PROMeiro, sem depender do Teable (que, conectado, recebe a cópia). O seletor (a AbaDaLista) troca a
@@ -187,7 +188,7 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
               <div className={`cfg-tp-linha${p.ativo === false ? ' inativa' : ''}`} role="row" data-card={p.id} data-cadastro={p.id}>
                 <span role="cell" className="c-nome">
                   <span className="cfg-pessoa-av" aria-hidden>
-                    {iniciaisDe(p.nome)}
+                    <TextoDaBolinha texto={iniciaisDe(p.nome)} />
                   </span>
                   <b>{p.nome}</b>
                 </span>

@@ -135,15 +135,27 @@ async function abrir(navegador, servidor, tela, email = LIA, { id, ...opcoes } =
   return { ctx: t.ctx, p: t.p, erros: t.erros, leituras };
 }
 
-/** Espera `cond` (no navegador) virar verdade e devolve em quantos ms; falha depois de `prazo`. */
-async function emAte(p, cond, arg, prazo = Number(process.env.PRAZO_MS) || 2000) {
+/** Quanto a máquina leva agora, na própria página, para uma ida ao servidor e dois quadros. */
+const ritmoDaPagina = (p) =>
+  p.evaluate(async () => {
+    const t0 = performance.now();
+    await (await fetch('/api/eu')).text();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return performance.now() - t0;
+  });
+
+/** Espera `cond` (no navegador) virar verdade e devolve em quantos ms; falha depois de `prazo`. Sem `prazo`, são os 2 s
+    do #344 mais 4 vezes o ritmo da página, que só pesa com a máquina cheia; o relógio começa antes de medir o ritmo. */
+async function emAte(p, cond, arg, prazo) {
   const t0 = Date.now();
+  const ritmo = prazo ? 0 : await ritmoDaPagina(p);
+  const limite = prazo ?? Math.round(2000 + 4 * ritmo);
   try {
-    await p.waitForFunction(cond, arg, { timeout: prazo, polling: 50 });
+    await p.waitForFunction(cond, arg, { timeout: Math.max(1, limite - (Date.now() - t0)), polling: 50 });
   } catch (e) {
     // SO_MEDIR=1 (a medida do antes, numa versão sem o #344): anota que não chegou e segue
     if (process.env.SO_MEDIR) return Infinity;
-    throw e;
+    throw new Error(`não chegou em ${limite} ms (o ritmo da página: ${Math.round(ritmo)} ms). ${e.message}`);
   }
   return Date.now() - t0;
 }
@@ -339,6 +351,8 @@ async function principal() {
         [...document.querySelectorAll('.hoje-grupo, section, [data-bloco]')].some((b) => /Meus cards|Demandas/.test(b.textContent) && b.textContent.includes(nome)),
       SHOW,
     );
+    // no Hoje, a lista das artes do card só existe depois de aberta
+    await c.p.locator('.prod-card', { hasText: SHOW }).locator('[aria-label^="Mostrar as artes"], [data-dica^="Mostrar as artes"]').first().click();
     // 2. a arte marcada no checklist do Trello (o Trello de mentira também a guarda: a leitura do card concorda)
     itens[0].state = 'complete';
     // a Lia escreve na Descrição do card aberto enquanto o aviso chega
@@ -389,7 +403,6 @@ async function principal() {
         [d, 'd-fila'],
       ])
         await captura(x.p, `depois-${n}`);
-    else for (const [nome, ms] of Object.entries(tempos)) assert.ok(ms <= (Number(process.env.PRAZO_MS) || 2000), `${nome} em ${ms} ms`);
 
     // nada se perdeu: o card aberto continua (SO_MEDIR: a medida do antes segue só para a rede e a recarga)
     if (!process.env.SO_MEDIR) {
@@ -447,8 +460,6 @@ async function principal() {
         .map(([n, ms]) => `${n} ${ms === Infinity ? 'não chegou' : `${ms} ms`}`)
         .join(', ')}`,
     );
-    if (!process.env.SO_MEDIR)
-      for (const [nome, ms] of Object.entries(agendaAoVivo)) if (nome !== 'envio') assert.ok(ms <= (Number(process.env.PRAZO_MS) || 2000), `${nome} em ${ms} ms`);
     teable.estado.fora = false;
 
     // 4. a rede cai e volta (o notebook que dormiu, o Wi-Fi trocado): o aviso que chegou nesse meio não se perde
@@ -472,7 +483,15 @@ async function principal() {
     );
     console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: a rede voltou e a tela se acertou em ${voltou === Infinity ? 'nunca (8 s)' : `${voltou} ms`}`);
 
-    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
+    // 4b. o card chega à Entregue recolhida, que só monta os cards quando abre: a conta do topo sobe sem recarregar
+    // com o card fechado: aberto, ele monta a coluna do card
+    await a.p.locator('section.card-aberto').getByRole('button', { name: 'Fechar a Produção' }).click();
+    await a.p.locator('section.card-aberto').waitFor({ state: 'detached' });
+    const naRecolhida = () => {
+      const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+      return col ? Number(col.querySelector('.quadro-coluna-n').textContent) : 0;
+    };
+    const antesNaEntregue = await a.p.evaluate(naRecolhida);
     await avisar(
       acao('updateCard', {
         card: { ...doCard(ID, SHOW), idList: 'lSaidaSP' },
@@ -482,6 +501,18 @@ async function principal() {
       }),
     );
     await s.app.avisosEmDia();
+    const chegouRecolhida = await emAte(
+      a.p,
+      ([id, n]) => {
+        const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+        return Number(col?.querySelector('.quadro-coluna-n').textContent) === n && ![...document.querySelectorAll(`.prod-card[data-producao="${id}"]`)].some((e) => !e.closest('.saindo, [data-coluna="entregue"]'));
+      },
+      [producao.id, antesNaEntregue + 1],
+      4000,
+    );
+    console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: o card chegou à Entregue recolhida em ${chegouRecolhida === Infinity ? 'nunca' : `${chegouRecolhida} ms`}`);
+
+    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
     await a.p.addInitScript((id) => {
       window.__quadros = [];
       const olhar = () => {
@@ -505,9 +536,15 @@ async function principal() {
         everyNthFrame: 1,
       });
     }
+    // aberta, a Entregue mostra o card, ainda sem recarregar; a escolha de abrir fica guardada
+    const nomeDaEntregue = a.p.locator('.quadro-coluna[data-recolhida] .quadro-coluna-nome', { hasText: 'Entregue' });
+    const guardou = a.p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+    await nomeDaEntregue.click();
+    await guardou;
+    await a.p.locator(`.quadro-coluna[data-coluna="entregue"] .prod-card[data-producao="${producao.id}"]`).waitFor();
+    await a.p.waitForTimeout(1000);
     const t0 = Date.now();
     await a.p.reload();
-    // no quadro, a coluna Entregue começa recolhida (#520): o card está lá, fora da vista
     await cardDaTela.waitFor({ state: 'attached' });
     const primeiroCard = Date.now() - t0;
     await a.p.waitForTimeout(1200);

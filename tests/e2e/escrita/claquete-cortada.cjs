@@ -11,6 +11,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { visual } = require('../variantes.cjs');
 const { semRolagemDeLado } = require('../coerencia.cjs');
+const { assentou, claqueteParada } = require('../chegar.cjs');
 const { MARINA, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
@@ -60,7 +61,7 @@ async function inteiros(p, seletor, onde) {
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
-  await p.waitForTimeout(600);
+  await assentou(p);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), animations: 'disabled' });
 };
 
@@ -81,12 +82,12 @@ async function rodada(navegador, s, { tema, celular }) {
   await claquete.waitFor();
   const cabeca = claquete.locator('.claquete-cabeca');
   if ((await cabeca.getAttribute('aria-expanded')) === 'true') await cabeca.click();
-  await p.waitForTimeout(500);
+  await claqueteParada(p, { aberta: false });
   if (!celular) await inteiros(p, '.claquete-da-escrita [aria-label="Claquete"]', `${sufixo}, folha recolhida`);
   await claquete.scrollIntoViewIfNeeded();
   await capturar(p, `folha-recolhida-${sufixo}`);
   await cabeca.click();
-  await p.waitForTimeout(500);
+  await claqueteParada(p, { aberta: true });
   await inteiros(p, '.claquete-da-escrita :is([aria-label="Claquete"], [aria-label="Atração"])', `${sufixo}, folha aberta`);
   await claquete.scrollIntoViewIfNeeded();
   await capturar(p, `folha-aberta-${sufixo}`);
@@ -104,7 +105,6 @@ async function rodada(navegador, s, { tema, celular }) {
   await capturar(p, `folha-sem-espacos-${sufixo}`);
   await campo.fill(TITULO);
   await campo.blur();
-  await p.waitForTimeout(1500);
 
   // no celular, recolhida e sem nada a resumir, a claquete diz o título
   if (celular) {
@@ -112,7 +112,7 @@ async function rodada(navegador, s, { tema, celular }) {
     await p.locator('.folha-escrita-titulo').waitFor();
     await claquete.waitFor();
     if ((await cabeca.getAttribute('aria-expanded')) === 'true') await cabeca.click();
-    await p.waitForTimeout(800);
+    await claqueteParada(p, { aberta: false });
     const resumo = (await claquete.locator('.claquete-resumo-na-cabeca').innerText()).trim();
     conferir(resumo === TITULO, `${sufixo}: recolhida, a claquete diz o título (veio "${resumo}")`);
     await inteiros(p, '.claquete-da-escrita .claquete-resumo-na-cabeca', `${sufixo}, recolhida`);
@@ -123,7 +123,9 @@ async function rodada(navegador, s, { tema, celular }) {
   // a etapa: a linha de cima e a claquete
   await p.goto(`${s.url}#/roteiros/comprido/claquete`);
   await p.waitForSelector('.etapa-linha-campo');
-  await p.waitForTimeout(800);
+  // o título escrito na folha já chegou à etapa (a gravação vai pelo ao vivo)
+  await p.waitForFunction((t) => document.querySelector('.etapa-claquete [aria-label="Claquete"]')?.value === t, TITULO);
+  await assentou(p);
   await inteiros(p, '.etapa-linha-campo, .etapa-claquete :is([aria-label="Claquete"], [aria-label="Atração"])', `${sufixo}, etapa`);
   await capturar(p, `etapa-${sufixo}`);
 
@@ -132,7 +134,8 @@ async function rodada(navegador, s, { tema, celular }) {
   s.db.prepare("UPDATE roteiros SET n_artes = 2 WHERE id LIKE 'fila-%'").run();
   await p.goto(`${s.url}#/designer`);
   await p.locator('.ficha', { hasText: 'Chamada' }).first().waitFor({ timeout: 20000 });
-  await p.waitForTimeout(1500);
+  await p.locator('.ficha', { hasText: 'CHAMADA_COM' }).first().waitFor();
+  await assentou(p);
   if (celular) {
     await inteiros(p, '.ficha .seg', `${sufixo}, Fila`);
     conferir((await p.locator('.ficha-claquete > span .contagem').count()) === 2 && (await p.locator('.ficha > .ficha-artes').count()) === 0, `${sufixo}: a conta das artes na linha do programa`);
@@ -148,7 +151,7 @@ async function rodada(navegador, s, { tema, celular }) {
   await revisao.waitFor({ timeout: 20000 });
   const cabecaDaRevisao = revisao.locator('.claquete-cabeca');
   if ((await cabecaDaRevisao.getAttribute('aria-expanded')) === 'false') await cabecaDaRevisao.click();
-  await p.waitForTimeout(600);
+  await claqueteParada(p, { aberta: true });
   await inteiros(p, '.claquete-da-revisao [aria-label="Claquete"]', `${sufixo}, revisão`);
   await revisao.scrollIntoViewIfNeeded();
   await capturar(p, `revisao-${sufixo}`);

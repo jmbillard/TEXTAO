@@ -4,23 +4,34 @@ import type { PosicaoDaEscala } from '../src/modelo/escala';
 /* O dia do Montar que não gravou, depois de a pessoa sair da tela: fica guardado, tenta de novo e volta ao reabrir. */
 
 const gravar = vi.fn();
-vi.mock('../src/dados/armazenamento', () => ({ gravarRascunhoDoDia: (...a: unknown[]) => gravar(...a) }));
+const lerDia = vi.fn();
+vi.mock('../src/dados/armazenamento', () => ({ gravarRascunhoDoDia: (...a: unknown[]) => gravar(...a), lerRascunhoDoDia: (...a: unknown[]) => lerDia(...a) }));
 
 const DIA = '2026-12-20';
 const OUTRO = '2026-12-21';
 const posicoes = (editor: string): PosicaoDaEscala[] => [{ id: 'p1', turno: 'manha', editor, ilha: '', horario: '7h às 15h', demandas: [], avisos: [] }];
-const doDia = (dia: string, editor = 'Rosa Lemos') => ({ dia, posicoes: posicoes(editor), recado: 'recado', base: { posicoes: posicoes(''), recado: '', versao: 3 } });
+const doDia = (dia: string, editor = 'Rosa Lemos') => ({ dia, posicoes: posicoes(editor), recado: 'recado', base: { posicoes: posicoes(''), recado: '' } });
 const guardados = new Map<string, string>();
 
-async function abrir() {
+/** A página aberta de novo, com o que o navegador guardou. */
+async function abrir(email = 'rosa.lemos@exemplo.com') {
   vi.resetModules();
-  return import('../src/dados/pautaPorGravar');
+  const m = await import('../src/dados/pautaPorGravar');
+  await m.retomarOsDias(email);
+  return m;
 }
 
 beforeEach(() => {
   gravar.mockReset();
+  lerDia.mockReset().mockImplementation(async (dia: string) => ({ dia, posicoes: posicoes(''), recado: '', ilhas: [] }));
   guardados.clear();
-  vi.stubGlobal('sessionStorage', { getItem: (k: string) => guardados.get(k) ?? null, setItem: (k: string, v: string) => void guardados.set(k, v), removeItem: (k: string) => void guardados.delete(k) });
+  // as chaves do que se guardou são as do próprio objeto, como no navegador
+  const armazem = Object.create({
+    getItem: (k: string) => guardados.get(k) ?? null,
+    setItem: (k: string, v: string) => (guardados.set(k, v), (armazem[k] = v)),
+    removeItem: (k: string) => (guardados.delete(k), delete armazem[k]),
+  }) as Record<string, unknown>;
+  vi.stubGlobal('localStorage', armazem);
 });
 
 describe('a pauta por gravar', () => {
@@ -44,13 +55,41 @@ describe('a pauta por gravar', () => {
     expect(m.diasQueNaoGravaram().map((r) => r.dia)).toEqual([DIA]);
   });
 
-  it('recarregar a página não perde: o dia guardado grava ao retomar, e só avisa se falhar', async () => {
+  it('recarregar ou fechar a página não perde: tenta gravar ao voltar e só avisa se falhar', async () => {
     (await abrir()).guardarODia(doDia(DIA), true);
-    const m = await abrir();
-    expect(m.diasQueNaoGravaram()).toEqual([]);
     gravar.mockRejectedValueOnce(new Error('fora do ar'));
-    await m.tentarGravarOsDias();
+    const m = await abrir();
     expect(m.diasQueNaoGravaram().map((r) => r.dia)).toEqual([DIA]);
+    gravar.mockResolvedValue({});
+    await abrir();
+    expect(gravar).toHaveBeenCalledTimes(2);
+    expect(guardados.size).toBe(0);
+  });
+
+  it('no computador dividido, cada pessoa só recebe o dela', async () => {
+    (await abrir()).guardarODia(doDia(DIA), true);
+    const m = await abrir('tati.melo@exemplo.com');
+    expect(gravar).not.toHaveBeenCalled();
+    expect(await m.usarODia(DIA)).toBeNull();
+    expect(guardados.size).toBe(1);
+  });
+
+  it('a cópia velha não passa por cima do que outra pessoa gravou depois no mesmo campo', async () => {
+    const m = await abrir();
+    m.guardarODia(doDia(DIA), true);
+    lerDia.mockResolvedValue({ dia: DIA, posicoes: posicoes('Tati Melo'), recado: '', ilhas: [] });
+    gravar.mockResolvedValue({});
+    await m.tentarGravarOsDias();
+    expect(gravar).toHaveBeenCalledWith(DIA, posicoes('Tati Melo'), 'recado', { posicoes: posicoes('Tati Melo'), recado: '' });
+  });
+
+  it('o que já chegou ao servidor não grava de novo', async () => {
+    const m = await abrir();
+    m.guardarODia(doDia(DIA), true);
+    lerDia.mockResolvedValue({ dia: DIA, posicoes: posicoes('Rosa Lemos'), recado: 'recado', ilhas: [] });
+    await m.tentarGravarOsDias();
+    expect(gravar).not.toHaveBeenCalled();
+    expect(guardados.size).toBe(0);
   });
 
   it('o dia aberto no Montar é da tela: espera a tentativa a caminho, volta com o que falta e não grava por fora', async () => {

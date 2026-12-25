@@ -14,7 +14,8 @@ import { EditorContent, type Editor } from '@tiptap/react';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { yUndoPluginKey } from 'y-prosemirror';
 import type { Transaction } from '@tiptap/pm/state';
-import { ponteirosDaSala, type Sala } from '../dados/colaboracao';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
+import { iniciais, ponteirosDaSala, type Sala } from '../dados/colaboracao';
 import { useRoteiroAberto } from './roteiroAberto';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
@@ -79,6 +80,7 @@ import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { trocarAFolha } from './trocaDaFolha';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -1206,8 +1208,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
       } else window.print();
       // exportar é um marco: fica registrado no histórico (quem só lê não grava nada)
       nucleo.marcar('exportou');
-    } catch {
-      avisar('Não consegui exportar. Tente de novo.');
+    } catch (e) {
+      avisar((await fraseDoQueNaoChegou(e)) ?? 'Não consegui exportar. Tente de novo.');
     }
   };
 
@@ -1646,7 +1648,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
                   marcarArte({ tipo: 'bolinha', id: a.id });
                 }}
               >
-                <span className="num algarismos">{a.ordem}</span>
+                <TextoDaBolinha className="num" texto={a.ordem} />
                 <Icone nome="certo" tam={11} traco={2.8} />
               </span>
               <span className="txt">
@@ -1696,7 +1698,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
                 <span className="arte-linha">
                   {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
                   <span className="b">
-                    <span className="num algarismos">{ordem}</span>
+                    <TextoDaBolinha className="num" texto={ordem} />
                   </span>
                   <span className="txt">
                     <b>{nome}</b>
@@ -1849,10 +1851,10 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
                 <div className="presentes" aria-label={`Também neste roteiro: ${presentes.map((x) => x.nome).join(', ')}`}>
                   {presentes.slice(0, 4).map((x) => (
                     <span key={x.email} className="presente" style={{ background: x.cor }} title={`${x.nome} está neste roteiro`}>
-                      {x.nome.split(/\s+/).map((n) => n[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase()}
+                      <TextoDaBolinha texto={iniciais(x.nome)} />
                     </span>
                   ))}
-                  {presentes.length > 4 && <span className="presente mais"><span className="algarismos">+{presentes.length - 4}</span></span>}
+                  {presentes.length > 4 && <span className="presente mais"><TextoDaBolinha texto={`+${presentes.length - 4}`} /></span>}
                 </div>
               )}
               {comServidor && (sou || inicial.aberto) && (

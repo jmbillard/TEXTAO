@@ -41,7 +41,7 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    leva a cópia aos anexos do card; o que já está lá aparece marcado. */
 
 /** O comentário mais recente da lista (até onde a pessoa viu). */
-const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => (!m || c.criadoEm > m ? c.criadoEm : m), null);
+const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => [m ?? '', c.criadoEm, c.chegouEm ?? ''].sort().at(-1)!, null);
 
 /** A conversa do card: a leitura, os novos, o painel aberto, a sacudida e as ações. */
 export function useConversa(producao: string, avisar: (t: string) => void) {
@@ -73,8 +73,8 @@ export function useConversa(producao: string, avisar: (t: string) => void) {
       }
       return;
     }
-    // chegou comentário novo de outra pessoa: com o painel fechado, a sacudida
-    const chegou = deOutros.some((c) => !conhecidos.current.has(c.id));
+    // chegou comentário novo de outra pessoa (não o que veio de outro card ao juntar, #608): com o painel fechado, a sacudida
+    const chegou = deOutros.some((c) => c.chegouEm === undefined && !conhecidos.current.has(c.id));
     conhecidos.current = new Set(l.comentarios.map((c) => c.id));
     if (chegou && !abertoAgora.current) setSacudidas((n) => n + 1);
     if (chegou && abertoAgora.current) void conversaVista(producao).then(() => setVistoAte(ultimoDe(l.comentarios)), () => {});

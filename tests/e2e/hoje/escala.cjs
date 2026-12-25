@@ -157,6 +157,18 @@ async function abrir(b, s, email, { celular = false, modo = 'claro', bloco = !SO
   return { ctx, p, erros };
 }
 const ok = (t) => console.log(`  ✓ ${t}`);
+/** O período das setas conta as datas até as novas por `requestAnimationFrame`, que o `quieta` não vê: espera o texto
+    ficar igual por 20 quadros. Medir no meio da contagem dá a largura de um período que ninguém chega a ler. */
+const periodoContado = (p) =>
+  p.evaluate(async () => {
+    const texto = () => document.querySelector('#hoje-sua-semana .semana-nav').textContent;
+    for (let antes = null, parados = 0; parados < 20; ) {
+      await new Promise(requestAnimationFrame);
+      const agora = texto();
+      parados = agora === antes ? parados + 1 : 0;
+      antes = agora;
+    }
+  });
 const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
 async function capturar(p, nome, inteira = true) {
   if (!CAPTURAS) return;
@@ -442,6 +454,7 @@ async function rodar({ soOsEstilos = false } = {}) {
           await p.waitForFunction((d) => document.querySelector('#hoje-sua-semana .cfg-arte-linha.cabeca [data-dia]')?.dataset.dia === d, mais(hoje, 6));
           await quieta(p);
           assert.deepEqual(await dias(), Array.from({ length: n }, (_, i) => mais(hoje, i + 6)), `${largura} px: a página seguinte`);
+          await periodoContado(p);
           await coerente(p, `a Sua semana na segunda página a ${largura} px no ${modo}`);
           assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), largura, `nada rola para o lado a ${largura} px`);
           await capturar(p, `sua-semana-${largura}-${modo}-pagina-2`);

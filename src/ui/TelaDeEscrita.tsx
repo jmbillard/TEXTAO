@@ -14,6 +14,7 @@ import { Colunas, mudarVisao, tirarTrechosVazios, type Visao } from '../editor/c
 import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
 import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -55,6 +56,7 @@ import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
 import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -495,7 +497,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
         avisar(`Lista com ${plural(s.artes.length, 'arte copiada', 'artes copiadas')}. É só colar.`);
       } else window.print();
     } catch (e) {
-      avisar((e as Error).message || 'Não consegui exportar. Tente de novo.');
+      avisar((await fraseDoQueNaoChegou(e)) ?? ((e as Error).message || 'Não consegui exportar. Tente de novo.'));
     }
   };
 
@@ -693,7 +695,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
           >
             <Icone nome="comentario" tam={14} traco={2} />
             <span className="escrita-comentar-nome">Comentar</span>
-            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}>{abertos}</span>}
+            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}><TextoDaBolinha contagem texto={abertos} /></span>}
           </button>
         )}
         {/* quem mais está no roteiro agora (#191): as bolinhas da mesma peça da prévia, com as iniciais na cor de cada um */}

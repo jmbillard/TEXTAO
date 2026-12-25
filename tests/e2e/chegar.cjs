@@ -86,6 +86,31 @@ const assentou = (p) =>
   });
 
 /**
+ * Faz a `acao` (trocar o endereço) e espera os pedidos que ela abriu acabarem e a tela assentar. O `waitForLoadState`
+ * não serve: na troca de rota do app, o documento já está carregado. O WebSocket do ao vivo não conta como pedido.
+ */
+const depoisDosPedidos = async (p, acao) => {
+  const emVoo = new Set();
+  const entra = (r) => emVoo.add(r);
+  const sai = (r) => emVoo.delete(r);
+  p.on('request', entra);
+  p.on('requestfinished', sai);
+  p.on('requestfailed', sai);
+  try {
+    await acao();
+    const limite = Date.now() + 30000;
+    do {
+      assert.ok(Date.now() < limite, `pedidos sem fim: ${[...emVoo].map((r) => r.url()).join(', ')}`);
+      await assentou(p);
+    } while (emVoo.size);
+  } finally {
+    p.off('request', entra);
+    p.off('requestfinished', sai);
+    p.off('requestfailed', sai);
+  }
+};
+
+/**
  * A claquete (#460) parada no estado pedido: o `data-recolhida` certo e a dobra dos campos sem transição correndo, com
  * altura só quando aberta. Para depois do toque na cabeça, no lugar de esperar um tempo fixo.
  */
@@ -186,6 +211,14 @@ function cardDe(telaOuPagina, { claquete, producao }) {
   return ondeEstaAClaquete ? p.locator(card, { has: p.locator(ondeEstaAClaquete, { hasText: claquete }) }) : p.locator(card, { hasText: claquete });
 }
 
+/** A coluna e o dia recolhidos do quadro só montam os cards quando abrem: sem o card na tela, abre um por um até ele
+    aparecer (a coluna recolhida de fábrica é a Entregue). */
+async function abrirOQueEstaRecolhido(p, c) {
+  if (await c.waitFor({ state: 'attached', timeout: 1500 }).then(() => true, () => false)) return;
+  const recolhidos = p.locator('.quadro-coluna[data-recolhida] .quadro-coluna-nome, .quadro-coluna:not([data-recolhida]) .prod-dia[data-recolhido] .prod-dia-botao');
+  while (!(await c.count()) && (await recolhidos.count())) await recolhidos.first().click();
+}
+
 /**
  * Abre o card de uma Produção na tela (`{ claquete }` ou `{ producao }`): acha o card, abre a coluna ou o bloco
  * recolhido em que ele está, clica onde a tela abre o card e espera o painel sair do "Lendo a Produção…" com a claquete
@@ -197,6 +230,7 @@ async function abrirCard(telaOuPagina, alvo, { timeout = 30000 } = {}) {
   const { rotulo, card: seletor, alvo: ondeClicar } = TELAS[tela.nome];
   const quem = alvo.claquete instanceof RegExp ? String(alvo.claquete) : `"${alvo.claquete ?? alvo.producao}"`;
   const c = cardDe(tela, alvo).first();
+  if (tela.nome === 'producoes') await abrirOQueEstaRecolhido(p, c);
   await esperar(c, { estado: 'attached', timeout, onde: rotulo, oQue: `o card de ${quem} não apareceu (esperava ${seletor})` });
   if (!(await c.isVisible())) {
     // a coluna e o dia recolhidos do quadro (a Entregue começa assim) ou, na tela da edição, o bloco recolhido da praça
@@ -231,4 +265,4 @@ async function fecharCard(telaOuPagina) {
   await esperar(p.locator('.card-aberto-camada'), { estado: 'detached', timeout: 5000, onde: TELAS[nome].rotulo, oQue: 'o card não fechou' });
 }
 
-module.exports = { abrirTela, abrirCard, fecharCard, cardDe, assentou, claqueteParada, TELAS, PAGINAS, APARELHOS };
+module.exports = { abrirTela, abrirCard, abrirOQueEstaRecolhido, fecharCard, cardDe, assentou, claqueteParada, depoisDosPedidos, TELAS, PAGINAS, APARELHOS };

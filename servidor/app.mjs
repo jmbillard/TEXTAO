@@ -3,7 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistoricos, tamanhosDoBanco } from './manutencao-do-banco.mjs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { createHash, randomUUID, webcrypto } from 'node:crypto';
 import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
 import { WebSocketServer } from 'ws';
@@ -1160,7 +1160,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
-  const conversaDoCard = criarConversaDoCard(db);
+  const conversaDoCard = criarConversaDoCard(db, { ondeEsta: (id) => juntarCards.ondeEsta(id) });
   // a transcrição da mensagem de voz (#531): o áudio vai ao fluxo do n8n (N8N_VOZ_TRANSCREVER) e o texto volta para a mensagem
   const transcricaoDaVoz = criarTranscricaoDaVoz({ env: portainer, conversa: conversaDoCard, buscar: buscarNoN8n });
   // os Avisos do Hoje (#270): os tirados no × de cada pessoa
@@ -1879,7 +1879,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     },
   });
   // as leituras do card esperam a junção em andamento (#495): o checklist pela metade não vira evento do Trello
-  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte, emCurso: (id) => juntarCards.emCurso(id) });
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte, juncao: { emCurso: (id) => juntarCards.emCurso(id), parada: (id) => juntarCards.parada(id), vez: (id) => juntarCards.vez(id) } });
   /** O texto do Roteiro mudou (#338): as Produções dele recebem a mudança de arte na hora, com quem mudou. */
   const textoMudou = (roteiroId, quem) => {
     for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
@@ -1902,13 +1902,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     producoes,
     anexos,
     notas: notasDasAlteracoes,
+    conversa: { ...conversaDoCard, mudou: (ids) => ids.forEach((id) => void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${id}`, por: '' }).catch(() => {})) },
     trello: () => trello,
     pracas: () => pracas,
     designers: () => pessoas.designersAtivos(),
     depois: sincronizarAutomaticas,
+    marcasDe: (id) => {
+      const artes = artesDaCopia(id, producoes.naJanela(id));
+      const marcadas = (marca, semMarca) => Object.fromEntries(artes.filter((a) => a[marca] > semMarca).map((a) => [chaveDeArte(a.nome), a[marca]]));
+      return { fogo: marcadas('fogo', 1), ia: marcadas('ia', 0) };
+    },
+    noRoteiro: {
+      marcada: (roteiro, marca, chave) => MARCAS_NO_ROTEIRO[marca].marcada(fogoNoRoteiro(roteiro, chave, { gravar: false, marca })?.antes),
+      desmarcar: (roteiro, marca, chave) => fogoNoRoteiro(roteiro, chave, { nivel: marca === 'ia' ? 0 : 1, marca }),
+    },
+    noTeable: { atracoes: () => atracoesDoCadastro(), ligar: (card, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, card, mudanca) },
     tela: {
       pode: (eu) => pode(eu, 'producoes'),
       recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
+      // a regra do prazo do card aberto (#222): a permissão na praça dele, ou quem criou a Produção
+      podePrazo: (eu, id) => {
+        const p = producoes.umaNaTela(id, () => '');
+        return !!p && (pode(eu, 'prazo', p.praca) || p.criadaPor === eu.email.trim().toLowerCase());
+      },
       porDe: (eu) => porDe(eu),
       async leitura() {
         const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
@@ -1918,9 +1934,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
       cards: (cards) => comAsVersoesDeTodos(cards),
+      pessoas: () => pessoasDosCards(),
+      mudou: () => avisarAsTelas(),
     },
   });
   void juntarCards.retomar();
+  const retomadaDoJuntar = agendar(() => juntarCards.retomar(), UM_MINUTO);
+  retomadaDoJuntar?.unref?.();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
   /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
@@ -2118,7 +2138,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar, tempos: t = null, chegou = null }) {
     // #495: o eco do que a junção em andamento escreve no Trello espera ela gravar no PROMeiro
     await juntarCards.emCurso();
-    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
+    // #608: o que uma junção escreveu no Trello, ainda voltando ou já desfeita, não muda os cards: nem o eco do próprio
+    // PROMeiro, nem o arquivamento, que chega atrasado e tiraria o card da tela sem o conteúdo no outro
+    const daJuncao = (a, ev) =>
+      juntarCards.voltando(ev.cardId) ? ev.tipo === 'arquivada' || !membroDoToken.id || ecoDoPROMeiro(a) : ev.tipo === 'arquivada' && juntarCards.arquivouAtrasado(ev.cardId, ev.quando);
+    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro).filter((ev) => !daJuncao(a, ev)));
     // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
     // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
     const deFilme = await cardsNovosDeFilme(eventos, criar, pracasDeAgora);
@@ -3126,6 +3150,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function entrarNaFila(ws, eu, so = false) {
     naFila.set(ws, { eu, vivo: true, so });
     // #586: a rodada da demonstração; a página que ficou aberta durante um recomeço vê que ela mudou
+    if (so) ws.send(JSON.stringify({ tipo: 'versao', versao: mudancas.versao() }));
     if (demo?.rodada) ws.send(JSON.stringify({ tipo: 'demo-rodada', rodada: demo.rodada }));
     if (so) {
       // só escuta os avisos dos comentários: nada de presença nem de ponteiro
@@ -3201,7 +3226,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       socket.write(`HTTP/1.1 ${codigo}\r\nConnection: close\r\n\r\n`);
       socket.destroy();
     };
+    // enquanto o login é conferido ninguém mais ouve a conexão: a que cai nessa hora derrubaria o servidor
+    socket.on('error', () => socket.destroy());
     try {
+      if (!URL.canParse(req.url, 'http://x')) return recusar('400 Bad Request');
       if (!origemConfere(req)) {
         console.error(`[tempo real] conexão recusada: origem ${req.headers.origin} não é ${req.headers['x-forwarded-host'] ?? req.headers.host}`);
         return recusar('403 Forbidden');
@@ -6712,7 +6740,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, versao: mudancas.versao(), minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
@@ -8815,7 +8843,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
    */
-  async function rotaDaConversa(req, res, eu, producao, acao, cid) {
+  async function rotaDaConversa(req, res, eu, pedida, acao, cid) {
+    // a aba que ainda mostra o card juntado a outro conversa no que ficou (#608)
+    let producao = juntarCards.ondeEsta(pedida);
     if (!producao || producao.length > 100 || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
     if ((acao || cid ? ['POST'] : ['GET', 'POST']).indexOf(req.method) < 0) return json(res, 405, { erro: 'Método não permitido.' });
     const agora = relogio().toISOString();
@@ -8834,6 +8864,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const duracao = comDuracao ? Math.round(Number(req.headers['x-duracao'])) : null;
       const recusa = comDuracao ? recusaDaDuracao(recebido.nome, duracao) : null;
       if (recusa) return json(res, 400, { erro: recusa });
+      producao = juntarCards.ondeEsta(pedida);
       const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora, duracao });
       console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
       // a transcrição (#531) segue sozinha: a resposta não espera o n8n, e o aviso ao vivo manda a conversa se reler
@@ -8848,6 +8879,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!podeMexerNoComentario({ acao: 'editar', autor, admin: false })) return json(res, 403, { erro: 'Só quem escreveu edita o comentário.' });
         if (c.apagado_em) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
         const texto = textoDoComentario(((await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {}).texto);
+        producao = juntarCards.ondeEsta(pedida);
         if (!texto && !conversaDoCard.um(producao, cid)?.arquivos.length) return json(res, 400, { erro: 'Escreva o comentário.' });
         if (texto !== c.texto) conversaDoCard.editar(cid, texto, agora);
       } else {
@@ -8861,7 +8893,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (req.method === 'GET')
       return json(res, 200, {
-        comentarios: conversaDoCard.daProducao(producao),
+        comentarios: conversaDoCard.daProducao(producao, eu.email),
         ultimaVisita: conversaDoCard.ultimaVisita(eu.email, producao),
         pessoas: await citaveis(),
         escreve: pode(eu, 'comentar'),
@@ -8870,6 +8902,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
+    // os cards podem ter se juntado (ou se desfeito) enquanto o corpo chegava
+    producao = juntarCards.ondeEsta(pedida);
     const texto = textoDoComentario(corpo.texto);
     const arquivos = Array.isArray(corpo.arquivos) ? [...new Set(corpo.arquivos.map(String))] : [];
     if (arquivos.length > ARQUIVOS_POR_COMENTARIO) return json(res, 400, { erro: `Um comentário leva até ${ARQUIVOS_POR_COMENTARIO} arquivos.` });
@@ -8888,6 +8922,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const nome = designer?.nome || quem?.editor?.nome || pessoasCitaveis.find((p) => p.email === eu.email)?.nome || eu.nome || eu.email;
     const papel = areaDoComentario({ designer: !!designer, editor: !!quem?.editor || papelId === 'editor' || papelId === 'produtor-edicao', papel: await papelDe(eu.email) });
     const avisos = avisosDaConversa({ autor: eu.email, citadas: mencoesDoTexto(texto, pessoasCitaveis).map((p) => p.email) });
+    producao = juntarCards.ondeEsta(pedida);
     const comentario = conversaDoCard.criar({ producao, fio, autor: { email: eu.email, nome }, papel, texto, arquivos, avisos, em: agora });
     console.log(`[conversa] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${producao}${arquivos.length ? ` (arquivos: ${arquivos.length})` : ''}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
     avisarAConversa();
@@ -9035,16 +9070,33 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function arquivo(req, res, caminho) {
     if (!estaticos) return json(res, 404, { erro: 'Não encontrado.' });
     const raiz = resolve(estaticos);
-    let alvo = resolve(join(raiz, normalize(decodeURIComponent(caminho))));
-    if (!alvo.startsWith(raiz) || !existsSync(alvo) || statSync(alvo).isDirectory()) alvo = join(raiz, 'index.html');
+    const nadaAqui = () => (res.writeHead(404, { 'cache-control': 'no-store' }), res.end());
+    let pedido;
+    try {
+      pedido = normalize(decodeURIComponent(caminho));
+    } catch {
+      return nadaAqui();
+    }
+    const daBuild = (a) => a.startsWith(join(raiz, 'assets'));
+    let alvo = resolve(join(raiz, pedido));
+    if (!alvo.startsWith(raiz + sep) || !existsSync(alvo) || statSync(alvo).isDirectory()) {
+      // o arquivo de outra versão: com a página no lugar dele, o navegador guardaria o HTML como se fosse o código
+      if (daBuild(alvo) || caminho.startsWith('/assets/')) return nadaAqui();
+      alvo = join(raiz, 'index.html');
+    }
     const ext = extname(alvo);
+    // a cópia já comprimida na build (scripts/comprimir-dist.mjs), na melhor que o navegador aceita; sem ela, como está
+    const aceita = String(req.headers['accept-encoding'] ?? '');
+    const copia = [['br', '.br'], ['gzip', '.gz']].find(([nome, fim]) => new RegExp(`\\b${nome}\\b`, 'i').test(aceita) && existsSync(alvo + fim));
     res.writeHead(200, {
       'content-type': TIPOS[ext] ?? 'application/octet-stream',
+      ...(copia ? { 'content-encoding': copia[0] } : {}),
+      vary: 'accept-encoding',
       // o motor de OCR (uns 5 MB) fica um dia no navegador; o resto do site é conferido a cada visita
-      'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : caminho.startsWith('/ocr/') ? 'public, max-age=86400' : 'no-cache',
+      'cache-control': daBuild(alvo) ? 'public, max-age=31536000, immutable' : alvo.startsWith(join(raiz, 'ocr')) ? 'public, max-age=86400' : 'no-cache',
     });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(alvo).pipe(res);
+    createReadStream(copia ? alvo + copia[1] : alvo).pipe(res);
   }
 
   /** O pôster (ou o 404 limpo, que o navegador guarda 10 minutos). */
@@ -10004,6 +10056,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   const app = async (req, res) => {
+    // `//` e afins não são endereço: sem a recusa aqui, o erro solto derrubaria o servidor
+    if (!URL.canParse(req.url, 'http://x')) return json(res, 400, { erro: 'Endereço inválido.' });
     const url = new URL(req.url, 'http://x');
     const caminho = url.pathname;
     // o pedido conta na configuração em que começou: ela só é fechada depois que ele termina
@@ -10069,6 +10123,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A primeira releitura da produção da arte (depois da carga inicial), e reler de novo. */
   app.releituraPronta = releituraPronta;
   // #255: a releitura dos checklists dos cards, sem esperar os 5 minutos (os testes)
+  app.retomarOJuntar = () => juntarCards.retomar();
   app.releituraDosChecklists = () => checklistDoCard.releitura();
   app.relerAProducao = relerAProducao;
   /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
@@ -10110,6 +10165,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
     clearInterval(leituraDosChecklists);
+    clearInterval(retomadaDoJuntar);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
     clearInterval(reenvioDosCadastros);

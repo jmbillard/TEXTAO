@@ -561,9 +561,15 @@ async function aDock(m) {
     ok('as praças da Dock: sem nada à vista, o aviso no lugar do quadro, com o desligar');
 
     // recolher: a largura desliza; recolhida, os mesmos separadores e os filtros sem a contagem; fica lembrada
+    // o transitionrun anota a transição: ler a animação em curso depois do clique falhava com a máquina cheia, quando ela
+    // já tinha terminado
+    await dock(p).evaluate((d) => {
+      d.transicoesVistas = [];
+      d.addEventListener('transitionrun', (e) => e.target === d && d.transicoesVistas.push(e.propertyName));
+    });
     await recolher.click();
-    assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
     await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
+    assert.ok((await dock(p).evaluate((d) => d.transicoesVistas)).includes('width'), 'a largura desliza');
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 2, 'o fio depois do abrir e entre as duas seções');
     assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'recolhida, sem o subgrupo');
@@ -701,6 +707,7 @@ const listaDoSubgrupo = (p) => p.locator('.escolha-no-balao-lista');
 /** A `EscolhaNoBalao` não reabre no clique que vem logo depois de fechar (o clique que fecha não pode reabrir). */
 const fechouOBalao = async (p) => {
   await listaDoSubgrupo(p).waitFor({ state: 'detached' });
+  // o tempo é o assunto: a EscolhaNoBalao ignora o clique na pílula por 250 ms depois de fechar (BalaoDeEscolha.tsx)
   await p.waitForTimeout(300);
 };
 const escolherOSubgrupo = async (p, id) => {
@@ -1499,7 +1506,7 @@ async function aAuditoriaDe22(m) {
 
   await p.locator('.lupa-do-topo .busca.lupa').click();
   await p.locator('.lupa-do-topo .busca input').fill('festa');
-  await p.locator('.prod-na-busca').waitFor();
+  await p.locator('.prod-na-busca[aria-busy="false"] q').waitFor(); // com o achado do servidor, não no "Buscando…"
   await assentou(p);
   const nomes = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => `${c.dataset.alvo}=${c.getAttribute('aria-label')}`));
   assert.deepEqual(nomes, ['promeiro:pracas/entrada=Entrada'], 'A-S5: na busca, a coluna diz a etapa');
@@ -1789,11 +1796,73 @@ async function oPousoEntreColunas(m) {
   }
 }
 
+/** O card largado na cabeça da Entregue recolhida, sem subgrupo: vai para o começo, largado antes de a coluna abrir ou
+    depois de 1 s parado, e a ordem volta igual ao recarregar. */
+async function oLargadoNaRecolhida(m) {
+  const antes = m.db.prepare("SELECT id, etapa, designers, artes_marcadas, entrega_em FROM producoes WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%' OR claquete LIKE 'Jogo Final%'").all();
+  // o Jogo Final já está na Entregue quando os outros chegam
+  m.db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(new Date(Date.now() - 60000).toISOString());
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  const recolher = async (sim) => {
+    if (((await entregue.getAttribute('data-recolhida')) !== null) === sim) return;
+    const guardou = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+    await entregue.locator('.quadro-coluna-nome').click();
+    await guardou;
+    await assentou(p);
+  };
+  const subgrupo = async (qual) => {
+    await entregue.getByRole('button', { name: 'Opções de Entregue' }).click();
+    await escolherOSubgrupo(p, qual);
+    await p.keyboard.press('Escape');
+    await assentou(p);
+  };
+  try {
+    await pronto(p);
+    await subgrupo('nenhum');
+    for (const [nome, espera] of [
+      ['Festa na Praça', 0],
+      ['Cozinha de Vó', 1000],
+    ]) {
+      await recolher(true);
+      await p.reload();
+      await pronto(p);
+      assert.equal(await entregue.locator('.prod-card').count(), 0, 'recolhida, sem os cards montados');
+      const titulo = cardEm(coluna(p, 'promeiro:pracas/entrada'), nome).locator('.prod-leve-titulo');
+      await titulo.scrollIntoViewIfNeeded();
+      const de = await titulo.boundingBox();
+      const ate = await entregue.locator('.quadro-coluna-nome').boundingBox();
+      await p.mouse.move(de.x + 10, de.y + de.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(de.x + 24, de.y + de.height / 2 + 6, { steps: 3 });
+      await p.mouse.move(ate.x + ate.width / 2, ate.y + ate.height / 2);
+      await p.waitForTimeout(espera);
+      const guardou = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+      await p.mouse.up();
+      await guardou;
+      await assentou(p);
+      await p.reload();
+      await pronto(p);
+      // a que abriu no arrasto abriu só de passagem
+      await recolher(false);
+      const lista = await titulos(entregue);
+      assert.ok(lista.length > 1, `há outros cards na Entregue: ${lista}`);
+      assert.ok(lista[0].includes(nome), `o largado depois de ${espera} ms, no começo: ${lista}`);
+    }
+    await subgrupo('dia');
+    assert.deepEqual(erros, []);
+    ok('largar na Entregue recolhida, sem subgrupo: o card vai para o começo e a ordem volta ao recarregar');
+  } finally {
+    await ctx.close();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, designers = ?, artes_marcadas = ?, entrega_em = ? WHERE id = ?').run(a.etapa, a.designers, a.artes_marcadas, a.entrega_em, a.id);
+  }
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

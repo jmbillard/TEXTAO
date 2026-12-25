@@ -99,6 +99,8 @@ import './ui/semRolagemLateral.css';
 import './ui/janelaDoDialogo.css';
 import './ui/confirmarApagar.css';
 import './ui/entreCards.css';
+import './ui/confirmarJuntar.css';
+import './ui/juntarNoArrasto.css';
 import './ui/comparacaoDosCards.css';
 import './ui/cartaoDaManutencao.css';
 import './ui/dialogoRecriar.css';

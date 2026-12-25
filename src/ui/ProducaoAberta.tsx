@@ -51,7 +51,7 @@ import { useMarcarVersao } from './VersoesDaClaquete';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { apagarOCard, fraseDoApagar } from './apagarDoCard';
-import { DialogoEntreCards, juntarOCard } from './EntreCards';
+import { DialogoEntreCards } from './EntreCards';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -1567,7 +1567,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
             )}
             {menuDoCard && <MenuDeContexto x={menuDoCard.x} y={menuDoCard.y} alinhar="direita" rotulo="Mais ações do card" itens={itensDoMenu} fechar={() => setMenuDoCard(null)} />}
-            {juntando && <DialogoEntreCards card={card} fazer={(fica) => juntarOCard(producao, apelido || card.claquete, fica).then(() => fecharOCard())} fechar={() => setJuntando(false)} />}
+            {juntando && <DialogoEntreCards card={{ ...card, claquete: apelido || card.claquete }} juntou={() => fecharOCard()} fechar={() => setJuntando(false)} />}
             <ExpandirOCardAberto />
             <FecharOCardAberto rotulo="Fechar a Produção" />
           </div>

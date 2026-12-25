@@ -1,25 +1,31 @@
-import type { PosicaoDaEscala } from '../modelo/escala';
-import { gravarRascunhoDoDia } from './armazenamento';
+import type { DiaDaEscala, PosicaoDaEscala } from '../modelo/escala';
+import { juntarODia } from '../modelo/juntarODia';
+import { gravarRascunhoDoDia, lerRascunhoDoDia } from './armazenamento';
 
-/* O dia do Montar a pauta que não gravou, depois de a pessoa sair da tela. Fica guardado na aba (também se a página
-   recarregar), com a base de quando foi lido, e tenta de novo até gravar: o servidor junta com o que os outros fizeram.
-   Enquanto não grava, a caixinha do App diz de que dia é. O dia aberto no Montar é da tela: ela o recebe de volta por
-   `usarODia`, e ninguém o grava por fora. */
+/* O dia do Montar a pauta que não gravou, depois de a pessoa sair da tela. Fica guardado no navegador, por pessoa (o
+   computador pode ser dividido), com a base de quando foi lido, e tenta de novo até gravar. Quem grava depois lê o dia
+   antes e junta: o que outra pessoa gravou no mesmo campo vale, porque a cópia é mais velha. Enquanto não grava, a
+   caixinha do App diz de que dia é. O dia aberto no Montar é da tela: ela o recebe de volta por `usarODia`, e ninguém o
+   grava por fora. */
 
 export interface PautaPorGravar {
   dia: string;
   posicoes: PosicaoDaEscala[];
   recado: string;
-  base: { posicoes: PosicaoDaEscala[]; recado: string; versao: number };
+  base: { posicoes: PosicaoDaEscala[]; recado: string };
 }
 
-const CHAVE = 'promeiro:pauta-por-gravar';
+const CHAVE = 'promeiro:pauta-por-gravar:';
 const TENTAR_DEPOIS_MS = 5000;
 const TENTAR_NO_MAXIMO_MS = 60_000;
 
-const guardados = new Map<string, PautaPorGravar>(ler().map((r) => [r.dia, r]));
+/** De quem é o que está guardado (o e-mail). */
+let pessoa = '';
+const guardados = new Map<string, PautaPorGravar>();
 /** Os que já tentaram e não gravaram: os que a pessoa precisa saber. */
 const falharam = new Set<string>();
+/** Os que o navegador não aceitou guardar: só existem nesta página. */
+const soNaPagina = new Set<string>();
 let emUso: string | null = null;
 let naoGravaram: readonly PautaPorGravar[] = [];
 const ouvintes = new Set<() => void>();
@@ -28,30 +34,54 @@ let fila: Promise<unknown> = Promise.resolve();
 let relogio: ReturnType<typeof setTimeout> | undefined;
 let espera = TENTAR_DEPOIS_MS;
 
-function ler(): PautaPorGravar[] {
+const chaveDo = (dia: string) => `${CHAVE}${pessoa}:${dia}`;
+
+function lerOsGuardados(): PautaPorGravar[] {
   try {
-    return JSON.parse(sessionStorage.getItem(CHAVE) ?? '[]') as PautaPorGravar[];
+    const daPessoa = `${CHAVE}${pessoa}:`;
+    return Object.keys(localStorage).filter((k) => k.startsWith(daPessoa)).map((k) => JSON.parse(localStorage.getItem(k)!) as PautaPorGravar);
   } catch {
     return [];
   }
 }
 
 function mudou() {
-  try {
-    if (guardados.size) sessionStorage.setItem(CHAVE, JSON.stringify([...guardados.values()]));
-    else sessionStorage.removeItem(CHAVE);
-  } catch {
-    // sem o armazenamento do navegador, vale enquanto a página estiver aberta
-  }
   naoGravaram = [...guardados.values()].filter((r) => falharam.has(r.dia) && r.dia !== emUso);
   for (const avisar of ouvintes) avisar();
   clearTimeout(relogio);
   if (naoGravaram.length) relogio = setTimeout(() => void tentarGravarOsDias(), espera);
 }
 
+/** Quem está usando: traz o que ficou por gravar dela neste navegador e tenta gravar. */
+export function retomarOsDias(email: string): Promise<void> {
+  if (email !== pessoa) {
+    guardados.clear();
+    falharam.clear();
+    soNaPagina.clear();
+  }
+  pessoa = email;
+  for (const r of lerOsGuardados()) if (!guardados.has(r.dia)) guardados.set(r.dia, r);
+  mudou();
+  return tentarGravarOsDias();
+}
+
+/** O que falta gravar por cima do dia de agora; `falta` diz se sobrou diferença. O que outra pessoa mudou depois fica. */
+export function juntarOGuardado(d: DiaDaEscala, r: PautaPorGravar): { posicoes: PosicaoDaEscala[]; recado: string; falta: boolean } {
+  const atual = { posicoes: d.posicoes, recado: d.recado ?? '' };
+  const juntado = juntarODia(r.base, atual, r, d.dia, { ilhas: d.ilhas });
+  const semNada = juntarODia(atual, atual, atual, d.dia, { ilhas: d.ilhas });
+  return { ...juntado, falta: JSON.stringify(juntado) !== JSON.stringify(semNada) };
+}
+
 /** Guarda o que falta gravar do dia. @param falhou já tentou e não gravou */
 export function guardarODia(r: PautaPorGravar, falhou: boolean) {
   guardados.set(r.dia, r);
+  try {
+    localStorage.setItem(chaveDo(r.dia), JSON.stringify(r));
+    soNaPagina.delete(r.dia);
+  } catch {
+    soNaPagina.add(r.dia);
+  }
   if (falhou) falharam.add(r.dia);
   mudou();
 }
@@ -59,7 +89,14 @@ export function guardarODia(r: PautaPorGravar, falhou: boolean) {
 /** O dia gravou: não há mais o que guardar dele. */
 export function esquecerODia(dia: string) {
   falharam.delete(dia);
-  if (guardados.delete(dia)) mudou();
+  soNaPagina.delete(dia);
+  if (!guardados.delete(dia)) return;
+  try {
+    localStorage.removeItem(chaveDo(dia));
+  } catch {
+    // sem o armazenamento do navegador, não há o que apagar
+  }
+  mudou();
 }
 
 /** A última gravação de quem saiu da tela: as tentativas e quem abrir o dia esperam por ela. */
@@ -88,7 +125,9 @@ export function tentarGravarOsDias(): Promise<void> {
       // aberto no Montar ou gravado enquanto os de antes iam
       if (r.dia === emUso || guardados.get(r.dia) !== r) continue;
       try {
-        await gravarRascunhoDoDia(r.dia, r.posicoes, r.recado, { posicoes: r.base.posicoes, recado: r.base.recado });
+        const d = await lerRascunhoDoDia(r.dia);
+        const { falta, posicoes, recado } = juntarOGuardado(d, r);
+        if (falta) await gravarRascunhoDoDia(r.dia, posicoes, recado, { posicoes: d.posicoes, recado: d.recado ?? '' });
         if (guardados.get(r.dia) === r) esquecerODia(r.dia);
       } catch {
         caiu = true;
@@ -112,9 +151,9 @@ export function ouvirOsDias(avisar: () => void): () => void {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => void (guardados.size && tentarGravarOsDias()));
-  // fechar a aba perderia o que só ela tem: o navegador pergunta antes
+  // o que o navegador não guardou se perderia com a página: ele pergunta antes
   window.addEventListener('beforeunload', (e) => {
-    if (falharam.size) e.preventDefault();
+    if (soNaPagina.size) e.preventDefault();
   });
 }
 

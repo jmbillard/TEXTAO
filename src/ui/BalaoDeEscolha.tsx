@@ -21,6 +21,10 @@ import './configuracao.css';
     todo uso, sem cada botão precisar alternar. Com `ancoraFica` (o resumo do Mandar, P28 do teste de uso de 19/12/2026),
     o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora). */
 export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false) {
+  // o `fechar` novo a cada render não refaz a escuta: refeita, ela passaria para depois da do balão de dentro, que some
+  // no Esc antes de este olhar, e o mesmo Esc fecharia os dois
+  const fecharAgora = useRef(fechar);
+  fecharAgora.current = fechar;
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
@@ -48,21 +52,21 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
           if (ancoraFica) return;
         }
       }
-      fechar();
+      fecharAgora.current();
     };
     // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fechar();
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fecharAgora.current();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
     return () => {
       window.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('keydown', tecla);
     };
-  }, [caixa, aberto, fechar, ancora, ancoraFica]);
+  }, [caixa, aberto, ancora, ancoraFica]);
 }
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
-const temBalaoPorCima = (caixa: HTMLElement | null) =>
+export const temBalaoPorCima = (caixa: HTMLElement | null) =>
   !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
 // #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,

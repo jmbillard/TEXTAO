@@ -1,4 +1,5 @@
 import { comoDuracao, type TempoDaChamada } from '../modelo/tempoDaChamada';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './reguaDoTempo.css';
 
 /* A régua do tempo (#460, peça nova aprovada no protótipo): a chamada medida contra a duração da claquete. Cada fala (a
@@ -54,7 +55,7 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
           .filter((p) => p.tipo === 'arte')
           .map((p, i) => (
             <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
-              <span className="algarismos">{p.n}</span>
+              <TextoDaBolinha texto={p.n ?? ''} />
             </span>
           ))}
       </div>

@@ -35,7 +35,7 @@ import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
 import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
-import { BotaoNovoRoteiro } from './MeusRoteiros';
+import { BotaoNovoRoteiro } from './BotaoNovoRoteiro';
 import { NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';

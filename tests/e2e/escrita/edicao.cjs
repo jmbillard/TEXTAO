@@ -25,6 +25,7 @@ const { join } = require('node:path');
 const { visual } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { aprovadoNoBanco } = require('../aprovado.cjs');
+const { assentou } = require('../chegar.cjs');
 const { LIA, MARINA, mostrarLista, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
@@ -101,7 +102,7 @@ async function noComputador(navegador, url, tema) {
   assert.match(aviso, /Há um texto novo em aprovação: ele chega aqui quando for aprovado\./);
   assert.match(await p.locator('.folha-escrita-sobre').innerText(), /Roteiro · aprovado$/i);
   // B-F5 (auditoria de 22/12/2026): o aviso empurra a Dock para baixo, e ela termina antes do rodapé, com a sombra
-  await p.waitForTimeout(400);
+  await assentou(p);
   const dock = await p.evaluate(() => ({ fim: document.querySelector('.dock-do-editor').getBoundingClientRect().bottom, rodape: document.querySelector('.rodape-da-escrita').getBoundingClientRect().top }));
   assert.ok(dock.fim <= dock.rodape - 8, `a Dock termina antes do rodapé (${JSON.stringify(dock)})`);
   // B-S6: o envio não se edita aqui; sem o "salvo" ao lado do voltar
@@ -187,7 +188,16 @@ async function noCelular(navegador, url, tema) {
   await capturar(p, `edicao-390-texto-${nome}`);
   // o Material a um toque: o da faixa rola até ele, inteiro entre a faixa e o rodapé
   await p.locator('.dock-faixa').getByRole('button', { name: 'Material', exact: true }).tap();
-  await p.waitForTimeout(900);
+  // a rolagem suave até o Material não é uma animação da página: espera o cartão parar no lugar
+  await p.evaluate(async () => {
+    const topo = () => document.querySelector('.material-do-roteiro').getBoundingClientRect().top;
+    for (let antes = NaN, parados = 0; parados < 10; ) {
+      await new Promise(requestAnimationFrame);
+      const agora = topo();
+      parados = Math.abs(agora - antes) < 0.5 ? parados + 1 : 0;
+      antes = agora;
+    }
+  });
   const material = await p.evaluate(() => {
     const r = document.querySelector('.material-do-roteiro').getBoundingClientRect();
     return { topo: r.top, fim: r.bottom, faixa: document.querySelector('.dock-faixa-caixa').getBoundingClientRect().bottom, rodape: document.querySelector('.rodape-da-escrita').getBoundingClientRect().top };

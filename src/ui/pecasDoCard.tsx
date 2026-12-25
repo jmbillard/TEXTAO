@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
@@ -18,6 +18,7 @@ import { BalaoAoPassar } from './BalaoAoPassar';
 import { Vagas } from './vagas';
 import { SeloDaVersao } from './Apelido';
 import { focoDoCardAoAbrir } from './CardAberto';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './cardUniversal.css';
 
 /* As peças do card aberto universal (#233) que outras telas usam igual (#240, a revisão informativa): a pessoa (a
@@ -36,7 +37,7 @@ export interface PessoaDoCard {
 export function Bolinha({ p, grande = false, neutra = false, dica }: { p: PessoaDoCard; grande?: boolean; neutra?: boolean; dica?: string }) {
   return (
     <span className={`cu-bolinha${grande ? ' grande' : ''}${neutra ? ' neutra' : ''}`} style={neutra ? undefined : ({ '--cor': corDe(p.email || p.nome) } as React.CSSProperties)} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
-      <span className="iniciais">{iniciais(p.nome).toUpperCase()}</span>
+      <TextoDaBolinha texto={iniciais(p.nome)} />
     </span>
   );
 }
@@ -63,7 +64,7 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
       antes={
         <div className="cu-cartao-pessoa" style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties}>
           <span className="cu-foto" aria-hidden="true">
-            {iniciais(p.nome).toUpperCase()}
+            <TextoDaBolinha texto={iniciais(p.nome)} />
             <Icone nome="camera" tam={12} traco={1.8} />
           </span>
           <strong>{p.nome}</strong>
@@ -98,6 +99,9 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
     reserva do app, o ícone do filme sobre o papel tingido: nunca o quadrado vazio nem a imagem quebrada. */
 /** As imagens de pôster que já carregaram nesta visita: de novo na tela (a troca para a Lista), entram direto. */
 const postersCarregados = new Set<string>();
+/** O pôster que não veio: a peça já nasce sem o lugar dele. Nascendo com o lugar, o card encolhia quando a imagem falhava
+    de novo, e a volta da revisão parava fora do ponto. */
+const postersQueNaoVieram = new Set<string>();
 
 /** #571: o card cujo roteiro ainda espera a revisão (o envio herdado): "falta revisar". Para quem revisa, o texto leva
     à revisão do roteiro na fila; para os outros, é só o aviso. O mesmo no Chegou do Hoje e no card aberto. */
@@ -111,9 +115,23 @@ export function FaltaRevisar({ roteiro }: { roteiro: string }) {
 }
 
 export function PosterDoFilme({ src, reserva = false }: { src?: string | null; reserva?: boolean }) {
-  const [falhou, setFalhou] = useState(false);
+  const [falhou, setFalhou] = useState(() => !!src && postersQueNaoVieram.has(src));
   const [carregou, setCarregou] = useState(() => !!src && postersCarregados.has(src));
-  if (src && !falhou && carregou) return <img className="prod-poster" src={src} alt="" onError={() => setFalhou(true)} />;
+  const naoVeio = () => {
+    if (src) postersQueNaoVieram.add(src);
+    setFalhou(true);
+  };
+  // o que não tinha vindo pode existir agora: pergunta de novo sem mexer no card à vista, e ele aparece na próxima vez
+  useEffect(() => {
+    if (!src || !postersQueNaoVieram.has(src)) return;
+    const img = new Image();
+    img.onload = () => {
+      postersQueNaoVieram.delete(src);
+      postersCarregados.add(src);
+    };
+    img.src = src;
+  }, [src]);
+  if (src && !falhou && carregou) return <img className="prod-poster" src={src} alt="" onError={naoVeio} />;
   // enquanto a imagem carrega (auditoria, 12/12/2026), a capa reserva no lugar dela, nunca a imagem quebrada
   const carregando = !!src && !falhou;
   if (!reserva && !carregando) return null;
@@ -130,7 +148,7 @@ export function PosterDoFilme({ src, reserva = false }: { src?: string | null; r
             postersCarregados.add(src);
             setCarregou(true);
           }}
-          onError={() => setFalhou(true)}
+          onError={naoVeio}
         />
       )}
     </span>

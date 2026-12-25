@@ -22,6 +22,8 @@ afterEach(() => {
   editor = null;
 });
 const montar = (pars: string[]) => {
+  // o editor de antes sai: o que fica vivo dispara temporizadores depois do fim do ambiente ("document is not defined")
+  editor?.destroy();
   editor = new Editor({
     extensions: [...extensoesDoRoteiro(), Escrita, ColagemNaEscrita],
     content: { type: 'doc', content: pars.map((t) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] })) },
