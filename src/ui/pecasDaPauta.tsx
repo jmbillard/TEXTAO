@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { primeiroNome } from '../dados/cores';
 import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -24,8 +25,8 @@ import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
 import { SeloDaVersao } from './Apelido';
-import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
-import { nomeESeloNaTela, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
+import { DE_ONDE, SufixoDasVersoes, NomeComVersoes } from './CodigoDasVersoes';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 
@@ -202,6 +203,19 @@ export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: 
 function AteDaLinha({ linha }: { linha: LinhaNaTela }) {
   const claquete = linha.original ?? linha.texto;
   return <AteDoPeriodo claquete={claquete} iso={dataDaClaquete(claquete, new Date(`${linha.dia}T12:00:00`))} className="pauta-ate" />;
+}
+
+/** O nome da claquete como a linha da pauta o mostra, sem o grifo nem o menu: o apelido, o código das versões e o selo. */
+export function nomeNaLinhaFina(linha: LinhaDaPauta) {
+  const l = comApelidoNaPauta(linha);
+  const { nome, selo } = nomeESeloNaTela(l.semVersao, resumoDaProducao(l.producoes)?.letraEVersao ?? '');
+  return (
+    <>
+      {nome}
+      <Versoes linha={l} />
+      <SeloDaVersao marca={selo} />
+    </>
+  );
 }
 
 /** As estimativas dos dias que passaram (#207, reaparicoesNaPauta), pelo id da linha: a Pauta calcula sobre a pauta
@@ -441,7 +455,8 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       .flatMap((c) => c.itens)
       .find((l) => l.id === daPauta.id)?.infos ??
     [];
-  if (!producoes.length)
+  if (!producoes.length) {
+    const versoes = versoesDaClaqueteNaPauta(daPauta).lista;
     return (
       <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
         <div className="pauta-ficha">
@@ -449,11 +464,14 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
             <span className="rotulo">Claquete · {dataPorExtenso(daPauta.dia)}</span>
             <FecharOCardAberto rotulo="Fechar a ficha" />
           </div>
-          <h2 id="pauta-ficha-titulo">{daPauta.texto}</h2>
+          <h2 id="pauta-ficha-titulo">
+            <NomeComVersoes nome={nomeSemOCodigoSolto(daPauta.texto, versoes)} versoes={versoes} />
+          </h2>
           <p className="pauta-nenhum">nenhuma Produção achada pela claquete</p>
         </div>
       </CardAberto>
     );
+  }
   if (!inicial) return null;
   const transformacoes = transformacoesDaLinha(daPauta);
   const extra = (
@@ -578,3 +596,6 @@ export function useReleitura(reler: () => void) {
     };
   }, [reler]);
 }
+
+/** O aviso de quem escolheu uma claquete que outra pessoa já tinha posto no dia. */
+export const jaEstaNoDia = (editor: string) => (editor ? `Já está no dia, com ${primeiroNome(editor)}.` : 'Já está no dia.');

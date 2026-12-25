@@ -62,7 +62,5 @@ function assinar(f: () => void) {
 }
 const atuais = () => apelidos;
 
-/** Redesenha a tela quando os apelidos mudam. */
-export function useApelidos(): void {
-  useSyncExternalStore(assinar, atuais, atuais);
-}
+/** Redesenha a tela quando os apelidos mudam. Devolve os de agora, para quem guarda uma conta feita com eles. */
+export const useApelidos = (): Readonly<Apelidos> => useSyncExternalStore(assinar, atuais, atuais);

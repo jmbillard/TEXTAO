@@ -1047,7 +1047,8 @@ async function oDia(navegador, url, tema, teable, api, app) {
   // os Designers do dia: a claquete na Entrada com designer vai para ele; "sem designer" no fim; com o que sobrou
   const lado = dia.locator('.pauta-designers');
   assert.deepEqual(await textos(lado.locator('.pauta-designer-nome')), ['Dora Lima', 'Enzo Prado', 'sem designer']);
-  assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Enzo Prado"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)} SP`, `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`]);
+  // com o código das versões no fim do nome, como na coluna do editor
+  assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Enzo Prado"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)} SP (H)`, `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))} (AH)`]);
   assert.ok((await textos(lado.locator('.pauta-designer.sem .pauta-finas li'))).includes(SOBROU));
   assert.equal((await lado.locator('.pauta-designer[data-designer="Enzo Prado"] .prod-conta').textContent()).trim(), '2');
   await semCheckVerde(p, 'o dia');

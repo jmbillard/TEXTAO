@@ -38,6 +38,19 @@ describe('para escalar (#424)', () => {
     expect(lista.map((c) => c.claquete)).toEqual(['Show da Tarde 3/12']);
   });
 
+  it('leva as versões lidas do roteiro (a primeira Produção que diz alguma) e a Produção que dá o apelido (a da praça do nome)', () => {
+    const lidas = [{ codigo: 'H', rotulo: 'hoje', conhecida: true }];
+    const [c] = paraEscalar(
+      [
+        producao('p1', 'Novela Sol 4/12', '2026-12-01T12:00:00Z', { praca: 'RJ' }),
+        producao('p2', 'Novela Sol 4/12 SP', '2026-12-01T13:00:00Z', { praca: 'SP', versoesLidas: lidas }),
+      ],
+      HOJE,
+      semPraca,
+    );
+    expect([c.versoesLidas, c.comApelido]).toEqual([lidas, 'p2']);
+  });
+
   it('a que tem card no Trello diz', () => {
     expect(paraEscalar([producao('p1', 'Novela Sol 4/12', '2026-12-01T12:00:00Z')], HOJE, semPraca, { comCard: new Set(['p1']) })[0].noTrello).toBe(true);
   });

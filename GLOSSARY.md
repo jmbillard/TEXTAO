@@ -2293,7 +2293,8 @@ _Evitar_: migração, corte
 A seção da Pauta da edição em que a Produção fica sem dia, até quem monta a pauta levá-la para o dia e o editor (veja
 **Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
-por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
+por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
+tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor
 do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
 o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
 do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o
@@ -2398,7 +2399,8 @@ que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" 
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
-sufixo; a letra, a versão do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
+sufixo; nas listas da pauta, o código solto depois da data, "27/11 AH", também sai quando há sufixo; a letra, a versão
+do roteiro e o código que o PROMeiro não conhece ficam no nome, e o D sozinho é sempre a letra da chamada); o que ele quer
 dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo em Configuração › Preferências ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece

@@ -4,7 +4,9 @@ import { primeiroNome } from '../dados/cores';
 import { lerDemanda } from '../modelo/escala';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta } from '../modelo/pauta';
+import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { ItemArrastado } from './arrastar';
+import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
 import { DIAS_DA_SEMANA, RetratoDaPauta, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
@@ -112,6 +114,7 @@ interface PropsDoParaDistribuir {
 export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { iniciar, arrastado, sobre }, distribuir, porQueNao }: PropsDoParaDistribuir) {
   const termo = useContext(BuscaNoMontar);
   const trava = useContext(TravaDaClaquete);
+  const versoesDoTexto = useContext(VersoesNoMontar);
   const recebe = arrastado?.tipo === 'demanda' || arrastado?.tipo === 'producao';
   return (
     <section className={`coluna-caixa coluna-distribuir${sobre === 'lista' ? ' sobre' : ''}${recebe ? ' recebe' : ''}`} aria-label="Para distribuir" data-solta="lista">
@@ -133,6 +136,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
         <Vagas como="li" itens={itens} chave={(d) => d.id}>
           {(d) => {
             const l = lerDemanda(d.texto, dia);
+            const versoes = versoesDoTexto(d.texto);
             const fora = !!termo && !semAcento(d.texto).includes(termo);
             // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o Mover para… e sem o tirar
             const travada = trava(d.texto);
@@ -142,7 +146,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
                 {/* o Mover para… discreto, só o ícone, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
                 {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
                 <span className="coluna-claquete-corpo">
-                  <span className="mono">{d.texto}</span>
+                  <span className="mono">{l.tipo === 'claquete' || versoes.lista.length ? <NomeDaClaquete naPauta nome={d.texto} versoes={versoes} /> : d.texto}</span>
                   <span className="coluna-leitura">
                     {l.tipo === 'claquete' && (l.data ? `${l.atracao} · ${DIAS_DA_SEMANA[partes(l.data).semana]} ${partes(l.data).dia}/${partes(l.data).mes + 1}` : <span className="montar-alerta">sem data</span>)}
                     {d.deQuem && <span className="coluna-de"> era de {primeiroNome(d.deQuem)}</span>}
@@ -203,6 +207,9 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
   );
 }
 
+/** As versões do que está escrito no Montar: as da linha dela na Pauta depois de publicada (MontarPauta.tsx). */
+export const VersoesNoMontar = createContext<(texto: string) => VersoesDaChamada>(() => ({ lista: [], de: null }));
+
 /* ---------- as claquetes das Produções e o "de fora" (#199, ADR 0008) ---------- */
 
 /** Quantas claquetes a lista mostra antes do "mostrar todas" (com a busca, todas as que batem). */
@@ -262,7 +269,9 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                   {!travada && <Alca />}
                   {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
-                    <span className="mono">{c.claquete}</span>
+                    <span className="mono">
+                      <NomeDaClaquete naPauta nome={c.claquete} versoes={versoesDaClaqueteParaEscolher(c)} />
+                    </span>
                     <span className="coluna-leitura coluna-etapa">
                       <BolinhaDeEstado estado={c.etapa} />
                       {ROTULO_DA_ETAPA_NA_PAUTA[c.etapa]}
@@ -297,6 +306,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
  * sem Produção, com as infos delas), para conferir. Nada disso é apagado ao publicar. A lista abre e fecha.
  */
 export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[] | null | undefined; erro: string }) {
+  const versoesDoTexto = useContext(VersoesNoMontar);
   const [aberta, setAberta] = useState(false);
   const n = deFora?.length ?? 0;
   return (
@@ -326,7 +336,7 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
             <ul className="coluna-itens">
               {(deFora ?? []).map((d) => (
                 <li key={d.id} className={`de-fora-item t-${d.tipo}`}>
-                  <span className="mono">{d.texto}</span>
+                  <span className="mono">{d.tipo === 'claquete' ? <NomeDaClaquete naPauta nome={d.texto} versoes={versoesDoTexto(d.texto)} /> : d.texto}</span>
                   <span className="coluna-leitura">
                     <span className="etiqueta">{d.tipo === 'tarefa' ? 'tarefa' : 'sem Produção'}</span>
                     {d.editor ? ` ${primeiroNome(d.editor)}` : ' sem editor'}

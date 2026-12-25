@@ -1,18 +1,19 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TituloDaPagina } from './TituloDaPagina';
 import { useAoMudar } from './aoVivo';
-import { SufixoDasVersoes } from './CodigoDasVersoes';
+import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
+import { useApelidos } from '../dados/apelidos';
 import { iniciais } from '../dados/cores';
 import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
-import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
+import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, VersoesNoMontar, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { semAcento } from '../modelo/vocabularios';
-import { diaEmSaoPaulo, diaVizinho, infoNoPadrao, type ClaqueteParaEscolher } from '../modelo/pauta';
+import { chaveDaClaqueteNoPadrao, semAcento } from '../modelo/vocabularios';
+import { cruzarComAProducao, diaEmSaoPaulo, diaVizinho, infoNoPadrao, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
 import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
@@ -24,7 +25,9 @@ import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
 import { LadoALado } from './LadoALado';
 import { DiaVazio, textoDoRepetido } from './DiaVazio';
 import type { DeOndeRepetir } from '../modelo/repetir';
-import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { DIAS_DA_SEMANA, jaEstaNoDia, partes, versoesDaClaqueteNaPauta } from './pecasDaPauta';
+import { MARCA_TODAS, pracasRegistradas, semPracaNoFim } from '../modelo/pracas';
+import { nomeNaTela, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { campoDoElemento, MarcasDosOutros, QuemMaisEsta, useSalaDoDia } from './JuntosNoDia';
 import { juntarODia } from '../modelo/juntarODia';
 import type { Pessoa } from '../modelo/tipos';
@@ -140,6 +143,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [fora, setFora] = useState<{ dia: string; nomes: string[] } | null>(null);
   const avisarFora = useCallback((dia: string, nomes: string[]) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
+  // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e a chave)
+  const aCaminho = useRef(new Map<string, { dia: string; chave: string }>());
   // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
   const [colando, setColando] = useState(false);
   const [colado, setColado] = useState('');
@@ -155,6 +160,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   // lista com de quem era), para a caixinha do Desfazer; sai ao trocar de dia
   const [movida, setMovida] = useState<{ vez: number; dia: string; id: string; texto: string; para: string; de: { lista: string } | { posicao: string; antesDe: string | null } } | null>(null);
   useEffect(() => setMovida(null), [dia]);
+  // a escolhida que já estava no dia (outra pessoa a pôs): o aviso na caixinha; sai ao trocar de dia
+  const [jaPosta, setJaPosta] = useState<{ vez: number; dia: string; texto: string } | null>(null);
+  useEffect(() => setJaPosta(null), [dia]);
 
   // o que falta gravar: o dia e as posições de agora (a gravação usa estes, não os da renderização velha)
   const pendente = useRef<{ dia: string; posicoes: PosicaoDaEscala[]; recado: string } | null>(null);
@@ -169,9 +177,11 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
    * O dia que voltou do servidor (#131), juntado com o que está na tela: o que mudou na tela desde a base fica, o resto
    * vem do servidor; o dia vira a nova base. O dia mais velho que a base não mexe nas posições.
    */
-  const chegou = useCallback((d: DiaDaEscala) => {
+  const chegou = useCallback((doServidorSo: DiaDaEscala) => {
     const b = base.current;
-    if (!b || b.dia !== d.dia || (d.versao ?? 0) < b.versao) return false;
+    if (!b || b.dia !== doServidorSo.dia || (doServidorSo.versao ?? 0) < b.versao) return false;
+    // o dia lido antes de a escolha gravar não a tem: ela fica na tela, onde está, até a resposta dela
+    const d = { ...doServidorSo, posicoes: comAsEscolhasNaGrade(doServidorSo, posicoesAgora.current, aCaminho.current) };
     const juntado = juntarODia(b, { posicoes: posicoesAgora.current, recado: recadoAgora.current }, { posicoes: d.posicoes, recado: d.recado ?? '' }, d.dia, { ilhas: d.ilhas });
     base.current = { dia: d.dia, posicoes: d.posicoes, recado: d.recado ?? '', versao: d.versao ?? 0 };
     // a linha vazia da tela só fica onde não chegou nada, ou se a pessoa está nela
@@ -181,7 +191,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     setPosicoes(posicoesAgora.current);
     recadoAgora.current = juntado.recado;
     setRecado(juntado.recado);
-    setDados((x) => (x?.dia === d.dia ? { ...x, estado: d.estado, semana: d.semana, turnos: d.turnos, ocupadas: d.ocupadas, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas, gravadoEm: d.gravadoEm, gravadoPor: d.gravadoPor, paraDistribuir: d.paraDistribuir, pracasDasClaquetes: d.pracasDasClaquetes, versao: d.versao } : x));
+    setDados((x) => (x?.dia === d.dia ? { ...x, estado: d.estado, semana: d.semana, turnos: d.turnos, ocupadas: d.ocupadas, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas, gravadoEm: d.gravadoEm, gravadoPor: d.gravadoPor, paraDistribuir: comAsEscolhasNaLista(d, posicoesAgora.current, x.paraDistribuir ?? [], aCaminho.current), pracasDasClaquetes: d.pracasDasClaquetes, versao: d.versao } : x));
     return true;
   }, []);
 
@@ -367,6 +377,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     if (!dados) return false;
     const dia = dados.dia;
     setErroDaColuna('');
+    setJaPosta(null);
     await gravarAgora();
     const antes = { posicoes: posicoesAgora.current, lista: dados.paraDistribuir ?? [], base: base.current };
     const novas = local?.(posicoesAgora.current.map((p) => ({ ...p, demandas: p.demandas.filter((d) => d.texto.trim()) })));
@@ -427,8 +438,10 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   /* ---------- as claquetes das Produções (#199) ---------- */
   // a lista das claquetes e o "de fora" do dia; lida de novo quando o dia muda (a versão), um pouco depois
   const [escolha, setEscolha] = useState<{ dia: string; lido: ClaquetesDoMontar | null; erro: string } | null>(null);
-  // as que a pessoa acabou de escolher saem da lista na hora, antes da releitura
+  // as que a pessoa escolheu ("dia chave") saem da lista na hora. A gravada fica fora até chegar uma releitura pedida
+  // depois da gravação: a pedida antes, ou com a gravação a caminho, ainda a traz
   const [escolhidas, setEscolhidas] = useState<ReadonlySet<string>>(new Set());
+  const gravadas = useRef(new Set<string>());
   const escolhaLida = useRef('');
   // a claquete que acabou de chegar a uma posição (escolhida, levada ou movida): o sopro do laranja (m-chegou)
   const [recemChegada, setChegou] = useState<string | null>(null);
@@ -446,14 +459,19 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   useEffect(() => {
     if (!diaDosDados || !pode.pauta) return;
     let vivo = true;
-    const t = setTimeout(
-      () =>
-        void lerAsClaquetesDoMontar(diaDosDados).then(
-          (lido) => vivo && (setEscolha({ dia: diaDosDados, lido, erro: '' }), setEscolhidas(new Set())),
-          (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
-        ),
-      escolhaLida.current === diaDosDados ? 700 : 0,
-    );
+    const ler = () => {
+      const jaGravadas = [...gravadas.current];
+      void lerAsClaquetesDoMontar(diaDosDados).then(
+        (lido) => {
+          if (!vivo) return;
+          setEscolha({ dia: diaDosDados, lido, erro: '' });
+          for (const marca of jaGravadas) gravadas.current.delete(marca);
+          setEscolhidas((x) => new Set([...x].filter((marca) => !jaGravadas.includes(marca))));
+        },
+        (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
+      );
+    };
+    const t = setTimeout(ler, escolhaLida.current === diaDosDados ? 700 : 0);
     escolhaLida.current = diaDosDados;
     return () => {
       vivo = false;
@@ -461,21 +479,60 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     };
   }, [diaDosDados, versaoDoDia, aoVivo, pode.pauta]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
-  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
+  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(`${diaDosDados} ${c.chave}`)) : null;
+  // as versões do que está escrito no dia: o mesmo cruzamento da linha da Pauta com as Produções
+  const producoesDoDia = escolhaDoDia?.lido?.producoesDoDia;
+  const apelidos = useApelidos();
+  // guardadas por texto até mudar o dia, as Produções ou os apelidos: a tela redesenha a cada tecla
+  const versoesDoTexto = useMemo(() => {
+    const pracas = pracasRegistradas();
+    const semPraca = (chave: string) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    const producoes = producoesDoDia ?? [];
+    const guardadas = new Map<string, VersoesDaChamada>();
+    return (texto: string) => {
+      let versoes = guardadas.get(texto);
+      if (!versoes) {
+        const linha = linhaDaPauta({ id: '', claquete: texto, data: diaDosDados });
+        versoes = linha ? versoesDaClaqueteNaPauta(cruzarComAProducao([linha], producoes, semPraca)[0]) : { lista: [], de: null };
+        guardadas.set(texto, versoes);
+      }
+      return versoes;
+    };
+  }, [diaDosDados, producoesDoDia, apelidos]);
   /**
    * Escolhe a claquete das Produções: em "Para distribuir" ou, com `posicao`, direto nela (antes de `antesDe`). A tela
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.
    */
   const escolherClaquete = (c: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
     const id = novoId('d');
-    setEscolhidas((x) => new Set([...x, c.chave]));
-    if (onde) setChegou(id);
+    const marca = `${diaDosDados} ${c.chave}`;
+    aCaminho.current.set(id, { dia: diaDosDados, chave: c.chave });
+    setEscolhidas((x) => new Set([...x, marca]));
+    // a que a tela já mostra no dia (a lista de onde se escolheu é de antes) não aparece de novo: o servidor diz com quem
+    const mesma = (x: { texto: string }) => chaveNoDia(x.texto) === c.chave;
+    const naGrade = posicoesAgora.current.some((p) => p.demandas.some(mesma));
+    if (onde && !naGrade) setChegou(id);
     return naColuna(
-      onde ? (ps) => acrescentarDemanda(ps, onde.posicao, { id, texto: c.claquete }, onde.antesDe) : null,
-      onde ? null : (l) => [...l, { id, texto: c.claquete, deQuem: '' }],
-      (dia) => escolherAClaquete(dia, c.claquete, onde ? { posicao: onde.posicao, antesDe: onde.antesDe, id } : { id }),
+      onde && !naGrade ? (ps) => acrescentarDemanda(ps, onde.posicao, { id, texto: c.claquete }, onde.antesDe) : null,
+      naGrade ? null : onde ? (l) => l.filter((x) => !mesma(x)) : (l) => (l.some(mesma) ? l : [...l, { id, texto: c.claquete, deQuem: '' }]),
+      async (dia) => {
+        try {
+          const d = await escolherAClaquete(dia, c.claquete, onde ? { posicao: onde.posicao, antesDe: onde.antesDe, id } : { id });
+          if (d.jaNoDia) {
+            setJaPosta({ vez: Date.now(), dia, texto: jaEstaNoDia(d.jaNoDia.editor) });
+            // uma caixinha por vez
+            setMovida(null);
+            setDistribuicao((x) => x && { ...x, caixinha: false });
+          }
+          return d;
+        } finally {
+          // antes de o dia da resposta chegar à tela
+          aCaminho.current.delete(id);
+        }
+      },
     ).then((ok) => {
-      if (!ok) setEscolhidas((x) => new Set([...x].filter((k) => k !== c.chave)));
+      if (ok) gravadas.current.add(marca);
+      else setEscolhidas((x) => new Set([...x].filter((k) => k !== marca)));
       return ok;
     });
   };
@@ -709,6 +766,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   return (
     <BuscaNoMontar.Provider value={termo}>
     <TravaDaClaquete.Provider value={trava}>
+    <VersoesNoMontar.Provider value={versoesDoTexto}>
     <div className="pagina pauta montar-pauta">
       {/* a barra do topo do app (#209), a de todas as telas, com a lupa; sem ela, a volta para a Pauta */}
       {topo ?? (
@@ -866,19 +924,21 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 </section>
               );
             })}
-            {/* uma caixinha por vez: a do Mover para… fecha a do Distribuir, e o contrário */}
+            {/* uma caixinha por vez: o aviso de quem já está no dia, a do Mover para… ou a do Distribuir */}
             <CaixinhaDoDesfazer
               caixinha={
-                movida && movida.dia === atual.dia
-                  ? { id: movida.vez, texto: <><b className="mono">{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
-                  : distribuicao?.caixinha && distribuicao.dia === atual.dia
-                    ? {
-                        id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,
-                        texto: <><b>{distribuicao.itens.length}</b> {distribuicao.itens.length === 1 ? 'claquete distribuída' : 'claquetes distribuídas'} · confira e arraste o que quiser</>,
-                        desfazer: desfazerADistribuicaoDoDia,
-                        fechar: () => setDistribuicao((x) => x && { ...x, caixinha: false }),
-                      }
-                    : null
+                jaPosta && jaPosta.dia === atual.dia
+                  ? { id: `ja-${jaPosta.vez}`, texto: jaPosta.texto, fechar: () => setJaPosta(null) }
+                  : movida && movida.dia === atual.dia
+                    ? { id: movida.vez, texto: <><b className="mono">{nomeNaTela(movida.texto)}<SufixoDaDemanda texto={movida.texto} /></b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
+                    : distribuicao?.caixinha && distribuicao.dia === atual.dia
+                      ? {
+                          id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,
+                          texto: <><b>{distribuicao.itens.length}</b> {distribuicao.itens.length === 1 ? 'claquete distribuída' : 'claquetes distribuídas'} · confira e arraste o que quiser</>,
+                          desfazer: desfazerADistribuicaoDoDia,
+                          fechar: () => setDistribuicao((x) => x && { ...x, caixinha: false }),
+                        }
+                      : null
               }
             />
             <p className="montar-teclas">
@@ -900,9 +960,47 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         )}
       </main>
     </div>
+    </VersoesNoMontar.Provider>
     </TravaDaClaquete.Provider>
     </BuscaNoMontar.Provider>
   );
+}
+
+/** A chave de uma claquete escrita no dia: a da lista "Das Produções" (a mesma com que o servidor recusa a repetida). */
+const chaveNoDia = (texto: string) => semPracaNoFim(chaveDaClaqueteNoPadrao(texto), pracasRegistradas(), [MARCA_TODAS]);
+
+/**
+ * As posições do servidor com as escolhas a caminho que a tela já mostra nelas e ele ainda não gravou. A que ele já tem
+ * numa posição fica onde está lá.
+ */
+function comAsEscolhasNaGrade(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], aCaminho: ReadonlyMap<string, { dia: string; chave: string }>): PosicaoDaEscala[] {
+  let posicoes = d.posicoes;
+  for (const [id, escolha] of aCaminho) {
+    if (escolha.dia !== d.dia || posicoes.some((p) => p.demandas.some((x) => x.id === id || chaveNoDia(x.texto) === escolha.chave))) continue;
+    for (const p of naTela) {
+      const i = p.demandas.findIndex((x) => x.id === id);
+      if (i >= 0) posicoes = acrescentarDemanda(posicoes, p.id, p.demandas[i], p.demandas[i + 1]?.id ?? null) ?? posicoes;
+    }
+  }
+  return posicoes;
+}
+
+/**
+ * "Para distribuir" do servidor (`d` já com as escolhas na grade) com as escolhas a caminho que a tela mostra nela. A que
+ * está indo para uma posição sai da lista: o servidor a leva para lá.
+ */
+function comAsEscolhasNaLista(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], lista: readonly DemandaParaDistribuir[], aCaminho: ReadonlyMap<string, { dia: string; chave: string }>): DemandaParaDistribuir[] {
+  let nova = d.paraDistribuir ?? [];
+  for (const [id, escolha] of aCaminho) {
+    if (escolha.dia !== d.dia) continue;
+    const mesma = (x: { id: string; texto: string }) => x.id === id || chaveNoDia(x.texto) === escolha.chave;
+    if (naTela.some((p) => p.demandas.some((x) => x.id === id))) nova = nova.filter((x) => !mesma(x));
+    else {
+      const minha = lista.find((x) => x.id === id);
+      if (minha && !nova.some(mesma) && !d.posicoes.some((p) => p.demandas.some(mesma))) nova = [...nova, minha];
+    }
+  }
+  return nova;
 }
 
 /** O recado do dia (#125): um aviso para todos naquele dia, sem posição, num campo próprio acima da grade. */
@@ -1225,12 +1323,12 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mai
           <span className="montar-data">
             {l.atracao} · {DIAS_DA_SEMANA[partes(l.data).semana]} {partes(l.data).dia}/{partes(l.data).mes + 1}
             {/* o código das versões colado no fim do que o PROMeiro entendeu, se a pessoa liga (#152) */}
-            <SufixoDasVersoes versoes={l.versoes} de="da claquete" />
+            <SufixoDaDemanda texto={texto} />
           </span>
         ) : (
           <>
             <span className="montar-alerta">sem data</span>
-            {l.tipo === 'claquete' && <SufixoDasVersoes versoes={l.versoes} de="da claquete" />}
+            {l.tipo === 'claquete' && <SufixoDaDemanda texto={texto} />}
           </>
         )}
         {travada ? (
@@ -1399,3 +1497,9 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
   );
 }
 
+
+/** O código das versões da claquete escrita na grade: o da linha dela na Pauta. */
+function SufixoDaDemanda({ texto }: { texto: string }) {
+  const { lista, de } = useContext(VersoesNoMontar)(texto);
+  return <SufixoDasVersoes versoes={lista} de={de && de !== 'planilha' ? DE_ONDE[de] : 'da claquete'} />;
+}

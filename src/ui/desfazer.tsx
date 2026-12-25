@@ -9,6 +9,8 @@ import { Vagas } from './vagas';
    ao Trello ou ao Teable), com o trilho do tempo embaixo encolhendo até o fim; no fim do prazo, ou no ×, chama
    `fechar`. Sobe com o `surgir` e desce esmaecendo. Vai para o corpo da página, por cima do card aberto.
 
+   Sem `desfazer`, é só o aviso: a frase, o × e o trilho (o "Já está no dia" de quem escolheu depois).
+
    A opção `caixinhas` (a pilha, #594) mostra várias de uma vez, uma em cima da outra, cada uma com o seu prazo e o seu
    Desfazer: a que chega abre a vaga dela e a que sai fecha a vaga (as `Vagas`), e as outras deslizam. */
 
@@ -23,7 +25,8 @@ export interface Desfazivel {
   /** Na pilha, o que identifica a caixinha de uma abertura para a outra (sem ela, o `id`): o prazo recomeça sem a vaga fechar e abrir. */
   chave?: string;
   texto: ReactNode;
-  desfazer: () => void;
+  /** Sem ele, a caixinha é só o aviso. */
+  desfazer?: () => void;
   /** O ×, e o fim do prazo. */
   fechar: () => void;
   /** Desfazendo: o botão diz "Desfazendo…" e o prazo para. */
@@ -65,9 +68,11 @@ function Caixinha({ c, saindo = false, className = '', caixaRef }: { c: Desfaziv
   return (
     <div ref={caixaRef} className={`desfazer${saindo ? ' saindo' : ''} ${className}`.trim()} role="status" inert={saindo || undefined}>
       <span className="desfazer-texto">{c.texto}</span>
-      <button type="button" className="botao-texto desfazer-botao" disabled={c.ocupado} onClick={c.desfazer}>
-        {c.ocupado ? 'Desfazendo…' : 'Desfazer'}
-      </button>
+      {c.desfazer && (
+        <button type="button" className="botao-texto desfazer-botao" disabled={c.ocupado} onClick={c.desfazer}>
+          {c.ocupado ? 'Desfazendo…' : 'Desfazer'}
+        </button>
+      )}
       <button type="button" className="desfazer-fechar" aria-label="Fechar" onClick={c.fechar}>
         <Icone nome="fechar" tam={14} traco={2} />
       </button>

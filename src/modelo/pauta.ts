@@ -15,6 +15,7 @@ import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
+import { reconhecerPraca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
 export type TipoDaLinha = 'claquete' | 'tarefa' | 'aviso' | 'info';
@@ -615,7 +616,7 @@ const DEPOIS = 14;
 const DIA_MS = 86_400_000;
 
 /** A Produção entrou perto do dia (de ANTES dias antes a DEPOIS dias depois); sem a data de entrada, vale. */
-const pertoDoDia = (dia: string) => (p: ProducaoNaPauta) => {
+export const pertoDoDia = (dia: string) => (p: Pick<ProducaoNaPauta, 'entradaEm'>) => {
   const entrada = p.entradaEm ? Date.parse(p.entradaEm) : NaN;
   if (Number.isNaN(entrada)) return true;
   const doDia = Date.parse(`${dia}T12:00:00Z`);
@@ -625,15 +626,18 @@ const pertoDoDia = (dia: string) => (p: ProducaoNaPauta) => {
 /** A chave da claquete sem o código das versões no fim ("Novela Sol 27/11 NAH" → "NOVELA SOL 27 11"). */
 const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l.semVersao);
 
-/**
- * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
- * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
- * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
- * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
- * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
- * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
- */
-export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
+/** As Produções de um cruzamento, pela chave inteira e pela chave sem a praça. */
+interface ProducoesPelaChave {
+  semPraca: (chave: string) => string;
+  exatas: Map<string, ProducaoNaPauta[]>;
+  semAPraca: Map<string, ProducaoNaPauta[]>;
+}
+/* lembradas por lista: o Montar a pauta cruza uma claquete de cada vez com as mesmas Produções, e a chave de cada uma
+   custa caro */
+const lembradas = new WeakMap<readonly ProducaoNaPauta[], ProducoesPelaChave>();
+function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): ProducoesPelaChave {
+  const ja = lembradas.get(producoes);
+  if (ja?.semPraca === semPraca) return ja;
   const exatas = new Map<string, ProducaoNaPauta[]>();
   const semAPraca = new Map<string, ProducaoNaPauta[]>();
   const juntar = (mapa: Map<string, ProducaoNaPauta[]>, chave: string, p: ProducaoNaPauta) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), p]);
@@ -643,6 +647,22 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
   }
+  const novas = { semPraca, exatas, semAPraca };
+  lembradas.set(producoes, novas);
+  return novas;
+}
+
+/**
+ * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
+ * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
+ * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
+ * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
+ * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
+ * @param producoes a lista não muda depois do primeiro cruzamento: a mesma, com o mesmo `semPraca`, não é lida de novo
+ * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
+ */
+export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
+  const { exatas, semAPraca } = producoesPelaChave(producoes, semPraca);
   /** Uma por praça: a que entrou por último. */
   const umaPorPraca = (lista: ProducaoNaPauta[]) => {
     const porPraca = new Map<string, ProducaoNaPauta>();
@@ -755,6 +775,17 @@ export function soAsQueCasam(linhas: readonly LinhaDaPauta[]): { linhas: LinhaDa
   return { linhas: ficam, deFora };
 }
 
+/**
+ * A Produção da claquete da Pauta (a do card aberto, #233): a da praça escrita no fim da claquete (antes do código) ou
+ * a que a regra das praças reconhece; sem praça, a primeira pela praça. null sem Produção.
+ */
+export function producaoDaLinha(texto: string, producoes: readonly { id: string; praca: string }[]): string | null {
+  const ordem = [...producoes].sort((a, b) => a.praca.localeCompare(b.praca));
+  const semCodigo = texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  const daPraca = ordem.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(texto);
+  return (ordem.find((p) => daPraca && p.praca === daPraca) ?? ordem[0])?.id ?? null;
+}
+
 /** Uma claquete que a coordenação pode pôr no Montar a pauta (#199): a de uma Produção, perto do dia. */
 export interface ClaqueteParaEscolher {
   /** a claquete como a Produção a tem (a que entrou por último) */
@@ -766,32 +797,43 @@ export interface ClaqueteParaEscolher {
   etapa: Etapa;
   /** alguma das Produções tem card no Trello */
   noTrello: boolean;
-  entradaEm: string | null;
+  /** só no modelo, para a ordem: a tela não usa, e o servidor não manda */
+  entradaEm?: string | null;
   /** as Produções da claquete */
   producoes: string[];
+  /** as versões lidas do roteiro, como a linha da pauta: a primeira Produção que diz alguma; na tela, ausente sem elas */
+  versoesLidas?: Versao[];
+  /** a Produção cuja Claquete dá o apelido e as versões à mão (a da praça da claquete, `producaoDaLinha`); na tela,
+      ausente quando é a única */
+  comApelido?: string;
+  /** a claquete como a planilha da edição a escreve (#334); o servidor põe, quando a pauta a conhece */
+  planilha?: string;
 }
 
 /**
  * As claquetes que a coordenação escolhe no Montar a pauta (#199, ADR 0008): as das Produções que entraram perto do dia
  * (a mesma janela do cruzamento), sem as arquivadas, uma por chave (as praças juntas), da data mais perto do dia para a
- * mais longe (sem data, no fim; no empate, a que entrou por último). Fica de fora a que já está no dia (`noDia`: as Produções que as demandas e "Para distribuir" já casam).
+ * mais longe (sem data, no fim; no empate, a que entrou por último). Fica de fora a que já está no dia (`noDia`: as
+ * Produções que as demandas e "Para distribuir" já casam), pela chave: a arquivada também conta, porque o cruzamento
+ * casa a que entrou por último, e a viva de antes não pode voltar para a lista.
  * @param comCard os ids das Produções com card no Trello
  */
 export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia: string, semPraca: (chave: string) => string, { comCard = new Set<string>(), noDia = new Set<string>() }: { comCard?: ReadonlySet<string>; noDia?: ReadonlySet<string> } = {}): ClaqueteParaEscolher[] {
   const perto = pertoDoDia(dia);
   const grupos = new Map<string, ProducaoNaPauta[]>();
   for (const p of producoes) {
-    if (p.etapa === 'arquivada' || !perto(p)) continue;
+    if (!perto(p)) continue;
     const chave = semPraca(chaveDaClaqueteNoPadrao(p.claquete));
     if (!chave) continue;
     grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
   }
   const lista: ClaqueteParaEscolher[] = [];
-  for (const [chave, ps] of grupos) {
-    if (ps.some((p) => noDia.has(p.id))) continue;
+  for (const [chave, todas] of grupos) {
+    const ps = todas.filter((p) => p.etapa !== 'arquivada');
+    if (!ps.length || todas.some((p) => noDia.has(p.id))) continue;
     const ultima = [...ps].sort((a, b) => (b.entradaEm ?? '').localeCompare(a.entradaEm ?? ''))[0];
     const resumo = resumoDaProducao(ps)!;
-    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id) });
+    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: producaoDaLinha(ultima.claquete, ps)! });
   }
   // a da data mais perto do dia primeiro (a claquete de amanhã antes da do mês que vem); sem data, depois; no empate, a
   // que entrou por último
