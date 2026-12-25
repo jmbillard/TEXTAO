@@ -21,7 +21,7 @@ export function resumoDoPortainer(lista: ListaDoPortainer | null, falha = ''): R
   if (falha) return { n: 0, cor: 'falta', destaque: 'não consegui ler o Portainer', partes: [] };
   if (!lista) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   const n = lista.podeApagar.length;
-  return { n, cor: n ? 'tem' : 'ok', destaque: n ? plural(n, 'pode apagar', 'podem apagar') : '', partes: [plural(lista.aindaNao.length, 'ainda não', 'ainda não'), plural(lista.ficam.length, 'fica', 'ficam')] };
+  return { n, cor: n ? 'tem' : 'ok', destaque: n ? plural(n, 'pode apagar', 'podem apagar') : '', partes: [`${lista.aindaNao.length} ainda não`, plural(lista.ficam.length, 'fica', 'ficam')] };
 }
 
 /** Copia o texto (a API da área de transferência, ou o jeito antigo onde ela não existe). */

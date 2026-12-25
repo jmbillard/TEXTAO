@@ -834,7 +834,7 @@ async function principal() {
     assert.equal(await balao.locator('.sf-pendencias li', { hasText: 'sem título' }).locator('.sf-nota').textContent(), 'pôster sem filme');
     assert.equal(trello.cards.length, 0, 'abrir o resumo não cria card');
     assert.doesNotMatch(await balao.locator('.sf-pendencias .sf-titulo').first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, 'o título do que fica de fora sem a mono');
-    await capturar(p, 'resumo-do-envio');
+    await capturar(p, 'resumo-dos-cards');
     await balao.locator('.sf-pendencias button', { hasText: 'TITANIC' }).click();
     await p.locator('.fileira.cima .cartao-filme.destaque', { hasText: 'TITANIC' }).waitFor({ timeout: 10000 });
     assert.equal(await balao.count(), 0, 'o toque fecha o resumo');

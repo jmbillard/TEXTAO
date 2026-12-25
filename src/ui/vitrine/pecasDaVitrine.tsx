@@ -69,7 +69,7 @@ import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
-import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { ResumoDosCards } from '../ResumoDosCards';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
 import { BarraDaFileira } from '../BarraDaFileira';
@@ -91,7 +91,7 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
-import { RetratoDaPauta } from '../pecasDaPauta';
+import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
 import { TextoDaBolinha } from '../TextoDaBolinha';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
@@ -124,6 +124,7 @@ import {
   BotaoDeVoltar,
   BotaoDoTrello,
   BotaoQueSeExpande,
+  CampoQueQuebra,
   CartaoDeAviso,
   Conta,
   ConviteCompacto,
@@ -657,7 +658,7 @@ function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameter
   );
 }
 
-/** V10: a prévia fictícia do ResumoDoEnvio: prontos, um com pergunta, um sem data e um que já está no Trello. */
+/** V10: a prévia fictícia do ResumoDosCards: prontos, um com pergunta, um sem data e um que já está no Trello. */
 const confDaVitrine = (marca: Conferencia['marca'], pergunta?: Conferencia['pergunta']): Conferencia => ({ marca, ...(pergunta ? { pergunta } : {}), filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } });
 const filmeDaVitrine = (titulo: string, sessao: string, data: string, conferencia = confDaVitrine('ok'), mais: Partial<FilmeLido> = {}): FilmeLido => ({ titulo, ano: 2020, sessao, data, inedito: false, poster: null, conferencia, ...mais });
 const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
@@ -962,13 +963,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com o tirar', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} tirar={nada} />),
     ],
   },
-  ResumoDoEnvio: {
+  ResumoDosCards: {
     grupo: 'listas',
     nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10).',
     variacoes: [
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
-          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+          <ResumoDosCards className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
         </div>
       )),
     ],
@@ -1664,6 +1665,26 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  CampoQueQuebra: {
+    grupo: 'campos',
+    variacoes: [
+      v('quebra e cresce', () => (
+        <div className="claquete" style={{ maxWidth: 260 }}>
+          <div className="campo-c">
+            <small>Claquete</small>
+            <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
+          </div>
+        </div>
+      )),
+      v('com o espelho, a pílula por baixo do texto', () => (
+        <div className="etapa-linha" style={{ maxWidth: 260 }}>
+          <ComValor inicial="45s festa na praça com a orquestra">
+            {(t, m) => <CampoQueQuebra className="etapa-linha-campo" value={t} onChange={m} aria-label="A linha livre" espelho={<><mark className="etapa-linha-achado" data-campo="duracao">{t.slice(0, 3)}</mark>{t.slice(3)}</>} />}
+          </ComValor>
+        </div>
+      )),
+    ],
+  },
   Compartilhar: {
     grupo: 'campos',
     variacoes: [
@@ -2038,6 +2059,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  ContaDaColuna: { grupo: 'listas', variacoes: [v('no título da coluna', () => <h2 className="coluna-rotulo">Sem escala <ContaDaColuna n={12} /></h2>)] },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {
     grupo: 'comportamento',

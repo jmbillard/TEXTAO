@@ -31,7 +31,7 @@ export function quandoFoi(em: string, agora = new Date()): string {
   return `${data}, ${hora}`;
 }
 
-export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+export { plural } from './util';
 
 export const comForaDoAr = (resumo: string, f: ForaDoAr | undefined) => (f ? `${resumo} · ${f.servico} fora do ar` : resumo);
 

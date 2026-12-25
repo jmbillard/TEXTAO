@@ -29,7 +29,7 @@ import { useTelaDeCelular } from "./faixa";
 import { relerComAAbaAVista } from "./aoVivo";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
-import { CRIAR_CARDS, ResumoDoEnvio } from "./ResumoDoEnvio";
+import { CRIAR_CARDS, ResumoDosCards } from "./ResumoDosCards";
 import { CriacaoDosCards } from "./CriacaoDosCards";
 import { BarraDaFileira } from "./BarraDaFileira";
 import { CartaoDaVagaDoPoster } from "./CartaoDaVagaDoPoster";
@@ -53,7 +53,7 @@ import { TextoDaBolinha } from "./TextoDaBolinha";
    própria em cima, Sessão da Tarde embaixo), e a página grande embaixo. Cada card tem uma marca só, da conferência
    com o banco: ✓ pronto, ! pede atenção (abre o balão com a pergunta) ou o Trello (já tem card). O filme que a leitura
    pôs por engano na Sessão da Tarde deixa "???" na vaga do pôster dele em cima: arrastado até lá, ele pede a sessão,
-   a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDoEnvio`) cria os cards dos
+   a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDosCards`) cria os cards dos
    prontos de toda a prévia; o que der erro mostra o motivo e vai na próxima vez que criar os cards. "Ler página de novo" lê a página outra
    vez com a IA e guarda o que foi corrigido à mão; o filme corrigido (ou enviado) que a leitura nova não achou fica com
    um !, e a pessoa decide se ele fica ou sai.
@@ -824,7 +824,7 @@ function PreviaAberta({
             largura={400}
             className="balao-do-envio"
             antes={
-              <ResumoDoEnvio
+              <ResumoDosCards
                 className="no-balao"
                 previaId={previa.id}
                 seq={seq}

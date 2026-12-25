@@ -7,13 +7,12 @@ import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta
 import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { ItemArrastado } from './arrastar';
 import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
-import { DIAS_DA_SEMANA, RetratoDaPauta, partes } from './pecasDaPauta';
+import { ContaDaColuna, DIAS_DA_SEMANA, RetratoDaPauta, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { motivoDaClaquete } from '../dados/armazenamento';
 import { Vagas } from './vagas';
-import { TextoDaBolinha } from './TextoDaBolinha';
 
 /** A busca do Montar a pauta (#171), a lupa das outras telas: as claquetes que batem ficam, as outras esmaecem (a
     grade continua inteira, para arrastar e digitar). Vazia, nada esmaece. */
@@ -120,7 +119,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
   return (
     <section className={`coluna-caixa coluna-distribuir${sobre === 'lista' ? ' sobre' : ''}${recebe ? ' recebe' : ''}`} aria-label="Para distribuir" data-solta="lista">
       <h2 className="coluna-rotulo">
-        Para distribuir <span className="coluna-n"><TextoDaBolinha texto={itens.length} /></span>
+        Para distribuir <ContaDaColuna n={itens.length} />
       </h2>
       {!itens.length && <p className="coluna-dica">escolha as claquetes nas Produções (o + ou arrastando) e depois leve cada uma para um editor</p>}
       {itens.length > 0 && (
@@ -185,7 +184,7 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
   return (
     <section className="coluna-caixa coluna-sem-escala" aria-label="Sem escala">
       <h2 className="coluna-rotulo">
-        Sem escala {pessoas && <span className="coluna-n"><TextoDaBolinha texto={pessoas.length} /></span>}
+        Sem escala {pessoas && <ContaDaColuna n={pessoas.length} />}
       </h2>
       {!pessoas ? (
         <p className="coluna-ninguem">lendo quem está ausente…</p>
@@ -246,7 +245,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
   return (
     <section className={`coluna-caixa coluna-producoes ${className}`.trim()} aria-label={rotulo === 'Das Produções' ? 'Claquetes das Produções' : rotulo}>
       <h2 className="coluna-rotulo">
-        {rotulo} {claquetes && <span className="coluna-n"><TextoDaBolinha texto={claquetes.length} /></span>}
+        {rotulo} {claquetes && <ContaDaColuna n={claquetes.length} />}
       </h2>
       {erro ? (
         <p className="aus-erro" role="alert">
@@ -315,7 +314,7 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
       <h2 className="coluna-rotulo">
         {deFora ? (
           <>
-            <span className="coluna-n"><TextoDaBolinha texto={n} /></span> de fora
+            <ContaDaColuna n={n} /> de fora
           </>
         ) : (
           'De fora'

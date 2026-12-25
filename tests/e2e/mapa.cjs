@@ -87,7 +87,7 @@ const TELAS = {
     baterias: ['campanhas', 'gantt', 'pauta', 'temas'],
   },
   filmes: {
-    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDoEnvio', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
+    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDosCards', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
     baterias: ['filmes', 'previa', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
   },
   configuracao: {
@@ -137,7 +137,7 @@ const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
  */
 const COMUNS = ui(
   'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
-  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
+  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */

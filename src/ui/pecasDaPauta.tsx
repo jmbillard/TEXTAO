@@ -51,6 +51,15 @@ export function RetratoDaPauta({ nome, noAr = false }: { nome: string; noAr?: bo
   );
 }
 
+/** O número no título de uma coluna do Montar ("Para distribuir", "Sem escala", "Ausentes"): a bolinha neutra. */
+export function ContaDaColuna({ n }: { n: number }) {
+  return (
+    <span className="coluna-n">
+      <TextoDaBolinha texto={n} />
+    </span>
+  );
+}
+
 /** O "agora" da Pauta, que anda a cada minuto (o anel de quem está no ar, #287). */
 export function useAgoraDoMinuto(): number {
   const [agora, setAgora] = useState(() => Date.now());
