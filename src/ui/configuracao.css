@@ -742,8 +742,11 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 @container corpo-do-grupo (max-width: 780px) {
   .cfg-tabela-acesso .cfg-tp-cabeca > .c-email { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@container corpo-do-grupo (max-width: 600px) {
+@container corpo-do-grupo (max-width: 780px) {
   .cfg-tabela-cadastro .cfg-tp-cabeca > .c-email { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container corpo-do-grupo (max-width: 600px) {
+  .cfg-tabela-cadastro .cfg-tp-cabeca > .c-membro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @container corpo-do-grupo (max-width: 560px) {
   .cfg-tabela-padrao .cfg-tp-cabeca > :nth-child(3) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1031,7 +1034,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-cad-tipos { margin: 0 0 0 -10px; }
 .cfg-tabela-cadastro { --colunas: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1.4fr) 36px; }
 /* #432: com o Trello, a coluna do membro do quadro entre o e-mail e o ativo */
-.cfg-tabela-cadastro.com-trello { --colunas: minmax(140px, 1.1fr) minmax(140px, 1.1fr) minmax(130px, 1fr) minmax(90px, 0.8fr) 36px; }
+.cfg-tabela-cadastro.com-trello { --colunas: minmax(140px, 1.1fr) minmax(190px, 1.1fr) minmax(130px, 1fr) minmax(90px, 0.8fr) 36px; }
 .cfg-tabela-cadastro .c-membro { min-width: 0; }
 .cfg-tabela-cadastro .c-membro .escolha-no-balao-caixa { max-width: 100%; }
 .cfg-tabela-cadastro .c-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1045,19 +1048,26 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-tabela-cadastro .cfg-tp-linha.inativa .c-nome b, .cfg-tabela-cadastro .cfg-tp-linha.inativa .c-email { color: var(--tinta3); }
 .cfg-cad-email-botao { max-width: 100%; text-align: left; overflow-wrap: anywhere; color: inherit; padding: 2px 0; }
 .cfg-cad-sem { color: var(--tinta3); font-style: italic; }
+/* o campo ocupa a altura do texto que ele troca: a linha não cresce ao editar */
+.cfg-cad-email { margin-block: -3px; }
 .cfg-cad-email input { width: 100%; min-width: 0; font: 400 13px var(--sans); padding: 4px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
 .cfg-cad-novo { padding-left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .cfg-cad-novo input { flex: 1 1 200px; min-width: 0; }
-@container corpo-do-grupo (max-width: 600px) {
-  .cfg-tabela-cadastro { --colunas: minmax(0, 1fr) auto 32px; }
-  .cfg-tabela-cadastro.com-trello { --colunas: minmax(0, 1fr) minmax(0, auto) auto 32px; }
+@container corpo-do-grupo (max-width: 780px) {
+  .cfg-tabela-cadastro { --colunas: minmax(0, 1fr) fit-content(40%) 32px; }
+  .cfg-tabela-cadastro.com-trello { --colunas: minmax(0, 1fr) fit-content(30%) auto 32px; }
   /* o e-mail embaixo do nome, como em Pessoas, no recuo de quem tem as iniciais */
   .cfg-tabela-cadastro .cfg-tp-linha { row-gap: 2px; }
   .cfg-tabela-cadastro .cfg-tp-linha > * { grid-row: 1 / span 2; }
   .cfg-tabela-cadastro .cfg-tp-linha > .c-nome { grid-row: 1; }
   .cfg-tabela-cadastro .cfg-tp-linha > .c-email { grid-area: 2 / 1; padding-left: 38px; }
 }
-@container corpo-do-grupo (max-width: 440px) {
+/* no cartão estreito, o membro do Trello desce também, embaixo do e-mail: o nome fica com a largura dele */
+@container corpo-do-grupo (max-width: 600px) {
+  .cfg-tabela-cadastro.com-trello { --colunas: minmax(0, 1fr) auto 32px; }
+  .cfg-tabela-cadastro.com-trello .cfg-tp-linha > .c-membro { grid-area: 3 / 1 / auto / -1; padding-left: 38px; }
+}
+@container corpo-do-grupo (max-width: 480px) {
   .cfg-tabela-cadastro .cfg-tp-linha > :not(.c-email) { grid-row: 1; }
   .cfg-tabela-cadastro .cfg-tp-linha > .c-email { grid-column: 1 / -1; }
 }
