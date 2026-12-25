@@ -42,6 +42,7 @@ export const CartaoComFios = pecaNova('cartão com fios', function CartaoComFios
 const papelNoBalao = (papel: string, ...partes: (string | undefined)[]) => [papel, ...partes].filter(Boolean).join(' · ');
 
 const NO_TURNO = 'no turno agora';
+const SEM_HORARIO = 'sem horário';
 
 /** O clique que fecha o balão chega depois ao botão que o abriu: por este tempo, ele não abre de novo. */
 const ACABOU_DE_FECHAR_MS = 350;
@@ -98,20 +99,20 @@ export const BolinhasQueAbrem = pecaNova('bolinhas que abrem o balão', function
 /** O bloco de uma pessoa no turno, num `li` do `CartaoComFios`, igual para o editor e para o designer: a pessoa e o
     horário na linha de cima; embaixo do nome, a ilha e as marcas (o ⚑ e o balão de info), que não empurram o nome nem o
     horário. `andamento`: quanto do turno já passou, de 0 a 1; `null` fora dele. No turno, a barra embaixo do horário fica
-    cheia até a hora de agora. `semHorario`: o que aparece no lugar do horário que falta. */
-export const BlocoDaPessoa = pecaNova('bloco da pessoa', function BlocoDaPessoa({ nome, papel, eu = false, xara = false, ilha = '', sub = [], marcas, horario, semHorario = 'sem horário', andamento = null, recebe, solta, children }: { nome: string; papel: 'Editor' | 'Designer'; eu?: boolean; xara?: boolean; ilha?: string; sub?: readonly string[]; marcas?: ReactNode; horario: string; semHorario?: string; andamento?: number | null; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
+    cheia até a hora de agora. `semHorario`: o que aparece no lugar do horário que falta; vazio, nada. */
+export const BlocoDaPessoa = pecaNova('bloco da pessoa', function BlocoDaPessoa({ nome, papel, eu = false, xara = false, ilha = '', sub = [], marcas, horario, semHorario = SEM_HORARIO, andamento = null, recebe, solta, children }: { nome: string; papel: 'Editor' | 'Designer'; eu?: boolean; xara?: boolean; ilha?: string; sub?: readonly string[]; marcas?: ReactNode; horario: string; semHorario?: string; andamento?: number | null; recebe?: 'indo' | 'sobre'; solta?: string; children: ReactNode }) {
   const noTurno = andamento !== null;
   const linhaDeBaixo = [ilha, ...sub].filter(Boolean).join(' · ');
   return (
     <div className="pr-editor" data-pessoa={nome} data-solta={solta} data-recebe={recebe}>
       <div className="pr-editor-topo">
-        <PessoaDaPauta nome={nome} eu={eu} xara={xara} papel={papelNoBalao(papel, ilha, horario || semHorario, noTurno ? NO_TURNO : undefined)} />
-        <span className={`pr-horario${horario ? '' : ' pr-sem'}${noTurno ? ' pr-aceso' : ''}`} title={noTurno ? NO_TURNO : undefined}>
-          <Icone nome="relogio" tam={14} />
+        <PessoaDaPauta nome={nome} eu={eu} xara={xara} papel={papelNoBalao(papel, ilha, horario || semHorario || 'sem turno', noTurno ? NO_TURNO : undefined)} />
+        {(horario || semHorario) && <span className={`pr-horario${horario ? '' : ' pr-sem'}${noTurno ? ' pr-aceso' : ''}`} title={noTurno ? NO_TURNO : undefined}>
+          {(horario || semHorario === SEM_HORARIO) && <Icone nome="relogio" tam={14} />}
           {horario || semHorario}
           {noTurno && <span className="pr-trilho" style={{ '--pr-andou': `${andamento * 100}%` } as CSSProperties} />}
           {noTurno && <span className="pauta-leitor">, {NO_TURNO}</span>}
-        </span>
+        </span>}
       </div>
       {(linhaDeBaixo || marcas) && (
         <div className="pr-editor-sub">

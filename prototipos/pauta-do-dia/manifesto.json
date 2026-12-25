@@ -15,6 +15,7 @@
     { "id": "quinze", "tela": "admin", "rotulo": "Para escalar com 15" },
     { "id": "so-edicao", "tela": "admin", "rotulo": "Dia só com a edição" },
     { "id": "so-design", "tela": "admin", "rotulo": "Dia só com o design" },
+    { "id": "ausente", "tela": "admin", "rotulo": "Designer ausente com claquete" },
     { "id": "madrugada", "tela": "admin", "rotulo": "Às 2h, na madrugada" },
     { "id": "vazio", "tela": "admin", "rotulo": "Dia vazio" },
     { "id": "sem-para-escalar", "tela": "admin", "rotulo": "Para escalar vazio" },

@@ -28,7 +28,8 @@ Ainda em escolha pelo usuário: o recado do dia (o lugar e a forma) e a espera a
 - [ ] A linha do título tem o interruptor do código das versões e, para quem monta, o "Montar a pauta".
 - [ ] A semana vem embaixo do que é da página, com o topo da Agenda: o título, a conta, o "voltar para hoje" e as setas.
 - [ ] O seletor não muda de lugar quando o "voltar para hoje" aparece nem enquanto a semana é lida.
-- [ ] A busca mostra os achados em cima, num cartão por dia.
+- [ ] A busca acha pela claquete, pela atração, pelo editor e pelo designer; o campo diz "Buscar claquete, editor ou designer".
+- [ ] Os achados ficam em cima, num cartão por dia.
 
 ## Para escalar
 
@@ -46,9 +47,10 @@ Ainda em escolha pelo usuário: o recado do dia (o lugar e a forma) e a espera a
 - [ ] Dentro de cada coluna, um cartão por turno, na ordem do dia, com as pessoas separadas por um fio reto.
 - [ ] A Minha pauta do editor é o primeiro cartão da Edição, e o editor não se repete no turno.
 - [ ] No Design, quem olha vem primeiro no turno dele, com o nome na cor de destaque.
-- [ ] O designer com claquete e sem escala no dia fica no "Sem turno", o último cartão do Design.
+- [ ] O designer com claquete e sem escala no dia fica no "Sem turno", o último cartão do Design, sem relógio nem horário.
 - [ ] Os ausentes ficam numa linha no fim da coluna da equipe deles. O motivo aparece só para o administrador.
-- [ ] A equipe sem ninguém no dia mantém o título e diz que não tem ninguém.
+- [ ] O designer ausente que ainda tem claquete aparece só no "Sem turno", com "ausente" no lugar do horário (para o administrador, o motivo).
+- [ ] A equipe sem ninguém no dia mantém o título e uma frase no lugar dos turnos.
 - [ ] O dia sem nada nas duas equipes mostra uma frase só. O dia que passou fica em branco.
 
 ## Pessoa no turno
@@ -59,7 +61,8 @@ Ainda em escolha pelo usuário: o recado do dia (o lugar e a forma) e a espera a
 - [ ] A dica e o leitor de tela dizem "no turno agora".
 - [ ] A barra só aparece no dia de agora. Depois da meia-noite, ela segue no turno que começou na véspera.
 - [ ] A ilha e as marcas ficam embaixo do nome do editor.
-- [ ] Quem está no turno sem claquete mostra "fila vazia".
+- [ ] Quem está no turno sem claquete aparece só para quem monta a pauta, com "fila vazia", nas duas equipes.
+- [ ] O "fila vazia" fica à mesma distância do nome que a primeira claquete.
 
 ## Claquete
 

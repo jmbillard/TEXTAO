@@ -17,7 +17,7 @@ import { Servidor, type Estado } from './novas/Servidor';
 
 const PAPEL: Record<string, string> = { admin: 'admin', monta: 'produtor-edicao', editor: 'editor', designer: 'designer', le: 'convidado', agenda: 'designer' };
 const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar', quinze: 'quinze', madrugada: 'madrugada' };
-const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27', sab: '2026-12-26', 'so-edicao': '2026-12-20', 'so-design': '2026-12-22', quinze: '2026-12-25' };
+const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27', sab: '2026-12-26', 'so-edicao': '2026-12-20', 'so-design': '2026-12-22', ausente: '2026-12-28', quinze: '2026-12-25' };
 const VER_COMO = [['admin', 'administrador'], ['monta', 'quem monta'], ['editor', 'editor'], ['designer', 'designer'], ['le', 'quem só lê']];
 const nada = () => {};
 

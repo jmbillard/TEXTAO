@@ -16,7 +16,9 @@
 @container (min-width: 480px) and (max-width: 560px) { .pr-equipes { --pr-recuo: 12px; } .pr-equipes .pr-editor-topo { gap: 6px; } }
 @container (min-width: 600px) { .pr-equipes { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
 .pr-vazio-da-equipe { padding: 2px calc(var(--pr-recuo) + 1px); }
-.pr-vazio { padding: 2px 0 2px 12px; }
+/* à mesma distância do nome que a primeira claquete */
+.pr-vazio { padding: 0 0 0 12px; }
+.pr-claquetes .pr-vazio { padding-top: 1px; }
 .pr-vazio-da-equipe { line-height: 19px; }
 .pr-vazio-do-cartao { padding: 14px var(--pr-recuo); }
 .pr-dia-vazio { margin: 0; padding: 16px; font: 500 14px/1.4 var(--sans); color: var(--tinta3); }
@@ -47,7 +49,7 @@
 .pr-para-escalar [class~='coluna-rotulo'], .pr-para-escalar [class~='algarismos'], .pr-para-escalar [class~='coluna-leitura'], .pr-para-escalar .pr-dia-marcado { font-size: 11.5px; }
 /* alturas inteiras: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
 .pr-cabeca h1 { line-height: round(1.05em, 1px); }
-.pr-vazio { line-height: 19px; }
+.pr-vazio { line-height: 18px; }
 .pr-dia [class~='cartao-aviso'] { padding-block: 10px; }
 .pr-dia [class~='cartao-aviso'] > p { font-size: 14px; line-height: 20px; }
 .pr-para-escalar [class~='mono'] { line-height: 17px; }

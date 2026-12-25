@@ -10,7 +10,7 @@ import { buscarNaPauta, colunasDoDia, agoraNaRegua, diaDaPautaAgora, diasDaSeman
 import { claquetesDoDia, comOsEscalados, designersDoDia, diaDoMontar, turnosDoDia, type TurnoNaSanfona } from '../../../src/modelo/pautaNaSanfona';
 import { primeiroNome } from '../../../src/dados/cores';
 import { horarioNoPadrao } from '../../../src/modelo/escala';
-import { turnoDaArteNoDia } from '../../../src/modelo/escalaDaArte';
+import { nomeDaExcecao, turnoDaArteNoDia } from '../../../src/modelo/escalaDaArte';
 import { nomeComparavel } from '../../../src/modelo/ligarPeloNome';
 import { naEscala } from '../../../src/modelo/escalaNaPauta';
 import { diaEscolhidoNaSanfona, rotuloDoDiaNaSanfona } from '../../../src/modelo/sanfona';
@@ -163,8 +163,9 @@ interface DesignerNoTurno {
   nome: string;
   turno: { inicio: string; fim: string } | null;
   itens: readonly LinhaDaPauta[];
-  /** está de folga ou de férias, e ainda tem claquete */
-  ausente?: boolean;
+  /** o que vai no lugar do horário no "Sem turno": "ausente" (ou o motivo) de quem falta, '' de quem só não está na
+      escala; sem ele, a pessoa está num turno */
+  semHorario?: string;
 }
 interface TurnoDoDesign {
   nome: string;
@@ -173,17 +174,17 @@ interface TurnoDoDesign {
 const SEM_TURNO = 'Sem turno';
 
 /** O design do dia pela escala da arte: um turno por nome, na ordem do dia, com quem trabalha nele (você primeiro) e as
-    claquetes de cada um. Quem tem claquete e não trabalha no dia vai para o "Sem turno", no fim. Os de folga ou férias
-    saem à parte. */
-function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: SemanaDaEscalaDaArte | null, dia: string, voce: string | null | undefined): { turnos: TurnoDoDesign[]; ausentes: { nome: string; motivo: string }[] } {
+    claquetes de cada um. Quem não tem claquete só aparece com `comVazios` (para quem monta, como o editor escalado). Quem
+    tem claquete e não trabalha no dia vai para o "Sem turno", no fim; os de folga ou férias sem claquete saem à parte. */
+function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: SemanaDaEscalaDaArte | null, dia: string, { voce, comVazios, motivos }: { voce: string | null | undefined; comVazios: boolean; motivos: boolean }): { turnos: TurnoDoDesign[]; ausentes: { nome: string; motivo?: string }[] } {
   const itensDe = new Map(comClaquete.map((d) => [nomeComparavel(d.designer), d]));
   const grupos = new Map<string, { inicio: string; designers: DesignerNoTurno[] }>();
   const por = (nome: string, inicio: string, d: DesignerNoTurno) => {
     const g = grupos.get(nome) ?? { inicio, designers: [] };
     grupos.set(nome, { inicio: inicio < g.inicio ? inicio : g.inicio, designers: [...g.designers, d] });
   };
-  const ausentes: { nome: string; motivo: string }[] = [];
-  const foraDoTurno = new Set<string>();
+  const ausentes: { nome: string; motivo?: string }[] = [];
+  const foraDoTurno = new Map<string, string>();
   for (const p of arte?.pessoas ?? []) {
     const r = turnoDaArteNoDia(p.email, dia, arte!, arte!.turnos);
     const chave = nomeComparavel(p.nome);
@@ -191,15 +192,17 @@ function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: Seman
       // as férias pegam o domingo de quem não trabalha no domingo: aí não é falta
       const trabalharia = turnoDaArteNoDia(p.email, dia, { ...arte!, excecoes: [] }, arte!.turnos).trabalhou;
       if (!trabalharia || (r.motivo !== 'folga' && r.motivo !== 'ferias')) continue;
-      ausentes.push({ nome: p.nome, motivo: r.motivo === 'folga' ? 'folga' : 'férias' });
-      foraDoTurno.add(chave);
+      const motivo = motivos ? nomeDaExcecao(r.motivo) : undefined;
+      if (itensDe.has(chave)) foraDoTurno.set(chave, motivo ?? 'ausente');
+      else ausentes.push({ nome: p.nome, motivo });
       continue;
     }
+    if (!comVazios && !itensDe.has(chave)) continue;
     const turno = r.inicio && r.fim ? { inicio: r.inicio.slice(11), fim: r.fim.slice(11) } : null;
     por(r.turno?.nome ?? 'Sem horário', r.inicio ?? '~', { nome: p.nome, turno, itens: itensDe.get(chave)?.itens ?? [] });
     itensDe.delete(chave);
   }
-  for (const [chave, d] of itensDe) por(SEM_TURNO, '~~', { nome: d.designer, turno: null, itens: d.itens, ausente: foraDoTurno.has(chave) });
+  for (const [chave, d] of itensDe) por(SEM_TURNO, '~~', { nome: d.designer, turno: null, itens: d.itens, semHorario: foraDoTurno.get(chave) ?? '' });
   const inicioDe = (d: DesignerNoTurno) => (d.turno ? naRegua(d.turno.inicio) : Infinity);
   return {
     turnos: [...grupos]
@@ -223,7 +226,7 @@ function DesignerDoTurno({ d, p }: { d: DesignerNoTurno; p: DoDia }) {
       eu={ehDaPessoa(d.nome, p.semana.voce.designer)}
       xara={p.xaras.has(primeiroNome(d.nome))}
       horario={horarioNoPadrao(turnoEscrito(d.turno))}
-      semHorario={d.ausente ? 'ausente' : undefined}
+      semHorario={d.semHorario}
       andamento={andamentoDoTurno(p.dia, d.turno, p.agora)}
     >
       <ul className="pr-finas">
@@ -319,22 +322,21 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
   const sobra = colunas.find((c) => !c.editor)?.itens.filter((l) => l.tipo === 'claquete') ?? [];
   // quem escala vê o que falta na lista de cima, de hoje em diante
   const naLateral = souCoordenacao() && dia >= resto.hoje ? [] : sobra;
-  const editores = useContext(Arraste)?.escalados ? comOsEscalados(comPauta, semana.escala, dia) : comPauta;
+  const escalados = !!useContext(Arraste)?.escalados;
+  const editores = escalados ? comOsEscalados(comPauta, semana.escala, dia) : comPauta;
   const todos = turnosDoDia(editores, { dia, escala: semana.escala, turnos: semana.turnos, voce });
   // a sua pauta sai do turno: ela já está em cima, inteira
   const minha = editores.find((c) => ehDaPessoa(c.editor, voce));
   const turnos = todos.map((t) => ({ ...t, editores: t.editores.filter((c) => c !== minha), n: t.n - (minha && t.editores.includes(minha) ? soClaquetes(minha).length : 0) })).filter((t) => t.editores.length);
-  // o motivo da ausência é do administrador, como na edição
-  const veMotivo = souAdministrador();
   const ausentes = (semana.fora ?? []).filter((f) => f.dia === dia).map((f) => ({ nome: f.editor, motivo: f.motivo }));
   const daArte = [...editores.flatMap((c) => c.itens), ...sobra].filter((l) => l.tipo === 'claquete' && !l.noRascunho);
-  const design = designDoDia(designersDoDia(daArte).filter((d) => d.designer), semana.arte, dia, semana.voce.designer);
+  // o motivo da ausência é do administrador, como na edição
+  const design = designDoDia(designersDoDia(daArte).filter((d) => d.designer), semana.arte, dia, { voce: semana.voce.designer, comVazios: escalados, motivos: souAdministrador() });
   const daDesign = design.turnos.flatMap((t) => t.designers);
-  const foraDoDesign = design.ausentes.map((f) => (veMotivo ? f : { nome: f.nome }));
-  const p: DoDia = { ...resto, xaras: primeirosNomesRepetidos([...editores.map((c) => c.editor), ...[...ausentes, ...foraDoDesign].map((f) => f.nome), ...daDesign.map((d) => d.nome)]) };
+  const p: DoDia = { ...resto, xaras: primeirosNomesRepetidos([...editores.map((c) => c.editor), ...[...ausentes, ...design.ausentes].map((f) => f.nome), ...daDesign.map((d) => d.nome)]) };
   const temPauta = todos.length > 0 || sobra.length > 0;
   const temEdicao = temPauta || ausentes.length > 0;
-  const temDesign = daDesign.length > 0 || foraDoDesign.length > 0;
+  const temDesign = daDesign.length > 0 || design.ausentes.length > 0;
   const nDaEdicao = editores.reduce((n, c) => n + soClaquetes(c).length, 0);
   const nDoDesign = distintas(daDesign);
   return (
@@ -345,7 +347,7 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
       ) : (
         <div className="pr-equipes">
           <ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={nDaEdicao} rotulo={claquetes(nDaEdicao)}>
-            {!temEdicao && <Vazio className="pr-vazio-da-equipe">ninguém da edição neste dia</Vazio>}
+            {!temEdicao && <Vazio className="pr-vazio-da-equipe">{escalados ? 'ninguém da edição neste dia' : 'nada para a edição neste dia'}</Vazio>}
             {temPauta && <Minha coluna={minha} turno={todos.find((t) => minha && t.editores.includes(minha))?.nome ?? ''} p={p} />}
             {turnos.map((t) => (
               <Turno key={t.nome} t={t} p={p} />
@@ -354,11 +356,11 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
             <Ausentes papel="Editor" ausentes={ausentes} xaras={p.xaras} />
           </ColunaDaEquipe>
           <ColunaDaEquipe equipe="design" titulo="Design" icone="arte" n={nDoDesign} rotulo={claquetes(nDoDesign)}>
-            {!temDesign && <Vazio className="pr-vazio-da-equipe">ninguém do design neste dia</Vazio>}
+            {!temDesign && <Vazio className="pr-vazio-da-equipe">{escalados ? 'ninguém do design neste dia' : 'nada para o design neste dia'}</Vazio>}
             {design.turnos.map((t) => (
               <TurnoDosDesigners key={t.nome} t={t} p={p} />
             ))}
-            <Ausentes papel="Designer" ausentes={foraDoDesign} xaras={p.xaras} />
+            <Ausentes papel="Designer" ausentes={design.ausentes} xaras={p.xaras} />
           </ColunaDaEquipe>
         </div>
       )}
@@ -494,7 +496,7 @@ function useSoltarOndeNaoDa(chave: string | undefined, semEditor: (dia: string) 
 }
 
 function Achados({ termo, linhas, hoje, abrir, irPara }: { termo: string; linhas: readonly LinhaDaPauta[]; hoje: string; abrir: AbrirClaquete; irPara: (e: EnderecoDaPauta) => void }) {
-  const todos = useMemo(() => (termo ? buscarNaPauta(linhas, termo) : []), [linhas, termo]);
+  const todos = useMemo(() => (termo ? buscarNaPauta(linhas, termo, (l) => (l.producoes ?? []).flatMap((p) => p.designers).join(' ')) : []), [linhas, termo]);
   // as que quem escala já acha na lista Para escalar, com o "Pôr em…", não saem de novo aqui
   const achados = souCoordenacao() ? todos.filter((l) => l.editor || l.dia < hoje) : todos;
   if (!termo) return null;
@@ -735,7 +737,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
                       Montar a pauta <span aria-hidden="true">→</span>
                     </button>
                   )}
-                  <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
+                  <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, editor ou designer" rotulo="Buscar na pauta" />
                 </div>
               </div>
               <Achados termo={busca.trim()} linhas={lidas} hoje={hoje} abrir={abrir} irPara={irPara} />
