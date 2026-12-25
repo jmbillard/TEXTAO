@@ -1637,14 +1637,21 @@ export interface Conexao {
   espera?: boolean;
 }
 
-/** A versão das mudanças (#344) quando a entrada foi lida, ou -1: a escuta compara com a dela ao abrir. */
-export let versaoDaEntrada = -1;
+/** A versão das mudanças (#344) quando a entrada foi lida; null depois de conferida. */
+let versaoDaEntrada: number | null = null;
+/** A escuta abriu na `versao`: algo mudou desde a entrada? Só a primeira escuta pergunta: ela reabre a cada troca de tela,
+    que já lê tudo de novo. */
+export function mudouDesdeAEntrada(versao: number): boolean {
+  const mudou = versaoDaEntrada !== null && versao !== versaoDaEntrada;
+  versaoDaEntrada = null;
+  return mudou;
+}
 
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
 import { ehDemonstracao, registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
 import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CONECTORES, type Conectores } from '../modelo/conectores';
 
-type LeituraDeQuemEntrou = { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+type LeituraDeQuemEntrou = { email: string | null; versao?: number; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
 async function lerQuemEntrou(): Promise<LeituraDeQuemEntrou> {
   const controle = new AbortController();
   const prazo = setTimeout(() => controle.abort(), 3000);
@@ -1659,7 +1666,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   cabecalhos = perfil?.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
   try {
     const d = (await dadoAdiantado<LeituraDeQuemEntrou>('/api/eu', cabecalhos)) ?? (await lerQuemEntrou());
-    versaoDaEntrada = Number((d as { versao?: unknown }).versao ?? -1);
+    versaoDaEntrada = d.versao ?? null;
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;

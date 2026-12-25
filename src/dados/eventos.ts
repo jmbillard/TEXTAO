@@ -1,4 +1,4 @@
-import { armazenamento, parametrosDoTempoReal, versaoDaEntrada } from './armazenamento';
+import { armazenamento, mudouDesdeAEntrada, parametrosDoTempoReal } from './armazenamento';
 import { largarOsAdiantados } from './adiantado';
 import { rodadaDaDemo } from './demonstracao';
 import { adiantarAVersaoNova } from './versaoNova';
@@ -100,14 +100,9 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
 
   // #586: na demonstração, a conexão que volta espera a rodada antes de reler (outra rodada é o aviso, não a releitura)
   let esperaARodada = false;
-  let primeira = true;
   const receber = (e: EventoFila) => {
     if (demoRecomecou) return;
-    if (e.tipo === 'versao') {
-      const mudou = primeira && versaoDaEntrada >= 0 && e.versao !== versaoDaEntrada;
-      primeira = false;
-      return void (mudou && receber({ tipo: 'reconectou' }));
-    }
+    if (e.tipo === 'versao') return void (mudouDesdeAEntrada(e.versao) && receber({ tipo: 'reconectou' }));
     if (e.tipo === 'demo-rodada') {
       if (e.rodada !== rodadaDaDemo()) return receber({ tipo: 'demo-recomecou' });
       if (esperaARodada) aoReceber({ tipo: 'reconectou' });
