@@ -7,8 +7,10 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { Icone } from './icones';
 import { BolinhaDeEstado, DivisoriaRecolhivel } from './pecas';
 import { Vagas } from './vagas';
-import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
-import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem, useTrocaDaPauta } from './trocaDaPauta';
+import { PeriodoQueConta, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
+import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia } from './trocaDaPauta';
+import { useSemanaPedida } from './trocaDeSemana';
+import { LugarGuardado } from './LugarGuardado';
 import './semanaDaEscala.css';
 
 /* A semana da escala (#224, #320): o calendário curto pessoa × dia, uma linha por pessoa, uma célula por dia, com a
@@ -35,6 +37,9 @@ export interface CelulaDaSemana {
   destaque?: 'plantao' | 'folga';
   abrir?: (ancora: DOMRect) => void;
 }
+
+/** O que troca com a semana: o miolo das células. Os dias do alto e os nomes ficam parados. */
+const DA_SEMANA_NA_ESCALA = '.cfg-arte-celula .desliza';
 
 /** Junta as semanas lidas (uma por segunda) nos `dias` da tela: cada pessoa com as células desses dias, na ordem; quem
     falta numa das semanas fica com o dia livre. Null enquanto alguma semana não chegou. */
@@ -84,21 +89,22 @@ function TopoDoDia({ dia, hoje }: { dia: string; hoje: boolean }) {
  */
 export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '', pastilhas }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string; pastilhas?: 'deitadas' | 'empilhadas' }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(inicio)));
+  // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida
+  const lida = !!linhasDosDias(diasDaEscalaDesde(inicio), linhasDe);
+  const troca = useSemanaPedida(raiz, numeroDoDia(inicio), DA_SEMANA_NA_ESCALA, lida);
   const sentido = useSentidoDaTroca(inicio);
-  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(mostrada));
-  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: '.desliza' });
-  const dias = diasDaEscalaDesde(mostrada);
+  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: DA_SEMANA_NA_ESCALA });
+  const dias = diasDaEscalaDesde(diaDoNumero(troca.mostrada));
   const linhas = linhasDosDias(dias, linhasDe);
   return (
-    <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz}>
+    <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz} aria-busy={!lida}>
       <div className="cfg-arte-nav">
         {titulo && <h3>{titulo}</h3>}
         <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(inicio, -1))}>
           <Icone nome="voltar" tam={15} traco={2.2} />
         </button>
         <span className="cfg-arte-periodo" aria-hidden="true">
-          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
+          <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
         </span>
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}
@@ -106,9 +112,11 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
         <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(inicio, 1))}>
           <Icone nome="direita" tam={15} traco={2.2} />
         </button>
-        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} abreVaga />
+        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />
       </div>
-      <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
+      <LugarGuardado segura={!troca.assentou}>
+        <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
+      </LugarGuardado>
     </div>
   );
 }

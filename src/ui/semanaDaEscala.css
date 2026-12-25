@@ -7,6 +7,7 @@
 .cfg-arte-nav h3 { margin: 0 8px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-arte-periodo { font: 400 17px/1 var(--serifa); color: var(--tinta); }
 .cfg-arte-periodo .p-mes.apagado { opacity: 0; }
+.cfg-arte-semana[aria-busy='true'] .cfg-arte-celula .desliza { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 .cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cfg-arte-grade { overflow-x: auto; overflow-y: hidden; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
 .cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(var(--dias, 7), minmax(78px, 1fr)); min-width: 680px; }

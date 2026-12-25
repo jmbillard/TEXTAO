@@ -15,7 +15,7 @@
 @media (min-width: 601px) { .agenda-filmes { container: agenda / inline-size; } }
 .agenda-filmes-topo.secao-trello-topo { padding-top: 0; border-top: 0; }
 .agenda-filmes-topo .semana-nav { gap: 6px; }
-.agenda-filmes-topo .ct-setas { display: inline-flex; }
+.agenda-filmes-topo .ct-setas { display: inline-flex; align-items: center; gap: 6px; }
 .agenda-filmes-daqui { color: var(--tinta3); }
 .agenda-filmes-nada { padding: 12px 6px; }
 /* no celular, a semana tem uma linha só dela, embaixo do título: o "voltar para hoje" e as setas com o período */
@@ -23,10 +23,10 @@
   .agenda-filmes-topo.secao-trello-topo { grid-template-areas: 'titulo titulo' 'nav nav' 'crit crit'; }
   .agenda-filmes-topo .semana-nav { justify-self: stretch; justify-content: flex-end; margin: 4px -10px 0 0; min-width: 0; }
   .agenda-filmes-topo .secao-trello-conta { grid-area: auto; }
-  /* #314: as abas e o resumo quebram dentro da tela. Sem lugar ao lado das abas, o resumo desce para a linha de baixo e,
-     se ainda não couber, quebra entre as palavras (até no meio de uma, se preciso) */
+  /* #314: as abas e o resumo quebram dentro da tela. O resumo fica sempre na linha de baixo das abas, para a semana não
+     subir e descer com o tamanho dele, e, se não couber, quebra entre as palavras (até no meio de uma, se preciso) */
   .agenda-filmes-topo .linha-criterio { flex-wrap: wrap; row-gap: 0; min-width: 0; }
-  .agenda-filmes-topo .agenda-filmes-conta { flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .agenda-filmes-topo .agenda-filmes-conta { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   .agenda-filmes-resumo { line-height: 1.35; padding-block: 12px; }
 }
 
