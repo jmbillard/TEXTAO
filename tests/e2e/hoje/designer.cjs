@@ -313,7 +313,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       });
       soltar();
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-arranjo > .hoje-pilha')].filter((e) => getComputedStyle(e).display !== 'none').length === 2);
-      await p.waitForTimeout(100);
+      // o deslize sai do observador das colunas, numa microtarefa: no quadro seguinte ele já aconteceu
+      await p.evaluate(() => new Promise(requestAnimationFrame));
       const deslizes = await p.evaluate(() => window.__deslizes);
       if (reduzido) assert.deepEqual(deslizes, [], 'com o movimento reduzido, as colunas trocam direto');
       else {

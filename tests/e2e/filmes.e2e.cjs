@@ -25,6 +25,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
+const { assentou } = require('./chegar.cjs');
 const { letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, dedoDeLado, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium, devices;
@@ -658,9 +659,11 @@ async function aAbaDesligada(navegador, s) {
     const onde = celular ? 'celular' : 'computador';
     for (const caso of ['desligada', 'falha']) {
       const ctx = await navegador.newContext({ ...(celular ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
-      // a resposta demora: antes dela, nem a faixa nem o Subir prévia aparecem (R635-3), para não sumirem depois
+      // a resposta fica presa: antes dela, nem a faixa nem o Subir prévia aparecem (R635-3), para não sumirem depois
+      let soltar;
+      const presa = new Promise((ok) => (soltar = ok));
       await ctx.route((u) => u.pathname === '/api/filmes/previas', async (r) => {
-        await new Promise((ok) => setTimeout(ok, 1500));
+        await presa;
         await r.fulfill(caso === 'desligada' ? { status: 503, json: { erro: FRASE, desligada: true } } : { status: 500, json: { erro: 'Falha fictícia.' } }).catch(() => {});
       });
       if (caso === 'desligada') await ctx.route((u) => /^\/api\/filmes\/(agenda|banco)$/.test(u.pathname), (r) => r.fulfill({ status: 503, json: { erro: 'A agenda de filmes ainda não está ligada. Fale com o administrador.', desligada: true } }));
@@ -669,9 +672,13 @@ async function aAbaDesligada(navegador, s) {
       p.on('pageerror', (e) => erros.push(String(e)));
       await p.goto(`${s.url}#/filmes`);
       await p.locator('.titulo-da-pagina').first().waitFor({ timeout: 30000 });
+      await assentou(p);
       assert.equal(await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count(), 0, `${onde}, ${caso}: antes da leitura, sem o subir`);
+      soltar();
       await p.locator('.falha-da-leitura', { hasText: caso === 'desligada' ? FRASE : 'Não deu para ler as prévias' }).waitFor({ timeout: 30000 });
-      await p.waitForTimeout(1200);
+      // a agenda tem a leitura dela, que não pode repetir a frase nem abrir o aviso
+      await p.waitForLoadState('networkidle');
+      await assentou(p);
       const alertas = await p.locator('[role="alert"]').allInnerTexts();
       assert.equal(await p.locator('.aviso').count(), 0, `${onde}, ${caso}: sem o aviso flutuante`);
       const subir = await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count();
@@ -686,6 +693,7 @@ async function aAbaDesligada(navegador, s) {
           const antes = await naFila();
           for (const tipo of ['dragenter', 'dragover', 'drop']) await arrastarArquivo(p, tipo);
           await p.locator('.aviso', { hasText: 'A aba Filmes está desligada' }).waitFor({ timeout: 5000 });
+          // o tempo é o assunto: não há estado para o que não pode acontecer (o PDF virar roteiro na Fila)
           await p.waitForTimeout(1500);
           assert.match(new URL(p.url()).hash, /^#\/filmes/, 'desligada: o PDF solto não leva à Fila');
           assert.equal(await naFila(), antes, 'desligada: a Fila não mudou');

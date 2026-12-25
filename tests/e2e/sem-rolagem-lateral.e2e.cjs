@@ -6,7 +6,7 @@
 // `NODE_PATH=$(npm root -g) npm run -s e2e:sem-rolagem-lateral`
 const assert = require('node:assert/strict');
 const { montar, abrir, devices, LIA, CHEFE } = require('./producoes/comum.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirCard, assentou, depoisDosPedidos } = require('./chegar.cjs');
 const { dedoDeLado } = require('./coerencia.cjs');
 
 const TELAS = [['o Hoje', '#/'], ['a Fila', '#/designer'], ['as Produções', '#/designer/producoes'], ['a Pauta', '#/pauta'], ['as Campanhas', '#/campanhas'], ['os Roteiros', '#/roteiros'], ['a revisão', '#/editor']];
@@ -46,6 +46,18 @@ async function empurrarDeLado(p, ponto) {
   await p.mouse.wheel(220, 0);
   await p.waitForTimeout(250);
 }
+
+/** Os enfeites de fim de ano redesenham depois de as peças pararem (8 quadros, no Enfeites.tsx), o que não é uma
+    animação: espera o desenho ficar igual por mais quadros do que isso. */
+const enfeitesParados = (p) => p.evaluate(async () => {
+  const desenho = () => [...document.querySelectorAll('.enfeites')].map((e) => e.outerHTML).join('');
+  for (let antes = null, parados = 0; parados < 20; ) {
+    await new Promise(requestAnimationFrame);
+    const agora = desenho();
+    parados = agora === antes ? parados + 1 : 0;
+    antes = agora;
+  }
+});
 
 async function semLado(p, onde) {
   await p.evaluate(() => { scrollBy(300, 0); });
@@ -115,13 +127,14 @@ async function semLado(p, onde) {
     for (const estilo of ['classico', 'retro']) {
       for (const [quem, email, telas] of [['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']], ['a Lia', LIA, ['as Campanhas']]]) {
         const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email, estilo });
-        await p.waitForTimeout(1200);
+        await p.locator('.hoje-grupo').first().waitFor();
+        await assentou(p);
         for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
-          await p.evaluate((h) => { location.hash = h; }, hash);
-          await p.waitForTimeout(1200);
+          await depoisDosPedidos(p, () => p.evaluate((h) => { location.hash = h; }, hash));
           for (const largura of [601, 620, 621, 650, 680, 681, 700, 760, 761, 767, 768]) {
             await p.setViewportSize({ width: largura, height: 900 });
-            await p.waitForTimeout(300);
+            await assentou(p);
+            await enfeitesParados(p);
             achados[`${largura} ${estilo} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
             assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${estilo} ${largura}: ${nome}, com ${quem}, não rola para o lado`);
             // #639: o "Ver como" (só da administradora) não passa por cima do logo

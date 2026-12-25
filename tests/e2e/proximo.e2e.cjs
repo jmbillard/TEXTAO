@@ -103,6 +103,7 @@ async function principal() {
     const resumo = bia.p.locator('.resumo-do-mandar');
     await resumo.waitFor({ timeout: 5000 });
     assert.match(await resumo.innerText(), /Pronto para enviar[\s\S]*Artes[\s\S]*Complexidade/i, 'o resumo diz o que vai: as artes e a complexidade');
+    // o tempo é o assunto: nada pode sair para o Trello enquanto o resumo só está aberto
     await bia.p.waitForTimeout(600);
     assert.equal(cards(), 0, 'o clique no Enviar só abre o resumo: nada foi para o Trello');
     assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo1', 'e a Bia continua no 1');

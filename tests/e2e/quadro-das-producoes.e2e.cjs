@@ -701,6 +701,7 @@ const listaDoSubgrupo = (p) => p.locator('.escolha-no-balao-lista');
 /** A `EscolhaNoBalao` não reabre no clique que vem logo depois de fechar (o clique que fecha não pode reabrir). */
 const fechouOBalao = async (p) => {
   await listaDoSubgrupo(p).waitFor({ state: 'detached' });
+  // o tempo é o assunto: a EscolhaNoBalao ignora o clique na pílula por 250 ms depois de fechar (BalaoDeEscolha.tsx)
   await p.waitForTimeout(300);
 };
 const escolherOSubgrupo = async (p, id) => {

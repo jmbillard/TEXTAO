@@ -12,6 +12,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { semear, abrir } = require('./cadeado.e2e.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
+const { assentou } = require('./chegar.cjs');
 
 let chromium, devices;
 try {
@@ -43,7 +44,9 @@ async function conferir(navegador, s, id, rotulo, opcoes) {
   assert.ok(m.folga === null || m.folga >= 8, `${rotulo}: respiro dos seletores (${m.folga})`);
   assert.equal(m.vaza, false, `${rotulo}: nada vaza`);
   // B-S6 (auditoria de 22/12/2026): quem só lê não vê as dicas de marcar nem o "para revisar" com as setas da fila
-  await p.waitForTimeout(600);
+  // o "para revisar" viria com a lista da fila: confere depois que os pedidos acabam
+  await p.waitForLoadState('networkidle');
+  await assentou(p);
   assert.doesNotMatch(await p.locator('.folha-fim').innerText(), /marca como arte|é locução/, `${rotulo}: sem as dicas de marcar`);
   assert.equal(await p.locator('.nav-folha').count(), 0, `${rotulo}: sem o "para revisar" de quem revisa`);
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `faixa-${rotulo}.png`) });
