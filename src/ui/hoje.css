@@ -1,6 +1,6 @@
 /* O Hoje (#269): a tela inicial. A página na largura do quadro, com a margem da barra do topo; o título "Hoje" com o dia
    e, embaixo, o arranjo em colunas (hoje-colunas, mais abaixo), em todas as vistas. */
-.hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
+.hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
 .hoje-cabeca { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
 .hoje-falha { margin: 0; color: var(--falta); }
 
@@ -73,7 +73,7 @@
 .hoje-artes .pa-arte.chip .arte-linha:not(:disabled):hover { border-color: var(--regua-forte); background: var(--papel); }
 .hoje-artes .pa-arte.chip .arte-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .hoje-artes .pa-arte.chip .txt b { font: 500 11px/1 var(--mono); white-space: nowrap; }
-.hoje-artes .pa-arte.chip .b { min-width: 18px; height: 18px; font-size: 10px; }
+.hoje-artes .pa-arte.chip .b { --bolinha: 18px; --letra: 10px; }
 
 /* os Avisos (#270): a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card; o × na quina. O clique no
    aviso leva ao card. Sem faixa na borda: o aviso é igual aos outros itens, separado pelo fio */
@@ -84,7 +84,7 @@
   padding: 12px 6px 12px 18px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .hoje-aviso-abre:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
-.hoje-aviso .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+.hoje-aviso .cu-bolinha { --bolinha: 30px; --letra: 11px; }
 .hoje-aviso-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hoje-aviso-quem { font: 400 13px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .hoje-aviso-quem b { font-weight: 600; color: var(--tinta); }
@@ -97,7 +97,7 @@
 /* o tablet: as duas colunas de trabalho lado a lado, o lado (os Avisos) em cima e o Chegou embaixo */
 /* o celular */
 @media (max-width: 700px) {
-  .hoje-pagina { padding: 14px 32px 64px; gap: 16px; }
+  .hoje-pagina { padding: 14px var(--margem-do-logo) 64px; gap: 16px; }
   .hoje-aviso { padding-right: 8px; }
   .hoje-aviso-abre { padding: 12px 4px 12px 16px; }
   /* o × no tamanho do dedo */
@@ -150,7 +150,7 @@
 .hoje-equipe-total .prod-carga { margin-left: 0; flex-wrap: wrap; white-space: normal; }
 .hoje-equipe-total-nota { flex-basis: 100%; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
 .hoje-pessoa { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 10px 18px; }
-.hoje-pessoa .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+.hoje-pessoa .cu-bolinha { --bolinha: 30px; --letra: 11px; }
 .hoje-pessoa-quem { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hoje-pessoa-nome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; font: 500 14px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .hoje-pessoa-dia { display: flex; flex-wrap: wrap; gap: 0 6px; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
@@ -224,7 +224,7 @@
 .hoje-escalar-aviso { margin: 0; padding: 8px 18px 12px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* as Ausências que chegaram: o desenho do aviso (a bolinha de quem, quem e o quê, a observação), sem o clique nem o × */
 .hoje-ausencia { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 12px 18px; }
-.hoje-ausencia .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+.hoje-ausencia .cu-bolinha { --bolinha: 30px; --letra: 11px; }
 @media (max-width: 700px) {
   .hoje-ausencia { padding: 12px 16px; }
   .prod-card.item > .prod-acoes .hoje-ir-montar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; margin-left: auto; }
@@ -321,7 +321,7 @@
 /* o aviso curto: a bolinha de quem, "Fulano citou você · 9h58 em Claquete" e, embaixo, o que disse numa linha só,
    cortado; o × na ponta */
 .aviso-curto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; min-width: 0; padding: 8px 0; }
-.aviso-curto > .cu-bolinha { width: 24px; height: 24px; font-size: 10px; margin-top: 1px; }
+.aviso-curto > .cu-bolinha { --bolinha: 24px; --letra: 10px; margin-top: 1px; }
 .aviso-curto > .hoje-aviso-tirar { margin-top: -3px; }
 .aviso-curto-abre { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .aviso-curto-abre:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
@@ -364,7 +364,7 @@
 .sua-semana .cfg-arte-divisor > [role='cell'] { padding: 2px 10px; }
 .sua-semana .cfg-arte-quem { gap: 8px; padding: 6px 10px; font-size: 12.5px; }
 .sua-semana .cfg-arte-quem-dentro { gap: 8px; }
-.sua-semana .cfg-arte-quem .cu-bolinha { width: 22px; height: 22px; font-size: 9px; }
+.sua-semana .cfg-arte-quem .cu-bolinha { --bolinha: 22px; --letra: 9px; }
 .sua-semana .cfg-arte-celula, .sua-semana .cfg-arte-celula.hoje, .sua-semana .cfg-arte-celula.excecao, .sua-semana .cfg-arte-celula.ausente { background: none; }
 .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { justify-content: center; align-items: center; margin: 3px 4px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; text-align: center; transition: background-color var(--rapido) var(--suave); }
 .sua-semana .cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 70%, transparent); }
@@ -405,7 +405,7 @@
   .sua-semana .cfg-arte-quem { padding: 5px 4px; font-size: 11px; }
   .sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; }
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .sua-semana .cfg-arte-quem .cu-bolinha { width: 18px; height: 18px; font-size: 7.5px; }
+  .sua-semana .cfg-arte-quem .cu-bolinha { --bolinha: 18px; --letra: 7.5px; }
   .sua-semana .cfg-arte-quem .voce-a-mao { display: none; }
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
   /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
@@ -429,6 +429,3 @@
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }
-
-/* a margem do logo (#634): 16 px só onde a barra do topo também usa 16 */
-@media (max-width: 600px) { .hoje-pagina { padding-inline: 16px; } }

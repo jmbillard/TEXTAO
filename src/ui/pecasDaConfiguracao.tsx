@@ -11,6 +11,7 @@ import { BolinhaDeEstado } from './pecas';
 import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { TituloDaPagina } from './TituloDaPagina';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './configuracao.css';
 
 /* As peças que as páginas da Configuração dividem (#218): o topo de cada seção (o título, o "?", a linha de estado e
@@ -30,7 +31,7 @@ export function quandoFoi(em: string, agora = new Date()): string {
   return `${data}, ${hora}`;
 }
 
-export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+export { plural } from './util';
 
 export const comForaDoAr = (resumo: string, f: ForaDoAr | undefined) => (f ? `${resumo} · ${f.servico} fora do ar` : resumo);
 
@@ -173,7 +174,7 @@ export function Ajuda({ nome, texto }: { /** o nome da seção, no nome do botã
   return (
     <span className="cfg-ajuda" ref={caixa}>
       <button type="button" aria-label={`O que é ${nome}?`} aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
-        ?
+        <TextoDaBolinha texto="?" />
       </button>
       {aberta && (
         <span className="cfg-ajuda-texto" role="note">

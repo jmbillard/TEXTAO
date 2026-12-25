@@ -4,6 +4,7 @@ import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
+import { focaveis, prenderOTab } from './prenderOTab';
 import './configuracao.css';
 
 /* O balão de escolher da Configuração: a busca, o título e as opções, preso ao botão que abriu (no corpo da página).
@@ -68,10 +69,6 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
 const temBalaoPorCima = (caixa: HTMLElement | null) =>
   !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
-const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
-
-/** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
-const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 // #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,
 // que ganharia o anel do foco
 let peloToque = false;
@@ -272,20 +269,13 @@ export function BalaoDeEscolha({
     alvo?.focus();
     fechar();
   };
-  const prender = (e: React.KeyboardEvent) => {
-    const lista = caixa.current ? focaveis(caixa.current) : [];
-    if (!lista.length) return;
-    const i = lista.indexOf(document.activeElement as HTMLElement);
-    const proximo = e.shiftKey ? (i <= 0 ? lista.at(-1) : null) : i === lista.length - 1 ? lista[0] : null;
-    if (!proximo) return;
-    e.preventDefault();
-    proximo.focus();
-  };
   const andar = (e: React.KeyboardEvent) => {
     if (e.key === 'Tab') {
       // o Tab é deste balão: não chega ao balão em volta (a ficha do filme), que o prenderia de novo
       e.stopPropagation();
-      return dentro ? sair(e, dentro) : prender(e);
+      if (dentro) sair(e, dentro);
+      else if (caixa.current) prenderOTab(e, caixa.current);
+      return;
     }
     if (!teclado || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];

@@ -36,7 +36,7 @@
 .pauta-fechado-bolinhas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 /* a vaga de quem falta: a da Pauta de hoje */
 .pauta-vaga { display: inline-grid; }
-.pauta-vaga > .pauta-avatar { width: 24px; height: 24px; font-size: 10px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
+.pauta-vaga > .pauta-avatar { --bolinha: 24px; --letra: 10px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
 
 /* a coluna da equipe: o título na linha do conteúdo dos cartões, os turnos embaixo */
 .pauta-equipe { container: pauta-equipe / inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -171,8 +171,9 @@
 .pauta-para-escalar [data-par-aceso] { background: color-mix(in srgb, var(--tinta) 8%, var(--cartao)); }
 
 /* as letras de 11 px das peças do app, no menor tamanho que a tela aceita */
-.pauta-dia-aberto .cartao-aviso-rotulo, .pauta-dia-aberto .versao-letra, .pauta-dia-aberto .versoes-falta, .pauta-dia-aberto .coluna-n .algarismos, .pauta-dia-aberto .coluna-leitura, .pauta-dia-aberto .pauta-dia-marcado,
-.pauta-para-escalar .coluna-rotulo, .pauta-para-escalar .algarismos, .pauta-para-escalar .coluna-leitura, .pauta-para-escalar .pauta-dia-marcado { font-size: 11.5px; }
+.pauta-dia-aberto .cartao-aviso-rotulo, .pauta-dia-aberto .versao-letra, .pauta-dia-aberto .versoes-falta, .pauta-dia-aberto .coluna-leitura, .pauta-dia-aberto .pauta-dia-marcado,
+.pauta-para-escalar .coluna-rotulo, .pauta-para-escalar .coluna-leitura, .pauta-para-escalar .pauta-dia-marcado { font-size: 11.5px; }
+.pauta-dia-aberto .coluna-n, .pauta-para-escalar .coluna-n { --letra: 11.5px; }
 .pauta-dia-aberto .cartao-aviso { padding-block: 10px; }
 .pauta-dia-aberto .cartao-aviso > p { font-size: 14px; line-height: 20px; }
 .pauta-para-escalar .mono { line-height: 17px; }

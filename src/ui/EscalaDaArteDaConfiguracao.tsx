@@ -12,6 +12,7 @@ import { Vazio } from './pecas';
 import { SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './configuracao.css';
 
 /* A escala da arte (#224), na Configuração › Design: o padrão de cada pessoa da arte (o turno da arte e os dias
@@ -247,7 +248,7 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
                         aria-label={`${DIAS_CURTOS[d]}${tem ? ', trabalha' : ''}`}
                         onClick={() => mudar(p, semPonto ? null : (padrao.turno ?? dados.turnos[0]?.id ?? null), tem ? padrao.dias.filter((x) => x !== d) : [...padrao.dias, d].sort())}
                       >
-                        {DIAS_CURTOS[d].slice(0, 1).toUpperCase()}
+                        <TextoDaBolinha texto={DIAS_CURTOS[d].slice(0, 1).toUpperCase()} />
                       </button>
                     );
                   })}

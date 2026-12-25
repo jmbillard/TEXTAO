@@ -50,6 +50,8 @@ vi.mock('../src/dados/armazenamento', async (original) => {
     motivoDaClaquete: () => null,
     lerApelidos: () => (servidor.leituras++, Promise.resolve(servidor.apelidos)),
     lerRascunhoDoDia: oDia,
+    // a gravação fica a caminho: o que aparece é o que a tela decidiu
+    escolherAClaquete: () => new Promise(() => {}),
     gravarRascunhoDoDia: oDia,
     levarParaAPosicao: oDia,
     publicarODia: oDia,
@@ -137,6 +139,18 @@ describe('o código das versões no Montar a pauta', () => {
     expect(nomes('Claquetes das Produções')).toEqual(['Feira Livre 28/11 (AH)']);
     expect(nomes('Para distribuir')).toEqual(['Festa da Vila 29/11 (H)']);
     expect(nomes('De fora da Pauta')).toEqual(['Vale a Pena 30/11 (NAH)']);
+  });
+
+  it.each([
+    ['a primeira e a "N" ficam as duas em Para distribuir', undefined, ['Feira Livre 28/11', 'Feira Livre 28/11 N']],
+    ['com a "N" arquivada, é a mesma e não entra de novo', 'arquivada', ['Feira Livre 28/11']],
+  ] as const)('%s', async (_, etapa, ficam) => {
+    await abrir(diaCom({ paraDistribuir: [{ ...demanda('Feira Livre 28/11'), deQuem: '' }] }), {
+      claquetes: [escolha('p2', 'Feira Livre 28/11 N')],
+      producoesDoDia: [produ('p1', 'Feira Livre 28/11'), produ('p2', 'Feira Livre 28/11 N', etapa ? { etapa } : {})],
+    });
+    await clicar(document.querySelector('[aria-label="Pôr Feira Livre 28/11 N em Para distribuir"]'));
+    expect(nomes('Para distribuir').map((n) => n.replace(' (N)', ' N'))).toEqual(ficam);
   });
 
   it('Das Produções: a grafia da planilha da edição vale sobre o roteiro (#334)', async () => {

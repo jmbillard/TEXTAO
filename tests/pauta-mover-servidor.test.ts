@@ -97,6 +97,21 @@ describe('mover a claquete na Pauta', () => {
     expect(await claquetes(chefe, AMANHA)).toEqual([['Rui Teixeira', GALA, false, false], ['', `${NOVELA} (AH)`, false, false], ['', SHOW, false, false]]);
   });
 
+  it.each([['N', '(N)'], ['Manut', '(MNT)']])('a "%s" muda de dia sem se confundir com a primeira, no dia de onde sai e no dia em que entra', async (fim, codigo) => {
+    const { db, chefe } = await subir();
+    porProducoes(db, [NOVELA, `${NOVELA} ${fim}`, GALA], { perto: hoje });
+    const outra = `${NOVELA} ${codigo}`;
+    await montar(chefe, AMANHA, [posicao('a-1', '', [{ id: 'd-primeira', texto: NOVELA }, { id: 'd-outra', texto: outra }])]);
+    await montar(chefe, DEPOIS, [posicao('b-1', 'Elis Furtado', [{ id: 'd-gala', texto: GALA }])]);
+    const r = (await (await levar(chefe, { claquete: outra, dia: DEPOIS, editor: 'Elis Furtado', de: SEM_EDITOR })).json()) as { demanda: { id: string } };
+    expect(r.demanda.id).toBe('d-outra');
+    expect((await claquetes(chefe, AMANHA)).map(([, texto]) => texto)).toEqual([NOVELA]);
+    // a primeira também cabe no dia em que a outra entrou
+    const segunda = (await (await levar(chefe, { claquete: NOVELA, dia: DEPOIS, editor: 'Elis Furtado', de: SEM_EDITOR })).json()) as { demanda: { id: string } | null };
+    expect(segunda.demanda?.id).toBe('d-primeira');
+    expect((await claquetes(chefe, DEPOIS)).map(([, texto]) => texto)).toEqual([GALA, outra, NOVELA]);
+  });
+
   it('também troca de editor', async () => {
     const { db, chefe } = await subir();
     porProducoes(db, [NOVELA, SHOW, GALA], { perto: hoje });

@@ -6,6 +6,7 @@
 
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { MARCA_TODAS, pracasDaConfiguracao, semPracaNoFim } from '../src/modelo/pracas.ts';
+import { chaveDaLinhaDeManutencao, ehLinhaDeManutencao } from '../src/modelo/vocabularios.ts';
 import { chaveDoNome, chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro.ts';
 import { codigoDasVersoes, colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, lerVersoesConhecidas, linhaDaPauta, nomeDoEditor, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
 
@@ -307,7 +308,13 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
       if (exata?.editor) return { editor: nomeDoEditor(exata.editor), claquete: exata.claquete ?? '' };
       const curta = semPraca(chave);
       const outra = curta !== chave ? await procurar(curta) : null;
-      return { editor: nomeDoEditor(outra?.editor), claquete: '' };
+      const daLinha = chaveDaLinhaDeManutencao(chave);
+      if (outra?.editor || !daLinha) return { editor: nomeDoEditor(outra?.editor), claquete: '' };
+      for (const k of new Set([daLinha, semPraca(daLinha)])) {
+        const linha = await procurar(k);
+        if (linha?.editor && ehLinhaDeManutencao(linha.claquete ?? '')) return { editor: nomeDoEditor(linha.editor), claquete: k === daLinha ? linha.claquete : '' };
+      }
+      return { editor: '', claquete: '' };
     },
     /** Para o log da partida. */
     async testar() {

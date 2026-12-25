@@ -53,24 +53,26 @@
 .decup-trecho[draggable='true'] { cursor: grab; }
 .decup-trecho:not([data-usar]) { opacity: 0.62; }
 .decup-trecho:not([data-usar]) .decup-tcs { color: var(--tinta3); }
-.decup-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neutro); font: 600 11px/1 var(--sans); color: var(--tinta2); }
+.decup-n { display: inline-grid; place-items: center; width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); font: 600 var(--letra, 11px)/1 var(--sans); color: var(--tinta2); }
 .decup-tcs { display: grid; justify-items: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--tinta); font: 500 13px/1.25 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
 /* #643: o nome do arquivo quebra embaixo dos TCs, na largura deles: não toma o lugar da nota */
 .decup-tcs small { width: 0; min-width: 100%; font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .decup-tcs:is(:hover, :focus-visible) { background: var(--neutro); }
 .decup-nota { min-width: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--tinta); font: 400 13px/1.3 var(--sans); }
+/* no toque, a nota é a `CampoQueQuebra`: a cópia que dá a altura leva o respiro e a borda do campo */
+.decup-trecho > .campo-que-quebra { font: 400 13px/1.3 var(--sans); }
+.campo-que-quebra > .decup-nota, .decup-trecho > .campo-que-quebra::after { padding: 5px 8px; border: 1px solid transparent; }
 .decup-nota:is(:hover, :focus) { border-color: var(--regua-forte); background: var(--papel); }
 .decup-estado { padding: 3px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--sans); cursor: pointer; }
 .decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
 .decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
-textarea.decup-nota { margin: 0; resize: none; overflow: hidden; overflow-wrap: anywhere; }
 /* na lista estreita a nota não cabe ao lado: os TCs e o apagar em cima, a nota na largura toda, o estado e o levar embaixo */
 @container (max-width: 580px) {
   .decup-trecho { grid-template-columns: 22px auto minmax(0, 1fr) auto; row-gap: 4px; padding-block: 8px; }
   .decup-tcs { grid-area: 1 / 2 / auto / 4; justify-self: stretch; min-width: 0; overflow-wrap: anywhere; }
   .decup-apagar { grid-area: 1 / 4; }
-  .decup-nota { grid-area: 2 / 2 / auto / -1; }
-  .decup-nota[readonly][data-vazia] { display: none; }
+  .decup-trecho > :is(.decup-nota, .campo-que-quebra) { grid-area: 2 / 2 / auto / -1; }
+  .decup-nota[readonly][data-vazia], .campo-que-quebra:has(> .decup-nota[readonly][data-vazia]) { display: none; }
   .decup-estado { grid-area: 3 / 2; justify-self: start; }
   .decup-levar, .decup-no-texto { grid-area: 3 / 3; justify-self: start; }
 }

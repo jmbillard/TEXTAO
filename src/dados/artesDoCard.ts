@@ -79,8 +79,9 @@ export interface ArtesDoCard {
   receber(aberta: Pick<ProducaoAberta, 'artesDoCard' | 'artesEmDuvida'>): void;
   /** um pedido de fora das artes entra na fila do card */
   entrar(): PedidoNaFila;
-  /** uma releitura começa: devolve o "ainda vale?" (nenhum pedido feito depois dela nem a caminho) */
-  leitura(): () => boolean;
+  /** uma releitura começa: devolve o "ainda vale?" (nenhum pedido feito depois dela nem a caminho). A resposta do pedido
+      pode ter saído antes do que a releitura trouxe: a que não vale chama `relerDepois` uma vez, sem pedido a caminho */
+  leitura(relerDepois?: () => void): () => boolean;
 
   marcar(nome: string): Promise<Resultado>;
   /** a arte ou a alteração marcada pronta (ou desmarcada), com o desfazer: o card aberto e a revisão (#234, #480, #565) */
@@ -151,6 +152,13 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   // a fila do card: a vez do último pedido e quantos estão a caminho
   let ultimo = 0;
   let aCaminho = 0;
+  const porReler = new Set<() => void>();
+  const relerSeParou = () => {
+    if (aCaminho) return;
+    const agora = [...porReler];
+    porReler.clear();
+    for (const f of agora) f();
+  };
   let prazo: ReturnType<typeof setTimeout> | null = null;
 
   const mudar = (m: Partial<EstadoDasArtes>) => {
@@ -172,6 +180,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
         if (saiu) return;
         saiu = true;
         aCaminho -= 1;
+        relerSeParou();
       },
     };
   };
@@ -257,9 +266,16 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       const { ultimo: u, sair } = entrar();
       return { ultimo: u, sair };
     },
-    leitura() {
+    leitura(relerDepois) {
       const vez = ultimo;
-      return () => vez === ultimo && !aCaminho;
+      return () => {
+        const vale = vez === ultimo && !aCaminho;
+        if (!vale && relerDepois) {
+          porReler.add(relerDepois);
+          relerSeParou();
+        }
+        return vale;
+      };
     },
 
     marcar: (nome) => marcarComo(nome, !feitaAgora(nome)),

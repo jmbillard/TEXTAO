@@ -2,7 +2,7 @@ import { duracaoLegivel } from '../modelo/trecho';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { VersaoAberta } from './VersaoDoTexto';
-import { fraseDaVersao, quemEAcaoDaVersao } from '../modelo/versoesDoTexto';
+import { NA_ANTERIOR, fraseDaVersao, quemEAcaoDaVersao } from '../modelo/versoesDoTexto';
 import type { ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
@@ -14,14 +14,14 @@ import { EditorContent, type Editor } from '@tiptap/react';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { yUndoPluginKey } from 'y-prosemirror';
 import type { Transaction } from '@tiptap/pm/state';
-import { ponteirosDaSala, type Sala } from '../dados/colaboracao';
+import { iniciais, ponteirosDaSala, type Sala } from '../dados/colaboracao';
 import { useRoteiroAberto } from './roteiroAberto';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
 import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
-import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
-import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
+import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Lapide, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
+import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
@@ -40,7 +40,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
-import { ResumoDoEnviar } from './ResumoDoMandar';
+import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -51,7 +51,7 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
+import { ehAClaquete, planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
@@ -79,6 +79,7 @@ import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { trocarAFolha } from './trocaDaFolha';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -418,7 +419,7 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
-    void armazenamento.ler(id).then((l) => vivo && setLeitura(l));
+    void armazenamento.ler(id).then((l) => vivo && setLeitura((antes) => releitura(antes, l)));
     return () => {
       vivo = false;
     };
@@ -437,10 +438,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha topo={topo} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -494,7 +495,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const sou = inicial.meu !== false; // dono (ou modo sem servidor)
   // só para ver: o roteiro de outra pessoa sem a permissão de editar; e, na tela única do roteiro (#248), quem é da edição
   // (edita chamadas e não atribui arte) só lê, aberto de onde for
-  const leitura = !sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor');
+  const leitura = !!apagado || (!sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor'));
   /* o nome de quem escreveu, como o cadastro o guarda (#467): o do login que o roteiro leva é de quando ela o criou */
   const [cadastroDePessoas, setCadastroDePessoas] = useState<Pessoa[]>([]);
   useEffect(() => {
@@ -601,6 +602,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       ...(mexeu && pessoa ? { alteradoPor: pessoa, criadoPor: inicial.criadoPor ?? pessoa } : {}),
     }),
     aoFalhar: (e) => avisar(comServidor ? e.message : 'Não consegui salvar neste navegador.'),
+    aoTrocar: lerDeNovo,
     editor: {
       // depois do schema do Roteiro (com o tipo do trecho guardado no parágrafo, #187): o reconhecimento, o teclado e a
       // trava do texto da revisão (só as marcas, ou o cadeado aberto)
@@ -1295,11 +1297,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
   // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai, como o Mandar para aprovar; o Enter envia.
   // No celular, no alto da tela
-  const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
+  const [resumoDoEnviar, setResumoDoEnviar] = useState<DOMRect | null>(null);
   const abrirOResumo = () => {
-    if (resumoDoEnvio) return;
-    const r = document.activeElement?.closest('.acao-principal')?.getBoundingClientRect() ?? document.querySelector('.acao-principal')?.getBoundingClientRect();
-    setResumoDoEnvio(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    if (resumoDoEnviar) return;
+    setResumoDoEnviar(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
     if (await mandarTrello()) await irAoProximo();
@@ -1385,7 +1386,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
           {comServidor && !doTour ? (
-            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(inicial.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(inicial.id))}>
               {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
             </GrifoDaPrioridade>
           ) : celular ? (
@@ -1455,7 +1456,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // o restaurar muda o texto: segue o cadeado, como digitar (fechado, ele chacoalha e avisa; no celular, que não muda o
   // texto da revisão, só o "ver")
   const podeRestaurar = veVersoes && restauraVersoes && !leitura && !!editor && temCadeado;
-  const doTexto: ItemDoTempoComAcoes[] = versoes.map((v, i) => ({
+  const deAgora = versoes.find((v) => v.motivo !== NA_ANTERIOR)?.n;
+  const doTexto: ItemDoTempoComAcoes[] = versoes.map((v) => ({
     quando: v.criadoEm,
     texto: fraseDaVersao(v),
     ...quemEAcaoDaVersao(v),
@@ -1465,7 +1467,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <button type="button" className="botao-texto versao-ver" aria-label={`Ver a versão ${v.n}`} onClick={(e) => setVersaoAberta({ v, origem: e.currentTarget.closest('li') })}>
           ver
         </button>
-        {podeRestaurar && i > 0 && (
+        {podeRestaurar && v.n !== deAgora && (
           <button type="button" className="botao-texto versao-restaurar" aria-label={`Restaurar a versão ${v.n}`} onClick={() => void restaurar(v)}>
             restaurar
           </button>
@@ -1645,7 +1647,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                   marcarArte({ tipo: 'bolinha', id: a.id });
                 }}
               >
-                <span className="num algarismos">{a.ordem}</span>
+                <TextoDaBolinha className="num" texto={a.ordem} />
                 <Icone nome="certo" tam={11} traco={2.8} />
               </span>
               <span className="txt">
@@ -1695,7 +1697,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 <span className="arte-linha">
                   {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
                   <span className="b">
-                    <span className="num algarismos">{ordem}</span>
+                    <TextoDaBolinha className="num" texto={ordem} />
                   </span>
                   <span className="txt">
                     <b>{nome}</b>
@@ -1848,10 +1850,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 <div className="presentes" aria-label={`Também neste roteiro: ${presentes.map((x) => x.nome).join(', ')}`}>
                   {presentes.slice(0, 4).map((x) => (
                     <span key={x.email} className="presente" style={{ background: x.cor }} title={`${x.nome} está neste roteiro`}>
-                      {x.nome.split(/\s+/).map((n) => n[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase()}
+                      <TextoDaBolinha texto={iniciais(x.nome)} />
                     </span>
                   ))}
-                  {presentes.length > 4 && <span className="presente mais"><span className="algarismos">+{presentes.length - 4}</span></span>}
+                  {presentes.length > 4 && <span className="presente mais"><TextoDaBolinha texto={`+${presentes.length - 4}`} /></span>}
                 </div>
               )}
               {comServidor && (sou || inicial.aberto) && (
@@ -1932,7 +1934,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 )}
               </nav>
             )}
-            {leitura && (
+            <FaixaDoApagado lapide={apagado} texto={saida.texto.completo} />
+            {leitura && !apagado && (
               <div className="faixa-leitura">
                 <span>Roteiro de <strong>{nomeDoCadastro(inicial.criadoPor?.email, inicial.criadoPor?.nome, cadastroDePessoas) ?? 'um colega'}</strong>. Você pode ler e exportar.</span>
                 <button className="botao" onClick={duplicarParaEditar}><Icone nome="duplicar" tam={14} /> Duplicar para editar</button>
@@ -2031,7 +2034,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               versao={versaoAberta.v}
               agora={saida.texto.completo}
               origem={versaoAberta.origem}
-              restaurar={podeRestaurar && versaoAberta.v.n !== versoes[0]?.n ? () => void restaurar(versaoAberta.v) : undefined}
+              restaurar={podeRestaurar && versaoAberta.v.n !== deAgora ? () => void restaurar(versaoAberta.v) : undefined}
               fechar={() => setVersaoAberta(null)}
             />
           )}
@@ -2091,9 +2094,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
-      {resumoDoEnvio && botao.acao === 'mandar' && (
+      {resumoDoEnviar && botao.acao === 'mandar' && (
         <ResumoDoEnviar
-          ancora={resumoDoEnvio}
+          ancora={resumoDoEnviar}
           celular={celular}
           vai={{ claquete: claqueteNoTopo, praca: meta.praca ?? '', artes: nAProduzir, complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard] }}
           pendencias={lista}
@@ -2102,7 +2105,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           oQueFaz={botao.oQueFaz}
           ir={irAsPendencias}
           enviar={() => void enviarDeVez()}
-          fechar={() => setResumoDoEnvio(null)}
+          fechar={() => setResumoDoEnviar(null)}
         />
       )}
     </div>

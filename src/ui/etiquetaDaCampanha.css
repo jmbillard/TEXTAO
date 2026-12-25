@@ -66,9 +66,11 @@
 .campanha-tirar:focus-visible { opacity: 1; }
 
 /* o "+N": um número que rola quando muda */
-.campanha-mais { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--neutro); color: var(--tinta2); font: 600 11px/1 var(--sans); overflow: hidden; }
+.campanha-mais { flex: none; display: inline-flex; align-items: center; height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border-radius: 999px; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); overflow: hidden; }
+/* o Inter sobe o "+" colado a um número; separado do número que rola, o sinal sobe por aqui */
+.campanha-mais-sinal { position: relative; top: -0.0716em; }
 .campanha-mais-n { display: inline-block; animation: campanha-mais-rola 0.32s var(--suave) both; }
-/* em `em`: dentro do `.algarismos` o número tem altura 0, e uma porcentagem dela não desloca nada */
+/* em `em`: na linha sem altura, uma porcentagem não desloca nada */
 @keyframes campanha-mais-rola { from { opacity: 0; transform: translateY(0.7em); } }
 
 /* a que chega: o carimbo (cresce, assenta), o brilho que passa e a bolinha que pinga */

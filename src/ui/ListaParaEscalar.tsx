@@ -13,7 +13,7 @@ import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BolinhasQueAbrem } from './BolinhasDaArte';
 import { Alca, BuscaNoMontar, SoParaLer, type Destino } from './ColunaDaPauta';
 import { Icone } from './icones';
-import { nomeNaLinhaFina, type AbrirClaquete } from './pecasDaPauta';
+import { ContaDaColuna, nomeNaLinhaFina, type AbrirClaquete } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca } from './pecas';
 import { useFaixaDaSanfona } from './SanfonaDaSemana';
 import { Vagas } from './vagas';
@@ -122,9 +122,7 @@ export const ListaParaEscalar = memo(function ListaParaEscalar({ claquetes, erro
     <section className="coluna-caixa coluna-producoes" aria-label="Para escalar">
       <h2 className="coluna-rotulo">
         Para escalar{' '}
-        <span className="coluna-n">
-          <span className="algarismos">{batem.length}</span>
-        </span>
+        <ContaDaColuna n={batem.length} />
       </h2>
       {erro && (
         <p className="aus-erro" role="alert">

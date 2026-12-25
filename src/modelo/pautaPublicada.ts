@@ -109,8 +109,8 @@ export interface MudancasDoRascunho {
   ehLevada: (demanda: string) => boolean;
   /** as que saíram destes dias, com a chave da claquete */
   levadas: readonly { demanda: string; dia: string; editor: string; chave: string }[];
-  /** a chave da claquete, a mesma das `levadas` */
-  chaveDe: (texto: string) => string;
+  /** a chave da claquete no dia, a mesma das `levadas` */
+  chaveDe: (texto: string, dia: string) => string;
 }
 
 const DO_PROMEIRO = 'promeiro:';
@@ -132,7 +132,7 @@ export function comORascunho(linhas: readonly LinhaDaPauta[], dias: readonly Ras
       const agora = m.ondeEsta(l.id.slice(DO_PROMEIRO.length));
       return !!agora && !mesmoLugar(agora, l);
     }
-    return l.tipo === 'claquete' && m.levadas.some((x) => mesmoLugar(x, l) && x.chave === m.chaveDe(l.texto) && !!m.ondeEsta(x.demanda));
+    return l.tipo === 'claquete' && m.levadas.some((x) => mesmoLugar(x, l) && x.chave === m.chaveDe(l.texto, l.dia) && !!m.ondeEsta(x.demanda));
   };
   const ficam = linhas.filter((l) => !saiu(l));
   const novas = dias.flatMap((d) => linhasDoRascunho(d, m));

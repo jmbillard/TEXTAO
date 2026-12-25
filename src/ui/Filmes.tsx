@@ -29,7 +29,7 @@ import { useTelaDeCelular } from "./faixa";
 import { relerComAAbaAVista } from "./aoVivo";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
-import { CRIAR_CARDS, ResumoDoEnvio } from "./ResumoDoEnvio";
+import { CRIAR_CARDS, ResumoDosCards } from "./ResumoDosCards";
 import { CriacaoDosCards } from "./CriacaoDosCards";
 import { BarraDaFileira } from "./BarraDaFileira";
 import { CartaoDaVagaDoPoster } from "./CartaoDaVagaDoPoster";
@@ -46,13 +46,14 @@ import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
 import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
 import { TituloDaPagina } from './TituloDaPagina';
 import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
+import { TextoDaBolinha } from "./TextoDaBolinha";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
    própria em cima, Sessão da Tarde embaixo), e a página grande embaixo. Cada card tem uma marca só, da conferência
    com o banco: ✓ pronto, ! pede atenção (abre o balão com a pergunta) ou o Trello (já tem card). O filme que a leitura
    pôs por engano na Sessão da Tarde deixa "???" na vaga do pôster dele em cima: arrastado até lá, ele pede a sessão,
-   a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDoEnvio`) cria os cards dos
+   a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDosCards`) cria os cards dos
    prontos de toda a prévia; o que der erro mostra o motivo e vai na próxima vez que criar os cards. "Ler página de novo" lê a página outra
    vez com a IA e guarda o que foi corrigido à mão; o filme corrigido (ou enviado) que a leitura nova não achou fica com
    um !, e a pessoa decide se ele fica ou sai.
@@ -97,10 +98,10 @@ export function Presentes({ pessoas, texto }: { pessoas: PessoaNaPrevia[]; texto
     >
       {pessoas.slice(0, 5).map((c) => (
         <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>
-          {iniciais(c.nome)}
+          <TextoDaBolinha texto={iniciais(c.nome)} />
         </span>
       ))}
-      {pessoas.length > 5 && <span className="presente mais"><span className="algarismos">+{pessoas.length - 5}</span></span>}
+      {pessoas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${pessoas.length - 5}`} /></span>}
       {texto && (
         <span className="na-fila-texto">
           {pessoas.length === 1 ? `${primeiro(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}
@@ -823,7 +824,7 @@ function PreviaAberta({
             largura={400}
             className="balao-do-envio"
             antes={
-              <ResumoDoEnvio
+              <ResumoDosCards
                 className="no-balao"
                 previaId={previa.id}
                 seq={seq}

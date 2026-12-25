@@ -29,6 +29,7 @@ import { DE_ONDE, SufixoDasVersoes, NomeComVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* As peças da Pauta: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
@@ -45,7 +46,17 @@ export function RetratoDaPauta({ nome, noAr = false }: { nome: string; noAr?: bo
   const leitura = noAr ? { role: 'img', 'aria-label': 'no ar agora', title: 'no ar agora' } : { 'aria-hidden': true };
   return (
     <span className={`pauta-avatar${noAr ? ' no-ar' : ''}`} {...leitura}>
-      {nome ? <span className="iniciais">{iniciais(nome)}</span> : '–'}
+      <TextoDaBolinha texto={nome ? iniciais(nome) : '–'} />
+    </span>
+  );
+}
+
+/** O número no título de uma coluna do Montar ("Para distribuir", "Sem escala", "Ausentes") e do "Para escalar": a
+    bolinha neutra. `rotulo`, o que o leitor de tela ouve no lugar do número. */
+export function ContaDaColuna({ n, rotulo }: { n: number; rotulo?: string }) {
+  return (
+    <span className="coluna-n" aria-label={rotulo}>
+      <TextoDaBolinha texto={n} />
     </span>
   );
 }

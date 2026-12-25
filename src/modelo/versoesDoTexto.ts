@@ -15,6 +15,12 @@ export interface VersaoGuardada {
   doEscrito?: boolean;
 }
 
+/** O motivo da versão nova que tomou o lugar da anterior: dali em diante, o texto do roteiro é outro. */
+export const SUBSTITUIU = 'substituiu a versão anterior';
+
+/** O motivo do texto que alguém escreveu na versão que saiu do lugar: fica no histórico, e nunca é o texto de agora. */
+export const NA_ANTERIOR = 'escreveu na versão anterior';
+
 /** O que cada motivo guardado diz, depois do nome de quem fez. */
 /* #417 (decisão do usuário): a primeira versão do roteiro que chegou de um arquivo ou de um colado (o subido na Fila,
    "criação"; o começado de fora na escrita, "começou do arquivo" e "começou do colado") é de quem subiu: quem escreveu é
@@ -91,6 +97,56 @@ export function juntarNoTempo<T extends { quando: string }>(...listas: readonly 
     .map((x, i) => ({ x, i }))
     .sort((a, b) => t(b.x) - t(a.x) || a.i - b.i)
     .map((o) => o.x);
+}
+
+/** Só as letras do texto, um parágrafo por linha, sem os vazios: diz se dois textos têm a mesma escrita. */
+export function soOTexto(doc: NoJSON): string {
+  const linhas: string[] = [];
+  const andar = (no: NoJSON) => {
+    const filhos = no.content ?? [];
+    if (filhos.some((f) => f.type === 'text')) linhas.push(filhos.map((f) => f.text ?? '').join('').trim());
+    else filhos.forEach(andar);
+  };
+  andar(doc);
+  return linhas.filter(Boolean).join('\n');
+}
+
+/** `maior` é `menor` com um trecho contínuo a mais, num lugar só: quem seguiu escrevendo ali, sem mexer no resto. */
+export function soUmTrechoAMais(menor: string, maior: string): boolean {
+  if (menor.length >= maior.length) return false;
+  let i = 0;
+  while (i < menor.length && menor[i] === maior[i]) i++;
+  return menor.slice(i) === maior.slice(maior.length - (menor.length - i));
+}
+
+/** O que a troca de versão decide na meta: vale o do roteiro de agora, também para o texto que veio da anterior. */
+const DA_TROCA = ['letra', 'versao', 'substituiu', 'substitui', 'v2De', 'naProducao', 'status', 'revisar'] as const satisfies readonly (keyof Meta)[];
+/** O que o app preenche sozinho: a diferença nele não é de ninguém. */
+const DO_APP = new Set<string>([...DA_TROCA, 'jaExistem', 'sugestoesRedator'] satisfies (keyof Meta)[]);
+
+/** O valor com as chaves em ordem e sem os vazios: a sala e o JSON guardam o mesmo conteúdo de jeitos diferentes. */
+function semVazios(valor: unknown): unknown {
+  if (Array.isArray(valor)) return valor.length ? valor.map(semVazios) : undefined;
+  if (typeof valor !== 'object' || valor === null) return valor === null || valor === '' || valor === false ? undefined : valor;
+  const pares = Object.entries(valor).map(([k, v]) => [k, semVazios(v)] as const).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
+  return pares.length ? Object.fromEntries(pares) : undefined;
+}
+
+/** O que alguém escreveu no roteiro, para comparar: o texto com as marcas de arte, e a meta sem o que o app preenche. */
+export function conteudoEscrito(meta: Partial<Meta>, doc: NoJSON): { meta: string; doc: string } {
+  const atributos = (attrs?: Record<string, unknown>) => JSON.stringify(semVazios(attrs)) ?? '';
+  const no = (n: NoJSON): string => {
+    if (n.type === 'text') return (n.marks ?? []).map((m) => `[${m.type}${atributos(m.attrs)}]`).sort().join('') + (n.text ?? '') + (n.marks?.length ? '[/]' : '');
+    return `<${n.type}${atributos(n.attrs)}>${(n.content ?? []).map(no).join('')}</>`;
+  };
+  return { meta: JSON.stringify(semVazios(Object.fromEntries(Object.entries(meta).filter(([k]) => !DO_APP.has(k))))) ?? '', doc: no(doc) };
+}
+
+/** A meta de quem escreveu na anterior, com a letra, a versão e o resto da troca como estão no roteiro de agora. */
+export function metaNaDeAgora(dela: Partial<Meta>, agora: Partial<Meta>): Partial<Meta> {
+  const decidido = new Set<string>(DA_TROCA);
+  const so = (meta: Partial<Meta>, daTroca: boolean) => Object.fromEntries(Object.entries(meta).filter(([k]) => decidido.has(k) === daTroca));
+  return { ...so(dela, false), ...so(agora, true) };
 }
 
 /** O texto corrido de uma versão guardada, o mesmo que o "ver" compara (#401). */

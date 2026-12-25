@@ -99,6 +99,8 @@
      agendas, a Pauta, as prévias, a barra do topo) */
   --largura-leitura: 1060px;
   --largura-quadro: 1680px;
+  /* a margem do logo (#634): a barra do topo e o título das telas começam nela; 16 px no celular */
+  --margem-do-logo: 32px;
   --sans: 'Inter Variable', Inter, -apple-system, 'Segoe UI', sans-serif;
   --serifa: 'Newsreader Variable', Newsreader, Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -237,6 +239,7 @@
 :root[data-textura='sem'] { --folha-fibras: none; --folha-grao: none; }
 /* os pontos são a textura da folha de escrita e da revisão: saem com ela e, como as fibras, ficam só no estilo Clássico */
 :root:is([data-textura='sem'], [data-estilo]) { --folha-pontos: none; }
+@media (max-width: 600px) { :root { --margem-do-logo: 16px; } }
 
 /* =========================================================
    Base
@@ -255,6 +258,15 @@ body {
   font: 400 14px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+/* a página tem a mesma largura com e sem a barra de rolagem da janela, em toda tela: 100vw - 100% é a barra que está à
+   vista e, sem ela, entra o recuo da mesma largura (a `--largura-da-barra`, do larguraDaBarra.ts). O que é fixo na
+   janela segue a página: à direita, soma o `--recuo-da-barra`; no meio, usa `left: var(--centro-da-pagina)`. Sem transição: com o movimento reduzido, a regra geral a
+   poria em tudo, e a página andaria por um quadro */
+html { --centro-da-pagina: calc(50% - var(--recuo-da-barra, 0px) / 2); }
+@media screen and (min-width: 601px) {
+  html { --recuo-da-barra: max(0px, calc(var(--largura-da-barra, 0px) - (100vw - 100%))); }
+  body { padding-right: var(--recuo-da-barra); transition: none !important; }
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -338,7 +350,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 
 /* Avisos e soltar arquivo */
 /* o aviso solto: a mesma pílula preta da caixinha do desfazer (#171), no mesmo lugar, sem o botão */
-.avisos { position: fixed; left: 16px; right: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
+.avisos { position: fixed; left: 16px; right: calc(16px + var(--recuo-da-barra, 0px)); bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
 .aviso {
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
@@ -376,7 +388,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .biblioteca { max-width: var(--largura-leitura); margin: 0 auto; padding: 72px 24px 96px; display: flex; flex-direction: column; gap: 32px; }
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
    Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
-.barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; }
+.barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo); }
 /* o logo não é o título da tela (#634): o `h1` é o da página. O corpo e o peso continuam os de antes. */
 .bib-marca { font-size: 2em; font-weight: 700; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
@@ -431,7 +443,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* a entrada da Pauta (#94), ao lado do logo; no celular, só o ícone */
 /* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
 .biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
-@media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: 32px; } }
+@media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: var(--margem-do-logo); } }
 .marca {
   width: 40px; height: 40px; border-radius: 11px; background: var(--tinta); color: var(--papel); flex-shrink: 0;
   font: 500 italic 24px/1 var(--serifa); display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
@@ -899,25 +911,40 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-/* As iniciais dentro de um círculo (#474) e o número das bolinhas, num span próprio: `.iniciais` e `.algarismos` (no
-   Inter, os algarismos têm a altura das maiúsculas). A linha de base não sai das métricas da fonte, que o navegador
-   arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
-   maiúscula abaixo do meio (a soma arredondada junto, para o diâmetro ímpar), e o texto pousa no pé dele. Assim o
-   fundo e o texto arredondam juntos, e a posição não muda de um lugar para o outro. Pede um círculo ou uma pílula de
-   altura fixa; o número num `::after` não leva o calço, e aí a linha tem a altura da bolinha. */
-.cu-bolinha > .iniciais, .pauta-avatar > .iniciais, .comentario-avatar > .iniciais { padding-left: 0.02em; }
-.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) > .iniciais { padding-left: 0.04em; }
-@supports (height: round(1cap, 1px)) {
-  .iniciais, .algarismos { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
-  .iniciais::before, .algarismos::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula, 1cap / 2)), 1px); }
-}
 /* O título em serifa no meio da linha dele: a métrica da fonte deixa a maiúscula uns 3 px alta. A caixa vai da maiúscula
    à linha de base, e o resto da linha (1,15) entra igual em cima e embaixo: a altura não muda. O recuo guarda a perna do
    "ç" de quem corta o que passa. Sem o `text-box`, fica como a fonte manda. */
 @supports (text-box: trim-both cap alphabetic) {
   .prod-grupo-nome > span:first-child, .banco-pasta .hoje-bloco-cabeca h2, .cfg-ta-nome { text-box: trim-both cap alphabetic; padding-block: calc((1.15em - 1cap) / 2); }
 }
-.perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
+/* O texto dentro de uma bolinha (ui/TextoDaBolinha.tsx): um span do tamanho dela. O navegador encaixa o fundo da bolinha no
+   pixel da tela, mas deixa o texto na fração em que caiu; a escala do `transform` faz o span encaixar no mesmo pixel do
+   fundo, e o texto anda junto com o círculo em qualquer posição e zoom. Na altura, o texto pousa no pé do ::before.
+   O tamanho da bolinha é arredondado a pixels inteiros da tela (`--pixel-da-tela`, que o `TextoDaBolinha.tsx` mantém): com 30,8 px, o
+   círculo pintado oscila entre 30 e 31 conforme a posição, e o centro anda meio pixel.
+   A bolinha muda de tamanho pelas opções: `--bolinha` (a altura), `--letra` (o corpo), `--folga` (os lados da pílula) e
+   `--entre-letras` (em `em`, sem a unidade). O `tests/regras-de-ui.test.ts` barra o tamanho escrito por fora delas. */
+:root {
+  --pixel-da-tela: 1px;
+  /* o número no fim do trecho comentado, um ::after de 15 px onde a peça não cabe (o texto se edita): do alto da bolinha
+     à linha sem altura que põe o meio do algarismo no meio dela. O navegador arredonda a subida (0,96875em) e a
+     descida (0,2412em) do Inter ao pixel da tela, cada uma por si, e a conta desfaz isso */
+  --alto-do-numero-no-trecho: calc(round(calc(7.5px + 0.3638em), var(--pixel-da-tela)) - (round(0.96875em, var(--pixel-da-tela)) - round(0.2412em, var(--pixel-da-tela))) / 2);
+}
+.texto-da-bolinha {
+  display: block; align-self: stretch; justify-self: stretch; width: 100%; height: 100%; line-height: 0; text-align: center; white-space: nowrap;
+  letter-spacing: calc(var(--entre-letras, 0) * 1em); text-rendering: geometricPrecision;
+  /* não se vê: a escala é que faz o navegador encaixar o span no pixel (só com o "translate", ele guarda a fração) */
+  transform: scaleX(1.0001);
+}
+/* `--meia-maiuscula`: da linha de base ao meio das maiúsculas, em `em`; 0,3638 no Inter */
+.texto-da-bolinha::before { content: ''; display: inline-block; height: calc(50% + var(--meio-do-sinal, var(--meia-maiuscula, 0.3638)) * 1em); }
+/* a largura do número em pixels inteiros da tela, como o resto da bolinha */
+@supports (min-width: calc-size(max-content, round(up, size, 1px))) {
+  .texto-da-bolinha { min-width: calc-size(max-content, round(up, size, var(--pixel-da-tela))); }
+}
+.texto-da-bolinha.largura-fixa { translate: calc(var(--desvio-tabular) * 1em); }
+.perfil-avatar { width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11px)/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 16px; border-radius: 14px; background: var(--cartao);
@@ -932,30 +959,31 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
-/* #638: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
-   página), e nada passa da janela. A dica escondida de um caminho perto da borda não alarga a página (o clip corta só
-   de lado; o menu e a dica que descem continuam à vista). #639: o "Ver como" fica a 4 px do logo com qualquer vão (o
-   recuo negativo do `.caminho-area` é do vão de 16 px), e o botão dele aperta os lados */
+/* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
+   até 680 (o logo diminui) e 2 px até 620 (cada caminho fechado perde 2 px de largura). #639: o "Ver como" fica a 4 px do
+   logo com qualquer vão, e o botão dele aperta os lados. A dica que passa da borda não alarga a página (o clip corta só
+   de lado; o menu e a dica que descem continuam à vista) */
 @media (min-width: 601px) and (max-width: 760px) {
-  .barra-topo { --vao-da-barra: 6px; gap: var(--vao-da-barra); overflow-x: clip; }
+  .barra-topo { --vao-da-barra: clamp(2px, 2px + round(up, 100vw - 620px, 60px) / 30, 6px); gap: var(--vao-da-barra); overflow-x: clip; }
+  .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  .barra-topo .caminhos-do-topo { margin-left: 0; }
-  .barra-topo .caminhos-do-topo > a { padding-inline: 6px; }
+  /* #640: quando nem assim o perfil cabe (a demonstração, os sete caminhos, os colegas na fila), a barra usa primeiro
+     24 px do recuo da direita (o `::after`) e depois os caminhos fechados estreitam, até 24 px. A largura deles vem do
+     recuo de cada lado, que anda junto com o nome ao abrir e fechar */
+  .barra-topo::after { content: ''; flex: 1000000 1 0; max-width: 24px; margin-left: calc(-24px - var(--vao-da-barra)); }
+  .barra-topo > .caminhos-do-topo { flex-shrink: 1; min-width: 0; }
+  .barra-topo .caminhos-do-topo > a { min-width: 24px; padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
+  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
+  /* quem está com a fila aberta fica só nas bolinhas (os nomes vão na dica), inteiras: com muitos colegas, elas se
+     sobrepõem mais, junto com os caminhos que estreitam. A dica comprida de um caminho quebra em duas linhas */
+  .barra-topo .na-fila { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); flex: 0 3 auto; }
+  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+  .barra-topo .na-fila-texto { display: none; }
+  .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
-/* até 680 px, com o caminho aberto mais longo (Campanhas) e o menu "Ver como", o logo diminui e os vãos apertam mais */
-@media (min-width: 601px) and (max-width: 680px) {
-  .barra-topo { --vao-da-barra: 4px; }
-  .barra-topo .bib-marca .logo-app { font-size: 22px; }
-  .barra-topo .caminhos-do-topo { gap: 0; }
-  .barra-topo .caminhos-do-topo > a { padding-inline: 4px; }
-}
-/* até 620 px, a Chefe em Campanhas (o "Ver como" e o caminho aberto mais longo) ainda encostava o perfil na borda, e o clip
-   cortava o contorno do foco dele: os vãos da barra apertam mais, e cada caminho fechado perde 2 px de largura */
-@media (min-width: 601px) and (max-width: 620px) {
-  .barra-topo { --vao-da-barra: 2px; }
-  .barra-topo .caminhos-do-topo > a { min-width: 42px; }
-}
+@media (prefers-reduced-motion: reduce) { .barra-topo .caminhos-do-topo > a { transition-property: color, background-color; } }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 
@@ -998,7 +1026,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* Linha do tempo */
 .linha-do-tempo {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 6px;
+  position: fixed; left: var(--centro-da-pagina); bottom: 20px; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 6px;
   border-radius: 22px; background: var(--cartao); box-shadow: var(--sombra-menu); animation: subir 0.3s var(--suave);
 }
 .linha-do-tempo input[type='range'] {
@@ -1024,7 +1052,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
 .presentes { display: flex; padding-left: 6px; }
 .presente {
-  width: 28px; height: 28px; margin-left: -6px; border-radius: 50%; color: #fff; font: 600 10.5px/28px var(--sans); text-align: center;
+  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
   box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
@@ -1194,7 +1222,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .artes .txt > span { font-size: 12px; color: var(--tinta2); }
 .artes .txt > span.pede { color: var(--tinta3); }
 /* o fundo puxado meio tom para a tinta: o número passa de 4,5:1 no claro e no escuro (auditoria do card, F7) */
-.artes .b { flex: none; display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 10.5px var(--sans); }
+.artes .b { flex: none; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 19px), var(--pixel-da-tela)); height: round(var(--bolinha, 19px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 var(--letra, 10.5px)/1 var(--sans); }
 .artes li.ativa .arte-linha { background: var(--neutro); }
 
 /* miniatura: onde a arte entra no quadro */
@@ -1561,7 +1589,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    card aberto; o "Desfazer" em texto sublinhado, o × que fecha e o trilho do tempo, que encolhe até o fim do prazo.
    Sobe com o surgir e desce esmaecendo. No celular, na largura da tela, com os alvos no tamanho do dedo. */
 .desfazer {
-  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
   display: flex; align-items: center; gap: 14px; box-sizing: border-box; max-width: min(560px, calc(100vw - 32px)); overflow: hidden;
   padding: 10px 8px 10px 18px; border-radius: 12px; background: var(--tinta); color: var(--papel);
   box-shadow: var(--sombra-menu); font: 500 13.5px/1.35 var(--sans); animation: surgir 0.25s var(--suave);
@@ -1592,7 +1620,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (prefers-reduced-motion: reduce) { .desfazer-trilho { animation: none !important; } }
 /* a pilha (a opção `caixinhas`, #594): uma caixinha em cima da outra, cada uma na sua vaga, que abre e fecha (as Vagas) */
 .desfazer-pilha {
-  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
   display: flex; flex-direction: column; align-items: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); pointer-events: none;
 }
 .desfazer-pilha .vaga-dentro { padding-top: 8px; }
@@ -1670,7 +1698,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 .estatisticas {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; height: 34px;
-  padding: 0 max(20px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(20px, env(safe-area-inset-left, 0px));
+  padding: 0 calc(max(20px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)) env(safe-area-inset-bottom, 0px) max(20px, env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--mesa) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid var(--regua); font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; overflow: hidden;
 }
@@ -1720,8 +1748,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    monocromática na escolha que não está aberta, cheia do laranja com o número no `--no-ultra` na aberta. A troca
    desliza nas cores (`--rapido`); o número que muda pula de leve */
 .prod-conta.na-escolha {
-  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px;
-  background: var(--papel); color: var(--tinta2); font: 600 11px/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border: 1px solid var(--tinta3); border-radius: 10px;
+  background: var(--papel); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
   transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .prod-conta.na-escolha.escolhida { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
@@ -2037,7 +2065,7 @@ a.ficha-marca.trello { text-decoration: none; }
 /* No Trello: os enviados numa semana de agenda, abaixo da revisão, na largura toda da tela.
    A fila de revisão continua com a largura dela; a seção vem logo depois, fora da coluna. */
 .biblioteca:has(+ .secao-trello) { padding-bottom: 28px; }
-.secao-trello { position: relative; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px 96px; }
+.secao-trello { position: relative; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo) 96px; }
 .secao-trello-topo { display: flex; align-items: baseline; gap: 16px; padding-top: 26px; margin-bottom: 16px; border-top: 1px solid var(--regua); }
 h2.titulo-da-agenda { margin: 0; font: 400 30px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); display: inline-flex; align-items: baseline; gap: 10px; }
 h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); }
@@ -2402,7 +2430,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* a comparação por cima da fila (B-S3, a auditoria de 22/12/2026): o véu é o fundo do tema, opaco e sem desfoque; a
    fila fica lá atrás, montada, e some no esmaecer da abertura */
 .comparar.lightbox {
-  position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; inset: 0; z-index: 60; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain;
   background: var(--mesa-fundo, var(--mesa));
   animation: abrir-lightbox var(--medio) var(--suave) both;
 }
@@ -2649,7 +2677,7 @@ html.com-cursor-meu body *:not(input):not(textarea):not(select):not([contentedit
 html { cursor: var(--cursor-meu, auto); }
 html.com-cursor-meu { min-height: 100%; }
 /* o servidor respondeu, mas não reconheceu o login: tudo fica só neste navegador */
-.faixa-sem-login { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 32px));
+.faixa-sem-login { position: fixed; left: var(--centro-da-pagina); bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 32px));
   padding: 10px 16px; border-radius: 10px; background: var(--ultra-tinta); color: var(--papel); font: 500 13.5px/1.4 var(--sans); box-shadow: var(--sombra-menu); text-align: center; }
 .faixa-sem-login a { color: #fff; }
 /* tirar da fila um card que já foi para o Trello: a lixeira aparece no hover, como nas fichas */
@@ -2915,9 +2943,9 @@ html.com-cursor-meu { min-height: 100%; }
 
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
-  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
-  font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
+  position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
@@ -2992,11 +3020,10 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .pagina.filmes { min-height: 100vh; }
 .pagina.filmes .cad-topo { max-width: var(--largura-quadro); }
 /* com a linha do logo da fila (#159), a volta para as prévias fica embaixo dela, na largura da prévia */
-.filmes-volta { max-width: var(--largura-quadro); margin: 0 auto; padding: 4px 32px 0; }
-.filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 60px; display: grid; gap: 10px; }
+.filmes-volta { max-width: var(--largura-quadro); margin: 0 auto; padding: 4px var(--margem-do-logo) 0; }
+.filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 60px; display: grid; gap: 10px; }
 /* uma margem esquerda só (#634): o título, o convite e as prévias começam onde a agenda começa, na largura de leitura */
 .filmes-inicio > :not(.agenda-filmes) { max-width: calc(var(--largura-leitura) - 56px); }
-@media (max-width: 600px) { .filmes-inicio { padding-inline: 16px; } }
 .filmes-inicio > .vaga-y { --vaga-gap: 10px; }
 .filmes-inicio > .titulo-da-pagina { margin-bottom: 10px; }
 .ficha-previa { display: grid; gap: 3px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-folha); padding: 14px 18px; font: inherit; color: inherit; cursor: pointer; transition: border-color var(--rapido) var(--suave); }
@@ -3107,7 +3134,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
 @media (prefers-reduced-motion: reduce) { .previa-pagina .cartao-filme, .cartao-filme .cf-poster, .veu-da-fileira { transition: none; } }
 /* a barra da fileira, presa ao pé da tela: os botões de largura fixa ficam no mesmo lugar de uma fileira à outra */
-.barra-da-fileira { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
+.barra-da-fileira { position: fixed; bottom: 14px; left: var(--centro-da-pagina); transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
 .barra-da-fileira .seta { width: 104px; height: 34px; flex: none; border: 0; border-radius: 17px; background: transparent; color: var(--tinta); font: 600 13.5px var(--sans); cursor: pointer; }
 .barra-da-fileira .seta:hover:not(:disabled) { background: var(--neutro); }
 .barra-da-fileira .seta:disabled { opacity: 0.3; cursor: default; }
@@ -3302,16 +3329,16 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .pagina * { -webkit-tap-highlight-color: transparent; }
 
   /* ---- o topo: o logo (menor), quem está online (só o avatar), a lupa (#209) e o usuário ---- */
-  .barra-topo { position: relative; height: 60px; padding: 0 10px 0 16px; gap: 2px; }
+  .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
   .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
-  .barra-topo .na-fila .presente { width: 30px; height: 30px; font-size: 11px; }
+  .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }
   .perfil-botao:not(.falta) { width: 44px; height: 44px; padding: 0; border-radius: 22px; justify-content: center; background: none; }
-  .perfil-avatar { width: 34px; height: 34px; }
+  .perfil-avatar { --bolinha: 34px; }
   .perfil-painel input { font-size: 16px; }
 
   /* ---- o título, a contagem e os filtros ---- */
@@ -3374,7 +3401,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* ---- a Agenda (#40): a faixa de dias arrastada com o dedo, dois à vista, abrindo em hoje e amanhã ---- */
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
   /* a rolagem da página não se ancora na agenda; o que passa da largura (os alvos nas pontas) não alarga a página */
-  .secao-trello { padding: 0 16px 64px; overflow-x: clip; overflow-anchor: none; }
+  .secao-trello { padding: 0 var(--margem-do-logo) 64px; overflow-x: clip; overflow-anchor: none; }
   /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26 nov ›; embaixo, o resumo e o "voltar para hoje", com o
      lugar dele guardado (nada pula quando ele aparece) */
   .secao-trello-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo nav' 'crit crit' 'conta conta'; align-items: center; gap: 0 8px; padding-top: 12px; margin-bottom: 4px; }
@@ -3511,7 +3538,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .artes.so-lista li { min-height: 48px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .artes.so-lista .arte-linha { min-height: 48px; gap: 10px; padding: 4px 0; }
   /* a bolinha: o desenho de sempre, o alvo de 44px */
-  .artes.so-lista .b { position: relative; min-width: 22px; height: 22px; font-size: 11.5px; }
+  .artes.so-lista .b { position: relative; --bolinha: 22px; --letra: 11.5px; }
   .artes.so-lista .b::after { content: ''; position: absolute; inset: -11px -11px -11px -16px; }
   .artes .txt b { font-size: 14px; }
   .artes.so-lista .cx { width: 44px; height: 44px; margin: 0; align-items: center; }

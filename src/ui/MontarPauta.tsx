@@ -12,8 +12,8 @@ import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, VersoesNoMontar, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { chaveDaClaqueteNoPadrao, semAcento } from '../modelo/vocabularios';
-import { cruzarComAProducao, diaEmSaoPaulo, diaVizinho, infoNoPadrao, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
+import { semAcento } from '../modelo/vocabularios';
+import { chaveNoDia, cruzarComAProducao, diaEmSaoPaulo, diaVizinho, infoNoPadrao, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
 import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
@@ -39,6 +39,7 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { dataPorExtenso } from './util';
 import { useDeslize } from './movimentoDasProducoes';
 import { useColunaQueCabe } from './colunaQueCabe';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* Montar a pauta (#123): a tela em que a coordenação monta o rascunho do dia, numa grade parecida com a planilha
    (a alternativa A do protótipo aprovado). Abas com os dias da semana, cada uma com o estado do dia (vazio ou
@@ -152,8 +153,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [fora, setFora] = useState<{ dia: string; nomes: string[] | null } | null>(null);
   const avisarFora = useCallback((dia: string, nomes: string[] | null) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
-  // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e a chave)
-  const aCaminho = useRef(new Map<string, { dia: string; chave: string }>());
+  // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e quem é a mesma)
+  const aCaminho = useRef(new Map<string, EscolhaACaminho>());
   // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
   const [colando, setColando] = useState(false);
   useEffect(() => setColando(false), [dia]);
@@ -533,11 +534,13 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     const id = novoId('d');
     const marca = `${diaDosDados} ${c.chave}`;
     // a chave do texto como o servidor o grava: a Produção "28/12 AH" fica no dia como "28/12 (AH)"
-    const chave = chaveNoDia(demandaNoPadrao(c.claquete, diaDosDados));
-    aCaminho.current.set(id, { dia: diaDosDados, chave });
+    const chaveDe = chaveNoDia(producoesDoDia ?? [], diaDosDados, (k) => semPracaNoFim(k, pracasRegistradas(), [MARCA_TODAS]));
+    const chave = chaveDe(demandaNoPadrao(c.claquete, diaDosDados));
+    const ehAMesma = (texto: string) => chaveDe(texto) === chave;
+    aCaminho.current.set(id, { dia: diaDosDados, mesma: ehAMesma });
     setEscolhidas((x) => new Set([...x, marca]));
     // a que a tela já mostra no dia (a lista de onde se escolheu é de antes) não aparece de novo: o servidor diz com quem
-    const mesma = (x: { texto: string }) => chaveNoDia(x.texto) === chave;
+    const mesma = (x: { texto: string }) => ehAMesma(x.texto);
     const naGrade = posicoesAgora.current.some((p) => p.demandas.some(mesma));
     if (onde && !naGrade) setChegou(id);
     return naColuna(
@@ -1006,17 +1009,17 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   );
 }
 
-/** A chave de uma claquete escrita no dia: a da lista "Das Produções" (a mesma com que o servidor recusa a repetida). */
-const chaveNoDia = (texto: string) => semPracaNoFim(chaveDaClaqueteNoPadrao(texto), pracasRegistradas(), [MARCA_TODAS]);
+/** Uma escolha com a gravação a caminho; `mesma` diz se um texto do dia é ela (a regra do servidor, `chaveNoDia`). */
+type EscolhaACaminho = { dia: string; mesma: (texto: string) => boolean };
 
 /**
  * As posições do servidor com as escolhas a caminho que a tela já mostra nelas e ele ainda não gravou. A que ele já tem
  * numa posição fica onde está lá.
  */
-function comAsEscolhasNaGrade(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], aCaminho: ReadonlyMap<string, { dia: string; chave: string }>): PosicaoDaEscala[] {
+function comAsEscolhasNaGrade(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], aCaminho: ReadonlyMap<string, EscolhaACaminho>): PosicaoDaEscala[] {
   let posicoes = d.posicoes;
   for (const [id, escolha] of aCaminho) {
-    if (escolha.dia !== d.dia || posicoes.some((p) => p.demandas.some((x) => x.id === id || chaveNoDia(x.texto) === escolha.chave))) continue;
+    if (escolha.dia !== d.dia || posicoes.some((p) => p.demandas.some((x) => x.id === id || escolha.mesma(x.texto)))) continue;
     for (const p of naTela) {
       const i = p.demandas.findIndex((x) => x.id === id);
       if (i >= 0) posicoes = acrescentarDemanda(posicoes, p.id, p.demandas[i], p.demandas[i + 1]?.id ?? null) ?? posicoes;
@@ -1029,11 +1032,11 @@ function comAsEscolhasNaGrade(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[]
  * "Para distribuir" do servidor (`d` já com as escolhas na grade) com as escolhas a caminho que a tela mostra nela. A que
  * está indo para uma posição sai da lista: o servidor a leva para lá.
  */
-function comAsEscolhasNaLista(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], lista: readonly DemandaParaDistribuir[], aCaminho: ReadonlyMap<string, { dia: string; chave: string }>): DemandaParaDistribuir[] {
+function comAsEscolhasNaLista(d: DiaDaEscala, naTela: readonly PosicaoDaEscala[], lista: readonly DemandaParaDistribuir[], aCaminho: ReadonlyMap<string, EscolhaACaminho>): DemandaParaDistribuir[] {
   let nova = d.paraDistribuir ?? [];
   for (const [id, escolha] of aCaminho) {
     if (escolha.dia !== d.dia) continue;
-    const mesma = (x: { id: string; texto: string }) => x.id === id || chaveNoDia(x.texto) === escolha.chave;
+    const mesma = (x: { id: string; texto: string }) => x.id === id || escolha.mesma(x.texto);
     if (naTela.some((p) => p.demandas.some((x) => x.id === id))) nova = nova.filter((x) => !mesma(x));
     else {
       const minha = lista.find((x) => x.id === id);
@@ -1508,7 +1511,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               // sem tirar o foco do campo
               onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
             >
-              <span className="pauta-avatar"><span className="iniciais">{iniciais(o.nome)}</span></span>
+              <span className="pauta-avatar"><TextoDaBolinha texto={iniciais(o.nome)} /></span>
               <span className="menu-texto">
                 <strong>{o.nome}</strong>
                 <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
@@ -1522,7 +1525,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               className={`menu-item montar-nome-novo${noNomeNovo ? ' ativo' : ''}`}
               onMouseDown={(e) => (e.preventDefault(), escolher(escrito))}
             >
-              <span className="pauta-avatar">+</span>
+              <span className="pauta-avatar"><TextoDaBolinha texto="+" /></span>
               <span className="menu-texto">
                 <strong>usar “{escrito}” como nome novo</strong>
                 <small>fica pendente nos Cadastros</small>

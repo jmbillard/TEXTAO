@@ -4,7 +4,7 @@
    O movimento: o conteúdo dos dias na troca de semana (trocaDeSemana.ts), o número da contagem virando, a busca
    recolhendo; com o movimento reduzido, tudo só esmaece. O dia aberto fica em diaDaPauta.css. */
 
-.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 120px; }
+.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 120px; }
 .pauta .cad-topo { max-width: 1680px; padding-left: 32px; padding-right: 32px; }
 .pauta .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 
@@ -18,7 +18,7 @@
 .pauta-lendo { margin: 0; color: var(--tinta3); font: 400 14px/1.4 var(--sans); }
 .pauta-nada { padding: 6px 0; }
 
-.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 10.5px var(--sans); letter-spacing: 0.02em; }
+.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 10.5px)/1 var(--sans); --entre-letras: 0.02; }
 /* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
    no Cyber, quadrado) */
 .pauta-avatar.no-ar { outline: 2px solid var(--ultra); outline-offset: 2px; }
@@ -102,7 +102,7 @@
 
 /* ---------- tablet e celular ---------- */
 @media (max-width: 1024px) {
-  .pauta-pagina { padding: 14px 32px 100px; }
+  .pauta-pagina { padding: 14px var(--margem-do-logo) 100px; }
   .pauta .cad-topo { padding-left: 16px; padding-right: 16px; }
 }
 @media (max-width: 640px) { .pauta-aviso-botao { height: 28px; padding: 0 10px; font-size: 12px; } }
@@ -162,5 +162,3 @@ html.com-dias-presos { scroll-padding-top: 48px; }
 .pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 20px 0 0; }
 .pauta-para-escalar .coluna-todas { align-self: flex-start; }
 .pauta-para-escalar-aviso { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-
-@media (max-width: 600px) { .pauta-pagina { padding-inline: 16px; } }

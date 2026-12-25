@@ -390,7 +390,8 @@ letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou
 (a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
 edição escreve a versão dia por extenso, "(DIA)" (#334). No nome do arquivo e da Produção, toda letra sozinha no fim é a
 letra da chamada, também M, P, N e H: no card, na chave e na pasta ("Luta 25/10 N", nunca "Luta 25/10 (N)"). A letra A
-sai do nome ("Luta 25/10 A" é "Luta 25/10"). Na pauta, o D sozinho também é a letra, como o B e o C; M, P, N, A e H
+logo depois da data (também com o ano, "-2", "V2", "Manut" ou a praça antes dela) sai do nome ("Luta 25/10 A" é "Luta 25/10"); noutro lugar ela é do nome
+("Copa 28/12 Serie A"). Na pauta, o D sozinho também é a letra, como o B e o C; M, P, N, A e H
 sozinhos são o código.
 _Evitar_: versão (sozinha), opção
 
@@ -2413,7 +2414,8 @@ da data, pela leitura da pauta), senão as feitas à mão (o código digitado no
 roteiro (#442: o código no apelido não vence mais a pauta). O nome da claquete (o do arquivo
 que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D", "N" ou "B" no nome não viram código. O
 arquivo não traz o código, que só vem da pauta: o card e a Produção ficam com o nome como veio ("25/10 Dp", nunca
-"25/10 (DP)"), e o código solto de mais de uma letra só sai da chave e da pasta. A ordem
+"25/10 (DP)"), e o código solto de mais de uma letra só sai da chave e da pasta. "25/10 Dp", "25/10 Manut" e "25/10 N" são outras
+Produções, e não a "25/10": a pergunta de V2 não oferece uma pela outra, e as duas cabem no mesmo dia da pauta. A ordem
 (#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão

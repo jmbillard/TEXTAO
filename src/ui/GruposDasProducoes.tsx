@@ -15,6 +15,7 @@ import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";
 import { Vagas } from "./vagas";
 import { plural } from "./util";
 import type { FormaDoCard } from "./Producoes";
+import { TextoDaBolinha } from "./TextoDaBolinha";
 
 /* A Lista das Produções (#223, #239): os grupos (por praça, por designer ou por atração) um embaixo do outro, cada um
    recolhível, com os cards em linhas densas (o Kanban é o dos blocos, em Producoes.tsx). A cabeça de cada grupo: o nome, a contagem, "N em andamento", "N atrasadas" e a barrinha da carga. Os entregues
@@ -44,11 +45,10 @@ interface Props {
   buscando?: boolean;
 }
 
-/** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer e as duas letras da categoria e da
+/** O que vai no retrato do grupo sem designer: o "?" do Sem designer e as duas letras da categoria e da
     praça sem opção no Trello ("VT", "Fi"; a praça, que já é a sigla, não tem retrato). */
 function retrato(g: GrupoDasProducoes) {
   if (g.tipo === "sem-designer") return "?";
-  if (g.tipo === "designer") return iniciais(g.nome).toUpperCase();
   return g.nome.slice(0, 2);
 }
 
@@ -73,7 +73,7 @@ function Cabeca({
     <>
       {g.tipo !== "praca" && (
         <span className={`prod-grupo-retrato ${g.tipo}`} aria-hidden="true">
-          <span className="iniciais">{retrato(g)}</span>
+          <TextoDaBolinha texto={g.tipo === "designer" ? iniciais(g.nome) : retrato(g)} />
         </span>
       )}
       <h2 id={id} className="prod-grupo-nome">

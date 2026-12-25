@@ -19,7 +19,7 @@ const NOMES = new RegExp(`(?<![\\p{L}\\p{N}])(${PROGRAMAS.map((p) => escapar(p.n
     Sessão da Tarde vai no card da semana: a regra do envio, pelo nome da sessão. */
 const E_A_REGRA = [
   { arquivo: 'src/ui/FilmesDaConfiguracao.tsx', nome: 'Sessão da Tarde' },
-  { arquivo: 'src/ui/ResumoDoEnvio.tsx', nome: 'Sessão da Tarde' },
+  { arquivo: 'src/ui/ResumoDosCards.tsx', nome: 'Sessão da Tarde' },
 ];
 
 describe('os exemplos da interface são fictícios (#437)', () => {

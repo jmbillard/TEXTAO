@@ -3,6 +3,7 @@ import type { CartaoDoTeamsDaConfiguracao } from '../dados/armazenamento';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BotaoDeIncluir } from './pecas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './cartaoDoTeamsDaConfiguracao.css';
 
 /* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o endereço que falta na Configuração › Teams,
@@ -76,7 +77,7 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                   <span className="cfg-teams-dias" role="group" aria-label={`Dias das ${h.hora || 'horas'}`}>
                     {ORDEM_NA_TELA.map((d) => (
                       <button key={d} type="button" className="cfg-teams-dia" aria-pressed={h.dias.includes(d)} aria-label={DIAS_DA_SEMANA[d]} title={DIAS_DA_SEMANA[d]} onClick={() => alternar(i, d)}>
-                        {LETRA[d]}
+                        <TextoDaBolinha texto={LETRA[d]} />
                       </button>
                     ))}
                   </span>

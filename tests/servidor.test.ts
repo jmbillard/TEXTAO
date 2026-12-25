@@ -666,6 +666,7 @@ describe('pauta direto no Postgres do Teable', () => {
       query: async (sql: string, params: unknown[] = []) => {
         consultas.push([sql, params]);
         if (fora) throw new Error('conexão recusada');
+        if (params[0] === 'RODA 25 10') return { rows: [{ editor: 'Da Manutenção', claquete: 'Roda 25/10 (MNT)' }] };
         return { rows: params[0] === 'FESTA 26 10' ? [{ editor: 'Do Banco', claquete: 'Festa 26/10 (AH)' }] : [] };
       },
     });
@@ -676,6 +677,10 @@ describe('pauta direto no Postgres do Teable', () => {
     // achou só sem a praça: vale o editor, não a grafia
     expect(await pauta.achar('FESTA 26 10 REDE')).toEqual({ editor: 'Do Banco', claquete: '' });
     expect(await pauta.achar('NADA 1 1')).toEqual({ editor: '', claquete: '' });
+    // a manutenção só vale pela linha "(MNT)", e não pela da primeira
+    expect(await pauta.achar('FESTA 26 10 MANUT')).toEqual({ editor: '', claquete: '' });
+    expect(await pauta.achar('RODA 25 10 MANUT')).toEqual({ editor: 'Da Manutenção', claquete: 'Roda 25/10 (MNT)' });
+    expect(await pauta.achar('RODA 25 10 MANUT SP')).toEqual({ editor: 'Da Manutenção', claquete: '' });
     fora = true;
     expect(await pauta.achar('FESTA 26 10')).toEqual({ editor: 'Pela Api', claquete: 'Festa 26/10' });
     // nome de tabela que não é um identificador simples não entra na consulta
@@ -951,6 +956,22 @@ describe('link quebrado: a lápide do roteiro apagado', () => {
       await ana('/api/roteiros/rota-sabor-v2', { method: 'PUT', body: JSON.stringify(comClaquete('Rota do Sabor V2 20/11')) });
       await ana('/api/roteiros/rota-sabor-v1', { method: 'DELETE' });
       expect(await (await ana('/api/roteiros/rota-sabor-v1')).json()).toMatchObject({ claquete: 'Rota do Sabor 20/11', substituto: 'rota-sabor-v2' });
+    } finally {
+      s.close();
+    }
+  });
+
+  it('a manutenção não é a versão nova da primeira, nem a primeira dela; "MNT" e "Manut" são a mesma', async () => {
+    const { s, pedir } = await subir({});
+    const ana = pedir('ana@empresa.com');
+    const substituto = async (id: string) => {
+      await ana(`/api/roteiros/${id}`, { method: 'DELETE' });
+      return (await (await ana(`/api/roteiros/${id}`)).json()).substituto;
+    };
+    try {
+      for (const [id, claquete] of [['rota-primeira', 'Rota do Sabor 20/11'], ['rota-mnt', 'Rota do Sabor 20/11 MNT'], ['rota-manut', 'Rota do Sabor 20/11 Manut']]) await ana(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify(comClaquete(claquete)) });
+      expect(await substituto('rota-primeira')).toBeUndefined();
+      expect(await substituto('rota-mnt')).toBe('rota-manut');
     } finally {
       s.close();
     }

@@ -25,7 +25,7 @@ import './campoDeCaminho.css';
    (#601). */
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
-export function ajustarAltura(e: HTMLElement) {
+function ajustarAltura(e: HTMLElement) {
   e.style.height = 'auto';
   e.style.height = `${e.scrollHeight + e.offsetHeight - e.clientHeight}px`;
 }

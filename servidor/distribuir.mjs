@@ -32,9 +32,9 @@ const umId = (v, oQue) => {
 /**
  * @param db o SQLite do PROMeiro, com as tabelas da escala e das ausências já criadas
  * @param escala o rascunho do dia (criarEscala): lerDia e gravarDia
- * @param chaveDe a chave da claquete na lista "Das Produções" (sem a praça e sem o código das versões)
+ * @param chaveNoDia (dia) => (texto) => a chave da claquete no dia (src/modelo/pauta.ts, chaveNoDia)
  */
-export function criarDistribuicao(db, escala, chaveDe) {
+export function criarDistribuicao(db, escala, chaveNoDia) {
   const q = {
     lista: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? ORDER BY ordem'),
     item: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
@@ -83,6 +83,7 @@ export function criarDistribuicao(db, escala, chaveDe) {
       if (!texto) throw erro('Falta a claquete.');
       const posicoes = posicoesDe(dia);
       if (posicao !== null && posicao !== undefined && !posicoes.some((p) => p.id === umId(posicao, 'a posição'))) throw erro('Essa posição não existe mais.');
+      const chaveDe = chaveNoDia(dia);
       const chave = chaveDe(texto);
       const mesma = (d) => chave && chaveDe(d.texto) === chave;
       const comEla = posicoes.find((p) => p.demandas.some(mesma));
@@ -116,8 +117,14 @@ export function criarDistribuicao(db, escala, chaveDe) {
      * Devolve { id, volta }, o que `devolverAoLugar` pede, ou { jaNoDia: { editor } } quando o dia de destino já a tem.
      */
     mudarDeLugar(claquete, de, para, { foraDoRascunho = false }, por) {
-      const chave = chaveDe(demandaNoPadrao(claquete, de.dia));
-      const mesma = (d) => !!chave && chaveDe(d.texto) === chave;
+      const texto = demandaNoPadrao(claquete, de.dia);
+      const mesmaEm = (dia) => {
+        const chaveDe = chaveNoDia(dia);
+        const chave = chaveDe(texto);
+        return { chave, mesma: (d) => !!chave && chaveDe(d.texto) === chave };
+      };
+      const { chave, mesma } = mesmaEm(de.dia);
+      const mesmaNoDestino = mesmaEm(para.dia).mesma;
       const origem = posicoesDe(de.dia);
       const comEla = origem.filter((p) => p.demandas.some(mesma));
       const dona = comEla.find((p) => mesmaPessoa(p.editor, de.editor));
@@ -127,7 +134,7 @@ export function criarDistribuicao(db, escala, chaveDe) {
         if (!foraDoRascunho) throw conflito(`A claquete não está mais em ${diaCurto(de.dia)}: alguém mexeu antes.`);
       }
       const demanda = dona?.demandas.find(mesma);
-      const noDestino = posicoesDe(para.dia).find((p) => p.demandas.some((d) => mesma(d) && d.id !== demanda?.id));
+      const noDestino = posicoesDe(para.dia).find((p) => p.demandas.some((d) => mesmaNoDestino(d) && d.id !== demanda?.id));
       if (noDestino) return { jaNoDia: { editor: noDestino.editor } };
       if (dona?.id === para.posicao) return { jaNoDia: { editor: dona.editor } };
       if (!demanda && !naLista) {

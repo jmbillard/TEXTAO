@@ -3,6 +3,7 @@
 import { Children, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icone, type NomeIcone } from './icones';
 import { BolinhaDeEstado, Conta } from './pecas';
+import { ContaDaColuna } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
 import './diaDaPauta.css';
 
@@ -133,9 +134,7 @@ export function PainelDeApoio({ rotulo, n, conta, children }: { rotulo: string; 
     <section className="coluna-caixa pauta-painel" aria-label={rotulo}>
       <h4 className="coluna-rotulo">
         {rotulo}
-        <span className="coluna-n" aria-label={conta}>
-          <span className="algarismos">{n}</span>
-        </span>
+        <ContaDaColuna n={n} rotulo={conta} />
       </h4>
       <ul className="pauta-painel-itens">{Children.map(children, (c) => <li>{c}</li>)}</ul>
     </section>

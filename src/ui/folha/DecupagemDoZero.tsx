@@ -7,7 +7,7 @@
    `ContextoDaFolha` (#617); quem só lê vê os trechos e não marca. */
 import { EVENTO_DO_MATERIAL_SOLTO, materialDaDecupagem, type MaterialSolto } from '../../modelo/arquivoAdicionado';
 import type { NoJSON, TrechoDaDecupagem } from '../../modelo/tipos';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { comoDuracao } from '../../modelo/tempoDaChamada';
 import { textoDoTrechoDaDecupagem } from '../../modelo/decupagem';
 import { Icone } from '../icones';
@@ -19,8 +19,9 @@ import { algoAbertoPorCima } from '../porCima';
 import { msDoToken } from '../msDoToken';
 import { semMovimento } from '../util';
 import { useMedia } from '../useMedia';
-import { ajustarAltura } from '../CampoDeCaminho';
+import { CampoQueQuebra } from '../pecas';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
+import { TextoDaBolinha } from '../TextoDaBolinha';
 import './decupagemDoZero.css';
 
 /** O trecho é o da meta do roteiro (`meta.decupagem`): no app, vai com o roteiro pela sala ao vivo. */
@@ -32,25 +33,6 @@ const TIPO_DO_TRECHO = 'application/x-promeiro-trecho';
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** O trecho na folha é um trecho de Edição (o TC e o material do corte), que a Decupagem da lateral lê. */
 const htmlDoTrecho = (t: Trecho) => `<p data-tipo="edicao" data-confirmado="true">${escapar(textoDoTrechoDaDecupagem(t))}</p>`;
-
-/** A altura da nota em linhas acompanha o texto; numa linha só, fica a natural do campo. */
-function ajustarNota(nota: HTMLTextAreaElement) {
-  nota.style.height = '';
-  if (nota.scrollHeight > nota.clientHeight) ajustarAltura(nota);
-}
-
-/** A lista que muda de largura (o celular girado, a janela) mede de novo a altura das notas. */
-function medirAsNotas(lista: HTMLOListElement) {
-  if (typeof ResizeObserver !== 'function') return;
-  let largura = lista.clientWidth;
-  const olho = new ResizeObserver(() => {
-    if (lista.clientWidth === largura) return;
-    largura = lista.clientWidth;
-    lista.querySelectorAll('textarea').forEach(ajustarNota);
-  });
-  olho.observe(lista);
-  return () => olho.disconnect();
-}
 
 /** Os vídeos arrastados para a tela (ou abertos pelo "Abrir o vídeo") enquanto a folha está aberta, pelo nome: o
     navegador só toca o arquivo que tem na mão (o soltar segue para os Arquivos, que pedem o caminho). */
@@ -334,8 +316,7 @@ export function DecupagemDoZero() {
   const notas = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([]);
   // no aparelho de toque a nota é um campo em linhas, que cresce com o texto; com mouse, uma linha só. Vai pelo aparelho,
   // e não pela largura: girar o celular não troca o campo nem tira o foco
-  const Nota = useMedia('(pointer: coarse)') ? 'textarea' : 'input';
-  const observarLista = useCallback((ol: HTMLOListElement | null) => (ol ? medirAsNotas(ol) : undefined), []);
+  const notaEmLinhas = useMedia('(pointer: coarse)');
   // P17: sem vídeo, a lista de trechos fica recolhida na faixa
   const [verTrechos, setVerTrechos] = useState(false);
   const abrirSeletor = () => seletor.current?.click();
@@ -391,10 +372,27 @@ export function DecupagemDoZero() {
     />
   );
   const listaDeTrechos = trechos.length > 0 && (
-    <ol ref={observarLista} className="decup-trechos" aria-label="Trechos marcados">
+    <ol className="decup-trechos" aria-label="Trechos marcados">
       {trechos.map((t, i) => {
         const noTexto = textoDaFolha.includes(tcDe(t.ini));
         const tcs = `${tcDe(t.ini)} – ${tcDe(t.fim)}`;
+        const nota = {
+          ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => void (notas.current[i] = el),
+          tabIndex: -1,
+          className: 'decup-nota',
+          'data-vazia': t.nota ? undefined : '',
+          enterKeyHint: 'done' as const,
+          value: t.nota,
+          readOnly: !podeMarcar,
+          placeholder: podeMarcar ? 'o que tem no pedaço' : undefined,
+          'aria-label': `Nota do trecho ${i + 1}`,
+          onKeyDown: (e: KeyboardEvent) => {
+            if (e.key !== 'Enter' && e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            itens.current[i]?.focus();
+          },
+        };
         return (
           <li
             key={t.id}
@@ -417,7 +415,7 @@ export function DecupagemDoZero() {
               e.dataTransfer.effectAllowed = 'copy';
             }}
           >
-            <span className="decup-n"><span className="algarismos">{i + 1}</span></span>
+            <span className="decup-n"><TextoDaBolinha texto={i + 1} /></span>
             <button type="button" tabIndex={-1} className="decup-tcs" title={`Ir para ${tcDe(t.ini)} em ${t.arquivo}`} onClick={() => (setQual(t.arquivo), setTimeout(() => ir(t.ini), 50))}>
               {/* o trecho descartado fica riscado à mão, como o resto do app (#240) */}
               {t.usar ? tcs : <Riscado className="apagado">{tcs}</Riscado>}
@@ -426,39 +424,7 @@ export function DecupagemDoZero() {
                 {lista.length > 1 ? ` · ${t.arquivo}` : ''}
               </small>
             </button>
-            <Nota
-              ref={(el: HTMLInputElement | HTMLTextAreaElement | null) => {
-                notas.current[i] = el;
-                if (el instanceof HTMLTextAreaElement) ajustarNota(el);
-              }}
-              tabIndex={-1}
-              className="decup-nota"
-              rows={Nota === 'textarea' ? 1 : undefined}
-              data-vazia={t.nota ? undefined : ''}
-              enterKeyHint="done"
-              value={t.nota}
-              readOnly={!podeMarcar}
-              placeholder={podeMarcar ? 'o que tem no pedaço' : undefined}
-              aria-label={`Nota do trecho ${i + 1}`}
-              onChange={(e) => {
-                // a quebra de linha colada vira espaço, com o cursor no fim do que entrou
-                const campo = e.target;
-                const semQuebra = (texto: string) => texto.replace(/[\r\n]+/g, ' ');
-                const nota = semQuebra(campo.value);
-                if (nota !== campo.value) {
-                  const cursor = semQuebra(campo.value.slice(0, campo.selectionStart ?? campo.value.length)).length;
-                  campo.value = nota;
-                  campo.setSelectionRange(cursor, cursor);
-                }
-                mudar(t.id, { nota });
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== 'Escape') return;
-                e.preventDefault();
-                e.stopPropagation();
-                itens.current[i]?.focus();
-              }}
-            />
+            {notaEmLinhas ? <CampoQueQuebra {...nota} onChange={(texto) => mudar(t.id, { nota: texto })} /> : <input {...nota} onChange={(e) => mudar(t.id, { nota: e.target.value })} />}
             {/* P40: o selo diz o estado ("Aproveitado", "Descartado"); o clique troca */}
             <button type="button" tabIndex={-1} className="decup-estado" aria-pressed={t.usar} disabled={!podeMarcar} title={!podeMarcar ? undefined : t.usar ? 'Clique para descartar' : 'Clique para aproveitar'} onClick={() => mudar(t.id, { usar: !t.usar })}>
               {t.usar ? 'Aproveitado' : 'Descartado'}

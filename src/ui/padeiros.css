@@ -18,7 +18,7 @@
 .confirmar-pad { display: inline-flex; align-items: center; gap: 10px; }
 .revogar-pad { color: var(--tinta3); }
 .designer-pad { font: 500 13px var(--sans); color: var(--tinta2); }
-.novo-pad { font: 500 13px/1 var(--sans); color: var(--ultra); }
+.novo-pad { font: 500 13px/1 var(--sans); color: var(--ultra-tinta); }
 .pad-novo { background: var(--realce); }
 .troca-pad { grid-column: 1 / -1; margin: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
 .dica-pad { font: 400 12.5px var(--sans); color: var(--tinta3); }

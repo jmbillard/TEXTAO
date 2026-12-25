@@ -69,7 +69,7 @@ import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
-import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { ResumoDosCards } from '../ResumoDosCards';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
 import { BarraDaFileira } from '../BarraDaFileira';
@@ -92,13 +92,14 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
-import { RetratoDaPauta } from '../pecasDaPauta';
+import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoComFios } from '../CartaoComFios';
 import { BlocoDaPessoa, ClaqueteFina, ColunaDaEquipe, PainelDeApoio } from '../pecasDoDiaDaPauta';
 import { ClaqueteParaEscalar, ListaParaEscalar, type ClaqueteDaLista } from '../ListaParaEscalar';
+import { TextoDaBolinha } from '../TextoDaBolinha';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
-import { LinkQuebrado } from '../LinkQuebrado';
+import { FaixaDoApagado, LinkQuebrado } from '../LinkQuebrado';
 import { TourDestaTela } from '../../tour/useTourDasTelas';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
@@ -127,6 +128,7 @@ import {
   BotaoDeVoltar,
   BotaoDoTrello,
   BotaoQueSeExpande,
+  CampoQueQuebra,
   CartaoDeAviso,
   Conta,
   ConviteCompacto,
@@ -660,7 +662,7 @@ function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameter
   );
 }
 
-/** V10: a prévia fictícia do ResumoDoEnvio: prontos, um com pergunta, um sem data e um que já está no Trello. */
+/** V10: a prévia fictícia do ResumoDosCards: prontos, um com pergunta, um sem data e um que já está no Trello. */
 const confDaVitrine = (marca: Conferencia['marca'], pergunta?: Conferencia['pergunta']): Conferencia => ({ marca, ...(pergunta ? { pergunta } : {}), filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } });
 const filmeDaVitrine = (titulo: string, sessao: string, data: string, conferencia = confDaVitrine('ok'), mais: Partial<FilmeLido> = {}): FilmeLido => ({ titulo, ano: 2020, sessao, data, inedito: false, poster: null, conferencia, ...mais });
 const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
@@ -978,13 +980,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com o tirar', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} tirar={nada} />),
     ],
   },
-  ResumoDoEnvio: {
+  ResumoDosCards: {
     grupo: 'listas',
     nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10).',
     variacoes: [
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
-          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+          <ResumoDosCards className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
         </div>
       )),
     ],
@@ -1681,6 +1683,26 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  CampoQueQuebra: {
+    grupo: 'campos',
+    variacoes: [
+      v('quebra e cresce', () => (
+        <div className="claquete" style={{ maxWidth: 260 }}>
+          <div className="campo-c">
+            <small>Claquete</small>
+            <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
+          </div>
+        </div>
+      )),
+      v('com o espelho, a pílula por baixo do texto', () => (
+        <div className="etapa-linha" style={{ maxWidth: 260 }}>
+          <ComValor inicial="45s festa na praça com a orquestra">
+            {(t, m) => <CampoQueQuebra className="etapa-linha-campo" value={t} onChange={m} aria-label="A linha livre" espelho={<><mark className="etapa-linha-achado" data-campo="duracao">{t.slice(0, 3)}</mark>{t.slice(3)}</>} />}
+          </ComValor>
+        </div>
+      )),
+    ],
+  },
   Compartilhar: {
     grupo: 'campos',
     variacoes: [
@@ -1738,6 +1760,10 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a aba Filmes desligada', () => <LinkQuebrado caso={{ tipo: 'desligada', mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.' }} voltar={nada} destino="Prévias" />, { largo: true }),
       v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
     ],
+  },
+  FaixaDoApagado: {
+    grupo: 'avisos',
+    variacoes: [v('com o copiar', () => <FaixaDoApagado lapide={{ claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' }} texto="LOC: É festa na praça." />, { largo: true })],
   },
   LeituraDosFilmes: { grupo: 'avisos', variacoes: [v('a aba desligada', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true }} tentar={() => {}} />), v('a leitura que falhou', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'o servidor não respondeu.', desligada: false }} tentar={() => {}} />)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
@@ -2086,6 +2112,19 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [v('para o editor', () => <NoDiaDaPauta><PainelDeApoio rotulo="Para escalar" n={1} conta="1 claquete">{[<ClaqueteParaEscalar key="v" linha={LINHA_SEM_EDITOR} abrir={nada} />]}</PainelDeApoio></NoDiaDaPauta>, { largo: true })],
   },
+  TextoDaBolinha: {
+    grupo: 'listas',
+    variacoes: [
+      v('os textos difíceis de centrar', () => (
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {['GC', 'MC', 'VM', 'YC', 'LD', 'PA', 'IJ', 'W', '?', '1', '12', '99', '+3', '–'].map((t) => (
+            <span key={t} className="pauta-avatar"><TextoDaBolinha texto={t} /></span>
+          ))}
+        </span>
+      )),
+    ],
+  },
+  ContaDaColuna: { grupo: 'listas', variacoes: [v('no título da coluna', () => <h2 className="coluna-rotulo">Sem escala <ContaDaColuna n={12} /></h2>)] },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {
     grupo: 'comportamento',

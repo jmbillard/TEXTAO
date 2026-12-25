@@ -15,7 +15,7 @@ import { useDeslize, Vagas } from './vagas';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
+import { ehAClaquete, SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
@@ -58,6 +58,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
     #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
@@ -257,7 +258,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           <span className="claquete-alvo" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
             {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única; enquanto digita, sem o grifo */}
             {terminou ? (
-              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
+              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))}>
                 <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
               </GrifoDaPrioridade>
             ) : (
@@ -481,7 +482,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
   const nomeDaClaquete = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
-      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
+      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
         <TextoDaClaquete texto={claquete} quebras />
       </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
@@ -588,7 +589,7 @@ function CardAbertoDaAgenda({ c, origem, noApelido, fechar, abrir, corrigirLiber
           {etapa === 'caiu' ? (
             <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
           ) : (
-            <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(r.id))}>
               <TextoDaClaquete texto={claquete} />
             </GrifoDaPrioridade>
           )}
@@ -1219,6 +1220,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     </form>
   );
 
+  const naFilaAgora = `Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`;
+
   return (
     <div className="pagina" inert={aoFundo || undefined} aria-hidden={aoFundo || undefined}>
       <header className="barra-topo">
@@ -1228,11 +1231,11 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
         {colegas.length > 0 && (
-          <div className="na-fila" title={`Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`}>
+          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora}>
             {colegas.slice(0, 5).map((c) => (
-              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>{iniciais(c.nome)}</span>
+              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
             ))}
-            {colegas.length > 5 && <span className="presente mais"><span className="algarismos">+{colegas.length - 5}</span></span>}
+            {colegas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${colegas.length - 5}`} /></span>}
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}

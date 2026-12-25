@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { abrirSala, corDe, iniciais, nomesCurtos, primeiroNome, type Presente, type Sala } from '../dados/colaboracao';
 import type { Pessoa } from '../modelo/tipos';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* Montar a pauta: duas pessoas ao mesmo tempo (#131). A sala do dia é a mesma sala de colaboração do editor de
    roteiros (src/dados/colaboracao.ts), com o id `montar-AAAA-MM-DD`: a presença diz quem mais está no dia e em que
@@ -93,10 +94,10 @@ export function QuemMaisEsta({ outros }: { outros: readonly OutroNoDia[] }) {
       <span className="presentes" aria-hidden="true">
         {outros.slice(0, 4).map((x) => (
           <span key={x.email} className="presente" style={{ background: x.cor }} title={`${x.nome} está neste dia`}>
-            {iniciais(x.nome)}
+            <TextoDaBolinha texto={iniciais(x.nome)} />
           </span>
         ))}
-        {outros.length > 4 && <span className="presente mais"><span className="algarismos">+{outros.length - 4}</span></span>}
+        {outros.length > 4 && <span className="presente mais"><TextoDaBolinha texto={`+${outros.length - 4}`} /></span>}
       </span>
       <span>
         {nomesCurtos([...outros])} também {outros.length === 1 ? 'está' : 'estão'} montando este dia

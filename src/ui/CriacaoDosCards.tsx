@@ -3,10 +3,9 @@ import { imagemDaPagina } from '../dados/armazenamento';
 import { CARD_NAO_CRIADO, type CardNaCriacao, type CriacaoDosCards as Criacao } from '../filmes/criacaoDosCards';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { CardDaTela } from './Producoes';
+import { plural } from './util';
 import { Vagas } from './vagas';
 import './criacaoDosCards.css';
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** O fecho do Criar cards: quantos foram criados e quantos deram erro. */
 export const fechoDaCriacao = ({ criados, comErro }: Pick<Criacao, 'criados' | 'comErro'>) =>

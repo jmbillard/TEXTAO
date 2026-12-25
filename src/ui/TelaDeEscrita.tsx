@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, releitura, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Lapide, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, mostraAClaquete, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
@@ -15,7 +15,7 @@ import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
-import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
+import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { useComentariosDoRoteiro } from './comentariosDoRoteiro';
@@ -46,7 +46,7 @@ import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVers
 import { ExportarNoMenu, ForaDaFolha, type SaidaDaFolha } from './ForaDaFolha';
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
-import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
+import { ancoraDoResumo, MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
 import type { CampoPedidoDaClaquete } from './Claquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
@@ -55,6 +55,7 @@ import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
 import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -153,7 +154,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         setUltimo(l.envio);
         setLeitura(l.leitura);
       });
-    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura(l));
+    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura((antes) => releitura(antes, l)));
     return () => {
       vivo = false;
     };
@@ -171,16 +172,16 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar ?? 'Roteiros'} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
+  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
-function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
-  const escreve = !envio && (meu || !!inicial.podeEditar);
+  const escreve = !envio && !apagado && (meu || !!inicial.podeEditar);
   // os comentários são do roteiro escrito: o envio do roteiro fechado abre sem eles
-  const comenta = !envio || envio.comenta;
+  const comenta = !apagado && (!envio || envio.comenta);
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);
   const [compartilhando, setCompartilhando] = useState(false);
@@ -249,6 +250,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       ...(pessoaRef.current ? { alteradoPor: pessoaRef.current } : {}),
     }),
     aoFalhar: (e) => avisar(e.message || 'Não consegui salvar o roteiro.'),
+    aoTrocar: lerDeNovo,
     editor: {
       extensoes: [
         // o teclado da escrita (#190) vem antes do da revisão: o "/", o Tab nos tipos, o Ctrl+U no trecho, as fichas
@@ -354,8 +356,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #460: o botão abre sempre o resumo ("Pronto para mandar" ou "Falta para mandar"); no celular, no alto da tela
   const mandar = (origem?: HTMLElement | null) => {
     if (resumoDoMandar) return;
-    const r = origem?.getBoundingClientRect();
-    setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    setResumoDoMandar(ancoraDoResumo(celular, origem));
   };
   // P18 (teste de uso, 19/12/2026): em aprovação, o texto que quem escreve gravou pode ter mudado o mandado; a faixa
   // pergunta de novo ao servidor (o "mudou depois de mandar" é a conta dele)
@@ -693,7 +694,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           >
             <Icone nome="comentario" tam={14} traco={2} />
             <span className="escrita-comentar-nome">Comentar</span>
-            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}>{abertos}</span>}
+            {abertos > 0 && <span className="escrita-comentar-conta" aria-label={`${abertos} abertos`}><TextoDaBolinha contagem texto={abertos} /></span>}
           </button>
         )}
         {/* quem mais está no roteiro agora (#191): as bolinhas da mesma peça da prévia, com as iniciais na cor de cada um */}
@@ -784,7 +785,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           polegar={celular && naFolha}
         />
       )}
-      {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
+      <FaixaDoApagado lapide={apagado} texto={apagado ? exportar(nucleo.roteiro()).texto.completo : ''} />
+      {(envio || !escreve) && !apagado && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       {/* a grade com a Dock (#612): as colunas medidas pela janela, no estilo, e as marcas que o CSS da Dock lê */}
       <main className="escrita" style={editor ? estadoDaFolha.grade.estilo : undefined} {...(editor ? estadoDaFolha.grade.dados : {})}>
