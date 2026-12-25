@@ -3181,16 +3181,33 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!oQuePodeNoMontar(eu.permissoes).entra || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
         return wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, true));
       }
+      // quem saiu sem rede volta só para entregar o que escreveu (`fecharSala`, no navegador). O texto é de quem digitou:
+      // com outra pessoa na sessão, espera a dona voltar; sem o documento de onde ele saiu, não há onde pôr
+      const entrega = new URL(req.url, 'http://x').searchParams.get('entrega');
+      if (entrega !== null) {
+        if (entrega.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
+        if (!salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc) return wss.handleUpgrade(req, socket, head, (ws) => ws.close(...DOCUMENTO_TROCADO));
+      }
       const a = acesso(m[1], eu);
       if (!a.ler) return recusar('404 Not Found');
       // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
       const aba = String(new URL(req.url, 'http://x').searchParams.get('aba') ?? '').slice(0, 64);
-      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba));
+      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba, entrega !== null));
     } catch {
       recusar('500 Internal Server Error');
     }
   }
-  function conectar(ws, id, eu, editar, aba = '') {
+  /**
+   * O fechamento da entrega que não tem mais onde ir: o roteiro foi apagado, ou uma versão nova tomou o lugar do texto
+   * (e o documento da sala é outro). Na faixa 4400-4499, o y-websocket não tenta de novo.
+   */
+  const DOCUMENTO_TROCADO = [4404, 'o documento é outro'];
+  /** Os dois saíram do mesmo documento: há o que alguém escreveu nos dois. Cada documento novo começa com autores novos. */
+  const mesmoDocumento = (doc, vetor) => {
+    const daqui = Y.decodeStateVector(Y.encodeStateVector(doc));
+    return [...vetor.keys()].some((autor) => daqui.has(autor));
+  };
+  function conectar(ws, id, eu, editar, aba = '', entrega = false) {
     const sala = abrirSala(id);
     const con = { eu, editar, aba, clientes: new Set(), vivo: true };
     sala.conexoes.set(ws, con);
@@ -3200,8 +3217,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ws.on('error', (e) => console.warn(`[colab] ${id}: conexão de ${eu.email} encerrada: ${e.message}`));
     ws.binaryType = 'arraybuffer';
 
+    // a entrega começa dizendo o que tem (o syncStep1), antes de mandar qualquer texto: é a hora de conferir
+    let conferida = !entrega;
+    let recusada = false;
     ws.on('message', (dados) => {
+      if (recusada) return;
       try {
+        if (!conferida) {
+          const d = dec.createDecoder(new Uint8Array(dados));
+          const vetor = dec.readVarUint(d) === MSG_SINC && dec.readVarUint(d) === sinc.messageYjsSyncStep1 ? Y.decodeStateVector(dec.readVarUint8Array(d)) : new Map();
+          recusada = !mesmoDocumento(sala.doc, vetor);
+          if (recusada) return ws.close(...DOCUMENTO_TROCADO);
+          conferida = true;
+        }
         const d = dec.createDecoder(new Uint8Array(dados));
         const tipo = dec.readVarUint(d);
         if (tipo === MSG_SINC) {

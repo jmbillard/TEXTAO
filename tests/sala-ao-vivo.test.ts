@@ -43,6 +43,9 @@ function salaDeMentira() {
 /** Põe um parágrafo no texto da sala, como se outra aba já o tivesse preenchido. */
 const comTexto = (sala: Sala) => sala.doc.getXmlFragment('doc').insert(0, [new Y.XmlElement('paragraph')]);
 
+const conexao = () => new EventTarget() as unknown as WebSocket;
+const fechou = (c: WebSocket, wasClean: boolean) => c.dispatchEvent(Object.assign(new Event('close'), { wasClean }));
+
 function editorDeMentira() {
   return { commands: { setContent: vi.fn(), focus: vi.fn() }, setEditable: vi.fn(), state: {} };
 }
@@ -188,14 +191,12 @@ describe('a sala ao vivo', () => {
 
   it('com texto por entregar, só destrói depois que a conexão fecha limpa; a que cai conecta de novo e entrega', () => {
     const { sala, sincronizar } = salaDeMentira();
-    const conexao = () => new EventTarget() as unknown as WebSocket;
-    const fechou = (c: WebSocket, wasClean: boolean) => c.dispatchEvent(Object.assign(new Event('close'), { wasClean }));
     const provedor = Object.assign(sala.provedor, { ws: conexao(), synced: true, disconnect: vi.fn() });
     const semPresenca = vi.fn();
     provedor.awareness.destroy = semPresenca;
     sala.pendente = () => true;
 
-    fecharSala(sala);
+    fecharSala(sala, 'ana@empresa.com');
     expect(provedor.disconnect).toHaveBeenCalledTimes(1);
     expect(sala.doc.isDestroyed).toBe(false);
     // a rede estava fora: a conexão não fecha limpa
@@ -219,5 +220,21 @@ describe('a sala ao vivo', () => {
     // e não sobra relógio nenhum tentando de novo
     vi.advanceTimersByTime(2 * 60 * 60_000);
     expect(provedor.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconectada, mas ainda sem sincronizar: o que se escreveu sem rede não foi, e a sala não se dá por entregue', () => {
+    const { sala, sincronizar } = salaDeMentira();
+    const primeira = conexao();
+    const provedor = Object.assign(sala.provedor, { ws: primeira, synced: false, disconnect: vi.fn() });
+    provedor.awareness.destroy = vi.fn();
+    sala.pendente = () => true;
+    fecharSala(sala, 'ana@empresa.com');
+    // a conexão que estava abrindo fecha limpa, mas o texto não foi por ela
+    fechou(primeira, true);
+    expect(sala.doc.isDestroyed).toBe(false);
+    Object.assign(provedor, { synced: true, ws: conexao() });
+    sincronizar();
+    fechou(provedor.ws!, true);
+    expect(sala.doc.isDestroyed).toBe(true);
   });
 });
