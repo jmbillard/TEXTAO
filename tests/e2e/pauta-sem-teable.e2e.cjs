@@ -14,7 +14,7 @@
 //   a que falha e a desfeita;
 // - outra pessoa no mesmo dia: o aviso "Já está no dia, com…", sem aviso no clique duplo; a escolha a caminho fica na
 //   tela e não esconde a claquete noutro dia; a leitura velha do "para escalar" não vale;
-// - o código das versões no "para escalar", nos "Designers do dia", no Montar a pauta e no Hoje, ligado e desligado;
+// - o código das versões no "para escalar", nos "Design", no Montar a pauta e no Hoje, ligado e desligado;
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pauta-sem-teable
@@ -139,8 +139,8 @@ async function noComputador(navegador, url, api) {
   await p.mouse.move(de.x + 60, de.y + de.height / 2);
   await p.mouse.down();
   for (let i = 1; i <= 12; i++) await p.mouse.move(de.x + 60 + ((para.x + 80 - de.x - 60) * i) / 12, de.y + de.height / 2 + ((para.y + 20 - de.y - de.height / 2) * i) / 12);
-  await p.waitForFunction(() => document.querySelector('.pauta-turno-editor.sobre'));
-  assert.ok(await alvo.evaluate((e) => e.classList.contains('sobre')), 'o bloco da Elis está recebendo');
+  await p.waitForFunction(() => document.querySelector('.pauta-turno-editor[data-recebe="sobre"]'));
+  assert.ok((await alvo.getAttribute('data-recebe')) === 'sobre', 'o bloco da Elis está recebendo');
   await capturar(p, 'pauta-sem-teable-arrastando-escuro', false);
   await p.mouse.up();
   await p.waitForFunction((show) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Furtado"] .pauta-texto')].some((e) => e.textContent.includes(show)), SHOW);
@@ -217,7 +217,7 @@ function comRoteiro(db, claquete, codigos) {
     db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, roteiro_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`prod-${claquete}`, claquete, '', 'entrada', em, id, agora, agora);
 }
 
-/** "Mostrar o código das versões": o sufixo no "Para escalar", nos "Designers do dia", no Montar a pauta e no Hoje,
+/** "Mostrar o código das versões": o sufixo no "Para escalar", nos "Design", no Montar a pauta e no Hoje,
     ligado e desligado; sem versão, só o nome; escrito na claquete, uma vez só. */
 async function codigoDasVersoes(navegador, url, db) {
   const GALA = `Gala das Estrelas ${diaMes(mais(hoje, 3))}`;
@@ -228,7 +228,7 @@ async function codigoDasVersoes(navegador, url, db) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
   const nomes = (l) => textos(l.locator('.coluna-claquete .mono'));
   const escalar = p.locator('.pauta-para-escalar');
-  const designers = p.locator('.pauta-designers .pauta-finas li > span:last-child');
+  const designers = p.locator('[data-equipe="design"] .pauta-fina-nome');
   const conferir = async (lista, esperado, onde) => {
     await p.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length >= n, [lista.sel, 1]);
     for (const nome of esperado) await lista.l.filter({ hasText: nome }).first().waitFor();
@@ -240,7 +240,7 @@ async function codigoDasVersoes(navegador, url, db) {
     await p.waitForFunction(([show, l]) => [...document.querySelectorAll('.pauta-para-escalar .coluna-claquete .mono')].some((e) => e.textContent.includes(show)) && !!document.querySelector('.pauta-para-escalar .sufixo-versoes') === l, [SHOW, ligado]);
     const lidos = await nomes(escalar);
     for (const nome of [c(SHOW, 'H'), c(GALA, 'AH')]) assert.ok(lidos.includes(nome), `para escalar: "${nome}" em ${JSON.stringify(lidos)}`);
-    await conferir({ sel: '.pauta-designers .pauta-finas li', l: designers }, [c(NOVELA, 'AH')], 'designers do dia');
+    await conferir({ sel: '[data-equipe="design"] .pauta-fina-nome', l: designers }, [c(NOVELA, 'AH')], 'o Design do dia');
   };
   await escalar.waitFor();
   await naPauta(true);

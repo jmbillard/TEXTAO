@@ -90,7 +90,7 @@ export function BlocoDaPessoa({ nome, papel, eu = false, chamado, ilha = '', sub
     </span>
   );
   return (
-    <div ref={bloco} className="pauta-turno-editor" data-pessoa={nome} data-solta={solta} data-recebe={recebe}>
+    <div ref={bloco} className="pauta-turno-editor" data-pessoa={nome} data-editor={papel === 'Editor' ? nome : undefined} data-solta={solta} data-recebe={recebe}>
       <div className="pauta-turno-editor-topo">
         <PessoaNoCard p={{ nome, email: '', papel: noBalao }} neutra voce={eu} chamado={chamado} />
         {!desce && naPonta}

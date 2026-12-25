@@ -131,14 +131,14 @@
 .sanfona-com-espiada > :has(> .sanfona-espiada:not([data-saindo])) .sanfona-rotulo { color: var(--tinta); }
 
 /* o corpo já na largura final, revelado pelo dia que se alarga */
-.sanfona-com-espiada .sanfona-miolo { container-type: inline-size; animation: sanfona-surge var(--medio) var(--suave) both; }
+.sanfona-com-espiada .sanfona-miolo { container-type: inline-size; animation: sanfona-surge var(--medio) var(--suave) backwards; }
 @keyframes sanfona-surge { from { opacity: 0; } }
 
 /* sem movimento, os dias trocam direto; o anel continua: é o relógio, não enfeite */
 @media (prefers-reduced-motion: reduce) {
   /* a transição de 0,01 ms do app deixa um quadro com o contorno preto e o título pequeno */
   .sanfona-com-espiada [class*='sanfona-'] { transition: none !important; }
-  .sanfona-espiada { animation: none !important; }
+  :is(.sanfona-com-espiada .sanfona-miolo, .sanfona-espiada) { animation: none !important; }
   .sanfona-anel[data-fase='conta'] .sanfona-anel-conta { animation-duration: var(--sanfona-espera) !important; }
   .sanfona-anel[data-fase='volta'] .sanfona-anel-conta { animation-duration: var(--sanfona-volta) !important; }
 }

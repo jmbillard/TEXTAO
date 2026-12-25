@@ -70,7 +70,7 @@ function semanaDaPauta(segunda) {
     resumo: { semEditor: n * 3, semCard: n * 4, alteradoEm: null }, origem: 'banco', copiaEm: null, fora: [], escala: [], turnos: [],
   };
 }
-const PARA_ESCALAR = { claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };
+const PARA_ESCALAR = { comDia: [], claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };
 
 /* ---------- a agenda inventada ---------- */
 
@@ -173,9 +173,8 @@ async function abrir(navegador, s, tela, largura, { atraso = 0, criterio, reduzi
 /** As peças que ficam paradas: o nome e como achar cada uma. As dos dias valem pelo lugar na semana (de 1 a 7). */
 const PECAS = {
   pauta: {
-    'título': '.titulo-da-pagina', 'Montar a pauta': '.pauta-ir-montar', 'interruptor do código': '.pauta-interruptor',
-    'resumo (1º)': '.pauta-resumo > :nth-child(1)', 'resumo (2º)': '.pauta-resumo > :nth-child(2)', 'resumo (3º)': '.pauta-resumo > :nth-child(3)',
-    'para escalar': '.pauta-para-escalar', 'Minha pauta': '.pauta-minha', 'Minha pauta (nome)': '.pauta-minha h2',
+    'título': '.titulo-da-pagina', 'Montar a pauta': '.pauta-ir-montar', 'interruptor do código': '.pauta-controles .interruptor',
+    'texto do resumo': '.pauta-resumo', 'para escalar': '.pauta-para-escalar',
   },
   agenda: {
     'título': '.titulo-da-agenda', 'abas': '.abas-criterio', 'conta': '.secao-trello-conta > :first-child', 'pílula das prioridades': '.secao-trello-conta .cfg-filtro',
@@ -185,7 +184,7 @@ const PECAS = {
   escala: { 'nome da seção': '.cfg-secao-cabeca', 'padrão': '.cfg-tabela-padrao' },
 };
 /** O que fica embaixo do que muda de altura: vai ao lugar novo num movimento só, sem andar para o lado. */
-const embaixo = (tela, largura, nome) => / \d$|^semana$/.test(nome) || (tela === 'pauta' ? /^(para escalar|Minha pauta)/.test(nome) : tela === 'agenda' && (nome === 'sem data' || (nome === 'dias anteriores' && largura < 700)));
+const embaixo = (tela, largura, nome) => / \d$|^semana$/.test(nome) || (tela === 'pauta' ? nome === 'para escalar' : tela === 'agenda' && (nome === 'sem data' || (nome === 'dias anteriores' && largura < 700)));
 const DAS_DUAS = { 'seta ‹': 'button[aria-label="Semana anterior"]', 'período': ':is(.nav-do-tempo b, .cfg-arte-periodo)', 'seta ›': 'button[aria-label="Próxima semana"]', 'voltar para hoje': '.voltar-hoje' };
 const DOS_DIAS = { 'seletor do dia': ':is(.sanfona-cab, .sanfona-celula, .coluna-topo)', 'texto do dia': ':is(.sanfona-rotulo, .sanfona-num)', 'coluna do dia': ':is(.sanfona-dia, .coluna)' };
 
@@ -220,7 +219,7 @@ const GRAVAR = ([raiz, sanfona, pecas, dosDias]) => {
       });
     }
     caixas['página'] = [0, 0, document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingRight), document.documentElement.scrollHeight];
-    const conteudo = [...(s?.querySelectorAll('.pauta-turnos, .pauta-fechado-editores, .agenda-dia-aberto') ?? [])];
+    const conteudo = [...(s?.querySelectorAll('.pauta-dia-aberto, .pauta-fechado-editores, .agenda-dia-aberto') ?? [])];
     q.push({ t: performance.now(), caixas, dias: [...(s?.querySelectorAll('.sanfona-dia[data-dia], .sanfona-so-o-dia, .coluna, .cfg-arte-dia[data-dia]') ?? [])].map((e) => e.dataset.dia ?? e.getAttribute('aria-label')).join(' '), aberto: s?.querySelector('.sanfona-dia.aberto, .sanfona-so-o-dia')?.dataset.dia ?? '', lendo: !s || (s.matches('.cfg-arte-grade') && !s.querySelector('.cfg-arte-celula')), conteudo: conteudo.length, rolagem: scrollY });
     if (window.__gravando) requestAnimationFrame(ler);
   };

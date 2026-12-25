@@ -18,7 +18,7 @@ import { SanfonaDaSemana, useFaixaDaSanfona } from './SanfonaDaSemana';
 import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { PessoaNoCard } from './pecasDoCard';
 import { useDeslize, Vagas } from './vagas';
-import { PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
+import { ItemQueAbre, NumeroQueConta, PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { ClaqueteAberta, CopiaDeReserva, EditorNaPauta, ItemDaPauta, ReaparicoesDaPauta, comAEditadaPelasVersoes, hashDaPauta, horaEscrita, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { useClaqueteDosDoisLados, useDiaDoComeco, useFundoDoCabecalho } from './paginaDaPauta';
@@ -183,15 +183,19 @@ function AchadosDaBusca({ termo, linhas, noParaEscalar, hoje, irPara, abrir }: {
   );
 }
 
-/** A conta da semana, para o administrador, no lugar da conta da Agenda: só o que tem número. */
+/** A conta da semana, para o administrador, no lugar da conta da Agenda. O número vai no fim: a hora não anda quando ele
+    muda ou some na troca de semana. */
 function ResumoDaSemana({ r }: { r: LeituraDaPauta['resumo'] }) {
   if (!r) return null;
-  const faltas = r.semCard ? `${r.semCard} sem card` : '';
   return (
     <span className="pauta-resumo">
-      {faltas && <b>{faltas}</b>}
-      {faltas && r.alteradoEm && ' · '}
       {r.alteradoEm && `alterada às ${horaEscrita(r.alteradoEm)}`}
+      <ItemQueAbre ver={r.semCard > 0} classe="">
+        {r.alteradoEm && ' · '}
+        <b>
+          <NumeroQueConta valor={r.semCard} um="sem card" varios="sem card" />
+        </b>
+      </ItemQueAbre>
     </span>
   );
 }

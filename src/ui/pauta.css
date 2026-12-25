@@ -56,7 +56,7 @@
 .pauta-achados { display: grid; grid-template-rows: 1fr; margin-top: 20px; animation: pauta-abre-achados 0.26s var(--suave); }
 .pauta-achados.saindo { grid-template-rows: 0fr; margin-top: 0; opacity: 0; transition: grid-template-rows 0.24s var(--suave), margin 0.24s var(--suave), opacity 0.18s var(--suave); }
 /* a folga dos lados é da sombra dos cartões */
-.pauta-achados-dentro { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
+.pauta-achados-dentro { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; margin: 0 -8px -8px; padding: 0 8px; }
 @keyframes pauta-abre-achados { from { grid-template-rows: 0fr; opacity: 0; } }
 .pauta-achados-topo { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
 .pauta-achados-topo b { font-weight: 600; color: var(--tinta); }

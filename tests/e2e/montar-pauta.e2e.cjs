@@ -668,7 +668,7 @@ async function conferirEPublicar(navegador, url, teable) {
   assert.match(texto, /Vale a Pena Rever/);
   // só as claquetes que casam com uma Produção (#199): a tarefa e a claquete sem Produção do Teable ficam de fora
   assert.doesNotMatch(texto, /CALHAUS|Festa Sem Card|COMUNICAÇÃO/, 'a tarefa e a claquete sem Produção não aparecem');
-  assert.ok((await lia.p.locator(`${DIA_ABERTO} .pauta-turno-editor .pauta-nome`).allInnerTexts()).includes('Elis Furtado'), 'a Elis ganha o bloco dela no turno (#378)');
+  assert.ok(await lia.p.locator(`${DIA_ABERTO} .pauta-turno-editor[data-editor="Elis Furtado"]`).count(), 'a Elis ganha o bloco dela no turno (#378)');
   await capturar(lia.p, '07-pauta-com-o-publicado', { fullPage: true });
 
   // de volta à grade: a aba de amanhã publicada; mexer depois de publicar deixa alterado
@@ -910,7 +910,7 @@ async function ausencias(navegador, url, api) {
   const fora = lia.p.locator(`${DIA_ABERTO} .pauta-ausentes`);
   await fora.waitFor();
   assert.equal((await fora.locator('.rotulo').textContent()).trim(), 'Ausentes');
-  assert.deepEqual((await fora.locator('.pauta-ausentes-nomes').textContent()).split(' · ').sort(), ['Elis Furtado', 'Rui Teixeira']);
+  assert.deepEqual((await fora.locator('.cu-nome').allTextContents()).sort(), ['Elis', 'Rui']);
   assert.doesNotMatch(await fora.innerText(), /férias|folga|volta depois|comp/, 'a Lia não vê o motivo');
   await capturar(lia.p, '10-pauta-fora');
   const doChefe = await (await fetch(`${api}/pauta/dia?dia=${amanha}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();

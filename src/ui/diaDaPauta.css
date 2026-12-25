@@ -73,6 +73,8 @@
 .pauta-turno-editor-meta .balao-info-botao { width: 20px; height: 18px; }
 .pauta-turno-editor-corpo { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 8px 0 0 calc(var(--nome) - 12px); padding: 0; list-style: none; }
 .pauta-turno-editor-corpo > .pauta-ilha-dividida { margin: 0 0 0 12px; line-height: 16px; }
+/* nos achados não há ilha entre o nome e a claquete */
+.pauta-achado > .pauta-turno-editor-corpo { margin-top: 0; }
 .pauta-turno-editor[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
 .pauta-turno-editor[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, transparent); }
 
