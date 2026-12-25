@@ -108,8 +108,9 @@ export function adiantarNoCard(id: string, vale: (e: { target: EventTarget }) =>
       if (armazenamento.tipo !== 'servidor' || !vale(e)) return;
       void adiantarAProducao(id).catch(() => undefined);
     },
-    onPointerEnter: (e: { pointerType: string }) => {
-      if (armazenamento.tipo !== 'servidor' || e.pointerType !== 'mouse') return;
+    onPointerEnter: (e: { pointerType: string; buttons?: number }) => {
+      // com o botão apertado, é outro card sendo arrastado por cima deste: ninguém vai abri-lo
+      if (armazenamento.tipo !== 'servidor' || e.pointerType !== 'mouse' || e.buttons) return;
       parar();
       espera = setTimeout(() => void adiantarAProducao(id).catch(() => undefined), PAUSA_DO_MOUSE_MS);
     },

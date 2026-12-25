@@ -201,6 +201,7 @@ describe('os comentários do Roteiro escrito (#192)', () => {
         ws.on('open', () => ok({ ws, recebidos }));
         ws.on('error', erro);
       });
+    const { versao: antes } = (await (await marina('/api/eu')).json()) as { versao: number };
     const naFila = await escutar('julio.pires@empresa.com', false);
     const soComentarios = await escutar('marina.teles@empresa.com', true);
     await new Promise((r) => setTimeout(r, 100));
@@ -211,7 +212,12 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(soComentarios.recebidos).toContainEqual({ tipo: 'comentarios', id: 'coment-vivo-1', por: 'davi.rocha@empresa.com' });
     // (e o "mudou" do #344: o roteiro que acabou de nascer, para as telas ao vivo; nada de presença nem de ponteiro)
-    expect(soComentarios.recebidos.every((e) => e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou')).toBe(true);
+    // a versão das mudanças ao abrir é a do /api/eu dela: outra é uma mudança que a tela pode não ter lido
+    const versao = async () => ((await (await marina('/api/eu')).json()) as { versao: number }).versao;
+    expect(soComentarios.recebidos[0]).toEqual({ tipo: 'versao', versao: antes });
+    await comecar(marina, 'coment-vivo-2');
+    expect(await versao()).toBeGreaterThan(antes);
+    expect(soComentarios.recebidos.every((e) => e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou' || e.tipo === 'versao')).toBe(true);
     // a fila não recebe os comentários (nada nela muda com eles)
     expect(naFila.recebidos.some((e) => e.tipo === 'comentarios')).toBe(false);
     naFila.ws.close();

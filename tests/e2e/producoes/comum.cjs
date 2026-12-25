@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { abrirTela, cardDe: cardNaTela, assentou } = require('../chegar.cjs');
+const { abrirTela, cardDe: cardNaTela, abrirOQueEstaRecolhido, assentou } = require('../chegar.cjs');
 const { semRolagemDeLado } = require('../coerencia.cjs');
 
 /** Os 44 px de toque, com a folga do arredondamento do subpixel (#335: a pílula media 43.99998 px, que é 44 na tela). */
@@ -163,14 +163,35 @@ const daPraca = (p, praca) => {
   return { has: p.locator('.prod-leve-sigla', { hasText: new RegExp(`^\\s*${praca}\\s*$`) }), hasNot: vt };
 };
 
+/** O que está recolhido na coluna (a Entregue começa assim, e os dias antigos dela) só monta os cards quando abre: abre a
+    coluna e os dias, roda `ler` (que recebe os dias que estavam recolhidos: o nome e a conta deles) e deixa tudo como estava. */
+async function comAColunaAberta(p, praca, k, ler) {
+  const c = coluna(p, praca, k);
+  if (!(await c.count())) return ler(new Map());
+  const clicar = (l) => l.evaluate((el) => el.click());
+  const recolhida = (await c.getAttribute('data-recolhida')) === 'true';
+  if (recolhida) await clicar(c.locator('.quadro-coluna-nome'));
+  const dias = new Map(await c.locator('.prod-dia[data-recolhido]').evaluateAll((ds) => ds.map((d) => [d.querySelector('.prod-dia-botao > span').textContent, d.querySelector('.prod-conta')?.textContent])));
+  const botao = (dia) => c.locator('.quadro-subgrupo:not(.saindo .quadro-subgrupo) .prod-dia-botao').filter({ hasText: dia });
+  for (const dia of dias.keys()) await clicar(botao(dia));
+  const lido = await ler(dias);
+  for (const dia of dias.keys()) if (await botao(dia).count()) await clicar(botao(dia));
+  if (recolhida) await clicar(c.locator('.quadro-coluna-nome'));
+  if (recolhida || dias.size) await assentou(p);
+  return lido;
+}
+
+/** O card chegou à coluna, recolhida ou não. */
+const chegouNaColuna = (p, praca, k, claquete) => comAColunaAberta(p, praca, k, () => coluna(p, praca, k).locator('.prod-card', { hasText: claquete }).waitFor({ state: 'attached' }));
+
 /** Os cards da praça na coluna `k`. */
 const cardsDaPraca = (p, praca, k) => coluna(p, praca, k).locator('.prod-card:not(.saindo .prod-card)').filter(daPraca(p, praca));
 
 /** As claquetes da praça na coluna, só o nome (sem o sufixo das versões, #152, que versoesNosCards confere). */
 const claquetes = (p, praca, k) =>
-  cardsDaPraca(p, praca, k)
+  comAColunaAberta(p, praca, k, () => cardsDaPraca(p, praca, k)
     .locator('.prod-claquete')
-    .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
+    .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim())));
 
 /** O "+ pedido" da Entrada onde a praça mora (nas Praças, o botão não leva a praça do card: a pessoa escolhe a dela no
     seletor do pedido): clica e, no pedido novo, deixa a praça escolhida. Devolve o painel. */
@@ -185,13 +206,16 @@ async function pedirNaPraca(p, praca, { escolher = true } = {}) {
 
 /** As divisórias por dia da coluna que têm card da praça (o nome do dia, e "recolhida, N" quando está recolhida). */
 const diasDaPraca = (p, praca, k) =>
-  coluna(p, praca, k)
-    .locator('.quadro-subgrupo')
-    .filter(daPraca(p, praca))
-    .locator('.prod-dia')
-    .evaluateAll((ds) => ds.map((d) => `${d.querySelector('.prod-dia-botao > span').textContent}${d.hasAttribute('data-recolhido') ? ` (recolhida, ${d.querySelector('.prod-conta')?.textContent})` : ''}`));
+  comAColunaAberta(p, praca, k, async (recolhidos) => {
+    const dias = await coluna(p, praca, k).locator('.quadro-subgrupo').filter(daPraca(p, praca)).locator('.prod-dia-botao > svg + span').allTextContents();
+    return dias.map((d) => (recolhidos.has(d) ? `${d} (recolhida, ${recolhidos.get(d)})` : d));
+  });
 
-const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map((k) => cardsDaPraca(p, praca, k).count()));
+const contas = async (p, praca) => {
+  const n = [];
+  for (const k of ['entrada', 'produzindo', 'entregue']) n.push(await comAColunaAberta(p, praca, k, () => cardsDaPraca(p, praca, k).count()));
+  return n;
+};
 
 /** Abre a linha do tempo do card aberto (#349: ela vem sempre recolhida), e espera os itens. */
 async function abrirOTempo(painel, tocar = false) {
@@ -328,6 +352,7 @@ const INDO = '.prod-mudar:disabled, .prod-pegar:disabled, .prod-card[aria-busy="
 
 /** #520: o card na coluna recolhida (a Entregue começa assim) fica à vista: abre a coluna (`tocar`: com o dedo). */
 async function aVista(p, c, tocar = false) {
+  await abrirOQueEstaRecolhido(p, c);
   if (await c.isVisible()) return;
   const recolhida = p.locator('.quadro-coluna[data-recolhida]', { has: c });
   if (!(await recolhida.count())) return;
@@ -645,4 +670,4 @@ async function umCalendarioSoNaLinhaDoPrazo(painel, nome) {
   assert.ok(calendarios <= 1, `${nome}: a linha das datas tem um calendário só (${calendarios} à vista)`);
 }
 
-module.exports = { umCalendarioSoNaLinhaDoPrazo, filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, cardsDaPraca, conjuntoDaPraca, claquetes, contas, daPraca, diasDaPraca, pedirNaPraca, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { umCalendarioSoNaLinhaDoPrazo, filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, cardsDaPraca, comAColunaAberta, chegouNaColuna, conjuntoDaPraca, claquetes, contas, daPraca, diasDaPraca, pedirNaPraca, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

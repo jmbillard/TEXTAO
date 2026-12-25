@@ -1,5 +1,7 @@
-import { armazenamento, parametrosDoTempoReal } from './armazenamento';
+import { armazenamento, mudouDesdeAEntrada, parametrosDoTempoReal } from './armazenamento';
+import { largarOsAdiantados } from './adiantado';
 import { rodadaDaDemo } from './demonstracao';
+import { adiantarAVersaoNova } from './versaoNova';
 
 /* Fila ao vivo: o servidor avisa quando um roteiro chega, muda ou sai, e quem mais está com a fila aberta. */
 
@@ -27,7 +29,9 @@ export type EventoFila =
   /** A demonstração recomeçou (#586): o aviso antes de as conexões caírem, ou a rodada nova numa conexão que voltou. */
   | { tipo: 'demo-recomecou'; por?: string }
   /** A rodada da demonstração (#586), a cada conexão: outra que a da página é o recomeço que ela perdeu. */
-  | { tipo: 'demo-rodada'; rodada: string };
+  | { tipo: 'demo-rodada'; rodada: string }
+  /** A versão das mudanças quando a conexão abriu: outra que a da entrada é uma mudança que a tela pode não ter lido. */
+  | { tipo: 'versao'; versao: number };
 
 /** #586: depois do aviso de que a demonstração recomeçou, nada mais chega às telas: a tela só muda quando a pessoa sai
     do aviso (a página recarrega). */
@@ -98,6 +102,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
   let esperaARodada = false;
   const receber = (e: EventoFila) => {
     if (demoRecomecou) return;
+    if (e.tipo === 'versao') return void (mudouDesdeAEntrada(e.versao) && receber({ tipo: 'reconectou' }));
     if (e.tipo === 'demo-rodada') {
       if (e.rodada !== rodadaDaDemo()) return receber({ tipo: 'demo-recomecou' });
       if (esperaARodada) aoReceber({ tipo: 'reconectou' });
@@ -105,6 +110,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
       return;
     }
     if (e.tipo === 'demo-recomecou') demoRecomecou = true;
+    if (e.tipo === 'mudou' || e.tipo === 'reconectou') largarOsAdiantados();
     aoReceber(e);
   };
 
@@ -114,6 +120,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
     ws.onopen = () => {
       espera = 1000;
       ultima = Date.now();
+      if (caiu) void adiantarAVersaoNova();
       if (caiu && rodadaDaDemo()) esperaARodada = true;
       else if (caiu) receber({ tipo: 'reconectou' });
       caiu = false;

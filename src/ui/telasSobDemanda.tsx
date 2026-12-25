@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
+import { recarregarSeSumiu, redeEconomica } from '../dados/versaoNova';
 
 /* As telas carregadas sob demanda (#477). O pacote inicial leva a casca, o Hoje, a Fila, as Produções e a Pauta; as
    outras telas vêm no módulo delas, na primeira vez que abrem. Este arquivo só guarda os `import()` (nada de import
@@ -6,7 +7,8 @@ import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'r
 
    Para a troca de tela continuar instantânea, a tela é adiantada antes do clique: quando o navegador fica ocioso (as
    telas que mais se abrem a partir das principais) e ao passar o mouse, focar ou tocar no caminho do topo. Adiantar é
-   só baixar o módulo: o `import()` guarda a promessa, e o `lazy` reaproveita o módulo já baixado sem esperar. */
+   só baixar o módulo: o `import()` guarda a promessa, e o `lazy` reaproveita o módulo já baixado sem esperar. O adiantar
+   que falha não faz nada; só a tela pedida pela pessoa pode recarregar a página (`recarregarSeSumiu`). */
 
 const modulos = {
   configuracao: () => import('./Configuracao'),
@@ -24,6 +26,8 @@ const modulos = {
   descricao: () => import('./DescricaoDoCard'),
   // nem esta: o texto do roteiro no card aberto, só para ler, com o mesmo editor
   textoDoCard: () => import('./TextoParaLer'),
+  // nem este: o visor do Word na revisão
+  visorDocx: () => import('./VisorDocx'),
   // nem estas: as peças por cima da folha de escrita (a Dock, a Decupagem, o buscar), que trazem o editor e o Yjs (#610)
 };
 export type TelaSobDemanda = keyof typeof modulos;
@@ -40,24 +44,45 @@ function baixar<T>(tela: TelaSobDemanda): Promise<T> {
   return p;
 }
 
+/** O `lazy` guarda a falha para sempre: a peça que falhou ganha um novo quando a `ProtecaoDaTela` já a tirou da tela, e
+    o "Tentar de novo" baixa outra vez. */
+const renovar = new Map<unknown, () => void>();
+export function renovarAsQueFalharam() {
+  renovar.forEach((f) => f());
+  renovar.clear();
+}
+
 /**
  * Uma tela de um módulo carregado sob demanda, pelo nome da exportação. Cada tela tem a espera dela (o `Suspense`
  * dentro da própria peça): ao trocar de tela, a de antes sai e a nova mostra a espera no lugar, sem a de antes ficar
  * escondida por baixo.
  * @param espera 'pagina': a `EsperaDaTela`, com o `topo` que a tela recebe; 'nada': nada no lugar (o Comparar, que abre
- *   por cima da Fila, e o tour); 'fora': o `lazy` puro, e quem usa põe a espera (o texto e a Descrição do card)
+ *   por cima da Fila, e o tour); 'fora': sem espera, e quem usa põe a espera (o texto e a Descrição do card)
  */
 function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K, espera: 'pagina' | 'nada' | 'fora' = 'pagina'): M[K] {
+  const preguicosa = () =>
+    lazy(() =>
+      baixar<M>(tela).then(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (m) => ({ default: m[nome] as ComponentType<any> }),
+        (erro) => {
+          renovar.set(peca, () => (atual = preguicosa()));
+          return recarregarSeSumiu(erro);
+        },
+      ),
+    );
+  let atual = preguicosa();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const Lazy = lazy(() => baixar<M>(tela).then((m) => ({ default: m[nome] as ComponentType<any> })));
-  if (espera === 'fora') return Lazy as unknown as M[K];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ComEspera = (props: any) => (
-    <Suspense fallback={espera === 'pagina' ? <EsperaDaTela topo={props.topo} /> : null}>
-      <Lazy {...props} />
-    </Suspense>
-  );
-  return ComEspera as unknown as M[K];
+  const peca = (props: any) => {
+    const Lazy = atual;
+    if (espera === 'fora') return <Lazy {...props} />;
+    return (
+      <Suspense fallback={espera === 'pagina' ? <EsperaDaTela topo={props.topo} /> : null}>
+        <Lazy {...props} />
+      </Suspense>
+    );
+  };
+  return peca as unknown as M[K];
 }
 
 export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configuracao'>('configuracao', 'Configuracao');
@@ -74,6 +99,7 @@ export const MeusRoteiros = sobDemanda<typeof import('./MeusRoteiros'), 'MeusRot
 export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao', 'nada');
 export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer', 'fora');
 export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard', 'fora');
+export const VisorDocx = sobDemanda<typeof import('./VisorDocx'), 'default'>('visorDocx', 'default', 'fora');
 
 /** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
 export function adiantarTela(tela: TelaSobDemanda | undefined) {
@@ -92,12 +118,6 @@ const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'rotei
 /** Quanto esperar depois do `load` antes de adiantar: a tela de chegada ainda está lendo os dados dela, e o adiantar
     não pode disputar a rede com eles. */
 const DEPOIS_DO_LOAD_MS = 2500;
-
-/** A rede pede economia (o "economizar dados" ligado ou o 2G): nada se adianta no ócio, só no toque do caminho. */
-const redeEconomica = () => {
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  return !!c && (!!c.saveData || /2g/.test(c.effectiveType ?? ''));
-};
 
 /** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas: um pouco depois do `load`, para a tela
     de chegada ler os dados dela antes, sem disputa pela rede. */

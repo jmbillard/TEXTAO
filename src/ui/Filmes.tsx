@@ -20,6 +20,7 @@ import {
   type Previa,
   type PreviaNaLista,
 } from "../dados/armazenamento";
+import { fraseDoQueNaoChegou } from "../dados/versaoNova";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
@@ -277,7 +278,7 @@ function ListaDePrevias({
       abrir(id);
     } catch (e) {
       avisar(
-        `Não deu para subir a prévia: ${e instanceof Error ? e.message : e}`,
+        `Não deu para subir a prévia: ${(await fraseDoQueNaoChegou(e)) ?? (e instanceof Error ? e.message : e)}`,
       );
       setSubindo(null);
     }
@@ -591,7 +592,7 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
       setPreparo(null);
     } catch (e) {
       setPreparo({ feito: 0, total: 0, parou: true });
-      avisar(`Não deu para preparar a prévia: ${e instanceof Error ? e.message : e}`);
+      avisar(`Não deu para preparar a prévia: ${(await fraseDoQueNaoChegou(e)) ?? (e instanceof Error ? e.message : e)}`);
     } finally {
       preparando.current = false;
       void carregar();

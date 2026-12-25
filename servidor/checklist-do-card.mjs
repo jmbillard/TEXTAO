@@ -56,13 +56,15 @@ export const PENDENTES_MS = 120_000;
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
  * @param trello () => o módulo do Trello de agora (servidor/trello.mjs: itensDoCard, ler, config)
- * @param emCurso (id) => a junção de cards em andamento na Produção (#495), que a leitura espera, ou undefined
+ * @param juncao a junção de cards (servidor/juntar-cards.mjs): `emCurso(id)`, a que está em andamento na Produção (#495),
+ *   que a leitura espera; `parada(id)`, a que ainda está voltando no Trello (#608: o checklist dele não vale); `vez(id)`,
+ *   que muda a cada junção (a leitura que começou antes dela é velha)
  * @param anexados (id, cards) => o que fazer com os cards do Trello anexados ao card, da mesma leitura (#283: o filme
  *   do card de atração da sessão, servidor/filme-do-anexo.mjs)
  * @param mudanca a mudança de arte (servidor/mudanca-de-arte.mjs, #338): por onde o texto e o checklist mudam as artes
  * @returns { sincronizar(id), releitura() }
  */
-export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date(), mudanca = criarMudancaDeArte({ producoes, trello }), emCurso = () => undefined }) {
+export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date(), mudanca = criarMudancaDeArte({ producoes, trello }), juncao = { emCurso: () => undefined, parada: () => false, vez: () => 0 } }) {
   const lidas = new Map();
   // o texto sendo levado ao card (#338): a leitura seguinte da mesma Produção espera, para não ver o card pela metade
   const textoEmCurso = new Map();
@@ -92,7 +94,8 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     const t = trello();
     const medir = (trecho, promessa) => (tempos ? tempos.medir(trecho, promessa) : promessa);
     await textoEmCurso.get(id);
-    await emCurso(id);
+    await juncao.emCurso(id);
+    if (juncao.parada(id)) return null;
     let p = typeof id === 'string' && id ? producoes.uma(id) : null;
     if (!p || p.arquivada) return null;
     const comTrello = !!(p.cardId && t?.itensDoCard && t.config?.chave && t.config?.token);
@@ -109,17 +112,22 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     if (!forcar && agora.getTime() - (lidas.get(id) ?? 0) < MEMO_MS) return null;
     lidas.set(id, agora.getTime());
     p = producoes.uma(id);
+    const vez = juncao.vez(id);
     try {
       // o card que saiu do Trello (#297, apagado ou arquivado lá) ganha a marca "fora do Trello"; o que voltou a perde
       let itens;
+      // a leitura que começou antes de uma junção (ou do desfazer) é do card de antes dela (#608)
+      const velha = () => juncao.vez(id) !== vez && lidas.delete(id);
       if (t.cardComItens) {
         const lido = await medir('trello', t.cardComItens(p.cardId));
+        if (velha()) return null;
         producoes.marcarForaDoTrello?.(id, lido.fora);
         if (lido.fora) return 0;
         // os cards anexados (#283), na mesma leitura: o card do filme anexado ao card da atração da sessão
         if (anexados && lido.anexados?.length) await anexados(id, lido.anexados);
         itens = lido.itens;
       } else itens = await medir('trello', t.itensDoCard(p.cardId));
+      if (velha()) return null;
       // #499: a leitura que não mostra as ações do aviso já aplicadas é velha (o Trello ainda não as tinha, ou ela começou
       // antes do aviso): não desfaz o que elas puseram
       const aplicadas = pendentesDe(id);
@@ -130,8 +138,8 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       pendentes.delete(id);
       // o card sem checklist (ou o Trello que não devolveu lista) não muda nada nem vira o "visto"
       if (!Array.isArray(itens) || !itens.length) return 0;
-      const n = await gravar(id, itens, { acoes, em: agora.toISOString(), medir, lerAcoes: true });
-      return n.n;
+      const n = await gravar(id, itens, { acoes, em: agora.toISOString(), medir, lerAcoes: true, velha });
+      return n?.n ?? null;
     } catch (e) {
       console.warn(`[checklist] não li o checklist do card de ${id}: ${e instanceof Error ? e.message : e}`);
       return null;
@@ -151,7 +159,8 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     try {
       const t = trello();
       await textoEmCurso.get(id);
-      await emCurso(id);
+      await juncao.emCurso(id);
+      if (juncao.parada(id)) return null;
       const p = typeof id === 'string' && id ? producoes.uma(id) : null;
       if (!p || p.arquivada || p.foraDoTrello || !p.cardId || !t?.config?.chave || !t.config?.token) return null;
       const visto = producoes.checklistVisto(id);
@@ -174,7 +183,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
    * @param o.adiar os irmãos e o Teable ficam em `depois`, sem esperar
    * @returns { n, depois }
    */
-  async function gravar(id, itens, { acoes, em, medir, lerAcoes, adiar = false }) {
+  async function gravar(id, itens, { acoes, em, medir, lerAcoes, adiar = false, velha = () => false }) {
     const t = trello();
     // a Produção de agora: entre a leitura do card e aqui, as ações do aviso podem ter mudado as artes
     const p = producoes.uma(id);
@@ -199,6 +208,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
           console.warn(`[checklist] não li as ações do card de ${id}: ${e instanceof Error ? e.message : e}`);
         }
       }
+      if (velha()) return null;
       const novoVisto = { em, itens: itens.map((i) => ({ id: String(i.id), nome: String(i.nome), feito: !!i.feito })) };
       const n = producoes.doChecklist(
         id,

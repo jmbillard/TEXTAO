@@ -56,7 +56,9 @@ export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locu
   useLayoutEffect(() => {
     const el = barra.current;
     if (!el) return;
+    let largura = 0;
     const medir = () => {
+      largura = el.clientWidth;
       // tira uma de cada vez até caber (o selo primeiro); o atributo é só do CSS
       let n = 0;
       for (; n <= SOMEM_NA_BARRA.length; n++) {
@@ -65,7 +67,8 @@ export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locu
       }
     };
     medir();
-    const ro = new ResizeObserver(medir);
+    // o observador avisa sempre uma vez ao começar: com a largura já medida, não mede de novo
+    const ro = new ResizeObserver(() => el.clientWidth !== largura && medir());
     ro.observe(el);
     if (el.parentElement) ro.observe(el.parentElement);
     return () => ro.disconnect();

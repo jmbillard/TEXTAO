@@ -16,6 +16,27 @@
         var e = localStorage.getItem('promeiro.estilo');
         if (e === 'gradientes' || e === 'careta' || e === 'retro' || e === 'cyber') document.documentElement.setAttribute('data-estilo', e);
       } catch (e) {}
+      // as leituras da abertura saem com o HTML, sem esperar o código chegar (src/dados/adiantado.ts usa o que chegar)
+      try {
+        var perfil = JSON.parse(localStorage.getItem('roteirista.perfil') || 'null');
+        var meus = perfil && perfil.nome && perfil.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
+        var visto = localStorage.getItem('promeiro.verComo');
+        var comVista = visto ? Object.assign({}, meus, { 'x-ver-como': visto }) : meus;
+        window.__adiantado = {};
+        var adiantar = function (caminho, h) {
+          var c = new AbortController();
+          var texto = fetch(caminho, { credentials: 'same-origin', headers: h, signal: c.signal }).then(function (r) {
+            return r.ok && /json/.test(r.headers.get('content-type') || '') ? r.text() : null;
+          });
+          texto.catch(function () {});
+          window.__adiantado[caminho] = { texto: texto, parar: function () { c.abort(); }, cabecalhos: JSON.stringify(h), em: Date.now() };
+        };
+        adiantar('/api/eu', meus);
+        adiantar('/api/cores', comVista);
+        adiantar('/api/vocabulario', comVista);
+        var daTela = { '': '/api/inicio', '#': '/api/inicio', '#/': '/api/inicio', '#/designer/producoes': '/api/producoes/por-praca' }[location.hash];
+        if (daTela) adiantar(daTela, comVista);
+      } catch (e) {}
     </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>PROMeiro</title>

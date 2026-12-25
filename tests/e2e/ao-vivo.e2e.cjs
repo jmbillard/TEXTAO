@@ -351,6 +351,8 @@ async function principal() {
         [...document.querySelectorAll('.hoje-grupo, section, [data-bloco]')].some((b) => /Meus cards|Demandas/.test(b.textContent) && b.textContent.includes(nome)),
       SHOW,
     );
+    // no Hoje, a lista das artes do card só existe depois de aberta
+    await c.p.locator('.prod-card', { hasText: SHOW }).locator('[aria-label^="Mostrar as artes"], [data-dica^="Mostrar as artes"]').first().click();
     // 2. a arte marcada no checklist do Trello (o Trello de mentira também a guarda: a leitura do card concorda)
     itens[0].state = 'complete';
     // a Lia escreve na Descrição do card aberto enquanto o aviso chega
@@ -481,7 +483,15 @@ async function principal() {
     );
     console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: a rede voltou e a tela se acertou em ${voltou === Infinity ? 'nunca (8 s)' : `${voltou} ms`}`);
 
-    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
+    // 4b. o card chega à Entregue recolhida, que só monta os cards quando abre: a conta do topo sobe sem recarregar
+    // com o card fechado: aberto, ele monta a coluna do card
+    await a.p.locator('section.card-aberto').getByRole('button', { name: 'Fechar a Produção' }).click();
+    await a.p.locator('section.card-aberto').waitFor({ state: 'detached' });
+    const naRecolhida = () => {
+      const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+      return col ? Number(col.querySelector('.quadro-coluna-n').textContent) : 0;
+    };
+    const antesNaEntregue = await a.p.evaluate(naRecolhida);
     await avisar(
       acao('updateCard', {
         card: { ...doCard(ID, SHOW), idList: 'lSaidaSP' },
@@ -491,6 +501,18 @@ async function principal() {
       }),
     );
     await s.app.avisosEmDia();
+    const chegouRecolhida = await emAte(
+      a.p,
+      ([id, n]) => {
+        const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+        return Number(col?.querySelector('.quadro-coluna-n').textContent) === n && ![...document.querySelectorAll(`.prod-card[data-producao="${id}"]`)].some((e) => !e.closest('.saindo, [data-coluna="entregue"]'));
+      },
+      [producao.id, antesNaEntregue + 1],
+      4000,
+    );
+    console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: o card chegou à Entregue recolhida em ${chegouRecolhida === Infinity ? 'nunca' : `${chegouRecolhida} ms`}`);
+
+    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
     await a.p.addInitScript((id) => {
       window.__quadros = [];
       const olhar = () => {
@@ -514,9 +536,15 @@ async function principal() {
         everyNthFrame: 1,
       });
     }
+    // aberta, a Entregue mostra o card, ainda sem recarregar; a escolha de abrir fica guardada
+    const nomeDaEntregue = a.p.locator('.quadro-coluna[data-recolhida] .quadro-coluna-nome', { hasText: 'Entregue' });
+    const guardou = a.p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+    await nomeDaEntregue.click();
+    await guardou;
+    await a.p.locator(`.quadro-coluna[data-coluna="entregue"] .prod-card[data-producao="${producao.id}"]`).waitFor();
+    await a.p.waitForTimeout(1000);
     const t0 = Date.now();
     await a.p.reload();
-    // no quadro, a coluna Entregue começa recolhida (#520): o card está lá, fora da vista
     await cardDaTela.waitFor({ state: 'attached' });
     const primeiroCard = Date.now() - t0;
     await a.p.waitForTimeout(1200);
