@@ -49,6 +49,12 @@ describe('só as claquetes que casam com uma Produção', () => {
       expect(cruzar([linha(texto)], [producao('Circo Verde 28/12 AH')])[0].producoes, texto).toEqual([]);
   });
 
+  it('o "(Mm)" do nome não é o código (M): a claquete acha a Produção dela', () => {
+    const [mm, outra] = ['Gala(Mm)7/12', 'Gala 7/12'].map((c) => producao(c));
+    for (const texto of ['Gala(Mm)7/12', 'Gala(Mm)7/12 (AH)', 'Gala (Mm) 7/12']) expect(cruzar([linha(texto)], [outra, mm])[0].producoes!.map((p) => p.claquete), texto).toEqual(['Gala(Mm)7/12']);
+    expect(cruzar([linha('Gala 7/12 (M)')], [mm, outra])[0].producoes!.map((p) => p.claquete)).toEqual(['Gala 7/12']);
+  });
+
   describe('a de código solto não toma a linha de quem já casava', () => {
     const [SOLTA, NO_PADRAO, SEM_CODIGO] = ['Circo Verde 28/12 AH', 'Circo Verde 28/12 (AH)', 'Circo Verde 28/12'];
     /** As achadas pela linha "(AH)", nas duas ordens da lista e com cada uma entrando por último. */

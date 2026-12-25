@@ -638,8 +638,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
   const roteiros = lido?.roteiros ?? null;
-  const reler = useRef<() => void>(() => {});
-  useRelerQuandoMudar(useCallback(() => reler.current(), []));
+  const reler = useRef<() => unknown>(() => {});
+  useRelerQuandoMudar(useCallback(() => reler.current(), []), { aoVoltar: true });
   // #411: as mudanças feitas na hora vão por cima da releitura que ainda não as traz (a mesma peça das Produções)
   const mudancasNaHora = useRef(criarMudancasNaHora<CardDaProducao>());
   const porNaTela = useRef<(c: CardDaProducao) => void>(() => {});
@@ -670,15 +670,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     };
     void ler(true);
-    reler.current = () => void ler(false);
+    reler.current = () => ler(false);
     // como as Produções: a cada minuto com a aba à vista, e de novo quando a aba volta à vista
     const deNovo = () => document.visibilityState === 'visible' && void ler(false);
     const t = setInterval(deNovo, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', deNovo);
     return () => {
       vivo = false;
       clearInterval(t);
-      document.removeEventListener('visibilitychange', deNovo);
     };
   }, [temBlocos]);
 
@@ -1107,7 +1105,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     l.k === 'claquete' ? (
                       <ResumoNoHoje
                         id={`escalar-${l.c.chave}`}
-                        titulo={<span className="prod-claquete"><NomeDaClaquete naPauta nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
+                        titulo={<span className="prod-claquete"><NomeDaClaquete naPauta daProducao nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
                         estado={l.c.etapa}
                         botao={destinos.length > 0 && <EscolherDestino titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
                       >

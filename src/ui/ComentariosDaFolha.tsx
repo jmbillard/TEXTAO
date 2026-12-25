@@ -146,11 +146,13 @@ export function ComentariosDaFolha({ id, comentarios, editor, eu, avisar, pedido
   }, [editor, ativo, novo]);
 
   // a cada mudança do texto os balões acompanham o trecho; quem escreve guarda as âncoras refeitas
+  const temFios = useRef(false);
+  temFios.current = fios.length > 0 || !!novo;
   const escreve = !!lidos?.escreve;
   useEffect(() => {
     if (!editor) return;
     let prazo: ReturnType<typeof setTimeout> | undefined;
-    const mudou = () => redesenhar((n) => n + 1);
+    const mudou = () => temFios.current && redesenhar((n) => n + 1);
     const guardar = () => {
       clearTimeout(prazo);
       if (!escreve || !guardarAncoras) return;
@@ -400,6 +402,11 @@ export function ComentariosDaFolha({ id, comentarios, editor, eu, avisar, pedido
   useLayoutEffect(() => {
     const col = coluna.current;
     if (!editor || editor.isDestroyed || !col) return;
+    // sem balão à vista para pôr no lugar, não mede: ler a posição obriga o navegador a refazer o layout a cada tecla
+    if (!(naRevisao ? comTrecho.length : aberto && comTrecho.includes(aberto))) {
+      if (Object.keys(tops).length) setTops({});
+      return;
+    }
     const topo = col.getBoundingClientRect().top;
     const desejado = (c: string) => {
       const f = faixas.get(c);

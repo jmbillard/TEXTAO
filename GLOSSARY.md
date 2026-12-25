@@ -388,8 +388,10 @@ versiona a claquete quando a chamada ainda não foi entregue para exibição e p
 quando já foi liberada pra exibição e precisa ser ajustada" (um produtor da Promo, em 27/11/2026). Não é uma das
 letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou um "B V2" no nome do arquivo é a letra
 (a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
-edição escreve a versão dia por extenso, "(DIA)" (#334). O D no fim do nome é tratado como o B e o C em todo lugar: no
-card, na Produção, na pauta, na chave e na pasta ("Luta 25/10 D", nunca "Luta 25/10 (D)").
+edição escreve a versão dia por extenso, "(DIA)" (#334). No nome do arquivo e da Produção, toda letra sozinha no fim é a
+letra da chamada, também M, P, N e H: no card, na chave e na pasta ("Luta 25/10 N", nunca "Luta 25/10 (N)"). A letra A
+sai do nome ("Luta 25/10 A" é "Luta 25/10"). Na pauta, o D sozinho também é a letra, como o B e o C; M, P, N, A e H
+sozinhos são o código.
 _Evitar_: versão (sozinha), opção
 
 **Versão do roteiro** (V1, V2…):
@@ -2395,14 +2397,16 @@ o código (`Terra(Prólogo)3/12 (PRO)`). O dia da semana, o número e o mês sae
 **planilha da edição** (o código da claquete na linha da pauta com a mesma chave, "(DIA)", "(MÊS)", "NAH" depois
 da data, pela leitura da pauta), senão as feitas à mão (o código digitado no apelido conta como à mão), senão as do
 roteiro (#442: o código no apelido não vence mais a pauta). O nome da claquete (o do arquivo
-que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. A ordem
+que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D", "N" ou "B" no nome não viram código. O
+arquivo não traz o código, que só vem da pauta: o card e a Produção ficam com o nome como veio ("25/10 Dp", nunca
+"25/10 (DP)"), e o código solto de mais de uma letra só sai da chave e da pasta. A ordem
 (#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
 sufixo; nas listas da pauta, o código solto depois da data, "27/11 AH", também sai quando há sufixo; a letra, a versão
-do roteiro e o código que o PROMeiro não conhece ficam no nome, e o D sozinho é sempre a letra da chamada); o que ele quer
-dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
+do roteiro e o código que o PROMeiro não conhece ficam no nome, e o D sozinho, como toda letra sozinha no nome da
+Produção, é a letra da chamada); o que ele quer dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo em Configuração › Preferências ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece
 ("Fant(Making Maes)") é do título, não é versão (#439): fica no nome, como está, sem sufixo, sem a Versão do card e sem
@@ -2438,7 +2442,8 @@ mesma chave, sem a versão e sem a praça), os dias e turnos em que ela aparece 
 própria claquete ficam a etapa, as artes a produzir (sem repetir), os designers, a praça e o marca-texto da prioridade
 ALTA da produção da arte, ou "sem card". O cruzamento é pela chave da claquete, com a tolerância da busca do editor:
 a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha, uma por praça.
-A Produção de código solto no nome ("28/12 AH") casa com a linha no padrão ("28/12 (AH)") só com o nome e o código iguais.
+A Produção de código solto ou de letra M, P, N ou H no nome ("28/12 AH", "28/12 N") casa com a linha no padrão
+("28/12 (AH)", "28/12 (N)") só com o nome e o código iguais: é assim que a pauta a grava. O "(Mm)" do nome não é código.
 Se outra Produção da mesma praça também serve, ganha a não arquivada e, na mesma situação, a de nome igual ao gravado.
 Como no mock-up aprovado, a ficha diz também onde a claquete está ("Na pauta de X · AVID 30 · 14:00–22:53", com a
 **ilha dividida**, se houver), a **atração** da Produção e quando a claquete vai ao ar (a data escrita nela), as artes

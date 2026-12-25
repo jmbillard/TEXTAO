@@ -65,9 +65,13 @@ export function letraEVersaoNoFimDoNome(nome: string): { nome: string; marca: st
   return null;
 }
 
-/** A letra sozinha no fim do nome é a da chamada ("Feira 28/12 D" é a quarta), também quando é igual a um código das
-    versões. M, P, N e H são o código: as chamadas não chegam a elas. */
+/** Na pauta, a letra sozinha no fim é a da chamada ("Feira 28/12 D" é a quarta), menos M, P, N e H, que ali são o
+    código das versões. No nome do arquivo e da Produção, toda letra sozinha é a da chamada: `letraSozinhaNoNome`. */
 export const terminaNaLetraDaChamada = (nome: string): boolean => /^[^MPNH]$/.test(LETRA_NO_FIM.exec(nome.trimEnd())?.[1] ?? '');
+
+/** O nome do arquivo ou da Produção termina numa letra sozinha, da B em diante: é sempre a da chamada ("Feira 28/12 N"),
+    porque o código das versões só vem da pauta. */
+export const letraSozinhaNoNome = (nome: string): boolean => /\s[B-Z]$/i.test(nome.trimEnd());
 
 /** A letra e a versão de quem fica, guardadas na meta (#166), com a anterior e a resposta para corrigir depois. */
 export const comLetraEVersao = (meta: Meta, anterior: LetraEVersao, liberada: boolean): Meta => {

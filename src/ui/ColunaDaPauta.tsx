@@ -154,7 +154,7 @@ function ClaqueteDaColuna({ item, nome, versoes, producao, deQuem, semData = fal
       {!travada && <EscolherDestino titulo={titulo} destinos={destinos} escolher={levar} />}
       <span className="coluna-claquete-corpo">
         <span className="mono">
-          <NomeDaClaquete naPauta nome={nome} versoes={versoes} />
+          <NomeDaClaquete naPauta daProducao={item.tipo === 'producao'} nome={nome} versoes={versoes} />
         </span>
         {(leitura || semData) && (
           <span className="coluna-leitura coluna-etapa">

@@ -213,24 +213,24 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
     // ficou sem atração: o servidor fica sabendo o que o navegador tinha, para o diagnóstico
     if (!nome) relatarSemAtracao({ claquete: roteiro.meta.claquete, arquivo, achadoNoNavegador: antes, atracoesNoNavegador: quantasAtracoes(), porLista: acharPrograma(roteiro.meta.claquete)?.nome ?? '' });
   }
-  // sem redator: o PROMeiro sugere um nome, pelo texto e pelas últimas claquetes da atração (já com a atração
-  // que o servidor achou), sem preencher sozinho
-  if (!roteiro.meta.redator) {
-    roteiro.meta.sugestoesRedator = await palpitesDoRedator(roteiro.meta, paragrafos).catch(() => []);
-  }
   const k = chaveDaClaquete(roteiro.meta.claquete);
   if (k && naFila.has(k)) roteiro.meta.substitui = naFila.get(k);
   if (k) naFila.set(k, roteiro.id);
-  // não está na fila, mas já está na produção da arte: a ficha pergunta se é uma v2
-  if (!roteiro.meta.substitui && !jaNaProducao) {
-    const np = await consultarProducao(roteiro.meta.claquete);
-    if (np) roteiro.meta.naProducao = resumoDaProducao(np);
-  }
+  const chave = roteiro.meta.programa ? `${roteiro.meta.programa.trim().toLowerCase()}|${roteiro.meta.dataExibicao ?? ''}` : '';
+  if (chave && !acervos.has(chave)) acervos.set(chave, consultarAcervo(roteiro.meta.programa, roteiro.meta.dataExibicao ?? '').then((a) => a.artes));
+  // com a atração certa, as três perguntas vão juntas ao servidor (uma não depende da outra)
+  const [sugestoesRedator, np, doAcervo] = await Promise.all([
+    // sem redator: o PROMeiro sugere um nome, pelo texto e pelas últimas claquetes da atração (já com a atração
+    // que o servidor achou), sem preencher sozinho
+    roteiro.meta.redator ? undefined : palpitesDoRedator(roteiro.meta, paragrafos).catch(() => []),
+    // não está na fila, mas já está na produção da arte: a ficha pergunta se é uma v2
+    roteiro.meta.substitui || jaNaProducao ? null : consultarProducao(roteiro.meta.claquete),
+    chave ? acervos.get(chave) : undefined,
+  ]);
+  if (sugestoesRedator) roteiro.meta.sugestoesRedator = sugestoesRedator;
+  if (np) roteiro.meta.naProducao = resumoDaProducao(np);
   // artes que a atração já tem prontas: ficam marcadas para a conferência e seguram o envio automático
-  if (roteiro.meta.programa) {
-    const chave = `${roteiro.meta.programa.trim().toLowerCase()}|${roteiro.meta.dataExibicao ?? ''}`;
-    if (!acervos.has(chave)) acervos.set(chave, consultarAcervo(roteiro.meta.programa, roteiro.meta.dataExibicao ?? '').then((a) => a.artes));
-    const doAcervo = await acervos.get(chave)!;
+  if (doAcervo) {
     const noRoteiro = new Set(exportar(roteiro).artes.map((a) => chaveDeArte(a.texto)));
     const ja = doAcervo.filter((a) => noRoteiro.has(a.chave));
     if (ja.length) {
@@ -615,9 +615,10 @@ export function App() {
   const importarParaFila = useCallback(
     async (arquivos: File[]) => {
       ir({ t: 'biblioteca' });
-      await atualizarVocabulario();
+      // a leitura do arquivo (#477) desce enquanto o servidor responde; se falhar, quem mostra o erro é o `lerRoteiro`
+      void Promise.all([import('./importar'), import('./importar/paraEscrever')]).catch(() => {});
       // claquete que já está na fila: o arquivo novo é uma versão nova dela, e a ficha pergunta se substitui
-      const naFila = await claquetesNaFila();
+      const [naFila] = await Promise.all([claquetesNaFila(), atualizarVocabulario()]);
       const acervos = new Map<string, Promise<ArteDoAcervo[]>>();
       for (const arquivo of arquivos) {
         try {
@@ -652,6 +653,7 @@ export function App() {
    */
   const enviarDaEscrita = useCallback(
     async (escrito: Roteiro, conferida: ClaqueteConferida, { motivo, liberada, jaEnviado }: { motivo: string; liberada?: boolean; jaEnviado: boolean }): Promise<EnvioFeito> => {
+      const naFila = claquetesNaFila(escrito.id);
       await atualizarVocabulario();
       const copia = roteiroDoEnvio(escrito, conferida, novoId());
       Object.assign(copia, { criadoPor: pessoa, alteradoPor: pessoa });
@@ -659,7 +661,7 @@ export function App() {
       if (!copia.meta.editor) copia.meta.editor = (await consultarPauta(copia.meta.claquete).catch(() => ({ editor: '' }))).editor;
       copia.meta.revisar = pendencias(exportar(copia));
       const paragrafos = (copia.doc.content ?? []).map((p) => textoDoTrecho(p));
-      await noCaminhoDaFila(copia, { arquivo: copia.meta.claquete, paragrafos, naFila: await claquetesNaFila(escrito.id), acervos: new Map(), jaNaProducao: jaEnviado });
+      await noCaminhoDaFila(copia, { arquivo: copia.meta.claquete, paragrafos, naFila: await naFila, acervos: new Map(), jaNaProducao: jaEnviado });
       const feito = await enviarOEscrito(escrito.id, { roteiro: { meta: copia.meta, doc: copia.doc }, copia: copia.id, motivo, ...(jaEnviado ? { liberada: !!liberada } : {}) });
       setNovos((n) => [...n, feito.copia.id]);
       setChegou((n) => n + 1);
