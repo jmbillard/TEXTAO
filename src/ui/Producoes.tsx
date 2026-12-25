@@ -1437,7 +1437,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const abrirAProducao = useCallback((card: CardDaProducao, origem: HTMLElement) => {
     if (edicao) {
       const linha = pautaAgora.current?.linhas.find((l) => l.id === card.id);
-      if (linha) setNaPauta({ linha, origem, peloLapis: false });
+      if (linha) setNaPauta({ linha, origem });
       return;
     }
     setAberta({ card, origem, inicial: lidaParaAbrir(card.id) });
@@ -1466,7 +1466,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
       const origem = document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(id)}"]`);
       if (edicao) {
         const linha = pautaAgora.current?.linhas.find((l) => l.id === id);
-        if (linha) setNaPauta({ linha, origem, peloLapis: false });
+        if (linha) setNaPauta({ linha, origem });
         return;
       }
       // o painel mostra o card da tela pelo id (cardAberto); o lido só o acha

@@ -155,6 +155,9 @@ interface Props {
   pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
   alvoDoApelido?: AlvoDoApelido;
+  /** o rosto do card: o da arte ou o da edição; sem ele, o da função de quem usa. Só muda o que aparece: quem pode o quê
+      continua com as permissões */
+  rosto?: FuncaoNoCard;
   /** abre com o título já no campo do apelido (o lápis do card da Pauta) */
   editarApelido?: boolean;
   /** as versões da claquete da Pauta (as à mão da claquete, sem roteiro); sem elas, as da Produção */
@@ -264,8 +267,9 @@ const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrit
 const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
 /** O miolo do card aberto universal, sem o CardAberto: o card resumido da Agenda (#241) se alarga nele, no lugar. */
-export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
+export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, rosto, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
+  const funcao: FuncaoNoCard = rosto ?? funcaoDeQuemUsa();
   const [lida, setLida] = useState<Lida | null>(inicial);
   // estável entre os desenhos: o card guarda a troca delas para o sistema de quem vê
   const referenciasDosCaminhos = useMemo(() => [lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x), [lida]);
@@ -288,7 +292,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [!!lida]); // eslint-disable-line react-hooks/exhaustive-deps
   // #499: com a lista leve, o corpo já pode aparecer quando a lista das artes vem logo embaixo da Descrição (o designer):
   // nada acima dela muda quando a rápida chega
-  const comCorpo = pintou && (!!lida || esperouOCorpo || (!!leve && ARTES_NO_TOPO.has(funcaoDeQuemUsa())));
+  const comCorpo = pintou && (!!lida || esperouOCorpo || (!!leve && ARTES_NO_TOPO.has(funcao)));
   const pintouOCorpo = useDepoisDoPrimeiroDesenho(comCorpo);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
   const card = cardLocal ?? daTela ?? lida?.card ?? null;
@@ -360,7 +364,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [textoLido, setTexto] = useState<TextoDoCard | null | undefined>(() => textoQueVale(textoDoCardLembrado(producao)));
   const celular = useTelaDeCelular();
   const deitada = useTelaDeitada();
-  const funcao: FuncaoNoCard = funcaoDeQuemUsa();
   const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao, { celular }));
   /* #441: a cabeça que encolhe ao rolar, a troca animada do arranjo (o roteiro ao lado ou encolhido) e o menu "…" */
   const area = useRef<HTMLDivElement>(null);

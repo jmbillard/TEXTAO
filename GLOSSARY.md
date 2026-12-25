@@ -2172,6 +2172,9 @@ Entrada = na pauta, Produzindo = editando e Entregue = **editada**; os dois com 
 prioridade, a claquete (o clique edita o **apelido**), a versão só a partir da V2 ou de uma letra, e numa linha a praça,
 o prazo, "vai ao ar", as **diárias** da peça (só para a arte e a coordenação), o tempo e o selo do roteiro. O editor vê a ficha só para ler, sem o fogo, sem
 o projeto, sem o Trello, sem o próprio turno, e tem o "Entregar" da edição no lugar do "Entregar" da arte.
+Quem abre o card pode escolher o **rosto** dele, o **card da arte** ou o **card da edição**, no lugar do da função de quem
+olha. Na Pauta, a claquete da coluna Edição, da busca e do **Para escalar** abre o card da edição para todos; a da
+coluna Design abre pela função. O rosto muda o que se vê, nunca o que cada um pode fazer.
 _Evitar_: ficha da claquete (a de antes), modal
 
 **Card resumido** (#241):
@@ -2303,7 +2306,7 @@ _Evitar_: migração, corte
 **Para escalar** (na Pauta):
 A lista do que ainda está sem editor, em cima da semana da Pauta, só para quem monta a pauta (#424). Tem duas partes. As
 claquetes que já têm dia, de hoje em diante, e estão sem editor (na pauta ou no rascunho): primeiro as do dia aberto,
-depois as dos outros dias; cada uma mostra o dia e abre o card. E, no fim, as sem dia (veja **Aprovação do roteiro**): as
+depois as dos outros dias; cada uma mostra o dia. E, no fim, as sem dia (veja **Aprovação do roteiro**): as
 Produções que entraram nos últimos 14 dias, sem as arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
 por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
 tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor, em
@@ -2312,6 +2315,8 @@ publicação, o histórico e o Teams não mudam. A que já tem dia sai do lugar 
 editor, marcada "no rascunho", com a caixinha do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao
 lugar de antes; quem não monta vê só o publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
 receber.
+O clique em qualquer uma abre o **card da edição**; a sem dia abre sem o que depende da posição na pauta. A lista não
+diz se a claquete tem card no Trello.
 _Evitar_: sem dia, para distribuir, pendente
 
 **Sala do dia** (de montar a pauta):

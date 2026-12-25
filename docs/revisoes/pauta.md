@@ -36,11 +36,12 @@ As capturas citadas ficam na branch `claude/pauta-nova-capturas`, o protótipo �
 ## Para escalar
 
 - [x] Para quem monta, uma lista só, em cima da semana: as claquetes do dia aberto primeiro, depois as dos outros dias e, por fim, as sem dia. Prova: capturas `hoje-1440` e `sabado-1440`; `tests/dia-da-pauta.test.ts`.
-- [x] A claquete que já tem dia mostra o dia e abre o card. Prova: captura `hoje-1440`; `e2e:pauta-sem-teable`.
+- [x] A claquete que já tem dia mostra o dia. Com dia ou sem, o clique abre o card. Prova: captura `hoje-1440`; `e2e:pauta-sem-teable`.
 - [x] A claquete vai para um editor pelo arrasto ou pelo "Pôr em…", com o desfazer. Prova: captura `arrasto`; `e2e:pauta-sem-teable`; `tests/pauta-mover-servidor.test.ts`.
 - [x] Solta num dia sem editor ou na coluna Design, a claquete volta ao lugar e um aviso diz por quê. Prova: captura `recusa`; conferido por script nos dois casos.
 - [x] O dia que passou recebe claquete como os outros, no dia aberto, na espiada e no "Pôr em…". Prova: conferido por script: o "Pôr em…" no dia aberto que passou e o arrasto na espiada dele.
 - [x] Para o editor, as claquetes sem editor ficam no fim da coluna Edição. O designer e quem só lê não as veem. Prova: capturas `editor-1440`, `designer-1440` e `le-1440`; `e2e:pauta` (`SO=sobrou`).
+- [x] Pedido do usuário de 25/12/2026: nada na Pauta cita o Trello. A linha da claquete fica com o dia, a etapa, a falta do designer e a praça ("Produzindo · G5"). Aqui a tela difere do protótipo de propósito. Prova: `e2e:pauta` (`SO=rosto`).
 
 ## Dia aberto
 
@@ -82,6 +83,7 @@ As capturas citadas ficam na branch `claude/pauta-nova-capturas`, o protótipo �
 - [x] No Design, a data e o código da claquete ficam juntos na mesma linha ("31/12 (NAH)"). O "· 2 artes" pode descer. Prova: capturas `apertado-1240` e `dia-cheio-390-claro`.
 - [x] Com o mouse ou o foco numa claquete, a mesma claquete acende na outra coluna. Prova: captura `espelho`.
 - [x] O apelido fica no clique direito e no segurar. Prova: conferido por script no clique direito e no segurar com o dedo.
+- [x] Pedido do usuário de 25/12/2026: a claquete da coluna Edição (no dia aberto, na Minha pauta, na espiada e na busca) e a do "Para escalar" abrem o card da edição, seja quem for que clicou. A da coluna Design abre pelo papel de quem usa, como antes. Quem não edita vê o card da edição, mas só faz o que já podia. Prova: `e2e:pauta` (`SO=rosto`), com designer, editor e administrador nas duas colunas.
 
 ## Semana e espiada
 

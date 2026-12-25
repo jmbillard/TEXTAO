@@ -837,6 +837,8 @@ export interface ClaqueteParaEscolher {
   /** a Produção cuja Claquete dá o apelido e as versões à mão (a da praça da claquete, `producaoDaLinha`); na tela,
       ausente quando é a única */
   comApelido?: string;
+  /** a Produção de cada praça; na tela, ausente quando é uma só */
+  porPraca?: { id: string; praca: string }[];
   /** a claquete como a planilha da edição a escreve (#334); o servidor põe, quando a pauta a conhece */
   planilha?: string;
 }
@@ -864,7 +866,7 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
     if (!ps.length || todas.some((p) => noDia.has(p.id))) continue;
     const ultima = [...ps].sort((a, b) => (b.entradaEm ?? '').localeCompare(a.entradaEm ?? ''))[0];
     const resumo = resumoDaProducao(ps)!;
-    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: producaoDaLinha(ultima.claquete, ps)! });
+    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: producaoDaLinha(ultima.claquete, ps)!, porPraca: ps.map((p) => ({ id: p.id, praca: p.praca })).sort((a, b) => a.praca.localeCompare(b.praca)) });
   }
   // a da data mais perto do dia primeiro (a claquete de amanhã antes da do mês que vem); sem data, depois; no empate, a
   // que entrou por último

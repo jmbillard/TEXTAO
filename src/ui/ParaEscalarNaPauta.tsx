@@ -11,7 +11,7 @@ import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar } from './arrastar';
 import { BuscaNoMontar, type Destino } from './ColunaDaPauta';
 import { diaCurto, ListaParaEscalar, type ClaqueteDaLista } from './ListaParaEscalar';
-import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta, type AbrirClaquete } from './pecasDaPauta';
+import { ClaqueteSemDiaAberta, diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta, type AbrirClaquete } from './pecasDaPauta';
 
 /* "Para escalar" na Pauta (#424, ADR 0013), só para quem monta a pauta: numa lista só, as claquetes que têm dia e estão
    sem editor e as Produções sem dia (ListaParaEscalar.tsx), com o arrastar (arrastar.ts: no mouse, o cartão inteiro; no
@@ -186,6 +186,9 @@ interface Props {
   /** o termo da lupa do topo */
   busca: string;
   abrir: AbrirClaquete;
+  /** a claquete sem dia com o card aberto (a chave dela), e abrir ou fechar */
+  semDia: ClaqueteSemDia | null;
+  mudarSemDia: (c: ClaqueteSemDia | null) => void;
   /** quantas da lista batem com a busca */
   achou: (n: number) => void;
   /** a lista espera a semana: aparecer antes dela a empurraria */
@@ -193,9 +196,15 @@ interface Props {
   children: ReactNode;
 }
 
+/** A claquete sem dia aberta no card: a chave dela na lista e o cartão de onde veio. */
+export interface ClaqueteSemDia {
+  chave: string;
+  origem: HTMLElement | null;
+}
+
 const diaSemEditor = (d: string, hoje: string) => `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.`;
 
-export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, achou, pronta, children }: Props) {
+export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, semDia, mudarSemDia, achou, pronta, children }: Props) {
   const { vistas, comDia, erro, aviso, levar, caixinha, claquetes, tirarOAviso } = escalar;
   useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
   const escalados = lidas[0]?.origem === 'promeiro';
@@ -233,12 +242,19 @@ export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, ac
   }, []);
   const destinos = useCallback((c: ClaqueteDaLista) => editoresDe(c.linha?.dia ?? dia), [editoresDe, dia]);
   const semDestino = useCallback((c: ClaqueteDaLista) => diaSemEditor(c.linha?.dia ?? dia, hoje), [dia, hoje]);
+  const abrirDaLista = useCallback((c: ClaqueteDaLista, origem: HTMLElement) => (c.linha ? abrir(c.linha, origem, { rosto: 'editor' }) : mudarSemDia({ chave: c.chave, origem })), [abrir, mudarSemDia]);
+  // aberta, a que outra pessoa pôs num dia sai da lista, e o card continua
+  const ultimaAberta = useRef<ClaqueteParaEscolher | undefined>(undefined);
+  const achada = semDia ? claquetes?.find((c) => c.chave === semDia.chave) : undefined;
+  if (achada) ultimaAberta.current = achada;
+  const semDiaAberta = semDia && ultimaAberta.current?.chave === semDia.chave ? ultimaAberta.current : undefined;
   return (
     <>
+      {semDia && semDiaAberta && <ClaqueteSemDiaAberta key={semDia.chave} claquete={semDiaAberta} origem={semDia.origem} hoje={hoje} fechar={() => mudarSemDia(null)} />}
       {pronta && (lista.length > 0 || !!erro || !!aviso) && (
         <BuscaNoMontar.Provider value={semAcento(busca.trim())}>
           <div className="pauta-para-escalar">
-            <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={semDestino} porEm={porEm} abrir={abrir} achou={achou} iniciar={iniciar} arrastado={arrastado} />
+            <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={semDestino} porEm={porEm} abrir={abrirDaLista} achou={achou} iniciar={iniciar} arrastado={arrastado} />
             {aviso && (
               <p className="pauta-para-escalar-aviso" role="status">
                 {aviso}

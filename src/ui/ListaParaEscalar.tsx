@@ -1,4 +1,4 @@
-/* A lista única "Para escalar" da Pauta: as claquetes sem editor. A que já tem dia mostra o dia e abre o card; as do dia
+/* A lista única "Para escalar" da Pauta: as claquetes sem editor. O clique abre o card da edição. A que já tem dia mostra o dia; as do dia
    aberto vêm primeiro, depois as dos outros dias e, por fim, as sem dia. As peças de dentro (a alça, o cartão, as classes)
    são as da coluna do Montar a pauta. */
 import { memo, useContext, useEffect, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
@@ -23,6 +23,9 @@ import './diaDaPauta.css';
 /** Uma claquete da lista: a que já tem dia (`linha`) ou a Produção sem dia. */
 export type ClaqueteDaLista = { chave: string; linha: LinhaDaPauta } | { chave: string; linha?: undefined; semDia: ClaqueteParaEscolher };
 
+/** Abre o card da claquete, com dia ou sem. */
+type AbrirDaLista = (c: ClaqueteDaLista, origem: HTMLElement) => void;
+
 /** O dia escrito como no cabeçalho da coluna: "SEX 25/12". */
 export const diaCurto = (dia: string) => rotuloDoDiaNaSanfona(dia, '', false);
 
@@ -30,27 +33,27 @@ export const diaCurto = (dia: string) => rotuloDoDiaNaSanfona(dia, '', false);
 function daLista(c: ClaqueteDaLista) {
   if (!c.linha) return { ...c.semDia, designers: [] as string[] };
   const r = resumoDaProducao(c.linha.producoes);
-  return { claquete: c.linha.semVersao, etapa: r?.etapa ?? ('entrada' as const), pracas: r?.pracas ?? [], designers: r?.designers ?? [], noTrello: false };
+  return { claquete: c.linha.semVersao, etapa: r?.etapa ?? ('entrada' as const), pracas: r?.pracas ?? [], designers: r?.designers ?? [] };
 }
 
 /** O que a claquete sem editor diz, igual na lista e no painel do dia. O dia só na lista (`comDia`). */
-function MioloDaClaquete({ c, comDia = false, abrir, children }: { c: ClaqueteDaLista; comDia?: boolean; abrir: AbrirClaquete; children?: ReactNode }) {
+function MioloDaClaquete({ c, comDia = false, abrir, children }: { c: ClaqueteDaLista; comDia?: boolean; abrir: AbrirDaLista; children?: ReactNode }) {
   const { linha } = c;
-  const { claquete, etapa, pracas, designers, noTrello } = daLista(c);
-  const doCard = linha && {
+  const { claquete, etapa, pracas, designers } = daLista(c);
+  const doCard = {
     role: 'button',
     tabIndex: 0,
     'aria-haspopup': 'dialog' as const,
-    onClick: (e: MouseEvent<HTMLElement>) => abrir(linha, e.currentTarget),
+    onClick: (e: MouseEvent<HTMLElement>) => abrir(c, e.currentTarget),
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      abrir(linha, e.currentTarget);
+      abrir(c, e.currentTarget);
     },
   };
   // o "sem designer" fica no lugar do "Entrada", que a bolinha cinza já diz: a linha cabe no cartão
   const semDesigner = !!linha && !designers.length && etapa !== 'entregue';
-  const partes = [semDesigner && etapa === 'entrada' ? '' : ROTULO_DA_ETAPA_NA_PAUTA[etapa], semDesigner && 'sem designer', pracas.join(', '), noTrello && 'no Trello'].filter(Boolean).join(' · ');
+  const partes = [semDesigner && etapa === 'entrada' ? '' : ROTULO_DA_ETAPA_NA_PAUTA[etapa], semDesigner && 'sem designer', pracas.join(', ')].filter(Boolean).join(' · ');
   return (
     <>
       <span className="coluna-claquete-corpo pauta-para-escalar-corpo" {...doCard}>
@@ -79,7 +82,7 @@ export function ClaqueteParaEscalar({ linha, abrir }: { linha: LinhaDaPauta; abr
   useApelidos();
   return (
     <div className="coluna-claquete coluna-producao travada pauta-so-ver" data-linha={linha.id}>
-      <MioloDaClaquete c={{ chave: linha.id, linha }} abrir={abrir} />
+      <MioloDaClaquete c={{ chave: linha.id, linha }} abrir={(_, origem) => abrir(linha, origem, { rosto: 'editor' })} />
     </div>
   );
 }
@@ -95,7 +98,7 @@ interface PropsDaLista {
   /** o que o "Pôr em…" da claquete diz quando não há a quem dar */
   semDestino: (c: ClaqueteDaLista) => string;
   porEm: (c: ClaqueteDaLista, valor: string) => void;
-  abrir: AbrirClaquete;
+  abrir: AbrirDaLista;
   /** quantas batem com a busca, para a conta dos achados */
   achou: (n: number) => void;
   iniciar: (item: ItemArrastado) => (e: PointerEvent<HTMLElement>) => void;

@@ -1510,9 +1510,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** As claquetes para escolher com a grafia da planilha da edição (#334), de onde também saem as versões, e só com o
       que a tela usa. */
   function claquetesParaATela(escolhas) {
-    return escolhas.map(({ entradaEm: _e, versoesLidas, comApelido, ...c }) => {
+    return escolhas.map(({ entradaEm: _e, versoesLidas, comApelido, porPraca, ...c }) => {
       const planilha = planilhaDe(c.claquete);
-      return { ...c, ...(versoesLidas.length ? { versoesLidas } : {}), ...(c.producoes.length > 1 ? { comApelido } : {}), ...(planilha ? { planilha } : {}) };
+      return { ...c, ...(versoesLidas.length ? { versoesLidas } : {}), ...(c.producoes.length > 1 ? { comApelido, porPraca } : {}), ...(planilha ? { planilha } : {}) };
     });
   }
   /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */

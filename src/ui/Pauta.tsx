@@ -13,13 +13,13 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { Icone } from './icones';
 import { diaCurto } from './ListaParaEscalar';
 import { DiaAbertoDaPauta, DiaFechadoDaPauta } from './PautaNaSanfona';
-import { destinosDoDia, ParaEscalarNaPauta, useParaEscalar } from './ParaEscalarNaPauta';
+import { destinosDoDia, ParaEscalarNaPauta, useParaEscalar, type ClaqueteSemDia } from './ParaEscalarNaPauta';
 import { SanfonaDaSemana, useFaixaDaSanfona } from './SanfonaDaSemana';
 import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { PessoaNoCard } from './pecasDoCard';
 import { useDeslize, Vagas } from './vagas';
 import { ItemQueAbre, NumeroQueConta, PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
-import { ClaqueteAberta, CopiaDeReserva, EditorNaPauta, ItemDaPauta, ReaparicoesDaPauta, comAEditadaPelasVersoes, hashDaPauta, horaEscrita, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
+import { ClaqueteAberta, CopiaDeReserva, EditorNaPauta, ItemDaPauta, ReaparicoesDaPauta, comAEditadaPelasVersoes, hashDaPauta, horaEscrita, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type ComoAbrir, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { useClaqueteDosDoisLados, useDiaDoComeco, useFundoDoCabecalho } from './paginaDaPauta';
 import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia } from './trocaDaPauta';
@@ -215,13 +215,15 @@ interface PropsDoCorpo {
   irPara: Props['irPara'];
   ir: (n: -1 | 1) => void;
   abrir: AbrirClaquete;
+  semDia: ClaqueteSemDia | null;
+  mudarSemDia: (c: ClaqueteSemDia | null) => void;
   busca: string;
   achouNoParaEscalar: (n: number) => void;
   reler: () => void;
 }
 
 /** O Para escalar (de quem monta a pauta), o seletor da semana e a sanfona dos dias. */
-function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, hoje, irPara, ir, abrir, busca, achouNoParaEscalar, reler }: PropsDoCorpo) {
+function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, hoje, irPara, ir, abrir, semDia, mudarSemDia, busca, achouNoParaEscalar, reler }: PropsDoCorpo) {
   const raiz = useRef<HTMLDivElement>(null);
   // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida, até a nova estar lida
   const lida = !!semanas[alvo] || !!falha;
@@ -240,16 +242,16 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
   useFundoDoCabecalho(raiz);
 
   // no dia espiado, abrir a claquete abre também o dia dela, embaixo do card: é para lá que o card volta ao fechar
-  const depoisDoDia = useRef<{ dia: string; linha: LinhaDaPauta; equipe?: string; peloLapis: boolean } | null>(null);
+  const depoisDoDia = useRef<{ dia: string; linha: LinhaDaPauta; equipe?: string; como?: ComoAbrir } | null>(null);
   useEffect(() => {
     const a = depoisDoDia.current;
     if (!a || a.dia !== aberto) return;
     depoisDoDia.current = null;
-    abrir(a.linha, raiz.current?.querySelector<HTMLElement>(`[data-coluna-dia="${a.dia}"] [data-equipe="${a.equipe}"] [data-linha="${CSS.escape(a.linha.id)}"]`) ?? null, a.peloLapis);
+    abrir(a.linha, raiz.current?.querySelector<HTMLElement>(`[data-coluna-dia="${a.dia}"] [data-equipe="${a.equipe}"] [data-linha="${CSS.escape(a.linha.id)}"]`) ?? null, a.como);
   }, [aberto, abrir]);
   const abrirNoEspiado = useCallback(
-    (linha: LinhaDaPauta, origem: HTMLElement | null, peloLapis = false) => {
-      depoisDoDia.current = { dia: linha.dia, linha, equipe: origem?.closest<HTMLElement>('[data-equipe]')?.dataset.equipe, peloLapis };
+    (linha: LinhaDaPauta, origem: HTMLElement | null, como?: ComoAbrir) => {
+      depoisDoDia.current = { dia: linha.dia, linha, equipe: origem?.closest<HTMLElement>('[data-equipe]')?.dataset.equipe, como };
       irPara({ dia: linha.dia });
     },
     [irPara],
@@ -321,7 +323,7 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
   return (
     <div className="pauta-corpo" ref={raiz} aria-busy={!lida}>
       {monta ? (
-        <ParaEscalarNaPauta dia={aberto} hoje={hoje} lidas={lidas} escalar={escalar} busca={busca} abrir={abrir} achou={achouNoParaEscalar} pronta={pronta}>
+        <ParaEscalarNaPauta dia={aberto} hoje={hoje} lidas={lidas} escalar={escalar} busca={busca} abrir={abrir} semDia={semDia} mudarSemDia={mudarSemDia} achou={achouNoParaEscalar} pronta={pronta}>
           {semana}
         </ParaEscalarNaPauta>
       ) : (
@@ -341,6 +343,12 @@ function InterruptorDoCodigo() {
   );
 }
 
+/** A ficha que a volta do roteiro reabre (`useFichaParaAVolta`): o id da linha e, na frente, de onde ela veio, para o card
+    voltar com o mesmo rosto. */
+const DO_DESIGN = 'design ';
+const SEM_DIA = 'sem dia ';
+const fichaDaPauta = ({ linha, rosto }: ClaqueteNaTela) => (rosto ? linha.id : `${DO_DESIGN}${linha.id}`);
+
 /** A Pauta, no dia do endereço. */
 export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Props) {
   // "hoje" é o dia da pauta que está correndo (às 2h, ainda o de ontem)
@@ -357,7 +365,9 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   const [noParaEscalar, setNoParaEscalar] = useState(0);
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const fecharFicha = useCallback(() => setAberta(null), []);
-  const abrir: AbrirClaquete = useCallback((linha, origem, peloLapis = false) => setAberta({ linha, origem, peloLapis }), []);
+  const abrir: AbrirClaquete = useCallback((linha, origem, como) => setAberta({ linha, origem, ...como }), []);
+  const [semDia, setSemDia] = useState<ClaqueteSemDia | null>(null);
+  const cardAberto = !!aberta || !!semDia;
 
   // ← e → trocam de semana, como as setas do alto (fora dos campos de digitar e com a ficha fechada). O dia da semana
   // aberto continua o mesmo: a coluna larga fica no lugar
@@ -370,17 +380,17 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   );
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (aberta || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [role="dialog"], [role="menu"]')) return;
+      if (cardAberto || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [role="dialog"], [role="menu"]')) return;
       if (e.key === 'ArrowLeft') ir(-1);
       if (e.key === 'ArrowRight') ir(1);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [ir, aberta]);
+  }, [ir, cardAberto]);
   // o gesto de lado (dois dedos no trackpad, o dedo no celular) anda como as setas: uma semana (#230)
   const pagina = useRef<HTMLElement>(null);
-  useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: DA_SEMANA_NA_PAUTA });
-  useClaqueteDosDoisLados(pagina, !!aberta);
+  useGestoDaSemana(pagina, ir, { ligado: !cardAberto && !falha, sinal: DA_SEMANA_NA_PAUTA });
+  useClaqueteDosDoisLados(pagina, cardAberto);
 
   const atual = semanas[segunda] ?? null;
   const ultimaLida = useRef(atual);
@@ -391,7 +401,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   const todasLidas = useMemo(() => [...new Map(Object.values(semanas).flatMap((s) => s.linhas).map((l) => [l.id, l])).values()], [semanas]);
   // a volta de um roteiro aberto daqui (#228): com a pauta lida, a rolagem de antes e a ficha aberta de novo, crescendo
   // do card dela; a ficha aberta fica anunciada para a próxima saída
-  useFichaParaAVolta(aberta?.linha.id);
+  useFichaParaAVolta(aberta ? fichaDaPauta(aberta) : semDia ? `${SEM_DIA}${semDia.chave}` : undefined);
   const lidasAgora = useRef(lidas);
   lidasAgora.current = lidas;
   const voltou = useRef(!volta);
@@ -399,8 +409,17 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
     if (voltou.current || !atual) return;
     voltou.current = true;
     rolarQuandoCouber(volta!.rolagem, () => {
-      const linha = volta!.ficha ? lidasAgora.current.find((l) => l.id === volta!.ficha) : undefined;
-      if (linha) setAberta({ linha, origem: document.querySelector<HTMLElement>(`.pauta-item[data-linha="${CSS.escape(linha.id)}"]`), peloLapis: false });
+      const ficha = volta!.ficha ?? '';
+      const naTela = (sel: string) => document.querySelector<HTMLElement>(sel);
+      if (ficha.startsWith(SEM_DIA)) {
+        const chave = ficha.slice(SEM_DIA.length);
+        return setSemDia({ chave, origem: naTela(`.pauta-para-escalar [data-chave="${CSS.escape(chave)}"]`) });
+      }
+      const doDesign = ficha.startsWith(DO_DESIGN);
+      const id = doDesign ? ficha.slice(DO_DESIGN.length) : ficha;
+      const linha = id ? lidasAgora.current.find((l) => l.id === id) : undefined;
+      const escrito = CSS.escape(id);
+      if (linha) setAberta({ linha, origem: naTela(doDesign ? `.pauta-fina[data-linha="${escrito}"]` : `.pauta-item[data-linha="${escrito}"]`), rosto: doDesign ? undefined : 'editor' });
     });
   }, [atual, volta]);
   // a claquete provavelmente editada, nos dias que passaram (#207): sobre todas as semanas já lidas
@@ -448,11 +467,11 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
                 </button>
               )}
               {/* a busca da Pauta: a lupa é a da barra do topo, no lugar de todas (#209) */}
-              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, editor ou designer" rotulo="Buscar na pauta" />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!cardAberto} dica="Buscar claquete, editor ou designer" rotulo="Buscar na pauta" />
             </div>
           </div>
           <AchadosDaBusca termo={busca} linhas={lidas} noParaEscalar={noParaEscalar} hoje={hoje} irPara={irPara} abrir={abrir} />
-          <CorpoDaPauta segunda={segunda} desta={desta} pedido={dia} semanas={semanas} falha={falha} tentar={tentar} hoje={hoje} irPara={irPara} ir={ir} abrir={abrir} busca={busca} achouNoParaEscalar={setNoParaEscalar} reler={reler} />
+          <CorpoDaPauta segunda={segunda} desta={desta} pedido={dia} semanas={semanas} falha={falha} tentar={tentar} hoje={hoje} irPara={irPara} ir={ir} abrir={abrir} semDia={semDia} mudarSemDia={setSemDia} busca={busca} achouNoParaEscalar={setNoParaEscalar} reler={reler} />
         </main>
         {aberta && <ClaqueteAberta aberta={aberta} linhas={todasLidas.length ? todasLidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} fechar={fecharFicha} reler={reler} />}
       </div>

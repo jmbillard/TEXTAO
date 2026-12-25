@@ -5,7 +5,8 @@ import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { BolinhasQueAbrem } from './BolinhasDaArte';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type ClaqueteParaEscolher, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import type { FuncaoNoCard } from '../modelo/secoesDoCard';
 import { apelidoDaLinhaDaPauta, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
 import { estadoDaLinha } from '../modelo/producoesDaEdicao';
 import { VersoesDaClaquete } from './VersoesDaClaquete';
@@ -264,8 +265,13 @@ export function ReaparicaoDaClaquete({ linha, naFicha = false }: { linha: LinhaD
   );
 }
 
-/** Abre a claquete (#162): o card de onde ela veio (o painel cresce dele) e se veio pelo lápis do apelido. */
-export type AbrirClaquete = (linha: LinhaDaPauta, origem: HTMLElement | null, peloLapis?: boolean) => void;
+/** Como a claquete abre: `peloLapis`, já no campo do apelido; `rosto`, o do card (sem ele, o da função de quem usa). */
+export interface ComoAbrir {
+  peloLapis?: boolean;
+  rosto?: FuncaoNoCard;
+}
+/** Abre a claquete (#162), com o card de onde ela veio (o painel cresce dele). */
+export type AbrirClaquete = (linha: LinhaDaPauta, origem: HTMLElement | null, como?: ComoAbrir) => void;
 
 /** O nome do lápis e do item do menu: dar ou editar o apelido (o que a claquete já tem). */
 const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaLinhaDaPauta(linha, daProducao).apelido ? 'Editar o apelido' : 'Dar um apelido');
@@ -278,8 +284,8 @@ export function useAdiantarAClaquete(linha: LinhaDaPauta) {
 
 /**
  * A claquete no bloco do editor, em duas linhas: o nome com o código das versões; embaixo, a produção à esquerda e, à
- * direita, quem faz a arte (as bolinhas, que abrem o balão da pessoa) e as versões a montar. O clique abre o card; o
- * apelido fica no clique direito e no segurar.
+ * direita, quem faz a arte (as bolinhas, que abrem o balão da pessoa) e as versões a montar. O clique abre o card da
+ * edição, seja quem for; o apelido fica no clique direito e no segurar.
  * @param comPraca a praça na linha da produção; sem ela, a praça já está na cabeça do turno
  */
 export function ItemDaPauta({ linha, abrir, comPraca = true }: { linha: LinhaDaPauta; abrir: AbrirClaquete; comPraca?: boolean }) {
@@ -290,7 +296,7 @@ export function ItemDaPauta({ linha, abrir, comPraca = true }: { linha: LinhaDaP
   const fecharMenu = useCallback(() => setMenu(null), []);
   // ADR 0015: o apelido mora na Claquete da Produção casada; a linha sem Produção não tem apelido
   const podeApelidar = armazenamento.tipo === 'servidor' && !!linha.producoes?.length;
-  const apelido: ItemDoMenu[] | undefined = podeApelidar ? [{ nome: nomeDoLapis(linha), icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined;
+  const apelido: ItemDoMenu[] | undefined = podeApelidar ? [{ nome: nomeDoLapis(linha), icone: 'lapis', fazer: () => abrir(linha, card.current, { peloLapis: true, rosto: 'editor' }) }] : undefined;
   const resumo = resumoDaProducao(l.producoes);
   // as versões da claquete (#407): o editor dela (e quem monta a pauta, na praça) marca com um toque na letra
   useMudadasDasVersoes();
@@ -317,7 +323,7 @@ export function ItemDaPauta({ linha, abrir, comPraca = true }: { linha: LinhaDaP
       }
     >
       {/* o botão cobre a claquete inteira (::after); o nome (com o menu da prioridade) e as versões ficam por cima */}
-      <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)} {...adiantar}>
+      <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current, { rosto: 'editor' })} {...adiantar}>
         <TextoDaClaquete linha={l} itens={apelido} />
       </button>
       <div className="pauta-item-baixo">
@@ -410,11 +416,47 @@ const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00
 export const relativoA = (hoje: string, d: string) => (d === hoje ? 'hoje' : d === vizinho(hoje, -1) ? 'ontem' : d === vizinho(hoje, 1) ? 'amanhã' : '');
 export const turnoEscrito = (t: LinhaDaPauta['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
 
-/** A claquete aberta: a linha, o card de onde ela veio e o pedido do lápis (o campo do apelido já aberto). */
-export interface ClaqueteNaTela {
+/** A claquete aberta: a linha, o card de onde ela veio e como abre. */
+export interface ClaqueteNaTela extends ComoAbrir {
   linha: LinhaDaPauta;
   origem: HTMLElement | null;
-  peloLapis: boolean;
+}
+
+/** A Produção lida antes de o card abrir (até um instante), para o painel crescer já com a altura dela, como nas Produções;
+    null enquanto espera. A troca de praça não espera de novo. */
+function useLeituraAntesDeAbrir(producao: string) {
+  const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);
+  useEffect(() => {
+    if (!producao || inicial) return;
+    let vivo = true;
+    let lida: ProducaoAbertaLida | null = null;
+    // #497: a leitura que começou no toque do item da Pauta (a mesma promessa, sem ler de novo)
+    const pedido = leituraRapida(producao).then((l) => (lida = l), () => null);
+    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: producao, lida }));
+    return () => {
+      vivo = false;
+    };
+  }, [producao, inicial]);
+  return inicial;
+}
+
+/** A claquete do Para escalar que ainda não tem dia, aberta no card da edição: sem posição na pauta, fica sem o que
+    depende dela (o editor, a edição, as etiquetas da edição, o "Abrir na Pauta"). */
+export function ClaqueteSemDiaAberta({ claquete, origem, hoje, fechar }: { claquete: ClaqueteParaEscolher; origem: HTMLElement | null; hoje: string; fechar: () => void }) {
+  const [escolhida, setEscolhida] = useState(claquete.comApelido ?? claquete.producoes[0]);
+  const inicial = useLeituraAntesDeAbrir(escolhida);
+  if (!inicial) return null;
+  return (
+    <ProducaoAberta
+      producao={escolhida}
+      origem={origem}
+      inicial={inicial.id === escolhida ? inicial.lida : null}
+      hoje={hoje}
+      fechar={fechar}
+      rosto="editor"
+      pracas={claquete.porPraca ? { atual: escolhida, opcoes: claquete.porPraca, trocar: setEscolhida } : undefined}
+    />
+  );
 }
 
 /**
@@ -432,19 +474,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
   // a Produção da praça da claquete: a escrita no fim dela ("… 28/11 SP (H)") ou a que a regra das praças reconhece
   // (a mesma das versões montadas, #407)
   const [escolhida, setEscolhida] = useState(() => producaoDaLinha(daPauta.texto, producoes) ?? '');
-  // lida antes (até um instante), para o painel crescer do card já com a altura dela, como nas Produções
-  const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);
-  useEffect(() => {
-    if (!escolhida || inicial) return;
-    let vivo = true;
-    let lida: ProducaoAbertaLida | null = null;
-    // #497: a leitura que começou no toque do item da Pauta (a mesma promessa, sem ler de novo)
-    const pedido = leituraRapida(escolhida).then((l) => (lida = l), () => null);
-    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: escolhida, lida }));
-    return () => {
-      vivo = false;
-    };
-  }, [escolhida, inicial]);
+  const inicial = useLeituraAntesDeAbrir(escolhida);
   const avisos = todas.filter((l) => l.tipo === 'aviso' && l.dia === daPauta.dia && l.editor === daPauta.editor);
   // a info da claquete (a observação do produtor): a claquete aberta pela busca vem sem as infos, que saem da posição
   const infos =
@@ -504,6 +534,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       alvoDoApelido={{ producao: escolhida }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
+      rosto={aberta.rosto}
       daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoes?.versoes.map((v) => v.letra) ?? [], entregas: transformacoes?.versoes ?? [], rotulos: transformacoes?.rotulos }, mudou: reler }}
       pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
     />
