@@ -30,6 +30,7 @@ import { EstadoDoDia, type Gravacao } from './EstadoDoDia';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { campoDoElemento, MarcasDosOutros, QuemMaisEsta, useSalaDoDia } from './JuntosNoDia';
 import { LadoALado } from './LadoALado';
+import { ParadoNaTroca } from './LugarGuardado';
 import { useDeslize } from './movimentoDasProducoes';
 import { msDoToken } from './msDoToken';
 import { BotaoDeIncluir, BotaoDeVoltar, CartaoDeAviso, FalhaDaLeitura, NadaNaBusca } from './pecas';
@@ -37,8 +38,7 @@ import { jaEstaNoDia, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import { novoId, PosicaoDoDia, type Foco, type ListaDaPosicao } from './PosicaoDoDia';
 import { SeletorDeDias } from './SeletorDeDias';
 import { TituloDaPagina } from './TituloDaPagina';
-import { SUAVE, TROCA_ENTRA_MS } from './topoDaAgenda';
-import { dataPorExtenso, semMovimento } from './util';
+import { dataPorExtenso } from './util';
 import './pauta.css';
 import './montarPauta.css';
 
@@ -107,6 +107,13 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // o que a pessoa pode aqui (#373): a pauta, a escala ou as duas
   const [pode] = useState(noMontar);
   const [dados, setDados] = useState<DiaDaEscala | null>(null);
+  // a troca de dia: o do seletor (`dia`) ainda não chegou, e o da tela está de saída. Ninguém mexe nele até lá: a mudança
+  // iria para o dia errado (os refs são para o que age depois, fora da renderização)
+  const trocando = !!dados && dados.dia !== dia;
+  const parado = useRef(trocando);
+  parado.current = trocando;
+  const diaPedido = useRef(dia);
+  diaPedido.current = dia;
   const [posicoes, setPosicoes] = useState<PosicaoDaEscala[]>([]);
   // o recado do dia (#125); os dois refs são o que há de mais novo, para a gravação levar os dois juntos
   const [recado, setRecado] = useState('');
@@ -123,13 +130,14 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const [publicando, setPublicando] = useState(false);
   const [erroAoPublicar, setErroAoPublicar] = useState('');
   // a coluna lateral (#126): quem está fora (da caixa "Ausentes"), com o dia dessa leitura, e o erro da última ação dela
-  const [fora, setFora] = useState<{ dia: string; nomes: string[] } | null>(null);
-  const avisarFora = useCallback((dia: string, nomes: string[]) => setFora({ dia, nomes }), []);
+  const [fora, setFora] = useState<{ dia: string; nomes: string[] | null } | null>(null);
+  const avisarFora = useCallback((dia: string, nomes: string[] | null) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
   // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e a chave)
   const aCaminho = useRef(new Map<string, { dia: string; chave: string }>());
   // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
   const [colando, setColando] = useState(false);
+  useEffect(() => setColando(false), [dia]);
   const [colado, setColado] = useState('');
   const [leituraDoFora, setLeituraDoFora] = useState(0);
   // depois de Repetir (#129): o que veio e quem ficou de fora; sai ao trocar de dia
@@ -147,9 +155,6 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const [jaPosta, setJaPosta] = useState<{ vez: number; dia: string; texto: string } | null>(null);
   useEffect(() => setJaPosta(null), [dia]);
 
-  // o dia do seletor: a resposta de uma ação feita noutro dia não mexe na tela deste
-  const diaPedido = useRef(dia);
-  diaPedido.current = dia;
   // o que falta gravar: o dia e as posições de agora (a gravação usa estes, não os da renderização velha)
   const pendente = useRef<{ dia: string; posicoes: PosicaoDaEscala[]; recado: string } | null>(null);
   const prazo = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -224,8 +229,8 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   /** Muda as posições do dia e grava daqui a pouco (ou na hora, com `agora`). */
   const mudar = useCallback(
     (f: (ps: PosicaoDaEscala[]) => PosicaoDaEscala[], agora = false) => {
-      // o dia da tela já é outro: a mudança era do de antes
-      if (!dados || base.current?.dia !== dados.dia) return;
+      // o dia da tela já é outro, ou está de saída: a mudança iria para o errado
+      if (!dados || parado.current || base.current?.dia !== dados.dia) return;
       posicoesAgora.current = f(posicoesAgora.current);
       setPosicoes(posicoesAgora.current);
       gravarDepois(dados.dia, agora);
@@ -234,7 +239,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   );
   /** Muda o recado do dia e grava daqui a pouco. */
   const mudarRecado = (texto: string) => {
-    if (!dados || base.current?.dia !== dados.dia) return;
+    if (!dados || parado.current || base.current?.dia !== dados.dia) return;
     recadoAgora.current = texto;
     setRecado(texto);
     gravarDepois(dados.dia, false);
@@ -253,23 +258,32 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // o dia: o que falta gravar do outro vai antes; depois, lê
   const carregar = useCallback(() => {
     let vivo = true;
+    const vale = () => vivo && diaPedido.current === dia;
     setFalha('');
-    setVista('montar');
     void gravarAgora()
       .then(() => {
         // o que não gravou é do dia de antes: a tela não passa para o novo por cima dele
         const falta = pendente.current;
         if (falta && falta.dia !== dia) throw new Error(`Não consegui gravar ${dataPorExtenso(falta.dia)}. O que você mudou está guardado aqui: tente de novo antes de trocar de dia.`);
-        // de volta ao dia que não gravou: o que está na tela é mais novo que o do servidor
-        if (falta && base.current?.dia === dia) return null;
         return lerRascunhoDoDia(dia);
       })
-      .then((d) => vivo && d && mostrar(d))
-      .catch((e) => vivo && setFalha(e instanceof Error ? e.message : String(e)));
+      .then((d) => {
+        if (!vale()) return;
+        // o mesmo dia, com uma mudança feita enquanto ele era lido (ou já gravada depois): junta, em vez de desfazer
+        const b = base.current;
+        if (b?.dia === d.dia && (pendente.current || emCurso.current || (d.versao ?? 0) < b.versao)) chegou(d);
+        else mostrar(d);
+        setVista('montar');
+      })
+      .catch((e) => {
+        if (!vale()) return;
+        setFalha(e instanceof Error ? e.message : String(e));
+        setVista('montar');
+      });
     return () => {
       vivo = false;
     };
-  }, [dia, gravarAgora, mostrar]);
+  }, [dia, chegou, gravarAgora, mostrar]);
   useEffect(() => carregar(), [carregar]);
 
   /* ---------- duas pessoas ao mesmo tempo (#131) ---------- */
@@ -385,7 +399,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   };
   /** Repetir (#129): a escala de outro dia no dia vazio (ou nos vazios da semana); o que falta gravar vai antes. */
   const repetir = async (de: DeOndeRepetir) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     await gravarAgora();
     const d = await repetirAEscala(dados.dia, de);
     if (diaPedido.current !== d.dia) return;
@@ -410,7 +424,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
    * Com outra ação feita enquanto esta ia, a resposta desta é velha (não tem a outra): a tela espera a da última.
    */
   const naColuna = async (local: ((ps: PosicaoDaEscala[]) => PosicaoDaEscala[] | null) | null, lista: ((l: DemandaParaDistribuir[]) => DemandaParaDistribuir[]) | null, servidor: (dia: string) => Promise<DiaDaEscala>) => {
-    if (!dados) return false;
+    if (!dados || parado.current) return false;
     const dia = dados.dia;
     setErroDaColuna('');
     setJaPosta(null);
@@ -546,6 +560,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.
    */
   const escolherClaquete = (c: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
+    if (parado.current) return Promise.resolve(false);
     const id = novoId('d');
     const marca = `${diaDosDados} ${c.chave}`;
     // a chave do texto como o servidor o grava: a Produção "28/12 AH" fica no dia como "28/12 (AH)"
@@ -623,6 +638,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
       else if (lugar.tipo === 'lista') void devolver(item.id);
       else void mover(item.id, lugar.id, lugar.antesDe);
     },
+    trocando,
   );
   // o editor, o turno e a ilha de cada posição: a mesma lista enquanto nenhum deles muda (digitar uma info não muda)
   const chaveDaEscala = JSON.stringify(posicoes.map((p) => [p.id, p.turno, p.editor, p.ilha]));
@@ -703,7 +719,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
 
   /** Aplica o colado: as posições vão para o rascunho (gravado na hora), as ausências são marcadas e o dia é lido de novo. */
   const aplicarOColado = async (r: ColadoParaAplicar) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     const dia = dados.dia;
     posicoesAgora.current = r.posicoes;
     setPosicoes(posicoesAgora.current);
@@ -718,7 +734,17 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   };
 
   // ← e → trocam de semana, fora dos campos; o gesto de lado (dois dedos no trackpad, o dedo no celular) também (#230)
-  const naSemana = useCallback((n: number) => irPara(diaVizinho(dia, 7 * n)), [dia, irPara]);
+  /** Troca de dia: o campo aberto acaba antes, e o que ele acerta ao sair (o horário no padrão) ainda é do dia dele. */
+  const trocarPara = useCallback(
+    (novo: string) => {
+      const foco = document.activeElement;
+      if (foco instanceof HTMLElement && pagina.current?.contains(foco) && foco.matches('input, textarea')) foco.blur();
+      irPara(novo);
+    },
+    [irPara],
+  );
+  // as setas andam a partir do dia do seletor, também com o anterior ainda na tela
+  const naSemana = useCallback((n: number) => trocarPara(diaVizinho(dia, 7 * n)), [dia, trocarPara]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (vista !== 'montar' || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [role="listbox"], [role="dialog"]')) return;
@@ -735,11 +761,12 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const conferir = async () => {
     setErroAoPublicar('');
     await gravarAgora();
+    if (parado.current) return;
     setVista('conferir');
     window.scrollTo(0, 0);
   };
   const publicar = async () => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     setPublicando(true);
     setErroAoPublicar('');
     try {
@@ -756,7 +783,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     }
   };
   const desfazer = async () => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     try {
       daPublicacao(await desfazerAPublicacao(dados.dia));
       setVista('montar');
@@ -766,37 +793,27 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     }
   };
   const marcar = (chave: string, certo: boolean) => {
-    if (!dados) return;
+    if (!dados || parado.current) return;
     marcarPendencia(dados.dia, chave, certo).then(daPublicacao, (e) => setErroAoPublicar(e instanceof Error ? e.message : String(e)));
   };
 
-  // o dia na tela: o do seletor ou, enquanto ele não chega, o de antes, esmaecido e sem aceitar edição
+  // o dia na tela: o do seletor ou, enquanto ele não chega, o de antes, esmaecido e parado (o ParadoNaTroca)
   const atual = dados;
-  const lendo = !!dados && dados.dia !== dia;
   const vazio = !posicoes.length;
-  // a troca de dia (#171): o dia novo chega como a troca da agenda e da Pauta, em vez de trocar seco
-  const oDia = useRef<HTMLDivElement>(null);
   const corpo = useRef<HTMLDivElement>(null);
   // a coluna lateral cabe na janela, de onde começa até o pé (#332)
   const coluna = useRef<HTMLElement>(null);
-  useColunaQueCabe(coluna, corpo, atual && vista === 'montar' && !falha ? atual.dia : null, FOLGAS_DA_COLUNA);
-  const diaNaTela = useRef<string | null>(null);
-  const diaAtual = atual?.dia ?? null;
-  useLayoutEffect(() => {
-    const antes = diaNaTela.current;
-    diaNaTela.current = diaAtual;
-    const el = oDia.current;
-    if (!el || !antes || !diaAtual || antes === diaAtual || typeof el.animate !== 'function') return;
-    const lado = diaAtual > antes ? 1 : -1;
-    const a = el.animate(semMovimento() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${10 * lado}px)` }, { opacity: 1, transform: 'none' }], { duration: TROCA_ENTRA_MS, easing: SUAVE });
-    return () => a.cancel();
-  }, [diaAtual]);
+  const diaLido = atual && fora?.dia === atual.dia && (!pode.pauta || escolha?.dia === atual.dia) ? atual.dia : null;
+  useColunaQueCabe(coluna, corpo, atual && vista === 'montar' && !falha ? `${atual.dia} ${diaLido}` : null, FOLGAS_DA_COLUNA);
+  // a altura do dia novo só vale com a coluna dele lida e medida
+  const [diaMedido, setDiaMedido] = useState<string | null>(null);
+  useLayoutEffect(() => setDiaMedido(diaLido), [diaLido]);
   // a busca (#171): a lupa das outras telas; as claquetes que não batem esmaecem
   const termo = semAcento(busca.trim());
   const nAchadas = termo && atual ? batemNaBusca(termo, [...posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...listaDoDia.map((d) => d.texto)]) : 0;
   // o recado do dia (#125): vazio, é só o "+ recado"; aberto (ou escrito), o cartão
   const [comRecado, setComRecado] = useState(false);
-  useEffect(() => setComRecado(false), [diaAtual]);
+  useEffect(() => setComRecado(false), [diaDosDados]);
   const xaras = useMemo(() => xarasDe([...editores, ...escala.map((p) => p.editor)]), [editores, escala]);
   const arraste = useMemo(() => ({ iniciar, arrastado, sobre }), [iniciar, arrastado, sobre]);
   const abrirOColar = () => (setColado(''), setColando(true));
@@ -809,9 +826,9 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     porEm,
     escalar: escalarPeloMenu,
     mudou: () => void carregar(),
-    irPara,
+    irPara: trocarPara,
   });
-  const naConferencia = atual && !lendo && vista !== 'montar';
+  const naConferencia = atual && vista !== 'montar';
   // no dia vazio, o colar mora só nas opções do dia vazio (#630, A-S2)
   const colarNoTopo = atual && pode.colar && !(vazio && pode.escala && atual.repetir);
   // uma caixinha por vez: o que se apagou, a posição tirada, o aviso de quem já está no dia, a do Mover para… ou a do Distribuir
@@ -853,7 +870,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
             <div className="montar-cabeca">
               <TituloDaPagina>Montar a pauta</TituloDaPagina>
               {/* o lugar fica guardado sem nada dentro (o dia vazio, a primeira leitura): o seletor não sobe nem desce */}
-              <div className="montar-acoes" inert={lendo}>
+              <div className={`montar-acoes${pode.pauta ? '' : ' sem-publicar'}`} inert={trocando}>
                 {atual && (
                   <>
                     {pode.pauta && !recado.trim() && !comRecado && (
@@ -880,32 +897,32 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!!atual && !colando} dica="Buscar claquete" rotulo="Buscar no dia" />
             </div>
             <Seletor dia={dia} hoje={hoje} semana={dados?.semana ?? SEM_NADA} irPara={acoesDaColuna.irPara} />
-            <div ref={oDia} className={`montar-dia${lendo && !falha ? ' lendo-outro' : ''}`} aria-busy={lendo} inert={lendo && !falha}>
-              {falha ? (
-                <FalhaDaLeitura className="pauta-falha" tentar={() => carregar()}>
-                  {falha}
-                </FalhaDaLeitura>
-              ) : !atual ? (
-                <p className="pauta-lendo">Lendo o rascunho…</p>
-              ) : (
-                <>
-                  {gravacao === 'erro' && (
-                    <p className="montar-erro" role="alert">
-                      Não consegui gravar: {erroAoGravar}{' '}
-                      <button type="button" className="botao-texto" onClick={() => void gravarAgora()}>
-                        tentar de novo
-                      </button>
-                    </p>
-                  )}
-                  {atual.noTeable?.ligada && atual.noTeable.erro && (
-                    <p className="montar-erro" role="alert">
-                      {atual.noTeable.erro}
-                    </p>
-                  )}
-                  {!pode.pauta && !vazio && <p className="montar-so-ler">As claquetes e os avisos são só para ler.</p>}
-                  {!!termo && (nAchadas ? <p className="montar-achadas">{quantas(nAchadas, 'claquete', 'claquetes')} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
-                  {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia, quando há foto */}
-                  <LadoALado dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />
+            {falha ? (
+              <FalhaDaLeitura className="pauta-falha" tentar={() => carregar()}>
+                {falha}
+              </FalhaDaLeitura>
+            ) : !atual ? (
+              <p className="pauta-lendo">Lendo o rascunho…</p>
+            ) : (
+              <div className="montar-dia">
+                {gravacao === 'erro' && (
+                  <p className="montar-erro" role="alert">
+                    Não consegui gravar: {erroAoGravar}{' '}
+                    <button type="button" className="botao-texto" onClick={() => void gravarAgora()}>
+                      tentar de novo
+                    </button>
+                  </p>
+                )}
+                {atual.noTeable?.ligada && atual.noTeable.erro && (
+                  <p className="montar-erro" role="alert">
+                    {atual.noTeable.erro}
+                  </p>
+                )}
+                {!pode.pauta && !vazio && <p className="montar-so-ler">As claquetes e os avisos são só para ler.</p>}
+                {!!termo && (nAchadas ? <p className="montar-achadas">{quantas(nAchadas, 'claquete', 'claquetes')} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
+                {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia, quando há foto */}
+                <LadoALado trocando={trocando} dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />
+                <ParadoNaTroca trocando={trocando} vez={atual.dia} esperando={diaMedido !== atual.dia}>
                   {(!!recado.trim() || comRecado) && <RecadoDoDia texto={recado} mudar={mudarRecado} soLer={!pode.pauta} aberto={comRecado} fechar={() => setComRecado(false)} />}
                   {colado && (
                     <p className="colar-feito" role="status">
@@ -928,16 +945,17 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                   )}
                   <div ref={corpo} className="montar-corpo">
                     <aside ref={coluna} className="montar-coluna" aria-label="O que falta pôr no dia">
+                      {/* a chave é o dia lido: na troca, o que anda é o dia inteiro, e não a vaga de cada linha da coluna */}
                       {pode.pauta && (
                         <>
-                          <GrupoParaDistribuir dia={atual.dia} itens={listaDoDia} producoes={producoesDaLista} tirar={acoesDaColuna.tirar} destinos={destinos.daLista} mover={acoesDaColuna.mover} arraste={arraste} distribuir={acoesDaColuna.distribuir} porQueNao={porQueNaoDistribuir} />
+                          <GrupoParaDistribuir key={`distribuir ${atual.dia}`} dia={atual.dia} itens={listaDoDia} producoes={producoesDaLista} tirar={acoesDaColuna.tirar} destinos={destinos.daLista} mover={acoesDaColuna.mover} arraste={arraste} distribuir={acoesDaColuna.distribuir} porQueNao={porQueNaoDistribuir} />
                           {/* as claquetes das Produções (#199): só elas entram no dia, sem linha livre */}
-                          <GrupoEmProducao claquetes={claquetesDoDia} erro={lidoDoDia ? '' : (escolhaDoDia?.erro ?? '')} escolher={acoesDaColuna.escolher} destinos={destinos.daProducao} porEm={acoesDaColuna.porEm} arraste={arraste} />
+                          <GrupoEmProducao key={`producao ${lidoDoDia ? atual.dia : ''}`} claquetes={claquetesDoDia} erro={lidoDoDia ? '' : (escolhaDoDia?.erro ?? '')} escolher={acoesDaColuna.escolher} destinos={destinos.daProducao} porEm={acoesDaColuna.porEm} arraste={arraste} />
                         </>
                       )}
-                      <GrupoSemEscala pessoas={pessoasSemEscala} xaras={xaras} destinos={destinosDaPessoa} escalar={pode.escala ? acoesDaColuna.escalar : undefined} arraste={arraste} />
+                      <GrupoSemEscala key={`escala ${pessoasSemEscala ? atual.dia : ''}`} pessoas={pessoasSemEscala} xaras={xaras} destinos={destinosDaPessoa} escalar={pode.escala ? acoesDaColuna.escalar : undefined} arraste={arraste} />
                       <GrupoAusentes key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} xaras={xaras} antes={gravarAgora} mudou={acoesDaColuna.mudou} foraNoDia={avisarFora} soLer={!pode.escala} />
-                      {pode.pauta && <GrupoDeFora deFora={lidoDoDia ? lidoDoDia.deFora : undefined} erro={lidoDoDia?.erroDeFora ?? ''} />}
+                      {pode.pauta && <GrupoDeFora key={`fora ${atual.dia}`} deFora={lidoDoDia ? lidoDoDia.deFora : undefined} erro={lidoDoDia?.erroDeFora ?? ''} />}
                     </aside>
                     <div className="montar-grade" ref={grade}>
                       <DeslizeDaGrade key={atual.dia} grade={grade} posicoes={posicoes} />
@@ -978,9 +996,9 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                       <CaixinhaDoDesfazer caixinha={caixinha()} />
                     </div>
                   </div>
-                </>
-              )}
-            </div>
+                </ParadoNaTroca>
+              </div>
+            )}
           </>
         )}
       </main>
@@ -1001,7 +1019,7 @@ function RecadoDoDia({ texto, mudar, soLer, aberto, fechar }: { texto: string; m
     </CartaoDeAviso>
   );
 }
-/** A chave de uma claquete escrita no dia: a da lista "Das Produções" (a mesma com que o servidor recusa a repetida). */
+/** A chave de uma claquete escrita no dia: a da lista "Em produção" (a mesma com que o servidor recusa a repetida). */
 const chaveNoDia = (texto: string) => semPracaNoFim(chaveDaClaqueteNoPadrao(texto), pracasRegistradas(), [MARCA_TODAS]);
 
 /**

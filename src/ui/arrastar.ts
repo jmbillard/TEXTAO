@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /* Montar a pauta, o arrastar (#126): pelos eventos de ponteiro, para valer igual no mouse e no dedo (o arrastar nativo
    do navegador não funciona no tablet). No mouse, o item inteiro arrasta (depois de andar uns pixels, para o clique
@@ -32,8 +32,9 @@ const ANDAR_NO_MOUSE = 5;
 /**
  * @param aceita se o item pode ir para o lugar
  * @param soltar o que fazer quando o item é solto num lugar que aceita
+ * @param parado o dia da tela está de saída (`ParadoNaTroca`): o arrasto que vinha é largado sem soltar
  */
-export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) => boolean, soltar: (item: ItemArrastado, lugar: LugarDeSoltar) => void) {
+export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) => boolean, soltar: (item: ItemArrastado, lugar: LugarDeSoltar) => void, parado = false) {
   const [arrastado, setArrastado] = useState<ItemArrastado | null>(null);
   // o data-solta do lugar em que o item está agora (para destacar), ou ''
   const [sobre, setSobre] = useState('');
@@ -41,6 +42,9 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
   regras.current = { aceita, soltar };
   const cancelar = useRef<(() => void) | null>(null);
   useEffect(() => () => cancelar.current?.(), []);
+  useLayoutEffect(() => {
+    if (parado) cancelar.current?.();
+  }, [parado]);
 
   const iniciar = useCallback(
     (item: ItemArrastado) => (e: React.PointerEvent<HTMLElement>) => {

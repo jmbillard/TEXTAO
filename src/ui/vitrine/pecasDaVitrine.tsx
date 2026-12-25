@@ -75,6 +75,7 @@ import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { CartaoComFios } from '../CartaoComFios';
 import { EstadoDoDia } from '../EstadoDoDia';
+import { ParadoNaTroca } from '../LugarGuardado';
 import { PosicaoDoDia, type ListaDaPosicao } from '../PosicaoDoDia';
 import { SeletorDeDias } from '../SeletorDeDias';
 import { TURNOS_DE_FABRICA, type DiaDaEscala, type PosicaoDaEscala } from '../../modelo/escala';
@@ -815,6 +816,12 @@ const POSICOES_DA_VITRINE: PosicaoDaEscala[] = [
 ];
 const diaDoMontar = (mais: Partial<DiaDaEscala>): DiaDaEscala => ({ dia: HOJE, estado: 'rascunho', posicoes: [], recado: '', semana: SEMANA_DO_MONTAR, turnos: [], editores: [], apelidos: {}, ilhas: [], costume: {}, ocupadas: [], gravadoEm: '2026-12-04T17:20:00Z', gravadoPor: null, publicacao: null, historico: [], dispensadas: [], paraDistribuir: [], ...mais });
 /** Um turno do Montar com duas posições: dá para digitar, abrir a lista dos editores e apagar a info e o aviso. */
+const recadoDoDia = (trocando: boolean) => (
+  <ParadoNaTroca trocando={trocando} vez="2026-12-18">
+    <CartaoDeAviso rotulo="Recado do dia">Reunião geral às 10h, na ilha 4.</CartaoDeAviso>
+  </ParadoNaTroca>
+);
+
 function PosicoesDaVitrine() {
   const [ps, setPs] = useState(POSICOES_DA_VITRINE);
   const um = (id: string, f: (p: PosicaoDaEscala) => PosicaoDaEscala) => setPs((x) => x.map((p) => (p.id === id ? f(p) : p)));
@@ -1979,6 +1986,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
   SeletorDeDias: { grupo: 'listas', variacoes: [v('a semana de hoje, com os três estados', () => <ComValor inicial={HOJE}>{(dia, m) => <SeletorDeDias dia={dia} hoje={HOJE} semana={SEMANA_DO_MONTAR} irPara={m} />}</ComValor>, { largo: true })] },
+  LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale onde um bloco muda de altura.' },
+  ParadoNaTroca: { grupo: 'comportamento', variacoes: [v('o dia na tela', () => recadoDoDia(false)), v('esperando o dia pedido', () => recadoDoDia(true))] },
   EstadoDoDia: {
     grupo: 'listas',
     variacoes: [

@@ -33,7 +33,7 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
   return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), planilha: planilhaDaClaquete(c.claquete ?? '', c.planilha), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
 }
 
-/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
+/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Em produção": as mesmas entradas do
     card, com o apelido e o feito à mão da Claquete dela. O código que só o nome traz ("Circo 28/12 (AH)") não conta
     (#334) e some da lista: para ele valer aqui, basta o nome entrar como `planilha` quando não há outra.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
@@ -47,13 +47,14 @@ export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = '')
     versão do roteiro saem do texto do nome e vão só no selo.
     @param marca a letra e a versão guardadas no roteiro ('' na A V1; sem elas, vale a que o nome diz)
     @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
-    @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean }) {
+    @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo
+    @param deQueTexto de onde veio o código que está escrito na própria claquete, no lugar de "da planilha da edição" */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, deQueTexto }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; deQueTexto?: string }) {
   const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? []) : nome, marca);
   return (
     <>
       {naTela.nome}
-      <SufixoDaClaquete versoes={versoes} />
+      <SufixoDaClaquete versoes={versoes} deQueTexto={deQueTexto} />
       {comSelo && <SeloDaVersao marca={naTela.selo} />}
     </>
   );
@@ -76,6 +77,7 @@ export function SeloDaVersao({ marca, noTitulo = false }: { marca: string; /** a
 
 /** Só o sufixo das versões que a claquete sabe (#152), para o nome que a tela já escreve (com o marca-texto, a
     digitação): o código e a dica de onde veio. */
-export function SufixoDaClaquete({ versoes }: { versoes?: VersoesDaChamada }) {
-  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} />;
+export function SufixoDaClaquete({ versoes, deQueTexto }: { versoes?: VersoesDaChamada; deQueTexto?: string }) {
+  const de = versoes?.de === 'planilha' && deQueTexto ? deQueTexto : versoes?.de ? DE_ONDE[versoes.de] : undefined;
+  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={de} />;
 }

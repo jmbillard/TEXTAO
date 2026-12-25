@@ -7,11 +7,11 @@
 .montar-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; min-height: 38px; margin-left: auto; }
 .montar-acoes > .botao { white-space: nowrap; }
 .montar-mais-recado { margin-right: 4px; font-size: 13px; }
+.montar-mais-recado:last-child { margin-right: 0; }
 
-/* o dia: o que o seletor troca. O de antes fica no lugar, esmaecido, até o novo chegar */
-.montar-dia { min-height: 60vh; margin-top: 12px; transition: opacity var(--rapido) var(--suave); }
-.montar-dia.lendo-outro { opacity: 0.45; }
-.montar-dia > .lado-planilha { margin: 0 0 12px; }
+/* o dia: o que o seletor troca (o de antes fica parado até o novo chegar: o ParadoNaTroca) */
+.montar-dia, .montar-pagina > .pauta-falha, .montar-pagina > .pauta-lendo { margin-top: 12px; }
+.montar-dia .lado-planilha { margin: 0 0 12px; }
 .montar-erro { margin: 0 0 12px; font: 400 13.5px/1.45 var(--sans); color: var(--falta); overflow-wrap: anywhere; }
 .montar-so-ler { margin: 0 0 12px; font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
 .montar-vazio { margin: 0; font: 400 14px/1.45 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
@@ -123,7 +123,7 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
 @media (max-width: 700px) {
   .montar-cabeca { margin-bottom: 14px; }
   /* a primeira linha é o "+ recado", o estado e o colar; a segunda, o botão de publicar. As duas ficam guardadas */
-  .montar-acoes { align-content: flex-start; justify-content: space-between; }
+  .montar-acoes { align-content: flex-start; }
   .montar-acoes:not(.sem-publicar) { min-height: calc(2 * var(--altura-do-botao, 38px) + 8px); }
   .montar-acoes > .primario { flex: 1 0 100%; }
   /* o "guardado" sai para a linha caber; o "gravando" e o "não gravou" continuam na dica e na linha do erro */
@@ -145,4 +145,8 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
   .coluna-mais { right: 0; width: 36px; height: 44px; }
   .coluna-pessoa { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .coluna-mais { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .coluna-mais { transition: none; }
+  /* a reserva da coluna vale na hora: a regra geral põe 0,01 ms de transição, e o ParadoNaTroca leria a altura velha */
+  .montar-corpo { transition: none !important; }
+}

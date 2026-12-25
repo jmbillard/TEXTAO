@@ -80,7 +80,7 @@ const TELAS = {
   },
   'montar-a-pauta': {
     fontes: ui('MontarPauta', 'PosicaoDoDia', 'SeletorDeDias', 'EstadoDoDia', 'CartaoComFios', 'acoesFixas'),
-    baterias: ['montar-pauta', 'montar-pauta-juntos', 'pauta-sem-teable', 'hoje'],
+    baterias: ['montar-pauta', 'montar-pauta-juntos', 'montar-pauta-troca', 'pauta-sem-teable', 'hoje'],
   },
   campanhas: {
     fontes: ui('Campanhas', 'GanttDaCampanha', 'PosterDaCampanha', 'PosteresDaPrevia'),

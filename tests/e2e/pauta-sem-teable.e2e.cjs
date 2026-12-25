@@ -6,7 +6,7 @@
 // - o dia de hoje é montado e publicado pela API do Montar a pauta; a Pauta abre com ele (a sanfona, os turnos, o Rui
 //   com a Novela Sol), sem aviso de falha;
 // - "para escalar" (só para quem monta a pauta): as Produções sem dia (o Show da Tarde e a Festa da Vila), a mesma
-//   lista "Das Produções" do Montar, sem o "+"; a lupa do topo filtra; arrastar o Show para o bloco da Elis o põe só no
+//   lista "Em produção" do Montar, sem o "+"; a lupa do topo filtra; arrastar o Show para o bloco da Elis o põe só no
 //   rascunho (a publicação não muda): ele sai da lista e aparece no bloco "no rascunho", com a caixinha "No rascunho ·
 //   publique no Montar a pauta", cujo Desfazer o devolve; o "Pôr em…" (⇄) leva a Festa para o Rui;
 // - a Lia, que não monta a pauta, não vê o "para escalar";
@@ -252,12 +252,12 @@ async function codigoDasVersoes(navegador, url, db) {
   await interruptor.click();
   await naPauta(true);
 
-  // o Montar a pauta: "Das Produções", a grade (o mesmo da linha na Pauta) e "Para distribuir"
+  // o Montar a pauta: "Em produção", a grade (o mesmo da linha na Pauta) e "Para distribuir"
   await p.goto(`${url}#/pauta/montar/${hoje}`);
-  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const das = p.locator('section[aria-label="Em produção"]');
   await das.locator('.coluna-claquete', { hasText: GALA }).waitFor();
   assert.ok((await nomes(das)).includes(`${SHOW} (H)`), 'das Produções: o Show com o código');
-  await p.locator('.montar-leitura .sufixo-versoes', { hasText: '(AH)' }).first().waitFor();
+  await p.locator('.montar-claquete .sufixo-versoes', { hasText: '(AH)' }).first().waitFor();
   await das.locator('.coluna-claquete', { hasText: GALA }).locator('.coluna-mais').click();
   const distribuir = p.locator('section[aria-label="Para distribuir"]');
   await distribuir.locator('.coluna-claquete', { hasText: GALA }).waitFor();
@@ -355,7 +355,7 @@ async function outraPessoa(navegador, url, api, db) {
     await r.continue();
   });
   await p.goto(`${url}#/pauta/montar/${dia}`);
-  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const das = p.locator('section[aria-label="Em produção"]');
   const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
   const naLista = (nome) => p.locator('section[aria-label="Para distribuir"] .coluna-claquete', { hasText: nome });
   const com = (posicao, nome) => p.locator(`.montar-celula[data-posicao-id="${posicao}"] .montar-demanda`, { hasText: nome });
@@ -415,7 +415,7 @@ async function outraPessoa(navegador, url, api, db) {
   antes = async () => {};
   const irAoDia = async (d) => {
     await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${d}`);
-    await p.locator('.montar-aba[aria-current="page"], .pauta-sub').filter({ hasText: diaMes(d) }).first().waitFor();
+    await p.locator(`.seletor-de-dias [data-dia="${d}"][aria-selected="true"]`).waitFor();
   };
   await irAoDia(mais(dia, 1));
   await aviso.waitFor({ state: 'detached', timeout: 3000 });
@@ -464,7 +464,7 @@ async function outraPessoa(navegador, url, api, db) {
   await nasProducoes(NOITE).locator('.coluna-mais').click();
   await nasProducoes(NOITE).waitFor({ state: 'detached' });
   await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${mais(dia, 1)}`);
-  await p.locator('.pauta-sub', { hasText: diaMes(mais(dia, 1)) }).or(p.locator(`.montar-aba[aria-current="page"]`, { hasText: diaMes(mais(dia, 1)) })).first().waitFor();
+  await p.locator(`.seletor-de-dias [data-dia="${mais(dia, 1)}"][aria-selected="true"]`).waitFor();
   await nasProducoes(NOITE).waitFor();
   segura.abrir();
 
@@ -532,10 +532,10 @@ async function outraPessoa(navegador, url, api, db) {
     await r.continue();
   });
   await cel.p.goto(`${url}#/pauta/montar/${dia}`);
-  const todas = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-todas');
-  await cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete').first().waitFor();
+  const todas = cel.p.locator('section[aria-label="Em produção"] .coluna-todas');
+  await cel.p.locator('section[aria-label="Em produção"] .coluna-claquete').first().waitFor();
   if (await todas.count()) await todas.click();
-  const mais390 = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete', { hasText: RODAPE }).locator('.coluna-mais');
+  const mais390 = cel.p.locator('section[aria-label="Em produção"] .coluna-claquete', { hasText: RODAPE }).locator('.coluna-mais');
   await mais390.evaluate((el) => el.scrollIntoView({ block: 'end' }));
   await mais390.click();
   await jaEsta(cel.p).waitFor();
@@ -585,7 +585,7 @@ async function comOServidorLento(navegador, url, api, db) {
 
   // o "+" do Montar a pauta
   await p.goto(`${url}#/pauta/montar/${dia}`);
-  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const das = p.locator('section[aria-label="Em produção"]');
   const distribuir = p.locator('section[aria-label="Para distribuir"]');
   const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
   const gravadas = async () => (await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).paraDistribuir.map((d) => d.texto).sort();
@@ -597,7 +597,7 @@ async function comOServidorLento(navegador, url, api, db) {
   assert.deepEqual(await gravadas(), [ARRAIAL, FEIRA].sort(), 'cada uma uma vez em "Para distribuir"');
 
   // a desfeita volta
-  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: 'tirar' }).click();
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: /^Tirar .* de Para distribuir$/ }).click();
   await nasProducoes(FEIRA).waitFor();
 
   // a que não gravou volta

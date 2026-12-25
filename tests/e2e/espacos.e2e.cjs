@@ -117,13 +117,18 @@ async function asColunasSemRealce(navegador, url) {
 
 async function oRecadoNoCartao(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/pauta/montar', PAULA);
-  await p.locator('[data-campo="recado"]').fill('reunião de pauta às 15h');
+  const campo = p.locator('[data-campo="recado"]');
+  await p.locator('.montar-dia').waitFor();
+  if (!(await campo.count())) await p.getByRole('button', { name: '+ recado' }).click();
+  await campo.fill('reunião de pauta às 15h');
   await p.getByRole('button', { name: /Conferir|Publicar/ }).first().click();
   await p.getByRole('button', { name: /^Publicar/ }).first().click();
-  const recado = p.locator('.pub-recado.cartao-aviso');
+  const recado = p.locator('.publicada .cartao-aviso');
   await recado.waitFor();
   const [rotulo, texto] = await Promise.all([recado.locator('.cartao-aviso-rotulo').boundingBox(), recado.locator('p').boundingBox()]);
-  assert.ok(texto.y >= rotulo.y + rotulo.height, 'o texto do recado fica embaixo do rótulo');
+  // no computador, o texto na linha do rótulo (o protótipo aprovado), com o espaço entre os dois
+  assert.ok(texto.x >= rotulo.x + rotulo.width + 8, 'o texto do recado não encosta no rótulo');
+  assert.ok(rotulo.y >= texto.y && rotulo.y + rotulo.height <= texto.y + texto.height, 'o rótulo e o texto ficam na mesma linha');
   await ctx.close();
 }
 

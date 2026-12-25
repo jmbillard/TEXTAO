@@ -84,7 +84,7 @@ const celulaDe = (p, editor) => p.locator(`.montar-celula[data-posicao-id="${IDS
 /** Espera o valor de um campo (o que chega da outra pessoa leva um instante). */
 const esperarValor = (p, seletor, valor, oQue) =>
   p
-    .waitForFunction(([s, v]) => [...document.querySelectorAll(s)].some((el) => el.value === v), [seletor, valor], { timeout: 8000 })
+    .waitForFunction(([s, v]) => [...document.querySelectorAll(s)].some((el) => (el.value ?? el.querySelector('.cu-pessoa')?.getAttribute('data-dica')) === v), [seletor, valor], { timeout: 8000 })
     .catch(async () => assert.fail(`${oQue}: esperava "${valor}", está ${JSON.stringify(await p.evaluate((s) => [...document.querySelectorAll(s)].map((el) => el.value), seletor))}`));
 
 async function principal() {
@@ -128,15 +128,15 @@ async function principal() {
     await ana.p.keyboard.type('23 as 7');
     const galaDaBia = celulaDe(bia.p, 'Rui Teixeira').locator('.montar-demanda.t-claquete').first();
     await galaDaBia.hover();
-    await galaDaBia.getByRole('button', { name: '+ info' }).click();
+    await galaDaBia.getByRole('button', { name: /^Uma info em/ }).click();
     await bia.p.keyboard.type('VEM PRONTA DA PROMO');
     await ana.p.keyboard.press('Tab');
     await esperarValor(bia.p, '[data-posicao="pos-rui"][data-campo="horario"]', '23h às 7h', 'a Bia vê o horário da Ana');
     // a Ana vê a info da Bia, embaixo da claquete
     await esperarValor(ana.p, '[data-posicao="pos-rui"][data-campo="demanda"]', 'VEM PRONTA DA PROMO', 'a Ana vê a info da Bia');
-    const daAna = await celulaDe(ana.p, 'Rui Teixeira').locator('input[data-campo="demanda"]').evaluateAll((els) => els.map((el) => el.value));
+    const daAna = await celulaDe(ana.p, 'Rui Teixeira').locator('textarea[data-campo="demanda"]').evaluateAll((els) => els.map((el) => el.value));
     assert.deepEqual(daAna, ['VEM PRONTA DA PROMO'], 'uma info só, sem linha vazia');
-    assert.equal(await celulaDe(bia.p, 'Rui Teixeira').locator('input[data-campo="demanda"]').first().inputValue(), 'VEM PRONTA DA PROMO', 'a Bia continua com o que digitou');
+    assert.equal(await celulaDe(bia.p, 'Rui Teixeira').locator('textarea[data-campo="demanda"]').first().inputValue(), 'VEM PRONTA DA PROMO', 'a Bia continua com o que digitou');
     console.log('ok: as duas mexem no Rui ao mesmo tempo e veem as duas mudanças');
 
     // ninguém fica bloqueado: a Bia entra no campo em que a Ana está e digita
@@ -155,8 +155,9 @@ async function principal() {
     // a Ana escreve o recado e escala o Gil na vaga pela coluna, enquanto a Bia digita uma info da Elis
     const mundoDaBia = celulaDe(bia.p, 'Elis Furtado').locator('.montar-demanda.t-claquete').first();
     await mundoDaBia.hover();
-    await mundoDaBia.getByRole('button', { name: '+ info' }).click();
+    await mundoDaBia.getByRole('button', { name: /^Uma info em/ }).click();
     await bia.p.keyboard.type('VIRA');
+    await ana.p.getByRole('button', { name: '+ recado' }).click();
     await ana.p.locator('[data-campo="recado"]').fill('reunião de pauta às 15h');
     await escolherNoBalao(ana.p.getByLabel('Escalar Gil Moura na…'), 'posicao:pos-vaga');
     await bia.p.keyboard.type(' B');
@@ -164,13 +165,13 @@ async function principal() {
     await esperarValor(ana.p, '[data-posicao="pos-vaga"][data-campo="editor"]', 'Gil Moura', 'a Ana vê o Gil que escalou');
     await esperarValor(bia.p, '[data-posicao="pos-vaga"][data-campo="editor"]', 'Gil Moura', 'a Bia vê o Gil escalado pela Ana');
     await esperarValor(ana.p, '[data-posicao="pos-elis"][data-campo="demanda"]', 'VIRA B', 'a Ana vê a info da Bia');
-    assert.equal(await celulaDe(bia.p, 'Elis Furtado').locator('input[data-campo="demanda"]').first().inputValue(), 'VIRA B', 'a Bia não perdeu o que digitava');
+    assert.equal(await celulaDe(bia.p, 'Elis Furtado').locator('textarea[data-campo="demanda"]').first().inputValue(), 'VIRA B', 'a Bia não perdeu o que digitava');
     await capturar(bia.p, '03-as-duas-no-mesmo-dia');
     console.log('ok: a ação da coluna e o recado da Ana não apagam o que a Bia digitava');
 
     // recarregadas as duas, o dia tem o trabalho das duas
-    await bia.p.waitForFunction(() => /rascunho guardado/.test(document.querySelector('.montar-estado')?.textContent ?? ''));
-    await ana.p.waitForFunction(() => /rascunho guardado/.test(document.querySelector('.montar-estado')?.textContent ?? ''));
+    await bia.p.locator('.estado-guardado[data-gravacao="guardado"]').waitFor();
+    await ana.p.locator('.estado-guardado[data-gravacao="guardado"]').waitFor();
     const gravado = await (await como(BIA)(`/montar-pauta?dia=${DIA}`)).json();
     const p = (id) => gravado.posicoes.find((x) => x.id === id);
     assert.equal(p('pos-rui').horario, '23h às 7h');

@@ -279,7 +279,7 @@
 /* com a coluna rolando por dentro (alturaNaTela), o painel fica preso no alto da coluna */
 .sanfona-rolo .pauta-designers { top: 0; }
 
-/* "Para escalar" (#424): a lista "Das Produções" do Montar a pauta, sem o "+", acima da sanfona, com os cartões lado
+/* "Para escalar" (#424): a lista "Em produção" do Montar a pauta, sem o "+", acima da sanfona, com os cartões lado
    a lado; o bloco do editor do dia aberto recebe a claquete arrastada com o fundo levemente tingido (sem unha) */
 .pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
 .pauta-para-escalar .coluna-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

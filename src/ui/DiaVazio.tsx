@@ -32,8 +32,8 @@ export interface OpcaoDoRepetir {
 }
 
 /**
- * As opções do Repetir no dia vazio (#630, A-S2 e A-F9): só as que trazem alguma coisa viram botão; as outras viram a
- * nota de uma linha, com o motivo de verdade: o dia sem escala que a Pauta mostra veio da planilha (o Repetir só copia a
+ * As opções do Repetir no dia vazio (#630, A-S2 e A-F9): só as que trazem alguma coisa viram botão; as outras viram
+ * nota, com o motivo de verdade: o dia sem escala que a Pauta mostra veio da planilha (o Repetir só copia a
  * escala montada no PROMeiro).
  */
 export function opcoesDoDiaVazio(o: OpcoesDoRepetir): { usaveis: OpcaoDoRepetir[]; notas: string[] } {
@@ -69,12 +69,11 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
       setFazendo(null);
     }
   };
-  // #630 (A-S2): primeiro o que dá para usar; a opção sem dado vira a nota (#638: uma por linha)
+  // #630 (A-S2): só o que dá para usar aparece; o porquê de faltar uma opção fica na dica da frase
   const { usaveis, notas } = dados.repetir ? opcoesDoDiaVazio(dados.repetir) : { usaveis: [], notas: [] };
   return (
     <section className="dia-vazio" aria-label="Dia vazio">
-      <p className="dia-vazio-titulo">{diaCurto(dados.dia)} ainda vazio</p>
-      <p className="dia-vazio-sub">{usaveis.length ? 'A escala costuma se repetir. Comece de uma que já existe e ajuste:' : colar ? 'Comece colando da planilha ou do zero:' : 'Comece do zero:'}</p>
+      <p className="dia-vazio-sub" title={notas.length ? `${notas.join('. ')}.` : undefined}>{usaveis.length ? 'A escala costuma se repetir. Comece de uma que já existe e ajuste:' : colar ? 'Comece colando da planilha ou do zero:' : 'Comece do zero:'}</p>
       <div className="dia-vazio-opcoes">
         {usaveis.map((x, i) => (
           <button key={x.de} type="button" className={`dia-vazio-opcao${i === 0 ? ' primeira' : ''}`} disabled={!!fazendo} onClick={() => void escolher(x.de)}>
@@ -94,13 +93,6 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
           <small>cada turno com uma posição vazia</small>
         </button>
       </div>
-      {notas.length > 0 && (
-        <ul className="dia-vazio-notas">
-          {notas.map((n) => (
-            <li key={n} className="dia-vazio-nota">{n}</li>
-          ))}
-        </ul>
-      )}
       {usaveis.length > 0 && <p className="dia-vazio-pe">Repete a ilha, o editor e o horário, nunca as claquetes. Quem estiver ausente no dia vira vaga.</p>}
       {erro && (
         <p className="montar-erro" role="alert">

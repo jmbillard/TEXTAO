@@ -3,6 +3,7 @@ import { lerAFotoDoDia } from '../dados/armazenamento';
 import { horarioNoPadrao, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { diferencasDaFoto, type CampoDaDiferenca, type DiferencaDaPosicao, type FotoDoDia } from '../modelo/fotoDaPlanilha';
 import { rotuloDaIlha } from '../modelo/ilhas';
+import { ParadoNaTroca } from './LugarGuardado';
 import { partes } from './pecasDaPauta';
 import './ladoALado.css';
 
@@ -32,7 +33,17 @@ interface Props {
   foraNoDia: readonly string[];
 }
 
-export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
+/** A faixa guarda o lugar dela enquanto a foto do outro dia não chega: a grade embaixo anda uma vez só. */
+export function LadoALado({ trocando = false, ...p }: Props & { trocando?: boolean }) {
+  const [lida, setLida] = useState('');
+  return (
+    <ParadoNaTroca trocando={trocando} vez={p.dados.dia} esperando={lida !== p.dados.dia}>
+      <Faixa {...p} leu={setLida} />
+    </ParadoNaTroca>
+  );
+}
+
+function Faixa({ dados, posicoes, foraNoDia, leu }: Props & { leu: (dia: string) => void }) {
   const [lido, setLido] = useState<FotoDoDia | null>(null);
   const [falha, setFalha] = useState('');
   const [aberto, setAberto] = useState(false);
@@ -42,13 +53,13 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
     setLido(null);
     setFalha('');
     lerAFotoDoDia(dia).then(
-      (r) => vale && setLido(r),
-      (e: unknown) => vale && setFalha(e instanceof Error ? e.message : 'não consegui ler a foto'),
+      (r) => vale && (setLido(r), leu(dia)),
+      (e: unknown) => vale && (setFalha(e instanceof Error ? e.message : 'não consegui ler a foto'), leu(dia)),
     );
     return () => {
       vale = false;
     };
-  }, [dia]);
+  }, [dia, leu]);
 
   const diferencas = useMemo(
     () => (lido?.daFoto ? diferencasDaFoto(comoGravadas(posicoes), lido.daFoto.posicoes, { dia, foraNoPromeiro: foraNoDia, foraNaPlanilha: lido.daFoto.fora, ilhas: dados.ilhas }) : null),
@@ -76,9 +87,10 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
       <div className="lado-cab">
         <span className={`lado-ponto${total ? ' difere' : ''}`} aria-hidden="true" />
         <span className="lado-texto">
-          <b>Lado a lado com a planilha</b> · aba {foto.aba}, lida {quando(foto.lidaEm)}
+          {/* o "·" fica preso ao que vem antes: a linha que quebra não começa num separador */}
+          <b>Lado a lado com a planilha</b>{'\u00a0·'} aba {foto.aba}, lida {quando(foto.lidaEm)}
           {foto.confirmadaEm !== foto.recebidaEm && <> (igual até {quando(foto.confirmadaEm)})</>}
-          {' · '}
+          {'\u00a0· '}
           {total ? (
             <span className="lado-conta">
               {total} {total === 1 ? 'diferença' : 'diferenças'}
@@ -86,7 +98,7 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
           ) : (
             'tudo igual'
           )}
-          {diferencas.iguais > 0 && ` · ${diferencas.iguais} ${diferencas.iguais === 1 ? 'posição igual' : 'posições iguais'}`}
+          {diferencas.iguais > 0 && `\u00a0· ${diferencas.iguais} ${diferencas.iguais === 1 ? 'posição igual' : 'posições iguais'}`}
         </span>
         <button type="button" className="botao-texto" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
           {aberto ? 'esconder' : total ? 'ver as diferenças' : 'ver a foto'}

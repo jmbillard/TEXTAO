@@ -20,6 +20,7 @@
 .pub-estado { display: flex; flex: 1 1 300px; align-items: baseline; gap: 8px; margin: 0; }
 .pub-estado > .bolinha-estado { flex: none; align-self: flex-start; margin-top: 7px; }
 .pub-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .pub-acoes { width: 100%; } .pub-acoes > .botao { flex: 1 1 auto; justify-content: center; } }
 .pub-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
 
 /* o bloco do editor: as medidas da posição do Montar (a bolinha no recuo do cartão, o texto embaixo na coluna do nome) */

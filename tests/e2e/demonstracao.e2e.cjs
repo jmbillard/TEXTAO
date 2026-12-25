@@ -690,9 +690,9 @@ async function montarNaPauta(navegador, url, claquete) {
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, hoje);
   await p.getByRole('button', { name: /Conferir e publicar/ }).click();
   await p.getByRole('button', { name: 'Publicar de novo a pauta de hoje' }).click();
-  await p.locator('.pub-carimbo').waitFor({ timeout: 15000 });
-  const publicadas = Number(await p.locator('.pub-cartoes > div').first().locator('b').innerText());
-  assert.ok(publicadas > 0, `publicou ${publicadas} demandas, com a do rascunho`);
+  await p.locator('.pub-estado', { hasText: 'Publicada às' }).waitFor({ timeout: 15000 });
+  const publicadas = Number(/· (\d+) claquetes?,/.exec(await p.locator('.pub-estado').innerText())?.[1]);
+  assert.ok(publicadas > 0, `publicou ${publicadas} claquetes, com a do rascunho`);
   // a chamada publicada chega ao Hoje do editor sem recarregar
   await naPautaDoEditor.waitFor({ timeout: 15000 });
   assert.deepEqual(editor.erros, []);

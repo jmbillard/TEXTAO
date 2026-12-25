@@ -278,7 +278,7 @@ function CardDaClaquete({ posicao, d, dia, motivo, travada, calada, fora, chegou
         {!travada && <Alca />}
         {/* o foco do "Corrigir" da conferência cai aqui: a claquete não é campo */}
         <span className="montar-claquete" tabIndex={0} data-posicao={posicao} data-campo="demanda" data-demanda={d.id}>
-          <NomeDaClaquete naPauta nome={d.texto} versoes={versoes} />
+          <NomeDaClaquete naPauta nome={d.texto} versoes={versoes} deQueTexto="da claquete" />
         </span>
         {!travada && (
           <span className="montar-demanda-acoes">
