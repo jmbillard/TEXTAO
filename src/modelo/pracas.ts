@@ -150,6 +150,9 @@ export const pracaDaSigla = (pracas: readonly Praca[], sigla: string) => pracas.
     na ordem das praças. */
 export const comoAsPracasAparecem = (pracas: readonly Praca[]) => [...new Set(pracasDoTrello(pracas).flatMap((p) => [p.sigla, ...p.tambem]))];
 
+/** A palavra da regra "começa com" já está no começo da claquete? false na praça de outra regra. */
+export const comecaComAPraca = (claquete: string, praca: Praca) => praca.regra?.onde === 'comeco' && !!reDoComeco(praca.regra.palavras)?.test(claquete);
+
 /** As palavras que, no começo da claquete, dizem a praça ("RIO"). */
 export const palavrasDoComeco = (pracas: readonly Praca[]) => pracasDoTrello(pracas).flatMap((p) => (p.regra?.onde === 'comeco' ? p.regra.palavras : []));
 
@@ -177,6 +180,8 @@ const rePracaNoComeco = rePor((pracas: readonly Praca[]) => comAsPalavras(palavr
 const rePracaNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras(palavrasDoFim(pracas), (a) => `\\s+(?:${a})$`, 'i'));
 const rePracaOuTodasNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([...palavrasDoFim(pracas), MARCA_TODAS], (a) => `\\s+(?:${a})$`, 'i'));
 
+/** A sigla ou o "também lida como" de uma praça no fim. */
+const reDaPracaNoFim = rePor((p: Praca) => comAsPalavras([p.sigla, ...p.tambem], (a) => ` (?:${a})$`, 'iu'));
 const rePadraoNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([pracaPadrao(pracas).sigla, ...pracaPadrao(pracas).tambem], (a) => `\\s+(?:${a})$`, 'i'));
 
 /** A regra bate na claquete? "Começa com": a palavra e um separador ("RIO ", "Rio(", "Rio_"; não "RIOS");
@@ -214,9 +219,9 @@ export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracas
   const doNome = (t: string) => {
     const escrita = pracaEscritaNoNome(t, pracas);
     if (escrita && escrita !== padrao) return escrita;
-    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && bate({ onde: 'fim', palavras: [p.sigla, ...p.tambem] }, t))?.sigla ?? null;
+    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && reDaPracaNoFim(p)?.test(t))?.sigla ?? null;
   };
-  return doNome(nome) ?? doNome(nome.replace(/\s*\([^()]*\)$/, ''));
+  return doNome(nome) ?? (nome.endsWith(')') ? doNome(nome.replace(/\s*\([^()]*\)$/, '')) : null);
 }
 
 /**

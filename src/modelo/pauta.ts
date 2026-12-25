@@ -16,7 +16,7 @@ import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
-import { comAPraca, pracaNaLinha, pracaPadrao, pracasDoTrello, pracasRegistradas, semAPracaPadrao, type Praca } from './pracas.ts';
+import { comAPraca, comecaComAPraca, pracaNaLinha, pracaPadrao, pracasDoTrello, pracasRegistradas, semAPracaPadrao, type Praca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 import { terminaNaLetraDaChamada } from './letraEVersao.ts';
 
@@ -644,7 +644,8 @@ export function pracaDoCard(p: Pick<ProducaoNaPauta, 'claquete' | 'praca'>, prac
 
 /** O nome do card com a palavra que a regra da praça dele põe no começo ("RIO "); nas outras praças, como está. */
 function nomeDoCard(p: Pick<ProducaoNaPauta, 'claquete' | 'praca'>, pracas: readonly Praca[]): string {
-  return pracas.some((x) => x.sigla === p.praca && x.regra?.onde === 'comeco') ? comAPraca(p.claquete, pracaDoCard(p, pracas), pracas) : p.claquete;
+  const praca = pracas.find((x) => x.sigla === p.praca);
+  return praca?.regra?.onde === 'comeco' && !comecaComAPraca(p.claquete, praca) ? comAPraca(p.claquete, pracaDoCard(p, pracas), pracas) : p.claquete;
 }
 
 /** A claquete como a Pauta a escreve, com a praça antes do código das versões: "Feira 28/12 SP (AH)". A da praça padrão, e

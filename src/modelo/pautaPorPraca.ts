@@ -18,6 +18,9 @@ type ChaveDaClaquete = (texto: string, dia: string) => string;
 
 const TODAS_NO_FIM = new RegExp(`\\s+${MARCA_TODAS}$`, 'i');
 
+/** O texto pode ser de uma "PRACAS"? Só o olhar rápido, antes de ler as Produções. */
+export const dizTodas = (texto: string) => texto.toUpperCase().includes(MARCA_TODAS);
+
 /** As claquetes de uma linha "PRACAS", uma por praça que tem card, na ordem das praças; [] na que não diz "PRACAS" ou não
     tem card. */
 export function claquetesPorPraca(texto: string, dia: string, producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string, pracas: readonly Praca[]): ClaqueteDaPraca[] {
