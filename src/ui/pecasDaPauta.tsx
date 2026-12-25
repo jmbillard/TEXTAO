@@ -22,10 +22,10 @@ import { dataPorExtenso } from './util';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { BalaoAoPassar } from './BalaoAoPassar';
 import { AteDoPeriodo, BolinhaDeEstado, tracoDe } from './pecas';
-import { dataDaClaquete } from '../modelo/vocabularios';
+import { dataDaClaquete, semAcento } from '../modelo/vocabularios';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
-import { SeloDaVersao } from './Apelido';
+import { claqueteParaBuscar, SeloDaVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes, NomeComVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
@@ -158,6 +158,14 @@ function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
   const texto = apelido ? claqueteComPraca(apelido, pracaDoCard(l.producoes![0])) : (l.nome ?? l.texto);
   // #439: o nome mostrado tira só o código que o PROMeiro conhece; o "(Making Maes)" é do título e fica nele
   return { ...l, texto, semVersao: lerVersoesConhecidas(texto, l.dia).semVersao, versoes: v.lista, de: v.de, ...(apelido ? { original: l.texto } : {}) };
+}
+
+/** O que a busca lê da claquete da pauta: o nome como a linha o mostra, o da pauta e o do card, e os designers. */
+export function linhaParaBuscar(l: LinhaDaPauta): string {
+  if (l.tipo !== 'claquete') return '';
+  const { texto, versoes, de } = comApelidoNaPauta(l);
+  const doCard = (l.producoes ?? []).flatMap((p) => [p.claquete, ...p.designers]);
+  return [claqueteParaBuscar(texto, { lista: versoes, de: de ?? null }), semAcento([l.nome ?? '', l.texto, ...doCard].join('\n'))].join('\n');
 }
 
 /** "2 artes", "1 arte"; sem a lista, nada. */

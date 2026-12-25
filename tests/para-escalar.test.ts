@@ -52,9 +52,6 @@ describe('para escalar (#424)', () => {
     expect([c.versoesLidas, c.comApelido]).toEqual([lidas, 'p2']);
   });
 
-  it('a que tem card no Trello diz', () => {
-    expect(paraEscalar([producao('p1', 'Novela Sol 4/12', '2026-12-01T12:00:00Z')], HOJE, semPraca, { comCard: new Set(['p1']) })[0].noTrello).toBe(true);
-  });
 });
 
 describe('os escalados sem nada recebem (#424)', () => {

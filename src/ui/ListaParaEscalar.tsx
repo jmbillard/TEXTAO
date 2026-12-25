@@ -8,12 +8,12 @@ import { ROTULO_DA_ETAPA_NA_PAUTA, resumoDaProducao, type ClaqueteParaEscolher, 
 import { rotuloDoDiaNaSanfona } from '../modelo/sanfona';
 import { semAcento } from '../modelo/vocabularios';
 import type { ItemArrastado } from './arrastar';
-import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
+import { claqueteParaBuscar, NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BolinhasQueAbrem } from './BolinhasDaArte';
 import { Alca, BuscaNoMontar, SoParaLer, type Destino } from './ColunaDaPauta';
 import { Icone } from './icones';
-import { ContaDaColuna, nomeNaLinhaFina, type AbrirClaquete } from './pecasDaPauta';
+import { ContaDaColuna, linhaParaBuscar, nomeNaLinhaFina, type AbrirClaquete } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca } from './pecas';
 import { useFaixaDaSanfona } from './SanfonaDaSemana';
 import { Vagas } from './vagas';
@@ -112,8 +112,8 @@ export const ListaParaEscalar = memo(function ListaParaEscalar({ claquetes, erro
   const cabem = FECHADA[useFaixaDaSanfona()];
   const batem = claquetes.filter((c) => {
     if (!termo) return true;
-    const { claquete, pracas, designers } = daLista(c);
-    return semAcento(`${claquete} ${c.linha?.texto ?? ''} ${pracas.join(' ')} ${designers.join(' ')}`).includes(termo);
+    const nome = c.linha ? linhaParaBuscar(c.linha) : claqueteParaBuscar(c.semDia.claquete, versoesDaClaqueteParaEscolher(c.semDia), true);
+    return nome.includes(termo) || semAcento(daLista(c).pracas.join(' ')).includes(termo);
   });
   const batidas = termo ? batem.length : 0;
   useEffect(() => (achou(batidas), () => achou(0)), [achou, batidas]);

@@ -161,7 +161,7 @@ describe('lerOColado: a ausência', () => {
     const b = umBloco({ nome: 'GIL', hora: '8H AS 17H', demandas: ['FOLGA'] });
     expect(b.ausencia).toMatchObject({ tipo: 'folga' });
     expect(b.demandas).toEqual([]);
-    expect(b.notas).toContain('“FOLGA” na primeira demanda: ausência');
+    expect(b.notas).toContain('“FOLGA” na primeira claquete: ausência');
   });
 });
 

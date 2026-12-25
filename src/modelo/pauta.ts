@@ -915,8 +915,6 @@ export interface ClaqueteParaEscolher {
   pracas: string[];
   /** a etapa mais atrasada das Produções dela (resumoDaProducao) */
   etapa: Etapa;
-  /** alguma das Produções tem card no Trello */
-  noTrello: boolean;
   /** só no modelo, para a ordem: a tela não usa, e o servidor não manda */
   entradaEm?: string | null;
   /** as Produções da claquete */
@@ -936,9 +934,8 @@ export interface ClaqueteParaEscolher {
  * mais longe (sem data, no fim; no empate, a que entrou por último). Fica de fora a que já está no dia (`noDia`: as
  * Produções que as demandas e "Para distribuir" já casam), pela chave: a arquivada também conta, porque o cruzamento
  * casa a que entrou por último, e a viva de antes não pode voltar para a lista.
- * @param comCard os ids das Produções com card no Trello
  */
-export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia: string, semPraca: (chave: string) => string, { comCard = new Set<string>(), noDia = new Set<string>(), pracas = pracasRegistradas() }: { comCard?: ReadonlySet<string>; noDia?: ReadonlySet<string>; pracas?: readonly Praca[] } = {}): ClaqueteParaEscolher[] {
+export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia: string, semPraca: (chave: string) => string, { noDia = new Set<string>(), pracas = pracasRegistradas() }: { noDia?: ReadonlySet<string>; pracas?: readonly Praca[] } = {}): ClaqueteParaEscolher[] {
   const perto = pertoDoDia(dia);
   const grupos = new Map<string, ProducaoNaPauta[]>();
   for (const p of producoes) {
@@ -954,7 +951,7 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
     if (!ps.length || todas.some((p) => noDia.has(p.id))) continue;
     const ultima = [...ps].sort((a, b) => (b.entradaEm ?? '').localeCompare(a.entradaEm ?? ''))[0];
     const resumo = resumoDaProducao(ps)!;
-    lista.push({ claquete: claqueteComPraca(ultima.claquete, pracaDoCard(ultima, pracas), pracas), chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: ultima.id });
+    lista.push({ claquete: claqueteComPraca(ultima.claquete, pracaDoCard(ultima, pracas), pracas), chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: ultima.id });
   }
   // a da data mais perto do dia primeiro (a claquete de amanhã antes da do mês que vem); sem data, depois; no empate, a
   // que entrou por último
@@ -975,12 +972,11 @@ export const PARA_ESCALAR_DIAS = 14;
  * por claquete e praça (como no Montar a pauta), na ordem do `claquetesParaEscolher` (a data da claquete mais
  * perto de hoje primeiro). Sai a claquete em que alguma das Produções já tem dia (`comDia`: as que as linhas da pauta,
  * o rascunho e o "Para distribuir" casam).
- * @param comCard os ids das Produções com card no Trello
  */
-export function paraEscalar(producoes: readonly ProducaoNaPauta[], hoje: string, semPraca: (chave: string) => string, { comCard, comDia, pracas }: { comCard?: ReadonlySet<string>; comDia?: ReadonlySet<string>; pracas?: readonly Praca[] } = {}): ClaqueteParaEscolher[] {
+export function paraEscalar(producoes: readonly ProducaoNaPauta[], hoje: string, semPraca: (chave: string) => string, { comDia, pracas }: { comDia?: ReadonlySet<string>; pracas?: readonly Praca[] } = {}): ClaqueteParaEscolher[] {
   const desde = Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * DIA_MS;
   const recentes = producoes.filter((p) => p.entradaEm && Date.parse(p.entradaEm) >= desde);
-  return claquetesParaEscolher(recentes, hoje, semPraca, { comCard, noDia: comDia, pracas });
+  return claquetesParaEscolher(recentes, hoje, semPraca, { noDia: comDia, pracas });
 }
 
 const ORDEM_DA_ETAPA: Etapa[] = ['entrada', 'produzindo', 'entregue'];
@@ -1168,16 +1164,16 @@ export function contaDoEditor(itens: readonly LinhaDaPauta[]): { feitas: number;
 export const recadoDoDia = (linhas: readonly LinhaDaPauta[], dia: string): LinhaDaPauta[] => linhas.filter((l) => l.tipo === 'aviso' && !l.editor && l.dia === dia);
 
 /**
- * A busca da pauta: as claquetes e as tarefas cujo texto (a claquete, que traz a atração), o apelido ou o editor têm
+ * A busca da pauta: as claquetes e as tarefas cujo texto (a claquete, que traz a atração), o que a tela mostra dela ou o editor têm
  * todas as palavras do termo, sem caixa, acento e pontuação. O aviso não é resultado. Sem termo, nada.
- * @param apelido o apelido da claquete, quando há (a tela sabe)
+ * @param naTela o que a tela sabe da claquete: o nome como ela o mostra (o apelido, a praça, o código), o card e os designers
  */
-export function buscarNaPauta(linhas: readonly LinhaDaPauta[], termo: string, apelido: (l: LinhaDaPauta) => string = () => ''): LinhaDaPauta[] {
+export function buscarNaPauta(linhas: readonly LinhaDaPauta[], termo: string, naTela: (l: LinhaDaPauta) => string = () => ''): LinhaDaPauta[] {
   const palavras = nomeComparavel(termo).split(' ').filter(Boolean);
   if (!palavras.length) return [];
   return linhas.filter((l) => {
     if (l.tipo === 'aviso' || l.tipo === 'info') return false;
-    const onde = nomeComparavel([l.texto, apelido(l), l.editor].join(' '));
+    const onde = nomeComparavel([l.texto, naTela(l), l.editor].join(' '));
     return palavras.every((p) => onde.includes(p));
   });
 }

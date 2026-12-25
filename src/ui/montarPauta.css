@@ -1,261 +1,165 @@
-/* Montar a pauta (#123): a grade como a planilha (a alternativa A do protótipo aprovado). Usa as peças da pauta.css
-   (o cabeçalho, as etiquetas das versões, o avatar). */
-.montar-pagina { padding-top: 14px; }
-.montar-estado { justify-self: end; display: flex; align-items: center; gap: 8px; font: 400 12.5px var(--sans); color: var(--tinta3); text-align: right; min-height: 1.5em; }
-.montar-fora { visibility: hidden; }
-.montar-estado .ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
-.montar-erro { color: var(--falta); }
-.montar-cabeca { margin-bottom: 10px; }
-.montar-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.montar-rascunho { display: inline-block; font: 500 14.5px/1 var(--sans); color: var(--ultra); }
-.montar-rascunho { font-size: 17px; }
-.montar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Montar a pauta (#123): a disposição da tela e a coluna do que falta pôr. A posição mora na posicaoDoDia.css. */
+.pauta-pagina.montar-pagina { position: relative; padding-top: 4px; }
+/* o voltar é o mesmo nas três telas, no ponto da `TelaDaEtapa` */
+.montar-pagina .aberto-voltar { position: relative; }
 
-/* as abas dos dias da semana */
-.montar-abas { position: relative; display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--regua-forte); margin: 4px 0 16px; scrollbar-width: none; }
-.montar-abas .botao-icone, .montar-abas .ct-voltar { flex: none; align-self: center; margin-bottom: 4px; }
-.montar-aba { flex: none; display: flex; align-items: center; gap: 7px; margin-bottom: -1px; padding: 8px 14px 9px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--tinta3); font: 600 12px var(--sans); letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
-/* #643: a faixa rola de lado e corta o que passa dela: o contorno do foco vai por dentro */
-.montar-abas :focus-visible { outline-offset: -2px; }
-.montar-aba:hover { color: var(--tinta); }
-.montar-aba[aria-current='page'] { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); }
-.montar-aba .n { font: 400 18px/1 var(--serifa); letter-spacing: 0; }
-.montar-aba i { font: 500 11.5px/1 var(--sans); letter-spacing: 0; color: var(--ultra-tinta); }
-.montar-aba .est { display: block; flex: none; width: 7px; height: 7px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.3px var(--regua-forte); }
-.montar-aba .est-rascunho { background: var(--ultra); box-shadow: none; }
+/* o texto do "+ recado" e o do estado (estadoDoDia.css) descem 1,25 px, para a linha de base dos botões.
+   O título e, na ponta direita da linha dele, o estado do dia e os botões. O lugar dos botões fica guardado com a altura
+   deles, com ou sem botão: trocar de dia ou de estado não mexe no que vem embaixo */
+.montar-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 20px; }
+.montar-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; min-height: 38px; margin-left: auto; }
+.montar-acoes > .botao { white-space: nowrap; }
+.montar-mais-recado.botao-de-incluir { margin-right: 4px; padding-top: 4.5px; font-size: 13px; }
+.montar-mais-recado:last-child { margin-right: 0; }
 
-.montar-vazio { margin: 0 0 14px; font: italic 400 17px var(--serifa); color: var(--tinta3); }
+/* o dia: o que o seletor troca (o de antes fica parado até o novo chegar: o ParadoNaTroca) */
+.montar-dia, .montar-pagina > .pauta-falha, .montar-pagina > .pauta-lendo { margin-top: 12px; }
+.montar-dia .lado-planilha { margin: 0 0 12px; }
+.montar-erro { margin: 0 0 12px; font: 400 13.5px/1.45 var(--sans); color: var(--falta); overflow-wrap: anywhere; }
+.montar-so-ler { margin: 0 0 12px; font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
+.montar-vazio { margin: 0; font: 400 14px/1.45 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.montar-achadas { margin: 0 0 12px; }
+.montar-achadas:not(.vazio-a-mao) { font: 500 12.5px var(--sans); color: var(--tinta3); }
+/* o recado do dia (#125): uma linha que cresce com o texto */
+.montar-recado { display: flex; flex-direction: row; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; padding: 10px 14px; font: 400 14px/1.4 var(--sans); }
+.montar-recado > .cartao-aviso-rotulo { flex: none; margin: 0; }
+.montar-recado > p { flex: 1; min-width: 0; margin: 0; font: inherit; white-space: pre-line; overflow-wrap: anywhere; }
+.montar-recado > .campo-que-quebra { font: inherit; }
+.montar-recado textarea { border: 0; background: none; color: inherit; outline: 0; }
+.montar-recado textarea::placeholder { color: var(--tinta3); }
+.montar-recado textarea:focus { box-shadow: 0 1px 0 var(--ultra); }
 
-/* um bloco por turno; uma célula por posição */
-.montar-turno { margin-bottom: 16px; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
-.montar-turno-cab { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px 9px; }
-.montar-turno:has(.montar-celulas) .montar-turno-cab { border-bottom: 1px solid var(--regua); }
-/* #267: o turno é o nome do bloco, na Inter (como a cabeça dos grupos e das praças), e o horário é o número do app (Inter,
-   tabular), e não a serifa e a mono */
-.montar-turno-cab h2 { font: 600 16px/1.2 var(--sans); margin: 0; color: var(--tinta); }
-.montar-turno-h { font: 500 12.5px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
-.montar-turno-cab .espaco { flex: 1; min-width: 8px; }
-.montar-turno-cab .botao-texto { margin-left: auto; white-space: nowrap; }
-.montar-celulas { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); border-radius: 0 0 14px 14px; }
-.montar-celula { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 12px 12px; box-shadow: 1px 0 0 var(--regua), 0 1px 0 var(--regua); }
-.montar-celula-topo { display: flex; align-items: center; gap: 4px; }
-.montar-celula-topo .montar-campo { flex: 1; }
-.montar-tirar { opacity: 0; color: var(--tinta3); }
-.montar-celula:hover .montar-tirar, .montar-celula:focus-within .montar-tirar { opacity: 1; }
+/* a coluna (#126) ao lado dos turnos; no celular, embaixo deles */
+.montar-corpo { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 20px; align-items: start; min-height: var(--coluna-reserva, 0); }
+.montar-grade { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* o cartão do turno não corta a lista dos editores nem a das ilhas, que passa por cima do turno vizinho; a largura dele
+   decide as colunas de todos */
+.cartao-com-fios.montar-turno { position: relative; overflow: visible; container-type: inline-size; }
+.montar-turno:focus-within { z-index: 1; }
+.montar-grade > .dia-vazio { margin: 0; }
 
-/* os campos: sem caixa, como a planilha; o foco sublinha */
-.montar-campo { position: relative; min-width: 0; }
-.montar-in { width: 100%; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--tinta); outline: 0; }
-.montar-in::placeholder { color: var(--tinta3); opacity: 0.8; }
-.montar-in:hover { border-bottom-color: var(--regua-forte); }
-.montar-in:focus { border-bottom-color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
-.montar-in.editor { height: 30px; font: 600 15px var(--sans); }
-.montar-in.editor.sem-editor::placeholder { font-style: italic; font-weight: 500; }
-.montar-in.hora { font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
+/* #332: a altura máxima é a que cabe de onde a coluna começa até o pé da janela (o `useColunaQueCabe`), e a reserva no
+   corpo deixa a página com a mesma altura ao rolar. Fica por cima da grade (z-index): o diálogo das ausências mora nela.
+   O topo dela é o do primeiro turno, com folga dos lados para a sombra dos cartões */
+.montar-coluna { position: sticky; z-index: 2; top: 2px; display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: var(--coluna-maxima, calc(100vh - 24px)); margin: -10px -8px 0; padding: 10px 8px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+/* o que ainda tem para rolar some aos poucos no pé e, depois de rolar, no alto (uma máscara cortaria também o diálogo da
+   ausência) */
+.montar-coluna::after { content: ''; position: sticky; bottom: 0; z-index: 1; flex: none; height: 20px; margin: -12px -8px 0; background: linear-gradient(to bottom, transparent, var(--mesa)); pointer-events: none; }
+.montar-coluna::before { content: ''; position: sticky; top: -10px; z-index: 1; flex: none; height: 24px; margin: -10px -8px -26px; background: linear-gradient(to top, transparent, var(--mesa) 70%); opacity: 0; pointer-events: none; animation: coluna-rolou linear both; animation-timeline: scroll(nearest); animation-range: 0 20px; }
+@keyframes coluna-rolou { to { opacity: 1; } }
 
-/* o que o PROMeiro entendeu, embaixo de cada campo */
-.montar-sob { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; padding: 0 2px; }
-.montar-sob:empty { display: none; }
-.montar-leve { font: 400 11px/1.3 var(--sans); color: var(--tinta3); }
-.montar-leve b, .montar-grava b { font-weight: 600; font-family: var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
-.montar-alerta { font: 600 11px/1.3 var(--sans); color: var(--falta); }
-.montar-tag { display: inline-block; padding: 0 6px; border-radius: 6px; font: 600 10.5px/17px var(--sans); background: var(--ok-fundo); color: var(--ok); }
-.montar-demandas { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--regua); display: flex; flex-direction: column; gap: 3px; }
-.montar-demanda .montar-in { height: 24px; font: 600 12.5px var(--mono); }
-.montar-demanda.t-tarefa .montar-in { font: italic 400 14px var(--serifa); color: var(--tinta2); }
-.montar-demanda.t-vazia .montar-in { font-weight: 500; }
-.montar-leitura { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 2px; padding-left: 2px; font: 400 11px/1.3 var(--sans); color: var(--tinta3); }
-.montar-data { font: 500 11px var(--sans); color: var(--tinta2); }
-.montar-grava { font: 400 10.5px/1.3 var(--sans); color: var(--tinta3); }
-
-/* os avisos da posição (#125): à parte das demandas, no fundo do aviso da Pauta, com o ⚑ */
-.montar-avisos { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.montar-aviso { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 8px; background: var(--ultra-suave); color: var(--ultra-tinta); }
-.montar-aviso-marca { flex: none; font-size: 12px; }
-.montar-aviso .montar-in { height: 26px; color: var(--ultra-tinta); font: italic 400 14px var(--serifa); }
-.montar-aviso .montar-in::placeholder { color: var(--ultra-tinta); opacity: 0.6; }
-.montar-aviso .montar-in:focus { background: transparent; }
-.montar-mais-aviso { align-self: flex-start; margin-top: 4px; font-size: 12px; }
-
-/* o recado do dia (#125): para todos, acima da grade */
-.montar-recado { margin: 0 0 16px; }
-.montar-recado-in { width: 100%; min-height: 26px; padding: 2px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--tinta); font: 400 15px/1.5 var(--sans); resize: vertical; outline: 0; }
-.montar-recado-in::placeholder { color: var(--tinta3); }
-.montar-recado-in:hover { border-bottom-color: color-mix(in srgb, var(--falta) 30%, transparent); }
-.montar-recado-in:focus { border-bottom-color: var(--falta); }
-
-/* a lista dos editores */
-.montar-lista { left: -6px; right: -6px; top: calc(100% + 4px); min-width: 250px; max-height: 340px; overflow: auto; }
-.montar-lista .menu-item { min-height: 40px; cursor: pointer; }
-.montar-lista .pauta-avatar { flex: none; margin-right: 0; }
-.montar-lista small.escalado { color: var(--falta); }
-.montar-lista-pe { margin: 4px 0 0; padding: 6px 10px 4px; border-top: 1px solid var(--regua); font: 400 11px var(--sans); color: var(--tinta3); }
-.montar-lista-pe kbd, .montar-teclas kbd { font-size: 10.5px; padding: 0 4px; }
-
-.montar-teclas { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font: 400 12px var(--sans); color: var(--tinta3); }
-
-/* a coluna lateral (#126, a alternativa B): ao lado da grade no computador; em cima, no tablet em pé; embaixo, no
-   celular. O estado vai no fundo levemente tingido ou na etiqueta (nada de faixa colorida na borda). */
-.montar-corpo { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 18px; align-items: start; min-height: var(--coluna-reserva, 0); }
-/* #332: a altura máxima é a que cabe de onde a coluna começa até o pé da janela (o `useColunaQueCabe`), e não a janela
-   inteira: antes de grudar no alto, o último cartão ficava cortado no pé; a reserva no corpo deixa a página com a
-   mesma altura ao rolar */
-/* a coluna fica por cima da grade (z-index): o diálogo das ausências mora nela, e o que a grade pinta numa camada
-   própria (o "+ info" esmaecido, a claquete que acabou de chegar) não passa por cima do véu dele */
-.montar-coluna { position: sticky; z-index: 2; top: 12px; display: flex; flex-direction: column; gap: 12px; max-height: var(--coluna-maxima, calc(100vh - 24px)); overflow: auto; overscroll-behavior: contain; padding-bottom: 2px; }
-.coluna-caixa { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel); }
-.coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta3); }
+.coluna-caixa { display: flex; flex: none; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel); transition: background-color var(--rapido) var(--suave); }
+/* quem recebe o que está sendo arrastado: o fundo tingido */
+.coluna-caixa[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 35%, var(--papel)); }
+.coluna-caixa[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
+/* a ação cabe na linha do rótulo: a altura da caixa não depende dela */
+.coluna-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 18px; }
+.coluna-cabeca > button { position: relative; flex: none; font-size: 12px; }
+.coluna-cabeca > .botao { height: 26px; min-height: 0; padding: 0 10px; border-radius: 8px; }
+.coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--tinta3); }
 .coluna-n { display: inline-grid; place-items: center; min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); margin-left: 4px; padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
 .coluna-ninguem { margin: 0; }
+@media (hover: hover) { .coluna-porque { display: none; } }
 .coluna-ninguem:not(.vazio-a-mao) { font-size: 13px; color: var(--tinta3); }
-.coluna-dica { margin: -2px 0 0; font: 400 11px/1.35 var(--sans); color: var(--tinta3); }
 .coluna-itens { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; --vaga-gap: 6px; }
 .coluna-itens:empty { display: none; }
 .coluna-claquete, .coluna-pessoa { position: relative; display: flex; align-items: flex-start; gap: 6px; min-width: 0; padding: 7px 8px 7px 4px; border: 1px solid var(--regua); border-radius: 9px; background: var(--cartao); cursor: grab; user-select: none; -webkit-user-select: none; }
-.coluna-pessoa { align-items: center; flex-wrap: wrap; }
-.coluna-pessoa strong { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; }
-.coluna-pessoa .pauta-avatar { flex: none; --bolinha: 24px; margin: 0; --letra: 10px; }
+.coluna-claquete { padding-right: 44px; transition: opacity var(--medio) var(--suave); }
+.coluna-claquete.fora-da-busca { opacity: 0.3; }
 .coluna-claquete-corpo { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .coluna-claquete .mono { font: 600 12.5px var(--mono); overflow-wrap: anywhere; }
 .coluna-leitura { font: 400 11px/1.35 var(--sans); color: var(--tinta3); }
-.coluna-de { color: var(--tinta2); }
-.coluna-acoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
-.coluna-acoes .botao-texto { font-size: 11.5px; }
-.coluna-destino .escolha-no-balao { height: 26px; padding: 0 9px 0 10px; font-size: 12px; }
-.coluna-claquete.indo, .coluna-pessoa.indo, .montar-demanda.indo { opacity: 0.4; }
-/* quem recebe o que está sendo arrastado: o fundo tingido */
-.coluna-distribuir.recebe { background: color-mix(in srgb, var(--ultra-suave) 35%, var(--papel)); }
-.coluna-distribuir.sobre, .montar-celula.sobre, .montar-turno.sobre, .montar-demanda.sobre { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
-.montar-demanda.sobre { box-shadow: 0 -2px 0 var(--ultra); }
-/* Distribuir (#151): o botão com a dica ao lado; a demanda que ele pôs, com o fundo levemente tingido (o motivo vai na dica) */
-.coluna-distribuir-acao { display: flex; align-items: center; gap: 10px; }
-.coluna-distribuir-acao .botao { flex: none; }
-.coluna-distribuir-acao .coluna-dica { margin: 0; }
-.montar-demanda.distribuida { border-radius: 6px; background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
-.montar-solte { margin: 0; padding: 12px 14px; border-top: 1px dashed var(--regua-forte); font: 500 12px/1.2 var(--sans); color: var(--tinta3); text-align: center; }
-
-/* a alça: no dedo, é por ela que se arrasta (não rola a página); no mouse, o item inteiro arrasta */
-.arrasto-alca { flex: none; width: 14px; color: var(--tinta3); font-size: 13px; line-height: 20px; text-align: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.montar-demanda { position: relative; }
-.montar-demanda > .arrasto-alca { position: absolute; left: -13px; top: 2px; opacity: 0; }
-.montar-demanda.arrastavel:hover > .arrasto-alca, .montar-demanda.arrastavel:focus-within > .arrasto-alca { opacity: 1; }
+.coluna-etapa { display: flex; align-items: flex-start; gap: 0 5px; }
+.coluna-etapa > .bolinha-estado { flex: none; margin: 4px 1px 0 0; }
+.coluna-pessoa { align-items: center; min-height: 38px; padding-block: 3px; box-sizing: border-box; }
+.coluna-pessoa.com-destino { padding-right: 44px; }
+:is(.coluna-claquete, .coluna-pessoa).parada { padding-left: 10px; cursor: default; }
+.coluna-claquete.parada { align-items: center; padding-right: 8px; }
+:is(.coluna-claquete, .coluna-pessoa) .cu-pessoa-lugar, :is(.coluna-claquete, .coluna-pessoa) .cu-pessoa { min-width: 0; }
+:is(.coluna-claquete, .coluna-pessoa) .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.coluna-claquete.indo, .coluna-pessoa.indo { opacity: 0.4; }
+.coluna-todas { align-self: flex-start; font-size: 11.5px; }
 /* o "Mover para…" (#163): nas claquetes atribuídas e nas de "Para distribuir", em qualquer largura. Discreto: sem
    borda e sem fundo, o ícone no cinza dos outros ícones de ação (3:1 ou mais); escurece no mouse e no foco. A área de
    toque é de 44 px, no meio da claquete, à direita (o texto deixa o lugar dele). */
 .coluna-destino.mover-menu { position: absolute; top: 50%; right: 0; z-index: 1; width: 44px; height: 44px; transform: translateY(-50%); }
 .coluna-destino.mover-menu .escolha-no-balao { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: transparent; color: var(--tinta2); }
 .coluna-destino.mover-menu .escolha-no-balao:hover, .coluna-destino.mover-menu .escolha-no-balao[aria-expanded='true'] { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
-.coluna-claquete { padding-right: 44px; }
-.montar-demanda.arrastavel .montar-in { width: calc(100% - 44px); }
-.montar-demanda.arrastavel .montar-leitura { padding-right: 44px; }
-.montar-teclas .arrasto-alca { display: inline-block; width: auto; line-height: 1; touch-action: auto; cursor: default; }
-@media (pointer: coarse) {
-  .montar-demanda > .arrasto-alca { opacity: 1; }
-  .arrasto-alca { width: 22px; font-size: 16px; }
-  .montar-demanda > .arrasto-alca { left: -18px; }
-}
+/* na ponta, o "+" (ou o "×"), com o "Mover para…" à esquerda dele; sem ele (o "para escalar" da Pauta, #424), o "Mover
+   para…" fica na ponta */
+.coluna-producao { padding-right: 76px; }
+.coluna-producao > .mover-menu { right: 32px; }
+.coluna-producao.sem-mais { padding-right: 44px; }
+.coluna-producao.sem-mais > .mover-menu { right: 0; }
+.coluna-mais { position: absolute; top: 50%; right: 4px; width: 28px; height: 28px; transform: translateY(-50%); border-radius: 8px; color: var(--tinta2); font: 500 18px/1 var(--sans); transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
+.coluna-mais:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--ultra-suave) 80%, transparent); color: var(--ultra-tinta); }
+.coluna-mais:active { transform: translateY(-50%) scale(0.9); }
+/* a claquete de outra praça (#212): só para ler, sem as ações, com o motivo no texto (sem faixa na borda) */
+.coluna-claquete.travada { cursor: default; padding-right: 8px; padding-left: 8px; }
+.so-para-ler { font: italic 400 11px/1.3 var(--sans); color: var(--tinta3); }
+
+/* a alça: no dedo, é por ela que se arrasta (não rola a página); no mouse, o item inteiro arrasta */
+.arrasto-alca { flex: none; width: 14px; color: var(--tinta3); font-size: 13px; line-height: 20px; text-align: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .arrasto-fantasma { position: fixed; z-index: 90; margin: 0; pointer-events: none; opacity: 0.92; box-shadow: var(--sombra-menu); background: var(--cartao); border-radius: 9px; list-style: none; transform-origin: 0 0; }
 body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
-@media (max-width: 1099px) {
-  .montar-corpo { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .montar-coluna { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; overflow: visible; align-items: start; }
-  .coluna-distribuir, .coluna-producoes { grid-column: 1 / -1; }
-  .coluna-distribuir .coluna-itens, .coluna-producoes .coluna-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-}
-
-@media (max-width: 640px) {
-  .montar-pagina { padding-left: 16px; padding-right: 16px; }
-  .montar-celulas { grid-template-columns: minmax(0, 1fr); }
-  .montar-tirar { opacity: 1; }
-  .montar-teclas { display: none; }
-  /* a altura do "voltar para hoje" (44 px no toque), que entra e sai da fileira */
-  .montar-abas { min-height: 49px; }
-  /* a linha do logo aperta: o "rascunho guardado" sai (o erro ao gravar continua) */
-  .montar-estado:not(:has(.montar-erro)) { display: none; }
-  .montar-turno-cab { flex-wrap: wrap; row-gap: 2px; }
-  /* no celular, a coluna vai para baixo, uma caixa embaixo da outra; a demanda muda de lugar pelo "Mover para…", sem a alça */
-  .montar-coluna { order: 2; grid-template-columns: minmax(0, 1fr); }
-  .coluna-distribuir .coluna-itens, .coluna-producoes .coluna-itens { display: flex; }
-  .montar-demanda > .arrasto-alca { display: none; }
-}
-
-/* Duas pessoas ao mesmo tempo (#131): quem mais está no dia, embaixo do título, e o campo em que a outra pessoa está,
+/* Duas pessoas ao mesmo tempo (#131): quem mais está no dia, ao lado do estado do dia, e o campo em que a outra pessoa está,
    com um contorno da cor dela em volta (nunca uma faixa só de um lado) e o primeiro nome em cima. As marcas não pegam
    o clique: o campo continua livre. */
-.montar-pagina { position: relative; }
-.juntos-no-dia { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; color: var(--tinta2); font: 500 13px var(--sans); }
+.juntos-no-dia { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--tinta2); font: 500 13px var(--sans); }
 .juntos-no-dia .presentes { padding-left: 6px; }
 .juntos-no-dia .presente { --bolinha: 24px; --letra: 10px; box-shadow: 0 0 0 2px var(--mesa); }
 /* a marca anda pelo transform (#171), sem animar o layout */
 .marca-do-outro { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; border-radius: 8px; box-shadow: 0 0 0 2px var(--cor-do-outro); transition: transform var(--rapido) var(--suave), width var(--rapido) var(--suave), height var(--rapido) var(--suave); }
 .marca-do-outro-nome { position: absolute; right: 6px; bottom: 100%; margin-bottom: 1px; padding: 2px 7px; border-radius: var(--raio-etiqueta); background: var(--cor-do-outro); color: #fff; font: 600 10.5px/1.3 var(--sans); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .marca-do-outro { transition: none; } }
-/* a reserva da coluna vale na hora: a regra geral põe 0,01 ms de transição, e o ParadoNaTroca leria a altura velha */
-@media (prefers-reduced-motion: reduce) { .montar-corpo { transition: none !important; } }
 
-/* a busca do dia (#171): a lupa das outras telas; a claquete que não bate esmaece, a grade fica inteira */
-.montar-demanda, .coluna-claquete { transition: opacity var(--medio) var(--suave); }
-.montar-demanda.fora-da-busca, .coluna-claquete.fora-da-busca { opacity: 0.3; }
-.montar-achadas { margin: -4px 0 12px; }
-.montar-achadas:not(.vazio-a-mao) { font: 500 12.5px var(--sans); color: var(--tinta3); }
 
-/* Só claquetes que casam com uma Produção (#199, ADR 0008). A lista "Das Produções": cada claquete com a bolinha da
-   etapa, as praças e o "no Trello"; o "+" a põe em "Para distribuir" (o "Mover para…" fica à esquerda dele). Entra e sai pelas
-   vagas (Vagas). */
-.coluna-producao { padding-right: 76px; }
-.coluna-producao > .mover-menu { right: 32px; }
-/* sem o "+" (o "para escalar" da Pauta, #424): o "Mover para…" volta para a direita */
-.coluna-producao.sem-mais { padding-right: 44px; }
-.coluna-producao.sem-mais > .mover-menu { right: 0; }
-.coluna-mais { position: absolute; top: 50%; right: 4px; width: 28px; height: 28px; transform: translateY(-50%); border-radius: 8px; color: var(--tinta2); font: 500 18px/1 var(--sans); transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
-.coluna-mais:hover, .coluna-mais:focus-visible { background: color-mix(in srgb, var(--ultra-suave) 80%, transparent); color: var(--ultra-tinta); }
-.coluna-mais:active { transform: translateY(-50%) scale(0.9); }
-.coluna-etapa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
-.coluna-etapa .bolinha-estado { margin-right: 1px; }
-.coluna-todas { align-self: flex-start; font-size: 11.5px; }
-
-/* "N de fora": o número na frente, a dica e a lista que abre e fecha (a altura cresce pelo grid, sem medir) */
-.coluna-de-fora .coluna-rotulo .coluna-n { margin: 0 4px 0 0; }
-.coluna-ver { align-self: flex-start; font-size: 11.5px; }
-.de-fora-lista { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--medio) var(--suave), opacity var(--medio) var(--suave); }
-.de-fora-lista > .coluna-itens { min-height: 0; overflow: hidden; }
-.de-fora-lista.aberta { grid-template-rows: 1fr; opacity: 1; }
-.de-fora-item { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--tinta) 4%, transparent); }
-.de-fora-item .mono { font: 500 12px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
-.de-fora-item.t-tarefa .mono { font: italic 400 13.5px var(--serifa); }
-.de-fora-item .etiqueta { font-style: italic; }
-.de-fora-info { font: italic 400 12.5px/1.3 var(--serifa); color: var(--tinta3); }
-.de-fora-info::before { content: '“'; }
-.de-fora-info::after { content: '”'; }
-
-/* a claquete da posição: escolhida, não se edita; a info vem embaixo dela, em texto, como o aviso */
-.montar-claquete { display: block; padding: 3px 2px 0; font: 600 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; border-radius: 4px; outline: 0; }
-.montar-claquete:focus-visible { box-shadow: 0 0 0 2px var(--ultra-suave); }
-.montar-demanda.arrastavel .montar-claquete { padding-right: 44px; }
-.montar-mais-info { margin-left: auto; padding: 0 2px; font-size: 11px; color: var(--tinta3); opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.montar-demanda:hover .montar-mais-info, .montar-mais-info:focus-visible { opacity: 1; }
-.montar-mais-info:hover { color: var(--ultra-tinta); }
-@media (hover: none) { .montar-mais-info { opacity: 1; } }
-.montar-demanda.t-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; padding-left: 14px; }
-.montar-info-marca { flex: none; font: 600 9.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ultra-tinta); }
-.montar-demanda.t-info .montar-in { flex: 1; width: auto; min-width: 0; height: 24px; font: italic 400 14px var(--serifa); color: var(--tinta2); }
-.montar-demanda.t-info .montar-leitura { flex-basis: 100%; }
-/* a claquete que acabou de chegar à posição (escolhida, levada ou movida): um sopro do laranja, que se apaga */
-.montar-demanda.m-chegou { animation: m-chegou 1.1s var(--suave); }
-@keyframes m-chegou {
-  0% { background: color-mix(in srgb, var(--ultra-suave) 95%, transparent); transform: translateY(-3px); }
-  35% { transform: none; }
-  100% { background: transparent; }
+/* daqui para baixo não há largura para a frase ao lado dos botões: ficam as bolinhas, com o nome na dica e a frase para
+   o leitor de tela */
+@media (max-width: 1239px) {
+  .juntos-no-dia > :last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* aqui os botões não cabem ao lado do título em nenhum estado: descem juntos, com o "+ recado" na outra ponta */
+@media (max-width: 979px) {
+  .montar-acoes { width: 100%; }
+  .montar-mais-recado { margin-right: auto; }
+}
+@media (max-width: 1000px) { .montar-corpo { grid-template-columns: 272px minmax(0, 1fr); gap: 16px; } }
+@media (max-width: 700px) {
+  .montar-cabeca { margin-bottom: 14px; }
+  /* a primeira linha é o "+ recado", o estado e o colar; a segunda, o botão de publicar. As duas ficam guardadas */
+  .montar-acoes { align-content: flex-start; }
+  .montar-acoes:not(.sem-publicar) { min-height: calc(2 * var(--altura-do-botao, 38px) + 8px); }
+  .montar-acoes > .primario { flex: 1 0 100%; }
+  /* o "guardado" sai para a linha caber; o "gravando" e o "não gravou" continuam na dica e na linha do erro */
+  .montar-acoes .estado-guardado { display: none; }
+  .montar-corpo { grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; }
+  .montar-coluna { position: static; order: 2; max-height: none; margin: 0; padding: 0; overflow: visible; }
+  .montar-coluna::before, .montar-coluna::after { display: none; }
+  .montar-recado { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 640px) {
+  .montar-pagina { padding-inline: 16px; }
+}
+@media (pointer: coarse) {
+  .montar-pagina .aberto-voltar::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }
+  .montar-acoes { --altura-do-botao: 44px; min-height: 44px; }
+  .arrasto-alca { position: relative; width: 22px; font-size: 16px; }
+  .arrasto-alca::after { content: ''; position: absolute; top: calc(50% - 23px); left: calc(50% - 22px); width: 44px; height: 44px; }
+  /* a área do dedo passa do desenho: o rótulo e os cards não crescem */
+  .coluna-cabeca { height: 28px; }
+  .coluna-cabeca > .botao { height: 32px; }
+  .coluna-cabeca > button::after { content: ''; position: absolute; inset: -8px; }
+  /* a área começa onde acaba a do "Mover para…" e passa da borda do card */
+  /* a vaga da lista corta o que passa do card */
+  .coluna-itens .arrasto-alca::after { left: -4px; }
+  .coluna-mais { height: 44px; }
+  .coluna-mais::after { content: ''; position: absolute; inset: 0 -16px 0 0; }
+  .coluna-pessoa { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .montar-demanda.m-chegou { animation: m-chegou-quieto 1.1s linear; }
-  @keyframes m-chegou-quieto { from { background: color-mix(in srgb, var(--ultra-suave) 95%, transparent); } to { background: transparent; } }
-  .de-fora-lista, .coluna-mais, .montar-mais-info { transition: none; }
+  .coluna-mais { transition: none; }
+  /* a reserva da coluna vale na hora: a regra geral põe 0,01 ms de transição, e o ParadoNaTroca leria a altura velha */
+  .montar-corpo { transition: none !important; }
 }
-
-/* A claquete de outra praça (#212): fica na tela só para ler, sem as ações, com o motivo no texto (sem faixa na borda) */
-.coluna-claquete.travada { cursor: default; padding-right: 8px; padding-left: 8px; }
-.montar-demanda.t-claquete.travada { cursor: default; }
-.so-para-ler { font: italic 400 11px/1.3 var(--sans); color: var(--tinta3); }
-.montar-demanda.t-info .montar-in[readonly] { color: var(--tinta2); cursor: default; }

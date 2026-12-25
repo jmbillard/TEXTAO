@@ -42,9 +42,9 @@ describe('conferirODia: para olhar', () => {
     expect(conferir([p]).paraOlhar).toEqual([{ chave: `sem-editor:${p.id}`, tipo: 'Turno sem editor', titulo: 'Noite · 20h às 2h', detalhe: 'posição vazia', alvo: { posicao: p.id, campo: 'editor' } }]);
   });
 
-  it('demanda sem editor: a posição sem ninguém, com demandas esperando', () => {
-    const p = pos('madrugada', '  ', '22h às 6h', ['Show da Virada 31/12', 'Vale a Pena Rever 30/11 (P)', 'CALHAUS', 'Corujão 28/11']);
-    expect(conferir([p]).paraOlhar).toEqual([{ chave: `demandas-sem-editor:${p.id}`, tipo: 'Demanda sem editor', titulo: '4 demandas esperando um editor', detalhe: 'madrugada · Show da Virada 31/12 · Vale a Pena Rever 30/11 (P) · CALHAUS …', alvo: { posicao: p.id, campo: 'editor' } }]);
+  it('claquete sem editor: a posição sem ninguém, com claquetes esperando (a info e a tarefa não contam)', () => {
+    const p = pos('madrugada', '  ', '22h às 6h', ['Show da Virada 31/12', 'Vale a Pena Rever 30/11 (P)', 'CALHAUS', 'Corujão 28/11', 'Terra Viva 30/11']);
+    expect(conferir([p]).paraOlhar).toEqual([{ chave: `demandas-sem-editor:${p.id}`, tipo: 'Claquete sem editor', titulo: '4 claquetes esperando um editor', detalhe: 'madrugada · Show da Virada 31/12 · Vale a Pena Rever 30/11 (P) · Corujão 28/11 …', alvo: { posicao: p.id, campo: 'editor' } }]);
   });
 
   it('claquete sem data: a claquete com o código de versão e sem a data, apontando a linha', () => {
@@ -98,12 +98,12 @@ describe('conferirODia: só para saber', () => {
 
   it('linha que parece aviso: a frase em maiúsculas, de três palavras ou mais, entre as demandas', () => {
     const p = pos('manha', 'Gil Moura', '6h às 15h', ['COMUNICAÇÃO', 'ARQUIVO GERAL', 'REDATOR VEM ACOMPANHAR A EDIÇÃO']);
-    expect(conferir([p]).soParaSaber).toEqual([{ chave: `parece-aviso:${p.id}-d3`, tipo: 'Parece aviso', titulo: 'REDATOR VEM ACOMPANHAR A EDIÇÃO', detalhe: 'está entre as demandas de Gil Moura; vai como info da claquete de cima se ficar ali', alvo: { posicao: p.id, campo: 'demanda', demanda: `${p.id}-d3` } }]);
+    expect(conferir([p]).soParaSaber).toEqual([{ chave: `parece-aviso:${p.id}-d3`, tipo: 'Parece aviso', titulo: 'REDATOR VEM ACOMPANHAR A EDIÇÃO', detalhe: 'está entre as claquetes de Gil Moura; vai como info da claquete de cima se ficar ali', alvo: { posicao: p.id, campo: 'demanda', demanda: `${p.id}-d3` } }]);
   });
 
   it('a que parece aviso e não é info vai como tarefa, que fica fora da Pauta (#199)', () => {
     const p = pos('manha', 'Gil Moura', '6h às 15h', ['PROJETO CALHAUS NOVO']);
-    expect(conferir([p]).soParaSaber.map((x) => x.detalhe)).toEqual(['está entre as demandas de Gil Moura; vai como tarefa, fora da Pauta se ficar ali']);
+    expect(conferir([p]).soParaSaber.map((x) => x.detalhe)).toEqual(['está entre as claquetes de Gil Moura; vai como tarefa, fora da Pauta se ficar ali']);
   });
 });
 

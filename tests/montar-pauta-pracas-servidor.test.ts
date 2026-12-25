@@ -127,7 +127,7 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     const semNaLista = (await ler()).paraDistribuir[0].id;
     const mover = await post(pri, 'mover', { demanda: 'd-rj', posicao: 'pos-2' });
     expect(mover.status).toBe(403);
-    expect((await mover.json()).erro).toMatch(/^A claquete Noite de Gala 27\/11 é do RJ: só para quem é do SP\.$/);
+    expect((await mover.json()).erro).toMatch(/^A claquete RIO Noite de Gala 27\/11 é do RJ: só para quem é do SP\.$/);
     expect((await post(pri, 'devolver', { demanda: 'd-rj' })).status).toBe(403);
     expect((await post(pri, 'levar', { id: semNaLista, posicao: 'pos-2' })).status).toBe(403);
     expect((await post(pri, 'para-distribuir/tirar', { id: semNaLista })).status).toBe(403);
@@ -151,7 +151,7 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     const comDemandas = (p: Posicao, demandas: Demanda[]) => ({ ...p, demandas });
     const semARJ = await gravar(pri, [comDemandas(p1, p1.demandas.filter((x) => !x.id.startsWith('d-rj'))), p2]);
     expect(semARJ.status).toBe(403);
-    expect((await semARJ.json()).erro).toBe('A claquete Noite de Gala 27/11 é do RJ: só para quem é do SP.');
+    expect((await semARJ.json()).erro).toBe('A claquete RIO Noite de Gala 27/11 é do RJ: só para quem é do SP.');
     const infoMudada = p1.demandas.map((x) => (x.id === 'd-rj-info' ? { ...x, texto: 'OBS: outra coisa' } : x));
     expect((await gravar(pri, [comDemandas(p1, infoMudada), p2])).status).toBe(403);
     expect((await gravar(pri, [comDemandas(p1, [...p1.demandas.slice(0, 1), ...p1.demandas.slice(2)]), comDemandas(p2, p1.demandas.slice(1, 2))])).status).toBe(403);
@@ -171,8 +171,8 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
   it('as praças de cada claquete vão para a tela de quem não tem todas', async () => {
     await comecar();
     expect((await ler(bia)).pracasDasClaquetes).toBeUndefined();
-    expect((await ler(pri)).pracasDasClaquetes).toEqual({ [RJ]: ['RJ'], [SP]: ['SP'] });
-    const daRJ = daClaquete(await ler(pri), RJ);
+    expect((await ler(pri)).pracasDasClaquetes).toEqual({ [`RIO ${RJ}`]: ['RJ'], [SP]: ['SP'] });
+    const daRJ = daClaquete(await ler(pri), `RIO ${RJ}`);
     expect(daRJ.id).toBe('d-rj');
   });
 

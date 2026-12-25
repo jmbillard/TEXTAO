@@ -377,7 +377,7 @@ const TELAS = [
   { nome: 'fila', onde: 'a Fila', quem: LIA, hash: '#/designer', espera: '.prod-conta' },
   { nome: 'gantt', onde: 'a campanha', quem: LIA, hash: null, espera: '.gantt-barra .cu-bolinha' },
   { nome: 'pauta', onde: 'a Pauta', quem: BRUNO, hash: '#/pauta', espera: '.pauta-sanfona .cu-bolinha' },
-  { nome: 'montar', onde: 'o Montar', quem: CHEFE, hash: '#/pauta/montar', espera: '.pauta-avatar' },
+  { nome: 'montar', onde: 'o Montar', quem: CHEFE, hash: '#/pauta/montar', espera: '.cu-bolinha' },
   { nome: 'pessoas', onde: 'as Pessoas da Configuração', quem: CHEFE, hash: '#/configuracao/pessoas', espera: '[aria-label^="Cadastros"]', chegar: async (p) => {
       await p.locator('[aria-label^="Cadastros"]').first().click();
       await p.locator('.cfg-pessoa-av').first().waitFor();

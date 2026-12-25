@@ -2296,13 +2296,13 @@ DA A B", "REDATOR VAI ACOMPANHAR", "ENTRA SÁBADO". O PROMeiro a reconhece porqu
 "vem", "deve" logo depois do sujeito) ou por uma palavra que continua a frase de cima. Vai com a claquete de antes, na
 mesma posição; sem claquete antes, fica na posição. Não é item da pauta: fica escondida no balão (o balão de fala,
 laranja quando tem texto), e o clique abre o texto ali mesmo. A info da claquete que fica **de fora** sai com ela. No
-Montar a pauta, é texto, aberto pelo "+ info" da claquete; a que o PROMeiro não leria como info grava com "OBS:" na
+Montar a pauta, é texto no card da claquete, aberto pelo botão de balão de fala dela; a que o PROMeiro não leria como info grava com "OBS:" na
 frente, para não virar tarefa.
 _Evitar_: instrução (o rótulo na tela é "info"), observação
 
 **De fora** (da Pauta):
 O que o Teable tem no dia e não aparece na Pauta, porque não casa com uma Produção: a **tarefa** e a claquete sem
-Produção, com as infos delas (ADR 0008). Nada é apagado; o Montar a pauta mostra o "N de fora", com a lista, só para a
+Produção, com as infos delas (ADR 0008). Nada é apagado; o Montar a pauta mostra o grupo "De fora", com o número e a lista, só para a
 **Produtor**, e o colar da planilha mostra riscado o que fica de fora.
 _Evitar_: escondido, ignorado, descartado
 
@@ -2339,7 +2339,7 @@ A lista do que ainda está sem editor, em cima da semana da Pauta, só para quem
 claquetes que já têm dia, de hoje em diante, e estão sem editor (na pauta ou no rascunho): primeiro as do dia aberto,
 depois as dos outros dias; cada uma mostra o dia. E, no fim, as sem dia (veja **Aprovação do roteiro**): as
 Produções que entraram nos últimos 14 dias, sem as arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
-por claquete e praça, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
+por claquete e praça, com a mesma lista "Em produção" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
 tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor, em
 qualquer dia, também o que passou, põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a
 publicação, o histórico e o Teams não mudam. A que já tem dia sai do lugar de antes. Quem monta a pauta a vê no bloco do

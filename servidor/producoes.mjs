@@ -664,7 +664,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // as artes de várias Produções numa leitura (as etiquetas automáticas da tela de produções, sem ler uma por uma)
     dosIds: db.prepare('SELECT * FROM producoes WHERE id IN (SELECT value FROM json_each(?))'),
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
-    comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND apagada IS NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a Pauta (#96): as que entraram desde a data (e as sem data de entrada)
     daPauta: db.prepare(`${DA_PAUTA} AND (p.entrada_em IS NULL OR p.entrada_em >= ?)`),
     // só as pedidas (o card aberto, a campanha), de qualquer data, na ordem da outra
@@ -2823,8 +2822,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       }
       return saida;
     },
-    /** Os ids das Produções desde a data que têm card no Trello (#199, a lista de claquetes do Montar a pauta). */
-    comCard: (desde) => new Set(q.comCard.all(desde).map((l) => l.id)),
     porAtracao,
     comAAtracao,
     anotarNomeDaAtracao,

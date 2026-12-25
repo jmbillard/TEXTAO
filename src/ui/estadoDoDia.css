@@ -1,0 +1,14 @@
+.estado-do-dia { position: relative; flex: none; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
+.estado-palavra { box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 2.5px 10px 0; border: 0; border-radius: 999px; background: none; font: 500 13.5px/1 var(--sans); color: var(--tinta2); white-space: nowrap; }
+button.estado-palavra { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+button.estado-palavra:is(:hover, [aria-expanded='true']) { background: var(--neutro); color: var(--tinta); }
+.estado-balao { z-index: 6; top: calc(100% + 6px); left: auto; right: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, 80vw); padding: 12px 14px; }
+.estado-balao > ol { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.estado-guardado { display: inline-grid; margin-left: -2px; font-weight: 400; color: var(--tinta3); }
+.estado-guardado > span { grid-area: 1 / 1; opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.estado-guardado[data-gravacao='guardado'] > :nth-child(1), .estado-guardado[data-gravacao='indo'] > :nth-child(2), .estado-guardado[data-gravacao='erro'] > :nth-child(3) { opacity: 1; }
+.estado-guardado > :nth-child(3) { color: var(--falta); }
+/* sozinho na linha, encosta na margem direita */
+.estado-do-dia:last-child .estado-palavra { padding-right: 0; }
+.estado-do-dia:last-child .estado-guardado { justify-items: end; }
+@media (pointer: coarse) { .estado-palavra { height: 44px; } }

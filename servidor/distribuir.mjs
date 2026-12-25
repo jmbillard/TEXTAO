@@ -84,6 +84,13 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
     /** A mesma, com cada "PRACAS" separada em uma claquete por card. */
     paraDistribuirPorPraca: (dia) => listaSeparada(dia).map((l) => ({ id: l.id, texto: l.texto, deQuem: l.de_quem })),
 
+    /** Grava os textos de `itens` (os do `paraDistribuirPorPraca`, com o nome do card) na lista, cada "PRACAS" separada. */
+    escreverNaLista(dia, itens, por) {
+      for (const l of q.lista.all(dia)) if (porPraca(l.texto, dia).length) separarNaLista(dia, l, por);
+      const gravados = new Map(q.lista.all(dia).map((l) => [l.id, l.texto]));
+      for (const { id, texto } of itens) if (gravados.has(id) && gravados.get(id) !== texto) q.mudarTexto.run(texto, dia, id);
+    },
+
     /** Escreve ou cola a lista: uma claquete por linha, no padrão, no fim da lista. Lança (400) a vazia ou longa demais. */
     acrescentar(dia, texto, por) {
       if (typeof texto !== 'string') throw erro('Falta a lista das claquetes.');
@@ -239,14 +246,14 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
     /** Move a demanda para outra posição (ou para outro lugar da mesma), antes de `antesDe` ou no fim. */
     mover(dia, demanda, posicao, antesDe, por) {
       const novas = moverDemanda(posicoesDe(dia), umId(demanda, 'a demanda'), umId(posicao, 'a posição'), antesDe ?? null);
-      if (!novas) throw erro('Essa demanda ou essa posição não existe mais.');
+      if (!novas) throw erro('Essa claquete ou essa posição não existe mais.');
       escala.gravarDia(dia, novas, por);
     },
 
     /** Devolve a demanda para "Para distribuir", com de quem era. */
     devolver(dia, demanda, por) {
       const tirada = tirarDemanda(posicoesDe(dia), umId(demanda, 'a demanda'));
-      if (!tirada) throw erro('Essa demanda não existe mais.');
+      if (!tirada) throw erro('Essa claquete não existe mais.');
       escala.gravarDia(dia, tirada.posicoes, por, undefined, () => porNaLista(dia, [{ id: tirada.demanda.id, texto: tirada.demanda.texto, deQuem: tirada.de }], por));
     },
 

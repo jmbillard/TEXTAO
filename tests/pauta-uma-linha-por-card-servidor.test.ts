@@ -212,3 +212,49 @@ describe('a Produção arquivada depois de a claquete mudar de dia', () => {
     expect((await s.linhas(DEPOIS)).map((l) => l.texto)).toEqual([`${FEIRA} (N)`]);
   });
 });
+
+describe('o Montar a pauta: cada card na própria linha', () => {
+  type DoDia = { posicoes: { id: string; editor: string; demandas: { id: string; texto: string }[] }[]; paraDistribuir: { id: string; texto: string }[] };
+  const noMontar = (d: DoDia) => [...d.posicoes.map((p) => [p.editor, ...p.demandas.map((x) => x.texto)]), ['lista', ...d.paraDistribuir.map((x) => x.texto)]];
+
+  it('a "PRACAS" aparece como duas claquetes, sem nenhuma em "Em produção"; mover uma deixa a outra, e publicar grava as duas', async () => {
+    const { pedir, montar, publicar, vistas } = await subir();
+    await montar(AMANHA, [['a', 'Rui Teixeira', [`${FEIRA} PRACAS`]], ['b', 'Elis Furtado', []]]);
+    const dia: DoDia = await (await pedir(`/api/montar-pauta?dia=${AMANHA}`)).json();
+    const [g5, sp] = [FEIRA, `${FEIRA} SP`];
+    const daSP = dia.posicoes[0].demandas.find((d) => d.texto === sp)!;
+    expect(dia.posicoes[0].demandas.map((d) => d.texto).sort()).toEqual([g5, sp].sort());
+    expect((await (await pedir(`/api/montar-pauta/claquetes?dia=${AMANHA}`)).json()).claquetes).toEqual([]);
+    const r = await pedir(`/api/montar-pauta/mover?dia=${AMANHA}`, { demanda: daSP.id, posicao: 'b' });
+    expect(noMontar(await r.json())).toEqual([['Rui Teixeira', g5], ['Elis Furtado', sp], ['lista']]);
+    await publicar(AMANHA);
+    expect(await vistas(AMANHA)).toEqual([[g5, 'Rui Teixeira', 'G5'], [sp, 'Elis Furtado', 'SP']]);
+  });
+
+  it('o rascunho que a tela manda com a base separada tira só a claquete tirada', async () => {
+    const { pedir, montar } = await subir();
+    await montar(AMANHA, [['a', 'Rui Teixeira', [`${FEIRA} PRACAS`]]]);
+    const { posicoes }: DoDia = await (await pedir(`/api/montar-pauta?dia=${AMANHA}`)).json();
+    const semADeSP = posicoes.map((p) => ({ ...p, demandas: p.demandas.filter((d) => !d.texto.endsWith('SP')) }));
+    const r = await pedir(`/api/montar-pauta?dia=${AMANHA}`, { posicoes: semADeSP, recado: '', base: { posicoes, recado: '' } }, 'PUT');
+    expect(noMontar(await r.json())).toEqual([['Rui Teixeira', FEIRA], ['lista']]);
+    expect((await (await pedir(`/api/montar-pauta/claquetes?dia=${AMANHA}`)).json()).claquetes.map((c: { claquete: string }) => c.claquete)).toEqual([`${FEIRA} SP`]);
+  });
+
+  it('em "Para distribuir", a "PRACAS" são duas, com a etapa de cada uma, e levar uma deixa a outra', async () => {
+    const { pedir, montar } = await subir();
+    await montar(AMANHA, [['a', 'Rui Teixeira', []]]);
+    const dia: DoDia = await (await pedir(`/api/montar-pauta/para-distribuir?dia=${AMANHA}`, { texto: `${FEIRA} PRACAS` })).json();
+    expect(dia.paraDistribuir.map((d) => d.texto).sort()).toEqual([FEIRA, `${FEIRA} SP`].sort());
+    const { paraDistribuir } = await (await pedir(`/api/montar-pauta/claquetes?dia=${AMANHA}`)).json();
+    expect(Object.keys(paraDistribuir).sort()).toEqual(dia.paraDistribuir.map((d) => d.id).sort());
+    const daSP = dia.paraDistribuir.find((d) => d.texto.endsWith('SP'))!;
+    expect(noMontar(await (await pedir(`/api/montar-pauta/levar?dia=${AMANHA}`, { id: daSP.id, posicao: 'a' })).json())).toEqual([['Rui Teixeira', `${FEIRA} SP`], ['lista', FEIRA]]);
+  });
+
+  it('a claquete só com card de SP aparece com o "SP", como na Pauta', async () => {
+    const { pedir, montar } = await subir({ comG5: false });
+    await montar(AMANHA, [['a', 'Rui Teixeira', [FEIRA]]]);
+    expect(noMontar(await (await pedir(`/api/montar-pauta?dia=${AMANHA}`)).json())).toEqual([['Rui Teixeira', `${FEIRA} SP`], ['lista']]);
+  });
+});

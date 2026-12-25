@@ -62,6 +62,14 @@ export function rubricaDoNome(nome: string): string {
 /** O nome curto do app: o primeiro nome ou, para quem tem xará no dia, a rubrica ("Bia A."). */
 export const nomeCurto = (nome: string, xara = false) => (xara ? rubricaDoNome(nome) : nome.trim().split(/\s+/)[0]);
 
+/** Os primeiros nomes de mais de uma pessoa entre os `nomes` (a mesma pessoa repetida não é xará). */
+export function xarasDe(nomes: readonly string[]): ReadonlySet<string> {
+  const pessoas = [...new Set(nomes.map((n) => n.trim().replace(/\s+/g, ' ')).filter(Boolean))].map((n) => nomeCurto(n));
+  return new Set(pessoas.filter((n, i) => pessoas.indexOf(n) !== i));
+}
+/** O nome curto de quem está no dia, dados os xarás dele. */
+export const nomeNoDia = (nome: string, xaras: ReadonlySet<string>) => nomeCurto(nome, xaras.has(nomeCurto(nome)));
+
 /** Uma pessoa do card: o nome, o e-mail (a cor da bolinha) e o papel (o balão). */
 export interface PessoaPeloNome {
   nome: string;

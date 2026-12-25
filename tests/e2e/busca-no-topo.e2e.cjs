@@ -63,7 +63,7 @@ const TELAS = [
   // as Produções da edição (#236), na área Editor: "Produções · Roteiros, Pauta"
   { nome: 'editor-producoes', hash: '#/editor/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },
   { nome: 'pauta', hash: '#/pauta', pronta: '.pauta-cabeca', busca: 'cozinha' },
-  { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },
+  { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-dia', busca: 'cozinha' },
   // as Atrações da Configuração: a lupa busca nas categorias (o cadastro mora no Banco de atrações da Fila)
   { nome: 'configuracao-atracoes', hash: '#/configuracao/atracoes', pronta: '#cfg-cadastro-das-atracoes', busca: 'novela' },
   // no celular, #/configuracao é a lista das páginas: as Pessoas pelo endereço delas

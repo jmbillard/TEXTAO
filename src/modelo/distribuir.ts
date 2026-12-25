@@ -53,6 +53,12 @@ export function tirarDemanda(posicoes: readonly PosicaoDaEscala[], demanda: stri
   };
 }
 
+/** A posição sem as claquetes que `sai` aponta (pelo texto); as infos de cada uma saem com ela. */
+export function semAsClaquetes(posicao: PosicaoDaEscala, sai: (texto: string) => boolean): PosicaoDaEscala {
+  const saem = posicao.demandas.filter((d) => tipoDaLinha(d.texto.trim(), false) === 'claquete' && sai(d.texto));
+  return saem.reduce((p, d) => tirarDemanda([p], d.id)?.posicoes[0] ?? p, posicao);
+}
+
 /**
  * Onde a demanda está: a posição e a demanda seguinte (sem contar as linhas vazias), ou `null` no fim. É o lugar que o
  * Desfazer do "Mover para…" (#163) usa para pô-la de volta; `null` se ela não está no dia.
@@ -220,7 +226,7 @@ export function distribuirAsClaquetes({ dia, posicoes, itens, historico, fora, s
     if (empatados.length > 1) {
       const menor = Math.min(...empatados.map(carga));
       empatados = empatados.filter((e) => carga(e) === menor);
-      if (empatados.length === 1) motivos.push('menos demandas');
+      if (empatados.length === 1) motivos.push('menos claquetes');
     }
     if (empatados.length > 1) motivos.push('sorteio');
     const editor = empatados[Math.min(empatados.length - 1, Math.max(0, Math.floor(sortear() * empatados.length)))];

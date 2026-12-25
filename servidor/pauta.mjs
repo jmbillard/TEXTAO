@@ -1,4 +1,4 @@
-/* Pauta: quem está com cada claquete.
+/* Pauta da edição: quem está com cada claquete.
    Sem o Teable conectado (nem TEABLE_URL nem TEABLE_PG_URL, #424, ADR 0013), o PROMeiro manda: a Pauta é feita dos dias
    publicados no Montar a pauta (a rota junta) e das linhas que a carga inicial trouxe do Teable (pauta-do-promeiro.mjs),
    com a origem 'promeiro'. Com TEABLE_PG_URL, pergunta direto ao Postgres do Teable (só leitura): uma consulta por chave, sem depender
@@ -55,10 +55,10 @@ export class ForaDaPauta extends Error {
 /** O Teable está conectado para a pauta? (a API ou o Postgres configurados) Sem ele, o PROMeiro é a única fonte (#424). */
 export const teableNaPauta = (env) => !!(String(env?.TEABLE_URL ?? '').trim() || String(env?.TEABLE_PG_URL ?? '').trim());
 
-/** Por que a Pauta não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
+/** Por que a pauta da edição não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
     Postgres dele é que falta. Nunca o nome da variável: quem lê é a tela. */
 export const motivoSemOPostgres = (env) =>
-  teableNaPauta(env) ? 'A Pauta é lida do Postgres do Teable, que não está ligado.' : 'A Pauta não está ligada nesta instância.';
+  teableNaPauta(env) ? 'A pauta da edição é lida do Postgres do Teable, que não está ligado.' : 'A Pauta da edição não está ligada nesta instância.';
 
 /** @param carga a carga inicial da pauta do Teable no PROMeiro (criarCargaDaPauta), ou null */
 export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null, carga = null) {
@@ -113,8 +113,9 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     const copiados = Object.fromEntries(Object.entries(antes.dias).filter(([d]) => d >= desde));
     for (const d of dias) copiados[d] = em;
     copia.guardar(COPIA_DAS_LINHAS, { dias: copiados, linhas });
-    planilha.em = 0;
     diasCopiados = copiados;
+    // as claquetes lidas da cópia de antes não valem mais
+    planilha.em = 0;
   }
   /** As linhas brutas destes dias na cópia e a hora da cópia (a do dia copiado há mais tempo); null se falta um dia. */
   function linhasDaCopia(dias) {
@@ -153,12 +154,11 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return achada && { editor: achada.editor, claquete: achada.claquete };
   }
 
-  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos, ou
-      na hora, se a cópia da pauta mudou; a leitura vazia (o servidor acabou de subir) vale 1 segundo.
+  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos.
       A linha "28/12 (N)" vem também em `letra:… 28 12 N`: é assim que a pauta grava a Produção "28/12 N". */
   let planilha = { em: 0, porChave: new Map() };
   function planilhaPorChave() {
-    if (Date.now() - planilha.em < (planilha.porChave.size ? 30_000 : 1000)) return planilha.porChave;
+    if (Date.now() - planilha.em < 30_000) return planilha.porChave;
     const porChave = new Map();
     const quando = new Map();
     const guardar = (k, t, dia) => {

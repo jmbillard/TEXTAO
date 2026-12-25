@@ -36,20 +36,6 @@ describe('claqueteDaPlanilha (#334)', () => {
     for (const fim of ['A', 'AH', 'Dp']) expect(com('CCXP 3/12 (NAH)').claqueteDaPlanilha(`CCXP 3/12 ${fim}`), fim).toBe('CCXP 3/12 (NAH)');
   });
 
-  it('lida antes de a pauta chegar (o servidor acabou de subir), a linha aparece em 1 segundo, e não em 30', () => {
-    vi.useFakeTimers();
-    try {
-      const linhas: { claquete: string; dia: string }[] = [];
-      const pauta = criarPauta({}, vocabularioCom([]), null, null, copiaCom(linhas));
-      expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('');
-      linhas.push({ claquete: 'CCXP 3/12 (AH)', dia: '2026-12-03' });
-      vi.advanceTimersByTime(1000);
-      expect(pauta.claqueteDaPlanilha('CCXP 3/12')).toBe('CCXP 3/12 (AH)');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('a mesma chave em dois dias: vale a linha mais recente; a da cópia vale sobre a da API', () => {
     const pauta = criarPauta(
       {},
@@ -67,5 +53,23 @@ describe('claqueteDaPlanilha (#334)', () => {
   it('sem o Postgres, a pauta lida pela API', () => {
     const pauta = criarPauta({}, vocabularioCom([{ chave: 'FESTA 27 11', editor: 'Editor Fictício', claquete: 'FESTA 27/11 (DIA)' }]), null, null, null);
     expect(pauta.claqueteDaPlanilha('FESTA 27/11')).toBe('FESTA 27/11 (DIA)');
+  });
+
+  it('a leitura de antes da primeira cópia não esconde a planilha: a cópia nova vale na hora', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-03T15:00:00Z') });
+    try {
+      let guardada: unknown = null;
+      const copia = { ler: () => (guardada ? { dados: guardada } : null), guardar: (_: string, dados: unknown) => void (guardada = dados) };
+      const banco = { query: async () => ({ rows: [{ __id: 'rec1', claquete: 'CCXP 4/12 (AH)', data: '2026-12-04T03:00:00.000Z' }] }), end: async () => {} };
+      const env = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', tabelas: { EDICAO_producao: { pg: 'pauta_pg' } } };
+      const pauta = criarPauta(env, vocabularioCom([]), async () => banco, null, copia);
+      expect(pauta.claqueteDaPlanilha('CCXP 4/12')).toBe('');
+      // a cópia vem 3 s depois de o servidor subir
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(pauta.claqueteDaPlanilha('CCXP 4/12')).toBe('CCXP 4/12 (AH)');
+      await pauta.parar();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

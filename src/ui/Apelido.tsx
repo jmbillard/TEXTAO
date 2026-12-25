@@ -2,8 +2,8 @@ import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMao
 import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
-import { naPauta } from '../modelo/vocabularios';
-import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { naPauta, semAcento } from '../modelo/vocabularios';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, sufixoDasVersoes, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { Resumo } from '../dados/armazenamento';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import './apelido.css';
@@ -33,7 +33,7 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
   return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), planilha: planilhaDaClaquete(c.claquete ?? '', c.planilha), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
 }
 
-/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
+/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Em produção": as mesmas entradas do
     card, com o apelido e o feito à mão da Claquete dela. O código que só o nome traz ("Circo 28/12 (AH)") não conta
     (#334) e some da lista: para ele valer aqui, basta o nome entrar como `planilha` quando não há outra.
     @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
@@ -51,16 +51,26 @@ export const ehAClaquete = (claquete: string | null | undefined, ...noLugar: (st
     @param marca a letra e a versão guardadas no roteiro ('' na A V1; sem elas, vale a que o nome diz)
     @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
     @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo
-    @param daProducao com `naPauta`, o nome é o da Produção: a letra sozinha no fim é a da chamada, e fica */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean }) {
+    @param daProducao com `naPauta`, o nome é o da Produção: a letra sozinha no fim é a da chamada, e fica
+    @param deQueTexto de onde veio o código que está escrito na própria claquete, no lugar de "da planilha da edição" */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false, daProducao = false, deQueTexto }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean; daProducao?: boolean; deQueTexto?: string }) {
   const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? [], daProducao) : nome, marca);
   return (
     <>
       {naTela.nome}
-      <SufixoDaClaquete versoes={versoes} />
+      <SufixoDaClaquete versoes={versoes} deQueTexto={deQueTexto} />
       {comSelo && <SeloDaVersao marca={naTela.selo} />}
     </>
   );
+}
+
+/** O que a busca da Pauta e do Montar lê de uma claquete, sem acento: o nome guardado e o que o `NomeDaClaquete` mostra, com
+    o código das versões, também sem a praça no fim. */
+export function claqueteParaBuscar(nome: string, versoes?: VersoesDaChamada, daProducao = false): string {
+  const lista = versoes?.lista ?? [];
+  const naTela = nomeESeloNaTela(nomeSemOCodigoSolto(nome, lista, daProducao));
+  const comOCodigo = (n: string) => [n, sufixoDasVersoes(lista), naTela.selo].filter(Boolean).join(' ');
+  return semAcento([nome, comOCodigo(naTela.nome), comOCodigo(semPracaNoFim(naTela.nome))].join('\n'));
 }
 
 /** O selo da versão (#508): a letra e a versão do roteiro no fim do título e da claquete ("B", "V2", "B V2"), em todo
@@ -80,6 +90,7 @@ export function SeloDaVersao({ marca, noTitulo = false }: { marca: string; /** a
 
 /** Só o sufixo das versões que a claquete sabe (#152), para o nome que a tela já escreve (com o marca-texto, a
     digitação): o código e a dica de onde veio. */
-export function SufixoDaClaquete({ versoes }: { versoes?: VersoesDaChamada }) {
-  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} />;
+export function SufixoDaClaquete({ versoes, deQueTexto }: { versoes?: VersoesDaChamada; deQueTexto?: string }) {
+  const de = versoes?.de === 'planilha' && deQueTexto ? deQueTexto : versoes?.de ? DE_ONDE[versoes.de] : undefined;
+  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={de} />;
 }

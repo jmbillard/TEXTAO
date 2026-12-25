@@ -91,13 +91,13 @@ describe('as claquetes para escolher', () => {
       ],
       DIA,
       semPraca,
-      { comCard: new Set(['c']), noDia: new Set(['e']) },
+      { noDia: new Set(['e']) },
     );
-    expect(lista.map((c) => [c.claquete, c.pracas, c.etapa, c.noTrello, c.producoes])).toEqual([
-      ['Mundo Animal 28/11 SP', ['SP'], 'produzindo', false, ['b']],
-      ['Mundo Animal 28/11', ['G5'], 'entregue', true, ['c']],
-      ['Bola Cheia 29/11', [], 'entrada', false, ['a']],
-      ['Sem Data Ainda', [], 'entrada', false, ['g']],
+    expect(lista.map((c) => [c.claquete, c.pracas, c.etapa, c.producoes])).toEqual([
+      ['Mundo Animal 28/11 SP', ['SP'], 'produzindo', ['b']],
+      ['Mundo Animal 28/11', ['G5'], 'entregue', ['c']],
+      ['Bola Cheia 29/11', [], 'entrada', ['a']],
+      ['Sem Data Ainda', [], 'entrada', ['g']],
     ]);
   });
 });

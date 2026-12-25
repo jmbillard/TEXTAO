@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { TituloDaPagina } from './TituloDaPagina';
 import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
-import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
-import { apelidoDaLinhaDaPauta } from '../modelo/transformacoes';
+import { useApelidos } from '../dados/apelidos';
 import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaOuHoje, diasDaSemana, diaVizinho, segundaDaSemana, semanaVizinha, veOQueSobrou, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { diaDoMontar } from '../modelo/pautaNaSanfona';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
@@ -19,7 +18,7 @@ import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pec
 import { PessoaNoCard } from './pecasDoCard';
 import { useDeslize, Vagas } from './vagas';
 import { ItemQueAbre, NumeroQueConta, PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
-import { ClaqueteAberta, CopiaDeReserva, EditorNaPauta, ItemDaPauta, ReaparicoesDaPauta, comAEditadaPelasVersoes, hashDaPauta, horaEscrita, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type ComoAbrir, type EnderecoDaPauta } from './pecasDaPauta';
+import { ClaqueteAberta, CopiaDeReserva, EditorNaPauta, ItemDaPauta, ReaparicoesDaPauta, comAEditadaPelasVersoes, hashDaPauta, horaEscrita, linhaParaBuscar, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type ComoAbrir, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { useClaqueteDosDoisLados, useDiaDoComeco, useFundoDoCabecalho } from './paginaDaPauta';
 import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia } from './trocaDaPauta';
@@ -119,8 +118,7 @@ function AchadosDaBusca({ termo, linhas, noParaEscalar, hoje, irPara, abrir }: {
   const mostrado = limpo || ultimo;
   const monta = souCoordenacao();
   const achados = useMemo(() => {
-    const doApelido = (l: LinhaDaPauta) => apelidoDaLinhaDaPauta(l, (id) => ({ apelido: apelidoDaProducao(id), mao: versoesAMaoDaProducao(id) })).apelido;
-    const todos = buscarNaPauta(linhas, mostrado, (l) => (l.tipo === 'claquete' ? [doApelido(l), ...(l.producoes ?? []).flatMap((p) => p.designers)].join(' ') : ''));
+    const todos = buscarNaPauta(linhas, mostrado, linhaParaBuscar);
     return monta ? todos.filter((l) => l.editor || l.dia < hoje) : todos;
   }, [linhas, mostrado, monta, hoje]);
   const porDia = [...new Set(achados.map((l) => l.dia))].sort();

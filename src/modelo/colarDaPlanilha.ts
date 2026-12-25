@@ -295,7 +295,7 @@ function lerBloco(id: string, b: { rotulo: IdDoTurno | null; ilha: string; nome:
     if (fora) {
       if (!ausencia) {
         ausencia = fora;
-        notas.push(`“${v}” na primeira demanda: ausência`);
+        notas.push(`“${v}” na primeira claquete: ausência`);
       }
       anterior = 'outra';
       continue;

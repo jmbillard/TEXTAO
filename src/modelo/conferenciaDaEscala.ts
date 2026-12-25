@@ -1,7 +1,7 @@
 /* Montar a pauta, conferir (#127): a regra pura que aponta as pendências do dia antes de publicar, a mesma no servidor
    (que conta as que ficaram ao publicar) e no navegador (a tela de conferir). As pendências avisam, não travam (ADR
    0006): publicar funciona com elas. Dois grupos:
-   - para olhar: editor em dois lugares, turno sem editor, demanda sem editor, claquete sem data, horário estranho e
+   - para olhar: editor em dois lugares, turno sem editor, claquete sem editor, claquete sem data, horário estranho e
      nome parecido;
    - só para saber: nome novo, horário fora do turno e linha que parece aviso.
    Cada pendência tem uma chave estável (o "está certo" a dispensa pela chave) e o campo que o "Corrigir" abre. */
@@ -15,7 +15,7 @@ export interface AlvoDaPendencia {
   campo: 'editor' | 'horario' | 'demanda';
   demanda?: string;
 }
-export type TipoDePendencia = 'Editor em dois lugares' | 'Turno sem editor' | 'Demanda sem editor' | 'Claquete sem data' | 'Horário estranho' | 'Nome parecido' | 'Nome novo' | 'Horário fora do turno' | 'Parece aviso';
+export type TipoDePendencia = 'Editor em dois lugares' | 'Turno sem editor' | 'Claquete sem editor' | 'Claquete sem data' | 'Horário estranho' | 'Nome parecido' | 'Nome novo' | 'Horário fora do turno' | 'Parece aviso';
 export interface Pendencia {
   /** estável enquanto a coisa apontada existir: o "está certo" a guarda */
   chave: string;
@@ -32,7 +32,7 @@ export interface ConferenciaDoDia {
 /** Abaixo disto ou acima disto, o expediente é estranho. */
 const MINIMO = 4 * 60;
 const MAXIMO = 12 * 60;
-/** Quantas demandas o detalhe da "demanda sem editor" mostra. */
+/** Quantas claquetes o detalhe da "claquete sem editor" mostra. */
 const AMOSTRA = 3;
 
 const duracao = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
@@ -115,9 +115,12 @@ export function conferirODia({ dia, posicoes, editores, turnos }: { dia: string;
     if (!editor) {
       if (!p.demandas.length) paraOlhar.push({ chave: `sem-editor:${p.id}`, tipo: 'Turno sem editor', titulo: [nomeDoTurno(p.turno), p.horario].filter(Boolean).join(' · '), detalhe: 'posição vazia', alvo: naPosicao('editor') });
       else {
-        const amostra = p.demandas.slice(0, AMOSTRA).map((d) => d.texto);
-        const n = p.demandas.length;
-        paraOlhar.push({ chave: `demandas-sem-editor:${p.id}`, tipo: 'Demanda sem editor', titulo: `${n} ${n === 1 ? 'demanda esperando' : 'demandas esperando'} um editor`, detalhe: [turno, ...amostra].join(' · ') + (n > AMOSTRA ? ' …' : ''), alvo: naPosicao('editor') });
+        // as infos e as tarefas (de um rascunho antigo) só contam sem nenhuma claquete
+        const claquetes = p.demandas.filter((d) => lerDemanda(d.texto, dia).tipo === 'claquete');
+        const esperando = claquetes.length ? claquetes : p.demandas;
+        const amostra = esperando.slice(0, AMOSTRA).map((d) => d.texto);
+        const n = esperando.length;
+        paraOlhar.push({ chave: `demandas-sem-editor:${p.id}`, tipo: 'Claquete sem editor', titulo: `${n} ${n === 1 ? 'claquete esperando' : 'claquetes esperando'} um editor`, detalhe: [turno, ...amostra].join(' · ') + (n > AMOSTRA ? ' …' : ''), alvo: naPosicao('editor') });
       }
     } else {
       const lista = editorNaLista(editor, editores);
@@ -141,7 +144,7 @@ export function conferirODia({ dia, posicoes, editores, turnos }: { dia: string;
       const l = lerDemanda(d.texto, dia);
       if (l.tipo === 'claquete' && !l.data) paraOlhar.push({ chave: `sem-data:${d.id}`, tipo: 'Claquete sem data', titulo: d.texto.trim(), detalhe: `${quem} · ${turno}`, alvo: naPosicao('demanda', d.id) });
       // a info vai no balão da claquete de cima; a tarefa fica fora da Pauta (#199)
-      if (l.tipo === 'tarefa' && pareceAviso(l.padrao)) soParaSaber.push({ chave: `parece-aviso:${d.id}`, tipo: 'Parece aviso', titulo: l.padrao, detalhe: `está entre as demandas de ${quem}; ${ehInfo(l.padrao) ? 'vai como info da claquete de cima' : 'vai como tarefa, fora da Pauta'} se ficar ali`, alvo: naPosicao('demanda', d.id) });
+      if (l.tipo === 'tarefa' && pareceAviso(l.padrao)) soParaSaber.push({ chave: `parece-aviso:${d.id}`, tipo: 'Parece aviso', titulo: l.padrao, detalhe: `está entre as claquetes de ${quem}; ${ehInfo(l.padrao) ? 'vai como info da claquete de cima' : 'vai como tarefa, fora da Pauta'} se ficar ali`, alvo: naPosicao('demanda', d.id) });
     }
   }
   return { paraOlhar, soParaSaber };

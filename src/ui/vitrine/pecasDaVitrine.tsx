@@ -1,3 +1,4 @@
+import { CartaoComFios } from '../CartaoComFios';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { caminhosNoSistema } from '../../modelo/caminhoDasPendencias';
 import { paginasQueVe } from '../../modelo/paginasDaConfiguracao';
@@ -76,6 +77,10 @@ import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '..
 import { BarraDaFileira } from '../BarraDaFileira';
 import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
+import { EstadoDoDia } from '../EstadoDoDia';
+import { PosicaoDoDia, type ListaDaPosicao } from '../PosicaoDoDia';
+import { SeletorDeDias } from '../SeletorDeDias';
+import { TURNOS_DE_FABRICA, type DiaDaEscala, type PosicaoDaEscala } from '../../modelo/escala';
 import { montarSequencia } from '../../filmes/sequencia';
 import type { Conferencia, FilmeLido, PaginaDaPrevia, PartesDoJuntar } from '../../dados/armazenamento';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
@@ -94,7 +99,6 @@ import { BotaoNovoRoteiro } from '../BotaoNovoRoteiro';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
-import { CartaoComFios } from '../CartaoComFios';
 import { BlocoDaPessoa, ClaqueteFina, ColunaDaEquipe, PainelDeApoio } from '../pecasDoDiaDaPauta';
 import { ClaqueteParaEscalar, ListaParaEscalar, type ClaqueteDaLista } from '../ListaParaEscalar';
 import { TextoDaBolinha } from '../TextoDaBolinha';
@@ -875,8 +879,29 @@ const NoDiaDaPauta = ({ children }: { children: ReactNode }) => (
 const LINHA_SEM_EDITOR: LinhaDaPauta = { id: 'v', dia: HOJE, editor: '', tipo: 'claquete', texto: 'Festa na Praça 5/12', semVersao: 'Festa na Praça 5/12', versoes: [], turno: null, producoes: [] };
 const PARA_ESCALAR: ClaqueteDaLista[] = [
   { chave: 'v', linha: LINHA_SEM_EDITOR },
-  { chave: 'w', semDia: { claquete: 'Show da Noite 9/12', chave: 'w', pracas: ['G5'], etapa: 'entrada', noTrello: false, producoes: ['w'] } },
+  { chave: 'w', semDia: { claquete: 'Show da Noite 9/12', chave: 'w', pracas: ['G5'], etapa: 'entrada', producoes: ['w'] } },
 ];
+/* ---------- o Montar a pauta ---------- */
+const PUBLICACAO_DO_MONTAR = { em: '2026-12-03T21:05:00Z', por: 'Ana Fictícia', pendencias: 1 };
+const SEMANA_DO_MONTAR: DiaDaEscala['semana'] = [{ dia: '2026-12-03', estado: 'publicado' }, { dia: HOJE, estado: 'alterado' }, { dia: '2026-12-05', estado: 'rascunho' }];
+const POSICOES_DA_VITRINE: PosicaoDaEscala[] = [
+  { id: 'v1', turno: 'manha', editor: 'Ana Fictícia', ilha: 'v-a22', horario: '6h às 15h', demandas: [{ id: 'v1d1', texto: 'Programa Fictício 5/12 (AH)' }, { id: 'v1d2', texto: 'OBS: a trilha nova está na pasta' }], avisos: [{ id: 'v1a1', texto: 'Chega às 7h30' }] },
+  { id: 'v2', turno: 'manha', editor: '', ilha: '', horario: '10h às 19h', demandas: [], avisos: [] },
+];
+const diaDoMontar = (mais: Partial<DiaDaEscala>): DiaDaEscala => ({ dia: HOJE, estado: 'rascunho', posicoes: [], recado: '', semana: SEMANA_DO_MONTAR, turnos: [], editores: [], apelidos: {}, ilhas: [], costume: {}, ocupadas: [], gravadoEm: '2026-12-04T17:20:00Z', gravadoPor: null, publicacao: null, historico: [], dispensadas: [], paraDistribuir: [], ...mais });
+/** Um turno do Montar com duas posições: dá para digitar, abrir a lista dos editores e apagar a info e o aviso. */
+function PosicoesDaVitrine() {
+  const [ps, setPs] = useState(POSICOES_DA_VITRINE);
+  const um = (id: string, f: (p: PosicaoDaEscala) => PosicaoDaEscala) => setPs((x) => x.map((p) => (p.id === id ? f(p) : p)));
+  const acoes = { mudar: um, tirar: nada, focar: nada, mover: nada, apagar: (id: string, lista: ListaDaPosicao, item: string) => um(id, (p) => ({ ...p, [lista]: p[lista].filter((l) => l.id !== item) })) };
+  return (
+    <CartaoComFios titulo="Manhã" n={1} rotulo="1 claquete" className="montar-turno" lista="montar-celulas">
+      {ps.map((p) => (
+        <PosicaoDoDia key={p.id} p={p} dia={HOJE} escala={ps} turnos={TURNOS_DE_FABRICA} editores={['Ana Fictícia', 'Beto Inventado']} xaras={new Set()} ilhas={[{ id: 'v-a22', tipo: 'AVID', numero: '22', nome: '' }]} costume={{}} acoes={acoes} motivos={new Map()} chegou={null} pode={{ pauta: true, escala: true }} arraste={{ iniciar: () => nada, arrastado: null, sobre: '' }} destinos={[{ valor: 'v2', grupo: 'Manhã', rotulo: 'sem editor' }]} />
+      ))}
+    </CartaoComFios>
+  );
+}
 
 export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- fundamentos
@@ -1893,7 +1918,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('a pessoa', () => <PessoaNoCard p={ANA} />),
       v('você', () => <PessoaNoCard p={CLARA} voce />),
-      v('neutra, com xará no dia', () => <PessoaNoCard p={ANA} neutra chamado="Ana F." />),
+      v('neutra (a edição) e com xará no dia', () => <span className="vitrine-fila"><PessoaNoCard p={ANA} neutra /><PessoaNoCard p={BETO} neutra xara /></span>),
+      v('neutra, com o nome resolvido', () => <PessoaNoCard p={ANA} neutra chamado="Ana F." />),
       v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
     ],
   },
@@ -2066,6 +2092,17 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   PeriodoQueConta: { grupo: 'listas', variacoes: [v('com as setas', () => <PeriodoComSetas />)] },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
+  SeletorDeDias: { grupo: 'listas', variacoes: [v('a semana de hoje, com os três estados', () => <ComValor inicial={HOJE}>{(dia, m) => <SeletorDeDias dia={dia} hoje={HOJE} semana={SEMANA_DO_MONTAR} irPara={m} />}</ComValor>, { largo: true })] },
+  EstadoDoDia: {
+    grupo: 'listas',
+    variacoes: [
+      v('rascunho', () => <EstadoDoDia dados={diaDoMontar({ estado: 'rascunho' })} gravacao="gravado" />),
+      v('gravando', () => <EstadoDoDia dados={diaDoMontar({ estado: 'rascunho' })} gravacao="gravando" />),
+      v('não gravou', () => <EstadoDoDia dados={diaDoMontar({ estado: 'rascunho' })} gravacao="erro" />),
+      v('publicada (o clique abre as publicações)', () => <EstadoDoDia dados={diaDoMontar({ estado: 'publicado', publicacao: PUBLICACAO_DO_MONTAR, historico: [{ ...PUBLICACAO_DO_MONTAR, desfeitaEm: null }] })} gravacao="gravado" desfazer={nada} />),
+      v('alterada', () => <EstadoDoDia dados={diaDoMontar({ estado: 'alterado', publicacao: PUBLICACAO_DO_MONTAR, historico: [{ ...PUBLICACAO_DO_MONTAR, desfeitaEm: null }] })} gravacao="gravado" desfazer={nada} />),
+    ],
+  },
   VoltarParaHoje: { grupo: 'listas', variacoes: [v('à vista', () => <VoltarParaHoje ver sentido={1} voltar={nada} />)] },
   TopoDoDia: {
     grupo: 'listas',
@@ -2133,6 +2170,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('o turno', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Manhã" n={2} rotulo="2 claquetes" acao="G5"><li><BlocoDaPessoa nome="Ana Exemplo" papel="Editor" horario="6h às 15h">Festa na Praça 5/12</BlocoDaPessoa></li><li><BlocoDaPessoa nome="Beto Fictício" papel="Editor" horario="8h às 17h">Show da Noite 5/12</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
       v('recebendo', () => <NoDiaDaPauta><CartaoComFios nivel="h4" titulo="Tarde" recebe="sobre"><li><BlocoDaPessoa nome="Clara Inventada" papel="Editor" horario="14h às 23h">fila vazia</BlocoDaPessoa></li></CartaoComFios></NoDiaDaPauta>, { largo: true }),
+      v('com a ação na ponta', () => <CartaoComFios titulo="Manhã" n={2} rotulo="2 claquetes" acao={<BotaoDeIncluir>+ posição</BotaoDeIncluir>}>{['Primeiro item', 'Segundo item'].map((t) => <li key={t} style={{ padding: '12px var(--recuo)' }}>{t}</li>)}</CartaoComFios>, { largo: true }),
+      v('vazio e recebendo o que se arrasta', () => <CartaoComFios titulo="Noite" recebe="sobre" acao="solte aqui" />, { largo: true }),
     ],
   },
   ColunaDaEquipe: {
@@ -2219,6 +2258,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   ArtesEmDuvida: { grupo: 'card', sem: 'Compara as artes do texto com as do card aberto: só faz sentido com os dois de verdade.' },
   GruposDasProducoes: { grupo: 'listas', sem: SERVIDOR('as Produções de todas as praças (o quadro inteiro)') },
   BlocoRecolhido: { grupo: 'listas', sem: PRIVADA('das Produções') },
+  PosicaoDoDia: { grupo: 'listas', variacoes: [v('com claquete, info e aviso; e sem editor', () => <PosicoesDaVitrine />, { largo: true })] },
+  GrupoDaColuna: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (os quatro grupos e o arrastar para os turnos)') },
   ClaquetesDasProducoes: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (o arrastar entre as colunas)') },
   VersoesDaClaquete: { grupo: 'card', sem: SERVIDOR('as versões da chamada e a marca de cada uma') },
   ProtecaoDaTela: { grupo: 'avisos', sem: 'Só aparece quando uma tela cai: provocar a queda na vitrine derrubaria a peça vizinha.' },
