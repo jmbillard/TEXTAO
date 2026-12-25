@@ -1,0 +1,159 @@
+/* Uma posição do Montar a pauta. As colunas são as mesmas em todos os turnos, conforme a largura do cartão: os nomes, os
+   horários e os cards começam na mesma vertical do primeiro turno ao último. */
+.montar-turno > .montar-celulas { --colunas: 1; --ao-lado: 12px; display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); padding-inline: calc(var(--recuo) - var(--ao-lado)); }
+/* 24 px entre as posições; a primeira começa no x do título do turno */
+.montar-celula { position: relative; display: grid; grid-template: 'quem hora' auto 'sub sub' auto 'corpo corpo' auto 'avisos avisos' auto 'pe pe' auto / minmax(0, 1fr) auto; align-content: start; column-gap: 12px; padding: 10px var(--ao-lado) 9px; transition: background-color var(--rapido) var(--suave); }
+.montar-turno > .montar-celulas > .montar-celula { border-top: 0; }
+.montar-celula:focus-within { z-index: 3; }
+.montar-celula[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
+/* o fio de cada linha vai de ponta a ponta, mesmo com a última linha incompleta */
+.montar-celula::before { position: absolute; top: 0; left: calc(var(--ao-lado) - var(--recuo)); width: calc(100% * var(--colunas) + 2 * (var(--recuo) - var(--ao-lado))); height: 1px; background: var(--regua); }
+@container (max-width: 519.9px) { .montar-celula::before { content: ''; } }
+@container (min-width: 520px) and (max-width: 779.9px) { .montar-turno > .montar-celulas { --colunas: 2; } .montar-celula:nth-child(2n + 1)::before { content: ''; } }
+@container (min-width: 780px) and (max-width: 1039.9px) { .montar-turno > .montar-celulas { --colunas: 3; } .montar-celula:nth-child(3n + 1)::before { content: ''; } }
+@container (min-width: 1040px) { .montar-turno > .montar-celulas { --colunas: 4; } .montar-celula:nth-child(4n + 1)::before { content: ''; } }
+
+/* os campos: sem caixa; o foco sublinha */
+.montar-campo { position: relative; min-width: 0; }
+.montar-in { width: 100%; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--tinta); outline: 0; }
+.montar-in::placeholder { color: var(--tinta3); opacity: 0.8; }
+.montar-in:hover:not([readonly]) { border-bottom-color: var(--regua-forte); }
+.montar-in:focus { border-bottom-color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
+.montar-alerta { font: 600 11px/1.3 var(--sans); color: var(--falta); }
+.montar-leve { font: 400 11px/1.3 var(--sans); color: var(--tinta3); }
+.montar-tag { display: inline-block; padding: 0 6px; border-radius: 6px; font: 600 10.5px/17px var(--sans); background: var(--ok-fundo); color: var(--ok); }
+.montar-vaga { font: 400 12px/18px var(--sans); color: var(--tinta3); }
+.montar-vaga b { font-weight: 600; color: var(--tinta); }
+
+/* a pessoa: a pílula do app (3 px para fora, para a bolinha começar no x dos cards) ou o campo, no mesmo lugar */
+.montar-quem { grid-area: quem; display: inline-flex; align-items: center; min-width: 0; min-height: 30px; outline: 0; }
+.montar-quem > .cu-pessoa-lugar { margin-left: -3px; }
+.montar-quem .cu-pessoa-lugar, .montar-quem .cu-pessoa { min-width: 0; }
+.montar-quem .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* o anel do foco rente à pílula: a ilha fica logo embaixo */
+.montar-quem .cu-pessoa:focus-visible { outline-offset: -1px; }
+.montar-quem.escolhendo { gap: 7px; }
+.montar-quem.escolhendo > .cu-bolinha { flex: none; }
+.montar-quem.escolhendo > .montar-campo { flex: 1; }
+.montar-in.editor { height: 30px; padding: 0; font: 500 14px/30px var(--sans); }
+.montar-in.editor.sem-editor::placeholder { font-style: italic; opacity: 1; }
+.montar-trocar.botao-icone { flex: none; margin-left: -6px; width: 24px; height: 24px; color: var(--tinta3); }
+
+/* o horário, com o relógio; com o foco nele, o balão embaixo diz o que grava e a duração, por cima, sem empurrar */
+.montar-horario { grid-area: hora; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 30px; color: var(--tinta2); white-space: nowrap; cursor: text; }
+.montar-horario > svg { flex: none; color: var(--tinta3); }
+.montar-in.hora { width: auto; height: 21px; padding: 0; font: 500 13px/21px var(--sans); font-variant-numeric: tabular-nums; text-align: right; color: var(--tinta2); field-sizing: content; }
+.montar-da-hora { grid-row: 2; grid-column: 1 / -1; align-self: start; justify-self: end; z-index: 2; padding: 2px 10px 3px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); box-shadow: var(--sombra-leve); font: 400 12px/18px var(--sans); color: var(--tinta2); }
+.montar-da-hora.montar-alerta { color: var(--falta); }
+
+/* a linha da ilha: 18 px, na coluna do nome; os alertas entram nela. Só o motivo da vaga (#129) desce para as linhas que
+   precisar */
+.montar-sub { grid-area: sub; display: flex; align-items: center; gap: 0 8px; min-width: 0; height: 18px; margin-left: 31px; font: 400 12px/18px var(--sans); white-space: nowrap; color: var(--tinta3); }
+.montar-sub:has(> .montar-vaga) { flex-wrap: wrap; height: auto; min-height: 18px; white-space: normal; }
+.montar-sub > .montar-vaga { flex: 1 0 100%; overflow-wrap: anywhere; }
+.montar-sub > .montar-tag { flex: none; }
+.montar-sub .montar-alerta, .montar-sub .montar-leve { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+
+/* as claquetes: um card por linha, na largura toda da posição, com as infos dentro */
+.montar-demandas { grid-area: corpo; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; }
+.montar-demanda { min-width: 0; padding: 1px 2px 1px 10px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); transition: opacity var(--medio) var(--suave); }
+.montar-demanda.arrastavel { --alca: 16px; padding-left: 4px; cursor: grab; }
+.montar-demanda-topo { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 30px; }
+.montar-demanda-topo > .arrasto-alca { align-self: flex-start; line-height: 30px; }
+.montar-claquete { flex: 1 1 auto; min-width: 0; padding: 6px 0; border-radius: 4px; font: 600 12.5px/18px var(--mono); color: var(--tinta); overflow-wrap: anywhere; outline: 0; }
+.montar-claquete:focus-visible { box-shadow: 0 0 0 2px var(--ultra-suave); }
+.montar-demanda-acoes { display: inline-flex; flex: none; align-items: center; }
+.montar-mais-info.botao-icone { width: 22px; height: 28px; color: var(--tinta3); }
+.montar-mover .escolha-no-balao { justify-content: center; width: 26px; height: 28px; padding: 0; border-radius: 8px; background: transparent; color: var(--tinta2); }
+.montar-mover .escolha-no-balao:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
+.montar-nota { display: block; padding: 0 0 4px var(--alca, 0px); font: 400 12px/1.4 var(--sans); }
+/* a que o Distribuir pôs (#151): o fundo levemente tingido (o motivo vai na dica) */
+.montar-demanda.distribuida { background: color-mix(in srgb, var(--ultra-suave) 40%, var(--cartao)); }
+.montar-demanda.indo { opacity: 0.4; }
+.montar-demanda.fora-da-busca, .montar-demanda:not(.fora-da-busca) > .montar-info.fora-da-busca { opacity: 0.3; }
+:is(.montar-demanda, .montar-info).antes { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.montar-solte { display: grid; place-items: center; min-height: 36px; padding: 4px 12px; border: 1px dashed var(--regua-forte); border-radius: 10px; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); text-align: center; }
+/* a claquete que acabou de chegar (escolhida, levada ou movida): um sopro do laranja, que se apaga */
+.montar-demanda.m-chegou { animation: m-chegou var(--tempo-do-realce) var(--suave); }
+@keyframes m-chegou {
+  0% { background: color-mix(in srgb, var(--ultra-suave) 95%, var(--cartao)); transform: translateY(-3px); }
+  35% { transform: none; }
+}
+
+/* a info e o aviso crescem com o texto (o CampoQueQuebra) */
+.montar-info { display: flex; align-items: baseline; gap: 0 8px; padding: 4px 0 4px var(--alca, 0px); border-top: 1px solid var(--regua); font: 400 13px/1.4 var(--sans); color: var(--tinta2); transition: opacity var(--medio) var(--suave); }
+.so-infos > .montar-info:first-child { border-top: 0; }
+.montar-info-marca { flex: none; font: 500 12px/1.4 var(--sans); color: var(--tinta3); }
+.montar-avisos { grid-area: avisos; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; }
+.montar-avisos > li { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 8px 4px 10px; border-radius: 8px; background: var(--ultra-suave); font: 400 13px/1.4 var(--sans); color: var(--ultra-tinta); }
+.montar-avisos > li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+:is(.montar-info, .montar-avisos) .campo-que-quebra { font: inherit; }
+:is(.montar-info, .montar-avisos) .campo-que-quebra > textarea { border: 0; background: none; color: inherit; outline: 0; }
+:is(.montar-info, .montar-avisos) .campo-que-quebra::after { border: 0; }
+.montar-info textarea::placeholder { color: var(--tinta3); }
+.montar-avisos textarea::placeholder { color: inherit; opacity: 0.7; }
+:is(.montar-info, .montar-avisos) textarea:focus { box-shadow: 0 1px 0 var(--ultra); }
+.montar-info textarea[readonly] { cursor: default; }
+.montar-apagar.botao-icone { flex: none; align-self: flex-start; width: 22px; height: 18px; color: inherit; opacity: 0.7; }
+.montar-info > .montar-apagar.botao-icone { margin-right: 3px; }
+.montar-apagar.botao-icone:is(:hover, :focus-visible) { opacity: 1; }
+
+/* o pé: o "+ aviso" onde o aviso vai aparecer e, na ponta, a lixeira */
+.montar-pe { grid-area: pe; display: flex; align-items: center; height: 18px; margin-top: 9px; }
+.montar-pe > button { position: relative; font-size: 12.5px; color: var(--tinta3); }
+.montar-pe > button:hover { color: var(--tinta); }
+.montar-pe > .montar-tirar.botao-icone { width: 26px; height: 20px; margin: 0 -6px 0 auto; }
+/* quem só escala não tem o "+ aviso": a lixeira vai para a ponta da linha da ilha, e o pé não ocupa lugar */
+.montar-pe.so-a-lixeira { grid-area: sub; align-items: flex-start; justify-self: end; height: 18px; margin: 0; }
+.montar-pe.so-a-lixeira > .montar-tirar.botao-icone { height: 18px; }
+
+/* as listas dos editores e das ilhas */
+.montar-lista { left: -6px; right: -6px; top: calc(100% + 4px); min-width: 250px; max-height: 340px; overflow: auto; }
+.montar-lista .menu-item { min-height: 40px; cursor: pointer; }
+.montar-lista small.escalado { color: var(--falta); }
+.montar-lista-pe { margin: 4px 0 0; padding: 6px 10px 4px; border-top: 1px solid var(--regua); font: 400 11px var(--sans); color: var(--tinta3); }
+.montar-lista-pe kbd { font-size: 10.5px; padding: 0 4px; }
+.lista-editores { max-width: 340px; max-height: 300px; }
+.lista-editores.para-cima { top: auto; bottom: calc(100% + 4px); }
+.lista-editores > .menu-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; }
+.lista-editores > .menu-item > strong { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
+.lista-editores > .menu-item > small { flex: none; font: 400 12px/1.3 var(--sans); }
+.lista-editores > .montar-nome-novo { padding-block: 4px; }
+
+/* o botão da info, a setinha de trocar e a lixeira aparecem com o mouse em cima ou com o foco; no dedo, sempre. O lugar
+   deles fica guardado. Uma lixeira por vez: com o mouse numa posição, a do foco some */
+@media (hover: hover) {
+  .montar-mais-info.botao-icone, .montar-trocar.botao-icone, .montar-tirar.botao-icone { opacity: 0; transition: opacity var(--rapido) var(--suave); }
+  .montar-demanda:is(:hover, :focus-within) .montar-mais-info.botao-icone, .montar-celula:hover .montar-trocar.botao-icone, .montar-quem:focus-within > .montar-trocar.botao-icone { opacity: 1; }
+  .montar-celula:hover .montar-tirar.botao-icone, .montar-grade:not(:has(.montar-celula:hover)) .montar-celula:focus-within .montar-tirar.botao-icone { opacity: 1; }
+  .montar-celula:is(:hover, :focus-within) .montar-tirar.botao-icone:disabled { opacity: 0.35; }
+}
+@media (pointer: coarse) {
+  .montar-quem { min-height: 36px; }
+  .montar-trocar.botao-icone { width: 38px; height: 40px; margin-left: -12px; }
+  .montar-demanda { padding-block: 0; }
+  .montar-demanda.arrastavel { --alca: 26px; }
+  .montar-demanda-topo { min-height: 40px; }
+  .montar-demanda-topo > .arrasto-alca { line-height: 40px; }
+  .montar-claquete { padding-block: 11px; }
+  .montar-mais-info.botao-icone, .montar-mover .escolha-no-balao { width: 38px; height: 40px; }
+  .montar-info:has(> .montar-apagar.botao-icone), .montar-avisos > li:has(> .montar-apagar.botao-icone) { padding-block: 0; }
+  .montar-avisos > li:has(> .montar-apagar.botao-icone) { padding-right: 4px; }
+  .montar-apagar.botao-icone { align-self: center; width: 40px; height: 36px; margin: 0; }
+  .montar-info > .montar-apagar.botao-icone { margin-right: 1px; }
+  :is(.montar-info, .montar-avisos) .campo-que-quebra:has(+ .montar-apagar.botao-icone) { padding-block: 9px; }
+  /* as áreas do dedo não se encontram: o "×" cabe na linha dele, e a lixeira começa 9 px abaixo */
+  .montar-celula { padding-bottom: 2px; }
+  .montar-pe { height: 32px; }
+  .montar-pe > .montar-tirar.botao-icone { width: 40px; height: 32px; margin-right: -13px; }
+  .montar-pe > .botao-de-incluir::after { content: ''; position: absolute; inset: -7px -12px; }
+  /* na linha da ilha, a área vai até a primeira claquete, que para quem só escala não tem botão */
+  .montar-pe.so-a-lixeira > .montar-tirar.botao-icone { box-sizing: border-box; height: 26px; padding: 0 0 8px; }
+  .montar-celula:has(> .so-a-lixeira) { padding-bottom: 9px; }
+  .lista-editores { max-height: 324px; }
+  .lista-editores > .menu-item { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .montar-demanda.m-chegou { animation-name: m-chegou-quieto; animation-timing-function: linear; }
+  @keyframes m-chegou-quieto { from { background: color-mix(in srgb, var(--ultra-suave) 95%, var(--cartao)); } }
+}

@@ -48,7 +48,7 @@ const PAUTA_DO_TEABLE = [
 
 type Escolha = { claquete: string; chave: string; pracas: string[]; etapa: string; noTrello: boolean; producoes: string[] };
 type DeFora = { id: string; editor: string; tipo: string; texto: string; infos: string[] };
-type Lista = { dia: string; claquetes: Escolha[]; deFora: DeFora[] | null; erroDeFora?: string };
+type Lista = { dia: string; claquetes: Escolha[]; deFora: DeFora[] | null; erroDeFora?: string; paraDistribuir: Record<string, { etapa: string; pracas: string[]; noTrello: boolean }> };
 type Dia = { posicoes: { id: string; demandas: { id: string; texto: string }[] }[]; paraDistribuir: { id: string; texto: string }[] };
 
 describe('montar a pauta escolhendo claquetes (#199)', () => {
@@ -122,7 +122,10 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     expect(r.status).toBe(200);
     const d: Dia = await r.json();
     expect(d.paraDistribuir.map((x) => x.texto)).toEqual(['Noite de Gala 27/11']);
-    expect((await lista()).claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP']);
+    const l = await lista();
+    expect(l.claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP']);
+    // a que saiu da lista continua com a etapa, as praças e o Trello, pelo id do item
+    expect(l.paraDistribuir).toEqual({ [d.paraDistribuir[0].id]: { etapa: 'entrada', pracas: [], noTrello: false } });
   });
 
   it('escolher com a posição põe direto nela (antes de uma demanda, ou no fim), com o id que a tela mostrou', async () => {

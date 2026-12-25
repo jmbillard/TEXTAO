@@ -100,11 +100,12 @@ describe('o código das versões no Montar a pauta', () => {
       Object.defineProperties(produ(id, claquete), { claquete: { get: () => (leituras.claquete++, claquete) }, versoesLidas: { get: () => (leituras.versoesLidas++, [H]) } });
     const NOMES = ['Novela Sol 27/11', 'Show da Tarde 28/11', 'Terra Viva 29/11'];
     await abrir(diaCom({}, NOMES), { producoesDoDia: NOMES.map((n, i) => contada(`p${i}`, n)) });
-    expect(textos('.montar-leitura .sufixo-versoes')).toEqual(['(H)', '(H)', '(H)']);
+    expect(textos('.montar-claquete .sufixo-versoes')).toEqual(['(H)', '(H)', '(H)']);
     // o nome de cada Produção, uma vez para o dia todo
     expect(leituras.claquete).toBe(NOMES.length);
     const antes = { ...leituras };
-    const recado = document.querySelector<HTMLTextAreaElement>('.montar-recado-in')!;
+    await clicar(botao('+ recado'));
+    const recado = document.querySelector<HTMLTextAreaElement>('.montar-recado textarea')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(recado, 'chega cedo');
       recado.dispatchEvent(new Event('input', { bubbles: true }));
@@ -121,12 +122,12 @@ describe('o código das versões no Montar a pauta', () => {
     await abrir(diaCom({}, ['Novela Sol 27/11']), { claquetes: [escolha('p2', 'Show da Tarde 28/11')], producoesDoDia: [produ('p1', 'Novela Sol 27/11'), produ('p2', 'Show da Tarde 28/11')] });
     vi.restoreAllMocks();
     expect(servidor.leituras).toBeGreaterThan(0);
-    expect(textos('.montar-leitura .sufixo-versoes')).toEqual(['(NAH)']);
-    expect(nomes('Claquetes das Produções')).toEqual(['Show da Tarde 28/11 (NAH)']);
+    expect(textos('.montar-claquete .sufixo-versoes')).toEqual(['(NAH)']);
+    expect(nomes('Em produção')).toEqual(['Show da Tarde 28/11 (NAH)']);
     servidor.apelidos = aMao('H');
     await act(async () => relerApelidos());
-    expect(textos('.montar-leitura .sufixo-versoes')).toEqual(['(H)']);
-    expect(nomes('Claquetes das Produções')).toEqual(['Show da Tarde 28/11 (H)']);
+    expect(textos('.montar-claquete .sufixo-versoes')).toEqual(['(H)']);
+    expect(nomes('Em produção')).toEqual(['Show da Tarde 28/11 (H)']);
   });
 
   it('o código solto no nome não se repete: Das Produções, Para distribuir e o "de fora"', async () => {
@@ -134,14 +135,16 @@ describe('o código das versões no Montar a pauta', () => {
       claquetes: [escolha('p1', 'Feira Livre 28/11 AH', { versoesLidas: [A, H] })],
       deFora: [{ id: 'f1', dia: DIA, editor: 'Rui Teixeira', tipo: 'claquete', texto: 'Vale a Pena 30/11 NAH', infos: [] }],
     });
-    expect(nomes('Claquetes das Produções')).toEqual(['Feira Livre 28/11 (AH)']);
+    expect(nomes('Em produção')).toEqual(['Feira Livre 28/11 (AH)']);
     expect(nomes('Para distribuir')).toEqual(['Festa da Vila 29/11 (H)']);
+    // a lista do "de fora" começa fechada
+    await clicar(document.querySelector('section[aria-label="De fora da Pauta"] button'));
     expect(nomes('De fora da Pauta')).toEqual(['Vale a Pena 30/11 (NAH)']);
   });
 
   it('Das Produções: a grafia da planilha da edição vale sobre o roteiro (#334)', async () => {
     await abrir(diaCom({}), { claquetes: [escolha('p1', 'Feira Livre 28/11', { versoesLidas: [A, H], planilha: 'Feira Livre 28/11 (H)' })] });
-    expect(nomes('Claquetes das Produções')).toEqual(['Feira Livre 28/11 (H)']);
+    expect(nomes('Em produção')).toEqual(['Feira Livre 28/11 (H)']);
   });
 
   it('a claquete do roteiro sem data mostra o código no Para distribuir', async () => {
@@ -159,7 +162,7 @@ describe('o código das versões no Montar a pauta', () => {
   it('a letra D da chamada fica no nome quando o código é "(D)", ligado ou desligado', async () => {
     const D: Versao = { codigo: 'D', rotulo: 'dia 25', conhecida: true };
     await abrir(diaCom({}), { claquetes: [escolha('p1', 'Luta Livre 25/10 D', { versoesLidas: [D] })] });
-    const nome = () => document.querySelector('section[aria-label="Claquetes das Produções"] li .mono')!.textContent!.replace(/\s+/g, ' ').trim();
+    const nome = () => document.querySelector('section[aria-label="Em produção"] li .mono')!.textContent!.replace(/\s+/g, ' ').trim();
     expect(nome()).toBe('Luta Livre 25/10 (D) D');
     vi.stubGlobal('fetch', async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
     onTestFinished(async () => {
@@ -183,8 +186,8 @@ describe('o código das versões no Montar a pauta', () => {
     servidor.dia = diaCom({}, ['Show da Tarde 28/11 (H)']);
     await act(async () => raiz.render(createElement(MontarPauta, { dia: DIA, irPara: () => {}, voltar: () => {} })));
     await assentar();
-    expect(nomes('Claquetes das Produções')).toEqual(['Novela Sol 27/11 (AH)', 'Terra Viva 29/11']);
-    expect(textos('.montar-leitura .sufixo-versoes')).toEqual(['(H)']);
+    expect(nomes('Em produção')).toEqual(['Novela Sol 27/11 (AH)', 'Terra Viva 29/11']);
+    expect(textos('.montar-claquete .sufixo-versoes')).toEqual(['(H)']);
   });
 
   it('o dia publicado e o aviso "foi para" levam o código', async () => {
@@ -203,7 +206,7 @@ describe('o código das versões no Montar a pauta', () => {
     await clicar(botao('Conferir e publicar'));
     await clicar([...document.querySelectorAll('button')].find((b) => /^publicar/i.test(b.textContent!.trim())));
     await assentar();
-    expect(textos('.pub-item')).toEqual(['Novela Sol 27/11 (AH)', `${SEM_DATA} (H)`]);
+    expect(textos('.pub-itens > li')).toEqual(['Novela Sol 27/11 (AH)', `${SEM_DATA} (H)`]);
   });
 });
 

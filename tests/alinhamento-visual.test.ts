@@ -73,18 +73,19 @@ describe('o alinhamento visual das telas (#264)', () => {
     expect(resto).not.toMatch(/writing-mode:\s*vertical/);
   });
 
-  it('o Montar a pauta: a foto da planilha e os turnos sem a mono nem a serifa', () => {
+  it('o Montar a pauta: a foto da planilha sem a mono, e o nome do turno na serifa dos títulos (o protótipo aprovado em 25/12/2026)', () => {
     const lado = ler(join(RAIZ, 'src', 'ui', 'ladoALado.css'));
     expect(lado).not.toMatch(/var\(--mono\)/);
-    const montar = ler(join(RAIZ, 'src', 'ui', 'montarPauta.css'));
-    expect(montar).not.toMatch(/\.montar-turno-(cab h2|h) \{[^}]*var\(--(mono|serifa)\)/);
+    const cartao = ler(join(RAIZ, 'src', 'ui', 'cartaoComFios.css'));
+    expect(cartao).toMatch(/\.cartao-com-fios-cabeca > h2 \{[^}]*var\(--serifa\)/);
+    expect(cartao).not.toMatch(/var\(--mono\)/);
   });
 
   it('os horários, a ilha e os turnos na Inter, no Montar e na Pauta (#332): a mono é só para a claquete', () => {
-    const css = ['montarPauta.css', 'campoDaIlha.css', 'pauta.css'].map((f) => ler(join(RAIZ, 'src', 'ui', f))).join('\n');
+    const css = ['montarPauta.css', 'posicaoDoDia.css', 'conferirPauta.css', 'campoDaIlha.css', 'pauta.css'].map((f) => ler(join(RAIZ, 'src', 'ui', f))).join('\n');
     const regras = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, corpo]) => ({ sel: sel.trim(), corpo }));
     const comMono = regras.filter((r) => /var\(--mono\)/.test(r.corpo)).map((r) => r.sel);
-    const numeros = /\.montar-in\.hora|\.montar-in\.ilha|\.ilha-rotulo|\.montar-leve b|\.montar-grava b|\.pauta-turno|\.pauta-minha-meta|\.pauta-turno-hora|\.pauta-turno-editor-meta/;
+    const numeros = /\.montar-in\.hora|\.montar-in\.ilha|\.ilha-rotulo|\.montar-da-hora|\.montar-sub|\.bloco-horario|\.bloco-ilha|\.pauta-turno|\.pauta-minha-meta|\.pauta-turno-hora|\.pauta-turno-editor-meta/;
     expect(comMono.filter((s) => numeros.test(s))).toEqual([]);
     // nada de número em itálico (#264): a ilha e o horário do editor na Pauta (#378) ficam em pé
     expect(regras.filter((r) => /\.pauta-turno-(editor-meta|hora)/.test(r.sel) && /italic/.test(r.corpo)).map((r) => r.sel)).toEqual([]);

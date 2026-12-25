@@ -2519,10 +2519,14 @@ export const desfazerAPublicacao = (dia: string) => pedir<DiaDaEscala>(`/api/mon
 const naColuna = (dia: string, acao: string, corpo: unknown) => pedir<DiaDaEscala>(`/api/montar-pauta/${acao}?dia=${dia}`, { method: 'POST', body: JSON.stringify(corpo) });
 /** Junta a lista escrita ou colada em "Para distribuir" (uma claquete por linha, no padrão). */
 export const juntarParaDistribuir = (dia: string, texto: string) => naColuna(dia, 'para-distribuir', { texto });
+/** O que a Produção diz da claquete na coluna do Montar a pauta: a etapa, as praças e se tem card no Trello. */
+export type DaProducao = Pick<ClaqueteParaEscolher, 'etapa' | 'pracas' | 'noTrello'>;
 /** O que a lista das claquetes do Montar a pauta lê (#199). */
 export interface ClaquetesDoMontar {
   dia: string;
   claquetes: ClaqueteParaEscolher[];
+  /** o que a Produção diz de cada item de "Para distribuir", pelo id dele */
+  paraDistribuir?: Record<string, DaProducao>;
   /** as Produções perto do dia: o Montar cruza com elas o que está escrito, para o código das versões */
   producoesDoDia: ProducaoNaPauta[];
   /** null: o Postgres do Teable não respondeu (o motivo em erroDeFora) */

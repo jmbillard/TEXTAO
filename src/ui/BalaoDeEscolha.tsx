@@ -93,6 +93,20 @@ function aoLadoDaFaixa(faixa: DOMRect, largura: number) {
   return { left: direita >= esquerda ? faixa.right + FOLGA_DO_BALAO : faixa.left - FOLGA_DO_BALAO - w, width: w };
 }
 
+/** A altura mínima da lista do balão que não cabe nem para baixo nem para cima. */
+const LISTA_MINIMA = 120;
+
+/** Onde o balão `preso` ao botão abre: na esquerda (ou na direita) dele, dentro da janela e da caixa de `margem`; para
+    baixo e, quando falta espaço, para cima. `cabe` é a altura do lado escolhido: o que passar rola na lista. */
+export function lugarDoPreso({ ancora, largura, altura, pelaEsquerda, caixa, janela }: { ancora: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>; largura: number; altura: number; pelaEsquerda: boolean; caixa?: Pick<DOMRect, 'left'> | null; janela: { w: number; h: number } }) {
+  const daDireita = ancora.right - largura;
+  const querido = caixa ? Math.max(caixa.left, daDireita) : pelaEsquerda && ancora.left + largura <= janela.w - FOLGA_DO_BALAO ? ancora.left : daDireita;
+  const embaixo = janela.h - FOLGA_DO_BALAO - ancora.bottom - 6;
+  const emCima = ancora.top - 6 - FOLGA_DO_BALAO;
+  const sobe = altura > embaixo && emCima > embaixo;
+  return { left: Math.max(FOLGA_DO_BALAO, Math.min(querido, janela.w - largura - FOLGA_DO_BALAO)), sobe, cabe: sobe ? emCima : embaixo };
+}
+
 export interface OpcaoDoBalao {
   id: string;
   nome: string;
@@ -135,6 +149,8 @@ export function BalaoDeEscolha({
   pelaEsquerda = false,
   focoEm,
   ancoraFica = false,
+  sobe = false,
+  margem,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -190,6 +206,10 @@ export function BalaoDeEscolha({
   /** #613: aberto pelo teclado, o foco entra neste elemento do balão (um seletor; se estiver apagado ou faltar, no
       primeiro focável): o resumo do Mandar abre no botão que manda, e o Enter manda */
   focoEm?: string;
+  /** o balão que não cabe embaixo do botão abre para cima dele e, se não couber dos dois lados, a lista rola */
+  sobe?: boolean;
+  /** com o `sobe`: a caixa em volta do botão de onde o balão não sai pela esquerda (o grupo, o turno) */
+  margem?: HTMLElement | null;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -320,6 +340,18 @@ export function BalaoDeEscolha({
     if (falta > 0) fora.style.setProperty('--folga-do-balao', `${Math.ceil(falta)}px`);
     return () => void fora.style.removeProperty('--folga-do-balao');
   }, [dentro?.caixa, dentro?.de, largura, vistas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // preso ao botão: a altura só se sabe depois de montar. O lado fica o de quando abriu (a busca que encolhe a lista não
+  // o faz pular), e o de cima se prende pelo pé
+  const solto = sobe && !folhaQueSobe && !dentro && !evitar;
+  const [preso, setPreso] = useState<{ sobe: boolean; lista: number } | null>(null);
+  const noLugar = (altura: number) => lugarDoPreso({ ancora, largura, altura, pelaEsquerda, caixa: margem?.getBoundingClientRect(), janela: { w: window.innerWidth, h: window.innerHeight } });
+  useLayoutEffect(() => {
+    const c = caixa.current;
+    if (!solto || !c) return;
+    const { sobe: paraCima, cabe } = noLugar(c.offsetHeight);
+    const lista = c.querySelector<HTMLElement>('ul:not([hidden])');
+    setPreso({ sobe: paraCima, lista: lista ? Math.max(LISTA_MINIMA, cabe - (c.offsetHeight - lista.offsetHeight)) : cabe });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
   // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe
@@ -330,6 +362,8 @@ export function BalaoDeEscolha({
     ? { left: aoLado.left, top: topoAoLado, width: aoLado.width, maxHeight: piso - 2 * FOLGA_DO_BALAO }
     : noPe && evitar
       ? { position: 'fixed', left: (window.innerWidth - larguraNoPe) / 2, top: 'auto', bottom: FOLGA_DO_BALAO, width: larguraNoPe, maxHeight: Math.max(180, window.innerHeight - FOLGA_DO_BALAO - evitar.bottom - 8) }
+      : solto
+        ? { left: noLugar(0).left, top: (preso?.sobe ? ancora.top - 6 : ancora.bottom + 6) + window.scrollY, width: largura, ...(preso ? ({ '--lista-maxima': `${preso.lista}px` } as CSSProperties) : {}) }
       : { left: Math.max(12, Math.min(pelaEsquerda && ancora.left + largura <= window.innerWidth - 12 ? ancora.left : ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
   const conteudo = (
     <>
@@ -394,7 +428,7 @@ export function BalaoDeEscolha({
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   return createPortal(
-    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
       {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>,
     dentro?.caixa ?? document.body,
@@ -446,10 +480,11 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param dentro o seletor da caixa em volta de onde a lista não sai (`.ficha-da-previa`): a lista abre nela, logo embaixo
  *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
  * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
+ * @param margem o seletor da caixa em volta de onde a lista não sai pela esquerda (o grupo da coluna, o turno)
  * @param pelaEsquerda a lista abre alinhada pela esquerda da pílula (a pílula à esquerda da página, o Estilo nas
  *   Preferências), quando cabe; sem ele, ou sem espaço à direita, pela direita
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular, pelaEsquerda }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean; pelaEsquerda?: boolean }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular, pelaEsquerda, margem }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean; pelaEsquerda?: boolean; margem?: string }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -507,6 +542,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
           fechar={fechar}
           busca={false}
           semLista
+          sobe
           pelaEsquerda={pelaEsquerda}
           largura={Math.min(largura, window.innerWidth - 24)}
           className="escolha-no-balao-lista"
@@ -526,6 +562,9 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
       {ancora && !grade && (
         <BalaoDeEscolha
           titulo={titulo ?? rotulo}
+          subtitulo={subtitulo}
+          sobe
+          margem={margem ? botao.current?.closest<HTMLElement>(margem) : undefined}
           ancora={ancora}
           opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada, icone: o.icone, dica: o.dica }))}
           candidatos={[]}

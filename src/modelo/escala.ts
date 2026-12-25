@@ -207,6 +207,9 @@ export function demandaNoPadrao(texto: string, dia: string): string {
 
 export type SituacaoNoDia = { tipo: 'livre' } | { tipo: 'escalado'; turnos: IdDoTurno[] };
 
+/** As claquetes das posições (as infos e as tarefas não contam): o número ao lado do turno, o mesmo da Pauta. */
+export const quantasClaquetes = (posicoes: readonly PosicaoDaEscala[], dia: string) => posicoes.flatMap((p) => p.demandas).filter((d) => lerDemanda(d.texto, dia).tipo === 'claquete').length;
+
 /**
  * A situação do editor no dia, para a lista de escolher: livre, ou já escalado em outros turnos (as outras posições
  * com o mesmo nome, sem caixa, acento e pontuação). `exceto` é a posição em que a lista está aberta.

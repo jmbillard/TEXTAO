@@ -16,10 +16,6 @@
 /* depois de Repetir: o que veio e quem ficou de fora */
 .repetido { margin: 0 0 14px; padding: 9px 14px; border-radius: 10px; background: color-mix(in srgb, var(--ultra) 9%, transparent); font: 400 13.5px/1.45 var(--sans); color: var(--tinta); }
 
-/* a posição que o Repetir deixou vaga, com o motivo */
-.montar-vaga { font: 400 12px var(--sans); color: var(--tinta3); }
-.montar-vaga b { font-weight: 600; color: var(--tinta); }
-
 @media (max-width: 640px) {
   .dia-vazio { padding: 18px 16px; }
 }

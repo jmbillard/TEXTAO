@@ -6,7 +6,11 @@ import type { TurnoDaEscala } from '../modelo/escala';
 import { Icone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
-import { BotaoDeIncluir, Vazio } from './pecas';
+import { BotaoDeIncluir } from './pecas';
+import { nomeCurto } from '../modelo/cardResumido';
+import { GrupoDaColuna } from './ColunaDaPauta';
+import { PessoaNoCard } from './pecasDoCard';
+import { Vagas } from './vagas';
 
 /* Montar a pauta, ausências (#128): a caixa "Ausentes" da coluna lateral (#126). Ela mostra quem está fora no dia, com o
    motivo (só a coordenação vê esta tela), e o "marcar ausência". O diálogo de marcar tem quem, o tipo, o período (de e
@@ -18,6 +22,8 @@ interface Props {
   dia: string;
   turnos: readonly TurnoDaEscala[];
   editores: readonly string[];
+  /** os primeiros nomes de mais de uma pessoa do dia: a pílula leva a inicial do último */
+  xaras: ReadonlySet<string>;
   /** grava o que falta do rascunho antes de mexer nele no servidor */
   antes: () => Promise<void>;
   /** o servidor mexeu nos rascunhos: a tela lê o dia de novo */
@@ -41,7 +47,7 @@ const ondeEscrito = (es: readonly EscaladaNoDia[], turnos: readonly TurnoDaEscal
 const diasDoPeriodo = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000) + 1;
 const erroDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia, releitura = 0, soLer = false }: Props) {
+export function AusenciasDoDia({ dia, turnos, editores, xaras, antes, mudou, foraNoDia, releitura = 0, soLer = false }: Props) {
   const [painel, setPainel] = useState<PainelDasAusencias | null>(null);
   const [form, setForm] = useState<Formulario | null>(null);
   const [aviso, setAviso] = useState('');
@@ -115,32 +121,25 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
     if (feito) setForm(null);
   };
 
-  if (!doDia) return erro ? <p className="aus-erro" role="alert">{erro}</p> : null;
+  const acao = doDia && !soLer && (
+    <BotaoDeIncluir className="aus-marcar" onClick={() => (setErro(''), setForm({ editor: '', tipo: 'folga', de: dia, ate: dia, observacao: '' }))}>
+      + marcar ausência
+    </BotaoDeIncluir>
+  );
   return (
-    <section className="coluna-caixa coluna-ausentes aus-painel" aria-label="Ausentes">
-      <h2 className="coluna-rotulo">
-        Ausentes <span className="coluna-n"><span className="algarismos">{doDia.fora.length}</span></span>
-      </h2>
-      {doDia.fora.length ? (
-        <ul className="aus-ausentes">
-          {doDia.fora.map((a) => (
-            <li key={a.id} className="aus-pessoa">
-              <span className="pauta-avatar" aria-hidden="true">
-                <span className="iniciais">{iniciais(a.editor)}</span>
+    <GrupoDaColuna titulo="Ausentes" n={doDia?.fora.length ?? null} acao={acao} className="coluna-ausentes aus-painel">
+      <ul className="coluna-itens">
+        <Vagas como="li" itens={doDia?.fora ?? []} chave={(a) => a.id}>
+          {(a) => (
+            <div className="coluna-pessoa parada" data-pessoa={a.editor}>
+              <PessoaNoCard p={{ nome: a.editor, email: '', papel: ['Editor', motivoDaAusencia(a), a.observacao].filter(Boolean).join(' · ') }} neutra xara={xaras.has(nomeCurto(a.editor))} />
+              <span className="aus-motivo" title={a.observacao || undefined}>
+                {motivoDaAusencia(a)}
               </span>
-              <span className="aus-quem">
-                <strong>{a.editor}</strong>
-                <span className="aus-motivo">
-                  {motivoDaAusencia(a)}
-                  {a.observacao && ` · ${a.observacao}`}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Vazio className="coluna-ninguem">ninguém</Vazio>
-      )}
+            </div>
+          )}
+        </Vagas>
+      </ul>
       {aviso && (
         <p className="aus-aviso" role="status">
           {aviso}
@@ -151,20 +150,17 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           {erro}
         </p>
       )}
-      {!soLer && doDia.noPublicado.map((o) => (
+      {!soLer && doDia?.noPublicado.map((o) => (
         <div key={`${o.ausencia}:${o.dia}`} className="aus-oferta">
           <span>
             <strong>{o.editor}</strong> está ausente, mas está na pauta publicada de {diaCurto(o.dia)} ({o.turnos.map((t) => nomeDoTurno(turnos, t)).join(' e ')}).
           </span>
-          <button type="button" className="botao" disabled={ocupado} onClick={() => void fazer(() => tirarDoDia(o.dia, o.editor).then(() => lerAusencias(dia)), () => `${o.editor} saiu de ${diaCurto(o.dia)}: as demandas foram para "Para distribuir", e o dia ficou alterado. Publique de novo para a equipe ver.`)}>
+          <button type="button" className="botao" disabled={ocupado} onClick={() => void fazer(() => tirarDoDia(o.dia, o.editor).then(() => lerAusencias(dia)), () => `${o.editor} saiu de ${diaCurto(o.dia)}: as claquetes foram para "Para distribuir", e o dia ficou alterado. Publique de novo para a equipe ver.`)}>
             Tirar {primeiroNome(o.editor)} de {diaCurto(o.dia)}
           </button>
         </div>
       ))}
-      {!soLer && <BotaoDeIncluir className="aus-marcar" onClick={() => (setErro(''), setForm({ editor: '', tipo: 'folga', de: dia, ate: dia, observacao: '' }))}>
-        + marcar ausência
-      </BotaoDeIncluir>}
-      {form && (
+      {form && doDia && (
         <DialogoDaAusencia
           form={form}
           mudar={setForm}
@@ -179,7 +175,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           apagar={(id) => void fazer(() => apagarAusencia(dia, id), () => 'Ausência apagada.')}
         />
       )}
-    </section>
+    </GrupoDaColuna>
   );
 }
 

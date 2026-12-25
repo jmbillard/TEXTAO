@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
    do navegador não funciona no tablet). No mouse, o item inteiro arrasta (depois de andar uns pixels, para o clique
    continuar clique); no dedo, só a alça (⠿), que não rola a página, e o resto do item rola como sempre.
    Cada item arrastável chama `iniciar(item)` no onPointerDown; cada lugar que recebe tem `data-solta="tipo:id"` (a
-   demanda, "demanda:posicao:id"). Perto da borda da janela, a página rola sozinha; Esc cancela. */
+   demanda, "demanda:posicao:id"). Perto da borda da janela, a página rola sozinha; Esc cancela.
+   No item com `data-arrasta`, o mouse arrasta também por um botão (a pílula da pessoa: o clique abre o balão). */
 
 /** O item arrastado; 'producao' é uma claquete da lista das Produções (#199), pela chave. */
 export type ItemArrastado = { tipo: 'lista' | 'demanda' | 'pessoa' | 'producao'; id: string };
@@ -48,7 +49,8 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
       const naAlca = !!alvo.closest('.arrasto-alca');
       // no dedo e na caneta, só pela alça; no mouse, não pelos campos e botões (a não ser a alça)
       if (e.pointerType !== 'mouse' && !naAlca) return;
-      if (!naAlca && alvo.closest('input, textarea, select, button, a')) return;
+      const controle = alvo.closest('input, textarea, select, button, a');
+      if (!naAlca && controle && !controle.closest('[data-arrasta]')) return;
       const origem = e.currentTarget;
       const inicio = { x: e.clientX, y: e.clientY };
       const caixa = origem.getBoundingClientRect();
