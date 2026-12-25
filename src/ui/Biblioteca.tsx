@@ -776,9 +776,9 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
       {/* #317: o filtro das prioridades sem nenhuma na semana: o aviso, no mesmo lugar, com o desligar */}
       {filtro.ligado && s.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
-      {/* a semana mais curta guarda o lugar da maior: o sem data e os dias anteriores, embaixo, não sobem e descem */}
+      {/* na troca de semana, o sem data e os dias anteriores, embaixo, andam uma vez só */}
       <div className="agenda-sanfona" ref={grade}>
-        <LugarGuardado vez={troca.mostrada} conta={criterio}>
+        <LugarGuardado segura={!troca.assentou} vez={pedido ?? undefined}>
         <SanfonaDaSemana
           dias={dias}
           aberto={diaEscolhido}

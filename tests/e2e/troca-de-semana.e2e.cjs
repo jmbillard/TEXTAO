@@ -1,16 +1,17 @@
 // Ponta a ponta da troca de semana parada, rodado à parte do vitest: `npm run e2e:troca-de-semana`.
 //
-// Na Pauta e na Agenda da Fila, grava quadro a quadro onde está cada peça da tela durante a troca (as setas, as setas
-// seguidas, o teclado, o gesto, o "voltar para hoje") e confere que só o conteúdo dos dias troca: o topo, o seletor dos
-// dias, a largura das colunas, a lateral e o que está embaixo não andam mais que 1 px, e o que cresce anda uma vez só.
+// Na Pauta, na Agenda da Fila, nos Filmes e na escala do design, grava quadro a quadro onde está cada peça da tela durante
+// a troca (as setas, as setas seguidas, o teclado, o gesto, o "voltar para hoje") e confere que só o conteúdo dos dias
+// troca: o topo e a largura das colunas não andam mais que 1 px, o que está embaixo do que muda anda uma vez só, nenhum
+// branco fica depois que a troca assenta e a página rolada (no topo, no meio, no fim) não pula.
 // As peças são achadas pelo papel (o nome do botão, a classe da peça), nunca pelo lugar delas na página.
 //
 // O relógio do navegador fica parado em 17/12/2026: a semana de hoje é cheia, a seguinte vazia e a outra cruza o ano.
-// A pauta e o "para escalar" vêm pela rota (inventados), para a resposta poder demorar.
+// A pauta, o "para escalar", os filmes e a escala vêm pela rota (inventados), para a resposta poder demorar.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:troca-de-semana
 // Com MEDIR=arquivo.json, só mede todos os casos e grava as medidas, sem conferir. Com FILME=pasta, grava os quadros da
-// mesma troca na Pauta e na Agenda. Com CASO=expressão, só os casos (a tela e a largura) que batem com ela.
+// mesma troca na Pauta e na Agenda, com a página rolada. Com CASO=expressão, só os casos (a tela e a largura) que batem com ela.
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -67,7 +68,7 @@ function semanaDaPauta(segunda) {
     resumo: { semEditor: n * 3, semCard: n * 4, alteradoEm: null }, origem: 'banco', copiaEm: null, fora: [], escala: [], turnos: [],
   };
 }
-const PARA_ESCALAR = { claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`] })) };
+const PARA_ESCALAR = { claquetes: ['Festa da Vila', 'Novela Sol', 'Show da Tarde'].map((c, i) => ({ claquete: `${c} 22/12`, chave: `pe-${i}`, pracas: ['G5'], etapa: 'entrada', noTrello: false, entradaEm: null, producoes: [`pe-${i}`], comApelido: '', versoesLidas: [] })) };
 
 /* ---------- a agenda inventada ---------- */
 
@@ -96,18 +97,44 @@ const ANDAMENTO = Object.fromEntries(
   ),
 );
 
+/* ---------- os filmes e a escala inventados ---------- */
+
+// quantas exibições em cada dia, contado de hoje (a semana de hoje vai de ontem a daqui a cinco dias); a seguinte, vazia
+const EXIBICOES = { '-14': 1, '-8': 2, '-7': 1, '-3': 3, 0: 3, 1: 2, 2: 2, 3: 1, 4: 2, 5: 2, 14: 1 };
+const FILMES = {
+  hoje: HOJE,
+  filmes: Object.entries(EXIBICOES).flatMap(([n, quantas]) =>
+    Array.from({ length: quantas }, (_, k) => ({
+      id: `f${n}-${k}`, titulo: `Filme Inventado ${'ABC'[k]}${n}`, ano: 2001, pasta: '', projeto: { win: '', mac: '' }, output: { win: '', mac: '' }, poster: null,
+      exibicoes: [{ id: `e${n}-${k}`, dia: mais(HOJE, Number(n)), hora: '22:30', sessao: 'Sessão Fictícia', inedito: k === 0, trello: null, producao: null }],
+    })),
+  ),
+};
+
+const DESIGNERS = ['Dora Lima', 'Ivo Prado', 'Nina Costa'].map((nome) => ({ nome, email: `${nome.split(' ')[0].toLowerCase()}@exemplo.com` }));
+/** A escala da semana: uma sim, uma não, com um plantão (a etiqueta deixa a linha mais alta). */
+function semanaDaEscala(segunda, daCasa) {
+  const plantao = Math.round((Date.parse(segunda) - Date.parse(SEGUNDA)) / (7 * 86_400_000)) % 2 === 0;
+  return {
+    ...daCasa, semana: segunda, pessoas: DESIGNERS, padroes: DESIGNERS.map(({ email }) => ({ email, turno: daCasa.turnos[0].id, dias: [1, 2, 3, 4, 5] })),
+    excecoes: plantao ? DESIGNERS.map(({ email }) => ({ id: `x-${email}`, email, tipo: 'plantao', de: mais(segunda, 5), ate: mais(segunda, 5), turno: null, horario: '9h às 18h', observacao: '' })) : [],
+  };
+}
+
 /* ---------- a tela aberta ---------- */
 
 const TELAS = {
   pauta: { raiz: '.pauta-pagina', sanfona: '.pauta-sanfona', titulo: '.titulo-da-pagina' },
   agenda: { raiz: '.secao-trello', sanfona: '.secao-trello .sanfona', titulo: '.titulo-da-agenda' },
+  filmes: { endereco: '#/filmes', raiz: '.agenda-filmes', sanfona: '.filmes-dias', titulo: '.titulo-da-agenda' },
+  escala: { endereco: '#/configuracao/design', raiz: '.cfg-escala-arte', sanfona: '.cfg-arte-grade', titulo: '.cfg-arte-nav' },
 };
 // a altura deixa a página com barra de rolagem na semana cheia, como numa tela de verdade
 const TAMANHOS = { 1440: 900, 1920: 1000, 1024: 800, 768: 900, 390: 844, 360: 780 };
 
 async function abrir(navegador, s, tela, largura, { atraso = 0, criterio, reduzido = false } = {}) {
   const servidor = { atraso };
-  const t = await abrirTela(navegador, s, tela, {
+  const t = await abrirTela(navegador, s, TELAS[tela].endereco ?? tela, {
     pessoa: CHEFE,
     vocab: { programas: [], redatores: [], editores: [], pauta: [] },
     contexto: { viewport: { width: largura, height: TAMANHOS[largura] }, colorScheme: 'light', reducedMotion: reduzido ? 'reduce' : 'no-preference', ...(largura < 700 ? { hasTouch: true, isMobile: true } : {}) },
@@ -120,9 +147,18 @@ async function abrir(navegador, s, tela, largura, { atraso = 0, criterio, reduzi
         const segunda = semanaDe(new URL(r.request().url()).searchParams.get('inicio') || HOJE);
         await r.fulfill({ json: semanaDaPauta(segunda) }).catch(() => undefined);
       });
+      if (tela === 'filmes') await ctx.route('**/api/eu', async (r) => r.fulfill({ json: { ...(await (await r.fetch()).json()), filmes: true } }));
+      await ctx.route('**/api/filmes/previas', (r) => r.fulfill({ json: [] }));
+      await ctx.route('**/api/filmes/agenda', (r) => r.fulfill({ json: FILMES }));
+      await ctx.route(/\/api\/escala-da-arte\?/, async (r) => {
+        const daCasa = await (await r.fetch()).json();
+        if (servidor.atraso) await new Promise((ok) => setTimeout(ok, servidor.atraso));
+        await r.fulfill({ json: semanaDaEscala(daCasa.semana, daCasa) }).catch(() => undefined);
+      });
     },
   });
   await t.p.locator(TELAS[tela].sanfona).waitFor();
+  if (tela === 'escala') await t.p.locator('.cfg-arte-celula').first().waitFor();
   if (criterio) await t.p.locator(`[data-criterio="${criterio}"]`).click();
   if (tela === 'agenda') await t.p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
   // a estreia dos cards e, na Pauta, a leitura das semanas vizinhas
@@ -143,9 +179,13 @@ const PECAS = {
     'título': '.titulo-da-agenda', 'abas': '.abas-criterio', 'conta': '.secao-trello-conta > :first-child', 'pílula das prioridades': '.secao-trello-conta .cfg-filtro',
     'dias anteriores': '.botao-texto[aria-expanded]', 'sem data': '.semana-avulsa.sem-data',
   },
+  filmes: { 'título': '.titulo-da-agenda', 'abas': '[data-forma]' },
+  escala: { 'nome da seção': '.cfg-secao-cabeca', 'padrão': '.cfg-tabela-padrao' },
 };
-const DAS_DUAS = { 'seta ‹': 'button[aria-label="Semana anterior"]', 'período': '.nav-do-tempo b', 'seta ›': 'button[aria-label="Próxima semana"]', 'voltar para hoje': '.voltar-hoje' };
-const DOS_DIAS = { 'seletor do dia': ':is(.sanfona-cab, .sanfona-celula)', 'texto do dia': ':is(.sanfona-rotulo, .sanfona-num)', 'coluna do dia': '.sanfona-dia' };
+/** O que fica embaixo do que muda de altura: vai ao lugar novo num movimento só, sem andar para o lado. */
+const embaixo = (tela, largura, nome) => / \d$|^semana$/.test(nome) || (tela === 'pauta' ? /^(para escalar|Minha pauta)/.test(nome) : tela === 'agenda' && (nome === 'sem data' || (nome === 'dias anteriores' && largura < 700)));
+const DAS_DUAS = { 'seta ‹': 'button[aria-label="Semana anterior"]', 'período': ':is(.nav-do-tempo b, .cfg-arte-periodo)', 'seta ›': 'button[aria-label="Próxima semana"]', 'voltar para hoje': '.voltar-hoje' };
+const DOS_DIAS = { 'seletor do dia': ':is(.sanfona-cab, .sanfona-celula, .coluna-topo)', 'texto do dia': ':is(.sanfona-rotulo, .sanfona-num)', 'coluna do dia': ':is(.sanfona-dia, .coluna)' };
 
 /** Grava, a cada quadro, a caixa de cada peça à vista (na página) e o estado do conteúdo dos dias. */
 const GRAVAR = ([raiz, sanfona, pecas, dosDias]) => {
@@ -164,6 +204,9 @@ const GRAVAR = ([raiz, sanfona, pecas, dosDias]) => {
       if (b.width) caixas[nome] = [b.left, b.top + scrollY, /texto|nome/.test(nome) ? 0 : b.width, b.height];
     };
     for (const [nome, sel] of Object.entries(pecas)) por(nome, r?.querySelector(sel));
+    // a lupa anda com a janela (a barra do topo é presa): vale o lado
+    por('lupa do topo', document.querySelector('.lupa-da-barra'));
+    if (caixas['lupa do topo']) caixas['lupa do topo'][1] = 0;
     const s = document.querySelector(sanfona);
     if (s) {
       const b = s.getBoundingClientRect();
@@ -176,7 +219,7 @@ const GRAVAR = ([raiz, sanfona, pecas, dosDias]) => {
     }
     caixas['página'] = [0, 0, document.documentElement.clientWidth, document.documentElement.scrollHeight];
     const conteudo = [...(s?.querySelectorAll('.pauta-turnos, .pauta-fechado-editores, .agenda-dia-aberto') ?? [])];
-    q.push({ t: performance.now(), caixas, dias: [...(s?.querySelectorAll('.sanfona-dia[data-dia], .sanfona-so-o-dia') ?? [])].map((e) => e.dataset.dia).join(' '), aberto: s?.querySelector('.sanfona-dia.aberto, .sanfona-so-o-dia')?.dataset.dia ?? '', lendo: !s, conteudo: conteudo.length, rolagem: scrollY });
+    q.push({ t: performance.now(), caixas, dias: [...(s?.querySelectorAll('.sanfona-dia[data-dia], .sanfona-so-o-dia, .coluna, .cfg-arte-dia[data-dia]') ?? [])].map((e) => e.dataset.dia ?? e.getAttribute('aria-label')).join(' '), aberto: s?.querySelector('.sanfona-dia.aberto, .sanfona-so-o-dia')?.dataset.dia ?? '', lendo: !s || (s.matches('.cfg-arte-grade') && !s.querySelector('.cfg-arte-celula')), conteudo: conteudo.length, rolagem: scrollY });
     if (window.__gravando) requestAnimationFrame(ler);
   };
   requestAnimationFrame(ler);
@@ -190,12 +233,14 @@ const quadrosDe = async (p, tela, agir, { espera = 1100 } = {}) => {
 };
 
 /** Quanto cada peça andou da caixa de antes (o maior desvio), em quantos movimentos (dois quadros parados separam um do
-    outro, e a volta conta outro) e se sumiu da tela. `cresceu`: quanto a altura mudou. */
+    outro, e a volta conta outro) e se sumiu da tela. `cresceu`: quanto a altura mudou (o conteúdo, atrás da borda do lugar
+    que ainda anima, já tem a dele: ela não conta como movimento). */
 function movimentos(quadros) {
   const nomes = new Set(quadros.flatMap((q) => Object.keys(q.caixas)));
   const saida = {};
   for (const nome of nomes) {
     let andou = 0;
+    let deLado = 0;
     let cresceu = 0;
     let vezes = 0;
     let parados = 2;
@@ -211,9 +256,10 @@ function movimentos(quadros) {
       }
       antes ??= c;
       andou = Math.max(andou, Math.abs(c[0] - antes[0]), Math.abs(c[1] - antes[1]), Math.abs(c[2] - antes[2]));
+      deLado = Math.max(deLado, Math.abs(c[0] - antes[0]), Math.abs(c[2] - antes[2]));
       cresceu = Math.max(cresceu, Math.abs(c[3] - antes[3]));
       if (ultimo) {
-        const passo = c.map((v, i) => (Math.abs(v - ultimo[i]) < 0.3 ? 0 : v - ultimo[i]));
+        const passo = c.slice(0, 3).map((v, i) => (Math.abs(v - ultimo[i]) < 0.3 ? 0 : v - ultimo[i]));
         if (passo.every((v) => !v)) parados++;
         else {
           if (parados >= 2) (vezes++, (lado = [0, 0, 0, 0]));
@@ -224,7 +270,7 @@ function movimentos(quadros) {
       }
       ultimo = c;
     }
-    saida[nome] = { andou: Math.round(andou * 10) / 10, cresceu: Math.round(cresceu * 10) / 10, vezes, quadrosFora };
+    saida[nome] = { andou: Math.round(andou * 10) / 10, deLado: Math.round(deLado * 10) / 10, cresceu: Math.round(cresceu * 10) / 10, vezes, quadrosFora };
   }
   return saida;
 }
@@ -256,7 +302,8 @@ const TROCAS = {
   'teclado →': (p, tela) => tela === 'pauta' && p.keyboard.press('ArrowRight'),
   'teclado ←': (p, tela) => tela === 'pauta' && p.keyboard.press('ArrowLeft'),
   // o seletor do dia: a Agenda só o tem no celular (no computador, os 7 dias ficam abertos)
-  'clique num dia': (p, tela) => (tela === 'pauta' || p.viewportSize().width < 700) && p.locator(`${TELAS[tela].sanfona} :is(.sanfona-cab, .sanfona-celula)`).nth(1).click(),
+  // sem o Playwright rolar até o dia: a rolagem no meio contaria como outro movimento
+  'clique num dia': (p, tela) => (tela === 'pauta' || (tela === 'agenda' && p.viewportSize().width < 700)) && p.locator(`${TELAS[tela].sanfona} :is(.sanfona-cab, .sanfona-celula)`).nth(1).evaluate((b) => b.click()),
 };
 
 /** Com CASO=expressão, só os casos que batem com ela ("^pauta 1440$"). */
@@ -287,16 +334,31 @@ async function medirTudo(navegador, s, arquivo) {
 /* ---------- a conferência ---------- */
 
 const meioDe = ([, y, , altura]) => y + altura / 2;
-/** O que esta troca tirou do lugar, em texto. `soUmaVez`: a peça pode ir a um lugar novo, num movimento só (a primeira vez
-    de uma semana mais alta que as já vistas). */
-function foraDoLugar(quadros, { soUmaVez = false, menos = () => false, semanas: quantas = 1 } = {}) {
+/** Por onde a peça passou, com o instante de cada mudança: "0 ms: 32 412 1361 0, rolagem 0 → 380 ms: …". */
+const trilhaDe = (quadros, nome) =>
+  quadros
+    .filter((q) => q.caixas[nome])
+    .map((q) => [Math.round(q.t - quadros[0].t), `${q.caixas[nome].map(Math.round).join(' ')}, rolagem ${Math.round(q.rolagem)}`])
+    .filter(([, c], i, tudo) => c !== tudo[i - 1]?.[1])
+    .map(([t, c]) => `${t} ms: ${c}`)
+    .join(' → ');
+/** O que esta troca tirou do lugar, em texto. */
+function foraDoLugar(quadros, { tela, largura, menos = () => false, semanas: quantas = 1 }) {
   const erros = [];
   for (const [nome, m] of Object.entries(movimentos(quadros))) {
-    // a barra da página acompanha o conteúdo dos dias; o "voltar para hoje" aparece e some no lugar dele
-    if (nome === 'página' || menos(nome)) continue;
+    // a barra da página acompanha o conteúdo dos dias, mas não aparece nem some; o "voltar para hoje" aparece e some no
+    // lugar dele
+    if (nome === 'página') {
+      if (m.deLado) erros.push(`a barra de rolagem apareceu ou sumiu (${m.deLado} px)`);
+      continue;
+    }
+    if (menos(nome)) continue;
     if (nome !== 'voltar para hoje' && m.quadrosFora) erros.push(`${nome}: sumiu em ${m.quadrosFora} quadros`);
-    if (!soUmaVez && (m.andou > 1 || m.cresceu > 1)) erros.push(`${nome}: andou ${m.andou} px e mudou ${m.cresceu} px de altura`);
-    if (m.vezes > 1) erros.push(`${nome}: ${m.vezes} movimentos`);
+    if (embaixo(tela, largura, nome)) {
+      if (m.deLado > 1) erros.push(`${nome}: andou ${m.deLado} px para o lado`);
+    } else if (m.andou > 1 || m.cresceu > 1) erros.push(`${nome}: andou ${m.andou} px e mudou ${m.cresceu} px de altura`);
+    // sem movimento, cada semana que passa leva o que está embaixo ao lugar dela
+    if (m.vezes > quantas) erros.push(`${nome}: ${m.vezes} movimentos (${trilhaDe(quadros, nome)})`);
   }
   // na mesma linha, nada encosta no vizinho nem passa da borda da semana
   const { semana, ...caixas } = quadros.at(-1).caixas;
@@ -310,31 +372,96 @@ function foraDoLugar(quadros, { soUmaVez = false, menos = () => false, semanas: 
   return erros;
 }
 function conferir(falhas, nome, quadros, o) {
-  const erros = foraDoLugar(quadros, o);
+  dizer(falhas, nome, foraDoLugar(quadros, o));
+}
+function dizer(falhas, nome, erros) {
   console.log(`${erros.length ? 'FALHOU' : 'ok'} · ${nome}`);
   for (const e of erros.slice(0, 6)) console.log(`    ${e}`);
   if (erros.length) falhas.push(nome);
 }
 
+/** O branco que a troca deixou: quanto a página encolhe com os lugares guardados na altura do conteúdo. */
+const brancoQueFicou = (p) =>
+  p.evaluate(() => {
+    const altura = () => document.documentElement.scrollHeight;
+    const antes = altura();
+    const solto = document.createElement('style');
+    solto.textContent = '.lugar-guardado { height: auto !important; min-height: 0 !important; }';
+    document.head.append(solto);
+    const branco = antes - altura();
+    solto.remove();
+    return branco > 1 ? [`${branco} px de branco depois de assentar`] : [];
+  });
+
+/** A página rolada: a primeira peça à vista na janela, mesmo que só em parte (a seta, a "Minha pauta" ou a semana), fica onde
+    está. Sem a seta à vista, ela pode ir ao lugar novo com o que muda em cima dela, desde que a página não role junto. */
+function pulouNaJanela(quadros) {
+  const naJanela = (q, nome) => q.caixas[nome] && q.caixas[nome][1] - q.rolagem;
+  const maior = (v) => Math.round(Math.max(...v.map((y) => Math.abs(y - v[0]))));
+  const primeira = ['seta ›', 'Minha pauta', 'semana'].find((nome) => naJanela(quadros[0], nome) + quadros[0].caixas[nome]?.[3] > 0);
+  const rolagens = quadros.map((q) => q.rolagem);
+  const rolou = maior(rolagens) > 1;
+  const andou = primeira ? maior(quadros.map((q) => naJanela(q, primeira))) : 0;
+  if (andou > 1 && (rolou || primeira === 'seta ›')) return [`${primeira}: andou ${andou} px na janela, com a rolagem de ${rolagens[0]} a ${rolagens.at(-1)} (${trilhaDe(quadros, primeira)})`];
+  return primeira === 'seta ›' && rolou ? [`a rolagem foi de ${rolagens[0]} a ${rolagens.at(-1)}`] : [];
+}
+/** O toque sem o Playwright rolar a página até o botão. */
+const tocar = (p, sentido) => p.evaluate((nome) => document.querySelector(`button[aria-label="${nome}"]`).click(), sentido > 0 ? 'Próxima semana' : 'Semana anterior');
+
+async function conferirRolada(falhas, t, tela, caso, espera) {
+  const { p } = t;
+  for (const [onde, parte] of [['no topo', 0], ['no meio', 0.5], ['no fim', 1]]) {
+    for (const [nome, agir] of [['cheia → vazia', () => tocar(p, 1)], ['vazia → cheia', () => tocar(p, -1)], ['três para trás', () => TROCAS['três setas para trás, rápido'](p)], ['pouca → muita', () => tocar(p, 1)], ['duas para a frente', async () => { for (let i = 0; i < 2; i++) await tocar(p, 1); }]]) {
+      await p.evaluate((parte) => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * parte), parte);
+      await p.waitForTimeout(150);
+      dizer(falhas, `${caso} · rolada ${onde}, ${nome}`, pulouNaJanela(await quadrosDe(p, tela, agir, { espera })));
+    }
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.waitForTimeout(150);
+    dizer(falhas, `${caso} · de volta ao alto`, await brancoQueFicou(p));
+  }
+}
+
 async function conferirTudo(navegador, s) {
   const falhas = [];
-  const casos = [['pauta', 1440, {}], ['pauta', 768, {}], ['pauta', 390, {}], ['pauta', 360, {}], ['pauta', 1440, { atraso: 1500 }], ['agenda', 1440, { criterio: 'exibicao' }], ['agenda', 1440, { criterio: 'entrada' }], ['agenda', 768, { criterio: 'exibicao' }], ['agenda', 390, { criterio: 'exibicao' }], ['agenda', 360, { criterio: 'exibicao' }], ['pauta', 1440, { reduzido: true }]];
+  const daPauta = [[1440, {}], [1024, {}], [768, {}], [390, {}], [360, {}], [1440, { atraso: 1500 }], [1440, { reduzido: true }]];
+  const daAgenda = [[1440, { criterio: 'exibicao' }], [1440, { criterio: 'entrada' }], [768, { criterio: 'exibicao' }], [390, { criterio: 'exibicao' }], [360, { criterio: 'exibicao' }]];
+  const casos = [
+    ...daPauta.map(([l, o]) => ['pauta', l, o]),
+    ...daAgenda.map(([l, o]) => ['agenda', l, o]),
+    ...[1440, 768, 390, 360].map((l) => ['filmes', l, {}]),
+    ...[1440, 768, 390].flatMap((l) => [['escala', l, {}], ['escala', l, { atraso: 700 }]]),
+  ];
   for (const [tela, largura, o] of casos) {
     const caso = `${tela} ${largura}${o.criterio ? ` ${o.criterio}` : ''}${o.atraso ? ' servidor lento' : ''}${o.reduzido ? ' movimento reduzido' : ''}`;
     if (!doCaso(caso)) continue;
     const t = await abrir(navegador, s, tela, largura, o);
     const espera = 1100 + 2 * (o.atraso ?? 0);
-    // a primeira volta pelas semanas: o que cresce vai ao lugar novo num movimento só
-    for (const n of [1, 1, -1, -1, -1, -1, -1, 1]) conferir(falhas, `${caso} · a primeira volta (${n})`, await quadrosDe(t.p, tela, () => seta(t.p, n), { espera }), { soUmaVez: true });
-    if (o.atraso) conferir(falhas, `${caso} · três setas até uma semana não lida`, await quadrosDe(t.p, tela, () => TROCAS['três setas para trás, rápido'](t.p), { espera }));
+    const onde = { tela, largura };
+    if (tela === 'escala') {
+      // a seta segurada por semanas que ainda não chegaram
+      const segurar = () => t.p.evaluate(async () => {
+        for (let i = 0; i < 8; i++) (document.querySelector('button[aria-label="Próxima semana"]').click(), await new Promise((ok) => setTimeout(ok, 60)));
+      });
+      await t.p.locator('button[aria-label="Próxima semana"]').evaluate((b) => b.scrollIntoView({ block: 'center' }));
+      const quadros = await quadrosDe(t.p, tela, segurar, { espera: espera + 600 });
+      conferir(falhas, `${caso} · segurando a seta`, quadros, onde);
+      dizer(falhas, `${caso} · segurando a seta, a página`, pulouNaJanela(quadros));
+    }
+    for (const n of [1, 1, -1, -1, -1, -1, -1, 1]) {
+      conferir(falhas, `${caso} · a primeira volta (${n})`, await quadrosDe(t.p, tela, () => seta(t.p, n), { espera }), onde);
+      dizer(falhas, `${caso} · o branco (${n})`, await brancoQueFicou(t.p));
+    }
+    if (o.atraso) conferir(falhas, `${caso} · três setas até uma semana não lida`, await quadrosDe(t.p, tela, () => TROCAS['três setas para trás, rápido'](t.p), { espera }), onde);
     await t.p.locator('.voltar-hoje').click();
     await t.p.waitForTimeout(espera);
+    if (tela === 'pauta') await conferirRolada(falhas, t, tela, caso, espera);
     for (const [nome, agir] of Object.entries(TROCAS)) {
       // o dia escolhido abre a coluna dele: aí quem não anda é o resto da tela
       const menos = nome === 'clique num dia' ? (peca) => / \d$/.test(peca) : undefined;
       // sem movimento, cada toque troca na hora
       const semanas = o.reduzido && nome.startsWith('três') ? 3 : 1;
-      conferir(falhas, `${caso} · ${nome}`, await quadrosDe(t.p, tela, () => agir(t.p, tela), { espera }), { menos, semanas });
+      conferir(falhas, `${caso} · ${nome}`, await quadrosDe(t.p, tela, () => agir(t.p, tela), { espera }), { ...onde, menos, semanas });
     }
     await t.fechar({ conferir: false });
   }
@@ -359,7 +486,17 @@ async function filmar(navegador, s, pasta) {
       window.__toques = [];
       addEventListener('click', () => window.__toques.push(performance.timeOrigin + performance.now()), true);
     });
-    for (const sentido of [1, 1, -1, -1]) (await seta(t.p, sentido), await t.p.waitForTimeout(1200));
+    // rolada até a seta encostar no alto da janela; depois, no fim da página
+    await t.p.evaluate((raiz) => scrollTo(0, document.querySelector(raiz).querySelector('button[aria-label="Próxima semana"]').getBoundingClientRect().top + scrollY - 12), TELAS[tela].raiz);
+    for (const sentido of [1, 1, -1, -1]) (await tocar(t.p, sentido), await t.p.waitForTimeout(1200));
+    await TROCAS['três setas para trás, rápido'](t.p);
+    await t.p.waitForTimeout(1200);
+    for (const sentido of [1, 1, 1]) {
+      await t.p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await t.p.waitForTimeout(400);
+      await tocar(t.p, sentido);
+      await t.p.waitForTimeout(1200);
+    }
     // o relógio da página é o de mentira; o dos quadros, o de verdade
     const atraso = Date.now() - (await t.p.evaluate(() => performance.timeOrigin + performance.now()));
     writeFileSync(join(destino, 'toques.json'), JSON.stringify((await t.p.evaluate(() => window.__toques)).map((x) => x + atraso)));

@@ -13,7 +13,7 @@ import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { DiaAbertoDaPauta, DiaFechadoDaPauta } from './PautaNaSanfona';
 import { ParaEscalarNaPauta } from './ParaEscalarNaPauta';
-import { SanfonaDaSemana } from './SanfonaDaSemana';
+import { SanfonaDaSemana, useFaixaDaSanfona } from './SanfonaDaSemana';
 import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
@@ -217,6 +217,8 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
   }, [dados]); // eslint-disable-line react-hooks/exhaustive-deps
   const dias = diasDaSemana(segunda);
   const aberto = useDiaNaTroca(diaEscolhidoNaSanfona(dias, pedido, hoje), dias, segunda === alvo);
+  // só no celular o dia escolhido troca de uma vez; nas outras larguras, a sanfona anima as colunas
+  const celular = useFaixaDaSanfona() === 'celular';
   // o que sobrou sem editor (o cartão do dia), só para a coordenação e os editores (#172)
   const comSobra = !!dados && veOQueSobrou({ coordenacao: souCoordenacao(), editor: dados.voce.editor });
   return (
@@ -225,14 +227,14 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
         <p className="pauta-lendo">Lendo a pauta…</p>
       ) : (
         <>
-          <LugarGuardado vez={aberto}>
+          <LugarGuardado segura={!troca.assentou} vez={aberto}>
             <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
           </LugarGuardado>
-          <LugarGuardado vez={aberto}>
+          <LugarGuardado segura={!troca.assentou} vez={aberto}>
             <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
           </LugarGuardado>
           <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
-          <LugarGuardado vez={aberto}>
+          <LugarGuardado segura={!troca.assentou} vez={celular ? aberto : undefined}>
             <SanfonaDaSemana
               dias={dias}
               aberto={aberto}

@@ -4,8 +4,8 @@ import { DIAS_POR_EXTENSO, partes } from './pecasDaPauta';
 import { SUAVE, TROCA_ENTRA_MS, TROCA_SAI, TROCA_SAI_MS, type Contagem } from './topoDaAgenda';
 import { semMovimento } from './util';
 
-/* A troca de dia ou de semana da Escala e da Sua semana (nasceu na Pauta, #162, que hoje usa a da
-   agenda), o movimento da agenda (trocaDeSemana.ts) um pouco mais largo:
+/* A troca de dia ou de semana da Sua semana (nasceu na Pauta, #162, que hoje usa a da agenda), o
+   movimento da agenda (trocaDeSemana.ts) um pouco mais largo:
    o que é do período que sai (os elementos com a classe `desliza`) anda para o lado contrário ao da navegação e some;
    só então o período novo entra, chegando do lado da navegação, em cascata curta. Um toque no meio de outra troca
    continua de onde a tela está. Com o movimento reduzido, só esmaece. */

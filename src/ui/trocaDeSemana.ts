@@ -96,6 +96,8 @@ export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: numb
 const SEQUENCIA_MS = SAI_MS + ENTRA_MS + 40;
 /** Na sequência, quanto esperar sem outro pedido até trocar. */
 const QUIETO_MS = 200;
+/** Quanto depois do último pedido a semana na tela já assentou: a altura só muda aí, e quem toca seguido não a vê andar. */
+const ASSENTA_MS = 320;
 
 /** O pedido que já pode entrar na tela: o `alvo` lido (`lida`) e, numa sequência de toques, só o último. Até lá, o de
     antes. Com o movimento reduzido, cada toque troca na hora: não há movimento para juntar. */
@@ -127,14 +129,24 @@ function useAlvoAssentado(alvo: number, lida: boolean): number {
 /**
  * A semana de uma sanfona, das setas até a tela: a `mostrada` só troca quando a pedida está lida, numa troca só
  * (useTrocaDeSemana), e o que estava na tela fica até lá. O `periodo` é a semana que o seletor escreve: conta junto com a
- * entrada da nova ou, quando ela demora, na hora do toque. `daSemana`: os elementos que trocam.
+ * entrada da nova ou, quando ela demora, na hora do toque. `assentou`: a pedida está na tela e não houve toque novo; até
+ * lá, o `LugarGuardado` segura a altura. `daSemana`: os elementos que trocam (`entra`, quando os que chegam são outros).
  */
-export function useSemanaPedida(raiz: RefObject<HTMLElement | null>, alvo: number, daSemana: string, lida = true): TrocaDeSemana & { periodo: number } {
+export function useSemanaPedida(raiz: RefObject<HTMLElement | null>, alvo: number, daSemana: string, lida = true, entra = daSemana): TrocaDeSemana & { periodo: number; assentou: boolean } {
   const assentado = useAlvoAssentado(alvo, lida);
-  const troca = useTrocaDeSemana(raiz, assentado, daSemana, daSemana, true, assentado !== alvo);
+  const troca = useTrocaDeSemana(raiz, assentado, daSemana, entra, true, assentado !== alvo);
   const periodo = useRef(alvo);
   if (assentado !== alvo || troca.mostrada === alvo) periodo.current = alvo;
-  return { ...troca, periodo: periodo.current };
+  const chegou = troca.mostrada === alvo;
+  const [assentada, setAssentada] = useState(alvo);
+  const pedidaEm = useRef(0);
+  useLayoutEffect(() => void (pedidaEm.current = performance.now()), [alvo]);
+  useEffect(() => {
+    if (!chegou) return;
+    const t = setTimeout(() => setAssentada(alvo), Math.max(0, pedidaEm.current + ASSENTA_MS - performance.now()));
+    return () => clearTimeout(t);
+  }, [chegou, alvo]);
+  return { ...troca, periodo: periodo.current, assentou: chegou && assentada === alvo };
 }
 
 /** O dia aberto na semana que está na tela (`dias`): enquanto ela não `chegou` à pedida, fica o mesmo lugar de antes (o

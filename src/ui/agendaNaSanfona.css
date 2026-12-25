@@ -2,7 +2,7 @@
    (sanfona.css); aqui, só o dia da Agenda. Nada de "unha". */
 
 .agenda-sanfona { margin-top: 4px; }
-/* as colunas ocupam o lugar guardado inteiro (LugarGuardado): na semana mais curta, continuam da mesma altura */
+/* as colunas ocupam o lugar guardado inteiro (LugarGuardado): enquanto ele encolhe ou cresce, vão junto */
 .agenda-sanfona .sanfona-colunas { flex: 1 0 auto; }
 
 /* o dia: os minicards empilhados na coluna dele (#455), um embaixo do outro; no celular, o dia escolhido, um por linha */
