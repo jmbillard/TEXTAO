@@ -4,8 +4,13 @@
    desenvolvimento) entra. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { hashDaVitrine, lerCatalogo, podeVerAVitrine, vitrineDoHash } from '../src/modelo/vitrine';
+// no topo: carregar as peças todas conta na coleta do arquivo, e não no prazo de um teste
+import { Vitrine } from '../src/ui/Vitrine';
+import { VITRINE } from '../src/ui/vitrine/pecasDaVitrine';
 
 const CATALOGO = readFileSync(join(__dirname, '..', 'docs', 'componentes.md'), 'utf8');
 
@@ -54,8 +59,7 @@ describe('quem entra na Vitrine (#445)', () => {
 describe('as peças da Vitrine (#445)', () => {
   const entradas = lerCatalogo(CATALOGO);
 
-  it('toda entrada do catálogo tem a sua vitrine, mora dentro de outra que tem, ou diz por que está "sem vitrine ainda"', async () => {
-    const { VITRINE } = await import('../src/ui/vitrine/pecasDaVitrine');
+  it('toda entrada do catálogo tem a sua vitrine, mora dentro de outra que tem, ou diz por que está "sem vitrine ainda"', () => {
     const faltam = entradas.filter((e) => !VITRINE[e.id]).map((e) => e.id);
     expect(faltam).toEqual([]);
     for (const [id, p] of Object.entries(VITRINE)) {
@@ -65,8 +69,7 @@ describe('as peças da Vitrine (#445)', () => {
     }
   });
 
-  it('nada na Vitrine que não esteja no catálogo', async () => {
-    const { VITRINE } = await import('../src/ui/vitrine/pecasDaVitrine');
+  it('nada na Vitrine que não esteja no catálogo', () => {
     const ids = new Set(entradas.map((e) => e.id));
     expect(Object.keys(VITRINE).filter((id) => !ids.has(id))).toEqual([]);
   });
@@ -77,10 +80,6 @@ describe('a tela da Vitrine (#445)', () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
-    const { createElement, act } = await import('react');
-    const { createRoot } = await import('react-dom/client');
-    const { Vitrine } = await import('../src/ui/Vitrine');
-    const { VITRINE } = await import('../src/ui/vitrine/pecasDaVitrine');
     const caixa = document.createElement('div');
     document.body.append(caixa);
     const raiz = createRoot(caixa);
@@ -107,5 +106,6 @@ describe('a tela da Vitrine (#445)', () => {
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     caixa.remove();
     vi.unstubAllGlobals();
-  });
+    // montar as mais de 170 peças leva o tempo que leva: 2 s com a máquina livre, 5 s com o dobro de trabalho que núcleos
+  }, 20_000);
 });

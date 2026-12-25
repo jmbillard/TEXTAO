@@ -146,7 +146,8 @@ describe('a troca do title', () => {
       const d = document.createElement('div');
       d.innerHTML = '<button id="nova" title="Nova Produção"><i></i><span class="escondido">Nova</span></button><button id="outro" title="Fechar o card">Fechar</button>';
       document.body.append(d);
-      await esperar();
+      // só as microtarefas (o observador): com um `setTimeout`, o quadro do lote podia passar na frente, na máquina cheia
+      await Promise.resolve();
       const [nova, outro] = ['nova', 'outro'].map((id) => document.getElementById(id)!);
       expect(diario.filter((l) => l.startsWith('ler'))).toEqual([]);
       expect(dicaDe(nova)).toBe('Nova Produção');

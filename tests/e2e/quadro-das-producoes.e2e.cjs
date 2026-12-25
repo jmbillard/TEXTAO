@@ -561,9 +561,15 @@ async function aDock(m) {
     ok('as praças da Dock: sem nada à vista, o aviso no lugar do quadro, com o desligar');
 
     // recolher: a largura desliza; recolhida, os mesmos separadores e os filtros sem a contagem; fica lembrada
+    // o transitionrun anota a transição: ler a animação em curso depois do clique falhava com a máquina cheia, quando ela
+    // já tinha terminado
+    await dock(p).evaluate((d) => {
+      d.transicoesVistas = [];
+      d.addEventListener('transitionrun', (e) => e.target === d && d.transicoesVistas.push(e.propertyName));
+    });
     await recolher.click();
-    assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
     await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
+    assert.ok((await dock(p).evaluate((d) => d.transicoesVistas)).includes('width'), 'a largura desliza');
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 2, 'o fio depois do abrir e entre as duas seções');
     assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'recolhida, sem o subgrupo');
@@ -701,6 +707,7 @@ const listaDoSubgrupo = (p) => p.locator('.escolha-no-balao-lista');
 /** A `EscolhaNoBalao` não reabre no clique que vem logo depois de fechar (o clique que fecha não pode reabrir). */
 const fechouOBalao = async (p) => {
   await listaDoSubgrupo(p).waitFor({ state: 'detached' });
+  // o tempo é o assunto: a EscolhaNoBalao ignora o clique na pílula por 250 ms depois de fechar (BalaoDeEscolha.tsx)
   await p.waitForTimeout(300);
 };
 const escolherOSubgrupo = async (p, id) => {

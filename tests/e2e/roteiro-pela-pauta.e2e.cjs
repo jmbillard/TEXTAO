@@ -32,6 +32,7 @@ const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { modoFolha } = require('./escrita/comum.cjs');
 const { rolagemNosCantos, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
+const { assentou } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -424,7 +425,7 @@ async function aListaCabe(p, onde) {
 async function aListaCabeEmTodas(p, onde) {
   for (const [width, height] of [[667, 375], [768, 1024], [390, 664]]) {
     await p.setViewportSize({ width, height });
-    await p.waitForTimeout(200);
+    await assentou(p);
     await aListaCabe(p, `${onde} a ${width} px`);
   }
 }
@@ -436,7 +437,7 @@ async function aNotaNoToque(p, onde) {
   assert.equal(await nota.getAttribute('enterkeyhint'), 'done', `${onde}: o teclado diz concluir`);
   await nota.focus();
   await p.setViewportSize({ width: 844, height: 390 });
-  await p.waitForTimeout(200);
+  await assentou(p);
   assert.equal(await focoEm(p), 'decup-nota', `${onde}: girar o aparelho não tira o foco da nota`);
   await p.setViewportSize({ width: 390, height: 664 });
   await nota.fill('antes depois');

@@ -24,7 +24,8 @@ const avisar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (dados?: Record<string, DadosDoArquivo>) =>
   act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar, dados, roteiro: 'escrito-ficticio-01', adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
-const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
+// o diálogo só lê o tamanho: o arquivo vai vazio, com o `size` declarado (2,4 GB de bytes de verdade passavam do prazo do teste)
+const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => Object.defineProperty(new File([], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() }), 'size', { value: bytes });
 const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
 const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
 const valorDoCampo = () => {

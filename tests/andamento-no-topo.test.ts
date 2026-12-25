@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { resumoNoTopoDoAndamento } from '../src/ui/Andamento';
 
-const dados = (falta: string[]) => ({ falta, foraDoAr: null, painel: null, lidoEm: null, etapas: [] }) as unknown as Parameters<typeof resumoNoTopoDoAndamento>[0];
+const dados = (falta: string[]) => ({ falta, foraDoAr: null, painel: null, lidoEm: null, etapas: [], repo: '' });
 
 describe('o resumo no topo do Andamento (#634)', () => {
   it('com o que falta no Portainer e sem leitura, a linha fica vazia: quem diz é o aviso', () => {
