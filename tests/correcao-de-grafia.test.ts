@@ -83,6 +83,8 @@ describe('a letra da chamada no fim não é código: o D como o B e o C', () => 
     for (const [nome, sem] of [
       ['Copa 28/12/2026 A', 'Copa 28/12/2026'],
       ['Copa 28/12/26 A', 'Copa 28/12/26'],
+      ['Copa 28/12 2026 A', 'Copa 28/12 2026'],
+      ['Copa 28/12 2026 A V2', 'Copa 28/12 2026 V2'],
       ['Copa 28/12/2026 A V2', 'Copa 28/12/2026 V2'],
       ['Copa 28/12/2026-2 A', 'Copa 28/12/2026-2'],
       ['Copa 28/12/2026 SP A', 'Copa 28/12/2026 SP'],

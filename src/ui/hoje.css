@@ -1,6 +1,6 @@
 /* O Hoje (#269): a tela inicial. A página na largura do quadro, com a margem da barra do topo; o título "Hoje" com o dia
    e, embaixo, o arranjo em colunas (hoje-colunas, mais abaixo), em todas as vistas. */
-.hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
+.hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px var(--margem-do-logo) 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
 .hoje-cabeca { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
 .hoje-falha { margin: 0; color: var(--falta); }
 
@@ -97,7 +97,7 @@
 /* o tablet: as duas colunas de trabalho lado a lado, o lado (os Avisos) em cima e o Chegou embaixo */
 /* o celular */
 @media (max-width: 700px) {
-  .hoje-pagina { padding: 14px 32px 64px; gap: 16px; }
+  .hoje-pagina { padding: 14px var(--margem-do-logo) 64px; gap: 16px; }
   .hoje-aviso { padding-right: 8px; }
   .hoje-aviso-abre { padding: 12px 4px 12px 16px; }
   /* o × no tamanho do dedo */
@@ -429,6 +429,3 @@
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }
-
-/* a margem do logo (#634): 16 px só onde a barra do topo também usa 16 */
-@media (max-width: 600px) { .hoje-pagina { padding-inline: 16px; } }

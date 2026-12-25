@@ -128,6 +128,19 @@ describe('o ydoc dos roteiros de fora parados', () => {
     expect(JSON.parse(String(db.prepare("SELECT doc FROM roteiros WHERE id = 'parado'").get()?.doc))).toEqual(ROTEIRO.doc);
   });
 
+  it('fica no que tem um texto que o roteiro ainda não tem (o escrito sem rede, entregue depois)', async () => {
+    const { db } = await comApp();
+    for (const [id, texto] of [['igual', 'A GRANDE FESTA'], ['a-mais', 'A GRANDE FESTA NA PRAÇA']]) {
+      roteiro(db, id);
+      const d = new Y.Doc();
+      const p = new Y.XmlElement('paragraph');
+      p.insert(0, [new Y.XmlText(texto)]);
+      d.getXmlFragment('doc').insert(0, [p]);
+      db.prepare('UPDATE roteiros SET ydoc = ? WHERE id = ?').run(Y.encodeStateAsUpdate(d), id);
+    }
+    expect(esvaziarYdocsParados(db, { agora: AGORA })).toEqual(['igual']);
+  });
+
   it('a reabertura do roteiro esvaziado preenche a sala de novo a partir do texto (semear)', async () => {
     const { db, app, ana } = await comApp();
     roteiro(db, 'parado');

@@ -839,7 +839,7 @@ export function criarTrello(env, deps = {}) {
     const vt = /\bVt\b/i.test(claquete) || /\bVt\b/i.test(r.original?.nome ?? '');
     const lista = (vt && c.listas.VT) || daPraca.entrada || c.listas.padrao;
     if (!lista) throw new Error(`Não há lista de entrada para ${praca} no Trello (TRELLO_LISTA_${praca}).`);
-    if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem TRELLO_LISTA_${praca}: o card de ${praca} foi para a lista padrão (TRELLO_LISTA)`);
+    if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem lista de entrada (TRELLO_LISTA_${praca}): o card de ${praca} foi para a lista padrão (TRELLO_LISTA)`);
 
     // o PDF não depende do card: começa agora, enquanto o card é criado e preenchido
     const pdfPronto = tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
@@ -1030,7 +1030,7 @@ export function criarTrello(env, deps = {}) {
     const entradaDaPraca = daConfiguracao || daPraca.entrada;
     const lista = (vt && c.listas.VT) || entradaDaPraca || c.listas.padrao;
     if (!lista) throw new Error(`Não há lista de entrada para ${praca || daPraca.sigla} no Trello (TRELLO_LISTA_${praca || daPraca.sigla})`);
-    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
+    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem lista de entrada (TRELLO_LISTA_${daPraca.sigla}): o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
     // a etiqueta que já existe no quadro (#282: a dos Filmes, pelo pedido dos Filmes)
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), etiquetas, data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
     const achada = await tentar('achar a atração', () => acharAtracao(claquete, atracao));

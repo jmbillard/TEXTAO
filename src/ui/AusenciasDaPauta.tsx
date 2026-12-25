@@ -4,7 +4,7 @@ import { iniciais } from '../dados/cores';
 import { motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { Icone } from './icones';
-import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { ContaDaColuna, DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
 import { BotaoDeIncluir, Vazio } from './pecas';
 
@@ -119,7 +119,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
   return (
     <section className="coluna-caixa coluna-ausentes aus-painel" aria-label="Ausentes">
       <h2 className="coluna-rotulo">
-        Ausentes <span className="coluna-n"><span className="algarismos">{doDia.fora.length}</span></span>
+        Ausentes <ContaDaColuna n={doDia.fora.length} />
       </h2>
       {doDia.fora.length ? (
         <ul className="aus-ausentes">

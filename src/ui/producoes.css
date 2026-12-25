@@ -70,6 +70,9 @@
 .prod-pilha { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
 .prod-pilha::-webkit-scrollbar { display: none; }
 @media (min-width: 601px) { .prod-pilha { margin: -3px -32px calc(-1 * var(--alcance-da-sombra)) calc(-1 * var(--margem)); padding: 3px 32px var(--alcance-da-sombra) var(--margem); } }
+/* #643: com o foco, as folgas de cima e dos lados encolhem até o contorno, que fica inteiro por dentro do corte da área */
+.prod-pilha:focus-visible { outline-offset: -2px; }
+@media (min-width: 601px) { .prod-pilha:focus-visible { margin-top: 0; margin-inline: -5px; padding-top: 0; padding-inline: 5px; } }
 .prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
 /* (na pilha, cada recolhida tem a largura da coluna, a mesma de antes: --bloco-recolhido) */
 .prod-pilha > .prod-bloco, .prod-pilha > .prod-bloco.recolhido { flex: none; align-self: stretch; }
@@ -724,7 +727,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 /* ---------- celular: como antes, as praças e as etapas uma embaixo da outra ---------- */
 @media (max-width: 600px) {
   .pagina.producoes { display: block; height: auto; min-height: 100vh; }
-  .prod-pagina { gap: 22px; padding: 14px 16px 80px; }
+  .prod-pagina { gap: 22px; padding: 14px var(--margem-do-logo) 80px; }
   .prod-pagina > .prod-blocos { display: flex; flex-direction: column; gap: 22px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
   .prod-bloco { padding: 12px 12px 14px; }
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
@@ -983,4 +986,4 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 }
 
 /* nas Produções da edição, com o título à vista, a margem do logo e a altura do título das outras telas (#634) */
-@media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: 32px; padding-top: 14px; } }
+@media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: var(--margem-do-logo); padding-top: 14px; } }

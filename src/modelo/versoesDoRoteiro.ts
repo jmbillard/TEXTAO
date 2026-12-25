@@ -117,7 +117,7 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
 }
 
 /** O que cabe entre a data e a letra A: o ano, a versão ("-2", "V2") e a manutenção. */
-const ENTRE_A_DATA_E_O_A = /^(?:[/.]\d{2,4})?(?:\s*-\s*\d+|[\s_-]+V[1-9]\d{0,2}|\s+(?:MNT|MANUT))*$/i;
+const ENTRE_A_DATA_E_O_A = /^(?:[/.]\d{2,4}|\s+20\d{2})?(?:\s*-\s*\d+|[\s_-]+V[1-9]\d{0,2}|\s+(?:MNT|MANUT))*$/i;
 
 /** O nome sem a letra A logo depois da data, do "-2" ou da praça ("Feira 28/12 A", "Feira 28/12 A V2", "Feira 28/12 A
     (AH)"): é a primeira chamada, que fica sem letra. O A de outro lugar é do nome ("Copa 28/12 Serie A"). */

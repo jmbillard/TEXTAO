@@ -308,6 +308,31 @@ describe('Artes do card', () => {
     await outro;
   });
 
+  it('a releitura que chega com um pedido a caminho vai de novo quando ele termina, uma vez; a que vale, não', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    const reler = vi.fn();
+    const salvando = artes.entrar();
+    const leve = artes.leitura(reler);
+    expect(leve()).toBe(false);
+    expect(leve()).toBe(false);
+    const outro = artes.entrar();
+    salvando.sair();
+    expect(reler).not.toHaveBeenCalled();
+    outro.sair();
+    expect(reler).toHaveBeenCalledTimes(1);
+    // o pedido que começou e terminou enquanto a releitura ia: ela vai de novo na hora
+    const lenta = artes.leitura(reler);
+    artes.entrar().sair();
+    expect(reler).toHaveBeenCalledTimes(1);
+    expect(lenta()).toBe(false);
+    expect(reler).toHaveBeenCalledTimes(2);
+    // sem pedido no meio, nada se relê
+    expect(artes.leitura(reler)()).toBe(true);
+    artes.entrar().sair();
+    expect(reler).toHaveBeenCalledTimes(2);
+  });
+
   it('a resposta que não é do último pedido não é entregue às telas, mas o card da tela é', async () => {
     const servidor = adaptadorEmMemoria({ artes: [arte('GC'), arte('VINHETA')] });
     const artes = criarArtesDoCard(servidor);

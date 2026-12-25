@@ -33,7 +33,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
 import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
-import { ResumoDoEnvio } from './ResumoDoEnvio';
+import { ResumoDosCards } from './ResumoDosCards';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
 
@@ -281,7 +281,7 @@ function Sequencia({
             </section>
           );
         })}
-        <ResumoDoEnvio
+        <ResumoDosCards
           className="sequencia-fim"
           previaId={previaId}
           seq={seq}

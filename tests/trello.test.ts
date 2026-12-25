@@ -409,6 +409,34 @@ describe('envio para o Trello', () => {
       expect(valorDe(await correr(trello.enviar({ meta, artes: ['UM'] }))).card.id).toBe('card1');
       expect(t.noTrello.filter((p) => p.rota === '/cards' && !p.recusado)).toHaveLength(1);
     });
+
+    /** O Trello leva 28 s para ler o card do filme, na primeira vez: sobram 27 s do envio para o card nascer. */
+    const lentoNoFilme = () => {
+      const t = comRecusas(() => false);
+      let lento = true;
+      const buscar = async (e: string, init: RequestInit = {}) => {
+        if (lento && e.includes('/cards/cardFilme')) {
+          lento = false;
+          await new Promise((ok) => setTimeout(ok, 28_000));
+        }
+        return t.buscar(e, init);
+      };
+      return { t, trello: criarTrello({ ...ENV, TRELLO_CAMPOS_FILME: 'cIA' }, { buscar, consultar: banco({ sessao: true }).consultar }) };
+    };
+    const daSessao = { meta: { ...meta, programa: 'Sessão da Tarde' }, artes: ['UM'] };
+
+    it('com menos de 30 s de sobra, o card nem começa a nascer: o reenvio faria outro', async () => {
+      const { t, trello } = lentoNoFilme();
+      expect((await correr(trello.enviar(daSessao))).erro?.message).toMatch(/o envio passou do tempo/);
+      expect(t.noTrello.filter((p) => p.rota === '/cards')).toEqual([]);
+    });
+
+    it('o envio que falhou na fila não trava os seguintes', async () => {
+      const { t, trello } = lentoNoFilme();
+      expect((await correr(trello.enviar(daSessao))).erro).toBeTruthy();
+      expect(valorDe(await correr(trello.enviar(daSessao))).card.id).toBe('card1');
+      expect(itens(t.noTrello)).toEqual(['UM']);
+    });
   });
 
   it('juntos, os passos guardam a ordem que importa: os campos do filme por cima dos do envio, o link antes do PDF, a entrada no fim', async () => {
@@ -902,7 +930,7 @@ describe('uma entrada por praça', () => {
   it('praça sem a sua lista vai para a TRELLO_LISTA, com aviso', async () => {
     const r = await lista({ ...env, TRELLO_LISTA_IN: '' }, 'IN');
     expect(r.lista).toBe('listaPadrao');
-    expect(r.avisos.join(' ')).toContain('sem TRELLO_LISTA_IN');
+    expect(r.avisos.join(' ')).toContain('sem lista de entrada (TRELLO_LISTA_IN)');
   });
 });
 

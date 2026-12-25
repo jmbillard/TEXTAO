@@ -4,15 +4,12 @@
 .etapa-voltar { margin-top: 4px; }
 .etapa-da-claquete { width: min(640px, calc(100% - 48px)); margin: 48px auto 80px; display: grid; gap: 20px; }
 
-/* a linha: o campo de texto transparente em cima do espelho, que pinta a pílula de cada pedaço reconhecido (o espelho
-   tem as mesmas medidas do campo) */
+/* a linha: a `CampoQueQuebra` com o espelho, que pinta a pílula de cada pedaço reconhecido debaixo do texto */
 .etapa-linha { position: relative; border-bottom: 1.5px solid var(--regua-forte); transition: border-color var(--rapido) var(--suave); }
 .etapa-linha:focus-within { border-bottom-color: var(--tinta2); }
-.etapa-linha-espelho,
-.etapa-linha-campo { box-sizing: border-box; width: 100%; margin: 0; padding: 8px 6px; font: 400 22px/36px var(--sans); letter-spacing: 0; word-spacing: 0.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* quem dá a altura é o espelho: a linha comprida quebra e o campo cresce com ela (#631) */
-.etapa-linha-espelho { position: relative; color: transparent; pointer-events: none; }
-.etapa-linha-campo { position: absolute; inset: 0; height: 100%; display: block; overflow: hidden; resize: none; border: 0; outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
+.etapa-linha > .campo-que-quebra { font: 400 22px/36px var(--sans); letter-spacing: 0; word-spacing: 0.5em; }
+.campo-que-quebra > :is(.etapa-linha-campo, .campo-que-quebra-espelho) { padding: 8px 6px; border: 0; }
+.etapa-linha-campo { outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
 .etapa-linha-exemplo { word-spacing: normal; }
 .etapa-linha-campo::placeholder { color: var(--tinta3); word-spacing: normal; }
 
@@ -51,8 +48,7 @@
 
 @media (max-width: 600px) {
   .etapa-da-claquete { margin-top: 24px; }
-  .etapa-linha-espelho,
-  .etapa-linha-campo { font-size: 18px; }
+  .etapa-linha > .campo-que-quebra { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .etapa-veu { animation: none; }
