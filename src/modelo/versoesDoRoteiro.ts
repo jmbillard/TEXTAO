@@ -13,7 +13,7 @@ import { codigoDasVersoes, dataDaVersao, lerVersoes, lerVersoesConhecidas, MESES
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
-import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
+import { letraEVersaoNoFimDoNome, terminaNaLetraDaChamada } from './letraEVersao.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { codigosRegistrados, lerCodigoDeVersao, letrasDoUniverso, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
@@ -224,9 +224,6 @@ export function nomeSemOCodigo(nome: string): string {
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
 }
 
-/** As letras do dia que, sozinhas no fim do nome, são o código: a chamada não chega a elas. O D é a quarta chamada. */
-const LETRA_SOLTA_E_CODIGO = /^[MPNH]$/;
-
 /**
  * O nome da claquete nas listas da pauta, onde o código solto depois da data ("Feira 28/12 AH", também antes da praça)
  * é a mesma informação do sufixo: sai do nome quando há sufixo, para o código não aparecer duas vezes. Sem versão, o
@@ -240,7 +237,7 @@ export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[]): s
   const semPraca = lerVersoesConhecidas(texto, '').versoes.length ? texto : semPracaNoFim(texto);
   const { versoes: soltas, semVersao } = lerVersoesConhecidas(semPraca, '');
   const letra = letraEVersaoNoFimDoNome(semPraca)?.marca;
-  if (!soltas.length || (letra && !(LETRA_SOLTA_E_CODIGO.test(letra) && sufixo === `(${letra})`))) return texto;
+  if (!soltas.length || terminaNaLetraDaChamada(semPraca) || (letra && sufixo !== `(${letra})`)) return texto;
   return `${semVersao}${texto.slice(semPraca.length)}`;
 }
 

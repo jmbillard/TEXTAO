@@ -215,6 +215,25 @@ describe('"para escalar" na Pauta (#424)', () => {
     }
   });
 
+  it('a claquete de código solto no nome, posta no dia, fica ligada à Produção: na Pauta, no Montar e fora do "para escalar"', async () => {
+    const { db, chefe, lia } = await subir();
+    const CIRCO = `Circo Verde ${diaMes(AMANHA)}`;
+    const [id] = porProducoes(db, [`${CIRCO} AH`], { perto: hoje });
+    porProducoes(db, [NOVELA], { perto: hoje });
+    await montar(chefe);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: `${CIRCO} AH`, dia: AMANHA, editor: 'Elis Furtado' }) })).status).toBe(200);
+    const naPauta = async (quem: typeof chefe) => ((await (await quem(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura).linhas.filter((l) => l.editor === 'Elis Furtado').map((l) => [l.texto, l.producoes?.map((p) => p.id)]);
+    const foraDasListas = async () => {
+      for (const rota of ['/api/pauta/para-escalar', `/api/montar-pauta/claquetes?dia=${AMANHA}`]) expect(((await (await chefe(rota)).json()) as ParaEscalar).claquetes, rota).toEqual([]);
+    };
+    // o texto que a equipe recebe continua no padrão
+    expect(await naPauta(chefe)).toEqual([[`${CIRCO} (AH)`, [id]]]);
+    await foraDasListas();
+    await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
+    expect(await naPauta(lia)).toEqual([[`${CIRCO} (AH)`, [id]]]);
+    await foraDasListas();
+  });
+
   it('levar para o dia publicado grava só no rascunho: a publicação e o histórico ficam; a Pauta mostra "no rascunho" só a quem monta', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: hoje });

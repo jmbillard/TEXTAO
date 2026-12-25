@@ -17,6 +17,7 @@ import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './v
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { reconhecerPraca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
+import { terminaNaLetraDaChamada } from './letraEVersao.ts';
 
 export type TipoDaLinha = 'claquete' | 'tarefa' | 'aviso' | 'info';
 
@@ -626,9 +627,14 @@ export const pertoDoDia = (dia: string) => (p: Pick<ProducaoNaPauta, 'entradaEm'
 /** A chave da claquete sem o código das versões no fim ("Novela Sol 27/11 NAH" → "NOVELA SOL 27 11"). */
 const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l.semVersao);
 
-/** As Produções de um cruzamento, pela chave inteira e pela chave sem a praça. */
+/** O nome sem o código e o código das versões, no padrão: o que a gravação da pauta não muda ("28/12 AH" e "28/12 (AH)"). */
+const chaveComOCodigo = ({ semVersao, versoes }: Pick<LinhaDaPauta, 'semVersao' | 'versoes'>) => `${chaveSemVersao({ semVersao })} ${codigoDasVersoes(versoes)}`;
+
+/** As Produções de um cruzamento, pelas chaves em que cada tentativa procura. */
 interface ProducoesPelaChave {
   semPraca: (chave: string) => string;
+  /** só as de código solto no nome ("Feira 28/12 AH"): a chave inteira delas leva o código, e a da linha não */
+  deCodigoSolto: Map<string, ProducaoNaPauta[]>;
   exatas: Map<string, ProducaoNaPauta[]>;
   semAPraca: Map<string, ProducaoNaPauta[]>;
 }
@@ -638,23 +644,28 @@ const lembradas = new WeakMap<readonly ProducaoNaPauta[], ProducoesPelaChave>();
 function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): ProducoesPelaChave {
   const ja = lembradas.get(producoes);
   if (ja?.semPraca === semPraca) return ja;
+  const deCodigoSolto = new Map<string, ProducaoNaPauta[]>();
   const exatas = new Map<string, ProducaoNaPauta[]>();
   const semAPraca = new Map<string, ProducaoNaPauta[]>();
   const juntar = (mapa: Map<string, ProducaoNaPauta[]>, chave: string, p: ProducaoNaPauta) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), p]);
   for (const p of producoes) {
+    const nome = p.claquete.trimEnd();
     // a Produção gravada no padrão (#118) tem "(M)" onde a pauta escreve "(MES)"
-    const chave = chaveDaClaqueteNoPadrao(p.claquete);
+    const chave = chaveDaClaqueteNoPadrao(nome);
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
+    const lida = nome.endsWith(')') || terminaNaLetraDaChamada(nome) ? null : lerVersoesConhecidas(nome, '');
+    if (lida?.versoes.length) juntar(deCodigoSolto, chaveComOCodigo(lida), p);
   }
-  const novas = { semPraca, exatas, semAPraca };
+  const novas = { semPraca, deCodigoSolto, exatas, semAPraca };
   lembradas.set(producoes, novas);
   return novas;
 }
 
 /**
  * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
- * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
+ * pauta, nesta ordem: o nome e o código iguais, na Produção de código solto (a pauta grava "28/12 AH" como "28/12 (AH)";
+ * outro código, ou nenhum, é outra claquete); a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
  * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
  * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
  * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
@@ -662,7 +673,7 @@ function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (ch
  * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
  */
 export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
-  const { exatas, semAPraca } = producoesPelaChave(producoes, semPraca);
+  const { deCodigoSolto, exatas, semAPraca } = producoesPelaChave(producoes, semPraca);
   /** Uma por praça: a que entrou por último. */
   const umaPorPraca = (lista: ProducaoNaPauta[]) => {
     const porPraca = new Map<string, ProducaoNaPauta>();
@@ -676,6 +687,7 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     const exata = chaveDaClaquete(l.texto);
     const curta = chaveSemVersao(l);
     const tentativas: [Map<string, ProducaoNaPauta[]>, string][] = [
+      [deCodigoSolto, chaveComOCodigo(l)],
       [exatas, exata],
       [exatas, curta],
       [semAPraca, semPraca(curta)],

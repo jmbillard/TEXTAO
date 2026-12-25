@@ -28,6 +28,32 @@ describe('só as claquetes que casam com uma Produção', () => {
     expect(soAsQueCasam(ls).linhas).toHaveLength(2);
   });
 
+  /* A pauta grava "28/12 AH" como "28/12 (AH)" (#118), e a Produção guarda o nome como chegou. */
+  it.each([
+    ['Circo Verde 28/12 AH', 'Circo Verde 28/12 (AH)'],
+    ['Circo Verde 28/12 Dp', 'Circo Verde 28/12 (DP)'],
+    ['Circo Verde 28/12 DIA', 'Circo Verde 28/12 (D)'],
+    ['Circo Verde 28/12 Manut', 'Circo Verde 28/12 (MNT)'],
+    ['Circo Verde 28/12 H', 'Circo Verde 28/12 (H)'],
+    ['Circo Verde 28/12 (Vilao) NAH', 'Circo Verde 28/12 (Vilao) (NAH)'],
+    ['Circo Verde 28/12 AH', 'Circo Verde 28/12 AH'],
+  ])('a Produção "%s" casa com a linha "%s"', (nome, naPauta) => {
+    const vizinhas = ['', ' (H)', ' NAH', ' B', ' C', ' D'].map((fim) => producao(`Circo Verde 28/12${fim}`));
+    for (const ps of [[producao(nome)], [...vizinhas, producao(nome)], [producao(nome), ...vizinhas]]) expect(cruzar([linha(naPauta)], ps)[0].producoes!.map((p) => p.claquete)).toEqual([nome]);
+  });
+
+  it('a Produção de código solto não casa com a linha sem código, com outro código, outra data, outro nome ou outra chamada', () => {
+    for (const texto of ['Circo Verde 28/12', 'Circo Verde 28/12 (DIA)', 'Circo Verde 28/12 (H)', 'Circo Verde 28/12 (NAH)', 'Circo Verde 27/12 (AH)', 'Circo Azul 28/12 (AH)', 'Circo Verde 28/12-2 (AH)', 'Circo Verde 28/12 B (AH)', 'Circo Verde 28/12 D (AH)', 'Circo Verde(Vilao)28/12 (AH)'])
+      expect(cruzar([linha(texto)], [producao('Circo Verde 28/12 AH')])[0].producoes, texto).toEqual([]);
+  });
+
+  it('a linha com código continua casando com a Produção sem código no nome; a "(D)" não casa com a chamada D', () => {
+    const achada = (texto: string, ...ps: string[]) => cruzar([linha(texto)], ps.map((c) => producao(c)))[0].producoes!.map((p) => p.claquete);
+    expect(achada('Circo Verde 28/12 (AH)', 'Circo Verde 28/12', 'Circo Verde 28/12 H')).toEqual(['Circo Verde 28/12']);
+    expect(achada('Circo Verde 28/12 (D)', 'Circo Verde 28/12 D')).toEqual([]);
+    expect(achada('Circo Verde 28/12 (D)', 'Circo Verde 28/12 D', 'Circo Verde 28/12')).toEqual(['Circo Verde 28/12']);
+  });
+
   it('o aviso e o recado do dia ficam, mesmo sem claquete', () => {
     const ls = cruzar([linha('VEM DE CARRO', 'Rita Fontes', '2026-11-27', true), linha('Reunião às 10h', '', '2026-11-27', true), linha('CALHAUS')], []);
     const r = soAsQueCasam(ls);
