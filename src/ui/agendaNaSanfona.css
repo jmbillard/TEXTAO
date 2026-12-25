@@ -73,6 +73,7 @@
   .secao-trello.encolhida.na-sanfona :is(.card-semana-claquete, .card-semana-producao .prod-claquete) { font-size: 11px; letter-spacing: -0.03em; }
   .card-semana-producao > .prod-card .prod-atracao { font-size: 11px; padding-right: 10px; }
   .card-semana-producao > .prod-card { position: relative; padding: 6px; }
+  .card-semana-producao > .prod-card:not(:has(.prod-atracao)) { padding-bottom: 14px; }
   .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { padding: 6px 6px 14px; }
   .card-semana-producao > .prod-card .card-semana-sinal, .secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: absolute; right: 6px; bottom: 9px; margin: 0; }
 }

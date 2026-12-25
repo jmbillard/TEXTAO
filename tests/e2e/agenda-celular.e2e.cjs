@@ -196,7 +196,16 @@ const minicardsDaAgenda = (p) =>
           })(),
           lixoPorCima: !!lr && pecas.some((e) => cruza(lr, e.getBoundingClientRect())),
           pecasDentro: pecas.every((e) => dentro(e.getBoundingClientRect(), r)),
-          pecasForaDaClaquete: pecas.every((e) => e.getBoundingClientRect().left >= claquete.getBoundingClientRect().right - 0.5),
+          // nenhuma peça por cima do texto da claquete (ao lado dele ou, na coluna estreita, embaixo)
+          pecasForaDaClaquete: pecas.every((e) => {
+            const textos = document.createTreeWalker(claquete, NodeFilter.SHOW_TEXT);
+            for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+              const g = document.createRange();
+              g.selectNodeContents(t);
+              if ([...g.getClientRects()].some((x) => x.width > 0 && cruza(x, e.getBoundingClientRect()))) return false;
+            }
+            return true;
+          }),
           naColuna: dentro(r, caixa),
           avatar: av && av.getBoundingClientRect().width > 0 ? { texto: av.textContent, tam: Math.round(av.getBoundingClientRect().width) } : null,
           nome: nome && nome.getBoundingClientRect().width > 0 ? nome.textContent : null,
