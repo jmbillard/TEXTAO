@@ -283,7 +283,9 @@ kbd {
 .pagina { min-height: 100vh; animation: surgir 0.28s var(--suave); }
 /* a linha do logo fica parada ao trocar de tela (#159): só o que vem embaixo dela surge */
 .pagina:has(> .barra-topo) { animation: none; }
-.pagina:has(> .barra-topo) > :not(.barra-topo, .roteiro-da-demonstracao) { animation: surgir 0.28s var(--suave) backwards; }
+/* pelo irmão, não por :has(): um :has() que termina em "qualquer elemento" faz o navegador recalcular a página inteira a
+   cada coisa que entra ou sai dela. Os ponteiros dos colegas vêm antes da barra na revisão, por isso o nome deles */
+.pagina > .ponteiros, .pagina > .barra-topo ~ :not(.barra-topo, .roteiro-da-demonstracao) { animation: surgir 0.28s var(--suave) backwards; }
 @keyframes surgir { from { opacity: 0; transform: translateY(4px); } }
 
 .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
@@ -2639,8 +2641,9 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
    caixa, e esse recorte (o da .docx-drawing-textbox) continua. */
 .visor-docx .docx-drawing-textbox-content { overflow: visible !important; }
 /* com o meu cursor no mouse, ele vale também sobre botões, links e itens da lista (sem piscar para a mãozinha);
-   onde se digita ou se seleciona texto, fica o cursor de texto */
-html.com-cursor-meu body *:not(input):not(textarea):not(select):not([contenteditable='true']):not([contenteditable='true'] *) { cursor: var(--cursor-meu) !important; }
+   onde se digita ou se seleciona texto, fica o cursor de texto. Herda do body: com o var() em cada elemento, o navegador
+   lia de novo a imagem inteira (8 KB) por elemento a cada recálculo de estilo */
+html.com-cursor-meu body *:not(input):not(textarea):not(select):not([contenteditable='true']):not([contenteditable='true'] *) { cursor: inherit !important; }
 /* o meu cursor vale na janela inteira, não só na altura do conteúdo (abaixo da fila voltava para a seta) */
 html { cursor: var(--cursor-meu, auto); }
 html.com-cursor-meu { min-height: 100%; }
