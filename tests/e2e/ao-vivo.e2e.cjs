@@ -339,6 +339,8 @@ async function principal() {
         [...document.querySelectorAll('.hoje-grupo, section, [data-bloco]')].some((b) => /Meus cards|Demandas/.test(b.textContent) && b.textContent.includes(nome)),
       SHOW,
     );
+    // no Hoje, a lista das artes do card só existe depois de aberta
+    await c.p.locator('.prod-card', { hasText: SHOW }).locator('[aria-label^="Mostrar as artes"], [data-dica^="Mostrar as artes"]').first().click();
     // 2. a arte marcada no checklist do Trello (o Trello de mentira também a guarda: a leitura do card concorda)
     itens[0].state = 'complete';
     // a Lia escreve na Descrição do card aberto enquanto o aviso chega
@@ -505,9 +507,18 @@ async function principal() {
         everyNthFrame: 1,
       });
     }
+    // a coluna Entregue começa recolhida (#520) e só monta os cards aberta: a escolha de abrir fica guardada
+    await a.p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-coluna="entregue"] .quadro-coluna-topo')].some((t) => !t.closest('.saindo') && /[1-9]/.test(t.innerText)), null, { timeout: 15000 });
+    const nomeDaEntregue = a.p.locator('.quadro-coluna[data-recolhida] .quadro-coluna-nome', { hasText: 'Entregue' });
+    if (await nomeDaEntregue.count()) {
+      const guardou = a.p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+      await nomeDaEntregue.evaluate((b) => b.click()); // com o card aberto por cima
+      await guardou;
+    }
+    await cardDaTela.waitFor({ state: 'attached' });
+    await a.p.waitForTimeout(1000);
     const t0 = Date.now();
     await a.p.reload();
-    // no quadro, a coluna Entregue começa recolhida (#520): o card está lá, fora da vista
     await cardDaTela.waitFor({ state: 'attached' });
     const primeiroCard = Date.now() - t0;
     await a.p.waitForTimeout(1200);
