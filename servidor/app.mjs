@@ -346,6 +346,11 @@ export function abrirBanco(caminho) {
   // de onde veio o que ficou para trás (o roteiro e a troca) e de qual aba
   if (!tem('versoes', 'origem')) db.exec('ALTER TABLE versoes ADD COLUMN origem TEXT; ALTER TABLE versoes ADD COLUMN aba TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS versoes_origem ON versoes (roteiro_id, origem) WHERE origem IS NOT NULL');
+  // as trocas de antes de a leitura dizer o número delas: a aba e o .json sem número podem ter partido de uma dessas
+  if (!tem('versoes', 'antes_do_numero')) {
+    db.exec('ALTER TABLE versoes ADD COLUMN antes_do_numero INTEGER');
+    db.prepare('UPDATE versoes SET antes_do_numero = 1 WHERE motivo = ?').run(SUBSTITUIU);
+  }
   // o histórico das importações do acervo por CSV, para desfazer e retomar (#61)
   criarTabelaDasImportacoes(db);
   // as regras desta atração: as decisões da conferência lembradas para as próximas importações (#63)
@@ -2497,6 +2502,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     trocarVersao: db.prepare('UPDATE versoes SET criado_em = ?, meta = ?, doc = ? WHERE roteiro_id = ? AND n = ?'),
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
     trocaDo: db.prepare('SELECT MAX(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ?'),
+    trocaSemNumero: db.prepare('SELECT MAX(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ? AND antes_do_numero = 1 AND criado_em <= ?'),
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     // as últimas 200 (e a de antes delas), em ordem crescente (#401: a lista compara o texto de cada uma com o da anterior)
@@ -3007,6 +3013,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Qual texto o roteiro guarda: o número da versão que tomou o lugar da anterior por último (0 sem nenhuma). Quem abre
       recebe, e devolve ao salvar e ao entrar na sala: o que partiu de outro texto não vai por cima deste. */
   const trocaDo = (id) => q.trocaDo.get(id, SUBSTITUIU).n ?? 0;
+  /**
+   * De qual troca partiu o texto que chega sem o número dela: a última de antes de o número existir.
+   * @param em a hora do texto (`atualizadoEm`): a da exportação no .json, a de agora na aba aberta antes da atualização
+   */
+  const trocaSemNumero = (id, em) => q.trocaSemNumero.get(id, SUBSTITUIU, typeof em === 'string' && em ? em : new Date().toISOString()).n ?? 0;
   /** O documento da sala não vale mais (o roteiro foi apagado, ou uma versão nova tomou o lugar do texto): quem está nela
       sai de vez e lê o roteiro de novo, e nada do que ainda chegar dela se grava. */
   function encerrarSala(id) {
@@ -3232,7 +3243,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const trocado = apagado || (troca !== null && Number(troca) !== trocaDeAgora);
       // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
       const aba = String(params.get('aba') ?? '').slice(0, 64);
-      const entrega = autor === null ? null : { troca: Number(troca ?? 0), lido: params.get('lido'), aba };
+      const entrega = autor === null ? null : { troca: Number(troca ?? trocaSemNumero(m[1])), lido: params.get('lido'), aba };
       const semDocumento = !!entrega && !salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc;
       if (trocado || semDocumento) return wss.handleUpgrade(req, socket, head, (ws) => (entrega && (apagado || a.editar) ? receberOQueFicou(ws, m[1], eu, entrega) : ws.close(...DOCUMENTO_TROCADO)));
       // a aba de antes de a troca ter número só entra se vier sem nada: o documento dela pode ser o do texto anterior
@@ -3475,7 +3486,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * O que alguém escreveu na versão que saiu do lugar vai para o histórico do roteiro de agora, com o nome de quem
    * escreveu, quando não está nele nem é o texto de onde a pessoa partiu. Dois textos só viram um quando são a mesma
-   * aba, na mesma troca, e o novo é o guardado com um trecho a mais no mesmo lugar: nada do guardado se perde.
+   * aba, na mesma troca, e o novo é o guardado com um trecho a mais no mesmo lugar: nada do guardado se perde. A aba
+   * de antes da atualização não diz qual é: vale a última guardada sem aba, da mesma pessoa.
    * @param quem { email, nome }
    * @param escrito { meta, doc } de quem escreveu
    * @param de { id, troca, aba } de onde ele partiu: o roteiro (este ou o anterior, já apagado), a troca e a aba
@@ -3491,7 +3503,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const v of q.oQueFicouDa.iterate(id, origem)) {
       const guardado = conteudoGuardado(v);
       if (mesmoConteudo(conteudo, guardado)) return;
-      if (de.aba && v.aba === de.aba && v.por_email === quem.email && conteudo.meta === guardado.meta && soUmTrechoAMais(guardado.doc, conteudo.doc)) anterior = v.n;
+      if ((v.aba ?? '') !== (de.aba ?? '') || v.por_email !== quem.email) continue;
+      if (conteudo.meta === guardado.meta && soUmTrechoAMais(guardado.doc, conteudo.doc)) anterior = v.n;
+      else if (!de.aba) anterior = null;
     }
     const em = new Date().toISOString();
     const meta = JSON.stringify(metaNaDeAgora(escrito.meta, JSON.parse(agora.meta)));
@@ -8645,15 +8659,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = await lerCorpo(req);
       const r = corpo?.roteiro;
       if (!r || typeof r.meta !== 'object' || r.doc?.type !== 'doc') return json(res, 400, { erro: 'Roteiro inválido.' });
-      const de = { id, troca: Number.isInteger(r.troca) ? r.troca : 0, aba: String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64) };
+      const de = { id, troca: Number.isInteger(r.troca) ? r.troca : trocaSemNumero(id, r.atualizadoEm), aba: String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64) };
       // o apagado não renasce com o que salva quem ainda estava com ele aberto
       if (!atual && q.lapide.get(id)) {
         const nova = corpo.automatico ? null : historicoParaOApagado(id, eu);
         if (nova) guardarOQueFicou(nova, eu, r, de);
         return lapide(res, id, eu);
       }
-      // uma versão nova tomou o lugar do texto de onde este partiu. Sem o número (a aba de antes dele, o .json exportado),
-      // não dá para saber de qual texto partiu
+      // uma versão nova tomou o lugar do texto de onde este partiu
       if (atual && de.troca !== trocaDo(id)) {
         if (!corpo.automatico) guardarOQueFicou(id, eu, r, de, atual);
         return json(res, 409, { erro: `Este roteiro tem uma versão nova.${Number.isInteger(r.troca) ? '' : ' Recarregue a página para continuar.'}` });

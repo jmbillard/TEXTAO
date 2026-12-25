@@ -595,6 +595,46 @@ describe('a aba aberta antes de a troca ter número', () => {
     expect(await textos('antiga-salva')).toContain(JSON.stringify(doc('ANTES E DEPOIS')));
   });
 
+  /** O servidor sobe com o código novo num banco em que as trocas até aqui não têm a marca. */
+  const atualizarOServidor = async () => {
+    db.exec('ALTER TABLE versoes DROP COLUMN antes_do_numero');
+    await matarOServidor();
+    rede = true;
+  };
+  const daHora = (lido: Record<string, unknown>, atualizadoEm = new Date().toISOString()) => ({ ...semOTrocado(lido), atualizadoEm });
+
+  it('a troca foi antes da atualização: ela segue salvando; uma troca nova a recusa', async () => {
+    const antes = new Date(Date.now() - 60_000).toISOString();
+    await salvar('troca-antiga', 'DA PRIMEIRA');
+    await salvar('troca-antiga', 'A SEGUNDA', SUBSTITUIU);
+    const lido = await ler('troca-antiga', LIA);
+    await atualizarOServidor();
+    expect((await salvarDaAba('troca-antiga', daHora(lido), { doc: doc('A SEGUNDA E MAIS') }, { aba: '' })).status).toBe(200);
+    expect((await ler('troca-antiga')).doc).toEqual(doc('A SEGUNDA E MAIS'));
+    // o .json exportado antes daquela troca não passa por cima dela
+    expect((await salvarDaAba('troca-antiga', daHora(lido, antes), { doc: doc('DO ARQUIVO') }, { aba: '' })).status).toBe(409);
+    expect(await textos('troca-antiga')).toContain(JSON.stringify(doc('DO ARQUIVO')));
+
+    await salvar('troca-antiga', 'A TERCEIRA', SUBSTITUIU);
+    expect((await salvarDaAba('troca-antiga', daHora(lido), { doc: doc('A SEGUNDA E MAIS AINDA') }, { aba: '' })).status).toBe(409);
+    expect((await ler('troca-antiga')).doc).toEqual(doc('A TERCEIRA'));
+    expect(await textos('troca-antiga')).toContain(JSON.stringify(doc('A SEGUNDA E MAIS AINDA')));
+  });
+
+  it('cada pausa dela depois de uma troca nova fica na mesma versão; o que não cabe na última, em outra', async () => {
+    await salvar('antiga-pausas', 'DA PRIMEIRA');
+    const lido = await ler('antiga-pausas', LIA);
+    await salvar('antiga-pausas', 'A VERSÃO NOVA', SUBSTITUIU);
+    const pausa = (texto: string) => salvarDaAba('antiga-pausas', daHora(lido), { doc: doc(texto) }, { aba: '' });
+    let texto = 'DA PRIMEIRA';
+    for (const letra of ' E O RESTO') expect((await pausa((texto += letra))).status).toBe(409);
+    const dela = async () => (await textos('antiga-pausas')).filter((t) => /DA PRIMEIRA |OUTRA/.test(t));
+    expect(await dela()).toEqual([JSON.stringify(doc('DA PRIMEIRA E O RESTO'))]);
+    await pausa('OUTRA FRASE');
+    await pausa('DA PRIMEIRA E O RESTO, E O FIM');
+    expect(await dela()).toHaveLength(3);
+  });
+
   it('a sala dela não se junta à do texto novo; quem chega sem nada entra', async () => {
     await salvar('antiga-na-sala', 'DA PRIMEIRA');
     const antiga = await entrar('antiga-na-sala');
