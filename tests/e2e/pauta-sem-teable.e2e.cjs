@@ -270,6 +270,13 @@ async function codigoDasVersoes(navegador, url, db) {
     const resposta = await r.fetch();
     await r.fulfill({ response: resposta, json: { ...(await resposta.json()), demo: { passou: true, pessoas: [] } } });
   });
+  // com o código solto no nome, uma sem dia e outra no rascunho com a Elis (antes da praça, onde a gravação não o põe
+  // entre parênteses): no Hoje ele também aparece uma vez só
+  const SOLTA = `Feira Livre ${diaMes(mais(hoje, 4))}`;
+  const SOLTA_NO_DIA = `Circo Verde ${diaMes(mais(hoje, 4))}`;
+  for (const nome of [`${SOLTA} AH`, `${SOLTA_NO_DIA} AH RJ`]) comRoteiro(db, nome, 'AH');
+  const levada = await p.evaluate(async (corpo) => (await fetch('/api/pauta/escalar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })).status, { claquete: `${SOLTA_NO_DIA} AH RJ`, dia: hoje, editor: 'Elis Furtado' });
+  assert.equal(levada, 200, 'o Circo no rascunho da Elis');
   await p.goto(`${url}#/hoje`);
   await p.reload();
   const bloco = p.locator('.hoje-grupo[data-bloco="escalar"]');
@@ -277,6 +284,8 @@ async function codigoDasVersoes(navegador, url, db) {
   await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `${FESTA} (AH)` }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: SHOW }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: `${SHOW} (H)` }).waitFor();
+  await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `${SOLTA_NO_DIA} RJ (AH)` }).waitFor();
+  await bloco.locator('.prod-claquete', { hasText: `${SOLTA} (AH)` }).waitFor();
   await capturar(p, 'codigo-hoje-ligado');
   assert.deepEqual(erros, [], 'sem erro na página');
   await ctx.close();
