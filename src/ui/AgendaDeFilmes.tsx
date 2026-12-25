@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca } from '../modelo/edicaoDoFilme';
@@ -92,6 +92,8 @@ export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha:
     </FalhaDaLeitura>
   );
 }
+const idDoFilme = (f: FilmeDaAgenda) => f.id;
+const contarFilmes = (n: number) => plural(n, 'filme', 'filmes');
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
@@ -198,7 +200,9 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
   const temFilme = noBanco ? !!banco?.filmes.length : filmes.some((f) => f.exibicoes.length);
   const achados = noBanco ? [] : buscarNaAgenda(filmes, busca);
   const achadosNoBanco = noBanco && banco ? buscarNoBanco(banco.filmes, busca) : [];
-  const pastas = noBanco && banco ? pastasDoBanco(banco.filmes) : [];
+  const pastas = useMemo(() => (noBanco && banco ? pastasDoBanco(banco.filmes).map((p) => ({ chave: p.chave, nome: p.nome, itens: p.filmes })) : []), [noBanco, banco]);
+  // os mesmos pôsteres enquanto o banco é o mesmo: abrir a ficha ou buscar não redesenha os milhares deles
+  const posterDoBanco = useCallback((f: FilmeDaAgenda) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />, [hoje, abrir]);
 
   if (calarDesligada && falha?.desligada) return null;
   return (
@@ -307,12 +311,12 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
               key="banco"
               classe="banco-filmes"
               dado="pasta"
-              grupos={pastas.map((p) => ({ chave: p.chave, nome: p.nome, itens: p.filmes }))}
+              grupos={pastas}
               idDoGrupo={idDaPasta}
-              chave={(f) => f.id}
-              contar={(n) => plural(n, 'filme', 'filmes')}
+              chave={idDoFilme}
+              contar={contarFilmes}
               lembrar="filmes"
-              item={(f) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />}
+              item={posterDoBanco}
             />
           )
         ) : falha ? (

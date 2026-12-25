@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { gruposRecolhidosDoBanco, lembrarGruposRecolhidosDoBanco } from '../dados/armazenamento';
 import type { BancoEmGrade } from '../modelo/gradeDoBanco';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
@@ -34,35 +34,39 @@ export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado =
   useEffect(() => {
     if (lembrar && mexeu.current) void lembrarGruposRecolhidosDoBanco(lembrar, [...recolhidos]);
   }, [lembrar, recolhidos]);
-  const alternar = (id: string) => {
+  const alternar = useCallback((id: string) => {
     mexeu.current = true;
     setRecolhidos((r) => {
       const n = new Set(r);
       if (!n.delete(id)) n.add(id);
       return n;
     });
-  };
+  }, []);
   return (
     <div className={`banco-em-grade ${classe}`} data-proporcao={proporcao}>
       {grupos.map((g) => {
         const id = idDoGrupo(g.chave);
-        const recolhido = recolhidos.has(id);
-        return (
-          <section key={g.chave} className="banco-pasta" data-bloco={id} {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
-            <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={g.nome} n={g.itens.length} rotuloDaConta={contar(g.itens.length)} recolhido={recolhido} alternar={() => alternar(id)} />
-            <Dobra soAberta dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
-              <ul className="banco-grade">
-                {g.itens.map((x) => (
-                  <li key={chave(x)}>{item(x)}</li>
-                ))}
-              </ul>
-            </Dobra>
-          </section>
-        );
+        return <GrupoDaGrade key={g.chave} id={id} dado={dado} nome={g.nome} itens={g.itens} chave={chave} item={item} contar={contar} recolhido={recolhidos.has(id)} alternar={alternar} />;
       })}
     </div>
   );
 }
+
+/** Um grupo da grade: recolher um não redesenha os itens dos outros. */
+const GrupoDaGrade = memo(function GrupoDaGrade<T>({ id, dado, nome, itens, chave, item, contar, recolhido, alternar }: { id: string; dado: string; nome: string; itens: readonly T[]; chave: (x: T) => string; item: (x: T) => ReactNode; contar: (n: number) => string; recolhido: boolean; alternar: (id: string) => void }) {
+  return (
+    <section className="banco-pasta" data-bloco={id} {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
+      <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={nome} n={itens.length} rotuloDaConta={contar(itens.length)} recolhido={recolhido} alternar={() => alternar(id)} />
+      <Dobra soAberta dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
+        <ul className="banco-grade">
+          {itens.map((x) => (
+            <li key={chave(x)}>{item(x)}</li>
+          ))}
+        </ul>
+      </Dobra>
+    </section>
+  );
+}) as <T>(p: { id: string; dado: string; nome: string; itens: readonly T[]; chave: (x: T) => string; item: (x: T) => ReactNode; contar: (n: number) => string; recolhido: boolean; alternar: (id: string) => void }) => ReactNode;
 
 /** Um item do banco: a capa é o botão que abre a ficha (o card aberto cresce dela); o clique no resto também abre.
     Embaixo, o nome (até duas linhas, inteiro no `title`) e a linha, sempre ocupando o lugar dela: todos da mesma

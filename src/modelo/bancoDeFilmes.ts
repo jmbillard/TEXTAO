@@ -48,7 +48,9 @@ export function pastasDoBanco(filmes: readonly FilmeDaAgenda[]): PastaDoBanco[] 
   const pastas = new Map<string, FilmeDaAgenda[]>();
   for (const f of filmes) {
     const chave = pastaDoFilme(f);
-    pastas.set(chave, [...(pastas.get(chave) ?? []), f]);
+    const lista = pastas.get(chave);
+    if (lista) lista.push(f);
+    else pastas.set(chave, [f]);
   }
   return [...pastas]
     .sort(([a], [b]) => lugarDaPasta(a) - lugarDaPasta(b) || a.localeCompare(b, 'pt-BR'))
