@@ -17,6 +17,7 @@ import { Icone } from './icones';
 import { BotaoDeIncluir, CampoQueQuebra } from './pecas';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { Bolinha, PessoaNoCard } from './pecasDoCard';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './posicaoDoDia.css';
 
 /** Onde o foco vai depois de desenhar: um campo de uma posição (e, nas infos e nos avisos, a linha). */
@@ -496,9 +497,7 @@ function CampoDoEditor({ p, escala, turnos, editores, xaras, mudar, depois, soLe
           ))}
           {nomeNovo && (
             <div role="option" aria-selected={noNomeNovo} className={`menu-item montar-nome-novo${noNomeNovo ? ' ativo' : ''}`} onMouseDown={(e) => (e.preventDefault(), escolher(escrito))}>
-              <span className="cu-bolinha neutra" aria-hidden="true">
-                +
-              </span>
+              <span className="cu-bolinha neutra" aria-hidden="true"><TextoDaBolinha texto="+" /></span>
               <span className="menu-texto">
                 <strong>usar “{escrito}” como nome novo</strong>
                 <small>fica pendente nos Cadastros</small>

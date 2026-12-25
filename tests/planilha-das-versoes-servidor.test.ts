@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { criarPauta } from '../servidor/pauta.mjs';
 
@@ -53,5 +53,23 @@ describe('claqueteDaPlanilha (#334)', () => {
   it('sem o Postgres, a pauta lida pela API', () => {
     const pauta = criarPauta({}, vocabularioCom([{ chave: 'FESTA 27 11', editor: 'Editor Fictício', claquete: 'FESTA 27/11 (DIA)' }]), null, null, null);
     expect(pauta.claqueteDaPlanilha('FESTA 27/11')).toBe('FESTA 27/11 (DIA)');
+  });
+
+  it('a leitura de antes da primeira cópia não esconde a planilha: a cópia nova vale na hora', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-03T15:00:00Z') });
+    try {
+      let guardada: unknown = null;
+      const copia = { ler: () => (guardada ? { dados: guardada } : null), guardar: (_: string, dados: unknown) => void (guardada = dados) };
+      const banco = { query: async () => ({ rows: [{ __id: 'rec1', claquete: 'CCXP 4/12 (AH)', data: '2026-12-04T03:00:00.000Z' }] }), end: async () => {} };
+      const env = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', tabelas: { EDICAO_producao: { pg: 'pauta_pg' } } };
+      const pauta = criarPauta(env, vocabularioCom([]), async () => banco, null, copia);
+      expect(pauta.claqueteDaPlanilha('CCXP 4/12')).toBe('');
+      // a cópia vem 3 s depois de o servidor subir
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(pauta.claqueteDaPlanilha('CCXP 4/12')).toBe('CCXP 4/12 (AH)');
+      await pauta.parar();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
