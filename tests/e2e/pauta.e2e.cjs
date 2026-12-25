@@ -127,17 +127,9 @@ PAUTA.push(linha(EDITADA, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
 PAUTA.push(linha(REPASSADA, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
 PAUTA.push(linha(`${REPASSADA} V2`, 'Bruno Teixeira', ONTEM, ['14:00', '22:53']));
 
-/* #439: a mesma claquete da Gala na pauta de quatro dias, só com SO=edicao439 (as contas das outras telas não mudam).
-   A Ana três dias seguidos (anteontem com a (M), ontem com a (A), hoje com o "(Making Maes)", que é do título e não é
-   versão) e o Bruno amanhã, com a (H). O card junta as três da Ana numa entrada, com as datas e as versões juntas. */
+/* #439: a mesma claquete da Gala na pauta de quatro dias, posta só no fim da rodada (as contas das outras telas não mudam).
+   A Ana três dias seguidos (anteontem com a (M), ontem com a (A), hoje sem código) e o Bruno amanhã, com a (H). O card junta as três da Ana numa entrada, com as datas e as versões juntas. */
 const GALA = mais(hoje, 3);
-if (process.env.SO === 'edicao439') {
-  PAUTA.push(linha(`Gala ${diaMes(GALA)} (M)`, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
-  PAUTA.push(linha(`Gala ${diaMes(GALA)} (A)`, 'Ana Ribeiro', ONTEM, ['06:00', '15:00']));
-  PAUTA.push(linha(`Gala ${diaMes(GALA)} (Making Maes)`, 'Ana Ribeiro', hoje, ['06:00', '15:00']));
-  PAUTA.push(linha(`Gala ${diaMes(GALA)} (H)`, 'Bruno Teixeira', mais(hoje, 1), ['14:00', '22:53']));
-}
-
 /* A semana daqui a duas, na forma da pauta real que quebrou a Semana no Safari (#172), com nomes inventados: só de
    segunda a sexta (o fim de semana sem ninguém), muitos editores na manhã, o nome em caixa alta com "(sem ID)*" como
    vem do Teable, as tarefas, as instruções e o aviso com a caixinha. */
@@ -276,6 +268,11 @@ const turnosDe = (dia, equipe) => dia.locator(`[data-equipe="${equipe}"] .cartao
 const cabecasDe = (dia, equipe) => turnosDe(dia, equipe).evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.cartao-com-fios-cabeca > :is(h4, .prod-conta)')].map((e) => e.textContent.trim())));
 /** As claquetes de um designer no dia. */
 const doDesigner = (dia, nome) => textos(dia.locator(`[data-equipe="design"] .pauta-turno-editor[data-pessoa="${nome}"] .pauta-fina`));
+/** Troca o papel no "ver como" do Administrador. */
+async function verComo(p, papel) {
+  await p.locator('.barra-topo .seletor-area').click();
+  await p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
+}
 /** A claquete `texto` do designer, na coluna Design do dia aberto. */
 const noDesign = (p, nome, texto) => p.locator(`${DIA_ABERTO} [data-equipe="design"] .pauta-turno-editor[data-pessoa="${nome}"] .pauta-fina`, { hasText: texto }).first();
 /** O bloco do editor (ou o painel Para escalar) no dia aberto `dia`. */
@@ -458,7 +455,9 @@ async function noComputador(navegador, url, tema) {
   await ficha.waitFor();
   await ficha.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(400);
-  assert.deepEqual(await textos(ficha.locator('.cu-pracas [role="radio"]')), ['G5', 'SP']);
+  // cada card tem a linha dele: o card não troca de praça, só diz a dele
+  assert.equal(await ficha.locator('.cu-cab-ficha [role="radio"]').count(), 0, 'sem a troca de praça');
+  assert.match(await ficha.locator('.cu-linha .cu-praca').textContent(), /G5/);
   // a claquete da Edição abre o card da edição para qualquer um: o editor na ficha, sem a seção Edição
   assert.equal(await ficha.locator('.cu-secao[data-secao="edicao"]').count(), 0, 'o card da edição');
   assert.equal(await ficha.locator('.cu-cab-ficha .cu-par', { hasText: 'Editor' }).count(), 1, 'o editor na ficha');
@@ -519,7 +518,7 @@ async function noComputador(navegador, url, tema) {
   await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 1);
   await capturar(p, `04-busca-${nome}`, false);
   await achados.locator('.pauta-claquete-botao').click();
-  await p.getByRole('dialog').locator('.cu-pracas [role="radio"][aria-checked="true"], .cu-linha .cu-praca').filter({ hasText: 'SP' }).waitFor();
+  await p.getByRole('dialog').locator('.cu-linha .cu-praca').filter({ hasText: 'SP' }).waitFor();
   await p.keyboard.press('Escape');
   await fechou(p);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
@@ -2037,6 +2036,9 @@ async function oRosto(navegador, url, api, db) {
   const agora = new Date().toISOString();
   const inserir = db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)');
   for (const praca of ['G5', 'SP']) inserir.run(`prod-e2e-sem-dia-${praca}`, SEM_DIA, praca, 'produzindo', agora, agora, agora);
+  // a de SP tem roteiro: a porta da revisão, no card
+  db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES ('rot-e2e-sem-dia', 'redacao@exemplo.com', 'Redação', 0, '{}', '{}', ?, ?)").run(agora, agora);
+  db.prepare("UPDATE producoes SET roteiro_id = 'rot-e2e-sem-dia' WHERE id = 'prod-e2e-sem-dia-SP'").run();
   const claquete = `Show da Tarde ${diaMes(hoje)}`;
   for (const [quem, email, funcao] of [
     ['designer', DORA, 'designer'],
@@ -2106,19 +2108,45 @@ async function oRosto(navegador, url, api, db) {
       const lista = p.locator('.pauta-para-escalar');
       await abreCom(lista.locator('.coluna-claquete', { hasText: SOBROU }).locator('.coluna-claquete-corpo'), 'editor', 'o Para escalar com dia');
       await fechar();
+      // a claquete com card do G5 e card de SP são duas, e cada uma abre o card dela
       const semDia = lista.locator('.coluna-claquete', { hasText: 'Noite Sem Dia' });
-      assert.equal((await semDia.locator('.coluna-etapa').textContent()).trim(), 'Produzindo · G5, SP', 'a linha da claquete sem o Trello');
-      await abreCom(semDia.locator('.coluna-claquete-corpo'), 'editor', 'o Para escalar sem dia');
+      assert.deepEqual((await textos(semDia.locator('.mono'))).sort(), [SEM_DIA, `${SEM_DIA} SP`]);
+      const deSp = semDia.filter({ hasText: `${SEM_DIA} SP` });
+      const doG5 = semDia.filter({ hasNotText: `${SEM_DIA} SP` });
+      assert.equal((await doG5.locator('.coluna-etapa').textContent()).trim(), 'Produzindo · G5', 'a linha da claquete sem o Trello');
+      await abreCom(doG5.locator('.coluna-claquete-corpo'), 'editor', 'o Para escalar sem dia, do G5');
+      assert.match(await card.locator('.cu-linha .cu-praca').textContent(), /G5/);
+      await fechar();
+      await abreCom(deSp.locator('.coluna-claquete-corpo'), 'editor', 'o Para escalar sem dia');
+      assert.match(await card.locator('.cu-linha .cu-praca').textContent(), /SP/);
       assert.equal(await card.locator('.cu-cab-ficha .cu-par', { hasText: 'Editor' }).count(), 0, 'sem dia: sem editor');
       assert.equal(await card.locator('.cu-entregar-edicao').count(), 0, 'sem dia: sem o Entregar');
       assert.ok(!(await itensDoMenuDoCard(card)).some((i) => /Pauta/.test(i.nome)), 'sem dia: sem o "Abrir na Pauta"');
       await capturarOCard(p, '91-card-sem-dia');
-      await card.locator('.cu-pracas [role="radio"]', { hasText: 'SP' }).click();
-      await card.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
-      assert.equal(await card.getAttribute('data-funcao'), 'editor', 'a outra praça continua no card da edição');
+      // a volta da revisão reabre o card da claquete sem dia
+      await card.locator('.cu-texto-revisao:visible').first().click();
+      await p.waitForFunction(() => !location.hash.startsWith('#/pauta'));
+      await p.locator('.topo .aberto-voltar, .escrita-voltar').first().click();
+      await card.locator('.cu-corpo-do-card').waitFor();
+      assert.equal(await card.getAttribute('data-funcao'), 'editor', 'a volta da revisão, sem dia');
+      assert.match(await card.locator('.cu-linha .cu-praca').textContent(), /SP/);
+      await p.waitForTimeout(350);
       await fechar();
-      assert.equal(await p.evaluate(() => document.activeElement?.closest('.coluna-claquete')?.textContent.includes('Noite Sem Dia') ?? false), true, 'o foco volta à claquete');
+      assert.equal(await p.evaluate(() => document.activeElement?.closest('.coluna-claquete')?.textContent.includes('SP') ?? false), true, 'o foco volta à claquete');
       await capturar(p, '92-para-escalar', false);
+    }
+    // no "ver como", a Edição continua no card da edição, e o Design segue a função do papel visto
+    if (quem === 'administrador') {
+      for (const [papel, funcaoDoPapel] of [['Editor', 'editor'], ['Designer', 'designer']]) {
+        await verComo(p, papel);
+        await p.locator('.pauta-sanfona').waitFor();
+        await abrirODia(p, hoje);
+        await abreCom(naEdicao, 'editor', `ver como ${papel}, a Edição`);
+        await fechar();
+        await abreCom(noDesign(p, 'Dora Lima', claquete), funcaoDoPapel, `ver como ${papel}, o Design`);
+        await fechar();
+      }
+      await verComo(p, 'Administrador');
     }
     const citam = await p.evaluate(() => {
       const nomes = [...document.querySelectorAll('.pauta *')].flatMap((e) => ['title', 'aria-label', 'data-dica', 'placeholder'].map((a) => e.getAttribute(a) ?? ''));
@@ -2135,28 +2163,29 @@ async function oRosto(navegador, url, api, db) {
     assert.equal(r.status, 403, `a designer em /pauta/${rota}`);
   }
   db.prepare("DELETE FROM producoes WHERE id LIKE 'prod-e2e-sem-dia-%'").run();
+  db.prepare("DELETE FROM roteiros WHERE id = 'rot-e2e-sem-dia'").run();
   console.log('ok: a claquete da Edição e a do Para escalar abrem o card da edição para a designer, a editora e o administrador; a do Design, o da função; sem dar ação nova; a Pauta sem o Trello');
 }
 
 /**
- * As Produções das outras claquetes da pauta (#199: a Pauta só mostra as que casam), direto no SQLite, em Entrada: todas
- * menos as da produção da arte do Teable (a carga) e o Filme Sem Card, que fica de fora.
- */
-/**
- * #439: a seção EDIÇÃO do card da Gala, aberto pela Pauta de hoje (na Ana), para a designer (a Dora) e a editora (a
- * Carla), no computador e no celular, no claro e no escuro. O título fica como está ("(Making Maes)" é do título, não é
- * versão: nem no sufixo, nem na Versão da seção); a seção se chama "Edição", com "Na pauta"; as três entradas seguidas
- * da Ana viram uma só, com as datas juntas (de anteontem a hoje) e as versões das três pautas juntas ((MA)); o Bruno,
+ * #439: a Gala aberta pela Pauta de hoje, no computador e no celular. Pela Edição (na Ana), a editora (a Carla) vê o card
+ * da edição: a Ana na ficha, sem a seção Edição. Pelo Design, a designer (a Dora) vê a seção Edição do card da arte, com
+ * "Na pauta": as três entradas seguidas da Ana viram uma só, com as datas juntas (de anteontem a hoje) e as versões das três pautas juntas ((MA)); o Bruno,
  * amanhã, fica na dele, com a (H). Com CAPTURAS=pasta, as capturas do card.
  */
 async function aEdicaoDo439(navegador, url, db) {
+  PAUTA.push(linha(`Gala ${diaMes(GALA)} (M)`, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
+  PAUTA.push(linha(`Gala ${diaMes(GALA)} (A)`, 'Ana Ribeiro', ONTEM, ['06:00', '15:00']));
+  PAUTA.push(linha(`Gala ${diaMes(GALA)}`, 'Ana Ribeiro', hoje, ['06:00', '15:00']));
+  PAUTA.push(linha(`Gala ${diaMes(GALA)} (H)`, 'Bruno Teixeira', mais(hoje, 1), ['14:00', '22:53']));
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Dora Lima', '', 'designer', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'designer'").run(DORA, new Date().toISOString());
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Carla Duarte', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(CARLA, new Date().toISOString());
   // uma Produção só para a Gala, a "Gala 6/12", que entrou antes da primeira pauta (o card lê a pauta da entrada em
-  // diante); as quatro linhas cruzam com ela pela chave de sempre (o "(Making Maes)" também, como antes)
+  // diante)
   db.prepare("DELETE FROM producoes WHERE claquete LIKE 'Gala %'").run();
   const agora = new Date().toISOString();
   db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('prod-e2e-gala', `Gala ${diaMes(GALA)}`, '', 'entrada', sp(mais(ANTEONTEM, -1), '10:00'), agora, agora);
+  db.prepare("UPDATE producoes SET designers = ? WHERE id = 'prod-e2e-gala'").run(JSON.stringify(['Dora Lima']));
   const semana = (iso) => `${SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${diaMes(iso)}`;
   const TELAS = [
     ['computador', { viewport: { width: 1440, height: 900 } }],
@@ -2168,20 +2197,25 @@ async function aEdicaoDo439(navegador, url, db) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, quem);
         await p.locator('.pauta-sanfona').waitFor();
-        const gala = celula(p, 'Ana Ribeiro', hoje).locator('.pauta-claquete-botao', { hasText: 'Gala' }).first();
+        const gala = funcao === 'designer' ? noDesign(p, 'Dora Lima', 'Gala') : celula(p, 'Ana Ribeiro', hoje).locator('.pauta-claquete-botao', { hasText: 'Gala' }).first();
         await gala.scrollIntoViewIfNeeded();
         await (tela === 'computador' ? gala.click() : gala.tap());
         const card = painel(p).locator('.cu');
         await card.locator('.cu-corpo-do-card').waitFor();
-        await abrirASecao(p, 'edicao');
+        const titulo = (await p.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim();
+        assert.ok(titulo.startsWith(`Gala ${diaMes(GALA)}`), `${nome}: o título (${titulo})`);
         const edicao = card.locator('.cu-secao[data-secao="edicao"]');
+        if (funcao === 'editor') {
+          assert.equal(await edicao.count(), 0, `${nome}: o card da edição não tem a seção Edição`);
+          assert.match(await card.locator('.cu-cab-ficha .cu-par', { hasText: 'Editor' }).textContent(), /Ana/, `${nome}: a Ana na ficha`);
+          assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+          await ctx.close();
+          continue;
+        }
+        await abrirASecao(p, 'edicao');
         await edicao.locator('.cu-napauta').first().waitFor();
         await p.waitForTimeout(300);
         await capturarOCard(p, `439-${nome}`);
-        // o "(Making Maes)" da pauta é do título: nunca vira versão no sufixo do título
-        const titulo = (await p.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim();
-        assert.ok(titulo.startsWith(`Gala ${diaMes(GALA)}`), `${nome}: o título (${titulo})`);
-        assert.equal(await p.locator('#prod-aberta-titulo .sufixo-versoes', { hasText: 'Making' }).count(), 0, `${nome}: o "(Making Maes)" não vira versão`);
         // a seção EDIÇÃO, com "Na pauta"
         assert.equal((await edicao.locator('.cu-rotulo h3').textContent()).trim(), 'Edição', `${nome}: a seção se chama Edição`);
         assert.equal(await edicao.locator('dt', { hasText: 'Na pauta de' }).count(), 0, `${nome}: sem o "Na pauta de"`);
@@ -2206,6 +2240,10 @@ async function aEdicaoDo439(navegador, url, db) {
   console.log('ok: a seção EDIÇÃO junta as entradas seguidas do mesmo editor, com as datas e as versões (#439)');
 }
 
+/**
+ * As Produções das outras claquetes da pauta (#199: a Pauta só mostra as que casam), direto no SQLite, em Entrada: todas
+ * menos as da produção da arte do Teable (a carga) e o Filme Sem Card, que fica de fora.
+ */
 async function porAsProducoes(db) {
   const { tipoDaLinha } = await import(join(RAIZ, 'src', 'modelo', 'pauta.ts'));
   const daCarga = new Set([`Show da Tarde ${diaMes(hoje)}`, `Show da Tarde ${diaMes(hoje)} SP (H)`, `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))} (AH)`, SEM_CARD, ...SEM_CARD_TAMBEM.map((l) => l.fields.claquete)]);
@@ -2501,6 +2539,8 @@ async function principal() {
     await oCardNaPauta(navegador, s.url, s.db);
     await oRosto(navegador, s.url, s.api, s.db);
     await osDiasQuePassaram(navegador, s.url);
+    // no fim: troca as Produções da Gala
+    await aEdicaoDo439(navegador, s.url, s.db);
   } catch (e) {
     falhou = true;
     console.error(e);

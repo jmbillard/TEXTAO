@@ -2193,8 +2193,7 @@ ocupa a tela toda. A tela de Produções, a Pauta, os Filmes e o card da Agenda 
 Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista.
 
 **Card aberto universal** (#233):
-O card aberto de uma Produção, o mesmo na Pauta (a claquete abre a Produção dela; com uma por praça, a troca de praça no
-cabeçalho) e nas Produções, no lugar da ficha da claquete e do card aberto de antes. No computador, 1060 px em duas
+O card aberto de uma Produção, o mesmo na Pauta (cada linha abre o card dela; o card não troca de praça) e nas Produções, no lugar da ficha da claquete e do card aberto de antes. No computador, 1060 px em duas
 colunas: a larga leva as seções da **função** de quem olha (o designer: Artes, Alterações e Anexos; o editor: Edição e
 editor, Caminhos e Roteiro) e a estreita, a ficha (Atração, Campanhas, Designers) e o resto; no tablet e no celular, uma
 coluna. A função sai do papel (quem edita chamadas e não atribui arte é da edição; quem atribui e não edita, da arte;
@@ -2340,7 +2339,7 @@ A lista do que ainda está sem editor, em cima da semana da Pauta, só para quem
 claquetes que já têm dia, de hoje em diante, e estão sem editor (na pauta ou no rascunho): primeiro as do dia aberto,
 depois as dos outros dias; cada uma mostra o dia. E, no fim, as sem dia (veja **Aprovação do roteiro**): as
 Produções que entraram nos últimos 14 dias, sem as arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
-por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
+por claquete e praça, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
 tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor, em
 qualquer dia, também o que passou, põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a
 publicação, o histórico e o Teams não mudam. A que já tem dia sai do lugar de antes. Quem monta a pauta a vê no bloco do
@@ -2485,10 +2484,16 @@ confunde com o dia em que a chamada vai ao ar)
 
 **Ficha da claquete** (na pauta):
 O que abre por cima da pauta com um clique numa claquete: as linhas da mesma atração com versões diferentes juntas (a
-mesma chave, sem a versão e sem a praça), os dias e turnos em que ela aparece na semana e a Produção de cada praça. Na
+mesma chave, sem a versão e com a praça), os dias e turnos em que ela aparece na semana e a Produção dela. Na
 própria claquete ficam a etapa, as artes a produzir (sem repetir), os designers, a praça e o marca-texto da prioridade
 ALTA da produção da arte, ou "sem card". O cruzamento é pela chave da claquete, com a tolerância da busca do editor:
-a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha, uma por praça.
+a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha.
+**Cada card na própria linha** (decisão do usuário, 25/12/2026): a claquete com card do G5 e card de SP são duas linhas da
+Pauta, cada uma com o dia, o editor, os designers, a etapa, as artes e a entrega dela, e conta por duas. O nome segue a
+regra da praça na Configuração: a de SP termina em "SP" ("Feira 28/12 SP (AH)"), a do Rio leva "RIO" na frente, a do G5
+não leva nada, mesmo quando o card não traz a praça no nome. A linha escrita com "SP" é do card de SP; a sem praça, ou com
+"Rede", é do card do G5. Sem o card da praça da linha, vale o que existir. Ao publicar, a linha do card de SP é gravada com
+"SP".
 A Produção de código solto ou de letra M, P, N ou H no nome ("28/12 AH", "28/12 N") casa com a linha no padrão
 ("28/12 (AH)", "28/12 (N)") só com o nome e o código iguais: é assim que a pauta a grava. O "(Mm)" do nome não é código.
 Se outra Produção da mesma praça também serve, ganha a não arquivada e, na mesma situação, a de nome igual ao gravado.
