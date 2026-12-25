@@ -3298,7 +3298,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .fila-conta { gap: 0 4px; }
   /* os 4px do gap não pagam o recuo negativo da primeira pílula: a contagem devolve, e a pílula que quebra de linha
      segue alinhada à esquerda */
-  .fila-conta .fila-total { margin-right: 9px; }
+  .fila-conta .fila-total { margin-right: 12px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }
   /* o "R revisar o próximo" é de teclado */
   .tecla-proximo { display: none; }
