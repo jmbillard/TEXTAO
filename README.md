@@ -124,4 +124,6 @@ O card da edição para todos e a Pauta sem citar o Trello. Dados fictícios.
 
 - `card-da-edicao/designer-1440.png`: a designer clicou na coluna Edição.
 - `card-da-edicao/sem-dia-1440.png`: a claquete do Para escalar que ainda não tem dia.
-- `card-da-edicao/para-escalar-1440.png`: a lista sem o "no Trello". As de `lado-a-lado` foram refeitas depois, com a base nova (o recuo da barra e as iniciais centradas). O "no Trello" que aparece nelas é o do protótipo, à esquerda. As de `gestos` são de antes.
+- `card-da-edicao/para-escalar-1440.png`: a lista sem o "no Trello". As de `lado-a-lado` foram refeitas depois, com a base nova (o recuo da barra e as iniciais centradas). O "no Trello" que aparece nelas é o do protótipo, à esquerda. As de `gestos` também foram refeitas.
+
+Cada card tem a própria linha: em `card-da-edicao/para-escalar-1440.png`, a "Noite Sem Dia" do G5 e a de SP. O card não tem mais o seletor de praça. Nas capturas lado a lado, as claquetes do Rio levam "RIO" na frente, pela regra da praça, e o protótipo não as mostra assim.
