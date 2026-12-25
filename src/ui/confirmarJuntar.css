@@ -17,7 +17,8 @@
 .juntar-parte { display: flex; align-items: flex-start; gap: 6px; padding: 8px 0; font: 600 13px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .juntar-parte > svg { flex: none; margin-top: 1px; color: var(--tinta2); }
 .juntar-valor { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 10px; border-radius: 10px; color: var(--tinta2); font: 400 13px/1.4 var(--sans); white-space: pre-line; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.juntar-valor:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); }
+.juntar-valor:not([aria-disabled]):hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); }
+.juntar-valor[aria-disabled] { opacity: 0.5; cursor: not-allowed; }
 .juntar-valor[aria-checked='true'] { background: var(--ultra-suave); color: var(--tinta); }
 .juntar-valor:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .juntar-original { font-size: 12px; color: var(--tinta3); }

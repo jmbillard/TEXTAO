@@ -2469,6 +2469,8 @@ export interface PartesDoJuntar {
   fica: CardComPartes;
   visto: string;
   pessoas: { nome: string; email: string; papel: string }[];
+  /** pelo id do card: quem lê muda o prazo dele */
+  podePrazo: Record<string, boolean>;
 }
 export const lerPartesDoJuntar = (sai: string, fica: string) => pedir<PartesDoJuntar>(`/api/producoes/juntar/partes?${new URLSearchParams({ producao: sai, destino: fica }).toString()}`);
 /** O que a confirmação do juntar decidiu (#608): qual card sai e qual fica, de onde vem cada parte, as artes renomeadas e

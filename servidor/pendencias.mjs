@@ -338,7 +338,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     const id = idDe(producao);
     const destino = idDe(fica);
     if (!id || !destino) return { status: 400, corpo: { erro: 'Falta o card que sai e o que fica.' } };
-    const r = await juntarCards.juntar({ producao: id, destino, escolhas, artes, visto }, { por: porDe(eu) });
+    const r = await juntarCards.juntar({ producao: id, destino, escolhas, artes, visto }, { por: porDe(eu), eu });
     if (r.status !== 200) return r;
     const contexto = { claquete: producoes.uma(id).claquete, fica: producoes.uma(destino).claquete };
     return { ...r, passo: { lista: 'duplicadas', itens: [{ tipo: JUNTAR_DA_DUPLICADA, alvo: id, marca: r.corpo.em, contexto }] } };

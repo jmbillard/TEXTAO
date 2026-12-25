@@ -8,11 +8,10 @@ import { ehAlteracao, recusaDoTamanho, semEspacoSobrando } from './alteracoes.ts
 import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 
-/** Uma arte (ou alteração) do card; `marcada`: feita por marca, e não só porque o card está Entregue (#382). */
+/** Uma arte (ou alteração) do card; no card Entregue, toda arte conta como feita (#382). */
 export interface ArteDoJuntar {
   nome: string;
   feita: boolean;
-  marcada: boolean;
 }
 
 export interface AnexoDoJuntar {
@@ -121,20 +120,9 @@ function juntas(parte: ParteDeArtes, escolha: Escolha, fica: CardComPartes, sai:
 
 const escolhaDaParte = (id: IdDaParte, escolhas: Escolhas): Escolha => escolhas[id] ?? (parteDe(id).lista ? 'juntar' : 'fica');
 
-/** O card que fica está Entregue e recebe arte por fazer: ele reabre (a regra do Reabrir, #382, #567). */
-export const reabreAoJuntar = (fica: CardComPartes, sai: CardComPartes, escolhas: Escolhas, mudancas: MudancasNasArtes = {}) =>
-  fica.etapa === 'entregue' && (['artes', 'alteracoes'] as const).some((p) => juntas(p, escolhaDaParte(p, escolhas), fica, sai, mudancas).some((a) => !a.arte.feita));
-
-/**
- * As artes (ou alterações) que ficam. A arte entregue num dos cards fica entregue. No card Entregue que reabre, a arte
- * só dele, que contava como feita pela etapa e não por marca, volta a ficar por fazer (nada é marcado pelo Reabrir).
- */
-export function artesQueFicam(parte: ParteDeArtes, fica: CardComPartes, sai: CardComPartes, escolhas: Escolhas, mudancas: MudancasNasArtes = {}): ArteQueFica[] {
-  const lista = juntas(parte, escolhaDaParte(parte, escolhas), fica, sai, mudancas);
-  if (!reabreAoJuntar(fica, sai, escolhas, mudancas)) return lista;
-  const naSai = new Set(sai[parte].map(idDaArte));
-  return lista.map(({ id, arte }) => ({ id, arte: { ...arte, feita: arte.feita && (arte.marcada || naSai.has(id)) } }));
-}
+/** As artes (ou alterações) que ficam. A entregue num dos cards fica entregue, também no card Entregue que reabre porque
+    chegou arte por fazer: as dele, que contavam como feitas pela etapa, ganham a marca. */
+export const artesQueFicam = (parte: ParteDeArtes, fica: CardComPartes, sai: CardComPartes, escolhas: Escolhas, mudancas: MudancasNasArtes = {}): ArteQueFica[] => juntas(parte, escolhaDaParte(parte, escolhas), fica, sai, mudancas);
 
 /** As artes entregues, num card ou no outro, que não ficam no card que resulta (as chaves). A renomeada fica. */
 export function entreguesQueSaem(fica: CardComPartes, sai: CardComPartes, escolhas: Escolhas, mudancas: MudancasNasArtes = {}): Set<string> {

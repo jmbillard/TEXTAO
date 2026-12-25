@@ -206,18 +206,19 @@ const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
 /** O Juntar (#608) na vitrine: dois cards da mesma chamada, com tudo diferente. */
 const PARTES_NA_VITRINE: PartesDoJuntar = {
   visto: 'vitrine',
+  podePrazo: { 'v-sai': true, 'v-fica': true },
   pessoas: [ANA, BETO, CLARA],
   sai: {
     id: 'v-sai', claquete: 'Domingo de Estrelas Final 20/12 SP', apelido: '', praca: 'SP', etapa: 'entrada', atracao: 'Domingo de Estrelas', prazo: '2026-12-19T13:00:00.000Z',
     descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.', roteiro: null, designers: [CLARA.nome], alteracoes: [],
-    artes: [{ nome: 'VINHETA FINAL', feita: false, marcada: false }, { nome: 'DOMINGO', feita: true, marcada: true }],
+    artes: [{ nome: 'VINHETA FINAL', feita: false }, { nome: 'DOMINGO', feita: true }],
     anexos: [{ id: 'v-ax1', nome: 'foto-do-elenco.jpg', mime: 'image/jpeg', tamanho: 48_000, em: '2026-12-17T11:40:00.000Z', quem: BETO.nome, caminho: POSTER }],
   },
   fica: {
     id: 'v-fica', claquete: 'Domingo de Estrelas 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo de Estrelas', prazo: '2026-12-18T18:00:00.000Z',
     descricao: '', roteiro: { id: 'v-roteiro', em: '2026-12-16T12:50:00.000Z', versao: 1 }, designers: [ANA.nome],
-    alteracoes: [{ nome: 'ALTERAÇÃO: Trocar a cor do lettering', feita: false, marcada: false }],
-    artes: [{ nome: 'HOJE', feita: true, marcada: true }, { nome: 'AMANHÃ', feita: false, marcada: false }, { nome: 'DOMINGO', feita: false, marcada: false }],
+    alteracoes: [{ nome: 'ALTERAÇÃO: Trocar a cor do lettering', feita: false }],
+    artes: [{ nome: 'HOJE', feita: true }, { nome: 'AMANHÃ', feita: false }, { nome: 'DOMINGO', feita: false }],
     anexos: [],
   },
 };

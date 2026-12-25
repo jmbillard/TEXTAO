@@ -1387,7 +1387,12 @@ abre também pelo arrasto, nas Produções:
   A mesma arte nos dois cards, pelo nome, conta uma vez. Entregue num deles e por fazer no outro, fica entregue, seja
   qual for o card que fica (decisão do usuário, 23/12/2026). A arte entregue que não fica no card aparece riscada na
   coluna dela, e o botão de juntar diz quantas saem ("1 arte entregue sai do card"); a renomeada continua no card e não
-  conta. As escolhas valem igual nos três lugares, e a regra no servidor é uma só.
+  conta. O card que fica, quando está Entregue e recebe arte por fazer, reabre por causa dela, e as artes dele continuam
+  entregues (decisão do usuário, 25/12/2026). Trocar o prazo do card que fica pede a permissão do prazo (ou ter criado a
+  Produção), como no card aberto: sem ela, fica o prazo dele, e a outra opção aparece desligada. As escolhas valem igual
+  nos três lugares, e a regra no servidor é uma só.
+  Os anexos passam para o card que fica, só no PROMeiro: o espelho no Trello continua no card arquivado. A conversa e as
+  campanhas do card que sai não passam.
   Depois de juntar, as artes que ficam entram nas **Artes do card** que fica (com quem fez e o estado), a linha do tempo
   registra, e o card que sai é arquivado no Trello com um comentário apontando para o que fica. No PROMeiro, a Produção
   do card que sai é **apagada**, não arquivada, para não contar duas vezes nos dados da produção (decisão do usuário,

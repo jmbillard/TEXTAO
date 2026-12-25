@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PARTES, artesQueFicam, avisoDasEntregues, conferirEscolhas, daListaQueFicam, entreguesQueSaem, padraoDe, partesQueDiferem, reabreAoJuntar, type CardComPartes } from '../src/modelo/escolhasDoJuntar';
+import { PARTES, artesQueFicam, avisoDasEntregues, conferirEscolhas, daListaQueFicam, entreguesQueSaem, padraoDe, partesQueDiferem, type CardComPartes } from '../src/modelo/escolhasDoJuntar';
 
 /* As escolhas do Juntar (#608): a regra pura, com o caso do protótipo aprovado (dois cards da mesma chamada). Fictício. */
-const arte = (nome: string, feita = false, marcada = feita) => ({ nome, feita, marcada });
+const arte = (nome: string, feita = false) => ({ nome, feita });
 const card = (o: Partial<CardComPartes>): CardComPartes => ({ id: 'x', claquete: 'Domingo 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo', prazo: null, descricao: '', roteiro: null, artes: [], alteracoes: [], anexos: [], designers: [], ...o });
 const FICA = card({ id: 'fica', artes: [arte('HOJE', true), arte('AMANHÃ'), arte('DOMINGO')], designers: ['Ana Prado'] });
 const SAI = card({ id: 'sai', claquete: 'Domingo Final 20/12 SP', descricao: 'A final.', artes: [arte('VINHETA'), arte('Domingo', true)], designers: ['Clara Reis'] });
@@ -39,13 +39,10 @@ describe('as escolhas do Juntar (#608)', () => {
     expect(nomes(artesQueFicam('artes', SAI, FICA, {}, mudancas))).toEqual(['Domingo:true', 'HOJE:true', 'AMANHÃ CEDO:false']);
   });
 
-  it('o card Entregue que recebe arte por fazer reabre: a só dele e sem marca volta a ficar por fazer, a dos dois não', () => {
-    const entregue = card({ etapa: 'entregue', artes: [arte('HOJE', true, false), arte('AMANHÃ', true, false), arte('GERAL', true)] });
+  it('o card Entregue que recebe arte por fazer: as dele continuam entregues, só a que chegou fica por fazer', () => {
+    const entregue = card({ etapa: 'entregue', artes: [arte('HOJE', true), arte('AMANHÃ', true)] });
     const novo = card({ artes: [arte('HOJE'), arte('CHROMA')] });
-    expect(reabreAoJuntar(entregue, novo, {})).toBe(true);
-    expect(nomes(artesQueFicam('artes', entregue, novo, {}))).toEqual(['HOJE:true', 'AMANHÃ:false', 'GERAL:true', 'CHROMA:false']);
-    expect(reabreAoJuntar(entregue, novo, { artes: 'fica' })).toBe(false);
-    expect(reabreAoJuntar(entregue, novo, {}, { CHROMA: null })).toBe(false);
+    expect(nomes(artesQueFicam('artes', entregue, novo, {}))).toEqual(['HOJE:true', 'AMANHÃ:true', 'CHROMA:false']);
   });
 
   it('a lista dos dois juntos não repete o item', () => {

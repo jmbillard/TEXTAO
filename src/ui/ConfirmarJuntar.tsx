@@ -122,6 +122,7 @@ function Artes({ lista, alteracao = false, saem, mexer }: { lista: ArteQueFica[]
   );
 }
 
+const SEM_O_PRAZO = 'Mudar o prazo do card que fica é de quem tem a permissão do prazo ou de quem criou a Produção.';
 const SEMANA = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 const DIA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 /** O roteiro pelo dia em que chegou ("o de 16/12", "a V2, de 16/12"), com a hora quando os dois são do mesmo dia. */
@@ -190,12 +191,14 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
   const [sai, fica] = invertido ? [doCard(outro.id), doCard(um.id)] : [doCard(um.id), doCard(outro.id)];
   const [cardQueSai, cardQueFica] = sai && fica ? [comoLido(sai), comoLido(fica)] : invertido ? [outro, um] : [um, outro];
 
+  // sem a permissão de mudar o prazo do card que fica, o dele continua
+  const semOPrazo = !!fica && !lidas?.podePrazo[fica.id];
   const partes = sai && fica ? partesQueDiferem(fica, sai) : [];
   const escolhas: Escolhas = {};
   if (sai && fica)
     for (const p of partes) {
       const de = escolhidas[p.id];
-      escolhas[p.id] = de === undefined ? padraoDe(p, fica, sai) : de === 'juntar' ? 'juntar' : de === fica.id ? 'fica' : 'sai';
+      escolhas[p.id] = p.id === 'prazo' && semOPrazo ? 'fica' : de === undefined ? padraoDe(p, fica, sai) : de === 'juntar' ? 'juntar' : de === fica.id ? 'fica' : 'sai';
     }
   const editadas = escolhas.artes === 'juntar' ? mudancas : {};
   const saem = sai && fica ? entreguesQueSaem(fica, sai, escolhas, editadas) : new Set<string>();
@@ -228,7 +231,7 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
     if (!passo && ev.key !== ' ' && ev.key !== 'Enter') return;
     ev.preventDefault();
     if (!passo) return escolher();
-    const opcoes = [...ev.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const opcoes = [...ev.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role="radio"]:not([aria-disabled])')];
     const outra = opcoes[(opcoes.indexOf(ev.currentTarget) + passo + opcoes.length) % opcoes.length];
     outra.focus();
     outra.click();
@@ -263,10 +266,11 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
 
   const linha = (p: Parte, fica: CardComPartes, sai: CardComPartes) => {
     const celula = (e: Escolha, coluna: string) => {
-      const escolher = () => setEscolhidas((x) => ({ ...x, [p.id]: e === 'juntar' ? e : e === 'fica' ? fica.id : sai.id }));
+      const desligada = p.id === 'prazo' && e === 'sai' && semOPrazo;
+      const escolher = () => !desligada && setEscolhidas((x) => ({ ...x, [p.id]: e === 'juntar' ? e : e === 'fica' ? fica.id : sai.id }));
       const escolhida = escolhas[p.id] === e;
       return (
-        <div role="radio" tabIndex={escolhida ? 0 : -1} className="juntar-valor" data-coluna={coluna} aria-checked={escolhida} onClick={escolher} onKeyDown={(ev) => tecla(ev, escolher)}>
+        <div role="radio" tabIndex={escolhida ? 0 : -1} className="juntar-valor" data-coluna={coluna} aria-checked={escolhida} aria-disabled={desligada || undefined} title={desligada ? SEM_O_PRAZO : undefined} onClick={escolher} onKeyDown={(ev) => tecla(ev, escolher)}>
           {valor(p, e, fica, sai)}
         </div>
       );

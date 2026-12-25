@@ -26,7 +26,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] Com 2 s parado, o card no ar volta ao lugar, partindo do ponteiro, e o Juntar abre. O Esc faz a mesma volta, sem abrir nada.
 - [x] Decisão do usuário (23/12/2026): solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do card de baixo, qualquer que tenha sido o caminho.
 - [x] Enquanto o ponteiro está no meio, a coluna do card de baixo fica no laranja do "cai aqui", e o lugar de onde o card saiu fica em cinza.
-- [x] Nas bordas de cima e de baixo do card (um quarto da altura cada) e nos vãos, a vaga abre 0,2 s depois de o ponteiro parar ali, em `--rapido`, e muda a ordem. (A espera de 0,2 s aguarda a decisão do usuário: no quadro de hoje a vaga abre com o ponteiro ainda andando.)
+- [x] Nas bordas de cima e de baixo do card (um quarto da altura cada) e nos vãos, a vaga abre 0,2 s depois de o ponteiro parar ali, em `--rapido`, e muda a ordem.
 - [x] Vale sempre o card que a pessoa vê embaixo do ponteiro. Com o ponteiro andando, nenhum card sai do lugar, e a vaga que já estava aberta fica como está, também quando ele para no meio de um card.
 - [x] A vaga aberta é o lugar onde o card cai até o ponteiro sair dali (10 px), mesmo que um card passe por baixo dele.
 - [x] Parar numa borda ou num vão, ver a vaga abrir e seguir para outro card ou outro vão acerta o que está na tela, no Kanban e na Lista, com a página rolada e com a vaga aberta em outra coluna.
@@ -45,7 +45,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] Na coluna "os dois juntos", a lista das artes se edita ali mesmo, com a edição da própria lista: o clique no nome abre o campo para renomear, e a lixeira apaga a arte.
 - [x] Os designers aparecem nas pílulas das pessoas: a bolinha das iniciais e o primeiro nome.
 - [x] Os anexos aparecem como no card aberto: a miniatura, o nome, quem mandou e quando.
-- [x] Decisão do usuário (25/12/2026): o rodapé da confirmação em janela é o das outras janelas do app: os botões na ponta direita, o Cancelar e depois o principal, que encosta na vertical da borda direita da tabela e do ×. O fio de cima e o recuo de baixo são os do `DialogoRecriar`. A confirmação que abre no lugar, dentro do card, continua com os botões à esquerda.
+- [x] Decisão do usuário (25/12/2026): o rodapé da confirmação em janela é o das outras janelas do app: os botões na ponta direita, o Cancelar só em texto e depois o principal, que encosta na vertical da borda direita da tabela e do ×. O fio de cima e o recuo de baixo são os do `DialogoRecriar`. A confirmação que abre no lugar, dentro do card, continua com os botões à esquerda.
 - [x] Decisão do usuário (25/12/2026): a dica, à esquerda no rodapé, mostra as teclas com o ícone de cada uma (⇧ Shift e ↵ Enter), em letra do tamanho do texto da janela, e diz só o que elas fazem: "junta". Sem o "No teclado,". No celular, a dica some.
 - [x] Decisão do usuário (25/12/2026): a janela tem o botão de fechar (×) no canto de cima, à direita, na linha do título. Ele faz o mesmo que o Cancelar e o Esc, e fica à vista com a tabela rolada.
 - [x] O campo vazio no card que fica e preenchido no que sai vem marcado no preenchido, também depois do inverter.
@@ -55,4 +55,5 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] A arte entregue num card e por fazer no outro aparece entregue em "os dois juntos" e na coluna escolhida.
 - [x] O inverter mantém as escolhas e as artes renomeadas e apagadas.
 - [x] O título, o par e os botões ficam sempre à vista, e só a tabela rola, com o cabeçalho das colunas preso. A rolagem fica dentro do recuo da janela, longe do canto arredondado.
+- [x] Sem a permissão do prazo no card que fica, o prazo do outro card aparece desligado, com o motivo na dica, e o do card que fica continua escolhido.
 - [x] Cada linha da tabela é uma parada do Tab, e as setas trocam a opção.

@@ -137,7 +137,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
     await app.avisosEmDia();
     await app.avisosEmDia();
   };
-  type Lidas = { sai: Partes; fica: Partes; visto: string; pessoas: { nome: string }[]; erro?: string };
+  type Lidas = { sai: Partes; fica: Partes; visto: string; podePrazo: Record<string, boolean>; pessoas: { nome: string }[]; erro?: string };
   const partes = async (producao: string, destino: string, quem = ana) => {
     const r = await quem(`/api/producoes/juntar/partes?${new URLSearchParams({ producao, destino })}`);
     return { status: r.status, corpo: (await r.json()) as Lidas };
@@ -166,7 +166,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
 }
 
 describe('juntar cards (#495)', () => {
-  it('B entra em A: A fica com as artes dos dois e reabre sem marcar as dele; B sai arquivado e apagado; o desfazer grava o contrário', async () => {
+  it('B entra em A: A fica com as artes dos dois e reabre, com as dele entregues; B sai arquivado e apagado; o desfazer grava o contrário', async () => {
     const { juntar, desfazer, artes, trello, a, b, db, linha, naTela, duplicadas, marcadas, escritasNoTeable } = await preparado();
     expect(await duplicadas()).toEqual([[a, b].sort()]);
     // A está entregue: as artes dele contam como feitas sem marca nenhuma (#382)
@@ -176,12 +176,11 @@ describe('juntar cards (#495)', () => {
     const r = await juntar(b, a);
     expect(r.status, JSON.stringify(r.corpo)).toBe(200);
     expect(r.corpo.destino).toMatchObject({ id: a, claquete: 'Novela Sinfonia 20/12 SP' });
-    // a arte por fazer reabre A pela regra do Reabrir: conta de novo o que foi marcado (nada), sem marcar nada
-    expect(await artes(a)).toEqual(['HOJE:false', 'AMANHÃ:false', 'CHROMA:false', 'LETTERING:false']);
-    expect(marcadas(a)).toEqual([]);
+    // a arte que chegou por fazer reabre A; as dele, que contavam pela etapa, ficam entregues por marca (#608)
+    expect(await artes(a)).toEqual(['HOJE:true', 'AMANHÃ:true', 'CHROMA:false', 'LETTERING:false']);
+    expect(marcadas(a).map((m) => m.depois)).toEqual(['HOJE', 'AMANHÃ']);
     expect(linha(a)).toMatchObject({ etapa: 'entrada' });
     expect(JSON.parse(linha(a).designers)).toEqual(['Ana Souza', 'Caio Prates']);
-    expect(trello.pedidos.filter((p) => p.metodo === 'PUT' && /checkItem/.test(p.caminho))).toEqual([]);
     // a linha do tempo das duas registra a junção
     expect(db.prepare("SELECT producao_id AS id, campo FROM eventos WHERE tipo = 'cards-juntados' ORDER BY id").all()).toEqual(expect.arrayContaining([{ id: a, campo: 'recebeu' }, { id: b, campo: 'saiu' }]));
     // B sai das listas e das contagens (apagada como juntada)
@@ -189,7 +188,7 @@ describe('juntar cards (#495)', () => {
     expect(await duplicadas()).toEqual([]);
     expect(JSON.parse(linha(b).apagada!)).toMatchObject({ como: 'juntada' });
     // no Trello: o checklist de A ganha os itens, Caio entra, A volta à entrada; B ganha o comentário com o link e é arquivado
-    expect(trello.itensDe(card(51))).toEqual(['HOJE:incomplete', 'AMANHÃ:incomplete', 'CHROMA:incomplete', 'LETTERING:incomplete']);
+    expect(trello.itensDe(card(51))).toEqual(['HOJE:complete', 'AMANHÃ:complete', 'CHROMA:incomplete', 'LETTERING:incomplete']);
     expect(trello.cardDe(card(51))).toMatchObject({ lista: 'entradaSP', membros: ['membroAna', 'membroCaio'] });
     expect(trello.cardDe(card(52)).arquivado).toBe(true);
     expect(trello.estado.comentarios).toEqual([{ id: expect.any(String), card: card(52), texto: expect.stringContaining(`https://trello.com/c/${card(51)}`) }]);
@@ -445,6 +444,8 @@ async function cheio() {
   producaoDaArte[2].fields.designers = '["Ana Souza"]';
   producaoDaArte[2].fields.atracao = [{ id: 'recAtrJornal', title: 'Jornal da Noite' }, { id: 'recAtrOutra', title: 'Outra' }];
   const x = await preparado({ producaoDaArte, atracoes: [NOVELA, JORNAL] });
+  // a Ana junta e também muda o prazo
+  x.db.prepare("UPDATE papeis SET permissoes = json_insert(permissoes, '$[#]', 'prazo') WHERE id = 'designer'").run();
   const { post, ana, caio, como, db, b, c, trello } = x;
   const certo = async (r: Promise<Response>) => expect((await r).status).toBe(200);
   trello.cardDe(card(53)).membros.push('membroAna');
@@ -486,7 +487,7 @@ describe('juntar cards com as escolhas (#608)', () => {
     const { status, corpo } = await partes(b, c);
     expect(status).toBe(200);
     expect(corpo.sai).toMatchObject({ id: b, claquete: 'NOVELA SINFONIA 20-12 SP', apelido: 'A novela', atracao: 'Novela Sinfonia', prazo: '2027-01-04T18:00:00.000Z', descricao: 'a descrição de B', roteiro: { id: 'rotB', versao: 1 }, designers: ['Caio Prates'] });
-    expect(corpo.sai.artes).toEqual([{ nome: 'CHROMA', feita: true, marcada: true }, { nome: 'LETTERING', feita: false, marcada: false }]);
+    expect(corpo.sai.artes).toEqual([{ nome: 'CHROMA', feita: true }, { nome: 'LETTERING', feita: false }]);
     expect(corpo.sai.alteracoes.map((a) => a.nome)).toEqual(['ALTERAÇÃO: trocar a fonte']);
     expect(corpo.fica.anexos).toEqual([expect.objectContaining({ id: 'anexo-rotC', nome: 'rotC.png', quem: 'Ana Souza' })]);
     expect(corpo.pessoas.map((p) => p.nome)).toContain('Caio Prates');
@@ -517,10 +518,32 @@ describe('juntar cards com as escolhas (#608)', () => {
     expect((await post(ana, '/api/producoes/arte', { producao: b, arte: 'HOJE', acao: 'incluir' })).status).toBe(200);
     const antes = tudo();
     expect((await juntar(b, a)).status).toBe(200);
-    expect(await artes(a)).toEqual(['HOJE:true', 'AMANHÃ:false', 'CHROMA:false', 'LETTERING:false']);
-    expect(trello.itensDe(card(51))[0]).toBe('HOJE:complete');
+    expect(await artes(a)).toEqual(['HOJE:true', 'AMANHÃ:true', 'CHROMA:false', 'LETTERING:false']);
+    expect(trello.itensDe(card(51)).slice(0, 2)).toEqual(['HOJE:complete', 'AMANHÃ:complete']);
     expect((await desfazer(b)).status).toBe(200);
     igualAoDeAntes(tudo(), antes);
+  });
+
+  it('o prazo do outro card pede a permissão do prazo no card que fica, também nas Duplicadas; quem criou a Produção pode', async () => {
+    const { partes, juntarCom, desfazer, como, ana, post, db, b, c, tudo } = await cheio();
+    db.prepare("UPDATE papeis SET permissoes = (SELECT json_group_array(value) FROM json_each(permissoes) WHERE value <> 'prazo') WHERE id = 'designer'").run();
+    const antes = tudo();
+    expect((await partes(b, c, ana)).corpo.podePrazo).toEqual({ [b]: false, [c]: false });
+    const recusado = await juntarCom(b, c, { prazo: 'sai' });
+    expect([recusado.status, recusado.corpo.erro]).toEqual([403, expect.stringMatching(/permissão do prazo/)]);
+    igualAoDeAntes(tudo(), antes);
+    // sem trocar o prazo, junta; e as outras partes não pedem essa permissão
+    expect((await juntarCom(b, c, { prazo: 'fica', descricao: 'sai' })).status).toBe(200);
+    expect((await desfazer(b)).status).toBe(200);
+    db.prepare("INSERT INTO eventos (id, producao_id, tipo, campo, quem_id, quando, anotado_em) VALUES ('evPedido', ?, 'pedido', 'criado', 'ana@empresa.com', ?, ?)").run(c, ha(3), ha(3));
+    expect((await partes(b, c, ana)).corpo.podePrazo).toEqual({ [b]: false, [c]: true });
+    expect((await juntarCom(b, c, { prazo: 'sai' })).status).toBe(200);
+    expect((await desfazer(b)).status).toBe(200);
+    // o administrador tem a permissão nas Duplicadas
+    const chefe = como('chefe@empresa.com');
+    const { visto } = (await partes(b, c, chefe)).corpo;
+    const nasDuplicadas = await post(chefe, '/api/pendencias/juntar', { producao: b, fica: c, escolhas: { prazo: 'sai' }, artes: {}, visto });
+    expect(nasDuplicadas.status, await nasDuplicadas.clone().text()).toBe(200);
   });
 
   const TUDO_DO_SAI = { nome: 'sai', atracao: 'sai', prazo: 'sai', descricao: 'sai', roteiro: 'sai', artes: 'sai', alteracoes: 'sai', anexos: 'sai', designers: 'sai' };

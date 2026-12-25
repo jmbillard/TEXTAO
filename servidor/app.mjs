@@ -1905,6 +1905,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     tela: {
       pode: (eu) => pode(eu, 'producoes'),
       recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
+      // a regra do prazo do card aberto (#222): a permissão na praça dele, ou quem criou a Produção
+      podePrazo: (eu, id) => {
+        const p = producoes.umaNaTela(id, () => '');
+        return !!p && (pode(eu, 'prazo', p.praca) || p.criadaPor === eu.email.trim().toLowerCase());
+      },
       porDe: (eu) => porDe(eu),
       async leitura() {
         const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];

@@ -10,7 +10,8 @@
  * A junção é uma lista de mudanças no card de destino, a mesma forma do card aberto e do Pedido avulso: as artes do
  * card que sai entram (`arte-incluida`), com o estado e quem fez (`arte-marcada` em nome de quem marcou, ou de quem
  * entregou o card que sai); os designers que faltam entram (`designer-entrou`), com os das artes (`designer-da-arte`); o
- * destino entregue que recebe arte por fazer reabre pela regra do Reabrir (#382, #567: nada é marcado por isso); e a
+ * destino entregue que recebe arte por fazer reabre pela regra do Reabrir (#382, #567), e as artes dele, entregues,
+ * ganham a marca (#608); e a
  * linha do tempo registra (`cards-juntados`). As escolhas acrescentam a arte apagada e a renomeada, o designer que sai e os
  * campos. O roteiro do card que sai vem com o vínculo das artes, o texto já lido e o envio dele. O anexo que não fica no
  * card vai para a Produção que sai, que é apagada com ele. O fogo, o uso de IA, os anexos e as notas das Alterações passam junto. O
@@ -57,6 +58,7 @@ export const CORPO_DO_JUNTAR = 64 * 1024;
 const DA_FOTO = ['claquete', 'claquete_id', 'atracao', 'prazo_em', 'descricao', 'roteiro_id', 'exibicao_em', 'texto_visto', 'etapa', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_renomeadas', 'artes_marcadas', 'artes_origem', 'artes_ordem', 'artes_em_duvida', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes'];
 
 const NAO_ESTA = { status: 404, corpo: { erro: 'Esse card não está mais na tela.' } };
+const SEM_PERMISSAO_DO_PRAZO = { status: 403, corpo: { erro: 'Mudar o prazo do card que fica é de quem tem a permissão do prazo ou de quem criou a Produção: nada foi juntado.' } };
 const OCUPADA = { status: 409, corpo: { erro: 'Um destes cards está sendo juntado agora. Tente de novo daqui a pouco.' } };
 const motivo = (e) => (e instanceof Error ? e.message : String(e));
 const semTrello = (t) => !t?.config?.chave || !t?.config?.token || !t.arquivarCard;
@@ -97,8 +99,8 @@ const CONTRARIO = {
  * @param deps.pracas () => as praças da Configuração
  * @param deps.designers () => os designers ativos do cadastro: [{ nome, membro }]
  * @param deps.depois async (id) => o que muda depois no destino (as etiquetas automáticas)
- * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), porDe(eu), leitura: async () =>
- *   { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
+ * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), podePrazo(eu, id), porDe(eu),
+ *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
  *   pessoas dos cards }
  * @returns { partes, juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos }
  */
@@ -144,9 +146,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
   /** A Produção com as partes que a confirmação compara (src/modelo/escolhasDoJuntar.ts). */
   function comPartes(id, atracaoDaClaquete) {
     const p = producoes.uma(id);
-    const marcadas = new Set(p.artesMarcadas.map(chaveDeArte));
-    const daArte = (a) => ({ nome: a.nome, feita: a.feita, marcada: marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) });
-    const artes = artesFeitas(p).map(daArte);
+    const artes = artesFeitas(p).map((a) => ({ nome: a.nome, feita: a.feita }));
     const roteiro = p.roteiroId ? producoes.roteiroDe(id) : null;
     return {
       id,
@@ -178,8 +178,9 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     return { sai, fica };
   }
 
-  /** As partes dos dois cards, para a confirmação. @returns { status, corpo: { sai, fica, visto, pessoas } | { erro } } */
-  async function partes({ producao, destino }) {
+  /** As partes dos dois cards, para a confirmação; `podePrazo`, por card: `eu` muda o prazo dele.
+      @returns { status, corpo: { sai, fica, visto, pessoas, podePrazo } | { erro } } */
+  async function partes({ producao, destino }, eu) {
     const { recusa: r } = osDois(producao, destino);
     if (r) return r;
     const { atracaoDaClaquete } = await tela.leitura();
@@ -188,7 +189,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     const agoraOsDois = osDois(producao, destino);
     if (agoraOsDois.recusa) return agoraOsDois.recusa;
     const [sai, fica] = [comPartes(producao, atracaoDaClaquete), comPartes(destino, atracaoDaClaquete)];
-    return { status: 200, corpo: { sai, fica, visto: vistoDe(sai, fica), pessoas } };
+    return { status: 200, corpo: { sai, fica, visto: vistoDe(sai, fica), pessoas, podePrazo: Object.fromEntries([producao, destino].map((id) => [id, tela.podePrazo(eu, id)])) } };
   }
 
   /** Quem fez cada arte do card: quem marcou; a feita sem marca (o card entregue, #382) é de quem entregou. */
@@ -226,11 +227,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
       if (!ficam.length && !entram.length) continue;
       const mudou = novo !== nome;
       const comNome = (i) => (mudou ? comONomeNovo(nome, i, novo) : i);
-      const entregue = !!daFica && !!daSai && (daFica.feita || daSai.feita);
+      const entregue = !!(daFica?.feita || daSai?.feita);
       const autor = daFica?.feita ? autorNaFica : autorNaSai;
-      if (entregue) r.marcar.push(...ficam.filter((i) => !marcadasNaFica.has(chaveDeArte(i))).map((item) => ({ item, por: autor(item) })));
+      // a feita do card que não está Entregue já tem a marca
+      if (entregue && !(daFica?.feita && fica.etapa !== 'entregue')) r.marcar.push(...ficam.filter((i) => !marcadasNaFica.has(chaveDeArte(i))).map((item) => ({ item, por: autor(item) })));
       if (mudou) r.renomear.push(...ficam.map((i) => ({ antes: i, depois: comNome(i) })));
-      r.incluir.push(...entram.map((i) => ({ item: i, nome: comNome(i), feita: entregue || daSai.feita || marcadasNaSai.has(chaveDeArte(i)), por: (entregue ? autor : autorNaSai)(i) })));
+      r.incluir.push(...entram.map((i) => ({ item: i, nome: comNome(i), feita: entregue || marcadasNaSai.has(chaveDeArte(i)), por: autor(i) })));
       r.grupos.push({ antes: nome, depois: novo, daFica: !!ficam.length, daSai: !!daSai });
     }
     return r;
@@ -434,17 +436,16 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
    * Junta `producao` (o card que sai) em `destino`. Quem chama confere a permissão.
    * @param pedido { producao, destino, escolhas?, artes?, visto? }: as escolhas e as artes renomeadas e apagadas
    *   (src/modelo/escolhasDoJuntar.ts) e a marca do que a tela leu; sem as escolhas, o padrão
-   * @param por { email, nome } de quem junta
-   * @returns { status, corpo: { feito, producao, destino (o id), em } | { erro, mudou? } }; `mudou`: um dos cards mudou
-   *   depois que a tela leu, e nada se juntou
+   * @param ctx { por: { email, nome } de quem junta, eu: quem pede, para a permissão do prazo }
+   * @returns { status, corpo: { feito, producao, destino (o id), em } | { erro } }
    */
-  function juntar(pedido, { por }) {
+  function juntar(pedido, ctx) {
     const { recusa: r } = osDois(pedido.producao, pedido.destino);
     if (r) return Promise.resolve(r);
-    return ocupando([pedido.producao, pedido.destino], () => juntarJa(pedido, por));
+    return ocupando([pedido.producao, pedido.destino], () => juntarJa(pedido, ctx));
   }
 
-  async function juntarJa({ producao, destino, escolhas, artes, visto }, por) {
+  async function juntarJa({ producao, destino, escolhas, artes, visto }, { por, eu }) {
     const { atracaoDaClaquete } = await tela.leitura();
     const { sai, fica, recusa: r } = osDois(producao, destino);
     if (r) return r;
@@ -453,6 +454,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     if (comEscolhas && visto !== vistoDe(lidas.sai, lidas.fica)) return { status: 409, corpo: { erro: 'Um dos cards mudou enquanto a janela estava aberta: nada foi juntado. Confira as escolhas e junte de novo.' } };
     const conferidas = conferirEscolhas({ escolhas, artes }, lidas.fica, lidas.sai);
     if ('erro' in conferidas) return { status: 400, corpo: conferidas };
+    if (conferidas.escolhas.prazo === 'sai' && sai.prazoEm !== fica.prazoEm && !tela.podePrazo(eu, fica.id)) return SEM_PERMISSAO_DO_PRAZO;
     const p = plano(sai, fica, { por, ...conferidas, partes: lidas });
     // o designer que entra no card do Trello precisa do membro (a mesma regra do card aberto)
     if (noTrello(fica)) {
@@ -760,10 +762,10 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
       if (naPraca) return json(res, 403, { erro: naPraca });
     }
     if (lendo) {
-      const lidas = await partes({ producao: id, destino });
+      const lidas = await partes({ producao: id, destino }, eu);
       return json(res, lidas.status, lidas.corpo);
     }
-    const r = juntando ? await juntar({ ...corpo, producao: id, destino }, { por: tela.porDe(eu) }) : await desfazer({ producao: id }, { por: tela.porDe(eu) });
+    const r = juntando ? await juntar({ ...corpo, producao: id, destino }, { por: tela.porDe(eu), eu }) : await desfazer({ producao: id }, { por: tela.porDe(eu) });
     if (r.status !== 200) return json(res, r.status, r.corpo);
     return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
   }

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { temBalaoPorCima } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
+import { DentroDaJanela } from './JanelaDoDialogo';
 import './confirmarApagar.css';
 
 /**
@@ -65,6 +66,7 @@ function useShiftEnter(raiz: RefObject<HTMLElement | null>, confirmar: () => voi
  * da fileira dos botões.
  */
 export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, perigo = false, liberado = true, confirmar, cancelar, className = '', children }: { rotulo: string; acao: ReactNode; noTeclado: string; perigo?: boolean; liberado?: boolean; confirmar: () => void; cancelar: () => void; className?: string; children: ReactNode }) {
+  const naJanela = useContext(DentroDaJanela);
   const raiz = useRef<HTMLDivElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const dica = useId();
@@ -83,7 +85,7 @@ export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, perigo = false, li
     <div ref={raiz} className={`confirmacao-no-lugar ${className}`.trim()} role="group" aria-label={rotulo} onKeyDown={tecla}>
       {children}
       <div className="confirmacao-acoes">
-        <button ref={voltar} type="button" className="botao quebra" onClick={cancelar}>
+        <button ref={voltar} type="button" className={naJanela ? 'botao-texto' : 'botao quebra'} onClick={cancelar}>
           Cancelar
         </button>
         <button type="button" className={`botao quebra ${perigo ? 'perigo' : 'primario'}`} disabled={!liberado} aria-describedby={dica} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.preventDefault()} onKeyUp={(e) => e.key === ' ' && e.preventDefault()} onClick={confirmar}>

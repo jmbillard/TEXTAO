@@ -12,6 +12,7 @@
 //   Shift + Enter vale com o foco no campo, num texto e em lugar nenhum, e a tecla presa não; o × fecha como o Cancelar;
 //   juntado, os três sistemas ficam como a tabela dizia, e o Desfazer devolve tudo;
 // - `oCardMudou`: o card que muda com a janela aberta não se junta; a janela diz, relê e guarda as escolhas;
+// - `semOPrazo`: quem não muda o prazo do card que fica vê o do outro card desligado, com o motivo na dica;
 // - `noCardAberto`: na janela aberta pelo card, o Esc no balão da pessoa fecha só o balão: a janela e o card ficam;
 // - `noDedo`: no tablet, segurar levanta e parar 2 s junta; no celular, em pé e deitado, o arrasto só muda a coluna.
 // Com SO=nome (ou vários, separados por vírgula), só elas.
@@ -62,6 +63,8 @@ async function montar({ linhas = LINHAS(), cards = CARDS() } = {}) {
   await s.app.pessoasProntas;
   await s.app.releituraPronta;
   s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Ana Souza', '', 'designer', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = excluded.papel").run(ANA, daqui(0));
+  // a Ana junta e também muda o prazo
+  s.db.prepare("UPDATE papeis SET permissoes = json_insert(permissoes, '$[#]', 'prazo') WHERE id = 'designer'").run();
   const pedir = async (caminho, corpo, quem = ANA) => {
     const r = await fetch(`${s.api}${caminho}`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': quem, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
     assert.equal(r.status, 200, `${caminho}: ${await r.text()}`);
@@ -378,6 +381,7 @@ async function oCardMudou(m) {
 /** O rodapé como o das outras janelas: o principal por último, na vertical da borda direita da tabela, e a dica à esquerda. */
 async function oRodape(janela, onde, { comDica = true } = {}) {
   const [cancelar, juntar] = await Promise.all((await janela.locator('.confirmacao-acoes button').all()).map(caixaDe));
+  assert.equal(await janela.locator('.confirmacao-acoes button').first().getAttribute('class'), 'botao-texto', `${onde}: o Cancelar é só texto`);
   const [tabela, x, papel] = [await caixaDe(janela.locator('.juntar-tabela')), await caixaDe(janela.locator('.janela-fechar svg')), await caixaDe(janela)];
   const direita = (c) => c.x + c.width;
   assert.ok(cancelar.x < juntar.x && Math.abs(cancelar.y + cancelar.height / 2 - juntar.y - juntar.height / 2) <= 1, `${onde}: o Cancelar antes do principal, na mesma linha`);
@@ -386,6 +390,28 @@ async function oRodape(janela, onde, { comDica = true } = {}) {
   const dica = janela.locator('.confirmacao-dica');
   assert.equal(await dica.isVisible(), comDica, `${onde}: a dica das teclas`);
   if (comDica) assert.ok(Math.abs((await caixaDe(dica)).x - tabela.x) <= 1, `${onde}: a dica à esquerda`);
+}
+
+async function semOPrazo(m) {
+  await m.voltar();
+  const permissoes = (com) => m.s.db.prepare(`UPDATE papeis SET permissoes = ${com ? "json_insert(permissoes, '$[#]', 'prazo')" : "(SELECT json_group_array(value) FROM json_each(permissoes) WHERE value <> 'prazo')"} WHERE id = 'designer'`).run();
+  permissoes(false);
+  const tela = await abrirAsProducoes(m);
+  const { p } = tela;
+  const janela = await abrirOJuntar(p, m);
+  const doSai = valor(janela, 'prazo', DO_SAI);
+  assert.equal(await doSai.getAttribute('aria-disabled'), 'true');
+  await doSai.hover({ force: true });
+  await p.locator('.dica-lugar', { hasText: 'permissão do prazo' }).waitFor();
+  if (process.env.CAPTURA) await p.screenshot({ path: process.env.CAPTURA });
+  await doSai.click({ force: true });
+  await valor(janela, 'prazo', DO_FICA).press('ArrowRight');
+  assert.equal((await escolhidas(janela)).prazo, DO_FICA, 'o prazo do card que fica continua');
+  await valor(janela, 'nome', DO_SAI).click();
+  assert.equal((await escolhidas(janela)).nome, DO_SAI, 'as outras partes se escolhem');
+  permissoes(true);
+  ok('sem a permissão do prazo, o do outro card fica desligado, com o motivo na dica');
+  await tela.fechar();
 }
 
 async function noCardAberto(m) {
@@ -482,7 +508,7 @@ async function noDedo(m) {
   ok('no celular, em pé e deitado: o arrasto não junta nem dá sinal');
 }
 
-const TODAS = { noMouse, asEscolhas, oCardMudou, noCardAberto, noDedo };
+const TODAS = { noMouse, asEscolhas, oCardMudou, semOPrazo, noCardAberto, noDedo };
 async function principal() {
   const pedidas = (process.env.SO || Object.keys(TODAS).join(',')).split(',');
   const m = await montar();

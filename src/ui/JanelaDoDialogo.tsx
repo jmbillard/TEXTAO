@@ -1,7 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useEffect, useRef, type ReactNode } from 'react';
 import { temBalaoPorCima } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import './janelaDoDialogo.css';
+
+/** Dentro da janela, a confirmação segue o rodapé das janelas. */
+export const DentroDaJanela = createContext(false);
 
 const FOCAVEIS = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -64,7 +67,7 @@ export function JanelaDoDialogo({ titulo, idDoTitulo, largura = 560, cabeNaTela 
             <Icone nome="fechar" tam={16} />
           </button>
         </div>
-        {children}
+        <DentroDaJanela value>{children}</DentroDaJanela>
       </div>
     </div>
   );

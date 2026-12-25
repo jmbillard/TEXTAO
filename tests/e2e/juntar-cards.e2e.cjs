@@ -144,11 +144,11 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   assert.deepEqual(arquivados(t), [card(2)], 'o segundo card arquivado no Trello');
   assert.equal(t.estado.comentarios.length, 1, 'com um comentário');
   assert.match(t.estado.comentarios[0].texto, new RegExp(`https://trello.com/c/${card(1)}`));
-  assert.deepEqual(t.itensDe(card(1)), ['HOJE:incomplete', 'AMANHÃ:incomplete', 'CHROMA:incomplete'], 'a Novela com o item novo');
+  assert.deepEqual(t.itensDe(card(1)), ['HOJE:complete', 'AMANHÃ:complete', 'CHROMA:incomplete'], 'a Novela com o item novo');
   assert.deepEqual([t.cardDe(card(1)).lista, t.cardDe(card(1)).membros], ['entradaSP', ['membroAna', 'membroCaio']], 'a Novela de volta à entrada, com o Caio');
   const aberta = await (await fetch(`${s.api}/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card(1)).id}&sincronizar=0`, { headers: { 'cf-access-authenticated-user-email': ANA } })).json();
-  // a Novela reaberta conta o que foi marcado (nada): o Reabrir não marca as artes dela (#382)
-  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:false', 'AMANHÃ:false', 'CHROMA:false'], 'as artes dos dois, com o estado');
+  // a Novela reaberta continua com as artes dela entregues (#608): só a que chegou fica por fazer
+  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:true', 'AMANHÃ:true', 'CHROMA:false'], 'as artes dos dois, com o estado');
   await coerente(p, `${nome}, juntado`);
   await capturar(p, `${nome}-4-quadro-depois-de-juntar`);
 
