@@ -18,6 +18,9 @@ import {
   podarAOrdemDosCards,
   porDia,
   porEtapa,
+  atracoesDaColuna,
+  comAsAtracoes,
+  nomeDaAtracao,
   porAtracao,
   porStatus,
   quadroDe,
@@ -174,6 +177,18 @@ describe('os subgrupos', () => {
       ['atracao:SEM ATRACAO', 'Sem atração', ['f']],
       ['atracao:', 'Sem atração', ['d', 'e']],
     ]);
+  });
+
+  it('o filtro da coluna: a atração com outra caixa ou acento é uma linha só, com o nome do primeiro card (#643)', () => {
+    const cards = [card('a', { atracao: 'Novela' }), card('b', { atracao: 'novela' }), card('c', { atracao: 'Além' }), card('d')];
+    expect(atracoesDaColuna(cards)).toEqual([
+      { id: 'ALEM', nome: 'Além', n: 1 },
+      { id: 'NOVELA', nome: 'Novela', n: 2 },
+      { id: '', nome: 'Sem atração', n: 1 },
+    ]);
+    expect(comAsAtracoes(cards, ['NOVELA', '']).map((c) => c.id)).toEqual(['a', 'b', 'd']);
+    expect(comAsAtracoes(cards)).toEqual(cards);
+    expect(nomeDaAtracao('SAIU DO QUADRO', cards)).toBe('SAIU DO QUADRO');
   });
 
   it('a etapa: Entrada, Produzindo e Entregue, nessa ordem, só as que têm card', () => {

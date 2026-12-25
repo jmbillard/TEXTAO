@@ -442,8 +442,10 @@ export function App() {
     } catch {
       /* páginas embutidas podem não permitir mudar o endereço */
     }
-    // a comparação abre por cima da fila: a fila fica onde estava, sem voltar ao topo
+    // a comparação abre por cima da fila: a fila fica onde estava, sem voltar ao topo; a Pauta e o Montar também ficam,
+    // na troca da semana ou do dia
     setTela((antes) => {
+      if (nova.t === antes.t && (nova.t === 'pauta' || nova.t === 'montar')) return nova;
       if (nova.t !== 'comparar' && !(antes.t === 'comparar' && nova.t === 'biblioteca')) window.scrollTo(0, 0);
       return nova;
     });

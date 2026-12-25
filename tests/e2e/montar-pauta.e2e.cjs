@@ -416,6 +416,8 @@ async function montarPeloTeclado(navegador, url) {
   await p.locator('.montar-aba', { hasText: diaMes(outro) }).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, outro);
   await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'vazio');
+  // o dia de antes fica, parado, até o outro chegar
+  await p.locator('.parado-na-troca[inert]').first().waitFor({ state: 'detached' });
   assert.equal(await p.locator('.montar-celula').count(), 0, 'o outro dia não tem posição');
   // o dia vazio oferece Repetir, Colar da planilha e Começar do zero (#129)
   await p.locator('.dia-vazio').getByText(/ainda vazio/).waitFor();
@@ -1074,6 +1076,8 @@ async function colunaEArrastar(navegador, url) {
   // para baixo: o dedo só arrasta com os dois na tela, senão a soltura cai fora da célula do Rui
   await tablet.p.getByRole('region', { name: 'Ausentes', exact: true }).waitFor();
   await tablet.p.getByRole('region', { name: 'Sem escala' }).locator('.coluna-pessoa').first().waitFor();
+  // com a célula do Rui abaixo da janela, a rolagem do arrasto a tiraria de baixo do dedo: a claquete e ela ficam à vista antes
+  await tablet.p.evaluate(() => scrollTo(0, 300));
   // a tela mostra o levar antes de o servidor gravar: fechar o tablet antes da resposta pode cortar o pedido
   const levado = tablet.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/montar-pauta/levar' && r.request().method() === 'POST');
   levado.catch(() => {});

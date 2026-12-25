@@ -8,6 +8,7 @@
    preferência) e ao navegador: só sintaxe que o Node apaga. */
 import { semDesigner } from './filmesEVts.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { SEM_ATRACAO } from './quadroDasProducoes.ts';
 import { atrasou } from './prazo.ts';
 import { COLUNAS_DO_BLOCO, ordemDosCards, siglaDoBloco, type BlocoDaPraca, type CardDaProducao, type TelaDeProducoes } from './producoesPorPraca.ts';
 
@@ -140,8 +141,6 @@ export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string
 /** O que o card diz ao lado do designer do grupo: os outros designers dele (nenhum, quando é só desse). */
 export const comQuem = (c: Pick<CardDaProducao, 'designers'>, designer: string): string[] => c.designers.filter((d) => nomeComparavel(d) !== nomeComparavel(designer));
 
-const SEM_ATRACAO = 'sem atração';
-
 /**
  * Por atração: os grupos são as categorias (a coluna de categoria da tabela de atrações, pelo nome, sem caixa nem
  * acento), com as atrações dentro, pelo nome. Depois, as atrações sem categoria (e, no fim delas, as Produções sem
@@ -162,7 +161,7 @@ export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: 
     }
   }
   const pelaAtracao = (c: CardDaProducao) => ({ chave: c.atracao ? nomeComparavel(c.atracao) : '', nome: c.atracao || SEM_ATRACAO });
-  // as atrações pelo nome; a parte "sem atração" no fim
+  // as atrações pelo nome; a parte "Sem atração" no fim
   const emOrdem = (g: GrupoDasProducoes): GrupoDasProducoes => ({ ...g, secoes: [...g.secoes].sort((a, b) => Number(!a.chave) - Number(!b.chave) || comparaNome(a.nome, b.nome)) });
   const comCards = (g: GrupoDasProducoes) => g.secoes.length > 0 || g.entregues.length > 0;
   return [
