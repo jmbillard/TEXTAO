@@ -11,7 +11,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] As artes e as alterações de cada coluna aparecem na `ListaDasArtes` com a `ArteDaProducao`, como no card aberto: a bolinha numerada e a feita riscada.
 - [ ] Os designers aparecem na pílula da pessoa, a `PessoaNoCard`.
 - [ ] Os anexos aparecem no `AnexosDoCard` em lista, como no card aberto.
-- [ ] Decisão do usuário (22/12/2026): a dica curta, sem o "No teclado,", vale em todas as confirmações. A opção `dicaCurta` da `ConfirmacaoNoLugar` deixa de existir.
+- [ ] Decisão do usuário (22/12/2026): a dica curta, sem o "No teclado,", vale em todas as confirmações. As teclas com ícone também (25/12/2026). A opção `dicaCurta` da `ConfirmacaoNoLugar` deixa de existir.
 - [ ] Decisão do usuário (23/12/2026): em todas as confirmações, o Shift + Enter confirma com o foco em qualquer lugar da janela (ou da confirmação que abre no lugar), e também quando um clique num texto tira o foco de tudo. O foco abre no Cancelar, e o Enter ali cancela. Com o botão desligado, o Shift + Enter não faz nada.
 - [ ] O balão da pessoa (`PessoaNoCard`), aberto dentro de uma janela, fica por cima dela e cabe na tela: sem espaço embaixo do nome, abre em cima.
 - [ ] A pessoa tem a mesma cor no quadro e na tabela.
@@ -45,7 +45,8 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] Na coluna "os dois juntos", a lista das artes se edita ali mesmo, com a edição da própria lista: o clique no nome abre o campo para renomear, e a lixeira apaga a arte.
 - [ ] Os designers aparecem nas pílulas das pessoas: a bolinha das iniciais e o primeiro nome.
 - [ ] Os anexos aparecem como no card aberto: a miniatura, o nome, quem mandou e quando.
-- [ ] Ao lado dos botões, a dica diz só "Shift + Enter junta.", sem o "No teclado,".
+- [ ] Decisão do usuário (25/12/2026): ao lado dos botões, a dica mostra as teclas com o ícone de cada uma (⇧ Shift e ↵ Enter), em letra do tamanho do texto da janela, e diz só o que elas fazem: "junta". Sem o "No teclado,".
+- [ ] Decisão do usuário (25/12/2026): a janela tem o botão de fechar (×) no canto de cima, à direita, na linha do título. Ele faz o mesmo que o Cancelar e o Esc, e fica à vista com a tabela rolada.
 - [ ] O campo vazio no card que fica e preenchido no que sai vem marcado no preenchido, também depois do inverter.
 - [ ] Sem anexo, o "nenhum anexo" tem o tamanho e o tom dos outros vazios da tabela.
 - [ ] O topo e o botão dizem "entregues": "1 de 3 artes entregues" e "1 arte entregue sai do card".
