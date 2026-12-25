@@ -44,6 +44,8 @@ function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
   return { titulo: '', sub: '', marca: '' };
 }
 
+const comArtigo = (tipo: ExcecaoDaArte['tipo']) => `${{ folga: 'a', ferias: 'as', plantao: 'o', troca: 'a' }[tipo]} ${nomeDaExcecao(tipo)}`;
+
 /** A escala lida: a semana pedida e o que vale para todas (as pessoas, os turnos e o padrão), da última leitura. */
 function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
   const [semanas, setSemanas] = useState<Record<string, SemanaDaEscalaDaArte>>({});
@@ -185,7 +187,7 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
                   }),
               );
             }}
-            tirar={(p, x) => void fazer(() => tirarExcecaoDaArte(x.id)).then((ok) => ok && comDesfazer(`${p.nome}: sem a ${nomeDaExcecao(x.tipo)} de ${diaCurto(x.de)}.`, () => voltarExcecaoDaArte(x.id)))}
+            tirar={(p, x) => void fazer(() => tirarExcecaoDaArte(x.id)).then((ok) => ok && comDesfazer(`${p.nome}: sem ${comArtigo(x.tipo)} de ${diaCurto(x.de)}.`, () => voltarExcecaoDaArte(x.id)))}
           />
         )}
     </SecaoDaConfiguracao>
@@ -540,7 +542,7 @@ function BalaoDaCelula({
   }
   const h = lerHorario(aMao);
   const x = celula.excecao;
-  if (x) opcoes.push({ id: 'tirar', nome: x.tipo === 'ferias' ? `Tirar as férias (${diaCurto(x.de)} a ${diaCurto(x.ate)})` : `Tirar a ${nomeDaExcecao(x.tipo)}`, nota: trabalhaPeloPadrao ? '' : 'volta ao padrão', desligada: false, fazer: () => tirar(x) });
+  if (x) opcoes.push({ id: 'tirar', nome: x.tipo === 'ferias' ? `Tirar as férias (${diaCurto(x.de)} a ${diaCurto(x.ate)})` : `Tirar ${comArtigo(x.tipo)}`, nota: trabalhaPeloPadrao ? '' : 'volta ao padrão', desligada: false, fazer: () => tirar(x) });
   return (
     <BalaoDeEscolha
       titulo={pessoa.nome}
