@@ -84,3 +84,11 @@ it('o erro do próprio arquivo fica com a frase dele', async () => {
   expect(await fraseDoQueNaoChegou(new Error('Não achei texto para começar o roteiro.'))).toBeNull();
   expect(pedido).not.toHaveBeenCalled();
 });
+
+it('com a internet boa e o servidor fora, diz que o PROMeiro não respondeu', async () => {
+  for (const status of [502, 503, 504])
+    for (const erro of [NAO_CHEGOU, new TypeError('Importing a module script failed.')]) {
+      servidor(() => new Response('<h1>fora</h1>', { status, headers: { 'content-type': 'text/html' } }));
+      expect(await fraseDoQueNaoChegou(erro)).toBe('O PROMeiro não respondeu. Tente de novo daqui a pouco.');
+    }
+});

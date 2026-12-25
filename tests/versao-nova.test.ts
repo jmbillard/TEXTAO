@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { adiantarAVersaoNova } from '../src/dados/versaoNova';
+import { adiantarAVersaoNova, fraseDoQueNaoChegou } from '../src/dados/versaoNova';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -25,4 +25,13 @@ it('com a economia de dados ligada, não baixa nada', async () => {
   vi.stubGlobal('fetch', pedir);
   await adiantarAVersaoNova();
   expect(pedir).not.toHaveBeenCalled();
+});
+
+it('no Safari, a versão nova já adiantada para o cache não esconde que a versão trocou', async () => {
+  vi.stubEnv('DEV', false);
+  document.head.innerHTML = '<script type="module" src="/assets/index-velho.js"></script>';
+  vi.stubGlobal('fetch', async () => new Response('<head><script type="module" src="/assets/index-novo.js"></script></head>'));
+  await adiantarAVersaoNova();
+  expect(document.querySelectorAll('link[rel="prefetch"]')).toHaveLength(1);
+  expect(await fraseDoQueNaoChegou(new TypeError('Importing a module script failed.'))).toBe('O PROMeiro foi atualizado. Recarregue a página e tente de novo.');
 });
