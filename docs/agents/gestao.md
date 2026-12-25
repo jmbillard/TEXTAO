@@ -20,6 +20,17 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   `prototype`): o que existe vem de `src/ui`, o que é novo mora em `prototipos/<nome>/novas/` com o selo "peça nova", e
   a montagem falha se houver peça desenhada à mão fora de lá. O catálogo `docs/componentes.md` mostra a captura de cada peça (`npm run catalogo:capturas` regenera; a Vitrine é a fonte); a checagem `tests/regras-de-ui.test.ts` falha com cor solta, unha, check verde e componente sem linha no catálogo (#447). Mudou uma peça? Regenere as capturas no mesmo commit. O protótipo não muda nenhuma regra. Se uma regra parecer
   pedir mudança, ela vai para as flags. Antes de mandar ao usuário, o gestor confere o protótipo contra o inventário.
+- **O protótipo chega ao usuário já conferido** (decisão do usuário, 24/12/2026). O usuário não é quem acha
+  desalinhamento. Antes de mostrar, um agente que não fez o protótipo procura defeitos nele, e o gestor abre as capturas
+  em tamanho inteiro, a 1x e a 2x. Com um defeito na lista, o protótipo volta ao autor; só vai ao usuário sem nenhum:
+  - os topos das colunas vizinhas começam na mesma altura, e peças iguais têm as mesmas margens e os mesmos espaços;
+  - as iniciais e os números estão no centro da bolinha, medidos em pixels da imagem;
+  - cada pessoa, card, seletor e botão é a peça do catálogo, não uma parecida (a pessoa é a pílula com o primeiro nome,
+    e o resto fica no clique e ao passar o mouse);
+  - ao passar o mouse, focar, clicar e tocar, nada cobre, corta nem empurra o que já estava lá;
+  - toda informação da tela de hoje continua presente, ou a falta dela é dita ao usuário;
+  - o estado aparece por um sinal gráfico quando o app já tem um, em vez de texto a mais;
+  - claro, escuro e Retrô, no celular, no tablet e no computador, com nome comprido, muitos itens e nenhum.
 - **O modelo pela faixa do trabalho** (decisão do usuário, 03/12/2026). Ao chamar o subagente, o gestor escolhe o
   modelo e diz a faixa no briefing:
   - **Básico, Haiku:** buscas e leituras, textos e rótulos, documentos, capturas e conferências simples.

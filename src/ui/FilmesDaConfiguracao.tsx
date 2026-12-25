@@ -306,11 +306,11 @@ function SecaoDaPrevia({ estado, rascunho, podeMudar, mudar }: PropsDosFilmes & 
 const FILME_DE_EXEMPLO = { titulo: 'O Filme de Exemplo', ano_de_producao: 2024 };
 const OS_CAMINHOS: { id: keyof RegraDosCaminhosDosFilmes; nome: string; de: string }[] = [
   { id: 'projeto', nome: 'Projeto', de: 'a pasta do projeto do filme' },
-  { id: 'saida', nome: 'Saída da arte', de: 'o output do filme' },
+  { id: 'saida', nome: 'Output', de: 'de onde a edição pega o render' },
 ];
 
 /**
- * Os caminhos dos filmes (#312, #518): a regra do Projeto e da Saída de cada filme, com os tokens do caminho (#244), como
+ * Os caminhos dos filmes (#312, #518): a regra do Projeto e do Output de cada filme, com os tokens do caminho (#244), como
  * o tipo de projeto FILME do Padeiro. Vale para todos os filmes, pelo título e pelo ano de agora, menos o caminho posto à
  * mão na ficha do filme. Os mesmos blocos da pasta na ficha da atração: o exemplo resolvido, o copiar e o campo de
  * caminho (grava ao sair do campo ou no Enter).
@@ -341,7 +341,7 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
       className="cfg-caminhos-dos-filmes"
       icone="pasta"
       titulo="Caminhos dos filmes"
-      ajuda="O Projeto e a Saída de todos os filmes, com os tokens, como o tipo FILME do Padeiro: seguem o título e o ano de cada filme, e mudar o título muda o caminho. Só o caminho posto à mão na ficha do filme não segue a regra; apagá-lo volta a ela. O card do filme, o card da sessão ligada ao filme e o Padeiro usam esses caminhos. O PROMeiro não cria nem renomeia pastas no servidor."
+      ajuda="O Projeto e o Output de todos os filmes, com os tokens, como o tipo FILME do Padeiro: seguem o título e o ano de cada filme, e mudar o título muda o caminho. Só o caminho posto à mão na ficha do filme não segue a regra; apagá-lo volta a ela. O card do filme, o card da sessão ligada ao filme e o Padeiro usam esses caminhos. O PROMeiro não cria nem renomeia pastas no servidor."
       cor={falha ? 'falta' : escritas === 2 ? 'ok' : 'tem'}
       resumo={!regra ? 'lendo' : escritas === 2 ? 'vale para todos os filmes sem caminho à mão' : escritas ? 'falta uma das pastas' : 'sem regra: só valem os caminhos à mão'}
     >
@@ -375,7 +375,7 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
 const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
- * O espelho no Teable (#315): os dois campos de texto da tabela filmes do Teable que recebem o Projeto e a Saída de cada
+ * O espelho no Teable (#315): os dois campos de texto da tabela filmes do Teable que recebem o Projeto e o Output de cada
  * filme (os que o PROMeiro grava), ligados pelo nome. O servidor confere (o campo existe e é de texto) antes de salvar;
  * sem os campos, nada vai ao Teable. Ligar manda todos os filmes, uma vez. O campo guarda ao sair, como o da ficha do
  * filme.
@@ -399,9 +399,9 @@ function SecaoDoEspelho({ podeMudar }: { podeMudar: boolean }) {
       className="cfg-caminhos-dos-filmes"
       icone="duplicar"
       titulo="Espelho no Teable"
-      ajuda="O Projeto e a Saída de cada filme também vão para dois campos de texto da tabela filmes do Teable, criados à mão lá. Ligue cada um pelo nome: o PROMeiro confere se o campo existe e é de texto. Ao ligar, todos os filmes vão uma vez; depois, cada filme gravado vai junto. O que o PROMeiro grava vale: o Teable é espelho."
+      ajuda="O Projeto e o Output de cada filme também vão para dois campos de texto da tabela filmes do Teable, criados à mão lá. Ligue cada um pelo nome: o PROMeiro confere se o campo existe e é de texto. Ao ligar, todos os filmes vão uma vez; depois, cada filme gravado vai junto. O que o PROMeiro grava vale: o Teable é espelho."
       cor={falha || comProblema ? 'falta' : ligados === 2 ? 'ok' : 'tem'}
-      resumo={!espelho ? (falha ? 'não li' : 'lendo') : comProblema ? 'um campo não confere' : ligados === 2 ? 'o Projeto e a Saída vão ao Teable' : ligados ? (campos.find((c) => c.campo)?.id === 'projeto' ? 'só o Projeto vai ao Teable' : 'só a Saída vai ao Teable') : 'desligado: nada vai ao Teable'}
+      resumo={!espelho ? (falha ? 'não li' : 'lendo') : comProblema ? 'um campo não confere' : ligados === 2 ? 'o Projeto e o Output vão ao Teable' : ligados ? (campos.find((c) => c.campo)?.id === 'projeto' ? 'só o Projeto vai ao Teable' : 'só o Output vai ao Teable') : 'desligado: nada vai ao Teable'}
     >
         {falha && <p className="cfg-nota">{falha}</p>}
         {espelho &&
@@ -446,7 +446,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
   const vePara = comTrello && casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);
   const vePrevia = casaComABusca(busca, 'leitura da prévia pausa espera pôsteres');
   const veCaminhos = casaComABusca(busca, 'caminhos dos filmes projeto saída output pasta regra tokens');
-  const veEspelho = comTeable && casaComABusca(busca, 'espelho no teable campo projeto saída texto');
+  const veEspelho = comTeable && casaComABusca(busca, 'espelho no teable campo projeto output saída texto');
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
@@ -465,7 +465,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
       {/* #312: a regra dos caminhos dos filmes não depende do quadro do Trello */}
       {/* quem abre a Configuração › Filmes (o admin) muda a regra; no celular, só lê, como o resto da página */}
       {veCaminhos && <SecaoDosCaminhos podeMudar={!celular} />}
-      {/* #315: o espelho do Projeto e da Saída nos dois campos de texto da tabela filmes do Teable */}
+      {/* #315: o espelho do Projeto e do Output nos dois campos de texto da tabela filmes do Teable */}
       {veEspelho && <SecaoDoEspelho podeMudar={!celular} />}
       {e.escolhaFilmes && e.quadro && e.rascunhoFilmes && (
         <EscolherNosFilmes escolha={e.escolhaFilmes} quadro={e.quadro} rascunho={e.rascunhoFilmes} estado={e.estadoFilmes} ligar={(id) => e.ligarNosFilmes(e.escolhaFilmes!.chave, id)} fechar={e.fecharEscolhaFilmes} />

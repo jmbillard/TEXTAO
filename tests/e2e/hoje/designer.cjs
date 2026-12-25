@@ -11,7 +11,7 @@
 // 2. Demandas e Chegou: o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha
 //    do desfazer; o desfazer devolve;
 // 3. marcar a arte pelo card aberto do Hoje (fica marcada ao recarregar, e a conta do card das Demandas acompanha) e
-//    copiar a saída da arte no card aberto;
+//    copiar o output no card aberto;
 // 4. o Entregue, no card aberto (o card das Demandas não tem os botões da etapa): com arte faltando, entrega sem aviso
 //    (#382: Entregue vale como pronto) e tira o card das Demandas; o desfazer devolve;
 // 4b. a cabeça do card aberto acompanha o Entregar, o Sair do card, o Reabrir e os desfazer, sem reabrir o card aberto
@@ -148,7 +148,7 @@ async function montar() {
   const cozinha = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Cozinha de Vó%').id;
   const hojeSP = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   s.db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(new Date(`${hojeSP}T23:00:00-03:00`).toISOString(), cozinha);
-  // a atração ligada no card (o vocabulário do Teable de mentira não tem as keys): é dela a pasta de saída
+  // a atração ligada no card (o vocabulário do Teable de mentira não tem as keys): é dela o output
   for (const nome of ['Cozinha de Vó', 'Show da Noite']) s.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete LIKE ?').run(nome, `${nome}%`);
   // dois roteiros na fila, esperando a revisão (o bloco da Fila)
   const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] };
@@ -538,9 +538,9 @@ async function rodar({ soOsEstilos = false } = {}) {
       // a conta do card das Demandas, atrás do card aberto, acompanha
       await p.waitForFunction(() => /^1 de /.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       ok('marcar a arte no card aberto do Hoje: a conta do card das Demandas acompanha');
-      await dialogo.getByRole('button', { name: /^Copiar o caminho da saída da arte/ }).first().click();
+      await dialogo.getByRole('button', { name: /^Copiar o caminho do output/ }).first().click();
       assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA);
-      ok('copiar a saída da arte, no card aberto, copia o caminho da pasta de saída');
+      ok('copiar o output, no card aberto, copia o caminho do output');
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });
       await p.waitForTimeout(600);

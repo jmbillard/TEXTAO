@@ -1027,11 +1027,11 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
     assert.ok(cortado ? inteiro + 2 * n > largura - 1 : inteiro <= largura, `${nome}: o corte pela largura (${visivel}: ${inteiro} em ${largura})`);
     assert.equal(await c.locator('.copiar-caminho-icone').count(), 1, `${nome}: o copiar em todos os caminhos`);
   }
-  // no card mínimo, no computador, a Saída cabe: aparece inteira, com a raiz
+  // no card mínimo, no computador, o Output cabe: aparece inteiro, com a raiz
   if (estado === 'minimo' && !celular) {
     const saida = await painel.locator('.cda-saida .cdc-linha').textContent();
-    assert.equal(saida, '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRAÇA', `${nome}: a Saída inteira, com a raiz`);
-    assert.equal(saida, await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), `${nome}: a Saída à vista é o caminho inteiro`);
+    assert.equal(saida, '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRAÇA', `${nome}: o Output inteiro, com a raiz`);
+    assert.equal(saida, await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), `${nome}: o Output à vista é o caminho inteiro`);
   }
   assert.equal(await painel.locator('.cda-base .cdc-falta').count(), 0, `${nome}: a categoria das bases, do cadastro`);
   if (estado === 'completo') {

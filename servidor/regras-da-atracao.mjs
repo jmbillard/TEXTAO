@@ -6,6 +6,7 @@
  * regrasDasDecisoes (servidor/importacao-do-acervo.mjs), e quem as aplica é classificar.
  */
 import { comoRegras } from './importacao-do-acervo.mjs';
+import { tudoOuNada } from './tudo-ou-nada.mjs';
 
 export function criarTabelaDasRegras(db) {
   // a mesma expressão do mesmo tipo é a mesma regra: decidir de novo troca o que ela faz
@@ -32,18 +33,6 @@ export function criarRegrasDaAtracao(db) {
        ON CONFLICT DO NOTHING`,
     ),
   };
-  /** Uma escrita de várias linhas, inteira ou nada. */
-  const inteira = (f) => {
-    db.exec('BEGIN');
-    try {
-      const r = f();
-      db.exec('COMMIT');
-      return r;
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-  };
   /** A regra como a lista mostra: o que ela faz (tipo, expressão, motivo…), quem lembrou e quando. */
   const ler = (linha) => ({ ...JSON.parse(linha.regra), id: linha.id, tipo: linha.tipo, re: linha.re, quem: linha.por_nome, em: linha.em });
   return {
@@ -61,15 +50,16 @@ export function criarRegrasDaAtracao(db) {
     daAtracao: (atracao) => comoRegras(q.daAtracao.all(atracao).map(ler)),
     /**
      * Juntar atrações (#117): as regras da atração `de` passam para `para`. A que `para` já tem (o mesmo tipo e a mesma
-     * expressão) fica uma só, a de `para`: a de `de` sai, guardada inteira para voltar.
+     * expressão) fica uma só, a de `para`: a de `de` sai, guardada inteira para voltar. As de `menos` (ids) ficam.
      * @returns { movidas: [ids], apagadas: [linhas] }, o que `voltar` desfaz
      */
-    passar(de, para) {
+    passar(de, para, { menos = [] } = {}) {
       if (de === para) return { movidas: [], apagadas: [] };
-      return inteira(() => {
+      return tudoOuNada(db, () => {
         const movidas = [];
         const apagadas = [];
         for (const l of q.daAtracao.all(de)) {
+          if (menos.includes(l.id)) continue;
           if (q.igual.get(para, l.tipo, l.re)) {
             q.apagar.run(l.id);
             apagadas.push(l);
@@ -83,7 +73,7 @@ export function criarRegrasDaAtracao(db) {
     },
     /** Desfaz o `passar`: as regras movidas e as apagadas voltam para a atração `de`. */
     voltar({ movidas = [], apagadas = [] } = {}, de) {
-      inteira(() => {
+      tudoOuNada(db, () => {
         for (const id of movidas) q.mudarAtracao.run(de, id);
         for (const l of apagadas) q.devolver.run(l.id, de, l.tipo, l.re, l.regra, l.por_nome, l.em);
       });

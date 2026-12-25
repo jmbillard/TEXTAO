@@ -854,9 +854,9 @@ async function espelhoDosFilmes(navegador, url, app, tema) {
   await nomeNoEspelho(p, 'projeto', 'PROJETO_PROMEIRO');
   await p.waitForFunction((s) => document.querySelector(s)?.textContent.includes('só o Projeto vai ao Teable'), `${ESPELHO} .cfg-estado`);
   await nomeNoEspelho(p, 'saida', 'saida_promeiro');
-  await p.waitForFunction((s) => document.querySelector(s)?.textContent.includes('o Projeto e a Saída vão ao Teable'), `${ESPELHO} .cfg-estado`);
+  await p.waitForFunction((s) => document.querySelector(s)?.textContent.includes('o Projeto e o Output vão ao Teable'), `${ESPELHO} .cfg-estado`);
   assert.deepEqual(await linhaDoEspelho(p, 'projeto'), ['Projeto', 'projeto_promeiro · recebe o espelho']);
-  assert.deepEqual(await linhaDoEspelho(p, 'saida'), ['Saída', 'saida_promeiro · recebe o espelho']);
+  assert.deepEqual(await linhaDoEspelho(p, 'saida'), ['Output', 'saida_promeiro · recebe o espelho']);
   await semRolagemDeLado(p, `espelho ${nome}, ligado`);
   await capturar(p, `35-espelho-ligado-${nome}`, false);
   assert.deepEqual(erros, []);
@@ -867,7 +867,7 @@ async function espelhoDosFilmes(navegador, url, app, tema) {
   const noCel = cel.p.locator(ESPELHO);
   await noCel.locator('[data-espelho="saida"]').waitFor();
   assert.equal(await noCel.locator('input').count(), 0, 'no celular, o espelho só se lê');
-  assert.deepEqual(await linhaDoEspelho(cel.p, 'saida'), ['Saída', 'saida_promeiro · recebe o espelho']);
+  assert.deepEqual(await linhaDoEspelho(cel.p, 'saida'), ['Output', 'saida_promeiro · recebe o espelho']);
   await noCel.scrollIntoViewIfNeeded();
   await semRolagemDeLado(cel.p, `espelho no celular ${nome}`);
   await capturar(cel.p, `36-espelho-celular-${nome}`, false);
@@ -3093,7 +3093,7 @@ async function atracoes(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const linha = (p, atracao) => p.locator(`.cfg-ta-linha[data-atracao="${atracao}"]`);
   const ficha = (p) => p.locator('.card-aberto .cfg-ficha-atracao');
-  const base = async (p) => (await ficha(p).locator('.bde-texto').textContent()).replace(/\s+/g, ' ').trim();
+  const base = async (p) => ficha(p).locator('[data-caminho="base"] .cdc-texto').getAttribute('aria-label');
   const hoje = new Date();
   const dm = `${hoje.getDate()}-${hoje.getMonth() + 1}`;
   // a página da Configuração, só de leitura, e o "Abrir o banco", que leva ao Banco de atrações da Fila (na tabela)
@@ -3141,28 +3141,64 @@ async function atracoes(navegador, url, tema) {
     assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Festival das Luzes']);
     await p.locator('.cfg-filtro', { hasText: 'Todas' }).click();
 
-    // a ficha: a base da edição de exemplo, EDIT RJ e EDIT SP
+    // a ficha: a base da edição de exemplo, em EDIT RJ (quem olha tem todas as praças)
     await linha(p, 'A Dona do Sítio').click();
     await ficha(p).waitFor();
     await p.waitForTimeout(400);
+    // os Caminhos, com o título, a ordem e os nomes do card: um campo por caminho, com o caminho inteiro
+    const caminhos = ficha(p).locator('.cu-secao[data-secao="caminhos"]');
+    assert.equal((await caminhos.locator('h3').textContent()).trim(), 'Caminhos');
+    assert.deepEqual(await textos(caminhos.locator('.cda-caminho .cda-rotulo')), ['Bases · EDIT RJ', 'Output', 'Projeto']);
+    assert.equal(await caminhos.locator('.entrada-cad').count(), 0, 'nenhum campo de digitar aberto ao lado do caminho');
+    assert.equal(await caminhos.locator('[data-caminho="base"] .cdc-editar').count(), 0, 'as bases saem da regra');
     // a regra das bases com os tokens do Padeiro (#244): a atração como o Padeiro escreve a pasta, sem acento
-    assert.equal(await base(p), `EDIT RJ / NOVELA / A DONA DO SITIO / DONASITIO ${dm}`);
-    assert.deepEqual(await textos(ficha(p).locator('[data-pasta="edicao"] .caminho-em-pilulas .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
+    assert.equal(await base(p), `EDIT RJ\\NOVELA\\A DONA DO SITIO\\DONASITIO ${dm}`);
+    assert.equal(await ficha(p).locator('[data-caminho="base"] .caminho-em-pilulas').count(), 0, 'na ficha, só o caminho: a regra fica na página dela');
     assert.match(await ficha(p).locator('.key', { hasText: 'DONA ·' }).textContent(), /também em Dona da Casa/);
-    await ficha(p).locator('.bde-praca button', { hasText: 'EDIT SP' }).click();
-    assert.match(await base(p), /^EDIT SP \//);
+    assert.equal(await caminhos.locator('[data-caminho="base"] button').count(), 1, 'nas bases, só o copiar');
     await capturar(p, `96-atracao-ficha-${nome}`);
     // a pasta do projeto: o campo da área, gravado no Teable (só nos campos da atração)
-    const pasta = ficha(p).locator('[data-pasta="projeto"] input');
+    const doProjeto = caminhos.locator('[data-caminho="projeto"]');
+    const pasta = doProjeto.locator('.campo-caminho-entrada');
+    const editar = async () => {
+      await doProjeto.locator('.cdc-editar').click();
+      await pasta.waitFor();
+    };
+    const projetoGravado = () => ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto;
+    // o Esc desiste, sem fechar a ficha; abrir e fechar sem mudar não grava
+    const antes = projetoGravado();
+    const escritas = escritasNoTeable.length;
+    await editar();
+    await pasta.fill('OUTRA PASTA');
+    await pasta.press('Escape');
+    await pasta.waitFor({ state: 'detached' });
+    await editar();
+    await pasta.press('Enter');
+    await pasta.waitFor({ state: 'detached' });
+    await p.waitForTimeout(300);
+    assert.equal(projetoGravado(), antes);
+    assert.equal(escritasNoTeable.length, escritas, 'nada gravado');
+    // a caixa desliza de uma altura à outra, sem salto
+    const alturas = await doProjeto.evaluate(async (el) => {
+      const h = [el.offsetHeight];
+      el.querySelector('.cdc-editar').click();
+      for (let k = 0; k < 40; k++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        h.push(el.offsetHeight);
+      }
+      return h;
+    });
+    assert.ok(alturas.at(-1) > alturas[0] && alturas.some((h) => h > alturas[0] && h < alturas.at(-1)), `a caixa passa pelas alturas do meio: ${alturas.join(' ')}`);
     await pasta.fill(`A DONA DO SITIO ${nome.toUpperCase()}`);
     await pasta.press('Enter');
     await p.locator('.aviso', { hasText: 'projeto gravado' }).waitFor();
-    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto, `A DONA DO SITIO ${nome.toUpperCase()}`);
-    await ficha(p).locator('[data-pasta="projeto"] .cda-texto', { hasText: nome.toUpperCase() }).waitFor();
+    assert.equal(projetoGravado(), `A DONA DO SITIO ${nome.toUpperCase()}`);
+    await doProjeto.locator('.cdc-fim', { hasText: nome.toUpperCase() }).waitFor();
 
     // o caminho com o autocompletar e os tokens (#244): depois da barra, as pastas que o PROMeiro já conhece (aqui, a
     // regra da Dona da Casa, com o valor de exemplo para a atração aberta); depois da chave, os tokens; pelo teclado
-    const lista = ficha(p).locator('[data-pasta="projeto"] .campo-caminho-lista');
+    const lista = doProjeto.locator('.campo-caminho-lista');
+    await editar();
     await pasta.fill('');
     await pasta.pressSequentially('NOVELAS\\');
     await lista.locator('[role="option"]').first().waitFor();
@@ -3185,7 +3221,7 @@ async function atracoes(navegador, url, tema) {
     await pasta.press('Tab');
     assert.equal(await pasta.inputValue(), 'NOVELAS\\{atracao}\\{ano}');
     // as pílulas por cima do texto
-    assert.deepEqual(await textos(ficha(p).locator('[data-pasta="projeto"] .campo-caminho-espelho .pilula-token')), ['{atracao}', '{ano}']);
+    assert.deepEqual(await textos(doProjeto.locator('.campo-caminho-espelho .pilula-token')), ['{atracao}', '{ano}']);
     // o Esc fecha só a lista, não o card
     await pasta.pressSequentially('\\{');
     await lista.waitFor();
@@ -3198,22 +3234,46 @@ async function atracoes(navegador, url, tema) {
     for (let i = 0; i < 50 && ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto !== 'NOVELAS\\{atracao}\\{ano}'; i++) await p.waitForTimeout(100);
     assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto, 'NOVELAS\\{atracao}\\{ano}', 'gravado no Teable com os tokens');
     // a ficha mostra o caminho já resolvido
-    await ficha(p).locator('[data-pasta="projeto"] .cfg-atr-caminho .cda-texto', { hasText: `NOVELAS\\A DONA DO SITIO\\${hoje.getFullYear()}` }).waitFor();
+    await doProjeto.locator(`.cdc-texto[aria-label="${['NOVELAS', 'A DONA DO SITIO', hoje.getFullYear()].join('\\\\')}"]`).waitFor();
     await capturar(p, `96e-caminho-resolvido-${nome}`);
-    // as subpastas da saída (#249, #254): o padrão da atração, embaixo do output, pelo mesmo campo do card (/NOME e
-    // Enter; o caminho inteiro vira a saída solta); cada uma com o caminho inteiro e o copiar; tirar tem o desfazer
-    const subs = ficha(p).locator('[data-pasta="subpastas"]');
+    // com o Output em edição, o clique no lápis do Projeto vale, também com o botão do mouse apertado um tempo: a caixa
+    // só encolhe depois do clique
+    const daSaida = caminhos.locator('[data-caminho="saida"] .cdc-editando .campo-caminho-entrada');
+    for (const ms of [90, 160]) {
+      await caminhos.locator('[data-caminho="saida"] .cdc-cabeca .cdc-editar').click();
+      await daSaida.waitFor();
+      await p.waitForTimeout(400);
+      await doProjeto.locator('.cdc-editar').click({ delay: ms });
+      await pasta.waitFor({ timeout: 5000 });
+      await daSaida.waitFor({ state: 'detached' });
+      await pasta.press('Escape');
+      await pasta.waitFor({ state: 'detached' });
+    }
+    // a gravação que falha deixa o texto no campo, aberto
+    await p.route('**/api/cadastros/atracoes/*', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ erro: 'O caminho passa de 200 caracteres.' }) }) : r.continue()));
+    await editar();
+    await pasta.fill('NOVELAS\\COMPRIDO');
+    await pasta.press('Enter');
+    await p.locator('.aviso', { hasText: 'O caminho passa de 200 caracteres.' }).waitFor();
+    await pasta.waitFor();
+    assert.equal(await pasta.inputValue(), 'NOVELAS\\COMPRIDO');
+    await p.unroute('**/api/cadastros/atracoes/*');
+    await pasta.press('Escape');
+    await pasta.waitFor({ state: 'detached' });
+    // as subpastas do output (#249, #254): o padrão da atração, dentro do campo do output, pelo mesmo campo do card (/NOME e
+    // Enter; o caminho inteiro vira o output solto); cada uma com o caminho inteiro e o copiar; tirar tem o desfazer
+    const subs = caminhos.locator('[data-caminho="saida"]');
     const nova = subs.getByRole('combobox', { name: 'A subpasta nova' });
     await subs.scrollIntoViewIfNeeded();
-    // #349: sem o campo vazio pronto: o "+ subpasta" abre o campo (a mesma peça do card)
+    // #349, #408: sem o campo vazio pronto: o "+" ao lado do rótulo abre o campo, como no card
     assert.equal(await nova.count(), 0, 'nenhum campo de subpasta vazio');
-    await subs.getByRole('button', { name: '+ subpasta' }).click();
+    await subs.locator('.cdc-cabeca .cdc-mais').click();
     await nova.fill('/{ano}/SERVIÇO');
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="SERVIÇO"]').waitFor();
     // #254: a listinha: o nome, e o caminho inteiro (a base + a subpasta, com o token) só no title
     assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-subpasta-nome').getAttribute('data-dica')).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
-    assert.equal(await subs.locator('.cdc-texto, .cda-caminho, .cdc-ajustado, .cda-so').count(), 0, 'sem cartão, sem o caminho à vista e sem etiqueta');
+    assert.equal(await subs.locator('.cdc-subpastas').locator('.cdc-texto, .cda-caminho, .cdc-ajustado, .cda-so').count(), 0, 'sem cartão, sem o caminho à vista e sem etiqueta');
     await nova.fill('\\\\arte\\SOCIAL\\REDES');
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES"]').waitFor();
@@ -3225,7 +3285,7 @@ async function atracoes(navegador, url, tema) {
     // tirar a solta e desfazer; depois tirar as duas (a próxima rodada começa do zero)
     await subs.locator('[data-rotulo="REDES"] .cdc-tirar').click();
     await subs.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
-    await p.locator('.desfazer', { hasText: 'Subpastas da saída' }).getByRole('button', { name: 'Desfazer' }).click();
+    await p.locator('.desfazer', { hasText: 'Subpastas do output' }).getByRole('button', { name: 'Desfazer' }).click();
     await subs.locator('[data-rotulo="REDES"]').waitFor();
     await subs.locator('[data-rotulo="REDES"] .cdc-tirar').click();
     await subs.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
@@ -3234,17 +3294,19 @@ async function atracoes(navegador, url, tema) {
     await p.keyboard.press('Escape');
     await ficha(p).waitFor({ state: 'detached' });
 
-    // sem categoria: "CATEGORIA?" marcado e o copiar travado; escolher a categoria completa o caminho
+    // sem categoria: o pedaço que falta tracejado, como no card; escolher a categoria completa o caminho
     await linha(p, 'Festival das Luzes').click();
     await ficha(p).waitFor();
-    assert.match(await base(p), /^EDIT RJ \/ CATEGORIA\? \/ FESTIVAL DAS LUZES \//);
-    assert.equal(await ficha(p).locator('.cda-base .copiar-caminho').isDisabled(), true);
+    assert.match(await base(p), /^EDIT RJ\\categoria\\FESTIVAL DAS LUZES\\/);
+    assert.equal(await ficha(p).locator('.cda-base .cdc-falta').textContent(), 'categoria');
+    // sem pasta no cadastro: o campo já aberto, com o convite
+    for (const qual of ['saida', 'projeto']) assert.equal(await ficha(p).locator(`[data-caminho="${qual}"][data-vazio] .campo-caminho-entrada`).getAttribute('placeholder'), 'Digite ou cole o caminho da pasta');
     await capturar(p, `97-atracao-sem-categoria-${nome}`);
     await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Variedades' }).click();
     await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
-    await ficha(p).locator('.cda-base[data-completa]').waitFor();
-    assert.match(await base(p), /^EDIT RJ \/ VARIEDADES \/ FESTIVAL DAS LUZES \//);
+    await ficha(p).locator('.cda-base[data-completo]').waitFor();
+    assert.match(await base(p), /^EDIT RJ\\VARIEDADES\\FESTIVAL DAS LUZES\\/);
     await p.keyboard.press('Escape');
     await ficha(p).waitFor({ state: 'detached' });
     assert.ok(!(await p.locator('.cfg-ta-grupo[data-categoria="sem categoria"]').count()), 'o Festival saiu do "sem categoria"');
@@ -3340,6 +3402,7 @@ async function atracoes(navegador, url, tema) {
   }
   // a edição (o Editor): o Output é dela, o Projeto não
   await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: EDITORA, papel: 'editor' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  await comoAdmin(url, { acao: 'pracas', email: EDITORA, pracas: ['SP'] });
   await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': EDITORA } });
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
@@ -3349,12 +3412,16 @@ async function atracoes(navegador, url, tema) {
     await abrirOBanco(p);
     await linha(p, 'Dona da Casa').click();
     await ficha(p).waitFor();
-    assert.equal(await ficha(p).locator('[data-pasta="projeto"] input').count(), 0, 'o Projeto é do design');
-    assert.equal(await ficha(p).locator('[data-pasta="output"] input').count(), 1, 'o Output é da edição também');
+    assert.equal(await ficha(p).locator('[data-caminho="projeto"] .cdc-editar').count(), 0, 'o Projeto é do design');
+    assert.equal(await ficha(p).locator('[data-caminho="saida"] :is(.cdc-editar, .cdc-mais)').count(), 2, 'o output é da edição também');
+    // a praça de quem olha decide a pasta das bases: quem só tem a SP vê a EDIT SP
+    assert.equal((await ficha(p).locator('[data-caminho="base"] .cda-rotulo').textContent()).trim(), 'Bases · EDIT SP');
+    assert.match(await base(p), /^EDIT SP\\/);
     await capturar(p, `99-atracao-ficha-editor-${nome}`);
     assert.deepEqual(erros, [], `atrações do editor ${nome}: erros na página`);
     await ctx.close();
   }
+  await comoAdmin(url, { acao: 'pracas', email: EDITORA, pracas: null });
   // no celular: só consulta, sem rolar para o lado
   {
     const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao/atracoes' });
@@ -3370,6 +3437,8 @@ async function atracoes(navegador, url, tema) {
     await capa.click();
     await ficha(p).waitFor();
     await p.waitForTimeout(400);
+    assert.equal(await ficha(p).locator('.cda-caminho').count(), 3);
+    assert.equal(await ficha(p).locator('.cda-caminho').locator('.cdc-editar, .cdc-mais, .entrada-cad').count(), 0, 'no celular, só consulta');
     await semRolagemDeLado(p, `ficha no celular ${nome}`);
     await capturar(p, `99-celular-atracao-ficha-${nome}`);
     assert.deepEqual(erros, [], `atrações no celular ${nome}: erros na página`);

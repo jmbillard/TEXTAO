@@ -10,7 +10,7 @@
    - Todo caminho, sugerido ou mostrado, passa para o sistema de quem vê (a troca do app, `caminhoNoSistema`), com o
      servidor de cada volume tirado dos caminhos de rede das atrações.
    Só sintaxe que o Node apaga (o servidor usa). */
-import { caminhoNoSistema, comBarras, nomeNoFim, nosDoisSistemas, servidoresDosCaminhos, type NosDoisSistemas } from './caminhosDaArte.ts';
+import { caminhoNoSistema, comBarras, nomeNoFim, nosDoisSistemas, redesConhecidas, servidoresDosCaminhos, type NosDoisSistemas } from './caminhosDaArte.ts';
 import { caminhoInteiro } from './caminhosDoCard.ts';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -85,7 +85,7 @@ export function pastaDaAtracao(certo: string, nome: string, conhecidos: readonly
  * caminhos de rede dados), e `referencias` são os caminhos com raiz já trocados, sem repetir (o autocompletar).
  */
 export function caminhosNoSistema(caminhos: readonly string[], sistema: keyof NosDoisSistemas) {
-  const servidores = servidoresDosCaminhos(caminhos);
+  const servidores = servidoresDosCaminhos(redesConhecidas(caminhos.map((c) => [c])));
   const noSistema = (c: string) => caminhoNoSistema(c, sistema, servidores);
   const referencias = [...new Map(caminhos.filter(caminhoInteiro).map(noSistema).map((c) => [c.toLowerCase(), c])).values()];
   return { noSistema, referencias };

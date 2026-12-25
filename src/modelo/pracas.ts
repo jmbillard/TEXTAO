@@ -183,13 +183,16 @@ export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = 
   return (pelaRegra ?? peloTambem)?.sigla ?? null;
 }
 
+/** A praça da pessoa, quando é uma só; com várias, ou com todas (`null`), nenhuma. */
+export const unicaPraca = (minhas: readonly string[] | null): string | null => (minhas?.length === 1 ? minhas[0] : null);
+
 /**
  * A praça que a folha de escrita propõe quando o roteiro ainda não tem uma (19/12/2026, proposta aprovada pelo usuário):
  * a que a claquete do título escreve (RIO vira RJ) ou, sem ela, a única praça de quem escreve. Sem nenhuma das duas,
  * nada: a praça padrão não entra sozinha, porque a escolha continua sendo de quem escreve.
  */
 export function pracaProposta(titulo: string, minhas: readonly string[] | null, pracas: readonly Praca[] = pracasRegistradas()): string | null {
-  return pracaEscritaNoNome(titulo, pracas) ?? (minhas?.length === 1 ? minhas[0] : null);
+  return pracaEscritaNoNome(titulo, pracas) ?? unicaPraca(minhas);
 }
 
 /* ---------- a regra da praça no card (#282) ---------- */

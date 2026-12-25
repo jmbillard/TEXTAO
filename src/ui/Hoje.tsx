@@ -59,12 +59,12 @@ import './hoje.css';
    `GrupoDoHoje`, hoje-colunas, o visual aprovado na vista do designer, #561): o trabalho da pessoa na primeira coluna,
    o que chega para ela na segunda e os Avisos curtos no lado; a data do título abre a `SuaSemana`, com a equipe, para
    quem tem escala. A Fila não mora no corpo: é o número na aba do topo. Os do Designer: as Demandas (os cards dele no
-   card leve das Produções; marcar as artes, copiar a saída e entregar ficam no card aberto) e o Chegou (o Produzir),
+   card leve das Produções; marcar as artes, copiar o output e entregar ficam no card aberto) e o Chegou (o Produzir),
    com as mesmas peças das Produções: o `CardDaTela`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer),
    o card aberto universal e as Vagas. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
-   etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
+   etapa da arte escrita como na Pauta e, na arte pronta, o copiar do output. Os do Redator (#273): Escrevendo (o
    Continuar e o Novo roteiro), Voltou para você (o comentário ainda não visto e a alteração pedida) e O resto do ciclo,
    que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
    `item`, com o `ItemDoRoteiro`. Os do Produtor do design (#274): o Panorama (os números da equipe inteira e as
@@ -223,14 +223,14 @@ function paraAprovarNoItem(p: ParaAprovar) {
     sem caixa nem acento; sem termo, todos. */
 const casa = (c: CardDaProducao, termo: string) => !termo.trim() || bateNoCardDaTela(c, termo);
 
-/** O copiar da saída da arte do card no item (#272: a arte pronta do Editor, que pega
-    as artes dali para importar), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem a saída inteira
+/** O copiar do output do card no item (#272: a arte pronta do Editor, que pega
+    as artes dali para importar), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem o output inteiro
     (sem atração, sem a pasta), não aparece. */
-function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
+function CopiarASaida({ c, extras, raizes, caminhosDeRede }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes']; caminhosDeRede: LeituraDoHoje['caminhosDeRede'] }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: pastasQueValem({ atracao: c.atracao, pastas: extras?.pastas }), raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
+  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: pastasQueValem({ atracao: c.atracao, pastas: extras?.pastas }), raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null, caminhosDeRede }).saida;
   if (!caminho.completo || !caminho.texto) return null;
-  return <BotaoDeCopiar icone texto={caminho.texto} rotulo="Copiar a saída da arte" descricao={`Copiar a saída da arte: ${caminho.texto}`} />;
+  return <BotaoDeCopiar icone texto={caminho.texto} rotulo="Copiar o output" descricao={`Copiar o output: ${caminho.texto}`} />;
 }
 
 /** O card mudou (o card aberto, a releitura): no mesmo lugar da pauta do Editor, quando está nela. */
@@ -956,7 +956,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   );
 
   /** O item da pauta do Editor (#272): o card sem os botões da etapa (a edição se entrega no card aberto), a etapa da
-      arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar da saída da arte (de
+      arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar do output (de
       onde a edição pega as artes para importar). */
   const itemDaPauta = (c: CardDaProducao, dia?: { dia: string; de: 'pauta' | 'exibe' }) => (
     <CardDaTela
@@ -976,7 +976,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hoje)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
           </>
         ),
-        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} />,
+        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} caminhosDeRede={lido.caminhosDeRede} />,
       }}
     />
   );
@@ -995,7 +995,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       {(a) => <AvisoNoHoje a={a} hoje={hoje} curto abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
     </Vagas>
   );
-  // as Demandas (#561): o card leve das Produções, sem o Entregar (marcar as artes, copiar a saída e entregar ficam no card aberto)
+  // as Demandas (#561): o card leve das Produções, sem o Entregar (marcar as artes, copiar o output e entregar ficam no card aberto)
   const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, tomDe, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
 
   // #624: sem a leitura (carregando ou com erro), o bloco não tem contador: o 0 diria que não há nada. O Panorama, A

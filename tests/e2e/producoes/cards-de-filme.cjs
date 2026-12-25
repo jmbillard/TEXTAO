@@ -8,7 +8,7 @@
 // praça. No computador, claro e escuro, e no celular; sem unha e sem rolar para o lado.
 //
 // #312: os caminhos do filme. O card do filme (o da prévia) e o card da sessão ligado ao filme (Cinema Especial, a
-// sessão fictícia no cadastro) mostram o Projeto e a Saída do filme, iguais aos da ficha, com a atração da sessão; nas
+// sessão fictícia no cadastro) mostram o Projeto e o Output do filme, iguais aos da ficha, com a atração da sessão; nas
 // visões designer e editor (o editor sem o projeto), no computador e no celular, no claro e no escuro, e no Hoje (o
 // copiar da saída do card da Lia). Com ANTES=1, só as capturas (para rodar no código de antes).
 //
@@ -143,7 +143,7 @@ const caminhoNoCard = async (secao, qual) => {
 
 /**
  * #312: o card do filme (o da prévia) e o card da sessão ligado ao filme, na designer (a Lia) e no editor (o Edu): a
- * atração é a da sessão, e a Saída da arte e o Projeto são os do filme (o editor não vê o projeto). No computador e no
+ * atração é a da sessão, e o Output e o Projeto são os do filme (o editor não vê o projeto). No computador e no
  * celular, claro e escuro, com as capturas (designer e editor lado a lado no computador claro). E o Hoje da Lia copia a
  * saída do filme no card da sessão.
  */
@@ -213,7 +213,7 @@ async function osCaminhosDoFilme(navegador, s) {
           if (!ANTES && funcao === 'designer') {
             const caixa = secao.locator('[data-caminho="saida"]');
             await tocar(caixa.locator('.cdc-editar'));
-            const campo = secao.getByRole('combobox', { name: /O caminho: Saída da arte/ });
+            const campo = secao.getByRole('combobox', { name: /O caminho: Output/ });
             await campo.fill('\\\\arte-ficticia\\AJUSTE\\TESTE');
             const gravou = () => p.waitForResponse((r) => /caminhos/.test(r.url()) && r.request().method() !== 'GET');
             await Promise.all([gravou(), campo.press('Enter')]);

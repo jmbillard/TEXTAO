@@ -1,4 +1,4 @@
-/* Os caminhos da arte (#202): a pasta de saída (o output, de onde a edição pega o render) e o projeto (o `.aep`) de uma
+/* Os caminhos da arte (#202): o output (de onde a edição pega o render) e o projeto (o `.aep`) de uma
    Produção, nos dois jeitos, Windows e Mac. Vêm do registro do projeto (a tabela `projetos`, #144), que o Padeiro manda
    a cada projeto criado, aberto ou alterado pelo card: a Produção acha os registros pelo card dela.
 
@@ -17,7 +17,7 @@ export interface NosDoisSistemas {
   mac: string;
 }
 
-/** Os caminhos da arte de uma Produção: a pasta de saída e o projeto (null no que o registro não tem). */
+/** Os caminhos da arte de uma Produção: o output e o projeto (null no que o registro não tem). */
 export interface CaminhosDaArte {
   saida: NosDoisSistemas | null;
   projeto: NosDoisSistemas | null;
@@ -42,14 +42,47 @@ export const comBarras = (s: string) => String(s ?? '').trim().replace(/\\/g, '/
 const semBarraNoFim = (s: string) => (s.length > 1 ? s.replace(/\/+$/, '') : s);
 const doWindows = (servidor: string, volume: string, resto: string) => `\\\\${servidor}\\${volume}${resto.replace(/\//g, '\\')}`;
 
-/** O servidor de cada VOLUME, dos caminhos de rede dados (o mais à frente na lista vale): { volume em minúsculas: servidor }. */
+/** O servidor de cada VOLUME, dos caminhos de rede dados (o mais à frente na lista vale): { volume em minúsculas: servidor }.
+    O `//Volumes/VFX/…` é um caminho do Mac torto, não o servidor "Volumes". */
 export function servidoresDosCaminhos(caminhos: readonly string[]): Record<string, string> {
   const saida: Record<string, string> = {};
   for (const c of caminhos) {
     const m = REDE.exec(comBarras(c));
-    if (m && !(m[2].toLowerCase() in saida)) saida[m[2].toLowerCase()] = m[1];
+    if (m && m[1].toLowerCase() !== 'volumes' && !(m[2].toLowerCase() in saida)) saida[m[2].toLowerCase()] = m[1];
   }
   return saida;
+}
+
+/** O servidor que mais atrações usam em cada volume (em minúsculas). No empate, vale o que vem antes, com `empate`. */
+export type ServidoresMaisUsados = Record<string, { servidor: string; empate: boolean }>;
+
+/** @param atracoes os caminhos de cada atração, a que tem preferência no empate primeiro; cada uma conta uma vez por volume */
+export function servidoresMaisUsados(atracoes: readonly (readonly string[])[]): ServidoresMaisUsados {
+  const votos = new Map<string, Map<string, { servidor: string; n: number }>>();
+  for (const caminhos of atracoes)
+    for (const [volume, servidor] of Object.entries(servidoresDosCaminhos(caminhos))) {
+      const doVolume = votos.get(volume) ?? new Map<string, { servidor: string; n: number }>();
+      const voto = doVolume.get(servidor.toLowerCase()) ?? { servidor, n: 0 };
+      voto.n++;
+      votos.set(volume, doVolume.set(servidor.toLowerCase(), voto));
+    }
+  return Object.fromEntries(
+    [...votos].map(([volume, doVolume]) => {
+      const [primeiro, segundo] = [...doVolume.values()].sort((a, b) => b.n - a.n);
+      return [volume, { servidor: primeiro.servidor, empate: primeiro.n === segundo?.n }];
+    }),
+  );
+}
+
+/**
+ * As redes conhecidas (`\\\\servidor\\volume`), uma por volume, para trocar o `/Volumes/…` no Windows: o servidor que mais
+ * atrações usam. No empate, o volume fica fora e o caminho fica como está. Os `outros` caminhos conhecidos só valem no
+ * volume que nenhuma atração usa.
+ * @param atracoes os caminhos de cada atração
+ */
+export function redesConhecidas(atracoes: readonly (readonly string[])[], outros: readonly string[] = []): string[] {
+  const usados = { ...servidoresMaisUsados(outros.map((c) => [c])), ...servidoresMaisUsados(atracoes) };
+  return Object.entries(usados).flatMap(([volume, { servidor, empate }]) => (empate ? [] : [`\\\\${servidor}\\${volume}`]));
 }
 
 /**
@@ -58,7 +91,8 @@ export function servidoresDosCaminhos(caminhos: readonly string[]): Record<strin
  * @param servidores { volume em minúsculas: servidor } (servidoresDosCaminhos)
  */
 export function nosDoisSistemas(caminho: string, servidores: Record<string, string> = {}): NosDoisSistemas | null {
-  const p = semBarraNoFim(comBarras(caminho));
+  // o `//Volumes/…` é o caminho do Mac torto
+  const p = semBarraNoFim(comBarras(caminho)).replace(/^\/\/volumes\//i, '/Volumes/');
   if (!p) return null;
   const rede = REDE.exec(p);
   if (rede) return { win: doWindows(rede[1], rede[2], rede[3] ?? ''), mac: `/Volumes/${rede[2]}${rede[3] ?? ''}` };
@@ -86,7 +120,7 @@ const quando = (r: RegistroDoProjeto) => (Number.isFinite(Date.parse(r.data)) ? 
 
 /**
  * Os caminhos da arte de um card, dos registros do projeto dele: cada caminho do registro mais novo que o tem (o
- * `aberto` e o `alterado` podem vir sem a pasta de saída, que é a da atração e não muda). null sem nenhum dos dois.
+ * `aberto` e o `alterado` podem vir sem o output, que é o da atração e não muda). null sem nenhum dos dois.
  */
 export function caminhosDosRegistros(registros: readonly RegistroDoProjeto[], servidores: Record<string, string> = {}): CaminhosDaArte | null {
   const doMaisNovo = [...registros].sort((a, b) => quando(b) - quando(a));

@@ -62,7 +62,7 @@ describe('a migração dos caminhos gravados (#518)', () => {
     const r = pastas.das(['recIgual0001', 'recDifere001', 'recVazio0001'], cadastro);
     const ANTIGO = 'O Teste Igual (2020)';
     expect(r.recIgual0001).toEqual({ projeto: { caminho: LINHAS[0].projeto, aMao: LINHAS[0].projeto, tituloAntigo: ANTIGO }, saida: { caminho: LINHAS[0].saida, aMao: LINHAS[0].saida, tituloAntigo: ANTIGO } });
-    // o à mão da migração fica sem marca; a Saída automática, que mudaria com o título, fica à mão com ela
+    // o à mão da migração fica sem marca; o Output automática, que mudaria com o título, fica à mão com ela
     expect(r.recDifere001).toEqual({ projeto: { caminho: 'P:\\FALSO\\_F_\\FILME DIFERENTE', aMao: 'P:\\FALSO\\_F_\\FILME DIFERENTE' }, saida: { caminho: LINHAS[1].saida, aMao: LINHAS[1].saida, tituloAntigo: 'Filme Diferente (2019)' } });
     // o título igual: nada muda
     expect(r.recVazio0001).toEqual({ projeto: { caminho: 'P:\\FALSO\\_S_\\SEM PASTA AINDA (2021)', aMao: null }, saida: { caminho: 'S:\\FALSO\\_S_\\SEM PASTA AINDA (2021)', aMao: null } });

@@ -1,4 +1,4 @@
-import { createContext, Fragment, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
@@ -267,6 +267,8 @@ const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURICompone
 export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
+  // estável entre os desenhos: o card guarda a troca delas para o sistema de quem vê
+  const referenciasDosCaminhos = useMemo(() => [lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x), [lida]);
   /* #499: a lista das artes leve (só as artes e o que fica em volta delas: a Descrição acima, o Roteiro ligado que decide
      o arranjo, o designer de quem usa), que chega em poucos ms, antes da leitura rápida: o que a lista mostra vem dela até
      a rápida chegar por cima (as mesmas artes: nada pisca nem muda de lugar) */
@@ -665,8 +667,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
       caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */
-  const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['A saída da arte', false], projeto: ['O projeto', false], subpastas: ['As subpastas da saída', true] };
-  const mudarCaminho = (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
+  const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['O output', false], projeto: ['O projeto', false], subpastas: ['As subpastas do output', true] };
+  const mudarCaminho = async (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
     const antes = lida?.ajusteDosCaminhos?.[qual] ?? null;
     setDesfazivel(
       desfazendo
@@ -681,7 +683,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             vez: Date.now(),
           },
     );
-    void agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) })).then((ok) => !ok && setDesfazivel(null));
+    const ok = await agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) }));
+    if (!ok) setDesfazivel(null);
+    return !!ok;
   };
   /** A Descrição (#253): salva sozinha; a caixinha desfaz o texto inteiro de uma vez (volta ao de antes de começar a
       escrever, até a caixinha fechar). */
@@ -1084,7 +1088,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       );
     },
     caminhos: () => (
-      <Secao id="caminhos" titulo="Caminhos" icone="pasta" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
+      <Secao id="caminhos" titulo="Caminhos" icone="pasta" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, output e projeto' : 'bases e output'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
         {semCaminhos && semAtracao && !camposPedidos ? (
           <p className="cu-caminhos-vazio">Ligue uma atração para ver os caminhos{podeNoCard && (
             <> · <button type="button" className="botao-texto" onClick={() => setCamposPedidos(true)}>digitar à mão</button></>
@@ -1097,11 +1101,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           claquete={card.claquete}
           pastas={lida?.pastas ?? null}
           raizes={lida?.raizes ?? { saida: '', projeto: '' }}
+          caminhosDeRede={lida?.caminhosDeRede}
           novo={caminhosNovos}
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
           mudar={podeNoCard ? mudarCaminho : undefined}
-          referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
+          referencias={referenciasDosCaminhos}
         />
         )}
         {/* #300: sem a frase de explicação, só os botões; quem só lê não tem o convite */}
