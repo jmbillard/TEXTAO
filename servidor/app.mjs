@@ -8763,13 +8763,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let alvo = resolve(join(raiz, normalize(decodeURIComponent(caminho))));
     if (!alvo.startsWith(raiz) || !existsSync(alvo) || statSync(alvo).isDirectory()) alvo = join(raiz, 'index.html');
     const ext = extname(alvo);
+    // a cópia já comprimida na build (scripts/comprimir-dist.mjs), na melhor que o navegador aceita; sem ela, como está
+    const aceita = String(req.headers['accept-encoding'] ?? '');
+    const copia = [['br', '.br'], ['gzip', '.gz']].find(([nome, fim]) => new RegExp(`\\b${nome}\\b`, 'i').test(aceita) && existsSync(alvo + fim));
     res.writeHead(200, {
       'content-type': TIPOS[ext] ?? 'application/octet-stream',
+      ...(copia ? { 'content-encoding': copia[0] } : {}),
+      vary: 'accept-encoding',
       // o motor de OCR (uns 5 MB) fica um dia no navegador; o resto do site é conferido a cada visita
       'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : caminho.startsWith('/ocr/') ? 'public, max-age=86400' : 'no-cache',
     });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(alvo).pipe(res);
+    createReadStream(copia ? alvo + copia[1] : alvo).pipe(res);
   }
 
   /** O pôster (ou o 404 limpo, que o navegador guarda 10 minutos). */

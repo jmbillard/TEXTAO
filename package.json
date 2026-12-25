@@ -8,7 +8,7 @@
     "predev": "node scripts/preparar-ocr.mjs",
     "dev": "vite",
     "prebuild": "node scripts/preparar-ocr.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/comprimir-dist.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e:tudo": "node tests/e2e/tudo.cjs",
