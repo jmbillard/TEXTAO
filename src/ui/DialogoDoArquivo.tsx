@@ -167,14 +167,7 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
     ...(dados.modificado ? ([['Modificado em', dataNaTela(dados.modificado)]] as [string, string][]) : []),
   ];
   return (
-    <JanelaDoDialogo titulo="titulo-do-arquivo" largura={620} fechar={fechar} className="dialogo-do-arquivo">
-      {/* o × no canto (Jean, 19/12): faz o mesmo que o Cancelar, mas muita gente vai nele por reflexo */}
-      <div className="dialogo-do-arquivo-cabeca">
-        <h2 id="titulo-do-arquivo">{novo ? 'Adicionar arquivo' : 'O arquivo'}</h2>
-        <button type="button" className="botao-icone" aria-label="Fechar" title="Fechar" onClick={fechar}>
-          <Icone nome="fechar" tam={15} />
-        </button>
-      </div>
+    <JanelaDoDialogo idDoTitulo="titulo-do-arquivo" titulo={novo ? 'Adicionar arquivo' : 'O arquivo'} largura={620} fechar={fechar} className="dialogo-do-arquivo">
       <form
         ref={formulario}
         className="dialogo-do-arquivo-corpo"

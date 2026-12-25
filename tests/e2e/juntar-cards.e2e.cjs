@@ -5,8 +5,8 @@
 // chamada escrita de outro jeito, num segundo card (CHROMA por fazer, do Caio), e um Jornal que não tem nada com elas.
 // Tudo fictício.
 // - No card aberto: a Ana abre o segundo card e escolhe "Juntar a outro card" no menu "…". O diálogo sugere a Novela
-//   (a mesma chamada) e a busca acha o Jornal; escolher a Novela mostra os dois cards lado a lado e o que acontece em
-//   cada sistema. O Enter no Juntar não faz nada; o clique junta. Juntar fecha o card, o segundo card sai do quadro, a
+//   (a mesma chamada) e a busca acha o Jornal; escolher a Novela mostra os dois cards lado a lado e as partes que
+//   diferem (#608). O Enter no Juntar não faz nada; o clique junta. Juntar fecha o card, o segundo card sai do quadro, a
 //   Novela fica com as três artes e volta para a Entrada (sem marcar as dela: o Reabrir); no Trello, o segundo card fica
 //   arquivado, com o comentário, a Novela ganha o item, o Caio e volta à entrada. O Desfazer da caixinha devolve tudo.
 // - Nas Duplicadas: o Administrador abre o caso; o Juntar do segundo card abre a confirmação embaixo dele; o
@@ -115,14 +115,15 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   await dialogo.getByRole('searchbox').fill('');
   await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Da mesma chamada');
 
-  // a confirmação: os dois lado a lado e o que acontece em cada sistema
+  // a confirmação: os dois lado a lado e as partes que diferem
   await dialogo.locator('.entre-grupo').first().getByRole('radio').first().click();
-  const confirma = dialogo.locator('.entre-confirma');
+  const confirma = dialogo.locator('.confirmar-juntar');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
-  assert.deepEqual(await confirma.locator('.entre-efeitos dt').allTextContents(), ['PROMeiro', 'Trello', 'Teable']);
-  assert.match(await texto(confirma.locator('.entre-card').first()), new RegExp(`sai ?${OUTRA}`));
-  assert.match(await texto(confirma.locator('.entre-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
+  await confirma.locator('.juntar-tabela').waitFor();
+  assert.deepEqual(await confirma.locator('.juntar-parte').allTextContents(), ['Nome / Claquete', 'Artes', 'Designers'], 'só as partes que diferem');
+  assert.match(await texto(confirma.locator('.juntar-card').first()), new RegExp(`sai ?${OUTRA}`));
+  assert.match(await texto(confirma.locator('.juntar-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
   assert.match(await texto(confirma.locator('.confirmacao-dica')), /Shift \+ Enter junta/);
   await coerente(p, `${nome}, a confirmação`);
   await capturar(p, `${nome}-3-confirmacao`);
@@ -143,11 +144,11 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   assert.deepEqual(arquivados(t), [card(2)], 'o segundo card arquivado no Trello');
   assert.equal(t.estado.comentarios.length, 1, 'com um comentário');
   assert.match(t.estado.comentarios[0].texto, new RegExp(`https://trello.com/c/${card(1)}`));
-  assert.deepEqual(t.itensDe(card(1)), ['HOJE:incomplete', 'AMANHÃ:incomplete', 'CHROMA:incomplete'], 'a Novela com o item novo');
+  assert.deepEqual(t.itensDe(card(1)), ['HOJE:complete', 'AMANHÃ:complete', 'CHROMA:incomplete'], 'a Novela com o item novo');
   assert.deepEqual([t.cardDe(card(1)).lista, t.cardDe(card(1)).membros], ['entradaSP', ['membroAna', 'membroCaio']], 'a Novela de volta à entrada, com o Caio');
   const aberta = await (await fetch(`${s.api}/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card(1)).id}&sincronizar=0`, { headers: { 'cf-access-authenticated-user-email': ANA } })).json();
-  // a Novela reaberta conta o que foi marcado (nada): o Reabrir não marca as artes dela (#382)
-  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:false', 'AMANHÃ:false', 'CHROMA:false'], 'as artes dos dois, com o estado');
+  // a Novela reaberta continua com as artes dela entregues (#608): só a que chegou fica por fazer
+  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:true', 'AMANHÃ:true', 'CHROMA:false'], 'as artes dos dois, com o estado');
   await coerente(p, `${nome}, juntado`);
   await capturar(p, `${nome}-4-quadro-depois-de-juntar`);
 
@@ -174,7 +175,7 @@ async function pelasDuplicadas(navegador, s, t, aparelho, tema) {
   const botao = comparacao.getByRole('button', { name: 'Juntar o card 0002 a outro', exact: true });
   assert.equal(await comparacao.locator('.cc-juntar').count(), 2, 'um Juntar por card');
   await botao.click();
-  const confirma = comparacao.locator('.entre-confirma');
+  const confirma = comparacao.locator('.confirmar-juntar');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
   await p.keyboard.press('Escape');

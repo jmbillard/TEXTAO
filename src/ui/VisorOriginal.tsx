@@ -1,12 +1,11 @@
 /* O roteiro como chegou: .docx no visualizador do Word (no navegador, sem passar pelo servidor), PDF no visor de PDF.
    O resto (RTF, texto colado) cai na reserva. */
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { baixarOriginal } from '../dados/armazenamento';
 import { VisorPdf } from './VisorPdf';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
-
-const VisorDocx = lazy(() => import('./VisorDocx'));
+import { VisorDocx } from './telasSobDemanda';
 
 export const ehDocx = (nome?: string) => /\.docx$/i.test(nome ?? '');
 export const ehPdf = (nome?: string) => /\.pdf$/i.test(nome ?? '');

@@ -5,6 +5,7 @@ import { Icone } from './icones';
 import { BolinhaDeAviso } from './pecas';
 import { haQuantoTempo } from './util';
 import { rotuloDaSugestaoDaArte } from '../modelo/arteNoTexto';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './areas.css';
 import './comentarios.css';
 
@@ -21,7 +22,7 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, 
     <div className="comentario-item">
       {avatar ?? (
         <span className="comentario-avatar" style={{ background: corDe(c.autor.email) }} aria-hidden="true">
-          <span className="iniciais">{iniciais(c.autor.nome)}</span>
+          <TextoDaBolinha texto={iniciais(c.autor.nome)} />
         </span>
       )}
       <div className="comentario-corpo">
@@ -306,7 +307,7 @@ export function CaixaDeComentario({
                 </span>
               ) : (
                 <span className="comentario-avatar pequeno" style={{ background: corDe(p.email) }} aria-hidden="true">
-                  <span className="iniciais">{iniciais(p.nome)}</span>
+                  <TextoDaBolinha texto={iniciais(p.nome)} />
                 </span>
               )}
               {p.nome}

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { etiquetasDoCard, hashDaCampanha, tomDaCampanha, type CampanhaDoCard } from '../modelo/campanhas';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './etiquetaDaCampanha.css';
 
 /* A etiqueta da campanha (#178): o componente único da Campanha em todas as telas (o card de Produções e o card aberto
@@ -89,9 +90,10 @@ export function EtiquetaDaCampanha({ campanhas, modo = 'compacta', tirar, abrir:
       {vistas.map(pilula)}
       {mais > 0 && (
         <span className="campanha-mais" title={resto.join(' · ')} aria-hidden="true">
-          <span className="algarismos">
-            +<span key={mais} className="campanha-mais-n">{mais}</span>
-          </span>
+          <TextoDaBolinha texto={`+${mais}`}>
+            <span className="campanha-mais-sinal">+</span>
+            <span key={mais} className="campanha-mais-n">{mais}</span>
+          </TextoDaBolinha>
         </span>
       )}
     </span>

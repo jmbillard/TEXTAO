@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { artesRecolhidas, assinarPreferencias, lembrarArtesRecolhidas } from '../dados/armazenamento';
 import { Icone, type NomeIcone } from './icones';
 import { TituloDaAgenda } from './topoDaAgenda';
@@ -198,23 +198,12 @@ export function MaisQueAbre({ rotulo, aberto, alternar, className = '', ocupado 
   );
 }
 
-/** Verdadeiro enquanto a `Dobra` monta, ao abrir, o corpo que estava recolhido (`soAberta`): o que nasce ali já estava na
-    tela, só escondido, e a animação da chegada (a passada do grifo) conta como feita. */
-export const CorpoQueAbre = createContext<RefObject<boolean> | null>(null);
-
 export function Dobra({ dobrada, id, className = '', soAberta = false, children }: { dobrada: boolean; id?: string; className?: string; /** o corpo só é montado na primeira vez que abre (o que é grande e costuma ficar recolhido) */ soAberta?: boolean; children: ReactNode }) {
   const abriu = useRef(!dobrada);
   if (!dobrada) abriu.current = true;
-  const deFora = useContext(CorpoQueAbre);
-  const abrindo = useRef((soAberta && dobrada) || !!deFora?.current);
-  useEffect(() => {
-    if (!dobrada) abrindo.current = false;
-  }, [dobrada]);
   return (
     <div className={`artes-dobra${className ? ` ${className}` : ''}`} id={id} data-dobrada={dobrada || undefined} inert={dobrada || undefined}>
-      <CorpoQueAbre.Provider value={abrindo}>
-        <div>{(!soAberta || abriu.current) && children}</div>
-      </CorpoQueAbre.Provider>
+      <div>{(!soAberta || abriu.current) && children}</div>
     </div>
   );
 }

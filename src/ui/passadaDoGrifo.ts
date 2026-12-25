@@ -32,7 +32,7 @@ export function criarPassadas() {
       vistas.set(chave, { em: agora, passada });
       return passada;
     },
-    /** A claquete grifada já estava na tela, escondida (a coluna recolhida): a passada dela conta como feita. */
+    /** A claquete grifada está na coluna recolhida, sem montar: a passada dela conta como feita. */
     chegouEscondida(chave: string, agora: number) {
       if (!vistas.has(chave)) vistas.set(chave, { em: agora, passada: { anima: false, atrasoMs: 0 } });
     },

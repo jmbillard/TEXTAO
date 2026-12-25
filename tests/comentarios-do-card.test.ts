@@ -12,6 +12,11 @@ describe('a conversa do card (#246)', () => {
     expect(novosDesde(lista, '2026-11-29T00:00:00Z', 'lia@x')).toEqual([]);
     // a pessoa sem e-mail (quem só olha, sem servidor) não tem novos
     expect(novosDesde(lista, null, '')).toEqual([]);
+    // o que veio de outro card (#608): já lido lá não é novo; o não lido é, pela hora da junção
+    const vieram = lista.map((c) => ({ ...c, chegouEm: c.id === 'b' ? '' : '2026-11-30T00:00:00Z' }));
+    expect(novosDesde(vieram, null, 'lia@x')).toEqual(['c']);
+    expect(novosDesde(vieram, '2026-11-29T00:00:00Z', 'lia@x')).toEqual(['c']);
+    expect(novosDesde(vieram, '2026-12-01T00:00:00Z', 'lia@x')).toEqual([]);
   });
 
   it('editar é só de quem escreveu, a qualquer momento; apagar é de quem escreveu e do administrador', () => {

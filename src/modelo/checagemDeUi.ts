@@ -10,7 +10,9 @@
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido';
+import { parseSync } from 'vite';
+
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido' | 'texto-fora-da-peca' | 'tamanho-da-bolinha';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -314,4 +316,115 @@ export function componentesExportados(conteudo: string): string[] {
 /** O catálogo cita o nome (entre crases)? */
 export function nomesDoCatalogo(md: string): Set<string> {
   return new Set([...md.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/^\./, '')));
+}
+
+/** A peça do texto dentro da bolinha: só ela escreve iniciais na tela. */
+export const ARQUIVO_DO_TEXTO_DA_BOLINHA = 'src/ui/TextoDaBolinha.tsx';
+
+/** As bolinhas com texto dentro: a classe do elemento que tem o fundo e o raio. */
+export const BOLINHAS_COM_TEXTO = [
+  'cu-bolinha', 'prod-bolinha-resto', 'pa-bolinha-resto', 'pauta-avatar', 'comentario-avatar', 'perfil-avatar', 'prod-grupo-retrato', 'cfg-pessoa-av',
+  'presente', 'cu-foto', 'cfg-ajuda', 'cfg-dia-do-padrao', 'cfg-teams-dia', 'prod-conta', 'coluna-n', 'decup-n', 'lt-n', 'comentario-numero', 'pino-na-folha', 'regua-pino',
+  'campanha-mais', 'escrita-comentar-conta', 'botao-atalhos', 'b',
+] as const;
+const DA_BOLINHA = new RegExp(`\\.(?:${BOLINHAS_COM_TEXTO.join('|')})(?![\\w-])`);
+
+const linhaDe = (texto: string, i: number) => texto.slice(0, i).split('\n').length;
+
+/** Um pedaço da árvore do código (ESTree, do `parseSync` do Vite). */
+interface No {
+  type: string;
+  start: number;
+  end: number;
+  [campo: string]: unknown;
+}
+const filhosDe = (n: No): No[] => Object.values(n).flat().filter((f): f is No => typeof (f as No | null)?.type === 'string');
+
+/** As classes do elemento, em aspas ou crases, com as das expressões. */
+function classesDe(abertura: No): string[] {
+  const textos: string[] = [];
+  const ler = (n: No) => {
+    if (n.type === 'Literal') textos.push(String(n.value));
+    if (n.type === 'TemplateElement') textos.push((n.value as { raw: string }).raw);
+    filhosDe(n).forEach(ler);
+  };
+  for (const a of abertura.attributes as No[]) if ((a.name as No | undefined)?.name === 'className' && a.value) ler(a.value as No);
+  return textos.join(' ').split(/\s+/);
+}
+
+/** A expressão põe texto na tela? O elemento, o vazio e o `children` repassado não; de `a ? b : c` e `a && b`, valem os ramos,
+    e a constante vale pelo que guarda. */
+function escreveTexto(e: No, conteudo: string, constantes: Map<string, No>): boolean {
+  const ramo = (campo: string) => escreveTexto(e[campo] as No, conteudo, constantes);
+  const guardado = e.type === 'Identifier' && constantes.get(e.name as string);
+  if (guardado) return escreveTexto(guardado, conteudo, new Map());
+  if (e.type === 'ParenthesizedExpression') return ramo('expression');
+  if (e.type === 'ConditionalExpression') return ramo('consequent') || ramo('alternate');
+  if (e.type === 'LogicalExpression') return ramo('right') || (e.operator !== '&&' && ramo('left'));
+  return !['JSXElement', 'JSXFragment', 'JSXEmptyExpression'].includes(e.type) && !/^(?:null|undefined|true|false|(?:\w+\.)?children)$/.test(conteudo.slice(e.start, e.end));
+}
+
+/**
+ * O texto de bolinha escrito fora do `TextoDaBolinha`, no TSX: o texto ou o `{…}` direto numa bolinha conhecida, as
+ * iniciais (a chamada de `iniciais(…)` ou a conta à mão, `.map((x) => x[0])`) fora do `texto` da peça, e as classes
+ * antigas `iniciais` e `algarismos`. A função que só devolve as iniciais (`const iniciaisDe = …`) passa.
+ */
+export function acharTextoForaDaBolinha(arquivo: string, conteudo: string): Achado[] {
+  if (arquivo === ARQUIVO_DO_TEXTO_DA_BOLINHA) return [];
+  const programa = parseSync(arquivo, conteudo).program as unknown as No;
+  const constantes = new Map<string, No>();
+  const guardar = (n: No) => {
+    if (n.type === 'VariableDeclarator' && n.init) constantes.set(conteudo.slice((n.id as No).start, (n.id as No).end), n.init as No);
+    filhosDe(n).forEach(guardar);
+  };
+  guardar(programa);
+  const achados = new Map<number, Achado>();
+  const acusar = (n: No) => {
+    const linha = linhaDe(conteudo, n.start);
+    if (!achados.has(linha)) achados.set(linha, { tipo: 'texto-fora-da-peca', arquivo, linha, trecho: conteudo.slice(n.start, n.start + 60).split('\n')[0].trim() });
+  };
+  const ver = (n: No, naPeca: boolean, naFuncao: boolean) => {
+    const codigo = (m: unknown) => conteudo.slice((m as No).start, (m as No).end);
+    if (n.type === 'JSXElement') {
+      const abertura = n.openingElement as No;
+      const classes = classesDe(abertura);
+      if (classes.some((c) => c === 'iniciais' || c === 'algarismos')) acusar(n);
+      if (classes.some((c) => (BOLINHAS_COM_TEXTO as readonly string[]).includes(c)))
+        for (const f of n.children as No[]) if (f.type === 'JSXText' ? String(f.value).trim() : f.type === 'JSXExpressionContainer' && escreveTexto(f.expression as No, conteudo, constantes)) acusar(f.type === 'JSXText' ? n : f);
+      naPeca = codigo(abertura.name) === 'TextoDaBolinha';
+    }
+    if (n.type === 'VariableDeclarator' && /^iniciais/.test(codigo(n.id))) naFuncao = true;
+    if (n.type === 'CallExpression' && !naPeca && (/^iniciais/.test(codigo(n.callee)) || (!naFuncao && /\.map\(\(?(\w+)\)?\s*=>\s*\1(?:\[0\]|\.charAt\(0\))\)$/.test(codigo(n))))) acusar(n);
+    for (const f of filhosDe(n)) ver(f, naPeca, naFuncao);
+  };
+  ver(programa, false, false);
+  return [...achados.values()];
+}
+
+/** O `TextoDaBolinha` numa bolinha que o `BOLINHAS_COM_TEXTO` não conhece: o CSS dela escaparia da checagem do tamanho. */
+export function acharBolinhasSemNome(arquivo: string, conteudo: string): Achado[] {
+  const texto = semComentarios(conteudo, false);
+  return [...texto.matchAll(/<TextoDaBolinha\b/g)]
+    .filter((m) => {
+      const classes = [...texto.slice(0, m.index).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`|\{?'([^']*)')/g)].at(-1);
+      return !(classes?.[1] ?? classes?.[2] ?? classes?.[3] ?? '').split(/[^\w-]+/).some((c) => (BOLINHAS_COM_TEXTO as readonly string[]).includes(c));
+    })
+    .map((m) => ({ tipo: 'texto-fora-da-peca' as const, arquivo, linha: linhaDe(texto, m.index), trecho: texto.slice(m.index, m.index + 60).split('\n')[0] }));
+}
+
+/** O tamanho da letra ou da caixa de uma bolinha com texto escrito direto, sem as opções da peça (`--bolinha`, `--letra`,
+    `--folga` e `--entre-letras`) ou sem o `round(…, var(--pixel-da-tela))`, que dá à caixa pixels inteiros da tela. Vale o zero, o que só tira a pílula de volta (`padding: 0`). */
+export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string): Achado[] {
+  const texto = semComentarios(conteudo, true);
+  const achados: Achado[] = [];
+  for (const m of texto.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const daBolinha = m[1].split(/,(?![^()]*\))/).some((s) => {
+      const ultimo = s.trim().split(/[\s>+~]+(?![^()]*\))/).at(-1) ?? '';
+      return !ultimo.includes('::') && (DA_BOLINHA.test(ultimo) || /\.(?:texto-da-bolinha)(?![\w-])/.test(ultimo));
+    });
+    if (!daBolinha || /^\s*\.texto-da-bolinha\s*$/.test(m[1])) continue;
+    for (const d of m[2].matchAll(/(?<![\w-])(?:(?:min-|max-)?(?:width|height|block-size|inline-size)|scale|zoom|font|font-size|line-height|letter-spacing|text-indent|padding(?:-[a-z]+)*)\s*:\s*([^;]+)/g))
+      if (!/round\(var\(--(?:bolinha|folga)\b|var\(--(?:letra|entre-letras)\b/.test(d[1]) && !/^0(?:\s+0)*\s*$/.test(d[1])) achados.push({ tipo: 'tamanho-da-bolinha', arquivo, linha: linhaDe(texto, m.index + m[1].length + 1 + d.index), trecho: d[0].trim().slice(0, 60) });
+  }
+  return achados;
 }

@@ -20,25 +20,13 @@ import { App } from './App';
 import { Dica } from './ui/Dica';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
 import { ligarEstiloVisual } from './ui/EstiloVisual';
+import { guardarOLugarDaBarra } from './ui/larguraDaBarra';
 
 // a textura do papel (#262) segue a preferência da pessoa desde a chegada do servidor
 ligarTexturaDoPapel();
 // o tema visual (#265) também
 ligarEstiloVisual();
-
-// #477: com uma versão nova no ar, o pedaço de uma tela sob demanda da versão velha some do servidor. Em vez da tela
-// que não abre, a página recarrega (no mesmo endereço) uma vez; se falhar de novo logo depois, a proteção da tela avisa.
-window.addEventListener('vite:preloadError', (e) => {
-  try {
-    const antes = Number(sessionStorage.getItem('promeiro.recarregou-a-versao') || 0);
-    if (Date.now() - antes < 60_000) return;
-    sessionStorage.setItem('promeiro.recarregou-a-versao', String(Date.now()));
-  } catch {
-    return;
-  }
-  e.preventDefault();
-  location.reload();
-});
+guardarOLugarDaBarra();
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>

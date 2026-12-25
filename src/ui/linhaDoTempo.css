@@ -11,11 +11,11 @@
 /* ---------- a faixa de quem mexeu ---------- */
 .lt-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 4px; }
 .lt-pessoa { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.lt-pessoa .cu-bolinha { width: 28px; height: 28px; font-size: 10.5px; transition: box-shadow var(--rapido) var(--suave); }
+.lt-pessoa .cu-bolinha { --bolinha: 28px; --letra: 10.5px; transition: box-shadow var(--rapido) var(--suave); }
 .lt-pessoa:hover .cu-bolinha, .lt-pessoa:hover .lt-mini { box-shadow: 0 0 0 2px var(--regua-forte); }
 .lt-pessoa[aria-pressed='true'] .cu-bolinha, .lt-pessoa[aria-pressed='true'] .lt-mini { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .lt-pessoa.automacao .lt-mini { width: 20px; height: 20px; }
-.lt-n { position: absolute; right: -2px; bottom: -1px; z-index: 2; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--papel, var(--cartao)); box-shadow: 0 0 0 1px var(--regua); font: 600 9.5px/15px var(--sans); color: var(--tinta2); text-align: center; font-variant-numeric: tabular-nums; }
+.lt-n { position: absolute; right: -2px; bottom: -1px; z-index: 2; min-width: round(var(--bolinha, 15px), var(--pixel-da-tela)); height: round(var(--bolinha, 15px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 3px), var(--pixel-da-tela)); box-sizing: border-box; border-radius: 8px; background: var(--papel, var(--cartao)); box-shadow: 0 0 0 1px var(--regua); font: 600 var(--letra, 9.5px)/1 var(--sans); color: var(--tinta2); text-align: center; font-variant-numeric: tabular-nums; }
 .lt-filtro { margin-left: 4px; font: 500 12.5px var(--sans); color: var(--tinta3); }
 .lt-filtro .botao-texto { padding: 0; min-height: 0; font: inherit; color: var(--tinta2); }
 
@@ -31,7 +31,7 @@
 .lt-cab > svg { flex: none; color: var(--tinta3); transition: transform var(--medio) var(--suave); }
 .lt-cab[aria-expanded='false'] > svg { transform: rotate(-90deg); }
 .lt-pilha { display: inline-flex; align-items: center; flex: none; }
-.lt-pilha .cu-bolinha { width: 20px; height: 20px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--papel, var(--cartao)); }
+.lt-pilha .cu-bolinha { --bolinha: 20px; --letra: 8px; box-shadow: 0 0 0 1.5px var(--papel, var(--cartao)); }
 .lt-pilha .cu-bolinha + .cu-bolinha { margin-left: -5px; }
 
 /* ---------- o evento: quem e quando à esquerda, a ação à direita ---------- */
@@ -111,7 +111,7 @@
   .lt-nome-curto { display: inline; }
   .lt-cab { min-height: 44px; }
   .lt-pessoa { width: 44px; height: 44px; }
-  .lt-pessoa .cu-bolinha { width: 32px; height: 32px; font-size: 11.5px; }
+  .lt-pessoa .cu-bolinha { --bolinha: 32px; --letra: 11.5px; }
   .lt-pessoa.automacao .lt-mini { width: 22px; height: 22px; }
   .lt-faixa { gap: 2px; }
   .lt-mais { min-height: 32px; }

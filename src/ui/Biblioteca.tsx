@@ -38,7 +38,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import type { Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
-import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
+import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { Icone, LogoDoTrello } from './icones';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
@@ -59,6 +59,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
     #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
@@ -1247,9 +1248,9 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         {colegas.length > 0 && (
           <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora}>
             {colegas.slice(0, 5).map((c) => (
-              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>{iniciais(c.nome)}</span>
+              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
             ))}
-            {colegas.length > 5 && <span className="presente mais"><span className="algarismos">+{colegas.length - 5}</span></span>}
+            {colegas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${colegas.length - 5}`} /></span>}
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}

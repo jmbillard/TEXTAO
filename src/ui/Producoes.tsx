@@ -6,6 +6,7 @@ import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLem
 import { TituloDaPagina } from './TituloDaPagina';
 import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
+import { JanelaDoJuntar } from './EntreCards';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -70,6 +71,7 @@ import { BolinhasDaArte } from './BolinhasDaArte';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* A tela de produções (#109), na área Designer, ao lado da Agenda: um bloco por praça (na ordem das praças
    da Configuração), cada um com as colunas Entrada · Produzindo · Entregue e a contagem de cada coluna. O card traz a
@@ -465,7 +467,7 @@ function GenteDoCard({ c, designers, voce, acoes, papel = 'Designer' }: { c: Car
           )}
           {resto.length > 0 && (
             <span className="cu-bolinha prod-bolinha-resto" title={resto.join(', ')} role="img" aria-label={`mais ${resto.length}: ${resto.join(', ')}`}>
-              <span className="iniciais">+{resto.length}</span>
+              <TextoDaBolinha texto={`+${resto.length}`} />
             </span>
           )}
         </span>
@@ -1764,6 +1766,9 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     if (!a) return 'Você não muda a etapa dos cards desta praça.';
     return a.indo ? 'O card ainda está mudando: espere um instante.' : null;
   };
+  // o Juntar pelo arrasto (#608): a mesma permissão do Juntar do card aberto
+  const [juntando, setJuntando] = useState<{ sai: CardDaProducao; fica: CardDaProducao } | null>(null);
+  const podeJuntar = (c: CardDaProducao) => armazenamento.tipo === 'servidor' && pode('producoes', c.praca);
   // o mesmo elemento enquanto nada do card muda: o React não redesenha os cards a cada passo do arrasto ou letra da busca.
   // O `de` tem tudo o que o card lê de fora dele (o prazo que venceu, a cor que a pessoa trocou, a permissão); os botões
   // leem as ações de agora
@@ -2256,6 +2261,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
                   naEtapa={etapa.noArrasto}
                   abrir={abrirAProducao}
+                  juntar={{ pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
                   pedir={pedir}
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
@@ -2316,6 +2322,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               />
             )}
             {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} fechar={fecharNaPauta} reler={relerAPauta} />}
+            {juntando && <JanelaDoJuntar sai={juntando.sai} fica={juntando.fica} fechar={() => setJuntando(null)} />}
             {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} lido={pedido.lido} salvou={salvouOPedido} descartou={descartouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
             <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoDescartado && { id: pedidoDescartado.vez, texto: <>Descartou o pedido{pedidoDescartado.rascunho.claquete ? <> <b className="mono">{pedidoDescartado.rascunho.claquete}</b></> : null}</>, desfazer: () => desfazerODescarte(pedidoDescartado), fechar: () => setPedidoDescartado(null), ocupado: !!pedidoDescartado.desfazendo }) ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b className="mono">{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
           </>

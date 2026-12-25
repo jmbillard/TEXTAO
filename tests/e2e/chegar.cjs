@@ -86,6 +86,31 @@ const assentou = (p) =>
   });
 
 /**
+ * Faz a `acao` (trocar o endereço) e espera os pedidos que ela abriu acabarem e a tela assentar. O `waitForLoadState`
+ * não serve: na troca de rota do app, o documento já está carregado. O WebSocket do ao vivo não conta como pedido.
+ */
+const depoisDosPedidos = async (p, acao) => {
+  const emVoo = new Set();
+  const entra = (r) => emVoo.add(r);
+  const sai = (r) => emVoo.delete(r);
+  p.on('request', entra);
+  p.on('requestfinished', sai);
+  p.on('requestfailed', sai);
+  try {
+    await acao();
+    const limite = Date.now() + 30000;
+    do {
+      assert.ok(Date.now() < limite, `pedidos sem fim: ${[...emVoo].map((r) => r.url()).join(', ')}`);
+      await assentou(p);
+    } while (emVoo.size);
+  } finally {
+    p.off('request', entra);
+    p.off('requestfinished', sai);
+    p.off('requestfailed', sai);
+  }
+};
+
+/**
  * A claquete (#460) parada no estado pedido: o `data-recolhida` certo e a dobra dos campos sem transição correndo, com
  * altura só quando aberta. Para depois do toque na cabeça, no lugar de esperar um tempo fixo.
  */
@@ -240,4 +265,4 @@ async function fecharCard(telaOuPagina) {
   await esperar(p.locator('.card-aberto-camada'), { estado: 'detached', timeout: 5000, onde: TELAS[nome].rotulo, oQue: 'o card não fechou' });
 }
 
-module.exports = { abrirTela, abrirCard, abrirOQueEstaRecolhido, fecharCard, cardDe, assentou, claqueteParada, TELAS, PAGINAS, APARELHOS };
+module.exports = { abrirTela, abrirCard, abrirOQueEstaRecolhido, fecharCard, cardDe, assentou, claqueteParada, depoisDosPedidos, TELAS, PAGINAS, APARELHOS };

@@ -1,4 +1,5 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
+import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
@@ -13,6 +14,7 @@ import { chaveDoArquivo, naPauta, redatoresDoCadastro, registrarVocabulario, typ
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { ADMIN, TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { dadoAdiantado, largarOsAdiantados } from './adiantado';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -256,8 +258,12 @@ export const parametrosDoPerfil = (): Record<string, string> => (perfilLocal?.em
     (#404), que o servidor confere como no pedido. */
 export const parametrosDoTempoReal = (): Record<string, string> => ({ ...parametrosDoPerfil(), ...(vista ? { [PARAMETRO_DO_VER_COMO]: vista.id } : {}) });
 
-export async function pedir<T>(caminho: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init.headers } });
+export async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> {
+  if (!init) {
+    const dado = await dadoAdiantado<T>(caminho, cabecalhos);
+    if (dado !== undefined) return dado;
+  } else if (init.method && init.method !== 'GET') largarOsAdiantados();
+  const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init?.headers } });
   if (!r.ok) {
     const erro = (await r.json().catch(() => null)) as { erro?: string } | null;
     // o corpo vai junto: a recusa que parou no meio traz o passo do que já gravou
@@ -1663,20 +1669,40 @@ export interface Conexao {
   espera?: boolean;
 }
 
+/** A versão das mudanças (#344) quando a entrada foi lida; null depois de conferida. */
+let versaoDaEntrada: number | null = null;
+/** A escuta abriu na `versao`: algo mudou desde a entrada? Só a primeira escuta pergunta: ela reabre a cada troca de tela,
+    que já lê tudo de novo. */
+export function mudouDesdeAEntrada(versao: number): boolean {
+  const mudou = versaoDaEntrada !== null && versao !== versaoDaEntrada;
+  versaoDaEntrada = null;
+  return mudou;
+}
+
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
 import { ehDemonstracao, registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
 import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CONECTORES, type Conectores } from '../modelo/conectores';
+
+type LeituraDeQuemEntrou = { email: string | null; versao?: number; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+async function lerQuemEntrou(): Promise<LeituraDeQuemEntrou> {
+  const controle = new AbortController();
+  // os 3 s valem para a leitura adiantada também: passou disso, a tela segue sem servidor
+  const passou = new Promise<never>((_, falha) => controle.signal.addEventListener('abort', () => (largarOsAdiantados(), falha(new Error('sem servidor')))));
+  const prazo = setTimeout(() => controle.abort(), 3000);
+  const adiantado = await Promise.race([dadoAdiantado<LeituraDeQuemEntrou>('/api/eu', cabecalhos), passou]);
+  if (adiantado) return clearTimeout(prazo), adiantado;
+  const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
+  clearTimeout(prazo);
+  if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
+  return r.json();
+}
 
 export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   perfilLocal = perfil;
   cabecalhos = perfil?.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
   try {
-    const controle = new AbortController();
-    const prazo = setTimeout(() => controle.abort(), 3000);
-    const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
-    clearTimeout(prazo);
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = await lerQuemEntrou();
+    versaoDaEntrada = d.versao ?? null;
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
@@ -1697,10 +1723,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       novidades = Number(d.novidades ?? 0) || 0;
       // o Convidado sem o OK (#203) não lê nada: só a tela de espera, que pergunta de novo de tempo em tempo
       if (naEspera()) return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, espera: true, areas: ['designer'], area: 'designer' };
-      // as cores que cada um escolheu, para a orelha, o grifo e os cursores saírem certos
-      await pedir<{ email: string; cor: string }[]>('/api/cores').then(registrarCores, () => {});
-      // nomes da casa (atrações e redatores), quando o servidor está ligado ao Teable
-      await atualizarVocabulario();
+      // as cores que cada um escolheu, para a orelha, o grifo e os cursores saírem certos, e os nomes da casa (atrações e redatores), quando o servidor está ligado ao Teable
+      await Promise.all([pedir<{ email: string; cor: string }[]>('/api/cores').then(registrarCores, () => {}), atualizarVocabulario()]);
       minhasAreas = (d.areas ?? []).filter(ehArea);
       if (!minhasAreas.includes('designer')) minhasAreas.unshift('designer');
       areaLembrada = areaDeEntrada(d.area, minhasAreas);
@@ -2496,8 +2520,53 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
     e os outros da praça; com `busca`, os da praça que batem com ela. */
 export const lerDestinosDoJuntar = (producao: string, busca = '', sinal?: AbortSignal) =>
   pedir<{ sugeridos: CardDaProducao[]; outros: CardDaProducao[] }>(`/api/producoes/juntar?${new URLSearchParams({ producao, ...(busca ? { busca } : {}) }).toString()}`, sinal ? { signal: sinal } : undefined);
-/** Juntar o card `producao` no card `destino` (#495); responde o destino como a tela mostra. */
-export const juntarProducao = (producao: string, destino: string) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao, destino }) });
+/** As partes dos dois cards, para a confirmação do juntar (#608); `visto` é a marca do que foi lido. */
+export interface PartesDoJuntar {
+  sai: CardComPartes;
+  fica: CardComPartes;
+  visto: string;
+  pessoas: { nome: string; email: string; papel: string }[];
+  /** pelo id do card: quem lê muda o prazo dele */
+  podePrazo: Record<string, boolean>;
+}
+export const lerPartesDoJuntar = (sai: string, fica: string) => pedir<PartesDoJuntar>(`/api/producoes/juntar/partes?${new URLSearchParams({ producao: sai, destino: fica }).toString()}`);
+/** O que a confirmação do juntar decidiu (#608): qual card sai e qual fica, de onde vem cada parte, as artes renomeadas e
+    apagadas (pela chave do nome de antes) e a marca do que foi lido. */
+export interface PedidoDoJuntar {
+  sai: string;
+  fica: string;
+  escolhas: EscolhasDoJuntar;
+  artes: MudancasNasArtes;
+  visto: string;
+  /** o id desta tentativa: por ele, a tela pergunta se juntou quando a resposta se perde */
+  pedido: string;
+}
+/** Não deu para saber se os cards se juntaram: a resposta se perdeu, e o servidor não respondeu depois. */
+export class SemSaberSeJuntou extends Error {}
+/** Espera entre as perguntas de como ficou o juntar: uns 40 s, o bastante para a rede voltar e o Trello terminar. */
+const ESPERAS_DO_JUNTAR = [500, 1500, 3000, 5000, 10_000, 20_000];
+/**
+ * Manda o juntar. Sem a resposta do servidor (a rede caiu, o tempo acabou), pergunta a ele como ficou.
+ * @returns a resposta, ou null quando juntou e ela se perdeu; lança a recusa, ou `SemSaberSeJuntou`
+ */
+export async function mandarOJuntar<T>({ sai, pedido }: Pick<PedidoDoJuntar, 'sai' | 'pedido'>, mandar: () => Promise<T>, esperas = ESPERAS_DO_JUNTAR): Promise<T | null> {
+  try {
+    return await mandar();
+  } catch (e) {
+    if ((e as { corpo?: { erro?: string } | null }).corpo?.erro) throw e;
+  }
+  let naos = 0;
+  for (const ms of esperas) {
+    await new Promise((ok) => setTimeout(ok, ms));
+    const r = await pedir<{ estado: 'feita' | 'juntando' | 'nao' }>(`/api/producoes/juntar/pedido?${new URLSearchParams({ producao: sai, pedido }).toString()}`).catch(() => null);
+    if (r?.estado === 'feita') return null;
+    // o pedido ainda pode estar a caminho: vale o segundo "não"
+    if (r?.estado === 'nao' && ++naos > 1) throw new Error('A ligação com o servidor caiu: nada mudou. Tente de novo.');
+  }
+  throw new SemSaberSeJuntou('O servidor não respondeu, e não deu para saber se os cards se juntaram. Recarregue a página antes de tentar de novo.');
+}
+/** Juntar cards (#495) com as escolhas. */
+export const juntarProducao = ({ sai, fica, ...escolhas }: PedidoDoJuntar) => mandarOJuntar({ sai, pedido: escolhas.pedido }, () => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, destino: fica, ...escolhas }) }));
 /** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
 export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */

@@ -417,17 +417,19 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       // carregando (o /api/inicio atrasado) e lido: os mesmos blocos, nenhum aparece para sumir
       const blocosDe = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.querySelectorAll('.hoje-grupo')].filter((g) => !g.closest('.saindo')).map((g) => g.dataset.bloco));
-      for (const [email, esperados] of [[ROSA, ['panorama', 'equipe', 'semdesigner']], [TATI, ['meus', 'chegou']]]) {
+      for (const [email, esperados, lido] of [[ROSA, ['panorama', 'equipe', 'semdesigner'], '[data-bloco="equipe"] .hoje-pessoa'], [TATI, ['meus', 'chegou'], '[data-bloco="chegou"] .prod-card']]) {
         const { ctx, p, erros } = await abrir(b, s, { email, semEsperar: true });
+        let soltar;
+        const presa = new Promise((ok) => (soltar = ok));
         await ctx.route('**/api/inicio', async (r) => {
-          await new Promise((ok) => setTimeout(ok, 1500));
+          await presa;
           await r.continue();
         });
         await p.reload();
         await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 });
         const carregando = await blocosDe(p);
-        await p.waitForResponse((r) => new URL(r.url()).pathname === '/api/inicio', { timeout: 15000 });
-        await p.waitForTimeout(900);
+        soltar();
+        await p.locator(lido).first().waitFor({ timeout: 15000 });
         await quieta(p);
         assert.deepEqual(carregando, esperados, `${email}: carregando, os blocos do papel`);
         assert.deepEqual(await blocosDe(p), esperados, `${email}: lido, os mesmos blocos`);

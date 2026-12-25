@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { colunasDaSanfona, diaMarcadoNaSanfona, faixaDaSanfona, roladaComFolga, rotuloDoDiaNaSanfona, textoDoDiaVazio, type FaixaDaSanfona } from '../modelo/sanfona';
 import { Conta, Vazio } from './pecas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './producoes.css';
 import './sanfona.css';
 
@@ -66,7 +67,7 @@ export interface PropsDaSanfona {
 
 function ContaDoDia({ n, rotulo }: { n: number; rotulo: string }) {
   // no seletor, a Conta em zero fica no lugar, invisível (as células não pulam)
-  return n ? <Conta n={n} rotulo={rotulo} /> : <span className="prod-conta sanfona-zero" aria-hidden="true"><span className="algarismos">0</span></span>;
+  return n ? <Conta n={n} rotulo={rotulo} /> : <span className="prod-conta sanfona-zero" aria-hidden="true"><TextoDaBolinha contagem texto="0" /></span>;
 }
 
 /** O cabeçalho de um dia, a pastilha (#455: o da Agenda em colunas): o dia da semana, o número e a `Conta` (com

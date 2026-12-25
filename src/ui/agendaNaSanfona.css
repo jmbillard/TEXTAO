@@ -36,7 +36,7 @@
    (a claquete quebra), o retrato fica no minicard de mais de 140 px (o computador); no mais estreito (o tablet), a
    claquete e a bolinha */
 .minicard-designer { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
-.minicard-designer .pauta-avatar { width: 18px; height: 18px; font-size: 8px; }
+.minicard-designer .pauta-avatar { --bolinha: 18px; --letra: 8px; }
 .minicard-designer-nome { display: none; font-weight: 500; }
 @container card (min-width: 280px) {
   .minicard-designer-nome { display: inline; }

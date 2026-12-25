@@ -15,6 +15,7 @@ import { fiosDosComentarios, type Comentario } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
 import { caixaDoTexto } from '../cliqueNoVazio';
+import { TextoDaBolinha } from '../TextoDaBolinha';
 import './comentarioNaFolha.css';
 
 /** Onde o pino fica: num ponto da imagem (a fração da largura e da altura dela) ou preso ao trecho mais perto (o
@@ -323,7 +324,7 @@ function PinosNaFolha({ artigo, ed }: { artigo: HTMLElement; ed: Editor }) {
               title={p.fio[0] ? `${p.fio[0].autor.nome}: ${p.fio[0].texto}` : 'Comentário novo'}
               onClick={() => abrir(aberto === p.id ? null : p.id)}
             >
-              <span className="algarismos">{o.n}</span>
+              <TextoDaBolinha texto={o.n} />
             </button>
             {aberto === p.id && (
               <article className="balao-comentario ativo balao-na-folha" data-lado={lado} style={{ left: esquerda, top: topo, width: LARGO }} aria-label={`Comentário ${o.n}, preso na folha`}>
