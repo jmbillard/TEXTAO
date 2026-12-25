@@ -354,4 +354,16 @@ describe('Roteiro aberto: o texto trocado por fora', () => {
     expect(gravacao.gravados).toHaveLength(antes);
     expect(aoTrocar).toHaveBeenCalledTimes(1);
   });
+
+  it('a sala encerrou com algo por gravar: grava antes de a tela ler de novo; sem nada, só lê', async () => {
+    const vezes: string[] = [];
+    const comTexto = abrir({ aoTrocar: () => vezes.push(`leu com ${comTexto.gravacao.gravados.length}`) });
+    comTexto.aberto.textoMudou();
+    comTexto.aberto.largar();
+    await vi.advanceTimersByTimeAsync(0);
+    const semNada = abrir({ aoTrocar: () => vezes.push(`leu com ${semNada.gravacao.gravados.length}`) });
+    semNada.aberto.largar();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vezes).toEqual(['leu com 1', 'leu com 0']);
+  });
 });

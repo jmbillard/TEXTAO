@@ -2,7 +2,7 @@ import { duracaoLegivel } from '../modelo/trecho';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { VersaoAberta } from './VersaoDoTexto';
-import { fraseDaVersao, quemEAcaoDaVersao } from '../modelo/versoesDoTexto';
+import { NA_ANTERIOR, fraseDaVersao, quemEAcaoDaVersao } from '../modelo/versoesDoTexto';
 import type { ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
@@ -1453,7 +1453,8 @@ function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, compar
   // o restaurar muda o texto: segue o cadeado, como digitar (fechado, ele chacoalha e avisa; no celular, que não muda o
   // texto da revisão, só o "ver")
   const podeRestaurar = veVersoes && restauraVersoes && !leitura && !!editor && temCadeado;
-  const doTexto: ItemDoTempoComAcoes[] = versoes.map((v, i) => ({
+  const deAgora = versoes.find((v) => v.motivo !== NA_ANTERIOR)?.n;
+  const doTexto: ItemDoTempoComAcoes[] = versoes.map((v) => ({
     quando: v.criadoEm,
     texto: fraseDaVersao(v),
     ...quemEAcaoDaVersao(v),
@@ -1463,7 +1464,7 @@ function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, compar
         <button type="button" className="botao-texto versao-ver" aria-label={`Ver a versão ${v.n}`} onClick={(e) => setVersaoAberta({ v, origem: e.currentTarget.closest('li') })}>
           ver
         </button>
-        {podeRestaurar && i > 0 && (
+        {podeRestaurar && v.n !== deAgora && (
           <button type="button" className="botao-texto versao-restaurar" aria-label={`Restaurar a versão ${v.n}`} onClick={() => void restaurar(v)}>
             restaurar
           </button>
@@ -2029,7 +2030,7 @@ function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, compar
               versao={versaoAberta.v}
               agora={saida.texto.completo}
               origem={versaoAberta.origem}
-              restaurar={podeRestaurar && versaoAberta.v.n !== versoes[0]?.n ? () => void restaurar(versaoAberta.v) : undefined}
+              restaurar={podeRestaurar && versaoAberta.v.n !== deAgora ? () => void restaurar(versaoAberta.v) : undefined}
               fechar={() => setVersaoAberta(null)}
             />
           )}

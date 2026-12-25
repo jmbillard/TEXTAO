@@ -150,8 +150,11 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
   const largar = () => {
     if (largado) return;
     clearTimeout(prazo);
+    // o que falta gravar vai assim mesmo: o servidor recusa e o guarda no histórico
+    const falta = podeGravar() && mexeu && estado.salvamento !== 'salvo';
     largado = true;
-    aoTrocar?.();
+    const foi = falta ? gravacao.salvar(roteiro(), marco).catch(() => {}) : Promise.resolve();
+    void foi.then(() => aoTrocar?.());
   };
   const agendar = () => {
     clearTimeout(prazo);

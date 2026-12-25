@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fraseDaVersao, juntarNoTempo, semAsIguais, semOArquivoDoRoteiro } from '../src/modelo/versoesDoTexto';
+import { NA_ANTERIOR, cabeNoTexto, fraseDaVersao, juntarNoTempo, semAsIguais, semOArquivoDoRoteiro, soOTexto } from '../src/modelo/versoesDoTexto';
 
 /* #345: as versões guardadas do texto viram eventos da linha do tempo da lateral da revisão. */
 
@@ -63,5 +63,22 @@ describe('as versões iguais à anterior (#401)', () => {
       { n: 6, motivo: 'edição', texto: 'UM' },
     ];
     expect(semAsIguais(l).map((v) => v.n)).toEqual([1, 3, 4, 6]);
+  });
+});
+
+describe('o texto que ficou para trás', () => {
+  it('a frase diz quem escreveu e onde', () => {
+    expect(fraseDaVersao({ n: 3, criadoEm: '', por: { nome: 'Lia' }, motivo: NA_ANTERIOR })).toBe('Lia escreveu na versão anterior');
+  });
+  it('só as letras contam: a marca da arte e o parágrafo vazio não mudam o texto', () => {
+    const p = (...content: object[]) => ({ type: 'paragraph', content });
+    const a = { type: 'doc', content: [p({ type: 'text', text: 'LETTERING: Hoje' }), p()] };
+    const b = { type: 'doc', content: [p({ type: 'text', text: 'LETTERING: ' }, { type: 'text', text: 'Hoje', marks: [{ type: 'arte', attrs: { id: 'x' } }] })] };
+    expect(soOTexto(a as never)).toBe(soOTexto(b as never));
+    expect(soOTexto(a as never)).toBe('LETTERING: Hoje');
+  });
+  it('o pedaço cabe no texto inteiro, com o que se escreveu no meio e no fim; o que perdeu uma linha, não', () => {
+    expect(cabeNoTexto('LOC: um\nfim', 'LOC: um dois\nfim e mais')).toBe(true);
+    expect(cabeNoTexto('LOC: um\noutra\nfim', 'LOC: um dois\nfim')).toBe(false);
   });
 });

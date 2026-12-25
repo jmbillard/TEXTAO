@@ -18,6 +18,9 @@ export interface VersaoGuardada {
 /** O motivo da versão nova que tomou o lugar da anterior: dali em diante, o texto do roteiro é outro. */
 export const SUBSTITUIU = 'substituiu a versão anterior';
 
+/** O motivo do texto que alguém escreveu na versão que saiu do lugar: fica no histórico, e nunca é o texto de agora. */
+export const NA_ANTERIOR = 'escreveu na versão anterior';
+
 /** O que cada motivo guardado diz, depois do nome de quem fez. */
 /* #417 (decisão do usuário): a primeira versão do roteiro que chegou de um arquivo ou de um colado (o subido na Fila,
    "criação"; o começado de fora na escrita, "começou do arquivo" e "começou do colado") é de quem subiu: quem escreveu é
@@ -94,6 +97,25 @@ export function juntarNoTempo<T extends { quando: string }>(...listas: readonly 
     .map((x, i) => ({ x, i }))
     .sort((a, b) => t(b.x) - t(a.x) || a.i - b.i)
     .map((o) => o.x);
+}
+
+/** Só as letras do texto, um parágrafo por linha, sem os vazios: diz se dois textos têm a mesma escrita. */
+export function soOTexto(doc: NoJSON): string {
+  const linhas: string[] = [];
+  const andar = (no: NoJSON) => {
+    const filhos = no.content ?? [];
+    if (filhos.some((f) => f.type === 'text')) linhas.push(filhos.map((f) => f.text ?? '').join('').trim());
+    else filhos.forEach(andar);
+  };
+  andar(doc);
+  return linhas.filter(Boolean).join('\n');
+}
+
+/** Tudo o que está em `parte` está em `inteiro`, na mesma ordem: `inteiro` é o mesmo texto com mais coisa escrita. */
+export function cabeNoTexto(parte: string, inteiro: string): boolean {
+  let i = 0;
+  for (let j = 0; i < parte.length && j < inteiro.length; j++) if (parte[i] === inteiro[j]) i++;
+  return i === parte.length;
 }
 
 /** O texto corrido de uma versão guardada, o mesmo que o "ver" compara (#401). */

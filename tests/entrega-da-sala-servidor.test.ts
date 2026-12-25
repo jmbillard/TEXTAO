@@ -274,3 +274,95 @@ describe('a tela aberta quando o texto do roteiro é trocado', () => {
     expect((await pedir(MARINA, '/api/roteiros/aberta-e-apagada')).status).toBe(410);
   });
 });
+
+describe('o texto que ficou para trás vai para o histórico', () => {
+  type V = { n: number; motivo: string; por: { nome: string; email: string }; criadoEm: string };
+  const NA_ANTERIOR = 'escreveu na versão anterior';
+  const historico = async (id: string) => (await (await pedir(MARINA, `/api/roteiros/${id}/versoes`)).json()) as V[];
+  const ficaram = async (id: string) => (await historico(id)).filter((v) => v.motivo === NA_ANTERIOR);
+  const textoDa = async (id: string, v: V) => ((await (await pedir(MARINA, `/api/roteiros/${id}/versoes/${v.n}`)).json()) as { doc: object }).doc;
+
+  it('o salvar recusado: uma vez só, com quem escreveu, e o roteiro segue salvando versões', async () => {
+    await salvar('fica-do-salvar', 'DA PRIMEIRA');
+    const lido = await ler('fica-do-salvar', LIA);
+    await salvar('fica-do-salvar', 'A VERSÃO NOVA', SUBSTITUIU);
+    for (let i = 0; i < 2; i++) expect((await salvarDaTela('fica-do-salvar', lido, 'DA PRIMEIRA E DA LIA', LIA)).status).toBe(409);
+    const [v, ...mais] = await ficaram('fica-do-salvar');
+    expect(mais).toEqual([]);
+    expect(v.por.email).toBe(LIA);
+    expect(Date.now() - Date.parse(v.criadoEm)).toBeLessThan(60_000);
+    expect(await textoDa('fica-do-salvar', v)).toEqual(doc('DA PRIMEIRA E DA LIA'));
+    const agora = await ler('fica-do-salvar');
+    await pedir(MARINA, '/api/roteiros/fica-do-salvar', { method: 'PUT', body: JSON.stringify({ roteiro: { ...agora, doc: doc('A VERSÃO NOVA E MAIS') }, nArtes: 0, marco: 'exportou' }) });
+    expect((await historico('fica-do-salvar'))[0]).toMatchObject({ n: v.n + 1, motivo: 'exportou' });
+  });
+
+  it('o texto que o histórico já tem, e o que o app salvou sozinho, não viram versão', async () => {
+    await salvar('fica-nada', 'DA PRIMEIRA');
+    const lido = await ler('fica-nada');
+    await salvar('fica-nada', 'A VERSÃO NOVA', SUBSTITUIU);
+    await salvarDaTela('fica-nada', lido, 'DA PRIMEIRA');
+    await salvarDaTela('fica-nada', lido, 'A VERSÃO NOVA');
+    await pedir(MARINA, '/api/roteiros/fica-nada', { method: 'PUT', body: JSON.stringify({ roteiro: { ...lido, doc: doc('OUTRO') }, nArtes: 0, automatico: true }) });
+    expect(await ficaram('fica-nada')).toEqual([]);
+  });
+
+  it('o que estava na sala na hora da troca, com o nome de quem escreveu', async () => {
+    await salvar('fica-da-sala', 'DA PRIMEIRA');
+    await abrirATela('fica-da-sala');
+    sessao = LIA;
+    const lia = await entrar('fica-da-sala', 0);
+    escrever(lia, 'DA LIA');
+    await espera(200);
+    await salvar('fica-da-sala', 'A VERSÃO NOVA', SUBSTITUIU);
+    const [v] = await ficaram('fica-da-sala');
+    expect(v.por.email).toBe(LIA);
+    expect(JSON.stringify(await textoDa('fica-da-sala', v))).toContain('DA LIA');
+  });
+
+  it('os pedaços da mesma digitação viram uma versão só, a mais inteira; o que tirou uma parte fica à parte', async () => {
+    await salvar('fica-em-pedacos', 'DA PRIMEIRA');
+    const lido = await ler('fica-em-pedacos', LIA);
+    await salvar('fica-em-pedacos', 'A VERSÃO NOVA', SUBSTITUIU);
+    for (const texto of ['DA PRIMEIRA E DA L', 'DA PRIMEIRA E DA LIA', 'DA PRIMEIRA E DA']) await salvarDaTela('fica-em-pedacos', lido, texto, LIA);
+    const [v, ...mais] = await ficaram('fica-em-pedacos');
+    expect(mais).toEqual([]);
+    expect(await textoDa('fica-em-pedacos', v)).toEqual(doc('DA PRIMEIRA E DA LIA'));
+    await salvarDaTela('fica-em-pedacos', lido, 'E DA LIA OUTRA COISA', LIA);
+    expect(await ficaram('fica-em-pedacos')).toHaveLength(2);
+  });
+
+  it('o que já estava salvo quando a troca passou por cima', async () => {
+    await salvar('fica-do-salvo', 'DA PRIMEIRA');
+    await salvarDaTela('fica-do-salvo', await ler('fica-do-salvo', LIA), 'DA PRIMEIRA E DA LIA', LIA);
+    await salvar('fica-do-salvo', 'A VERSÃO NOVA', SUBSTITUIU);
+    expect((await ficaram('fica-do-salvo')).map((v) => v.por.email)).toEqual([LIA]);
+  });
+
+  it.each([
+    ['com a troca', 0],
+    ['de uma tela sem a troca', undefined],
+  ])('o de quem saiu sem rede, entregue depois (%s)', async (_nome, troca) => {
+    const id = `fica-da-entrega-${troca ?? 'sem'}`;
+    await salvar(id, 'DA PRIMEIRA');
+    const s = await entrar(id, troca);
+    escrever(s, 'DA PRIMEIRA');
+    await espera(200);
+    cairARede();
+    await ate(() => !s.provedor.wsconnected);
+    escrever(s, 'SEM REDE');
+    fecharSala(s, MARINA);
+    await salvar(id, 'A VERSÃO NOVA', SUBSTITUIU);
+    s.provedor.disconnect();
+    rede = true;
+    const nova = await entrar(id, (await ler(id)).troca);
+    escrever(nova, 'A VERSÃO NOVA');
+    await espera(200);
+    s.provedor.connect();
+    expect(await ate(() => s.doc.isDestroyed, 15_000)).toBe(true);
+    const lista = await ficaram(id);
+    expect(lista).toHaveLength(1);
+    expect(JSON.stringify(await textoDa(id, lista[0]))).toContain('SEM REDE');
+    expect(textoDaSala(nova)).toBe('A VERSÃO NOVA');
+  }, 30_000);
+});
