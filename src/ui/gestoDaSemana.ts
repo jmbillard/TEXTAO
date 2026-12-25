@@ -4,7 +4,7 @@ import { semMovimento } from './util';
 
 /* O gesto de lado que passa a semana (#230), a mesma peça em toda agenda com o seletor de período: dois dedos no
    trackpad (o `wheel` com `deltaX`) e, no celular, o dedo na tela. É o mesmo que clicar nas setas ‹ › (quem liga dá o
-   `andar` das setas), com a mesma troca (useTrocaDeSemana, useTrocaDaPauta).
+   `andar` das setas), com a mesma troca (useTrocaDeSemana, useSemanaPedida, useTrocaDaPauta).
 
    - Um gesto, uma semana: o gesto passa quando o que andou de lado chega ao limiar; dali até o fim dele (a pausa sem
      eventos, que a inércia do trackpad não dá) nada mais passa, e o gesto seguinte só passa depois do intervalo. A
