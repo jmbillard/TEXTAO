@@ -6,8 +6,10 @@
    (só sintaxe que o Node apaga). */
 import type { ForaNaPauta } from './ausencias.ts';
 import type { PosicaoDaEscala, TurnoDaEscala } from './escala.ts';
+import { nomeDaExcecao, turnoDaArteNoDia, type EscalaDaArte } from './escalaDaArte.ts';
 import { ilhasOcupadas, rotuloDaIlha, salaPeloId, type Ilha } from './ilhas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import type { Turno } from './pauta.ts';
 
 /** Quem mais está na mesma ilha, no mesmo turno: o editor e o horário dele. */
 export interface DivideAIlha {
@@ -89,4 +91,33 @@ export function foraPelaPlanilha(doPromeiro: readonly ForaNaPauta[], daPlanilha:
       if (editor && !todos.some((f) => f.dia === dia && comparavel(f.editor) === comparavel(editor))) todos.push({ dia, editor });
     }
   return todos.map((f, i) => [f, i] as const).sort(([a, i], [b, j]) => a.dia.localeCompare(b.dia) || i - j).map(([f]) => f);
+}
+
+/* ---------- o design ---------- */
+
+/** Um designer num dia da escala do design, como a Pauta mostra. */
+export interface DesignNaPauta {
+  dia: string;
+  nome: string;
+  /** o nome do turno; '' para quem trabalha sem turno (não bate ponto) */
+  turno: string;
+  horario: Turno | null;
+  /** de folga ou de férias num dia em que trabalharia */
+  ausente?: true;
+  /** só para quem pode ver: "folga", "férias" */
+  motivo?: string;
+}
+
+/** A escala do design destes dias: quem trabalha, com o turno, e quem está ausente. As férias pegam o domingo de quem não
+    trabalha no domingo: aí não é ausência. */
+export function designNaPauta(dias: readonly string[], pessoas: readonly { email: string; nome: string }[], escala: EscalaDaArte, turnos: readonly TurnoDaEscala[], { comMotivo }: { comMotivo: boolean }): DesignNaPauta[] {
+  const semExcecoes = { ...escala, excecoes: [] };
+  return dias.flatMap((dia) =>
+    pessoas.flatMap(({ email, nome }): DesignNaPauta[] => {
+      const r = turnoDaArteNoDia(email, dia, escala, turnos);
+      if (r.trabalhou) return [{ dia, nome, turno: r.turno?.nome ?? '', horario: r.inicio && r.fim ? { inicio: r.inicio.slice(11), fim: r.fim.slice(11) } : null }];
+      if ((r.motivo !== 'folga' && r.motivo !== 'ferias') || !turnoDaArteNoDia(email, dia, semExcecoes, turnos).trabalhou) return [];
+      return [{ dia, nome, turno: '', horario: null, ausente: true, ...(comMotivo ? { motivo: nomeDaExcecao(r.motivo) } : {}) }];
+    }),
+  );
 }

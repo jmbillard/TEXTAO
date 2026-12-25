@@ -59,6 +59,9 @@ export function rubricaDoNome(nome: string): string {
   return partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1][0].toUpperCase()}.` : (partes[0] ?? '');
 }
 
+/** O nome curto do app: o primeiro nome ou, para quem tem xará no dia, a rubrica ("Bia A."). */
+export const nomeCurto = (nome: string, xara = false) => (xara ? rubricaDoNome(nome) : nome.trim().split(/\s+/)[0]);
+
 /** Uma pessoa do card: o nome, o e-mail (a cor da bolinha) e o papel (o balão). */
 export interface PessoaPeloNome {
   nome: string;

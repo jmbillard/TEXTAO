@@ -6,7 +6,7 @@
    Produções (#96) pela chave. Os filtros pessoais e o resumo do administrador (#99) também moram aqui. */
 import type { CaminhosDaArte } from './caminhosDaArte';
 import type { ForaNaPauta } from './ausencias.ts';
-import type { EscalaNaPauta } from './escalaNaPauta.ts';
+import type { DesignNaPauta, EscalaNaPauta } from './escalaNaPauta.ts';
 import type { TurnoDaEscala } from './escala.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
@@ -133,6 +133,8 @@ export interface LeituraDaPauta {
   fora?: ForaNaPauta[];
   /** a ilha, o turno e quem divide a ilha de cada editor em cada dia (escalaNaPauta), da planilha ou da escala publicada */
   escala?: EscalaNaPauta[];
+  /** a escala do design em cada dia: quem trabalha, em que turno, e quem está ausente */
+  design?: DesignNaPauta[];
   /** os turnos da edição da Configuração (#392): sem escala, o editor vai para o turno que começa quando ele começa */
   turnos?: TurnoDaEscala[];
   /** #402: as pessoas com o e-mail do cadastro (a cor da bolinha, a mesma do card aberto) */

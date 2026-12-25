@@ -187,6 +187,19 @@ describe('o que está no rascunho sem editor', () => {
   });
 });
 
+describe('o "para escalar" de quem monta', () => {
+  it('traz também as que têm dia e estão sem editor, de hoje em diante; a que ganhou editor no rascunho sai', async () => {
+    const { db, chefe } = await subir();
+    porProducoes(db, [NOVELA, SHOW, GALA], { perto: hoje });
+    await doisDias(chefe);
+    await montar(chefe, mais(hoje, -1), [posicao('o-1', '', [{ id: 'd-ontem', texto: GALA }])]);
+    const lerComDia = async () => ((await (await chefe('/api/pauta/para-escalar')).json()) as { comDia: Linha[] }).comDia.map((l) => [l.dia, l.texto]);
+    expect(await lerComDia()).toEqual([[AMANHA, `${NOVELA} (AH)`], [AMANHA, SHOW]]);
+    await levar(chefe, { claquete: SHOW, dia: DEPOIS, editor: 'Elis Furtado', de: SEM_EDITOR });
+    expect(await lerComDia()).toEqual([[AMANHA, `${NOVELA} (AH)`]]);
+  });
+});
+
 describe('as artes de cada designer na leitura da Pauta', () => {
   it('a Produção diz quantas artes são de cada um; a arte sem ninguém não conta para nenhum', async () => {
     const { db, lia, chefe } = await subir();

@@ -177,7 +177,7 @@ import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, 
 import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
 import { diferencasDaFoto, lerAFoto } from '../src/modelo/fotoDaPlanilha.ts';
-import { escalaNaPauta, foraPelaPlanilha, naEscala } from '../src/modelo/escalaNaPauta.ts';
+import { designNaPauta, escalaNaPauta, foraPelaPlanilha, naEscala } from '../src/modelo/escalaNaPauta.ts';
 import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, ehEquipeDaEscala, equipesDaEscala, minhaEscala, ordemDaEquipe } from '../src/modelo/minhaEscala.ts';
 import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
@@ -1453,24 +1453,42 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * dia. Tem dia a que casa com uma linha da pauta perto de hoje: o rascunho e o "Para distribuir" do Montar, os dias
    * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele).
    */
+  /** `comDia`: as claquetes que têm dia, de hoje em diante, e ainda estão sem editor, como as linhas da Pauta de quem a
+      monta. */
   async function claquetesParaEscalar() {
     const hoje = diaEmSaoPaulo();
     const primeiro = diaVizinho(hoje, -(PARA_ESCALAR_DIAS + 7));
     const ultimo = diaVizinho(hoje, 21);
     const desde = new Date(Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * 86_400_000).toISOString();
     const ps = comAsVersoesLidas(producoes.naPauta(desde));
-    const publicadas = escala.publicadas(primeiro, ultimo).flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
+    const diasPublicados = escala.publicadas(primeiro, ultimo);
+    const publicadas = diasPublicados.flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
     const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
     const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t.texto, data: t.dia })).filter(Boolean);
+    let deFora = [];
     try {
       const dias = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(primeiro)) / 86_400_000) + 1 }, (_, i) => diaVizinho(primeiro, i));
-      linhas.push(...(await pauta.dias(dias)).linhas);
+      deFora = (await pauta.dias(dias)).linhas;
+      linhas.push(...deFora);
     } catch (e) {
       // sem a pauta do Teable, vale o que o PROMeiro tem
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
     const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
-    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
+    const daqui = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(hoje)) / 86_400_000) + 1 }, (_, i) => diaVizinho(hoje, i));
+    const adiante = new Set(daqui);
+    const valem = comAsQueValem(diasPublicados.filter((p) => adiante.has(p.dia)));
+    const semEditor = comORascunhoDosDias(juntarAPublicada(deFora.filter((l) => adiante.has(l.dia)), valem), daqui, valem).filter((l) => !l.editor);
+    return {
+      claquetes: claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia })),
+      comDia: soAsQueCasam(cruzarComAProducao(semEditor, producoesPerto(hoje), semPracaDaPauta)).linhas.filter((l) => l.tipo === 'claquete'),
+    };
+  }
+  /** Os dias publicados, com a marca dos que valem por cima do Teable: os que ele já recebeu ou, sem ele (#424), todos. */
+  function comAsQueValem(publicadas) {
+    if (!publicadas.length) return [];
+    const gravados = pautaNoTeable.gravados(publicadas[0].dia, publicadas.at(-1).dia);
+    return publicadas.map((p) => (gravados.has(p.dia) || pauta.doPROMeiro ? { ...p, vale: true } : p));
   }
   /** A pauta destes dias como quem a monta a vê, com o que o rascunho mudou (comORascunho). */
   function comORascunhoDosDias(linhas, dias, publicadas) {
@@ -7833,9 +7851,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Teable fica inteira e do publicado entra só o que o Teable ainda não tem no dia; depois (#134), no dia que o
       // PROMeiro gravou no Teable vale o publicado, e as linhas do Teable daquele dia (o espelho) saem
       const dias = ehDia ? [doTeable.dia] : doTeable.dias;
-      const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
       // sem o Teable (#424), o PROMeiro manda: o dia publicado vale inteiro, por cima do que a carga inicial trouxe
-      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) || pauta.doPROMeiro ? { ...p, vale: true } : p));
+      const publicadas = comAsQueValem(escala.publicadas(dias[0], dias.at(-1)));
       const juntas = juntarAPublicada(doTeable.linhas, publicadas);
       const s = !publicadas.length ? doTeable : { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
       // a claquete com a produção da arte (#96): as Produções do PROMeiro (sem ler o Teable de novo), pela chave, com a
@@ -7893,10 +7910,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada;
       // os turnos da edição (#392), para a Pauta pôr no turno quem não está na escala
       const turnos = turnosDaConfiguracao(configuracao.valores());
+      // a escala do design, com o nome que as Produções usam; o motivo da ausência, só para quem administra
+      const doDesign = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
+      const design = designNaPauta(dias, doDesign, escalaDaArteComPonto(dias[0], dias.at(-1)), turnosDaConfiguracao(configuracao.valores(), 'arte'), { comMotivo: pode(eu, 'configuracao') });
       // #402: as pessoas com o e-mail do cadastro (a cor da bolinha do editor no card das Produções da edição, a mesma do
       // card aberto)
       const pessoasDaPauta = await pessoasDosCards();
-      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, pessoas: pessoasDaPauta, ...resumo });
+      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, design, turnos, pessoas: pessoasDaPauta, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello|da-conversa))?$/.exec(caminho);
     if (doAnexoDoCard) {
@@ -8161,7 +8181,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // "para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta levar para o dia e o editor
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'O "para escalar" é de quem monta a pauta (o Produtor).' });
-      return json(res, 200, { claquetes: await claquetesParaEscalar() });
+      return json(res, 200, await claquetesParaEscalar());
     }
     if (caminho === '/api/pauta/escalar') {
       // levar uma claquete do "para escalar" para o dia e o editor, na própria Pauta (#424): { claquete, dia, editor }. A

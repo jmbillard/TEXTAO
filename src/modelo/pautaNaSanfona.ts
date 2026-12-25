@@ -17,8 +17,8 @@ export interface TurnoNaSanfona {
 }
 
 const escrito = (t: Turno) => `${t.inicio}${t.fim ? `–${t.fim}` : ''}`;
-// a claquete só no rascunho (#424) não conta: a Conta é a do publicado
-const claquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete' && !l.noRascunho).length;
+// a conta é a do que a tela mostra a quem olha, também o que só está no rascunho
+const claquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete').length;
 
 const comparavel = (nome: string) => nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
@@ -57,10 +57,17 @@ export function turnosDoDia(colunas: readonly ColunaDoDia[], o: { dia: string; e
   return turnos.sort((a, b) => a.inicio - b.inicio).map(({ inicio: _, ...t }) => t);
 }
 
+/** A ordem das pessoas num turno, a das `colunasDoDia`: quem entra antes, quem sai antes e o nome. */
+export function peloHorario(a: { nome: string; turno: Turno | null }, b: { nome: string; turno: Turno | null }): number {
+  const porNome = a.nome.localeCompare(b.nome, 'pt-BR');
+  if (!a.turno || !b.turno) return a.turno ? -1 : b.turno ? 1 : porNome;
+  return naRegua(a.turno.inicio) - naRegua(b.turno.inicio) || fimNaRegua(a.turno) - fimNaRegua(b.turno) || porNome;
+}
+
 /**
  * As colunas do dia com os editores escalados que ainda não têm nada (#424): para quem monta a pauta, o bloco vazio de
- * cada um recebe a claquete do "para escalar" (só sem o Teable). Os escalados vêm da escala do dia publicado (`escala`), no fim, com o
- * horário da posição (quando o PROMeiro o entende).
+ * cada um recebe a claquete do "para escalar" (só sem o Teable). Os escalados vêm da escala do dia publicado (`escala`), com o horário
+ * da posição (quando o PROMeiro o entende), e entram na ordem dele; o que sobrou sem editor fica no fim.
  */
 export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly EscalaNaPauta[] | undefined, dia: string): ColunaDoDia[] {
   const ja = new Set(colunas.map((c) => comparavel(c.editor)));
@@ -71,11 +78,12 @@ export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly
     const h = lerHorario(e.horario);
     vazios.push({ editor: e.editor, turno: horarioEntendido(h) ? { inicio: h.inicio, fim: h.fim } : null, itens: [], infos: [], avisos: [] });
   }
-  return [...colunas, ...vazios];
+  if (!vazios.length) return [...colunas];
+  return [...colunas, ...vazios].sort((a, b) => Number(!a.editor) - Number(!b.editor) || peloHorario({ nome: a.editor, turno: a.turno }, { nome: b.editor, turno: b.turno }));
 }
 
 /** As claquetes do dia (a Conta da sanfona): de todos os editores e, com `comSobra`, do que sobrou sem editor. */
-export const claquetesDoDia = (linhas: readonly LinhaDaPauta[], dia: string, comSobra: boolean) => linhas.filter((l) => l.dia === dia && l.tipo === 'claquete' && !l.noRascunho && (comSobra || l.editor));
+export const claquetesDoDia = (linhas: readonly LinhaDaPauta[], dia: string, comSobra: boolean) => linhas.filter((l) => l.dia === dia && l.tipo === 'claquete' && (comSobra || l.editor));
 
 /** Um designer no painel "Designers do dia" ('' é "sem designer") e as claquetes dele. */
 export interface DesignerDoDia {
@@ -111,11 +119,12 @@ export function partesDaProducaoNaPauta(producoes: readonly ProducaoNaPauta[] | 
   return { etapa: r.etapa, partes: [artesNaClaquete(r.artes, r.prontas, r.etapa), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean) };
 }
 
-/** As claquetes que esperam publicar (#589): as do rascunho de um dia publicado, por dia, de hoje em diante, na ordem
-    dos dias, cada uma uma vez. */
+const esperaPublicar = (l: LinhaDaPauta) => !!l.noRascunho && l.tipo === 'claquete' && !!l.editor;
+/** As claquetes que esperam publicar (#589): as que o rascunho pôs com um editor (a sem editor ainda está para escalar),
+    por dia, de hoje em diante, na ordem dos dias, cada uma uma vez. */
 export function noRascunhoPorDia(linhas: readonly LinhaDaPauta[], hoje: string): { dia: string; claquetes: string[] }[] {
   const porDia = new Map<string, Set<string>>();
-  for (const l of linhas) if (l.noRascunho && l.dia >= hoje) porDia.set(l.dia, (porDia.get(l.dia) ?? new Set()).add(l.texto));
+  for (const l of linhas) if (esperaPublicar(l) && l.dia >= hoje) porDia.set(l.dia, (porDia.get(l.dia) ?? new Set()).add(l.texto));
   return [...porDia].sort(([a], [b]) => a.localeCompare(b)).map(([dia, cs]) => ({ dia, claquetes: [...cs] }));
 }
 
@@ -125,6 +134,6 @@ export function noRascunhoPorDia(linhas: readonly LinhaDaPauta[], hoje: string):
  * escalava hoje pelo "para escalar" caía no rascunho de amanhã e publicava o dia errado.
  */
 export function diaDoMontar(linhas: readonly LinhaDaPauta[], aberto: string, hoje: string): string {
-  if (linhas.some((l) => l.noRascunho && l.dia === aberto)) return aberto;
+  if (linhas.some((l) => esperaPublicar(l) && l.dia === aberto)) return aberto;
   return noRascunhoPorDia(linhas, hoje)[0]?.dia ?? '';
 }
