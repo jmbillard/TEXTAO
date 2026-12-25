@@ -17,9 +17,8 @@
    Duplicadas, que tira a linha do Teable; nem a juntada a outro card (#495). A apagada só no PROMeiro conta, como a
    linha que ficou no Teable (#297). O card que não existe mais no Trello (a marca "fora do Trello" de apagado) vai à
    linha (`cardApagadoNoTrello`): não conta nas Duplicadas. Só leitura: nada muda no SQLite. */
-import { chaveN8n, mesmaClaquete } from './trello.mjs';
+import { aProducaoDaClaquete, mesmaClaquete } from './trello.mjs';
 import { apagadaConta } from './producoes.mjs';
-import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { textoDoRoteiro } from './artes.mjs';
 
@@ -97,9 +96,8 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
    */
   function naProducao(claquete) {
     if (!claquete) return undefined;
-    const chaves = [chaveN8n(claquete), chaveN8n(claqueteNoPadrao(String(claquete).trim()))];
     const linhas = q.recentes.all(mesesAntes(agora(), 3)).filter((l) => !ignorarCard({ claquete: l.claquete }));
-    const l = linhas.find((x) => chaves.includes(chaveN8n(x.claquete))) ?? linhas.find((x) => mesmaClaquete(x.claquete, claquete));
+    const l = aProducaoDaClaquete(linhas, claquete);
     if (!l) return undefined;
     if (!l.card_id) return null;
     const artes = lista(l.artes);

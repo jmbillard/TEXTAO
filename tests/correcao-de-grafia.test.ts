@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { atracaoParecida, atracoesParecidas, casaComOTermo, claqueteNoPadrao, parDeFichas, propostaDaClaquete, termoDaBusca } from '../src/modelo/correcaoDeGrafia';
 import { cruzarComAProducao, linhaDaPauta, lerVersoes, type ProducaoNaPauta } from '../src/modelo/pauta';
-import { chaveDoNome, claqueteComAsVersoes, nomeSemOCodigo, versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
+import { chaveDoNome, claqueteComAsVersoes, nomeDaProducao, nomeNaTela, nomeSemOCodigo, versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
 import { claqueteDoArquivo } from '../src/modelo/vocabularios';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
@@ -68,6 +68,37 @@ describe('a letra da chamada no fim não é código: o D como o B e o C', () => 
       expect(chaveDoNome(`Luta Livre 25/11 ${fim}`), fim).toBe('LUTA LIVRE 25 11');
       expect(claqueteComAsVersoes(`Luta Livre 25/11 ${fim}`, 'NAH'), fim).toBe('Luta Livre 25/11 (NAH)');
     }
+  });
+
+  it('o A que não vem logo depois da data, do "-2" ou da praça é do nome', () => {
+    for (const nome of ['Copa 28/12 Serie A', 'Copa 28/12-2 Serie A', 'Copa 28/12 C/C A']) {
+      expect(nomeSemOCodigo(nome), nome).toBe(nome);
+      expect(chaveDoNome(nome), nome).toMatch(/ A$/);
+      expect(claqueteComAsVersoes(nome, 'AH'), nome).toBe(`${nome} (AH)`);
+    }
+    for (const [nome, sem] of [['Copa 28/12 A', 'Copa 28/12'], ['Copa 28/12-2 A', 'Copa 28/12-2'], ['Copa 28/12 SP A', 'Copa 28/12 SP'], ['Copa 28/12 A (AH)', 'Copa 28/12'], ['Copa 20 A 25/10 A', 'Copa 20 A 25/10']]) expect(nomeSemOCodigo(nome), nome).toBe(sem);
+  });
+
+  it('a letra A sai também com o ano, a versão, o traço ou a manutenção entre ela e a data', () => {
+    for (const [nome, sem] of [
+      ['Copa 28/12/2026 A', 'Copa 28/12/2026'],
+      ['Copa 28/12/26 A', 'Copa 28/12/26'],
+      ['Copa 28/12 2026 A', 'Copa 28/12 2026'],
+      ['Copa 28/12 2026 A V2', 'Copa 28/12 2026 V2'],
+      ['Copa 28/12/2026 A V2', 'Copa 28/12/2026 V2'],
+      ['Copa 28/12/2026-2 A', 'Copa 28/12/2026-2'],
+      ['Copa 28/12/2026 SP A', 'Copa 28/12/2026 SP'],
+      ['Copa 28/12 V2 A', 'Copa 28/12 V2'],
+      ['Copa 28/12 - A', 'Copa 28/12'],
+      ['Copa 28/12 MNT A', 'Copa 28/12 MNT'],
+      ['Copa 28/12 Manut A', 'Copa 28/12 Manut'],
+    ]) {
+      expect(nomeDaProducao(nome), nome).toBe(sem);
+      expect(nomeNaTela(nome), nome).toBe(sem);
+      expect(chaveDoNome(nome), nome).toBe(chaveDoNome(sem));
+      expect(nomeSemOCodigo(nome), nome).toBe(nomeSemOCodigo(sem));
+    }
+    for (const nome of ['Copa 28/12/2026 Serie A', 'Copa 28/12 V2 Serie A', 'Copa 28/12 MNT Serie A']) expect(nomeDaProducao(nome), nome).toBe(nome);
   });
 
   it('o "dia" da pauta e os outros códigos soltos continuam código', () => {
