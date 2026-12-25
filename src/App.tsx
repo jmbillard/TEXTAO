@@ -34,6 +34,7 @@ import { Perfil } from './ui/MenuDoPerfil';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { ouvirOTextoQueSobrou, type TextoQueSobrou } from './dados/textoQueSobrou';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
+import { useAvisosDaPautaPorGravar } from './ui/avisosDaPautaPorGravar';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/cores';
@@ -457,6 +458,11 @@ export function App() {
       return nova;
     });
   }, []);
+  // o que o Montar a pauta não gravou antes de a pessoa sair
+  const pautaPorGravar = useAvisosDaPautaPorGravar(pronto, identidade?.email ?? '', useCallback((dia: string) => ir({ t: 'montar', dia }), [ir]));
+  // a pilha continua montada depois do primeiro aviso, para a vaga do último fechar
+  const avisouDaPauta = useRef(false);
+  if (pautaPorGravar.length) avisouDaPauta.current = true;
   /** O seletor de área: a Designer tem o endereço próprio (#/designer), que é a fila. */
   const irParaArea = useCallback(
     (area: Area) => {
@@ -991,15 +997,18 @@ export function App() {
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}
         <CaixinhaDoApagar />
-        {sobraram && (
+        {(sobraram || avisouDaPauta.current) && (
           <CaixinhaDoDesfazer
-            caixinhas={sobraram.map(({ id, claquete, texto }) => ({
-              id,
-              texto: <>{claquete || 'O roteiro'} foi apagado antes de receber o que você escreveu sem conexão.</>,
-              copiar: texto,
-              prazo: Infinity,
-              fechar: () => setSobraram((l) => l!.filter((x) => x.id !== id)),
-            }))}
+            caixinhas={[
+              ...(sobraram ?? []).map(({ id, claquete, texto }) => ({
+                id,
+                texto: <>{claquete || 'O roteiro'} foi apagado antes de receber o que você escreveu sem conexão.</>,
+                copiar: texto,
+                prazo: Infinity,
+                fechar: () => setSobraram((l) => l!.filter((x) => x.id !== id)),
+              })),
+              ...pautaPorGravar,
+            ]}
           />
         )}
         {aviso && (

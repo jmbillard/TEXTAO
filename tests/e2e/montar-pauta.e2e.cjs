@@ -6,13 +6,13 @@
 // O papel: a administradora dá à Bia o papel de Produtor da edição (a coordenação de antes; nas Pessoas, #215/#220). A Lia (que não é da coordenação)
 // não vê a entrada "Montar a pauta" (nem no topo, nem na Pauta), e o endereço da tela a leva para a Pauta, com o aviso;
 // a rota recusa. O topo não tem mais o Montar (#286): a Bia vê a entrada na cabeça da Pauta, como no protótipo, e abre
-// a tela (a Pauta aberta no topo, e o voltar dela leva de volta) em amanhã, com as abas da semana (o dia
+// a tela (a Pauta aberta no topo, e o voltar dela leva de volta) em amanhã, com os dias da semana (o dia
 // vazio). Tudo pelo teclado: "+ posição" na Madrugada põe o foco no editor; "rui" mostra o Rui na lista (livre) e Enter
 // escolhe e vai ao horário; "22 AS 06" mostra "grava 22h às 6h" e, ao sair, vira o padrão. Não há linha livre (#199):
-// a lupa acha a claquete na lista "Das Produções" e ela é arrastada para o Rui (sai da lista), com o que o PROMeiro
-// entendeu (a atração, a data e as versões); o "+ info" abre a info dela (a que não é info grava com "OBS:"), Enter
+// a lupa acha a claquete na lista "Em produção" e ela é arrastada para o Rui (sai da lista), com o que o PROMeiro
+// entendeu (a atração, a data e as versões); o botão da info abre a info dela (a que não é info grava com "OBS:"), Enter
 // abre outra, Backspace na vazia apaga. Na Tarde, a claquete vai pelo "Pôr em…"; o Rui aparece "já na madrugada" na lista, e o Tab
-// completa "eli" com a Elis. O rascunho é gravado sozinho: a aba de amanhã passa a rascunho e, recarregada a página,
+// completa "eli" com a Elis. O rascunho é gravado sozinho: o dia de amanhã passa a rascunho e, recarregada a página,
 // tudo volta como foi gravado (o horário e a claquete no padrão). Outro dia da semana continua vazio. No celular
 // (escuro), o rascunho cabe na tela, sem rolar para o lado.
 // As ilhas e os turnos (#124): a Bia cadastra as ilhas na Pauta e escala da Configuração (#218/#220) (AVID 46 e VDI 7 com nome; a ILHA 46
@@ -24,10 +24,10 @@
 // Os turnos vêm da Configuração: com um turno salvo a mais (Plantão), a grade ganha o bloco dele.
 //
 // Conferir e publicar (#127): o Teable falso também tem o Postgres da pauta, com linhas de amanhã (uma delas a mesma
-// claquete que a Bia montou; uma tarefa e uma claquete sem Produção, que o Montar mostra no "2 de fora", #199). A Bia
+// claquete que a Bia montou; uma tarefa e uma claquete sem Produção, que o Montar mostra no "De fora", #199). A Bia
 // abre uma posição vazia na Noite e arrasta a Vale a Pena Rever das Produções para a Elis; "Conferir e publicar" mostra
-// o placar e a pendência "Turno sem editor"; o "Corrigir" volta à grade com o foco no editor. O "está certo" do turno o leva para as
-// conferidas, e publicar mostra "publicada!", com a aba de amanhã publicada. Na Pauta da edição, a Lia vê o dia com a
+// o dia em números e a pendência "Turno sem editor"; o "Corrigir" volta à grade com o foco no editor. O "está certo" do turno o leva para as
+// conferidas, e publicar mostra "Publicada às…", com o dia de amanhã publicada. Na Pauta da edição, a Lia vê o dia com a
 // do Teable inteira e o que só o PROMeiro tem, sem a claquete em dobro. Mexer depois deixa o dia "alterado"; publicar
 // de novo entra no histórico; Desfazer volta à publicação anterior e, de novo, tira a publicação: a Pauta volta a ser
 // só a do Teable.
@@ -38,7 +38,7 @@
 // tirá-lo, e tirar deixa a posição vaga, manda as demandas para "Para distribuir" e o dia fica alterado. Na Pauta da
 // edição, a Lia vê os dois "fora", sem o motivo; a administradora vê o motivo.
 //
-// Os avisos e o recado do dia (#125): a Bia escreve o recado do dia, no campo acima da grade, e, no Rui, abre os avisos
+// Os avisos e o recado do dia (#125): a Bia escreve o recado do dia, pelo "+ recado", e, no Rui, abre os avisos
 // pelo "+ aviso" (Enter cria outro, Backspace na vazia apaga), à parte das demandas. Recarregada, tudo volta como foi
 // gravado. A conferência conta os avisos (o recado conta como um) e a tela "publicada" mostra o recado e os avisos. Na
 // Pauta da edição, a Lia vê os avisos no balão do Rui e o recado no da coluna "sem editor"; o aviso que o Teable já tem
@@ -168,6 +168,14 @@ const focado = (p) => p.evaluate(() => {
 });
 /** O texto de cada demanda (a claquete escolhida, que não é campo, e o valor da info), para o evaluateAll. */
 const valores = (els) => els.map((e) => ('value' in e ? e.value : e.textContent.trim()));
+/** O editor de uma posição: a pílula com o nome (inteiro na dica) ou, sem editor e ao trocar, o campo. */
+const editorDaCelula = (c) => c.querySelector('input[data-campo="editor"]')?.value ?? c.querySelector('.montar-quem .cu-pessoa')?.getAttribute('data-dica') ?? c.querySelector('.montar-quem .cu-pessoa')?.getAttribute('title');
+const editorDe = (celula) => celula.evaluate(editorDaCelula);
+/** O dia escolhido no seletor da semana, e o estado dele (a bolinha). */
+const DIA_NO_SELETOR = '.seletor-de-dias [role="tab"][aria-selected="true"]';
+const oDiaNoSeletor = (p, dia) => p.locator(`.seletor-de-dias [data-dia="${dia}"]`);
+const esperarOEstado = (p, estado) => p.waitForFunction(([s, e]) => document.querySelector(s)?.getAttribute('data-estado') === e, [DIA_NO_SELETOR, estado]);
+const esperarGuardar = (p) => p.locator('.estado-guardado[data-gravacao="guardado"]').waitFor();
 const turno = (p, nome) => p.locator('.montar-turno', { has: p.locator('h2', { hasText: new RegExp(`^${nome}$`) }) });
 
 /**
@@ -219,27 +227,28 @@ async function montarPeloTeclado(navegador, url) {
   await entrada.click();
   await p.waitForFunction(() => location.hash === '#/pauta/montar');
   // o voltar do Montar leva à Pauta; o endereço antigo continua abrindo o Montar
-  await p.getByRole('button', { name: 'Pauta da edição' }).click();
+  await p.locator('.montar-pagina').getByRole('button', { name: 'Pauta', exact: true }).click();
   await p.waitForFunction(() => location.hash.startsWith('#/pauta') && !location.hash.includes('montar'));
   await p.goto(`${url}#/pauta/montar`);
   await p.locator('.montar-turno').first().waitFor();
-  // amanhã, vazio, com as abas da semana
-  const abas = p.locator('.montar-aba');
-  assert.equal(await abas.count(), 7, 'as sete abas da semana');
-  assert.match(await abas.first().innerText(), new RegExp(`SEG\\s+${diaMes(segunda)}`));
-  const abaDeAmanha = p.locator('.montar-aba[aria-current="page"]');
-  assert.match(await abaDeAmanha.innerText(), /amanhã/);
+  // amanhã, vazio, com os sete dias da semana
+  const abas = p.locator('.seletor-de-dias [role="tab"]');
+  assert.equal(await abas.count(), 7, 'os sete dias da semana');
+  assert.match(await abas.first().innerText(), new RegExp(`^SEG\\s+${Number(segunda.slice(8))}$`, 'i'));
+  assert.equal(await abas.first().getAttribute('data-dia'), segunda);
+  const abaDeAmanha = p.locator(DIA_NO_SELETOR);
+  assert.equal(await abaDeAmanha.getAttribute('data-dia'), amanha, 'abre em amanhã');
   assert.equal(await abaDeAmanha.getAttribute('data-estado'), 'vazio');
   assert.deepEqual(await p.locator('.montar-turno h2').allInnerTexts(), ['Madrugada', 'Manhã', 'Tarde', 'Noite']);
 
   // a Madrugada, pelo teclado
-  await turno(p, 'Madrugada').getByRole('button', { name: '+ posição' }).click();
+  await turno(p, 'Madrugada').getByRole('button', { name: /^Nova posição na/ }).click();
   assert.equal((await focado(p)).campo, 'editor', '"+ posição" põe o foco no editor');
   await p.keyboard.type('rui');
   const lista = p.locator('.montar-lista');
   await lista.waitFor();
   // os cadastrados que casam; no fim, o "usar como nome novo" (#132)
-  assert.deepEqual(await lista.locator('[role="option"] strong').allInnerTexts(), ['Rui Teixeira', 'usar “rui” como nome novo']);
+  assert.deepEqual(await lista.locator('[role="option"] strong').allInnerTexts(), ['Rui', 'usar “rui” como nome novo']);
   assert.match(await lista.locator('[role="option"] small').first().innerText(), /livre/);
   await p.keyboard.press('Enter');
   let f = await focado(p);
@@ -263,9 +272,9 @@ async function montarPeloTeclado(navegador, url) {
   assert.equal(await celula.locator('[data-campo="horario"]').inputValue(), '22h às 6h', 'ao sair, o horário vai para o padrão');
 
   // não há linha livre (#199): a posição só recebe claquetes escolhidas das Produções
-  assert.equal(await p.locator('input[data-campo="demanda"]').count(), 0, 'nenhum campo para digitar uma claquete');
-  await celula.locator('.montar-solte', { hasText: 'escolha uma claquete das Produções' }).waitFor();
-  const dasProducoes = p.getByRole('region', { name: 'Claquetes das Produções' });
+  assert.equal(await p.locator(':is(input, textarea)[data-campo="demanda"]').count(), 0, 'nenhum campo para digitar uma claquete');
+  await celula.locator('.montar-solte', { hasText: 'sem claquete' }).waitFor();
+  const dasProducoes = p.getByRole('region', { name: 'Em produção' });
   await dasProducoes.locator('.coluna-producao').first().waitFor();
   assert.equal(await dasProducoes.locator('.coluna-producao').count(), 8, 'a lista mostra as primeiras');
   await dasProducoes.getByRole('button', { name: /^mostrar todas/ }).waitFor();
@@ -284,38 +293,36 @@ async function montarPeloTeclado(navegador, url) {
   const linhaDaClaquete = celula.locator('.montar-demanda.t-claquete').first();
   await linhaDaClaquete.waitFor();
   assert.equal((await linhaDaClaquete.locator('.montar-claquete').innerText()).trim(), claquete);
-  const leitura = linhaDaClaquete.locator('.montar-leitura');
-  await leitura.getByText(`Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)}`).waitFor();
-  // as versões como o código no padrão, colado no fim do que o PROMeiro entendeu (#152); o que ele quer dizer fica na dica
-  const versoes = leitura.locator('.sufixo-versoes');
-  assert.deepEqual((await versoes.allTextContents()).map((t) => t.trim()), ['(DP)'], 'as duas versões num código só, no padrão');
-  assert.equal((await leitura.locator('.montar-data').textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)} (DP)`, 'o código colado no fim, sem etiqueta');
+  // as versões como o código no padrão, colado no fim do nome (#152); o que ele quer dizer fica na dica dele, e o que o
+  // PROMeiro entendeu (a atração e a data), na dica do card
+  assert.equal(await linhaDaClaquete.getAttribute('data-dica'), `Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)}`, 'o que o PROMeiro entendeu, na dica');
+  const versoes = linhaDaClaquete.locator('.sufixo-versoes');
+  assert.deepEqual((await versoes.allTextContents()).map((t) => t.trim()), ['(DP)'], 'as duas versões num código só, no padrão, uma vez só no card');
   assert.equal(await p.locator('.codigo-versoes, .pauta-versoes').count(), 0, 'nenhuma etiqueta separada');
   assert.match(await versoes.getAttribute('data-dica'), new RegExp(`^dia ${Number(amanha.slice(8))} e próxim[ao] ${semanaDe(amanha)}, da claquete$`));
   // escolhida, ela sai da lista das Produções (a vaga fecha)
   await ate(async () => assert.equal(await dasProducoes.locator('.coluna-producao').count(), 0, 'escolhida, sai da lista'));
   await lupaDoDia.press('Escape');
 
-  // a info para o editor, presa à claquete: "+ info", Enter abre outra, Backspace na vazia apaga; a que o PROMeiro não
+  // a info para o editor, presa à claquete: o botão dela, Enter abre outra, Backspace na vazia apaga; a que o PROMeiro não
   // leria como info grava com "OBS:" na frente
   await linhaDaClaquete.hover();
-  await linhaDaClaquete.getByRole('button', { name: '+ info' }).click();
+  await linhaDaClaquete.getByRole('button', { name: /^Uma info em/ }).click();
   f = await focado(p);
-  assert.deepEqual([f.campo, f.valor], ['demanda', ''], '"+ info" abre a info e põe o foco nela');
+  assert.deepEqual([f.campo, f.valor], ['demanda', ''], 'o botão abre a info e põe o foco nela');
   await p.keyboard.type('Cuidado com o áudio');
-  await celula.getByText('grava OBS: Cuidado com o áudio').waitFor();
   await capturar(p, '01b-montar-info');
   await p.keyboard.press('Enter');
-  assert.equal(await celula.locator('input[data-campo="demanda"]').count(), 2, 'Enter abre outra info');
-  assert.equal(await celula.locator('input[data-campo="demanda"]').first().inputValue(), 'OBS: Cuidado com o áudio', 'a de cima foi para o padrão');
+  assert.equal(await celula.locator('textarea[data-campo="demanda"]').count(), 2, 'Enter abre outra info');
+  assert.equal(await celula.locator('textarea[data-campo="demanda"]').first().inputValue(), 'OBS: Cuidado com o áudio', 'a de cima foi para o padrão');
   await p.keyboard.press('Backspace');
-  assert.equal(await celula.locator('input[data-campo="demanda"]').count(), 1, 'Backspace na info vazia apaga');
+  assert.equal(await celula.locator('textarea[data-campo="demanda"]').count(), 1, 'Backspace na info vazia apaga');
   assert.equal((await focado(p)).valor, 'OBS: Cuidado com o áudio', 'o foco sobe para a info de cima');
 
   // a Tarde: a lista mostra a situação de cada um no dia; o Tab completa
-  await turno(p, 'Tarde').getByRole('button', { name: '+ posição' }).click();
+  await turno(p, 'Tarde').getByRole('button', { name: /^Nova posição na/ }).click();
   await p.keyboard.type('r');
-  const rui = lista.locator('[role="option"]', { hasText: 'Rui Teixeira' });
+  const rui = lista.locator('[role="option"][data-dica="Rui Teixeira"]');
   await rui.waitFor();
   assert.match(await rui.locator('small').innerText(), /já na madrugada/, 'o Rui já está na madrugada');
   await capturar(p, '02-montar-lista-do-editor');
@@ -324,7 +331,7 @@ async function montarPeloTeclado(navegador, url) {
   await p.keyboard.press('Tab');
   f = await focado(p);
   const tarde = turno(p, 'Tarde').locator('.montar-celula').first();
-  assert.equal(await tarde.locator('[data-campo="editor"]').inputValue(), 'Elis Furtado', 'Tab completa o editor');
+  assert.equal(await editorDe(tarde), 'Elis Furtado', 'Tab completa o editor');
   assert.equal(f.campo, 'ilha', 'e vai à ilha');
   // a ilha escrita de qualquer jeito: "avid46" e o Tab acham a AVID 46
   await p.keyboard.type('avid46');
@@ -345,7 +352,7 @@ async function montarPeloTeclado(navegador, url) {
   await lupaDoDia.press('Escape');
 
   // o Gil na mesma ilha da Elis, na Tarde: a lista diz com quem está, e a escolhida avisa "ocupada"
-  await turno(p, 'Tarde').getByRole('button', { name: '+ posição' }).click();
+  await turno(p, 'Tarde').getByRole('button', { name: /^Nova posição na/ }).click();
   await p.keyboard.type('gil');
   await p.keyboard.press('Enter');
   assert.equal((await focado(p)).campo, 'ilha');
@@ -355,39 +362,39 @@ async function montarPeloTeclado(navegador, url) {
   assert.match(await avid.locator('small').innerText(), /com Elis Furtado/);
   await p.keyboard.press('Enter');
   const gil = turno(p, 'Tarde').locator('.montar-celula').nth(1);
-  await gil.getByText('ocupada: Elis Furtado na tarde').waitFor();
-  await tarde.getByText('ocupada: Gil Moura na tarde').waitFor();
+  await gil.locator('.montar-alerta[data-dica="ocupada: Elis Furtado na tarde"]', { hasText: 'ocupada: Elis' }).waitFor();
+  await tarde.locator('.montar-alerta[data-dica="ocupada: Gil Moura na tarde"]', { hasText: 'ocupada: Gil' }).waitFor();
   await capturar(p, '09-montar-ilha-ocupada');
   // a Madrugada tem a AVID 46 também, mas em outro turno: não está ocupada
   assert.equal(await turno(p, 'Madrugada').getByText(/ocupada/).count(), 0);
   // o Gil sai: a Elis volta a ter a ilha só para ela (e o resto do teste segue com as posições de antes)
   await gil.locator('[data-campo="horario"]').focus();
-  await gil.getByRole('button', { name: 'Tirar esta posição' }).click();
+  await gil.getByRole('button', { name: /^Tirar a posição de/ }).click();
   await p.waitForFunction(() => !document.body.textContent?.includes('ocupada:'));
   await tarde.locator('[data-campo="horario"]').focus();
 
   // gravado sozinho: a aba de amanhã passa a rascunho
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
-  await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'rascunho');
-  await p.waitForFunction(() => document.querySelector('.montar-estado')?.textContent?.includes('rascunho guardado') && !document.querySelector('.montar-estado')?.textContent?.includes('gravando'));
+  await p.locator('.estado-do-dia[data-estado="rascunho"] .estado-palavra', { hasText: 'Rascunho' }).waitFor();
+  await esperarOEstado(p, 'rascunho');
+  await esperarGuardar(p);
   await semRolagemDeLado(p, 'montar');
-  await p.locator('.montar-in:focus').evaluate((el) => el.blur());
+  await p.locator(':is(.montar-in, textarea):focus').evaluate((el) => el.blur());
   await capturar(p, '03-montar-rascunho', { fullPage: true });
 
   // recarregada, a página traz o rascunho como foi gravado
   await p.reload();
   await p.locator('.montar-celula').first().waitFor();
   const madrugada = turno(p, 'Madrugada').locator('.montar-celula').first();
-  assert.equal(await madrugada.locator('[data-campo="editor"]').inputValue(), 'Rui Teixeira');
+  assert.equal(await editorDe(madrugada), 'Rui Teixeira');
   assert.equal(await madrugada.locator('[data-campo="ilha"]').inputValue(), 'AVID 46');
   assert.equal(await madrugada.locator('[data-campo="horario"]').inputValue(), '22h às 6h');
   assert.deepEqual(await madrugada.locator('[data-campo="demanda"]').evaluateAll(valores), [`Noite de Gala ${diaMes(amanha)} (DP)`, 'OBS: Cuidado com o áudio']);
   const tardeDeNovo = turno(p, 'Tarde').locator('.montar-celula').first();
-  assert.equal(await tardeDeNovo.locator('[data-campo="editor"]').inputValue(), 'Elis Furtado');
+  assert.equal(await editorDe(tardeDeNovo), 'Elis Furtado');
   assert.equal(await tardeDeNovo.locator('[data-campo="ilha"]').inputValue(), 'AVID 46');
   assert.equal(await tardeDeNovo.locator('[data-campo="horario"]').inputValue(), '14h às 22h53');
   assert.deepEqual(await tardeDeNovo.locator('[data-campo="demanda"]').evaluateAll(valores), ['Mundo Animal 30/11 (P)']);
-  assert.equal(await p.locator('.montar-aba[aria-current="page"]').getAttribute('data-estado'), 'rascunho');
+  assert.equal(await p.locator(DIA_NO_SELETOR).getAttribute('data-estado'), 'rascunho');
 
   assert.deepEqual(await sobreposicoes(p), [], 'nada se sobrepõe no Montar');
   // #171: a busca, a lupa das outras telas: a claquete que bate fica, as outras esmaecem; sem nenhuma, à mão
@@ -400,10 +407,10 @@ async function montarPeloTeclado(navegador, url) {
   await p.keyboard.press('/');
   await lupa.fill('mundo');
   // a lista das Produções também: só as do Mundo Animal ficam
-  await ate(async () => assert.ok((await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao .mono').allInnerTexts()).every((t) => /Mundo Animal/.test(t))));
+  await ate(async () => assert.ok((await p.getByRole('region', { name: 'Em produção' }).locator('.coluna-producao .mono').allInnerTexts()).every((t) => /Mundo Animal/.test(t))));
   await p.locator('.montar-achadas', { hasText: '1 claquete com “mundo”' }).waitFor();
-  assert.equal(await p.locator('.montar-demanda.fora-da-busca').count(), 2, 'a Noite de Gala e a info dela esmaecem');
-  assert.equal(await tardeDeNovo.locator('.montar-demanda.fora-da-busca').count(), 0, 'o Mundo Animal fica');
+  assert.equal(await p.locator('.montar-grade .fora-da-busca').count(), 2, 'a Noite de Gala e a info dela esmaecem');
+  assert.equal(await tardeDeNovo.locator('.fora-da-busca').count(), 0, 'o Mundo Animal fica');
   await capturar(p, '03b-montar-busca');
   await lupa.fill('zzzqqq');
   await p.locator('.montar-achadas.nada-na-busca', { hasText: 'nada com “zzzqqq” neste dia' }).waitFor();
@@ -413,14 +420,14 @@ async function montarPeloTeclado(navegador, url) {
 
   // outro dia da semana continua vazio
   const outro = amanha === segunda ? mais(segunda, 1) : segunda;
-  await p.locator('.montar-aba', { hasText: diaMes(outro) }).click();
+  await oDiaNoSeletor(p, outro).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, outro);
-  await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'vazio');
+  await esperarOEstado(p, 'vazio');
   // o dia de antes fica, parado, até o outro chegar
   await p.locator('.parado-na-troca[inert]').first().waitFor({ state: 'detached' });
   assert.equal(await p.locator('.montar-celula').count(), 0, 'o outro dia não tem posição');
   // o dia vazio oferece Repetir, Colar da planilha e Começar do zero (#129)
-  await p.locator('.dia-vazio').getByText(/ainda vazio/).waitFor();
+  await p.locator('.dia-vazio').getByRole('button', { name: /Começar do zero/ }).waitFor();
   assert.equal(escritasNoTeable.length, 0, 'nada foi escrito no Teable');
   assert.deepEqual(erros, [], 'Bia: erros na página');
   await ctx.close();
@@ -431,7 +438,7 @@ async function noCelular(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
   await p.locator('.montar-celula').first().waitFor();
   await semRolagemDeLado(p, 'celular');
-  assert.equal(await turno(p, 'Madrugada').locator('[data-campo="editor"]').first().inputValue(), 'Rui Teixeira');
+  assert.equal(await editorDe(turno(p, 'Madrugada').locator('.montar-celula').first()), 'Rui Teixeira');
   await capturar(p, '04-montar-celular-escuro');
   assert.deepEqual(erros, [], 'celular: erros na página');
   await ctx.close();
@@ -446,13 +453,13 @@ const letras = (p, seletor) => p.locator(seletor).evaluateAll((els) => els.map((
     turno na Inter, nunca na mono; nenhuma barra sobre canto arredondado. No computador e no celular, no claro e no
     escuro (com CAPTURAS, `332-montar-…`). */
 async function lateralEInter(navegador, url) {
-  for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+  for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 700 } }], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { ...opcoes, colorScheme: tema });
       await p.locator('.montar-celula').first().waitFor();
-      await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao').first().waitFor();
+      await p.getByRole('region', { name: 'Em produção' }).locator('.coluna-producao').first().waitFor();
       const nome = `332-montar-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`;
-      for (const [seletor, oque] of [['[data-campo="horario"]', 'o horário'], ['[data-campo="ilha"]', 'a ilha'], ['.montar-turno-h', 'o horário do turno']]) {
+      for (const [seletor, oque] of [['[data-campo="horario"]', 'o horário'], ['[data-campo="ilha"]', 'a ilha'], ['.montar-turno .prod-conta', 'o número do turno']]) {
         const fams = await letras(p, seletor);
         assert.ok(fams.length > 0, `${oque} está na tela`);
         assert.ok(fams.every((f) => /inter/i.test(f)), `${oque} na Inter (${onde}, ${tema}): ${fams.join(', ')}`);
@@ -572,8 +579,8 @@ async function turnosDaConfiguracao(navegador, url, app) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
   await p.locator('.montar-celula').first().waitFor();
   assert.deepEqual(await p.locator('.montar-turno h2').allInnerTexts(), ['Madrugada', 'Manhã', 'Plantão', 'Tarde', 'Noite']);
-  assert.match(await turno(p, 'Plantão').locator('.montar-turno-h').innerText(), /10h às 19h/);
-  await turno(p, 'Plantão').getByRole('button', { name: '+ posição' }).click();
+  await turno(p, 'Plantão').getByRole('button', { name: 'Nova posição na plantão, 10h às 19h' }).waitFor();
+  await turno(p, 'Plantão').getByRole('button', { name: /^Nova posição na/ }).click();
   await p.keyboard.press('Escape');
   assert.equal(await turno(p, 'Plantão').locator('[data-campo="horario"]').inputValue(), '10h às 19h', 'o horário vem do turno da Configuração');
   assert.deepEqual(erros, [], 'turnos: erros na página');
@@ -604,10 +611,10 @@ async function conferirEPublicar(navegador, url, teable) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
   await p.locator('.montar-celula').first().waitFor();
   // uma posição vazia na Noite; a Vale a Pena Rever na Tarde, arrastada da lista das Produções
-  await turno(p, 'Noite').getByRole('button', { name: '+ posição' }).click();
+  await turno(p, 'Noite').getByRole('button', { name: /^Nova posição na/ }).click();
   await p.keyboard.press('Escape');
   const tarde = turno(p, 'Tarde').locator('.montar-celula').first();
-  const dasProducoes = p.getByRole('region', { name: 'Claquetes das Produções' });
+  const dasProducoes = p.getByRole('region', { name: 'Em produção' });
   await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await p.keyboard.press('/');
   await p.getByRole('searchbox', { name: 'Buscar no dia' }).fill(`vale a pena rever ${diaMes(amanha)}`);
@@ -615,24 +622,25 @@ async function conferirEPublicar(navegador, url, teable) {
   await arrastarComOMouse(p, dasProducoes.locator('.coluna-producao').first(), tarde);
   await tarde.locator('.montar-claquete', { hasText: 'Vale a Pena Rever' }).waitFor();
   await p.getByRole('searchbox', { name: 'Buscar no dia' }).press('Escape');
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  await esperarGuardar(p);
 
   // "N de fora" (#199): o que o Teable tem no dia e não casa com uma Produção, só para conferir
   const deFora = p.getByRole('region', { name: 'De fora da Pauta' });
-  await deFora.locator('.coluna-rotulo', { hasText: '2 de fora' }).waitFor();
-  assert.equal(await deFora.locator('.de-fora-lista.aberta').count(), 0, 'a lista começa fechada');
-  await deFora.getByRole('button', { name: 'ver a lista' }).click();
-  await deFora.locator('.de-fora-lista.aberta').waitFor();
-  assert.deepEqual(await deFora.locator('.de-fora-item').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim())), [`Festa Sem Card ${diaMes(amanha)} sem Produção Gil`, 'CALHAUS tarefa Gil']);
+  await deFora.locator('.coluna-rotulo', { hasText: /^De fora\s*2$/ }).waitFor();
+  assert.equal(await deFora.locator('.coluna-claquete').count(), 0, 'a lista começa fechada');
+  await deFora.getByRole('button', { name: 'ver' }).click();
+  await deFora.locator('.coluna-claquete').nth(1).waitFor();
+  assert.deepEqual(await deFora.locator('.coluna-claquete').evaluateAll((els) => els.map((e) => ['.mono', '.coluna-leitura', '.cu-nome'].map((s) => e.querySelector(s).textContent.trim()).join(' '))), [`Festa Sem Card ${diaMes(amanha)} sem Produção Gil`, 'CALHAUS tarefa Gil']);
   await capturar(p, '04b-montar-de-fora');
-  await deFora.getByRole('button', { name: 'esconder a lista' }).click();
+  await deFora.getByRole('button', { name: 'esconder' }).click();
 
   // a conferência: o placar e as pendências
-  await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
   await p.getByRole('heading', { name: 'Conferir antes de publicar' }).waitFor();
-  assert.deepEqual(await p.locator('.pauta-placar span').allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' '))), ['3 posições', '2 editores', '4 demandas']);
-  assert.deepEqual(await p.locator('.conf-prob.olhar .conf-prob-tipo').allInnerTexts(), ['TURNO SEM EDITOR']);
-  await p.getByText('1 item para olhar; dá para publicar assim mesmo').waitFor();
+  // o dia em números, numa linha: só as claquetes contam (a info da Noite de Gala não é uma demanda a mais)
+  assert.match(await p.locator('.conf-dia').innerText(), / · 3 claquetes, 3 posições, 2 editores$/);
+  assert.deepEqual(await p.locator('.conf-prob.olhar .conf-prob-tipo').allInnerTexts(), ['Turno sem editor']);
+  await p.locator('.conf-publicar', { hasText: '1 item para olhar. Dá para publicar assim mesmo.' }).waitFor();
   await capturar(p, '05-conferir', { fullPage: true });
 
   // "Corrigir" volta à grade, com o foco no editor da posição sem editor
@@ -640,21 +648,21 @@ async function conferirEPublicar(navegador, url, teable) {
   await p.waitForFunction(() => document.activeElement?.getAttribute('data-campo') === 'editor');
   assert.equal((await focado(p)).valor, '', 'o foco vai ao editor da posição vazia');
   await p.keyboard.press('Escape');
-  await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
   await p.getByRole('heading', { name: 'Conferir antes de publicar' }).waitFor();
 
   // "está certo" leva o turno para as conferidas
   await p.locator('.conf-prob.olhar', { hasText: 'Turno sem editor' }).getByRole('button', { name: 'está certo' }).click();
   await p.locator('.conf-prob.conferida', { hasText: 'Turno sem editor' }).waitFor();
-  await p.getByText('tudo conferido').waitFor();
+  await p.locator('.conf-publicar', { hasText: 'Nada para olhar.' }).waitFor();
 
   // publicar
   await p.getByRole('button', { name: 'Publicar a pauta de amanhã' }).click();
-  await p.getByText('publicada!').waitFor();
+  await p.locator('.pub-estado', { hasText: 'Publicada às' }).waitFor();
   await p.getByRole('heading', { name: /está no ar$/ }).waitFor();
-  assert.match(await p.locator('.pub-cartoes').innerText(), /0\s*pendências ficaram/);
+  assert.doesNotMatch(await p.locator('.pub-estado').innerText(), /pendência/, 'nenhuma pendência ficou');
   // o dia publicado: o código no fim do nome, uma vez só (#152)
-  assert.equal((await p.locator('.pub-item.pub-claquete', { hasText: 'Vale a Pena Rever' }).textContent()).replace(/\s+/g, ' ').trim(), `Vale a Pena Rever ${diaMes(amanha)} (AH)`, 'publicada: o código no fim do nome');
+  assert.equal((await p.locator('.pub-claquete', { hasText: 'Vale a Pena Rever' }).textContent()).replace(/\s+/g, ' ').trim(), `Vale a Pena Rever ${diaMes(amanha)} (AH)`, 'publicada: o código no fim do nome');
   await capturar(p, '06-publicada', { fullPage: true });
 
   // na Pauta da edição (a Lia): a do Teable inteira e o que só o PROMeiro tem, sem dobrar
@@ -672,29 +680,39 @@ async function conferirEPublicar(navegador, url, teable) {
   await capturar(lia.p, '07-pauta-com-o-publicado', { fullPage: true });
 
   // de volta à grade: a aba de amanhã publicada; mexer depois de publicar deixa alterado
-  await p.getByRole('button', { name: 'Voltar a mexer' }).click();
-  assert.equal(await p.locator('.montar-aba[aria-current="page"]').getAttribute('data-estado'), 'publicado');
-  await p.locator('.pub-faixa', { hasText: 'Publicada' }).waitFor();
+  await p.getByRole('button', { name: 'Montar a pauta', exact: true }).click();
+  assert.equal(await p.locator(DIA_NO_SELETOR).getAttribute('data-estado'), 'publicado');
+  await p.locator('.estado-palavra', { hasText: 'Publicada' }).waitFor();
   const tardeDeNovo = turno(p, 'Tarde').locator('.montar-celula').first();
   const mundoDaTarde = tardeDeNovo.locator('.montar-demanda.t-claquete', { hasText: 'Mundo Animal' });
   await mundoDaTarde.hover();
-  await mundoDaTarde.getByRole('button', { name: '+ info' }).click();
+  await mundoDaTarde.getByRole('button', { name: /^Uma info em/ }).click();
   await p.keyboard.type('VIRA B');
-  await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'alterado');
-  await p.locator('.pub-faixa', { hasText: 'Alterada depois de publicar' }).waitFor();
+  await esperarOEstado(p, 'alterado');
+  await p.locator('.estado-palavra', { hasText: 'Alterada' }).waitFor();
+  assert.match(await p.locator('.estado-palavra').getAttribute('data-dica'), /A equipe vê a publicada até você publicar de novo$/);
   // publicar de novo: duas no histórico
-  await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
   await p.getByRole('button', { name: 'Publicar de novo a pauta de amanhã' }).click();
-  await p.getByText('publicada!').waitFor();
-  await p.getByRole('button', { name: 'Voltar a mexer' }).click();
-  await p.locator('.pub-historico summary', { hasText: 'Histórico · 2' }).waitFor();
+  await p.locator('.pub-estado', { hasText: 'Publicada às' }).waitFor();
+  await p.getByRole('button', { name: 'Montar a pauta', exact: true }).click();
+  // o estado abre o histórico e o Desfazer
+  const publicacoes = p.getByRole('dialog', { name: 'As publicações do dia' });
+  const abrirAsPublicacoes = async () => {
+    if (!(await publicacoes.count())) await p.locator('button.estado-palavra').click();
+    await publicacoes.waitFor();
+  };
+  await abrirAsPublicacoes();
+  assert.equal(await publicacoes.locator('li').count(), 2, 'as duas no histórico');
 
   // Desfazer: volta a valer a anterior (o rascunho tem a info a mais: alterado); de novo, nenhuma
-  await p.getByRole('button', { name: 'Desfazer a publicação' }).click();
-  await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'alterado');
-  await p.getByRole('button', { name: 'Desfazer a publicação' }).click();
-  await p.locator('.pub-faixa', { hasText: 'Publicação desfeita' }).waitFor();
-  assert.equal(await p.locator('.montar-aba[aria-current="page"]').getAttribute('data-estado'), 'rascunho');
+  await publicacoes.getByRole('button', { name: 'Desfazer a publicação' }).click();
+  await esperarOEstado(p, 'alterado');
+  await abrirAsPublicacoes();
+  assert.equal(await publicacoes.getByText(/ · desfeita /).count(), 1, 'a de cima desfeita, a anterior vale');
+  await publicacoes.getByRole('button', { name: 'Desfazer a publicação' }).click();
+  await p.locator('.estado-palavra', { hasText: 'Rascunho' }).waitFor();
+  assert.equal(await p.locator(DIA_NO_SELETOR).getAttribute('data-estado'), 'rascunho');
   await lia.p.reload();
   await lia.p.locator(DIA_ABERTO).waitFor();
   texto = await naPauta();
@@ -730,10 +748,10 @@ async function capturasDasClaquetes(navegador, url) {
   for (const [onde, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { ...opcoes, colorScheme: tema });
-      await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao').first().waitFor();
+      await p.getByRole('region', { name: 'Em produção' }).locator('.coluna-producao').first().waitFor();
       const deFora = p.getByRole('region', { name: 'De fora da Pauta' });
-      await deFora.getByRole('button', { name: 'ver a lista' }).click();
-      await deFora.locator('.de-fora-lista.aberta').waitFor();
+      await deFora.getByRole('button', { name: 'ver' }).click();
+      await deFora.locator('.coluna-claquete').first().waitFor();
       await semRolagemDeLado(p, `capturas ${onde} ${tema}`);
       // nada se cruza, no alto e com a página rolada até o fim (o que gruda no alto ao rolar passaria por cima)
       for (const y of [0, 100_000]) {
@@ -745,7 +763,7 @@ async function capturasDasClaquetes(navegador, url) {
       const nome = `199-montar-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`;
       await capturar(p, nome, { fullPage: true });
       // a coluna de perto: as Produções, Para distribuir e o "N de fora" aberto
-      await p.getByRole('complementary', { name: 'Coluna lateral' }).screenshot({ path: join(CAPTURAS, `${nome}-coluna.png`) });
+      await p.getByRole('complementary', { name: 'O que falta pôr no dia' }).screenshot({ path: join(CAPTURAS, `${nome}-coluna.png`) });
       assert.deepEqual(erros, [], `capturas ${onde} ${tema}: erros na página`);
       await ctx.close();
     }
@@ -759,13 +777,13 @@ async function capturasDasClaquetes(navegador, url) {
 async function oCodigoDesligado(navegador, url, api) {
   const lembrar = (v) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'versoes.codigo': v }) });
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
-  const noite = p.locator('.montar-leitura', { hasText: 'Noite de Gala ·' }).first();
+  const noite = p.locator('.montar-claquete', { hasText: 'Noite de Gala' }).first();
   await noite.waitFor();
-  assert.equal((await noite.locator('.montar-data').textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)} (DP)`, 'ligado: o código no fim');
+  assert.equal((await noite.textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala ${diaMes(amanha)} (DP)`, 'ligado: o código no fim');
   assert.equal((await lembrar(false)).status, 200);
   await p.reload();
   await noite.waitFor();
-  assert.equal((await noite.locator('.montar-data').textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)}`, 'desligado: só o nome');
+  assert.equal((await noite.textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala ${diaMes(amanha)}`, 'desligado: só o nome');
   assert.equal(await p.locator('.sufixo-versoes, .codigo-versoes').count(), 0, 'desligado: nenhum código');
   const pasta = process.env.CAPTURAS_SUFIXO || '';
   if (pasta) {
@@ -783,6 +801,8 @@ async function avisosERecado(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
   await p.locator('.montar-celula').first().waitFor();
   // o recado do dia, no campo próprio, acima da grade
+  await p.getByRole('button', { name: '+ recado' }).click();
+  assert.equal((await focado(p)).campo, 'recado', '"+ recado" abre o campo com o foco nele');
   await p.getByLabel('Recado do dia').fill('Reunião geral às 15h, na sala 3');
   // os avisos do Rui, à parte das demandas, pelo teclado
   const rui = turno(p, 'Madrugada').locator('.montar-celula').first();
@@ -800,7 +820,7 @@ async function avisosERecado(navegador, url) {
   await p.keyboard.press('ArrowUp');
   assert.equal((await focado(p)).campo, 'demanda', 'de cima do primeiro aviso, a última demanda');
   assert.equal(await rui.locator('[data-campo="demanda"]').count(), demandasAntes, 'os avisos não viram demandas');
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  await esperarGuardar(p);
   await semRolagemDeLado(p, 'avisos');
   await capturar(p, '11-montar-avisos-e-recado');
 
@@ -811,11 +831,11 @@ async function avisosERecado(navegador, url) {
   assert.deepEqual(await turno(p, 'Madrugada').locator('.montar-celula').first().locator('[data-campo="aviso"]').evaluateAll((els) => els.map((e) => e.value)), ['Redator vem acompanhar', 'Chega às 21h']);
 
   // a conferência conta os avisos (o recado conta como um); a "publicada" mostra o recado e os avisos
-  await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
   await p.getByRole('heading', { name: 'Conferir antes de publicar' }).waitFor();
-  assert.ok((await p.locator('.pauta-placar span').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).includes('3 avisos'), 'o placar conta os avisos');
+  assert.match(await p.locator('.conf-dia').innerText(), /, 3 avisos$/, 'o resumo conta os avisos');
   await p.getByRole('button', { name: /^Publicar/ }).click();
-  await p.getByText('publicada!').waitFor();
+  await p.locator('.pub-estado', { hasText: 'Publicada às' }).waitFor();
   await p.getByRole('complementary', { name: 'Recado do dia' }).getByText('Reunião geral às 15h, na sala 3').waitFor();
   assert.match(await p.getByRole('list', { name: 'Avisos para Rui Teixeira' }).innerText(), /Redator vem acompanhar[\s\S]*Chega às 21h/);
   await capturar(p, '12-publicada-com-avisos', { fullPage: true });
@@ -833,8 +853,8 @@ async function avisosERecado(navegador, url) {
   await capturar(lia.p, '13-pauta-com-avisos-e-recado', { fullPage: true });
 
   // desfeita a publicação, a Pauta volta a ser só a do Teable (as ausências, a seguir, começam do rascunho)
-  await p.getByRole('button', { name: 'Desfazer' }).click();
-  await p.locator('.pub-faixa', { hasText: 'Publicação desfeita' }).waitFor();
+  await p.getByRole('button', { name: 'Desfazer a publicação' }).click();
+  await p.locator('.estado-palavra', { hasText: 'Rascunho' }).waitFor();
   await lia.p.reload();
   await lia.p.locator(DIA_ABERTO).waitFor();
   assert.equal(await lia.p.locator('.pauta-aviso-botao, .pauta-recado').count(), 0, 'sem a publicação, sem os avisos do PROMeiro');
@@ -851,7 +871,7 @@ async function ausencias(navegador, url, api) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
   await p.locator('.montar-celula').first().waitFor();
   const painel = p.locator('.aus-painel');
-  await painel.getByText('ninguém').waitFor();
+  await painel.locator('.coluna-rotulo', { hasText: /^Ausentes\s*0$/ }).waitFor();
   const dialogo = p.getByRole('dialog', { name: 'Marcar ausência' });
   const marcarComo = async (editor, tipo) => {
     await painel.getByRole('button', { name: 'Marcar ausência' }).click();
@@ -871,7 +891,7 @@ async function ausencias(navegador, url, api) {
   await dialogo.getByRole('button', { name: 'Marcar férias' }).click();
   await dialogo.waitFor({ state: 'detached' });
   // marcada: a posição da Elis vira vaga, com as demandas; ela aparece em "Ausentes", com o motivo
-  await painel.locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(`férias até ${diaMes(mais(amanha, 3))} · volta depois`).waitFor();
+  await painel.locator('.coluna-pessoa[data-pessoa="Elis Furtado"]').locator('.aus-motivo[data-dica="volta depois"]', { hasText: `férias até ${diaMes(mais(amanha, 3))}` }).waitFor();
   await painel.getByText(`A posição ficou vaga em ${curto(amanha)} (tarde).`).waitFor();
   const tarde = turno(p, 'Tarde').locator('.montar-celula').first();
   await p.waitForFunction(() => [...document.querySelectorAll('.montar-turno')].find((t) => t.querySelector('h2')?.textContent === 'Tarde')?.querySelector('[data-campo="editor"]')?.value === '');
@@ -889,8 +909,8 @@ async function ausencias(navegador, url, api) {
   await dialogo.waitFor({ state: 'detached' });
   const oferta = painel.locator('.aus-oferta', { hasText: 'Rui Teixeira' });
   await oferta.getByText(`está na pauta publicada de ${curto(amanha)} (madrugada)`).waitFor();
-  assert.equal(await turno(p, 'Madrugada').locator('[data-campo="editor"]').first().inputValue(), 'Rui Teixeira', 'o publicado não muda sozinho');
-  assert.equal(await p.locator('.montar-aba[aria-current="page"]').getAttribute('data-estado'), 'publicado');
+  assert.equal(await editorDe(turno(p, 'Madrugada').locator('.montar-celula').first()), 'Rui Teixeira', 'o publicado não muda sozinho');
+  assert.equal(await p.locator(DIA_NO_SELETOR).getAttribute('data-estado'), 'publicado');
   await oferta.getByRole('button', { name: `Tirar Rui de ${curto(amanha)}` }).click();
   // tirado: a posição vaga, as demandas para distribuir, o dia alterado
   const distribuir = p.getByRole('region', { name: 'Para distribuir' });
@@ -898,8 +918,8 @@ async function ausencias(navegador, url, api) {
   // a info da claquete (OBS: …) sai com a posição: não vira item da lista (#199)
   assert.deepEqual(await distribuir.locator('.coluna-claquete:not(.saindo .coluna-claquete) .mono').allInnerTexts(), [`Noite de Gala ${diaMes(amanha)} (DP)`]);
   assert.match(await distribuir.locator('.coluna-claquete').first().innerText(), /era de Rui/);
-  await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'alterado');
-  assert.equal(await turno(p, 'Madrugada').locator('[data-campo="editor"]').first().inputValue(), '', 'a posição do Rui ficou vaga');
+  await esperarOEstado(p, 'alterado');
+  assert.equal(await editorDe(turno(p, 'Madrugada').locator('.montar-celula').first()), '', 'a posição do Rui ficou vaga');
   assert.equal(await painel.locator('.aus-oferta').count(), 0, 'a oferta sai');
   await semRolagemDeLado(p, 'ausências');
   await capturar(p, '09-ausencia-tirada-do-publicado', { fullPage: true });
@@ -928,17 +948,19 @@ async function ausencias(navegador, url, api) {
 const depois = mais(amanha, 1);
 /** As posições da grade, como estão na tela: o id, o editor, o horário e as demandas preenchidas. */
 const aGrade = (p) =>
-  p.evaluate(() =>
+  p.evaluate(() => {
+    const editorDaCelula = (c) => c.querySelector('input[data-campo="editor"]')?.value ?? c.querySelector('.montar-quem .cu-pessoa')?.getAttribute('data-dica') ?? c.querySelector('.montar-quem .cu-pessoa')?.getAttribute('title');
+    return (
     [...document.querySelectorAll('.montar-turno')].flatMap((t) =>
       [...t.querySelectorAll('.montar-celula')].map((c) => ({
         turno: t.querySelector('h2')?.textContent ?? '',
         id: c.getAttribute('data-posicao-id'),
-        editor: c.querySelector('[data-campo="editor"]').value,
+        editor: editorDaCelula(c),
         horario: c.querySelector('[data-campo="horario"]').value,
         demandas: [...c.querySelectorAll('[data-campo="demanda"]')].map((i) => ('value' in i ? i.value : i.textContent.trim())).filter(Boolean),
       })),
-    ),
-  );
+    ));
+  });
 /** Espera a condição valer (até 5 s), repetindo; a última falha é a que conta. */
 async function ate(f) {
   for (let i = 0; ; i++) {
@@ -986,21 +1008,21 @@ async function arrastarComODedo(p, item, lugar) {
   await cdp.detach();
 }
 // quem é escalado fecha a vaga (#261): os que estão saindo ficam de fora
-const nomes = (caixa) => caixa.locator('.coluna-pessoa:not(.saindo .coluna-pessoa) strong').allInnerTexts();
+const nomes = (caixa) => caixa.locator('.coluna-pessoa:not(.saindo .coluna-pessoa)').evaluateAll((els) => els.map((e) => e.getAttribute('data-pessoa')));
 const daLista = (p) => p.getByRole('region', { name: 'Para distribuir' }).locator('.coluna-claquete:not(.saindo .coluna-claquete) .mono').allInnerTexts();
 
 async function colunaEArrastar(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${depois}`);
-  const coluna = p.getByRole('complementary', { name: 'Coluna lateral' });
+  const coluna = p.getByRole('complementary', { name: 'O que falta pôr no dia' });
   const semEscala = coluna.getByRole('region', { name: 'Sem escala' });
   const distribuir = coluna.getByRole('region', { name: 'Para distribuir' });
   await semEscala.locator('.coluna-pessoa').first().waitFor();
   // o dia vazio: sem escala, os cadastrados (a Elis, de férias, está em "Ausentes", com o motivo)
   assert.deepEqual(await nomes(semEscala), ['Bia Campos', 'Gil Moura', 'Rui Teixeira']);
-  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(/^férias até/).waitFor();
+  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.coluna-pessoa[data-pessoa="Elis Furtado"]').getByText(/^férias até/).waitFor();
 
   // o Rui, arrastado com o mouse para a Madrugada: uma posição nova, com o horário do turno
-  await arrastarComOMouse(p, semEscala.locator('.coluna-pessoa', { hasText: 'Rui Teixeira' }), turno(p, 'Madrugada').locator('.montar-turno-cab'));
+  await arrastarComOMouse(p, semEscala.locator('.coluna-pessoa[data-pessoa="Rui Teixeira"]'), turno(p, 'Madrugada').locator('h2'));
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.turno, x.editor, x.horario]), [['Madrugada', 'Rui Teixeira', '22h às 6h']]));
   assert.deepEqual(await nomes(semEscala), ['Bia Campos', 'Gil Moura'], 'escalado, o Rui sai de "Sem escala"');
   // o Gil, pelo "Escalar na…", numa posição nova da Tarde
@@ -1009,7 +1031,7 @@ async function colunaEArrastar(navegador, url) {
 
   // "Para distribuir": três claquetes escolhidas das Produções pelo "+" (#199: nada se escreve ali)
   assert.equal(await distribuir.locator('textarea').count(), 0, 'sem campo para escrever ou colar');
-  const dasProducoes = coluna.getByRole('region', { name: 'Claquetes das Produções' });
+  const dasProducoes = coluna.getByRole('region', { name: 'Em produção' });
   const lupaDoDia = p.getByRole('searchbox', { name: 'Buscar no dia' });
   for (const c of [`Noite de Gala ${diaMes(depois)} (DP)`, `Mundo Animal ${diaMes(depois)} (P)`, `Terra Viva ${diaMes(depois)} (A)`]) {
     await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -1028,8 +1050,8 @@ async function colunaEArrastar(navegador, url) {
   // a demanda, arrastada do Rui para o Gil
   await arrastarComOMouse(p, celula(rui).locator('.montar-demanda.arrastavel').first(), celula(gil));
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => x.demandas), [[], [`Noite de Gala ${diaMes(depois)} (DP)`]]));
-  // o ⇄ (#163): também na claquete já atribuída, no computador; discreto (sem borda, sem fundo), 44 px, no meio da
-  // claquete, o mesmo da lista "Para distribuir"; nada de faixa na borda
+  // o ⇄ (#163): também na claquete já atribuída, no computador; discreto (sem borda, sem fundo), no meio da
+  // claquete, com 26 × 28 no mouse (o protótipo aprovado) e 38 × 40 no dedo; o mesmo desenho da lista "Para distribuir"; nada de faixa na borda
   const gala = `Noite de Gala ${diaMes(depois)} (DP)`;
   const trocar = p.getByLabel(`Mover ${gala} para…`);
   const naLista = distribuir.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`);
@@ -1038,12 +1060,12 @@ async function colunaEArrastar(navegador, url) {
   await p.waitForFunction(() => !document.querySelector('.montar-grade .deslizando'));
   const estilo = (el) => el.evaluate((x) => { const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const li = x.closest('li').getBoundingClientRect(); return { largura: r.width, altura: r.height, meio: Math.abs(r.top + r.height / 2 - (li.top + li.height / 2)) < 1.5, borda: c.borderTopWidth, fundo: c.backgroundColor, cor: c.color, texto: x.textContent.trim(), unha: parseFloat(getComputedStyle(x.closest('li')).borderLeftWidth) > 1 }; });
   const daGrade = await estilo(trocar);
-  assert.deepEqual(daGrade, { largura: 44, altura: 44, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '', unha: false });
-  assert.deepEqual(await estilo(naLista), daGrade, 'o mesmo "Mover para…" na lista "Para distribuir"');
+  assert.deepEqual(daGrade, { largura: 26, altura: 28, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '', unha: false });
+  assert.deepEqual(await estilo(naLista), { ...daGrade, largura: 44, altura: 44 }, 'o mesmo "Mover para…" na lista "Para distribuir", com 44 px');
   await p.mouse.move(2, 2);
   // o ícone desenhado (#625), inteiro em repouso (sem opacidade), e mais escuro com o mouse
   assert.equal(await trocar.locator('svg').count(), 1, 'o ícone de mover, sem glifo');
-  assert.equal(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity), '1');
+  assert.equal(await trocar.evaluate((x) => getComputedStyle(x.closest('.coluna-destino')).opacity), '1');
   await celula(gil).locator('.montar-demanda.arrastavel').first().hover();
   await trocar.hover();
   await ate(async () => assert.notEqual(await trocar.evaluate((x) => getComputedStyle(x).color), daGrade.cor, 'escurece com o mouse'));
@@ -1057,7 +1079,7 @@ async function colunaEArrastar(navegador, url) {
   await movida.getByRole('button', { name: 'Desfazer' }).click();
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => x.demandas), [[], [gala]]));
   await movida.waitFor({ state: 'detached', timeout: 2000 });
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  await esperarGuardar(p);
   await semRolagemDeLado(p, 'coluna');
   await capturar(p, '14-coluna-computador');
   // recarregada, tudo volta como foi gravado
@@ -1084,6 +1106,8 @@ async function colunaEArrastar(navegador, url) {
   await arrastarComODedo(tablet.p, tColuna.locator('.coluna-claquete', { hasText: 'Mundo Animal' }), tablet.p.locator(`.montar-celula[data-posicao-id="${rui}"]`));
   await ate(async () => assert.deepEqual((await aGrade(tablet.p)).map((x) => x.demandas), [[`Mundo Animal ${diaMes(depois)} (P)`], [`Noite de Gala ${diaMes(depois)} (DP)`]]));
   assert.deepEqual(await daLista(tablet.p), [`Terra Viva ${diaMes(depois)} (A)`]);
+  const noDedo = await tablet.p.locator('.montar-mover .escolha-no-balao').first().boundingBox();
+  assert.deepEqual([Math.round(noDedo.width), Math.round(noDedo.height)], [38, 40], 'com o dedo, o "Mover para…" da posição cresce');
   await semRolagemDeLado(tablet.p, 'coluna no tablet');
   await capturar(tablet.p, '15-coluna-tablet');
   assert.deepEqual(tablet.erros, [], 'coluna no tablet: erros na página');
@@ -1099,15 +1123,16 @@ async function colunaEArrastar(navegador, url) {
   assert.ok(embaixo, 'no celular, a coluna fica embaixo da grade');
   await escolherNoBalao(cSem.getByLabel('Escalar Bia Campos na…'), 'turno:noite');
   await ate(async () => assert.deepEqual((await aGrade(c)).map((x) => [x.turno, x.editor]), [['Madrugada', 'Rui Teixeira'], ['Tarde', 'Gil Moura'], ['Noite', 'Bia Campos']]));
-  // a Bia fecha a vaga (#261) e o "todos escalados" entra depois
-  await cSem.getByText('todos escalados').waitFor();
+  // a Bia fecha a vaga (#261) e o número vai a zero
+  await cSem.locator('.coluna-rotulo', { hasText: /^Sem escala\s*0$/ }).waitFor();
+  await cSem.locator('.coluna-pessoa').first().waitFor({ state: 'detached' });
   assert.equal(await cSem.locator('.coluna-pessoa').count(), 0);
   const bia = (await aGrade(c))[2].id;
   await escolherNoBalao(c.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`), `posicao:${rui}`);
   await ate(async () => assert.deepEqual((await aGrade(c)).find((x) => x.id === rui).demandas, [`Mundo Animal ${diaMes(depois)} (P)`, `Terra Viva ${diaMes(depois)} (A)`]));
   await escolherNoBalao(c.getByLabel(`Mover Noite de Gala ${diaMes(depois)} (DP) para…`), `posicao:${bia}`);
   await ate(async () => assert.deepEqual((await aGrade(c)).map((x) => x.demandas.length), [2, 0, 1]));
-  await c.getByRole('region', { name: 'Para distribuir' }).getByText('escolha as claquetes nas Produções', { exact: false }).waitFor();
+  await c.getByRole('region', { name: 'Para distribuir' }).locator('.coluna-rotulo', { hasText: /^Para distribuir\s*0$/ }).waitFor();
   await semRolagemDeLado(c, 'coluna no celular');
   await capturar(c, '16-coluna-celular', { fullPage: true });
   assert.deepEqual(cel.erros, [], 'coluna no celular: erros na página');
@@ -1128,7 +1153,7 @@ async function distribuirSozinho(navegador, url, api) {
   const mundo = `Mundo Animal ${diaMes(distDia)} (P)`;
   const terra = `Terra Viva ${diaMes(distDia)} (A)`;
   // as duas, escolhidas na lista das Produções pelo "+" (#199: nada se escreve em "Para distribuir")
-  const dasProducoes = p.getByRole('region', { name: 'Claquetes das Produções' });
+  const dasProducoes = p.getByRole('region', { name: 'Em produção' });
   const lupaDoDia = p.getByRole('searchbox', { name: 'Buscar no dia' });
   for (const c of [mundo, terra]) {
     await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -1138,9 +1163,9 @@ async function distribuirSozinho(navegador, url, api) {
   }
   await lupaDoDia.press('Escape');
   await ate(async () => assert.deepEqual(await daLista(p), [mundo, terra]));
-  const botao = coluna.getByRole('button', { name: 'Distribuir' });
+  const botao = coluna.getByRole('button', { name: 'Distribuir', exact: true });
   assert.ok(await botao.isDisabled(), 'sem ninguém escalado, o Distribuir fica desligado');
-  await coluna.getByText('Ninguém escalado no dia para receber', { exact: false }).waitFor();
+  assert.match(await botao.getAttribute('data-dica'), /^Ninguém escalado no dia para receber/, 'e a dica diz o motivo');
 
   // escalados: o Rui com uma claquete, a Elis sem nada e o Gil com duas
   const gala = `Noite de Gala ${diaMes(distDia)} (DP)`;
@@ -1160,7 +1185,7 @@ async function distribuirSozinho(navegador, url, api) {
   // o motivo na dica de cada demanda distribuída, no fundo tingido, sem faixa na borda
   const linha = (id) => p.locator(`.montar-celula[data-posicao-id="${id}"] .montar-demanda.distribuida`);
   assert.equal(await linha('dist-3').getAttribute('data-dica'), `Distribuída: pegou a atração em ${diaMes(mais(distDia, -2))}`);
-  assert.equal(await linha('dist-2').getAttribute('data-dica'), 'Distribuída: menos demandas');
+  assert.equal(await linha('dist-2').getAttribute('data-dica'), 'Distribuída: menos claquetes');
   const borda = await linha('dist-3').evaluate((el) => getComputedStyle(el).borderLeftWidth);
   assert.ok(parseFloat(borda) <= 1, 'nada de faixa na borda esquerda');
   // arrastada para outro editor, a claquete deixa de mostrar o motivo (ele era de onde o Distribuir a pôs)
@@ -1168,7 +1193,7 @@ async function distribuirSozinho(navegador, url, api) {
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => x.demandas), [[gala, terra], [], [coru, vale, mundo]]));
   assert.equal(await p.locator('.montar-demanda.distribuida').count(), 1);
   await linha('dist-3').hover();
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  await esperarGuardar(p);
   await capturar(p, '22-distribuido');
   // recarregada, o rascunho ficou; nada foi publicado
   const lido = await (await fetch(`${api}/montar-pauta?dia=${distDia}`, { headers: h })).json();
@@ -1230,7 +1255,7 @@ async function colarDaPlanilha(navegador, url) {
   await lido.getByText(/^Entendi/).waitFor();
   assert.equal(
     (await lido.locator('.colar-resumo').innerText()).replace(/\s+/g, ' ').trim(),
-    'Entendi 4 posições, 4 demandas, 1 aviso e 1 ausência. 9 grafias vão para o padrão.',
+    'Entendi 4 posições, 4 claquetes, 1 aviso e 1 ausência. 9 grafias vão para o padrão.',
     'o resumo antes de aplicar',
   );
   await lido.getByText('1 nome para confirmar', { exact: false }).waitFor();
@@ -1266,13 +1291,13 @@ async function colarDaPlanilha(navegador, url) {
   assert.deepEqual(await p.locator('.montar-celula [data-campo="ilha"]').evaluateAll((es) => es.map((e) => e.value)), ['AVID 46', 'VDI 7', '', '']);
   assert.deepEqual(await p.locator('.montar-celula [data-campo="aviso"]').evaluateAll((es) => es.map((e) => e.value)), ['TERRA VEM PRONTA DA PROMO, SÓ FINALIZAR']);
   // a folga da Bia, marcada: na caixa "Ausentes", e não em "Sem escala"
-  const coluna = p.getByRole('complementary', { name: 'Coluna lateral' });
-  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.aus-pessoa', { hasText: 'Bia Campos' }).waitFor();
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  const coluna = p.getByRole('complementary', { name: 'O que falta pôr no dia' });
+  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.coluna-pessoa[data-pessoa="Bia Campos"]').waitFor();
+  await esperarGuardar(p);
   await capturar(p, '18-colar-aplicado');
 
   // colado de novo, só um turno: juntar acrescenta à Elis só o que faltava
-  await p.getByRole('button', { name: '⎘ Colar da planilha', exact: true }).click();
+  await p.getByRole('button', { name: 'Colar da planilha', exact: true }).click();
   await dlg.getByLabel('O que foi copiado da planilha').fill(tsv(blocos('MANHÃ', [{ ilha: '', nome: 'ELIS FURTADO', hora: '8h às 17h', demandas: [`Mundo Animal ${dm(colarDia)} (P)`, `Terra Viva ${dm(colarDia)} (A)`, `Cozinha de Raiz ${dm(colarDia)} (AH)`] }])));
   await lido.getByText(/^Entendi 1 posição/).waitFor();
   // a Cozinha de Raiz não tem Produção: riscada, com o motivo na dica
@@ -1283,7 +1308,7 @@ async function colarDaPlanilha(navegador, url) {
   esperado[2][3] = [`Mundo Animal ${dm(colarDia)} (P)`, `Terra Viva ${dm(colarDia)} (A)`];
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.turno, x.editor, x.horario, x.demandas]), esperado));
   // recarregada, fica
-  await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
+  await esperarGuardar(p);
   await p.reload();
   await p.locator('.montar-celula').first().waitFor();
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.turno, x.editor, x.horario, x.demandas]), esperado));
@@ -1293,7 +1318,7 @@ async function colarDaPlanilha(navegador, url) {
   // no celular (escuro), o diálogo cabe na tela, sem rolar para o lado
   const cel = await abrir(navegador, url, BIA, `#/pauta/montar/${colarDia}`, { viewport: { width: 390, height: 844 }, colorScheme: 'dark', hasTouch: true, isMobile: true });
   await cel.p.locator('.montar-celula').first().waitFor();
-  await cel.p.getByRole('button', { name: '⎘ Colar da planilha', exact: true }).click();
+  await cel.p.getByRole('button', { name: 'Colar da planilha', exact: true }).click();
   await cel.p.getByLabel('O que foi copiado da planilha').fill(ABA);
   await cel.p.getByRole('region', { name: 'O que o PROMeiro entendeu' }).getByText(/^Entendi/).waitFor();
   await semRolagemDeLado(cel.p, 'colar no celular');
@@ -1317,7 +1342,8 @@ async function ladoALado(navegador, url, api) {
   // sem foto do dia: a faixa só diz que ainda não chegou
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${colarDia}`);
   await p.locator('.montar-celula').first().waitFor();
-  await p.getByText('ainda não chegou foto da planilha para este dia', { exact: false }).waitFor();
+  await p.getByRole('region', { name: 'Ausentes', exact: true }).waitFor();
+  assert.equal(await p.locator('.lado-planilha').count(), 0, 'sem a foto, a faixa não aparece');
   // sem o token, a rota recusa; com ele, guarda a aba (e a mesma de novo só confirma)
   assert.equal((await fetch(`${api}/publico/edicao/foto`, { method: 'POST', body: '{}' })).status, 401);
   assert.deepEqual(await (await mandarAFoto(api, 'SEXTA', ABA)).json(), { gravadas: 1, iguais: 0 });
@@ -1331,14 +1357,14 @@ async function ladoALado(navegador, url, api) {
   await lado.getByRole('button', { name: 'ver as diferenças' }).click();
   const lista = lado.getByRole('list', { name: 'Diferenças por posição' });
   const textos = async () => (await lista.locator('.lado-pos').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-  assert.deepEqual(await textos(), [`Elis Furtado Manhã PROMEIRO PLANILHA Demandas Terra Viva ${dm(colarDia)} (A) —`]);
+  assert.deepEqual(await textos(), [`Elis Furtado Manhã PROMEIRO PLANILHA Claquetes Terra Viva ${dm(colarDia)} (A) —`]);
   await lado.getByText('A foto crua da aba SEXTA').click();
   await lado.locator('.lado-grade td', { hasText: 'TOMÁS NOVO' }).waitFor();
   await semRolagemDeLado(p, 'lado a lado');
   await capturar(p, '20-lado-a-lado');
 
   // a comparação acompanha o que está sendo digitado: o horário do Rui, mudado, vira diferença
-  const rui = p.locator('.montar-celula').filter({ has: p.locator('[data-campo="editor"][value="Rui Teixeira"]') });
+  const rui = p.locator('.montar-celula').filter({ has: p.getByRole('button', { name: 'Trocar Rui Teixeira' }) });
   const hora = rui.locator('[data-campo="horario"]');
   await hora.fill('22 as 5');
   await hora.press('Tab');
@@ -1386,9 +1412,9 @@ async function repetir(navegador, url, api) {
   const opcao = (nome) => vazio.getByRole('button', { name: nome });
   const semanaPassada = opcao(new RegExp(`A escala de ${curto(antes)}`));
   assert.match(await semanaPassada.innerText(), /o mesmo dia, na semana passada · 2 posições/);
-  // #630 (A-S2): o que dá para usar vem primeiro; ontem (domingo), vazio, não vira botão: vira a nota
+  // #630 (A-S2): o que dá para usar vem primeiro; ontem (domingo), vazio, não vira botão: o motivo fica na dica
   assert.equal(await opcao(new RegExp(`A escala de ${curto(mais(nova, -1))}`)).count(), 0, 'ontem (domingo) está vazio: sem botão');
-  assert.equal(await vazio.locator('.dia-vazio-nota').innerText(), `nada montado em ${curto(mais(nova, -1))}`, 'a nota diz o que não dá para repetir');
+  assert.equal(await vazio.locator('.dia-vazio-sub').getAttribute('data-dica'), `nada montado em ${curto(mais(nova, -1))}.`, 'a dica diz o que não dá para repetir');
   assert.deepEqual(await vazio.locator('.dia-vazio-opcao strong').allInnerTexts(), [`↻ A escala de ${curto(antes)}`, '↻ A semana passada inteira', '⎘ Colar da planilha', 'Começar do zero'], 'as opções que funcionam, na ordem');
   assert.match(await opcao(/A semana passada inteira/).innerText(), new RegExp(`preenche os dias vazios: ${curto(nova)}, ${curto(mais(nova, 1))}$`, 'm'));
   assert.ok(!(await opcao(/Colar da planilha/).isDisabled()), 'o colar da planilha (#130) está ligado');
@@ -1398,28 +1424,26 @@ async function repetir(navegador, url, api) {
   // #630 (A-F9): o dia de antes que só está na Pauta (veio da planilha) diz o motivo de verdade, não "nada montado"
   const depoisDaPlanilha = mais(distDia, -1);
   const { ctx: ctxPlan, p: pPlan } = await abrir(navegador, url, BIA, `#/pauta/montar/${depoisDaPlanilha}`);
-  await pPlan.locator('.dia-vazio-nota').first().waitFor();
-  // #638: as notas uma por linha, sem o "·" entre elas
-  const notas = await pPlan.locator('.dia-vazio-notas > li.dia-vazio-nota').allInnerTexts();
-  assert.ok(notas.some((n) => new RegExp(`^${curto(mais(distDia, -2))} veio da planilha, sem escala no PROMeiro$`).test(n)), `o motivo de verdade do dia da planilha, numa linha só dele: ${JSON.stringify(notas)}`);
-  assert.ok(notas.every((n) => !n.includes(' · ')), 'sem o "·" entre as notas');
-  const topos = await pPlan.locator('.dia-vazio-notas > li').evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().top)));
-  assert.equal(new Set(topos).size, topos.length, 'cada nota na linha dela');
+  const frase = pPlan.locator('.dia-vazio-sub');
+  await frase.waitFor();
+  const dica = await frase.getAttribute('data-dica');
+  assert.ok(dica.includes(`${curto(mais(distDia, -2))} veio da planilha, sem escala no PROMeiro.`), `o motivo de verdade do dia da planilha, na dica: ${dica}`);
+  assert.ok(!dica.includes(' · '), 'sem o "·" entre os motivos (#638)');
   await ctxPlan.close();
 
   // o mesmo dia na semana passada: a escala, nunca as claquetes nem as tarefas (#199); a Elis de férias vira vaga
   await semanaPassada.click();
   await p.locator('.repetido').getByText(`Escala de ${curto(antes)} repetida: 2 posições. Elis Furtado está ausente: ficou a vaga.`).waitFor();
   const madrugada = turno(p, 'Madrugada').locator('.montar-celula').first();
-  assert.equal(await madrugada.locator('[data-campo="editor"]').inputValue(), 'Rui Teixeira');
+  assert.equal(await editorDe(madrugada), 'Rui Teixeira');
   assert.equal(await madrugada.locator('[data-campo="ilha"]').inputValue(), 'AVID 46');
   assert.equal(await madrugada.locator('[data-campo="horario"]').inputValue(), '22h às 6h');
   assert.deepEqual(await madrugada.locator('[data-campo="demanda"]').evaluateAll(valores), [], 'a claquete e a tarefa ficam');
   const tarde = turno(p, 'Tarde').locator('.montar-celula').first();
-  assert.equal(await tarde.locator('[data-campo="editor"]').inputValue(), '');
+  assert.equal(await editorDe(tarde), '');
   await tarde.locator('.montar-vaga').getByText(`Elis Furtado está de férias até ${diaMes(mais(nova, 1))}`).waitFor();
   assert.deepEqual(await tarde.locator('[data-campo="demanda"]').evaluateAll(valores), []);
-  assert.equal(await p.locator('.montar-aba[aria-current="page"]').getAttribute('data-estado'), 'rascunho');
+  assert.equal(await p.locator(DIA_NO_SELETOR).getAttribute('data-estado'), 'rascunho');
   assert.equal(await p.locator('.dia-vazio').count(), 0, 'o dia deixou de estar vazio');
   await semRolagemDeLado(p, 'repetir');
   await capturar(p, '12-repetir-vaga-com-motivo', { fullPage: true });
@@ -1430,7 +1454,7 @@ async function repetir(navegador, url, api) {
   assert.equal(await tarde.locator('.montar-vaga').count(), 0, 'com editor, a vaga sai');
 
   // na terça, a semana passada inteira: só os dias vazios
-  await p.locator('.montar-aba', { hasText: diaMes(mais(nova, 1)) }).click();
+  await oDiaNoSeletor(p, mais(nova, 1)).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, mais(nova, 1));
   await opcao(/A semana passada inteira/).click();
   await p.locator('.repetido').getByText(`Semana passada repetida em ${curto(mais(nova, 1))}. Elis Furtado está ausente: ficou a vaga.`).waitFor();
@@ -1440,7 +1464,7 @@ async function repetir(navegador, url, api) {
   assert.deepEqual(segundaNova.posicoes.map((x) => x.editor), ['Rui Teixeira', 'Gil Moura'], 'a segunda também fica como estava');
 
   // na quinta, começar do zero: uma posição por turno, com o foco no editor da primeira
-  await p.locator('.montar-aba', { hasText: diaMes(mais(nova, 3)) }).click();
+  await oDiaNoSeletor(p, mais(nova, 3)).click();
   await opcao(/Começar do zero/).click();
   await p.waitForFunction(() => document.querySelectorAll('.montar-celula').length === 4);
   assert.equal((await focado(p)).campo, 'editor', 'o foco no editor');
@@ -1449,7 +1473,7 @@ async function repetir(navegador, url, api) {
   assert.equal(escritasNoTeable.length, 0, 'nada foi escrito nos cadastros');
   assert.deepEqual(erros, [], 'repetir: erros na página');
   await ctx.close();
-  console.log('ok: Repetir a escala (sem as claquetes nem as tarefas, a vaga com o motivo, a semana inteira nos vazios) e começar do zero; as notas uma por linha, sem o "·" (#638)');
+  console.log('ok: Repetir a escala (sem as claquetes nem as tarefas, a vaga com o motivo, a semana inteira nos vazios) e começar do zero; o que não dá para repetir, na dica (#638)');
 }
 
 /**
@@ -1472,7 +1496,7 @@ function porAsProducoes(db) {
 /**
  * A praça do Produtor (#212): a Pri é Produtora só do SP. Num dia adiante, a Bia (de todas as praças) deixa no Rui uma
  * claquete do RJ, com a info dela, e uma do SP. A Pri abre o dia: a do RJ aparece só para ler (sem a alça, sem o ⇄,
- * sem o "+ info", a info sem editar), com o motivo no texto; a posição não sai. Na lista das Produções, a outra do RJ
+ * sem o botão da info, a info sem editar), com o motivo no texto; a posição não sai. Na lista das Produções, a outra do RJ
  * também fica só para ler, sem o "+", e a do SP ela põe em "Para distribuir". A rota recusa mover a do RJ.
  */
 async function pracaDoProdutor(navegador, url, api, db) {
@@ -1500,14 +1524,14 @@ async function pracaDoProdutor(navegador, url, api, db) {
   const daRJ = celula.locator('.montar-demanda.t-claquete', { hasText: rj });
   await ate(async () => assert.ok(await daRJ.evaluate((el) => el.classList.contains('travada')), 'a do RJ fica só para ler'));
   await daRJ.getByText('É do RJ: só para quem é do SP').waitFor();
-  assert.equal(await daRJ.locator('.mover-menu, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o "+ info"');
-  assert.equal(await celula.locator('input[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
-  assert.ok(await celula.getByRole('button', { name: 'Tirar esta posição' }).isDisabled(), 'a posição com a do RJ não sai');
+  assert.equal(await daRJ.locator('.montar-mover, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o botão da info');
+  assert.equal(await celula.locator('textarea[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
+  assert.ok(await celula.getByRole('button', { name: /^Tirar a posição de/ }).isDisabled(), 'a posição com a do RJ não sai');
   const daSP = celula.locator('.montar-demanda.t-claquete', { hasText: sp });
   assert.equal(await daSP.locator('.so-para-ler').count(), 0);
-  assert.equal(await daSP.locator('.mover-menu').count(), 1, 'a do SP tem o ⇄');
+  assert.equal(await daSP.locator('.montar-mover').count(), 1, 'a do SP tem o ⇄');
   // a lista das Produções: a outra do RJ só para ler, sem o "+"; a do SP, não (ela não está nesta lista: já está no dia)
-  const dasProducoes = p.getByRole('region', { name: 'Claquetes das Produções' });
+  const dasProducoes = p.getByRole('region', { name: 'Em produção' });
   const lupa = p.getByRole('searchbox', { name: 'Buscar no dia' });
   await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await p.keyboard.press('/');
@@ -1535,7 +1559,7 @@ async function oGestoDeLado(navegador, url) {
   await p.waitForTimeout(600);
   const ponto = await centroDe(p, '.montar-cabeca h1');
   const ate = async (dia) => {
-    await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}` && document.querySelector('.montar-aba[aria-current="page"]'), dia, { timeout: 8000 });
+    await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}` && document.querySelector('.seletor-de-dias [aria-selected="true"]'), dia, { timeout: 8000 });
     await p.waitForTimeout(800);
     return p.evaluate(() => location.hash);
   };
@@ -1605,9 +1629,10 @@ async function escalaDaEdicao(navegador, url, api) {
     const { ctx, p, erros } = await abrir(navegador, url, PIA, `#/pauta/montar/${dia}`);
     const celula = p.locator('.montar-celula[data-posicao-id="esc-1"]');
     await celula.waitFor();
-    for (const rotulo of ['Editor', 'Ilha', 'Horário']) assert.equal(await celula.getByLabel(rotulo, { exact: true }).getAttribute('readonly'), '', `${rotulo}: só para ler`);
-    assert.equal(await celula.getByRole('button', { name: 'Tirar esta posição' }).count(), 0);
-    assert.equal(await p.getByRole('button', { name: '+ posição' }).count(), 0);
+    assert.equal(await celula.locator('.montar-trocar, input[data-campo="editor"]').count(), 0, 'o editor: só para ler');
+    for (const rotulo of ['Ilha', 'Horário']) assert.equal(await celula.getByLabel(rotulo, { exact: true }).getAttribute('readonly'), '', `${rotulo}: só para ler`);
+    assert.equal(await celula.getByRole('button', { name: /^Tirar a posição de/ }).count(), 0);
+    assert.equal(await p.getByRole('button', { name: /^Nova posição na/ }).count(), 0);
     assert.equal(await p.getByRole('button', { name: /Colar da planilha/ }).count(), 0);
     assert.equal(await p.getByRole('button', { name: '+ marcar ausência' }).count(), 0);
     assert.equal(await celula.getByLabel('Aviso', { exact: true }).getAttribute('readonly'), null, 'o aviso muda');
@@ -1622,15 +1647,17 @@ async function escalaDaEdicao(navegador, url, api) {
     const { ctx, p, erros } = await abrir(navegador, url, EDU, `#/pauta/montar/${dia}`);
     const celula = p.locator('.montar-celula[data-posicao-id="esc-1"]');
     await celula.waitFor();
-    if (claquete) await celula.locator('.montar-demanda.travada').getByText('Só para quem monta a pauta').waitFor();
-    assert.equal(await celula.locator('.montar-mais-info, .mover-menu').count(), 0, 'sem o "+ info" e o ⇄');
+    if (claquete) await celula.locator('.montar-demanda.travada').waitFor();
+    // o motivo é o mesmo em todas: a tela diz uma vez
+    await p.locator('.montar-so-ler', { hasText: 'As claquetes e os avisos são só para ler.' }).waitFor();
+    assert.equal(await celula.locator('.montar-mais-info, .montar-mover').count(), 0, 'sem o botão da info e o ⇄');
     assert.equal(await celula.getByLabel('Aviso', { exact: true }).getAttribute('readonly'), '', 'o aviso só para ler');
     assert.equal(await celula.getByRole('button', { name: '+ aviso' }).count(), 0);
-    assert.equal(await p.locator('.montar-recado-in').getAttribute('readonly'), '');
+    assert.equal(await p.locator('.montar-recado textarea').getAttribute('readonly'), '');
     assert.equal(await p.getByRole('button', { name: /Conferir e publicar/ }).count(), 0);
     assert.equal(await p.getByRole('region', { name: 'Para distribuir' }).count(), 0);
     await p.getByRole('button', { name: '+ marcar ausência' }).waitFor();
-    await p.getByRole('button', { name: '+ posição' }).first().waitFor();
+    await p.getByRole('button', { name: /^Nova posição na/ }).first().waitFor();
     await celula.getByLabel('Horário', { exact: true }).fill('7 às 16');
     await celula.getByLabel('Horário', { exact: true }).blur();
     await ate(async () => assert.equal((await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: bia })).json()).posicoes[0].horario, '7h às 16h'));
@@ -1639,6 +1666,244 @@ async function escalaDaEdicao(navegador, url, api) {
     await ctx.close();
   }
   console.log('ok: a Escala da edição (#373): o editor de Papéis e o Montar a pauta só com a pauta e só com a escala');
+}
+
+/* ---------- as medidas e os casos da revisão da tela nova ---------- */
+/** O tanto que responde ao dedo em volta do centro de cada alvo, na horizontal e na vertical: anda pixel a pixel enquanto
+    o ponto ainda é do alvo. A área de um vizinho por cima encurta a dele. */
+const areasDoDedo = (p, seletor) =>
+  p.locator(seletor).evaluateAll((els) =>
+    els.map((el) => {
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      const dele = (px, py) => {
+        const em = document.elementFromPoint(px, py);
+        return !!em && (el.contains(em) || (em.tagName === 'LABEL' && em.contains(el)));
+      };
+      const anda = (dx, dy) => {
+        let n = 0;
+        while (n < 80 && dele(x + dx * (n + 1), y + dy * (n + 1))) n++;
+        return n;
+      };
+      return { nome: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 40), noCentro: dele(x, y), largura: anda(-1, 0) + anda(1, 0) + 1, altura: anda(0, -1) + anda(0, 1) + 1 };
+    }),
+  );
+/** Os alvos do Montar no dedo e o mínimo de cada um: 44 × 44, menos onde a linha não tem essa altura. */
+const ALVOS = [
+  ['.aberto-voltar', 44, 44],
+  ['.seletor-de-dias [role="tab"]', 43, 44],
+  ['.seletor-de-dias .semana-setas button', 44, 44],
+  ['.montar-mover button', 44, 44],
+  ['.montar-mais-info', 44, 44],
+  ['.montar-trocar', 44, 44],
+  ['.montar-tirar', 44, 44],
+  ['.montar-demanda .arrasto-alca', 44, 44],
+  ['.coluna-claquete .arrasto-alca', 44, 44],
+  // a alça da pessoa: até a pílula do nome, que também responde
+  ['.coluna-pessoa .arrasto-alca', 32, 44],
+  ['.coluna-producao .mover-menu button', 44, 44],
+  ['.coluna-mais', 44, 44],
+  ['input.hora', 44, 44],
+  ['input.sem-editor', 44, 44],
+  // a ilha: da linha da pessoa até a primeira claquete; o "×": a linha da info (36 px e o fio) e a do aviso (com o vão)
+  ['input.ilha', 44, 25],
+  ['.montar-info .montar-apagar', 44, 36],
+  ['.montar-avisos .montar-apagar', 44, 38],
+];
+/** A linha de base do texto de cada elemento, na tinta: a linha de pixels em que mais letra acaba. A conta pelo CSS não
+    serve: o navegador arredonda o texto de um campo de um jeito e o do resto de outro. */
+async function linhasDeBase(p, seletor) {
+  const textos = await p.locator(seletor).evaluateAll((els) =>
+    els.filter((el) => el.getClientRects().length).map((el) => {
+      const r = el.getBoundingClientRect();
+      const texto = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode();
+      const faixa = document.createRange();
+      if (texto) faixa.selectNodeContents(texto);
+      const { x, width } = texto ? faixa.getBoundingClientRect() : r;
+      return { nome: (el.textContent || el.value || el.placeholder).trim().slice(0, 30), x, largura: Math.min(width, 90), topo: r.top, pe: r.bottom };
+    }),
+  );
+  const foto = `data:image/png;base64,${(await p.screenshot()).toString('base64')}`;
+  const folha = await p.context().newPage();
+  const bases = await folha.evaluate(async ({ foto, textos, janela }) => {
+    const img = new Image();
+    img.src = foto;
+    await img.decode();
+    const k = img.width / janela;
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+    c.drawImage(img, 0, 0);
+    return textos.map(({ x, largura, topo, pe }) => {
+      // sem a borda do botão nem o sublinhado do campo
+      const de = Math.round((topo + 2) * k);
+      const [l, a] = [Math.max(1, Math.round(largura * k)), Math.round((pe - 2) * k) - de];
+      const { data } = c.getImageData(Math.round(x * k), de, l, a);
+      const tom = (i) => (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3;
+      const vezes = {};
+      for (let i = 0; i < l * a; i++) vezes[Math.round(tom(i))] = (vezes[Math.round(tom(i))] ?? 0) + 1;
+      const fundo = Number(Object.entries(vezes).sort((q, r) => r[1] - q[1])[0][0]);
+      const tinta = Array.from({ length: a }, (_, y) => Array.from({ length: l }, (_, i) => Math.abs(tom(y * l + i) - fundo)).reduce((q, r) => q + r, 0));
+      const cai = tinta.map((t, y) => t - (tinta[y + 1] ?? 0));
+      return (de + cai.indexOf(Math.max(...cai)) + 1) / k;
+    });
+  }, { foto, textos, janela: p.viewportSize().width });
+  await folha.close();
+  await p.bringToFront();
+  return textos.map((t, i) => ({ ...t, y: bases[i] })).filter((t) => t.pe <= p.viewportSize().height);
+}
+/** Os textos lado a lado têm a mesma linha de base. */
+const naMesmaBase = (textos, onde) => {
+  for (const a of textos) for (const b of textos) if (a.topo < (b.topo + b.pe) / 2 && a.pe > (b.topo + b.pe) / 2) assert.ok(a.y === b.y, `${onde}: "${a.nome}" na linha de base ${a.y}, "${b.nome}" na ${b.y}`);
+};
+/** Nada na tela fala do Trello: o texto, a dica e o nome para o leitor de tela. */
+const semTrello = async (p, onde) =>
+  assert.deepEqual(await p.locator('.montar-pagina').evaluate((m) => [m, ...m.querySelectorAll('*')].flatMap((e) => [...e.attributes].filter((a) => /^(title|data-dica|aria-.*|placeholder|alt)$/.test(a.name)).map((a) => a.value).concat(e === m ? e.textContent : [])).filter((t) => /trello/i.test(t))), [], `${onde}: nenhuma menção ao Trello`);
+async function asMedidasDaRevisao(navegador, url, api) {
+  const dia = mais(segunda, 37);
+  const outro = mais(dia, 1);
+  const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
+  const posicao = (id, turno, editor, horario, demandas = [], avisos = []) => ({ id, turno, editor, ilha: '', horario, demandas: demandas.map((texto, i) => ({ id: `${id}-d${i}`, texto })), avisos: avisos.map((texto, i) => ({ id: `${id}-a${i}`, texto })) });
+  const gravar = async (quando, pre = 'rev', d = diaMes(quando)) => assert.equal((await fetch(`${api}/montar-pauta?dia=${quando}`, { method: 'PUT', headers: h, body: JSON.stringify({ recado: '', posicoes: [
+    posicao(`${pre}-1`, 'manha', 'Rui Teixeira', '6h às 15h', [`Noite de Gala ${d} (DP)`, 'OBS: com a trilha nova', `Corujão ${d}`], ['chega cedo', 'sai cedo']),
+    posicao(`${pre}-2`, 'manha', '', '6h às 15h', [`Terra Viva ${d} (A)`]),
+    posicao(`${pre}-3`, 'tarde', 'Elis Furtado', '14h às 23h', []),
+  ] }) })).status, 200);
+  await gravar(dia);
+  const caixa = (p, seletor) => p.locator(seletor).first().boundingBox();
+  const topo = async (p, seletor) => Math.round((await caixa(p, seletor)).y * 2) / 2;
+
+  for (const [largura, altura, opcoes] of [[390, 844, { hasTouch: true, isMobile: true }], [768, 1024, { hasTouch: true }], [820, 1180, { hasTouch: true }], [1024, 768, {}], [1440, 900, {}], [1920, 1080, {}]]) {
+    const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/roteiros/novo', { viewport: { width: largura, height: altura }, ...opcoes });
+    // o voltar na altura da TelaDaEtapa e, nas três vistas, na vertical do título
+    await p.locator('.etapa-voltar').waitFor();
+    const seta = '.aberto-voltar svg';
+    const daEtapa = await caixa(p, seta);
+    await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), dia);
+    await p.locator('.montar-celula').nth(2).waitFor();
+    await p.locator('.coluna-producao').first().waitFor();
+    await p.waitForTimeout(400);
+    const doMontar = await caixa(p, seta);
+    const tituloDoMontar = await topo(p, '.montar-pagina h1');
+    assert.ok(Math.abs(doMontar.y - daEtapa.y) <= 1, `${largura}: a seta do voltar em y ${doMontar.y}, na TelaDaEtapa ${daEtapa.y}`);
+    const naVertical = async (onde) => assert.equal((await caixa(p, '.aberto-voltar')).x, (await caixa(p, '.montar-pagina h1')).x, `${largura}, ${onde}: o voltar começa na vertical do título`);
+    await naVertical('o Montar');
+    naMesmaBase(await linhasDeBase(p, '.montar-mais-recado, .estado-palavra, .montar-acoes > .botao'), `${largura}, o topo`);
+    for (const id of ['rev-1', 'rev-2', 'rev-3']) {
+      await p.locator(`[data-posicao-id="${id}"]`).scrollIntoViewIfNeeded();
+      const textos = await linhasDeBase(p, `[data-posicao-id="${id}"] :is(.cu-nome, input.editor, input.hora)`);
+      assert.equal(textos.length, 2, `${largura}: o nome e o horário de ${id} estão à vista`);
+      naMesmaBase(textos, `${largura}, a posição ${id}`);
+    }
+    await p.evaluate(() => scrollTo(0, 0));
+
+    await semTrello(p, `${largura}, o Montar`);
+    // a posição sem editor na mesma linha das outras, e nada anda com o foco no horário
+    const naCelula = async (id, s) => Math.round((await caixa(p, `[data-posicao-id="${id}"] ${s}`)).y - (await caixa(p, `[data-posicao-id="${id}"]`)).y);
+    for (const s of ['.cu-bolinha', '.montar-horario', '.montar-sub', '.montar-demanda']) assert.equal(await naCelula('rev-2', s), await naCelula('rev-1', s), `${largura}: "${s}" da posição sem editor na altura das outras`);
+    const cartoes = await naCelula('rev-1', '.montar-demanda');
+    const hora = p.locator('[data-posicao-id="rev-1"] input.hora');
+    await hora.focus();
+    await p.locator('.montar-da-hora').waitFor();
+    assert.equal(await naCelula('rev-1', '.montar-demanda'), cartoes, `${largura}: as claquetes não andam com o foco no horário`);
+    await hora.fill('de manhã');
+    await hora.blur();
+    await p.locator('.montar-da-hora.montar-alerta').waitFor();
+    assert.equal(await naCelula('rev-1', '.montar-demanda'), cartoes, `${largura}: nem com o horário que não se entende`);
+    await hora.fill('6h às 15h');
+    await hora.blur();
+    await p.waitForTimeout(800);
+
+    if (opcoes.hasTouch) {
+      for (const [seletor, larguraMinima, alturaMinima] of ALVOS) {
+        const areas = await areasDoDedo(p, seletor);
+        assert.ok(areas.length, `${largura}: "${seletor}" está na tela`);
+        for (const a of areas) assert.ok(a.noCentro && a.largura >= larguraMinima && a.altura >= alturaMinima, `${largura}: "${seletor}" (${a.nome}) responde em ${a.largura} × ${a.altura}, esperava ${larguraMinima} × ${alturaMinima}`);
+      }
+      await p.evaluate(() => scrollTo(0, 0));
+      await semRolagemDeLado(p, `alvos ${largura}`);
+    }
+
+    // o título e o voltar no mesmo ponto no Montar, no Conferir e na publicada
+    if (largura !== 1920) {
+      await p.getByRole('button', { name: 'Conferir e publicar' }).click();
+      await p.locator('.conferir').waitFor();
+      await p.waitForTimeout(300);
+      await semTrello(p, `${largura}, o Conferir`);
+      const pontos = async () => [Math.round((await caixa(p, seta)).y), Math.round(await topo(p, '.montar-pagina h1'))];
+      const doTitulo = [Math.round(doMontar.y), Math.round(tituloDoMontar)];
+      assert.deepEqual(await pontos(), doTitulo, `${largura}: o voltar e o título do Conferir no ponto do Montar`);
+      await naVertical('o Conferir');
+      await p.getByRole('button', { name: /^Publicar/ }).click();
+      await p.locator('.publicada').waitFor();
+      await p.waitForTimeout(300);
+      assert.deepEqual(await pontos(), doTitulo, `${largura}: e os da publicada`);
+      await naVertical('a publicada');
+      naMesmaBase(await linhasDeBase(p, '.bloco-topo:first-child :is(.cu-nome, .bloco-sem-editor, .bloco-horario)'), `${largura}, a publicada`);
+      await semTrello(p, `${largura}, a publicada`);
+    }
+    assert.deepEqual(erros, [], `medidas ${largura}: erros na página`);
+    await ctx.close();
+  }
+
+  // a claquete que foi para outra posição não volta com o Desfazer da posição tirada
+  // (num dia sem publicação: a claquete publicada não volta para a lista)
+  const semPublicar = mais(dia, 2);
+  const d = diaMes(semPublicar);
+  await gravar(semPublicar, 'dup');
+  const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${semPublicar}`);
+  const gala = `Noite de Gala ${d} (DP)`;
+  await p.locator('.montar-celula').nth(2).waitFor();
+  await p.locator('[data-posicao-id="dup-1"]').hover();
+  await p.getByRole('button', { name: 'Tirar a posição de Rui Teixeira' }).click();
+  await p.keyboard.press('/');
+  await p.getByRole('searchbox', { name: 'Buscar no dia' }).fill(`noite de gala ${d}`);
+  await escolherNoBalao(p.getByRole('region', { name: 'Em produção' }).getByLabel(`Pôr ${gala} em…`), 'posicao:dup-3');
+  await p.locator('[data-posicao-id="dup-3"] .montar-claquete', { hasText: gala }).waitFor();
+  await p.locator('.desfazer', { hasText: 'saiu com as claquetes' }).getByRole('button', { name: 'Desfazer' }).click();
+  await p.locator('[data-posicao-id="dup-1"]').waitFor();
+  await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.id, x.demandas]), [['dup-1', [`Corujão ${d}`]], ['dup-2', [`Terra Viva ${d} (A)`]], ['dup-3', [gala]]], 'a posição volta sem a que já está no dia, e sem a info dela'));
+  await p.getByRole('searchbox', { name: 'Buscar no dia' }).press('Escape');
+  await esperarGuardar(p);
+
+  // marcar a ausência relê o dia: quem já foi para a conferência fica nela
+  await p.getByRole('button', { name: '+ marcar ausência' }).click();
+  const dialogo = p.getByRole('dialog', { name: 'Marcar ausência' });
+  await dialogo.getByLabel('Quem').fill('Gil Moura');
+  await dialogo.getByRole('radio', { name: 'Folga' }).click();
+  let segurar = true;
+  let leituras = 0;
+  await ctx.route((u) => u.pathname === '/api/montar-pauta', async (r) => {
+    if (r.request().method() === 'GET') {
+      leituras++;
+      while (segurar) await new Promise((ok) => setTimeout(ok, 50));
+    }
+    await r.continue().catch(() => {});
+  });
+  await dialogo.getByRole('button', { name: 'Marcar folga' }).click();
+  await dialogo.waitFor({ state: 'detached' });
+  await ate(async () => assert.ok(leituras > 0, 'a ausência relê o dia'));
+  await p.getByRole('button', { name: 'Conferir e publicar' }).click();
+  await p.locator('.conferir').waitFor();
+  segurar = false;
+  await p.waitForTimeout(700);
+  assert.equal(await p.locator('.conferir').count(), 1, 'a releitura do mesmo dia não tira da conferência');
+
+  // o endereço muda no meio da conferência: a grade volta na hora, esmaecida, até o outro dia chegar
+  segurar = true;
+  await p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), outro);
+  await p.locator('.parado-na-troca[inert] .montar-grade').waitFor();
+  assert.equal(await p.locator('.conferir').count(), 0);
+  segurar = false;
+  await p.locator('.dia-vazio').waitFor();
+  assert.deepEqual(erros, [], 'revisão: erros na página');
+  await ctx.close();
+
+  // no dedo, o motivo do Distribuir desligado fica à vista
+  assert.equal((await fetch(`${api}/montar-pauta/escolher?dia=${outro}`, { method: 'POST', headers: h, body: JSON.stringify({ claquete: `Mundo Animal ${diaMes(outro)} (P)` }) })).status, 200);
+  const cel = await abrir(navegador, url, BIA, `#/pauta/montar/${outro}`, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await cel.p.getByRole('region', { name: 'Para distribuir' }).getByText('Ninguém escalado no dia para receber', { exact: false }).waitFor();
+  await cel.ctx.close();
+  console.log('ok: as medidas da revisão (o voltar, o título, o horário, os alvos do dedo), a claquete uma vez só e a conferência que não some');
 }
 
 async function principal() {
@@ -1659,6 +1924,8 @@ async function principal() {
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     // SO=373 roda só a Escala da edição separada da pauta
     if (process.env.SO === '373') return void (await escalaDaEdicao(navegador, s.url, s.api));
+    // SO=revisao roda só as medidas e os casos da revisão da tela nova
+    if (process.env.SO === 'revisao') return void (await asMedidasDaRevisao(navegador, s.url, s.api));
     // SO=332 roda só o começo (as ilhas e o rascunho) e a lateral com os números na Inter (#332)
     if (process.env.SO === '332') {
       await cadastrarAsIlhas(navegador, s.url, s.api);
@@ -1666,7 +1933,7 @@ async function principal() {
       await montarPeloTeclado(navegador, s.url);
       return void (await lateralEInter(navegador, s.url));
     }
-    // SO=dia-vazio roda só as ilhas e o dia vazio: o Repetir (com as notas uma por linha, #638) e o colar da planilha
+    // SO=dia-vazio roda só as ilhas e o dia vazio: o Repetir (com o motivo do que falta na dica, #638) e o colar da planilha
     // (#129, #130, #630). No fluxo inteiro, os dois vêm depois do colunaEArrastar
     if (process.env.SO === 'dia-vazio') {
       await cadastrarAsIlhas(navegador, s.url, s.api);
@@ -1694,6 +1961,7 @@ async function principal() {
     await ladoALado(navegador, s.url, s.api);
     await pracaDoProdutor(navegador, s.url, s.api, s.db);
     await escalaDaEdicao(navegador, s.url, s.api);
+    await asMedidasDaRevisao(navegador, s.url, s.api);
   } catch (e) {
     falhou = true;
     console.error(e);

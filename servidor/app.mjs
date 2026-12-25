@@ -20,7 +20,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
+import { casaComAProducao, chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, resumoDaProducao, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -1476,7 +1476,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
     const comDia = producoesComDia(cruzarComAProducao(linhas, ps, semPracaDaPauta));
-    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
+    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comDia }));
   }
   /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
   function comAsVersoesLidas(ps) {
@@ -4586,7 +4586,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * As claquetes do Montar a pauta (#199, ADR 0008), só para a coordenação. GET /api/montar-pauta/claquetes?dia= (sem
    * ele, amanhã) devolve `claquetes`, as das Produções perto do dia que ainda não estão nele (claquetesParaEscolher), e
-   * `producoesDoDia` (o Montar cruza com elas o que está escrito), `deFora`, o que o Teable tem no dia e não casa com
+   * `paraDistribuir` (a etapa, as praças e o Trello de cada item da lista, pelo id), `producoesDoDia` (o Montar cruza com elas o que está escrito), `deFora`, o que o Teable tem no dia e não casa com
    * uma Produção (as tarefas e as claquetes sem Produção, que a Pauta não mostra e a publicação não apaga), ou null com
    * o Postgres fora do ar (o motivo em `erroDeFora`).
    * POST /api/montar-pauta/casam?dia= { textos } diz quais casam ({ casam: [bool] }): o colar da planilha (#130) só põe
@@ -4606,7 +4606,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const ps = comAsVersoesLidas(producoesPerto(dia));
     const lido = escala.lerDia(dia);
-    const noDiaTextos = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...distribuicao.paraDistribuir(dia).map((d) => d.texto)];
+    const naLista = distribuicao.paraDistribuir(dia);
+    const noDiaTextos = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...naLista.map((d) => d.texto)];
     const noDia = producoesComDia(
       cruzarComAProducao(
         noDiaTextos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t, data: dia })).filter(Boolean),
@@ -4614,7 +4615,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         semPracaDaPauta,
       ),
     );
-    const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { comCard: producoes.comCard(desdeOCruzamento(dia)), noDia }));
+    const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { noDia }));
+    // as de "Para distribuir" saem de `claquetes`, mas a coluna mostra a etapa e as praças delas também
+    const paraDistribuir = Object.fromEntries(
+      cruzarComAProducao(naLista.map((d) => linhaDaPauta({ id: d.id, claquete: d.texto, data: dia })).filter(Boolean), ps, semPracaDaPauta).flatMap(({ id, producoes: dela }) => {
+        const resumo = resumoDaProducao(dela);
+        return resumo ? [[id, { etapa: resumo.etapa, pracas: [...resumo.pracas].sort() }]] : [];
+      }),
+    );
     let deFora = null;
     let erroDeFora;
     try {
@@ -4627,7 +4635,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10").
     // A arquivada vai marcada: não separa a claquete de código solto (chaveNoDia)
     const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro, etapa }) => ({ id, claquete, praca, entradaEm, versoesLidas, roteiro, ...(etapa === 'arquivada' ? { etapa } : {}) }));
-    return jsonComprimido(req, res, 200, { dia, claquetes: escolhas, producoesDoDia, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
+    return jsonComprimido(req, res, 200, { dia, claquetes: escolhas, paraDistribuir, producoesDoDia, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
   }
 
   async function rotaDeMontarAPauta(req, res, eu, acao = '') {

@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { ilhaDeCostume, ilhasQueCasam, quemEstaNaIlha, reconhecerIlha, rotuloDaIlha, salaPeloId, type Ilha } from '../modelo/ilhas';
 import type { PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
+import { nomeCurto } from '../modelo/cardResumido';
 import './campoDaIlha.css';
 
 /* A ilha da posição (#124): a lista das ilhas cadastradas, pelo teclado, como a dos editores. A de costume do editor
    (tirada do histórico) vem primeiro, marcada, e já escolhida quando o campo está vazio: Enter a confirma. Cada ilha
-   diz se está livre ou com quem naquele turno; a escolhida já ocupada vira um aviso embaixo. Escrever "46" ou
-   "avid46" acha a ilha; o que não é ilha do cadastro não fica (a ilha sai da lista). */
+   diz se está livre ou com quem naquele turno; a escolhida já ocupada vira um aviso ao lado dela, com o texto inteiro na
+   dica, e as claquetes não descem. Escrever "46" ou "avid46" acha a ilha; o que não é ilha do cadastro não fica (a ilha
+   sai da lista). */
 
 interface Props {
   p: PosicaoDaEscala;
@@ -50,6 +52,9 @@ export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois
   const turno = turnos.find((t) => t.id === p.turno)?.nome.toLowerCase() ?? p.turno;
   const lista = `ilhas-${p.id}`;
 
+  const valor = escrito ?? (atual ? rotuloDaIlha(atual) : p.ilha ? 'ilha fora do cadastro' : '');
+  const dica = soLer ? 'sem ilha' : sugerida ? `${rotuloDaIlha(sugerida)}, de costume` : 'ilha';
+
   const escolher = (ilha: Ilha | null) => {
     mudar(ilha?.id ?? '');
     setEscrito(null);
@@ -73,8 +78,10 @@ export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois
         className={`montar-in ilha${p.ilha ? '' : ' sem-ilha'}`}
         data-posicao={p.id}
         data-campo="ilha"
-        value={escrito ?? (atual ? rotuloDaIlha(atual) : p.ilha ? 'ilha fora do cadastro' : '')}
-        placeholder={soLer ? 'sem ilha' : sugerida ? `${rotuloDaIlha(sugerida)}, de costume` : 'ilha'}
+        value={valor}
+        placeholder={dica}
+        // a largura acompanha o texto (no navegador sem o field-sizing, pelo size)
+        size={Math.max(4, (valor || dica).length)}
         readOnly={soLer}
         spellCheck={false}
         autoComplete="off"
@@ -116,15 +123,13 @@ export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois
           }
         }}
       />
-      <div className="montar-sob">
-        {ocupada.length > 0 && (
-          <span className="montar-alerta">
-            ocupada: {nomes(ocupada)} na {turno}
-          </span>
-        )}
-        {atual?.nome && !ocupada.length && <span className="montar-leve">{atual.nome}</span>}
-        {!p.ilha && sugerida && !aberta && <span className="montar-leve">de costume: <b>{rotuloDaIlha(sugerida)}</b></span>}
-      </div>
+      {ocupada.length > 0 ? (
+        <span className="montar-alerta" title={`ocupada: ${nomes(ocupada)} na ${turno}`}>
+          ocupada: {ocupada.map((o) => nomeCurto(o.editor) || 'sem editor').join(' e ')}
+        </span>
+      ) : (
+        atual?.nome && <span className="montar-leve">{atual.nome}</span>
+      )}
       {aberta && opcoes.length > 0 && (
         <div className="menu montar-lista lista-ilhas" id={lista} role="listbox" aria-label="Ilhas cadastradas">
           {opcoes.map((o, k) => {

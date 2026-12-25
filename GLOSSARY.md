@@ -2290,13 +2290,13 @@ DA A B", "REDATOR VAI ACOMPANHAR", "ENTRA SÁBADO". O PROMeiro a reconhece porqu
 "vem", "deve" logo depois do sujeito) ou por uma palavra que continua a frase de cima. Vai com a claquete de antes, na
 mesma posição; sem claquete antes, fica na posição. Não é item da pauta: fica escondida no balão (o balão de fala,
 laranja quando tem texto), e o clique abre o texto ali mesmo. A info da claquete que fica **de fora** sai com ela. No
-Montar a pauta, é texto, aberto pelo "+ info" da claquete; a que o PROMeiro não leria como info grava com "OBS:" na
+Montar a pauta, é texto no card da claquete, aberto pelo botão de balão de fala dela; a que o PROMeiro não leria como info grava com "OBS:" na
 frente, para não virar tarefa.
 _Evitar_: instrução (o rótulo na tela é "info"), observação
 
 **De fora** (da Pauta):
 O que o Teable tem no dia e não aparece na Pauta, porque não casa com uma Produção: a **tarefa** e a claquete sem
-Produção, com as infos delas (ADR 0008). Nada é apagado; o Montar a pauta mostra o "N de fora", com a lista, só para a
+Produção, com as infos delas (ADR 0008). Nada é apagado; o Montar a pauta mostra o grupo "De fora", com o número e a lista, só para a
 **Produtor**, e o colar da planilha mostra riscado o que fica de fora.
 _Evitar_: escondido, ignorado, descartado
 
@@ -2332,7 +2332,7 @@ _Evitar_: migração, corte
 A seção da Pauta da edição em que a Produção fica sem dia, até quem monta a pauta levá-la para o dia e o editor (veja
 **Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
-por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
+por claquete, com a mesma lista "Em produção" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
 tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor
 do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
 o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha

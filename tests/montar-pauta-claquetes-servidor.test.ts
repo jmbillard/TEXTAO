@@ -46,9 +46,9 @@ const PAUTA_DO_TEABLE = [
   linha('recT4', 'COMUNICAÇÃO', 'Elis Furtado', SEXTA),
 ];
 
-type Escolha = { claquete: string; chave: string; pracas: string[]; etapa: string; noTrello: boolean; producoes: string[] };
+type Escolha = { claquete: string; chave: string; pracas: string[]; etapa: string; producoes: string[] };
 type DeFora = { id: string; editor: string; tipo: string; texto: string; infos: string[] };
-type Lista = { dia: string; claquetes: Escolha[]; deFora: DeFora[] | null; erroDeFora?: string };
+type Lista = { dia: string; claquetes: Escolha[]; deFora: DeFora[] | null; erroDeFora?: string; paraDistribuir: Record<string, { etapa: string; pracas: string[] }> };
 type Dia = { posicoes: { id: string; demandas: { id: string; texto: string }[] }[]; paraDistribuir: { id: string; texto: string }[] };
 
 describe('montar a pauta escolhendo claquetes (#199)', () => {
@@ -93,9 +93,8 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     // a Corujão já está no rascunho; a Festa Velha está arquivada
     expect(l.claquetes.map((c) => c.claquete)).toEqual(['Noite de Gala 27/11', 'Mundo Animal 30/11 SP']);
     const mundo = l.claquetes[1];
-    expect(mundo).toMatchObject({ pracas: ['G5', 'SP'], etapa: 'entrada', noTrello: true });
+    expect(mundo).toMatchObject({ pracas: ['G5', 'SP'], etapa: 'entrada' });
     expect(mundo.producoes).toHaveLength(2);
-    expect(l.claquetes[0].noTrello).toBe(false);
   });
 
   it('"de fora": o que o Teable tem no dia e não casa (a tarefa e a claquete sem Produção, com a info dela)', async () => {
@@ -122,7 +121,10 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     expect(r.status).toBe(200);
     const d: Dia = await r.json();
     expect(d.paraDistribuir.map((x) => x.texto)).toEqual(['Noite de Gala 27/11']);
-    expect((await lista()).claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP']);
+    const l = await lista();
+    expect(l.claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP']);
+    // a que saiu da lista continua com a etapa e as praças, pelo id do item
+    expect(l.paraDistribuir).toEqual({ [d.paraDistribuir[0].id]: { etapa: 'entrada', pracas: [] } });
   });
 
   it('escolher com a posição põe direto nela (antes de uma demanda, ou no fim), com o id que a tela mostrou', async () => {

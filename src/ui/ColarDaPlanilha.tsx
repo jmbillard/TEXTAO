@@ -131,7 +131,7 @@ export function ColarDaPlanilha({ dados, posicoes, jaFora, novoId, fechar, aplic
             ) : (
               <>
                 <p className="colar-resumo" role="status">
-                  Entendi <b>{contar(s!.posicoes, 'posição', 'posições')}</b>, <b>{contar(s!.demandas, 'demanda', 'demandas')}</b>, <b>{contar(s!.avisos, 'aviso', 'avisos')}</b> e <b>{contar(s!.ausencias, 'ausência', 'ausências')}</b>.{' '}
+                  Entendi <b>{contar(s!.posicoes, 'posição', 'posições')}</b>, <b>{contar(s!.demandas, 'claquete', 'claquetes')}</b>, <b>{contar(s!.avisos, 'aviso', 'avisos')}</b> e <b>{contar(s!.ausencias, 'ausência', 'ausências')}</b>.{' '}
                   <b>{s!.grafias}</b> {s!.grafias === 1 ? 'grafia vai' : 'grafias vão'} para o padrão.
                   {s!.vazias > 0 && ` ${contar(s!.vazias, 'bloco vazio fica', 'blocos vazios ficam')} de fora.`}
                 </p>

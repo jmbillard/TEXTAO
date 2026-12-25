@@ -194,7 +194,7 @@ describe('"para escalar" na Pauta (#424)', () => {
     expect(r.headers.get('content-encoding')).toBe('gzip');
     const montar = (await r.json()) as { claquetes: Record<string, unknown>[]; producoesDoDia: Record<string, unknown>[] };
     const daShow = montar.claquetes.find((c) => c.claquete === SHOW)!;
-    expect(Object.keys(daShow).sort()).toEqual(['chave', 'claquete', 'etapa', 'noTrello', 'pracas', 'producoes']);
+    expect(Object.keys(daShow).sort()).toEqual(['chave', 'claquete', 'etapa', 'pracas', 'producoes']);
     // com mais de uma Produção, a que dá o apelido vai escrita
     expect(montar.claquetes.find((c) => (c.producoes as string[]).length === 2)).toMatchObject({ comApelido: duas[0] });
     expect(montar.producoesDoDia.map((p) => p.id).sort()).toEqual([show, semData, ...duas].sort());

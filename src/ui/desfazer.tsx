@@ -36,6 +36,8 @@ export interface Desfazivel {
   prazo?: number;
   /** Um texto para levar daqui: o botão "Copiar texto", no lugar do Desfazer. */
   copiar?: string;
+  /** Outra ação no lugar do Desfazer (o "Abrir o dia" da pauta que não gravou). */
+  acao?: { rotulo: string; fazer: () => void };
 }
 
 /**
@@ -87,6 +89,11 @@ function Caixinha({ c, saindo = false, className = '', caixaRef }: { c: Desfaziv
         </button>
       )}
       {c.copiar !== undefined && <Copiar texto={c.copiar} />}
+      {c.acao && (
+        <button type="button" className="botao-texto desfazer-botao" onClick={c.acao.fazer}>
+          {c.acao.rotulo}
+        </button>
+      )}
       <button type="button" className="desfazer-fechar" aria-label="Fechar" onClick={c.fechar}>
         <Icone nome="fechar" tam={14} traco={2} />
       </button>

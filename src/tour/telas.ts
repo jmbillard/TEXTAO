@@ -150,11 +150,11 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   montar: {
     nome: 'Montar a pauta',
     passos: [
-      { id: 'dias', etapa: 'o dia', texto: 'Escolha o dia que você vai montar.', ancora: '.montar-abas' },
+      { id: 'dias', etapa: 'o dia', texto: 'Escolha o dia que você vai montar.', ancora: '.seletor-de-dias' },
       { id: 'claquetes', etapa: 'as claquetes', texto: 'As claquetes que vêm das Produções. Arraste uma para um editor.', ancora: '.montar-coluna .coluna-producoes' },
       { id: 'posicao', etapa: 'a posição', texto: 'Cada posição é um editor no turno, com a ilha e o horário. Solte a claquete aqui.', ancora: '.montar-grade .montar-celula' },
-      { id: 'recado', etapa: 'o recado', texto: 'O recado do dia aparece para todos na Pauta, como aviso.', ancora: '.montar-recado' },
-      { id: 'publicar', etapa: 'publicar', texto: 'Enquanto é rascunho, só a coordenação vê. Conferir e publicar leva para a equipe.', ancora: '.montar-acoes .botao.primario' },
+      { id: 'recado', etapa: 'o recado', texto: 'O recado do dia aparece para todos na Pauta, como aviso.', ancora: '.montar-recado, .montar-mais-recado' },
+      { id: 'publicar', etapa: 'publicar', texto: 'Enquanto é rascunho, só quem monta a pauta vê. Conferir e publicar leva para a equipe.', ancora: '.montar-acoes .botao.primario' },
     ],
   },
   filmes: {

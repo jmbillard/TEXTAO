@@ -12,7 +12,7 @@ import { diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta } from 
 import './montarPauta.css';
 
 /* "Para escalar" na Pauta da edição (#424, ADR 0013): as Produções sem dia, só para quem monta a pauta. É a mesma lista
-   "Das Produções" do Montar a pauta (ClaquetesDasProducoes, sem o "+": a Pauta não tem "Para distribuir"), com o mesmo
+   "Em produção" do Montar a pauta (ClaquetesDasProducoes, sem o "+": a Pauta não tem "Para distribuir"), com o mesmo
    arrastar (arrastar.ts: no mouse, o cartão inteiro; no dedo, a alça) e o mesmo "Pôr em…" (o caminho no celular e
    pelo teclado). Recebe o bloco de cada editor do dia aberto da sanfona (EditorQueRecebe). Soltar leva a claquete para
    o dia e o editor, só no rascunho (decisão do usuário): a Pauta relê e a mostra "no rascunho" no bloco do editor, e a

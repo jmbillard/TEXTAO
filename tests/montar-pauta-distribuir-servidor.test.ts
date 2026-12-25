@@ -102,7 +102,7 @@ describe('montar a pauta: o Distribuir (#151)', () => {
     expect(d.distribuidas?.map((x) => `${x.texto} → ${x.editor} (${x.motivo})`)).toEqual([
       'Mundo Animal 30/11 (P) → Elis Furtado (pegou a atração em 25/11)',
       'Terra Viva 28/11 (A) → Gil Moura (pegou a atração em 26/11)',
-      'Cozinha Mágica 28/11 (P) → Elis Furtado (menos demandas)',
+      'Cozinha Mágica 28/11 (P) → Elis Furtado (menos claquetes)',
     ]);
     expect(d.paraDistribuir).toEqual([]);
     expect(resumo(d)).toEqual(['Rui Teixeira: COMUNICAÇÃO | CALHAUS', 'Elis Furtado: Mundo Animal 30/11 (P) | Cozinha Mágica 28/11 (P)', 'Gil Moura: COMUNICAÇÃO | Terra Viva 28/11 (A)', '(vaga): ', '(vaga): ']);

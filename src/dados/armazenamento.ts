@@ -2603,13 +2603,17 @@ export async function lerPautaDaEdicao(semanas: readonly string[]) {
 }
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);
+const LIMITE_DO_KEEPALIVE = 60_000;
 /**
  * Grava o rascunho do dia com as posições e o recado do dia (#125); o servidor grava o horário e a claquete no padrão e
  * devolve o dia gravado. Com a `base` (o dia como a tela o leu, #131), o servidor junta o que mudou desde ela com o que
  * outra pessoa gravou nesse meio-tempo; sem ela, troca o dia inteiro.
  */
-export const gravarRascunhoDoDia = (dia: string, posicoes: PosicaoDaEscala[], recado: string, base?: { posicoes: PosicaoDaEscala[]; recado: string }) =>
-  pedir<DiaDaEscala>(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body: JSON.stringify({ posicoes, recado, ...(base ? { base } : {}) }) });
+export const gravarRascunhoDoDia = (dia: string, posicoes: PosicaoDaEscala[], recado: string, base?: { posicoes: PosicaoDaEscala[]; recado: string }) => {
+  const body = JSON.stringify({ posicoes, recado, ...(base ? { base } : {}) });
+  // a gravação continua com a página fechando; o navegador recusa o keepalive com mais de 64 KB a caminho
+  return pedir<DiaDaEscala>(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body, keepalive: new Blob([body]).size < LIMITE_DO_KEEPALIVE });
+};
 /** Diz que uma pendência da conferência está certa (ou a reabre), pela chave (#127); devolve o dia. */
 export const marcarPendencia = (dia: string, chave: string, certo: boolean) => pedir<DiaDaEscala>(`/api/montar-pauta/conferida?dia=${dia}`, { method: 'POST', body: JSON.stringify({ chave, certo }) });
 /** Publica o rascunho gravado do dia, mesmo com pendências (#127); devolve o dia, com a publicação. */
@@ -2622,10 +2626,14 @@ export const desfazerAPublicacao = (dia: string) => pedir<DiaDaEscala>(`/api/mon
 const naColuna = (dia: string, acao: string, corpo: unknown) => pedir<DiaDaEscala>(`/api/montar-pauta/${acao}?dia=${dia}`, { method: 'POST', body: JSON.stringify(corpo) });
 /** Junta a lista escrita ou colada em "Para distribuir" (uma claquete por linha, no padrão). */
 export const juntarParaDistribuir = (dia: string, texto: string) => naColuna(dia, 'para-distribuir', { texto });
+/** O que a Produção diz da claquete na coluna do Montar a pauta: a etapa e as praças. */
+export type DaProducao = Pick<ClaqueteParaEscolher, 'etapa' | 'pracas'>;
 /** O que a lista das claquetes do Montar a pauta lê (#199). */
 export interface ClaquetesDoMontar {
   dia: string;
   claquetes: ClaqueteParaEscolher[];
+  /** o que a Produção diz de cada item de "Para distribuir", pelo id dele */
+  paraDistribuir?: Record<string, DaProducao>;
   /** as Produções perto do dia: o Montar cruza com elas o que está escrito, para o código das versões */
   producoesDoDia: ProducaoNaPauta[];
   /** null: o Postgres do Teable não respondeu (o motivo em erroDeFora) */

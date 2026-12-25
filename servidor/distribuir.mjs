@@ -111,14 +111,14 @@ export function criarDistribuicao(db, escala, chaveNoDia) {
     /** Move a demanda para outra posição (ou para outro lugar da mesma), antes de `antesDe` ou no fim. */
     mover(dia, demanda, posicao, antesDe, por) {
       const novas = moverDemanda(posicoesDe(dia), umId(demanda, 'a demanda'), umId(posicao, 'a posição'), antesDe ?? null);
-      if (!novas) throw erro('Essa demanda ou essa posição não existe mais.');
+      if (!novas) throw erro('Essa claquete ou essa posição não existe mais.');
       escala.gravarDia(dia, novas, por);
     },
 
     /** Devolve a demanda para "Para distribuir", com de quem era. */
     devolver(dia, demanda, por) {
       const tirada = tirarDemanda(posicoesDe(dia), umId(demanda, 'a demanda'));
-      if (!tirada) throw erro('Essa demanda não existe mais.');
+      if (!tirada) throw erro('Essa claquete não existe mais.');
       escala.gravarDia(dia, tirada.posicoes, por, undefined, () => porNaLista(dia, [{ id: tirada.demanda.id, texto: tirada.demanda.texto, deQuem: tirada.de }], por));
     },
 
