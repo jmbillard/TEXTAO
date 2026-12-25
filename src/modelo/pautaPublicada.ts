@@ -112,8 +112,8 @@ export interface MudancasDoRascunho {
   ondeEsta: (demanda: string) => { dia: string; editor: string } | null;
   /** a demanda saiu de um dia da pauta (escala_levadas) */
   ehLevada: (demanda: string) => boolean;
-  /** as que saíram destes dias, com a chave da claquete */
-  levadas: readonly { demanda: string; dia: string; editor: string; chave: string }[];
+  /** as que saíram destes dias, com a claquete como estava escrita ('' na info) */
+  levadas: readonly { demanda: string; dia: string; editor: string; claquete: string }[];
   /** a chave da claquete no dia, a mesma das `levadas` */
   chaveDe: ChaveDaClaquete;
 }
@@ -131,13 +131,22 @@ const mesmoLugar = (a: { dia: string; editor: string }, b: { dia: string; editor
  * @param linhas a pauta com os dias publicados (juntarAPublicada)
  */
 export function comORascunho(linhas: readonly LinhaDaPauta[], dias: readonly RascunhoDoDia[], m: MudancasDoRascunho): LinhaDaPauta[] {
+  // cada levada tira uma linha só: a de mesmo texto ou, se a pauta mudou a grafia dela, a de mesma chave. A chave é lida
+  // agora dos dois lados: ela muda quando a Produção é arquivada
+  const levadas = new Set<LinhaDaPauta>();
+  for (const x of m.levadas) {
+    if (!x.claquete || !m.ondeEsta(x.demanda)) continue;
+    const dali = linhas.filter((l) => l.tipo === 'claquete' && !l.id.startsWith(DO_PROMEIRO) && !levadas.has(l) && mesmoLugar(x, l));
+    const achada = dali.find((l) => nomeComparavel(l.texto) === nomeComparavel(x.claquete)) ?? dali.find((l) => m.chaveDe(l.texto, l.dia) === m.chaveDe(x.claquete, x.dia));
+    if (achada) levadas.add(achada);
+  }
   const saiu = (l: LinhaDaPauta) => {
     if (l.tipo === 'aviso') return false;
     if (l.id.startsWith(DO_PROMEIRO)) {
       const agora = m.ondeEsta(l.id.slice(DO_PROMEIRO.length));
       return !!agora && !mesmoLugar(agora, l);
     }
-    return l.tipo === 'claquete' && m.levadas.some((x) => mesmoLugar(x, l) && x.chave === m.chaveDe(l.texto, l.dia) && !!m.ondeEsta(x.demanda));
+    return levadas.has(l);
   };
   const ficam = linhas.filter((l) => !saiu(l));
   const novas = dias.flatMap((d) => linhasDoRascunho(d, m));

@@ -732,7 +732,8 @@ const viva = (p: ProducaoNaPauta) => p.etapa !== 'arquivada';
 /**
  * As claquetes da pauta com a Produção de cada uma, uma só por linha: a claquete com card do G5 e card de SP são duas
  * linhas. A linha que escreve a praça ("… SP") é do card dela, e a linha sem praça (ou com "Rede"), do card da praça
- * padrão; sem o card dessa praça, vale o de outra, o da primeira na ordem das siglas. A chave é a da claquete, com a
+ * padrão; sem o card dessa praça, vale o de outra, o da primeira na ordem das siglas, se nenhuma outra linha lida for a
+ * dele: o mesmo card nunca fica em duas claquetes, e a que sobra fica sem card. A chave é a da claquete, com a
  * tolerância da busca do editor pela pauta, nesta ordem: a exata; a sem a versão no fim; a sem a praça. Só as Produções
  * que entraram perto do dia da linha; com duas da mesma praça, a que entrou por último. A pauta grava "28/12 AH" como
  * "28/12 (AH)": a Produção de código solto, com o nome e o código da linha, passa à frente da outra da praça dela, se
@@ -752,6 +753,9 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     const primeira = lista.map((c) => c.praca()).sort((a, b) => a.localeCompare(b))[0];
     return aUltima(lista.filter((c) => c.praca() === primeira));
   };
+  // as linhas com o card de outra praça, e de quem é cada card: da linha da praça dele ou, sem ela, de uma claquete só
+  const emprestadas = new Map<LinhaDaPauta, { sem: LinhaDaPauta; chave: string }>();
+  const dono = new Map<string, string>();
   const cruzar = (l: LinhaDaPauta): LinhaDaPauta => {
     const perto = pertoDoDia(l.dia);
     const curta = chaveDoArquivo(l.semVersao);
@@ -767,17 +771,29 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     const escrita = pracaNaLinha(l.semVersao, pracas);
     const c = achar(escrita ?? padrao) ?? achar(null);
     const praca = escrita ?? c?.praca() ?? padrao;
-    if (!c) return { ...l, chave: comPracaNaChave(semPraca(curta), praca, pracas), producoes: [] };
+    const daLinha = escrita ?? padrao;
+    const sem = { ...l, chave: comPracaNaChave(semPraca(curta), daLinha, pracas), producoes: [] };
+    if (!c) return sem;
     // a praça padrão escrita na pauta ("Rede") sai do nome, menos quando o card a tem no nome dele ("… MG")
     const semPadrao = praca === padrao && !c.comAPadrao() ? semAPracaPadrao(l.semVersao, pracas) : l.semVersao;
     const semVersao = comAPraca(semPadrao, praca, pracas);
     const chave = comPracaNaChave(semPraca(chaveDoArquivo(semVersao)), praca, pracas);
-    return { ...l, chave, producoes: [c.p], ...(semVersao === l.semVersao ? {} : { semVersao, nome: l.versoes.length ? `${semVersao} ${codigoDasVersoes(l.versoes)}` : semVersao }) };
+    const cruzada: LinhaDaPauta = { ...l, chave, producoes: [c.p], ...(semVersao === l.semVersao ? {} : { semVersao, nome: l.versoes.length ? `${semVersao} ${codigoDasVersoes(l.versoes)}` : semVersao }) };
+    if (c.praca() === daLinha) dono.set(c.p.id, '');
+    else {
+      emprestadas.set(cruzada, { sem, chave: sem.chave });
+      const atual = dono.get(c.p.id);
+      if (atual === undefined || sem.chave < atual) dono.set(c.p.id, sem.chave);
+    }
+    return cruzada;
   };
   return aClaqueteDoRoteiro(
     linhas.map((l) => (l.tipo === 'claquete' ? cruzar(l) : l)),
     cruzar,
-  );
+  ).map((l) => {
+    const emprestada = emprestadas.get(l);
+    return emprestada && dono.get(l.producoes![0].id) !== emprestada.chave ? emprestada.sem : l;
+  });
 }
 
 /**

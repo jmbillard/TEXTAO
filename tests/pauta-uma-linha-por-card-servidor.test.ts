@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { lerVersoesConhecidas } from '../src/modelo/pauta';
 import { porProducoes } from './fixtures/producoes-falsas';
 
 const CHEFE = 'chefe@empresa.com';
@@ -46,7 +47,7 @@ async function subir({ comG5 = true } = {}) {
   const linhas = async (dia: string) => ((await (await pedir(`/api/pauta/dia?dia=${dia}`)).json()) as { linhas: Linha[] }).linhas.filter((l) => l.tipo === 'claquete');
   const vistas = async (dia: string) => (await linhas(dia)).map((l) => [l.nome ?? l.texto, l.editor, l.producoes.map((p) => (p.id === cards.sp ? 'SP' : 'G5')).join()]).sort((a, b) => a[0].length - b[0].length);
   const paraEscalar = async () => ((await (await pedir('/api/pauta/para-escalar')).json()).claquetes as { claquete: string; producoes: string[] }[]).map((c) => c.claquete);
-  return { pedir, cards, montar, publicar, linhas, vistas, paraEscalar };
+  return { db, pedir, cards, montar, publicar, linhas, vistas, paraEscalar };
 }
 
 describe('cada card na própria linha', () => {
@@ -122,5 +123,92 @@ describe('publicar com a praça', () => {
     await publicar(AMANHA);
     expect((await linhas(AMANHA)).map((l) => l.texto)).toEqual([FEIRA, `${FEIRA} SP`]);
     expect(await vistas(AMANHA)).toEqual([[FEIRA, 'Rui Teixeira', 'G5'], [`${FEIRA} SP`, 'Elis Furtado', 'SP']]);
+  });
+});
+
+describe('"PRACAS": o editor faz todas', () => {
+  const TODAS = `${FEIRA} PRACAS`;
+  const DE = { dia: AMANHA, editor: 'Rui Teixeira' };
+  const doisDias = async (s: Awaited<ReturnType<typeof subir>>) => {
+    await s.montar(AMANHA, [['a', 'Rui Teixeira', [TODAS, 'VEM PRONTA']], ['c', 'Gil Moura', []]]);
+    await s.montar(DEPOIS, [['b', 'Elis Furtado', []]]);
+    await s.pedir(`/api/montar-pauta/publicar?dia=${DEPOIS}`, {});
+  };
+  const doRascunho = async (s: Awaited<ReturnType<typeof subir>>, dia: string) => ((await (await s.pedir(`/api/montar-pauta?dia=${dia}`)).json()).posicoes as { editor: string; demandas: { texto: string }[] }[]).map((p) => [p.editor, p.demandas.map((d) => d.texto)]);
+  const estado = async (s: Awaited<ReturnType<typeof subir>>, dia: string) => (await (await s.pedir(`/api/montar-pauta?dia=${dia}`)).json()).estado;
+
+  it('são duas linhas do mesmo editor, nenhuma vai para o Para escalar, e publicar grava cada uma com o nome dela', async () => {
+    const s = await subir();
+    await doisDias(s);
+    expect(await s.paraEscalar()).toEqual([]);
+    await s.publicar(AMANHA);
+    expect(await s.vistas(AMANHA)).toEqual([[FEIRA, 'Rui Teixeira', 'G5'], [`${FEIRA} SP`, 'Rui Teixeira', 'SP']]);
+    expect(await doRascunho(s, AMANHA)).toEqual([['Rui Teixeira', [FEIRA, 'VEM PRONTA', `${FEIRA} SP`, 'VEM PRONTA']], ['Gil Moura', []]]);
+    expect(await estado(s, AMANHA)).toBe('publicado');
+  });
+
+  it('mudar uma de dia separa as duas; o desfazer devolve a "PRACAS" como estava', async () => {
+    const s = await subir();
+    await doisDias(s);
+    const antes = await doRascunho(s, AMANHA);
+    for (const [claquete, fica] of [[`${FEIRA} SP`, FEIRA], [FEIRA, `${FEIRA} SP`]]) {
+      const r = await (await s.pedir('/api/pauta/escalar', { claquete, dia: DEPOIS, editor: 'Elis Furtado', de: DE })).json();
+      expect(await doRascunho(s, AMANHA)).toEqual([['Rui Teixeira', [fica, 'VEM PRONTA']], ['Gil Moura', []]]);
+      expect(await doRascunho(s, DEPOIS)).toEqual([['Elis Furtado', [claquete, 'VEM PRONTA']]]);
+      expect((await s.pedir('/api/pauta/escalar/desfazer', { dia: DEPOIS, demanda: r.demanda.id, editor: 'Elis Furtado', volta: r.volta })).status).toBe(200);
+      expect(await doRascunho(s, AMANHA)).toEqual(antes);
+    }
+  });
+
+  it('trocar só o editor de uma, no mesmo dia já publicado: a outra fica, e publicar de novo não deixa a "PRACAS"', async () => {
+    const s = await subir();
+    await doisDias(s);
+    // publicado antes de o servidor separar: a publicação guardada ainda diz "PRACAS"
+    await s.publicar(AMANHA);
+    s.db.prepare("UPDATE escala_demandas SET texto = ? WHERE id = 'a-d0'").run(TODAS);
+    s.db.prepare("DELETE FROM escala_demandas WHERE id LIKE 'a-d%-SP'").run();
+    const guardada = s.db.prepare('SELECT id, posicoes FROM escala_publicacoes WHERE dia = ?').get(AMANHA) as { id: string; posicoes: string };
+    const posicoes = JSON.parse(guardada.posicoes) as { demandas: { id: string; texto: string }[] }[];
+    s.db.prepare('UPDATE escala_publicacoes SET posicoes = ? WHERE id = ?').run(JSON.stringify(posicoes.map((p) => ({ ...p, demandas: p.demandas.filter((d) => !d.id.endsWith('-SP')).map((d) => (d.id === 'a-d0' ? { ...d, texto: TODAS } : d)) }))), guardada.id);
+    expect(await s.vistas(AMANHA)).toEqual([[FEIRA, 'Rui Teixeira', 'G5'], [`${FEIRA} SP`, 'Rui Teixeira', 'SP']]);
+    expect((await s.pedir('/api/pauta/escalar', { claquete: `${FEIRA} SP`, dia: AMANHA, editor: 'Gil Moura', de: DE })).status).toBe(200);
+    expect(await s.vistas(AMANHA)).toEqual([[FEIRA, 'Rui Teixeira', 'G5'], [`${FEIRA} SP`, 'Gil Moura', 'SP']]);
+    await s.publicar(AMANHA);
+    expect(await s.vistas(AMANHA)).toEqual([[FEIRA, 'Rui Teixeira', 'G5'], [`${FEIRA} SP`, 'Gil Moura', 'SP']]);
+    expect((await s.linhas(AMANHA)).some((l) => l.texto.includes('PRACAS'))).toBe(false);
+  });
+
+  it('a que já está no dia pela "PRACAS" não entra de novo', async () => {
+    const s = await subir();
+    await doisDias(s);
+    for (const claquete of [FEIRA, `${FEIRA} SP`]) expect((await (await s.pedir('/api/pauta/escalar', { claquete, dia: AMANHA, editor: 'Gil Moura' })).json()).jaNoDia).toEqual({ editor: 'Rui Teixeira' });
+  });
+
+  it('em "Para distribuir", levar uma deixa a outra na lista, com o nome dela', async () => {
+    const s = await subir();
+    await s.montar(AMANHA, [['a', 'Rui Teixeira', []]]);
+    await s.pedir(`/api/montar-pauta/para-distribuir?dia=${AMANHA}`, { texto: TODAS });
+    expect((await (await s.pedir('/api/pauta/escalar', { claquete: `${FEIRA} SP`, dia: AMANHA, editor: 'Rui Teixeira' })).json()).demanda.texto).toBe(`${FEIRA} SP`);
+    const dia = await (await s.pedir(`/api/montar-pauta?dia=${AMANHA}`)).json();
+    expect(dia.paraDistribuir.map((d: { texto: string }) => d.texto)).toEqual([FEIRA]);
+  });
+});
+
+describe('a Produção arquivada depois de a claquete mudar de dia', () => {
+  it('a claquete não volta para o dia de antes', async () => {
+    const s = await subir();
+    const N = `${FEIRA} N`;
+    const [deN] = porProducoes(s.db, [N], { perto: hoje, praca: 'G5' });
+    // a pauta que veio de fora (a carga inicial) tem as duas no dia
+    [FEIRA, `${FEIRA} (N)`].forEach((texto, i) => {
+      const { versoes, semVersao } = lerVersoesConhecidas(texto, AMANHA);
+      s.db.prepare('INSERT INTO pauta_carga (dia, ordem, linha) VALUES (?, ?, ?)').run(AMANHA, i, JSON.stringify({ id: `rec${i}`, dia: AMANHA, editor: 'Rui Teixeira', tipo: 'claquete', texto, turno: null, versoes, semVersao }));
+    });
+    await s.montar(DEPOIS, [['b', 'Elis Furtado', []]]);
+    await s.publicar(DEPOIS);
+    expect((await s.pedir('/api/pauta/escalar', { claquete: `${FEIRA} (N)`, dia: DEPOIS, editor: 'Elis Furtado', de: { dia: AMANHA, editor: 'Rui Teixeira' } })).status).toBe(200);
+    s.db.prepare("UPDATE producoes SET etapa = 'arquivada' WHERE id = ?").run(deN);
+    expect((await s.linhas(AMANHA)).map((l) => l.texto)).toEqual([FEIRA]);
+    expect((await s.linhas(DEPOIS)).map((l) => l.texto)).toEqual([`${FEIRA} (N)`]);
   });
 });

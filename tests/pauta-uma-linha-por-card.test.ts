@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { chaveNoDia, claqueteComPraca, claquetesParaEscolher, cruzarComAProducao, linhaDaPauta, producoesComDia, type ProducaoNaPauta } from '../src/modelo/pauta';
 import { comORascunho, juntarAPublicada } from '../src/modelo/pautaPublicada';
+import { claquetesPorPraca, juntarDeNovo, separarLinhas, separarPosicoes } from '../src/modelo/pautaPorPraca';
 import { MARCA_TODAS, PRACAS_DE_FABRICA, semPracaNoFim } from '../src/modelo/pracas';
 
 const DIA = '2026-12-27';
@@ -22,9 +23,17 @@ describe('a linha da pauta é de um card só', () => {
   });
   it('"Rede" é do G5, e a palavra sai do nome', () => expect(cruzar(['Feira 28/12 REDE (AH)', 'Feira 28/12 Rede'], [SP, G5])).toEqual([['Feira 28/12 (AH)', 'g5'], ['Feira 28/12', 'g5']]));
   it('só com o card de SP, a linha sem praça é dele, e o nome mostra SP', () => {
-    for (const sp of [SP, SP_SEM_NOME]) expect(cruzar(['Feira 28/12 (AH)', 'Feira 28/12 REDE', 'Feira 28/12 SP'], [sp])).toEqual([['Feira 28/12 SP (AH)', 'sp'], ['Feira 28/12 SP', 'sp'], ['Feira 28/12 SP', 'sp']]);
+    for (const sp of [SP, SP_SEM_NOME]) expect(cruzar(['Feira 28/12 (AH)', 'Feira 28/12 REDE'], [sp])).toEqual([['Feira 28/12 SP (AH)', 'sp'], ['Feira 28/12 SP', 'sp']]);
   });
   it('só com o card do G5, a linha "SP" continua ligada a ele, como está escrita', () => expect(cruzar(['Feira 28/12 SP'], [G5])).toEqual([['Feira 28/12 SP', 'g5']]));
+  it('o mesmo card nunca fica em duas claquetes: a da praça dele, em qualquer dia da leitura, tira a emprestada', () => {
+    expect(cruzar(['Feira 28/12 SP', 'Feira 28/12 (AH)'], [G5])).toEqual([['Feira 28/12 SP', ''], ['Feira 28/12 (AH)', 'g5']]);
+    expect(cruzar(['Feira 28/12', 'Feira 28/12 SP'], [SP])).toEqual([['Feira 28/12', ''], ['Feira 28/12 SP', 'sp']]);
+    const [deSp] = cruzarComAProducao([linha('Feira 28/12 SP', 'a', DIA), linha('Feira 28/12', 'b', '2026-12-24')], [G5], semPraca, PRACAS_DE_FABRICA);
+    expect(deSp.producoes).toEqual([]);
+    // duas emprestadas: só uma fica com ele
+    expect(cruzar(['Feira 28/12 SP', 'Feira 28/12 IN'], [G5]).filter(([, id]) => id)).toHaveLength(1);
+  });
   it('o card do G5 que leva outra palavra dele no nome a mantém', () => expect(cruzar(['Feira 28/12 MG'], [card('mg', 'Feira 28/12 MG', 'G5')])).toEqual([['Feira 28/12 MG', 'mg']]));
   it('o Rio leva o "RIO" na frente, também quando o card não o traz', () => {
     const rj = card('rj', 'Feira 28/12', 'RJ');
@@ -91,8 +100,40 @@ describe('publicar e reler', () => {
   it('mudar a de SP de lugar no rascunho não leva a do G5', () => {
     const linhas = [linha('Feira 28/12', 't1', DIA, 'Ana Exemplo'), linha('Feira 28/12 SP', 't2', DIA, 'Ana Exemplo')];
     const chaveDe = chaves([G5, SP]);
-    const levadas = [{ demanda: 'd', dia: DIA, editor: 'Ana Exemplo', chave: chaveDe('Feira 28/12 SP', DIA) }];
+    const levadas = [{ demanda: 'd', dia: DIA, editor: 'Ana Exemplo', claquete: 'Feira 28/12 SP' }];
     const r = comORascunho(linhas, [{ dia: DIA, posicoes: posicao('Feira 28/12 SP').map((p) => ({ ...p, editor: 'Beto Fictício' })), paraDistribuir: [], publicada: null }], { ondeEsta: () => ({ dia: DIA, editor: 'Beto Fictício' }), ehLevada: () => true, levadas, chaveDe });
     expect(r.map((l) => [l.texto, l.editor])).toEqual([['Feira 28/12', 'Ana Exemplo'], ['Feira 28/12 SP', 'Beto Fictício']]);
+  });
+});
+
+describe('"PRACAS": o editor faz todas', () => {
+  const porPraca = (cards: ProducaoNaPauta[]) => (texto: string, dia: string) => claquetesPorPraca(texto, dia, cards, semPraca, PRACAS_DE_FABRICA);
+  const chaves = (cards: ProducaoNaPauta[]) => (texto: string, dia: string) => chaveNoDia(cards, dia, semPraca, PRACAS_DE_FABRICA)(texto);
+  const separar = (linhas: ReturnType<typeof linha>[], cards: ProducaoNaPauta[]) => cruzarComAProducao(separarLinhas(linhas, porPraca(cards), chaves(cards)), cards, semPraca, PRACAS_DE_FABRICA).map((l) => [l.id, l.texto, l.editor, l.producoes?.map((p) => p.id).join() ?? l.tipo]);
+
+  it('vira uma linha por card, com o mesmo editor, e as infos vão nas duas', () => {
+    expect(separar([linha('Feira 28/12 PRACAS (AH)', 't', DIA, 'Ana Exemplo'), linha('VEM PRONTA', 'i', DIA, 'Ana Exemplo'), linha('Show 29/12', 'x', DIA, 'Ana Exemplo')], [G5, SP_SEM_NOME])).toEqual([
+      ['t', 'Feira 28/12 (AH)', 'Ana Exemplo', 'g5'],
+      ['i', 'VEM PRONTA', 'Ana Exemplo', 'info'],
+      ['t-SP', 'Feira 28/12 SP (AH)', 'Ana Exemplo', 'sp'],
+      ['i-SP', 'VEM PRONTA', 'Ana Exemplo', 'info'],
+      ['x', 'Show 29/12', 'Ana Exemplo', ''],
+    ]);
+  });
+  it('só com um card, é a linha dele; sem nenhum, fica como está escrita', () => {
+    expect(separar([linha('Feira 28/12 PRACAS', 't')], [SP]).map(([, texto]) => texto)).toEqual(['Feira 28/12 SP']);
+    expect(separar([linha('Outra 28/12 PRACAS', 't')], [SP]).map(([, texto]) => texto)).toEqual(['Outra 28/12 PRACAS']);
+  });
+  it('a que também está escrita à parte no dia fica só com a escrita à parte', () => {
+    expect(separar([linha('Feira 28/12 PRACAS', 't', DIA, 'Ana Exemplo'), linha('Feira 28/12 SP', 's', DIA, 'Beto Fictício')], [G5, SP])).toEqual([['t', 'Feira 28/12', 'Ana Exemplo', 'g5'], ['s', 'Feira 28/12 SP', 'Beto Fictício', 'sp']]);
+  });
+  it('no rascunho, separar e juntar de novo devolve o que estava gravado', () => {
+    const posicoes = [{ id: 'p', turno: 'manha', editor: 'Ana Exemplo', ilha: '', horario: '6h às 15h', demandas: [{ id: 'a', texto: 'Show 29/12' }, { id: 'd', texto: 'Feira 28/12 PRACAS' }, { id: 'i', texto: 'VEM PRONTA' }], avisos: [] }];
+    const cards = [G5, SP];
+    const separadas = separarPosicoes(posicoes, DIA, porPraca(cards), chaves(cards)).map((p) => ({ ...p, demandas: p.demandas.map(({ id, texto }) => ({ id, texto })) }));
+    expect(separadas[0].demandas.map((d) => [d.id, d.texto])).toEqual([['a', 'Show 29/12'], ['d', 'Feira 28/12'], ['i', 'VEM PRONTA'], ['d-SP', 'Feira 28/12 SP'], ['i-SP', 'VEM PRONTA']]);
+    expect(juntarDeNovo(separadas, DIA, { id: 'd', texto: 'Feira 28/12 PRACAS' }, porPraca(cards))).toEqual(posicoes);
+    // com a de SP noutro lugar, não junta
+    expect(juntarDeNovo(separadas.map((p) => ({ ...p, demandas: p.demandas.filter((d) => d.id !== 'd-SP') })), DIA, { id: 'd', texto: 'Feira 28/12 PRACAS' }, porPraca(cards))).toBeNull();
   });
 });

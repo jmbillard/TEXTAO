@@ -1,0 +1,117 @@
+/* "Feira 28/12 PRACAS" na pauta quer dizer que aquele editor faz todas: vira uma claquete por card, cada uma com a praça
+   dela no nome, no mesmo dia e com o mesmo editor. A que também está escrita à parte no dia fica só com a escrita à
+   parte. A leitura não grava nada; mexer numa delas, ou publicar, grava as separadas (servidor/distribuir.mjs). O mesmo
+   módulo serve ao navegador e ao servidor. */
+import type { DemandaDaEscala, PosicaoDaEscala } from './escala.ts';
+import { claqueteComPraca, codigoDasVersoes, cruzarComAProducao, lerVersoesConhecidas, linhaDaPauta, pracaDoCard, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from './pauta.ts';
+import { MARCA_TODAS, pracasDoTrello, type Praca } from './pracas.ts';
+
+/** Uma das claquetes de uma linha "PRACAS"; `sufixo`, o que o id dela leva ('' na primeira, que fica com o da linha). */
+export interface ClaqueteDaPraca {
+  texto: string;
+  sufixo: string;
+}
+/** (texto, dia) => as claquetes de uma linha "PRACAS"; [] nas outras. */
+export type PorPraca = (texto: string, dia: string) => ClaqueteDaPraca[];
+/** (texto, dia) => a chave da claquete no dia (chaveNoDia). */
+type ChaveDaClaquete = (texto: string, dia: string) => string;
+
+const TODAS_NO_FIM = new RegExp(`\\s+${MARCA_TODAS}$`, 'i');
+
+/** As claquetes de uma linha "PRACAS", uma por praça que tem card, na ordem das praças; [] na que não diz "PRACAS" ou não
+    tem card. */
+export function claquetesPorPraca(texto: string, dia: string, producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string, pracas: readonly Praca[]): ClaqueteDaPraca[] {
+  const { versoes, semVersao } = lerVersoesConhecidas(texto, dia);
+  if (!TODAS_NO_FIM.test(semVersao)) return [];
+  const base = [semVersao.replace(TODAS_NO_FIM, ''), codigoDasVersoes(versoes)].filter(Boolean).join(' ');
+  return pracasDoTrello(pracas)
+    .flatMap(({ sigla }) => {
+      const daPraca = claqueteComPraca(base, sigla, pracas);
+      const l = linhaDaPauta({ id: '', claquete: daPraca, data: dia });
+      const [p] = (l && cruzarComAProducao([l], producoes, semPraca, pracas)[0]?.producoes) || [];
+      return p && pracaDoCard(p, pracas) === sigla ? [{ texto: daPraca, sigla }] : [];
+    })
+    .map(({ texto: t, sigla }, i) => ({ texto: t, sufixo: i ? `-${sigla}` : '' }));
+}
+
+/** Uma demanda separada de uma "PRACAS": `deTodas` é a demanda como está gravada. */
+export type DemandaSeparada = DemandaDaEscala & { deTodas?: DemandaDaEscala };
+type PosicaoSeparada = Omit<PosicaoDaEscala, 'demandas'> & { demandas: DemandaSeparada[] };
+
+const ehInfo = (texto: string) => tipoDaLinha(texto.trim(), false) === 'info';
+
+/**
+ * As posições do dia com cada "PRACAS" separada, as infos dela repetidas em cada uma. Os ids são sempre os mesmos: a
+ * primeira praça fica com o da demanda, e as outras levam a sigla no fim.
+ * @param so separa só esta demanda
+ */
+export function separarPosicoes(posicoes: readonly PosicaoDaEscala[], dia: string, porPraca: PorPraca, chaveDe: ChaveDaClaquete, so?: string): PosicaoSeparada[] {
+  const todas = new Map(posicoes.flatMap((p) => p.demandas).map((d) => [d.id, porPraca(d.texto, dia)] as const).filter(([, partes]) => partes.length));
+  if (!todas.size) return posicoes as PosicaoSeparada[];
+  const aParte = new Set(posicoes.flatMap((p) => p.demandas).filter((d) => !todas.has(d.id)).map((d) => chaveDe(d.texto, dia)));
+  return posicoes.map((p) => {
+    const demandas: DemandaSeparada[] = [];
+    for (let i = 0; i < p.demandas.length; i++) {
+      const d = p.demandas[i];
+      const partes = todas.get(d.id);
+      if (!partes || (so && d.id !== so)) {
+        demandas.push(d);
+        continue;
+      }
+      const infos: DemandaDaEscala[] = [];
+      while (p.demandas[i + 1] && ehInfo(p.demandas[i + 1].texto)) infos.push(p.demandas[++i]);
+      for (const { texto, sufixo } of partes) {
+        if (aParte.has(chaveDe(texto, dia))) continue;
+        demandas.push({ id: `${d.id}${sufixo}`, texto, deTodas: d }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+      }
+    }
+    return { ...p, demandas };
+  });
+}
+
+/** O contrário de separar: a "PRACAS" gravada de volta, quando as claquetes dela estão juntas na mesma posição, como a
+    separação as deixou; null quando não estão. */
+export function juntarDeNovo(posicoes: readonly PosicaoDaEscala[], dia: string, todas: DemandaDaEscala, porPraca: PorPraca): PosicaoDaEscala[] | null {
+  const [primeira, ...outras] = porPraca(todas.texto, dia);
+  const dona = posicoes.find((p) => p.demandas.some((d) => d.id === todas.id && d.texto === primeira?.texto));
+  if (!dona || !outras.every((o) => dona.demandas.some((d) => d.id === `${todas.id}${o.sufixo}` && d.texto === o.texto))) return null;
+  const daPrimeira = dona.demandas.findIndex((d) => d.id === todas.id);
+  const infos: string[] = [];
+  for (const d of dona.demandas.slice(daPrimeira + 1)) {
+    if (!ehInfo(d.texto)) break;
+    infos.push(d.id);
+  }
+  const saem = new Set(outras.flatMap((o) => [todas.id, ...infos].map((id) => `${id}${o.sufixo}`)));
+  return posicoes.map((p) => (p === dona ? { ...p, demandas: p.demandas.filter((d) => !saem.has(d.id)).map((d) => (d.id === todas.id ? { ...d, texto: todas.texto } : d)) } : p));
+}
+
+/**
+ * As linhas da pauta com cada "PRACAS" separada, como `separarPosicoes`, com as infos que vêm depois dela na mesma posição.
+ * @param outras os textos de outras fontes da pauta do mesmo dia (o publicado), que também valem como escritos à parte
+ */
+export function separarLinhas(linhas: readonly LinhaDaPauta[], porPraca: PorPraca, chaveDe: ChaveDaClaquete, outras: readonly { dia: string; texto: string }[] = []): LinhaDaPauta[] {
+  const todas = new Map(linhas.flatMap((l) => (l.tipo === 'claquete' ? [[l, porPraca(l.texto, l.dia)] as const] : [])).filter(([, partes]) => partes.length));
+  if (!todas.size) return [...linhas];
+  const naChave = (dia: string, texto: string) => `${dia}|${chaveDe(texto, dia)}`;
+  const dias = new Set([...todas.keys()].map((l) => l.dia));
+  const aParte = new Set([...linhas.filter((l) => l.tipo === 'claquete' && !todas.has(l)), ...outras].filter((l) => dias.has(l.dia) && !porPraca(l.texto, l.dia).length).map((l) => naChave(l.dia, l.texto)));
+  const infosDe = new Set<LinhaDaPauta>();
+  const saida: LinhaDaPauta[] = [];
+  linhas.forEach((l, i) => {
+    if (infosDe.has(l)) return;
+    const partes = todas.get(l);
+    if (!partes) return void saida.push(l);
+    const infos: LinhaDaPauta[] = [];
+    for (const x of linhas.slice(i + 1)) {
+      if (x.dia !== l.dia || x.editor !== l.editor || x.tipo === 'aviso') continue;
+      if (x.tipo !== 'info') break;
+      infos.push(x);
+      infosDe.add(x);
+    }
+    for (const { texto, sufixo } of partes) {
+      if (aParte.has(naChave(l.dia, texto))) continue;
+      saida.push({ ...l, id: `${l.id}${sufixo}`, texto, ...lerVersoesConhecidas(texto, l.dia) }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+    }
+  });
+  return saida;
+}

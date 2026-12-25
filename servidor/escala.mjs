@@ -152,7 +152,7 @@ export function criarEscala(db) {
       demanda TEXT PRIMARY KEY,
       dia TEXT NOT NULL,
       editor TEXT NOT NULL,
-      chave TEXT NOT NULL,
+      claquete TEXT NOT NULL,
       em TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS escala_levadas_dia ON escala_levadas (dia);
@@ -190,10 +190,10 @@ export function criarEscala(db) {
     publicar: db.prepare('INSERT INTO escala_publicacoes (id, dia, em, por, pendencias, posicoes, recado) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     desfazer: db.prepare('UPDATE escala_publicacoes SET desfeita_em = ? WHERE id = ?'),
     ondeEsta: db.prepare('SELECT p.dia, p.editor FROM escala_demandas d JOIN escala_posicoes p ON p.id = d.posicao WHERE d.id = ?'),
-    levada: db.prepare('INSERT INTO escala_levadas (demanda, dia, editor, chave, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (demanda) DO NOTHING'),
+    levada: db.prepare('INSERT INTO escala_levadas (demanda, dia, editor, claquete, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (demanda) DO NOTHING'),
     esquecerLevada: db.prepare('DELETE FROM escala_levadas WHERE demanda = ?'),
     ehLevada: db.prepare('SELECT 1 AS sim FROM escala_levadas WHERE demanda = ?'),
-    levadasDoPeriodo: db.prepare('SELECT demanda, dia, editor, chave FROM escala_levadas WHERE dia >= ? AND dia <= ?'),
+    levadasDoPeriodo: db.prepare('SELECT demanda, dia, editor, claquete FROM escala_levadas WHERE dia >= ? AND dia <= ?'),
     demandasNoPeriodo: db.prepare('SELECT p.dia, d.texto FROM escala_demandas d JOIN escala_posicoes p ON p.id = d.posicao WHERE p.dia >= ? AND p.dia <= ?'),
   };
   const porPosicao = (linhas) => {
@@ -321,11 +321,11 @@ export function criarEscala(db) {
     },
     /** Onde o rascunho põe a demanda agora: { dia, editor }, ou null. */
     ondeEsta: (demanda) => q.ondeEsta.get(demanda) ?? null,
-    /** Lembra de onde a claquete da pauta saiu (o primeiro lugar fica); `chave`, a da claquete sem a versão e a praça. */
-    levou: (demanda, { dia, editor, chave }) => void q.levada.run(demanda, dia, editor, chave, new Date().toISOString()),
+    /** Lembra de onde a claquete da pauta saiu (o primeiro lugar fica); `claquete`, como estava escrita ('' na info). */
+    levou: (demanda, { dia, editor, claquete }) => void q.levada.run(demanda, dia, editor, claquete, new Date().toISOString()),
     esquecerLevada: (demanda) => void q.esquecerLevada.run(demanda),
     ehLevada: (demanda) => !!q.ehLevada.get(demanda),
-    /** As que saíram dos dias do período: { demanda, dia, editor, chave }. */
+    /** As que saíram dos dias do período: { demanda, dia, editor, claquete }. */
     levadas: (primeiro, ultimo) => q.levadasDoPeriodo.all(primeiro, ultimo),
   };
 }
