@@ -1,7 +1,9 @@
 /* A sanfona com a espera da espiada (SanfonaComEspera.tsx). Só a página rola: nenhum dia tem altura máxima. O anel fica em volta da conta do dia, fora dela: não cobre,
    não empurra e não muda o tamanho de nada. */
 /* o dia vai até o pé da semana, para o cabeçalho dele ficar preso no alto enquanto ela passa; o que rola passa por baixo */
-.pr-sanfona[class~='sanfona'] { align-items: stretch; overflow-anchor: none; }
+.pr-sanfona[class~='sanfona'] { align-items: stretch; }
+/* ao trocar de dia, quem leva a página ao lugar é o useDiaDoComeco, em toda largura: a âncora do navegador brigaria com ele */
+.pr-corpo { overflow-anchor: none; }
 .pr-sanfona > [class~='sanfona-dia'], .pr-sanfona > * > [class~='sanfona-dia'] { gap: 0; }
 .pr-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; }
 /* o fundo só com a semana presa: o da página inteira, no ponto em que a faixa está (useFundoDoCabecalho) */

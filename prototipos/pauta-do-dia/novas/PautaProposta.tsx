@@ -609,6 +609,15 @@ function useNomeDaPauta(pagina: RefObject<HTMLElement | null>) {
   }, [pagina]);
 }
 
+/** Mede como se as transições de dentro do elemento já tivessem acabado, e as deixa seguir de onde estavam. */
+function comAsTransicoesNoFim<T>(el: HTMLElement, medir: () => T): T {
+  const correndo = el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition).map((a) => ({ a, era: a.currentTime }));
+  for (const { a } of correndo) a.currentTime = a.effect?.getComputedTiming().endTime ?? null;
+  const medida = medir();
+  for (const { a, era } of correndo) a.currentTime = era;
+  return medida;
+}
+
 /** Outro dia aberto com a página rolada: ela volta ao alto da semana, para o dia novo aparecer do começo. No tablet e no
     celular, o dia curto encolheria a página de uma vez: a altura fica segura até a rolagem acabar. No computador, quem
     segura é a sanfona, que anima a altura. */
@@ -618,7 +627,8 @@ function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string
   if (era.current !== aberto && el && !computador) el.style.minHeight = `${el.offsetHeight}px`;
   useLayoutEffect(() => {
     const corpo = semana.current;
-    if (era.current === aberto || !corpo) return;
+    if (!corpo) return;
+    if (era.current === aberto) return void (corpo.style.minHeight = '');
     era.current = aberto;
     const topoDaSemana = () => corpo.querySelector('[class~="sanfona"]')?.getBoundingClientRect().top ?? 0;
     const behavior = semMovimento() ? 'instant' : 'smooth';
@@ -627,22 +637,29 @@ function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string
       const quadro = requestAnimationFrame(() => topoDaSemana() < 0 && window.scrollBy({ top: topoDaSemana(), behavior }));
       return () => cancelAnimationFrame(quadro);
     }
-    const pe = Math.max(...[...corpo.children].map((c) => c.getBoundingClientRect().bottom));
-    const fim = document.documentElement.scrollHeight - (corpo.getBoundingClientRect().bottom - pe) - window.innerHeight;
-    const alvo = Math.max(0, Math.min(window.scrollY + Math.min(0, topoDaSemana()), fim));
+    // o dia novo ainda está estreito, e estreito ele é muito mais alto: a medida é com as colunas já na largura final
+    const alvo = comAsTransicoesNoFim(corpo, () => {
+      const pe = Math.max(...[...corpo.children].map((c) => c.getBoundingClientRect().bottom));
+      const fim = document.documentElement.scrollHeight - (corpo.getBoundingClientRect().bottom - pe) - window.innerHeight;
+      return Math.max(0, Math.min(window.scrollY + Math.min(0, topoDaSemana()), fim));
+    });
     const soltar = () => (corpo.style.minHeight = '');
     if (Math.abs(alvo - window.scrollY) < 1) return void soltar();
     window.scrollTo({ top: alvo, behavior });
     if (behavior === 'instant') return void soltar();
     // quem não tem o `scrollend` solta pelo relógio
     const relogio = setTimeout(acabou, 1500);
-    function acabou() {
+    function parar() {
       clearTimeout(relogio);
       window.removeEventListener('scrollend', acabou);
+    }
+    function acabou() {
+      parar();
       soltar();
     }
     window.addEventListener('scrollend', acabou);
-    return acabou;
+    // outra troca no meio do deslize: a altura já está segura para ela, e quem solta é ela
+    return parar;
   }, [semana, aberto, computador]);
 }
 
