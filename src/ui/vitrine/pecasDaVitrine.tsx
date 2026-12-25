@@ -1593,9 +1593,9 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'campos',
     variacoes: [
       v('o campo', () => <ComValor inicial="{atracao}\\{claquete}">{(c, m) => <CampoDeCaminho rotulo="O output" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
-      v('em linhas', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>),
-      v('em linhas, com o botão dentro', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor>),
-      v('com o palpite incerto', () => <ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor>),
+      v('em linhas', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor></div>, { largo: true }),
+      v('em linhas, com o botão dentro', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor></div>, { largo: true }),
+      v('com o palpite incerto', () => <div className="vitrine-caminho"><ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor></div>, { largo: true }),
       v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\\{atracao}\\{claquete}" />, { largo: true }),
     ],
   },

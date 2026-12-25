@@ -162,3 +162,8 @@
   .vitrine-palco .pd-producao { grid-template-columns: minmax(0, 1fr); }
   .vitrine-palco .pd-producao-seletores { flex-wrap: wrap; }
 }
+/* o caminho em linhas ocupa a largura do cartão da Configuração; solto no palco, encolhia e quebrava as palavras */
+.vitrine-caminho { width: 520px; max-width: 100%; }
+/* o balão em linha, no palco do celular: o pé quebra a linha antes de partir o "Cancelar" */
+.vitrine-palco .resumo-do-mandar-pe { flex-wrap: wrap; }
+.vitrine-palco .resumo-do-mandar-pe > .botao-texto { white-space: nowrap; }
