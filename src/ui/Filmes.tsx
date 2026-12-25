@@ -26,6 +26,7 @@ import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "
 import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira, type FileiraDaPrevia, type Lado } from "../filmes/fileiraDaVez";
 import { sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
+import { relerComAAbaAVista } from "./aoVivo";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { CRIAR_CARDS, ResumoDosCards } from "./ResumoDosCards";
@@ -253,8 +254,7 @@ function ListaDePrevias({
   useEffect(() => {
     ler();
     // quem está em cada prévia: a lista pergunta de novo de tempos em tempos (barato: só consulta o banco pela prévia que mudou)
-    const t = setInterval(reler, LISTA_MS);
-    return () => clearInterval(t);
+    return relerComAAbaAVista(reler, LISTA_MS);
   }, [ler, reler]);
 
   const subir = async (arquivo?: File) => {

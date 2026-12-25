@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
+import { PRODUCOES_MUDARAM, useAoMudar, type OpcoesDoAoMudar } from './aoVivo';
 import { apagarProducao, devolverProducao } from '../dados/armazenamento';
 import { apagarProducaoPelasPendencias, desfazerPassoDasPendencias } from '../dados/pendencias';
 import type { IdDaListaAResolver } from '../modelo/pendencias';
@@ -42,7 +42,7 @@ export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(apaga
 /** Relê as telas das Produções (as Produções, o Hoje, a Pauta) quando o apagar volta atrás (a recusa, o desfazer) e
     quando qualquer Produção, Roteiro ou dia da pauta publicada muda no servidor (#344: o evento único "mudou", também o
     do aviso do Trello; #589: a pauta publicada). */
-export const useRelerQuandoMudar = (reler: () => void) => useAoMudar({ producoes: true, roteiros: true, pautas: true }, reler);
+export const useRelerQuandoMudar = (reler: () => unknown, opcoes?: OpcoesDoAoMudar) => useAoMudar({ producoes: true, roteiros: true, pautas: true }, reler, opcoes);
 
 interface Caixinha {
   /** novo a cada abertura (o prazo recomeça) */

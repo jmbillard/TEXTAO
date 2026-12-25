@@ -270,7 +270,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                   {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
                     <span className="mono">
-                      <NomeDaClaquete naPauta nome={c.claquete} versoes={versoesDaClaqueteParaEscolher(c)} />
+                      <NomeDaClaquete naPauta daProducao nome={c.claquete} versoes={versoesDaClaqueteParaEscolher(c)} />
                     </span>
                     <span className="coluna-leitura coluna-etapa">
                       <BolinhaDeEstado estado={c.etapa} />

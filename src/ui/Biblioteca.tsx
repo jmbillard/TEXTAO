@@ -826,54 +826,53 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // #624: a leitura que falhou não é a Fila vazia. Com a lista já à vista, a falha da releitura não apaga nada; sem ela,
   // a tela diz que não leu e oferece o "Tentar de novo"
   const [naoLeu, setNaoLeu] = useState(false);
-  const carregar = () =>
-    armazenamento.listar().then(
-      (lista) => {
-        setRoteiros(lista);
-        setNaoLeu(false);
-      },
-      () => setNaoLeu(true),
-    );
   // o andamento dos cards (a etapa): junto com a fila, a cada minuto só com a aba à vista, e de novo quando a aba volta
-  // à vista ou ganha o foco. Com o aviso do Trello ligado, vem das Produções, ao vivo (#352); sem ele, da produção da
-  // arte, que o servidor guarda por 30 s
+  // à vista ou ganha o foco (o `useAoMudar`, abaixo). Com o aviso do Trello ligado, vem das Produções, ao vivo (#352);
+  // sem ele, da produção da arte, que o servidor guarda por 30 s
   const [andamento, setAndamento] = useState<Record<string, Andamento>>({});
   // a leitura mais nova vence (#352): a resposta de uma leitura antiga que chega depois não desfaz a mudança ao vivo
   const leituraDoAndamento = useRef(0);
   const lerOAndamento = useCallback(() => {
     const n = ++leituraDoAndamento.current;
-    void armazenamento.andamento().then((a) => n === leituraDoAndamento.current && setAndamento(a));
+    return armazenamento.andamento().then((a) => n === leituraDoAndamento.current && setAndamento(a));
   }, []);
   // vem também para a fila de revisão: quais roteiros estão na lista de prioridade
   const temRoteiros = !!roteiros?.length;
+  const haRoteiros = useRef(false);
+  haRoteiros.current = temRoteiros;
+  const carregar = () => {
+    // o andamento junto, sem esperar a lista voltar (#352); na primeira leitura, ele espera saber se há roteiro
+    const comAndamento = haRoteiros.current && document.visibilityState === 'visible' ? lerOAndamento() : null;
+    const lista = armazenamento.listar().then(
+      (l) => {
+        // a leitura igual à tela não redesenha a Fila
+        setRoteiros((antes) => (antes && JSON.stringify(antes) === JSON.stringify(l) ? antes : l));
+        setNaoLeu(false);
+      },
+      () => setNaoLeu(true),
+    );
+    return Promise.all([lista, comAndamento]);
+  };
   useEffect(() => {
     if (!temRoteiros) return;
     const ler = () => {
-      if (document.visibilityState === 'visible') lerOAndamento();
+      if (document.visibilityState === 'visible') void lerOAndamento();
     };
     ler();
     const t = setInterval(ler, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', ler);
-    window.addEventListener('focus', ler);
     // a prioridade mudada à mão (#247): o "N prioridades" e o filtro contam de novo
     window.addEventListener(PRIORIDADE_MUDOU, ler);
     return () => {
       clearInterval(t);
-      document.removeEventListener('visibilitychange', ler);
-      window.removeEventListener('focus', ler);
       window.removeEventListener(PRIORIDADE_MUDOU, ler);
     };
-  }, [temRoteiros, roteiros, lerOAndamento]);
+  }, [temRoteiros, lerOAndamento]);
   useEffect(() => {
     void carregar();
   }, [chegou]);
   // ao vivo (#344): um roteiro ou uma Produção mudou no servidor (o Trello, outra pessoa, o Padeiro): a fila e a agenda
   // releem (o andamento vem junto)
-  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, () => {
-    void carregar();
-    // o andamento junto, sem esperar a lista voltar (#352: com o aviso do Trello, vem das Produções, ao vivo)
-    if (temRoteiros && document.visibilityState === 'visible') lerOAndamento();
-  });
+  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, carregar, { aoVoltar: true, aoFocar: true });
 
   // fila ao vivo: o que os colegas sobem aparece aqui na hora, com a mesma animação
   const [deOutros, setDeOutros] = useState<string[]>([]);
@@ -915,7 +914,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     let prazo: ReturnType<typeof setTimeout> | undefined;
     const recarregar = () => {
       clearTimeout(prazo);
-      prazo = setTimeout(() => void carregar(), 350);
+      // com a aba escondida, não: a volta à vista relê a Fila
+      prazo = setTimeout(() => document.visibilityState === 'visible' && void carregar(), 350);
     };
     const f = ouvirFila((e) => {
       if (e.tipo === 'cor') {

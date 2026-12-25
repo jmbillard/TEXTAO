@@ -3,7 +3,7 @@
    A praça é do roteiro e da Produção, não da Claquete: cada roteiro e cada card têm uma praça, e o que nasce sozinho
    segue a praça (a letra nova acha a anterior na mesma praça); associadas à mão (#494), as Produções de uma Claquete
    podem ser de praças diferentes (o card do filme e o da sessão que passa o filme). */
-import { chaveSemAsVersoes } from './versoesDoRoteiro.ts';
+import { chaveDoNome } from './versoesDoRoteiro.ts';
 import { pracasRegistradas, type Praca } from './pracas.ts';
 
 /** Até quantos dias antes da letra nova a Claquete da letra anterior pode ter nascido. */
@@ -19,7 +19,7 @@ const LETRA = /^[B-Z]$/;
  * @param letraGuardada a letra da meta do roteiro (#166), quando há
  */
 export function nomeSemALetra(nome: string, letraGuardada?: string | null, pracas: readonly Praca[] = pracasRegistradas()): { chave: string; letra: string } {
-  const k = chaveSemAsVersoes(String(nome ?? ''), pracas);
+  const k = chaveDoNome(String(nome ?? ''), pracas);
   const m = / ([B-Z])$/.exec(k);
   const chave = m ? k.slice(0, -2) : k;
   const letra = LETRA.test(letraGuardada ?? '') ? letraGuardada! : m ? m[1] : 'A';

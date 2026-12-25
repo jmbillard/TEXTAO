@@ -1580,7 +1580,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     setQuadro(e);
     if (guardar) void lembrarOQuadro(e);
   };
-  const reler = useRef<() => void>(() => {});
+  const reler = useRef<() => unknown>(() => {});
   // #411: as mudanças feitas na hora (o Produzir, o Entregar, as setas, o desfazer) vão por cima da releitura que não
   // as traz ainda; sem isso, o card piscava de volta à coluna velha e perdia o foco
   const mudancasNaHora = useRef(criarMudancasNaHora<CardDaProducao>());
@@ -1605,24 +1605,20 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     };
     // #507: com a tela lembrada à vista, a primeira leitura também é em segundo plano (o erro não apaga a tela)
     void ler(!lembrada);
-    reler.current = () => void ler(false);
+    reler.current = () => ler(false);
     // como a agenda: a cada minuto com a aba à vista, e de novo quando a aba volta à vista ou ganha o foco
     const deNovo = () => {
       if (document.visibilityState === 'visible') void ler(false);
     };
     const t = setInterval(deNovo, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', deNovo);
-    window.addEventListener('focus', deNovo);
     return () => {
       vivo = false;
       clearInterval(t);
-      document.removeEventListener('visibilitychange', deNovo);
-      window.removeEventListener('focus', deNovo);
     };
   }, [edicao]);
 
   // #297: o desfazer do apagar (ou o apagar recusado) relê a tela
-  useRelerQuandoMudar(useCallback(() => reler.current(), []));
+  useRelerQuandoMudar(useCallback(() => reler.current(), []), { aoVoltar: true, aoFocar: true });
   const designer = lido?.voce.designer ?? null;
   // na edição (#236): o editor ligado à pessoa (o "meus cards" e o seu card) e quem muda o estado da edição
   const editor = edicao ? (pauta?.editor ?? null) : null;
