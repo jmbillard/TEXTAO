@@ -1,4 +1,4 @@
-import { createContext, Fragment, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
@@ -483,10 +483,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
   // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
-  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo. #499: a leitura rápida
-  // (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
-  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
-    const vale = artesDoCard.leitura();
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, e a releitura vai de novo depois. #499:
+  // a leitura rápida (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
+  const relerAoVivo = useRef(() => {});
+  const relerDepois = useCallback(() => relerAoVivo.current(), []);
+  relerAoVivo.current = () => {
+    const vale = artesDoCard.leitura(relerDepois);
     void lerOTexto();
     // #499: a lista das artes leve primeiro (as artes mudadas na hora), a rápida por cima
     let tomou = false;
@@ -501,7 +503,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       },
       () => {},
     );
-  });
+  };
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, relerDepois);
   useEffect(() => {
     if (!trocou) return;
     const t = setTimeout(() => setTrocou(null), TROCA_MS);
