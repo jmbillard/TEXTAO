@@ -3,7 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistoricos, tamanhosDoBanco } from './manutencao-do-banco.mjs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
 import { WebSocketServer } from 'ws';
@@ -8760,8 +8760,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function arquivo(req, res, caminho) {
     if (!estaticos) return json(res, 404, { erro: 'Não encontrado.' });
     const raiz = resolve(estaticos);
-    let alvo = resolve(join(raiz, normalize(decodeURIComponent(caminho))));
-    if (!alvo.startsWith(raiz) || !existsSync(alvo) || statSync(alvo).isDirectory()) alvo = join(raiz, 'index.html');
+    const nadaAqui = () => (res.writeHead(404, { 'cache-control': 'no-store' }), res.end());
+    let pedido;
+    try {
+      pedido = normalize(decodeURIComponent(caminho));
+    } catch {
+      return nadaAqui();
+    }
+    const daBuild = (a) => a.startsWith(join(raiz, 'assets'));
+    let alvo = resolve(join(raiz, pedido));
+    if (!alvo.startsWith(raiz + sep) || !existsSync(alvo) || statSync(alvo).isDirectory()) {
+      // o arquivo de outra versão: com a página no lugar dele, o navegador guardaria o HTML como se fosse o código
+      if (daBuild(alvo) || caminho.startsWith('/assets/')) return nadaAqui();
+      alvo = join(raiz, 'index.html');
+    }
     const ext = extname(alvo);
     // a cópia já comprimida na build (scripts/comprimir-dist.mjs), na melhor que o navegador aceita; sem ela, como está
     const aceita = String(req.headers['accept-encoding'] ?? '');
@@ -8771,7 +8783,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(copia ? { 'content-encoding': copia[0] } : {}),
       vary: 'accept-encoding',
       // o motor de OCR (uns 5 MB) fica um dia no navegador; o resto do site é conferido a cada visita
-      'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : caminho.startsWith('/ocr/') ? 'public, max-age=86400' : 'no-cache',
+      'cache-control': daBuild(alvo) ? 'public, max-age=31536000, immutable' : alvo.startsWith(join(raiz, 'ocr')) ? 'public, max-age=86400' : 'no-cache',
     });
     if (req.method === 'HEAD') return res.end();
     createReadStream(copia ? alvo + copia[1] : alvo).pipe(res);
