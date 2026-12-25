@@ -113,8 +113,14 @@
 .vitrine-palco .coluna-topo { width: 100%; max-width: 220px; }
 /* a barra tem a largura fixa da tela; na vitrine, menor, para caber na variação */
 .vitrine-barra-da-fileira .barra-da-fileira { position: static; transform: none; zoom: 0.72; }
-/* #460: os dois menus da folha lado a lado, no lugar (sem o portal) */
+/* #643: na variação estreita, as setas e o rótulo da barra cedem até o texto deles, e o rótulo quebra */
+.vitrine-barra-da-fileira .barra-da-fileira .seta { flex: 0 1 auto; min-width: max-content; }
+.vitrine-barra-da-fileira .barra-da-fileira-rotulo { flex: 0 1 auto; min-width: 0; text-align: center; white-space: normal; }
+/* #643: no palco estreito, o título que se escreve quebra (a letra do Retrô é mais larga) */
+.vitrine-palco .titulo-maquina { white-space: normal; }
+/* #460: os dois menus da folha lado a lado, no lugar (sem o portal); #643: eles cabem na variação estreita */
 .vitrine-menus-da-folha { position: relative; min-height: 720px; width: 100%; }
+.vitrine-menus-da-folha .menu.menu-de-contexto { min-width: 0; max-width: 100%; }
 /* o véu do recriar (#596) cobre a tela no app; na vitrine, o diálogo fica no palco */
 .vitrine-palco .janela-veu { position: static; width: 100%; padding: 0; background: none; animation: none; }
 /* #619: o véu rola por dentro (overflow: auto) e, sem o recuo, cortava a sombra de baixo do diálogo; aqui ela cabe
@@ -128,3 +134,10 @@
 /* a Ajuda aberta: o balão desce do "?" e precisa do lugar dele */
 .vitrine-ajuda { min-height: 130px; }
 .vitrine-ajuda .cfg-ajuda-texto { width: 280px; }
+/* #643: na folha a lista tem 300 px no mínimo; na variação estreita, a largura do palco */
+.vitrine-palco .lista-da-claquete.em-linha { min-width: 0; max-width: 100%; }
+/* #643: com o índice ao lado, o palco é estreito numa janela larga: as Produções das Pendências no arranjo do celular */
+@media (max-width: 900px) {
+  .vitrine-palco .pd-producao { grid-template-columns: minmax(0, 1fr); }
+  .vitrine-palco .pd-producao-seletores { flex-wrap: wrap; }
+}
