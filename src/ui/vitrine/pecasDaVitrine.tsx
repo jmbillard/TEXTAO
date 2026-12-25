@@ -94,7 +94,7 @@ import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
-import { LinkQuebrado } from '../LinkQuebrado';
+import { FaixaDoApagado, LinkQuebrado } from '../LinkQuebrado';
 import { TourDestaTela } from '../../tour/useTourDasTelas';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
@@ -1741,6 +1741,10 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a aba Filmes desligada', () => <LinkQuebrado caso={{ tipo: 'desligada', mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.' }} voltar={nada} destino="Prévias" />, { largo: true }),
       v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
     ],
+  },
+  FaixaDoApagado: {
+    grupo: 'avisos',
+    variacoes: [v('com o copiar', () => <FaixaDoApagado lapide={{ claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' }} texto="LOC: É festa na praça." />, { largo: true })],
   },
   LeituraDosFilmes: { grupo: 'avisos', variacoes: [v('a aba desligada', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true }} tentar={() => {}} />), v('a leitura que falhou', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'o servidor não respondeu.', desligada: false }} tentar={() => {}} />)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
