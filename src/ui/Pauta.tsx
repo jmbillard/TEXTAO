@@ -208,6 +208,31 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
   const celular = useFaixaDaSanfona() === 'celular';
   // o que sobrou sem editor (o cartão do dia), só para a coordenação e os editores (#172)
   const comSobra = !!dados && veOQueSobrou({ coordenacao: souCoordenacao(), editor: dados.voce.editor });
+  // o que pesa só se redesenha com o que é dele, e não a cada passo da troca
+  const mesa = useMemo(() => dados && <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />, [dados, aberto, abrir]);
+  const sanfona = useMemo(
+    () =>
+      dados && (
+        <SanfonaDaSemana
+          dias={diasDaSemana(segunda)}
+          aberto={aberto}
+          hoje={hoje}
+          peso={PESO_DO_DIA_ABERTO}
+          rotulo="Dias da pauta"
+          className="pauta-sanfona"
+          escolher={(d) => irPara({ dia: d })}
+          conta={(d) => {
+            const n = claquetesDoDia(dados.linhas, d, comSobra).length;
+            return { n, rotulo: `${n} ${n === 1 ? 'claquete' : 'claquetes'}` };
+          }}
+          vazio="nada ainda"
+          alturaNaTela
+          corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} turnos={dados.turnos} fora={dados.fora} abrir={abrir} agora={agora} />}
+          corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
+        />
+      ),
+    [dados, segunda, aberto, hoje, irPara, comSobra, abrir, agora],
+  );
   return (
     <div className={`pauta-corpo${estreia === 'depois' ? '' : ' estreia'}`} ref={raiz} aria-busy={!lida}>
       {!dados ? (
@@ -218,27 +243,11 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
             <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
           </LugarGuardado>
           <LugarGuardado segura={!troca.assentou} vez={aberto}>
-            <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
+            {mesa}
           </LugarGuardado>
           <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
           <LugarGuardado segura={!troca.assentou} vez={celular ? aberto : undefined}>
-            <SanfonaDaSemana
-              dias={dias}
-              aberto={aberto}
-              hoje={hoje}
-              peso={PESO_DO_DIA_ABERTO}
-              rotulo="Dias da pauta"
-              className="pauta-sanfona"
-              escolher={(d) => irPara({ dia: d })}
-              conta={(d) => {
-                const n = claquetesDoDia(dados.linhas, d, comSobra).length;
-                return { n, rotulo: `${n} ${n === 1 ? 'claquete' : 'claquetes'}` };
-              }}
-              vazio="nada ainda"
-              alturaNaTela
-              corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} turnos={dados.turnos} fora={dados.fora} abrir={abrir} agora={agora} />}
-              corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
-            />
+            {sanfona}
           </LugarGuardado>
           </ComParaEscalar>
         </>
