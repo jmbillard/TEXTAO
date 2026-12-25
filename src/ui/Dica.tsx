@@ -365,6 +365,8 @@ export function Dica() {
     // ----- o teclado
     const focou = (e: FocusEvent) => {
       const el = e.target instanceof Element ? e.target : null;
+      // #608: o dedo que segurava abriu uma janela (o Juntar pelo arrasto): a Dica do que ficou embaixo sai
+      if (s.aberta?.como === 'toque' && el?.closest('[aria-modal]')?.contains(s.aberta.alvo) === false) fechar();
       if (!el || !focoDoTeclado(el)) return;
       const alvo = alvoDe(e);
       if (alvo && alvo !== s.calada) mostrar(alvo, 'foco');

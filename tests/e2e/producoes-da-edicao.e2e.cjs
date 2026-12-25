@@ -18,6 +18,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { folgaDaLetra, itensDoMenuDoCard, noMenuDoCard, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
+const { assentou } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -295,7 +296,7 @@ async function aSombraEALargura(navegador, url) {
   await produzindo.locator('.prod-nada').waitFor({ state: 'visible', timeout: 5000 });
   assert.equal(await produzindo.evaluate((c) => getComputedStyle(c).backgroundColor), 'rgba(0, 0, 0, 0)', 'A-S3: a vazia aberta sem o painel até o pé');
   // #638: a vazia aberta não fica mais larga que a coluna com cards (a Entrada da Festa), e sem o botão do tamanho
-  await p.waitForTimeout(400);
+  await assentou(p);
   const larguras = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.prod-bloco[data-praca="RJ"] .prod-coluna')].map((c) => [c.dataset.coluna, Math.round(c.getBoundingClientRect().width)])));
   assert.ok(larguras.produzindo <= larguras.entrada && larguras.entregue <= larguras.entrada, `#638: as vazias abertas até a largura da Entrada (${JSON.stringify(larguras)})`);
   assert.equal(await produzindo.locator('.prod-tamanho').count(), 0, '#638: a vazia aberta sem o botão do tamanho');

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComecoDeFora } from '../importar/paraEscrever';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import type { TextoOriginal } from '../dados/armazenamento';
 import { textoDoTrecho } from '../modelo/trecho';
 import { EVENTO_DO_MATERIAL_SOLTO, ehTextoDeRoteiro, tipoDeMaterial, type MaterialSolto } from '../modelo/arquivoAdicionado';
@@ -67,8 +68,9 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
       if (!temTexto(lido.comeco.doc)) throw new Error('Não achei texto para começar o roteiro.');
       await atual.current.receber(lido);
     } catch (e) {
-      const motivo = await leitura.then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e)));
-      atual.current.falhou('arquivo' in fonte ? `${fonte.arquivo.name}: ${motivo}` : e instanceof Error && e.message ? e.message : 'Não consegui ler o texto colado.');
+      const naoChegou = await fraseDoQueNaoChegou(e);
+      const motivo = naoChegou ?? (await leitura.then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e))));
+      atual.current.falhou('arquivo' in fonte ? `${fonte.arquivo.name}: ${motivo}` : naoChegou ?? (e instanceof Error && e.message ? e.message : 'Não consegui ler o texto colado.'));
     } finally {
       setLendo(null);
     }

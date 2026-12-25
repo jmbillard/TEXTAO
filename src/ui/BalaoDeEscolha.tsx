@@ -66,7 +66,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
 }
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
-const temBalaoPorCima = (caixa: HTMLElement | null) =>
+export const temBalaoPorCima = (caixa: HTMLElement | null) =>
   !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
 // #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,

@@ -14,8 +14,12 @@ import { ROTA_DOS_ANEXOS } from './anexos.mjs';
 /** O arquivo solto e o do comentário apagado ficam um dia (o desfazer do apagar devolve os dois). */
 const UM_DIA = 86_400_000;
 
-/** @param db o SQLite do PROMeiro (as tabelas da conversa são criadas aqui; a dos anexos já existe) */
-export function criarConversaDoCard(db) {
+/**
+ * @param db o SQLite do PROMeiro (as tabelas da conversa são criadas aqui; a dos anexos já existe)
+ * @param o.ondeEsta (id) => o card em que a Produção está agora (a juntada a outra, #608): o comentário e o arquivo que
+ *   chegam durante a junção vão para ele
+ */
+export function criarConversaDoCard(db, { ondeEsta = (id) => id } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS conversa_do_card (
       id TEXT PRIMARY KEY,
@@ -48,6 +52,17 @@ export function criarConversaDoCard(db) {
       visto_em TEXT NOT NULL,
       PRIMARY KEY (email, producao)
     );
+    -- os comentários que passaram de um card a outro ao juntar (#608), uma linha por junção: por ela, o lido num card
+    -- continua lido no outro, e o desfazer devolve cada um
+    CREATE TABLE IF NOT EXISTS conversa_juntada (
+      juntada TEXT NOT NULL,
+      comentario_id TEXT NOT NULL,
+      de TEXT NOT NULL,
+      para TEXT NOT NULL,
+      em TEXT NOT NULL,
+      PRIMARY KEY (juntada, comentario_id)
+    );
+    CREATE INDEX IF NOT EXISTS conversa_juntada_comentario ON conversa_juntada (comentario_id);
   `);
   const q = {
     daProducao: db.prepare(
@@ -71,7 +86,7 @@ export function criarConversaDoCard(db) {
     // os avisos não vistos, só dos comentários que ainda estão à vista
     guardarArquivo: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, duracao) VALUES (?, 'conversa', ?, ?, ?, ?, ?, ?, ?, ?)"),
     arquivoSolto: db.prepare("SELECT id FROM anexos WHERE tipo = 'conversa' AND id = ? AND chave = ? AND quem = ? AND comentario IS NULL"),
-    ligarArquivo: db.prepare("UPDATE anexos SET comentario = ? WHERE tipo = 'conversa' AND id = ?"),
+    ligarArquivo: db.prepare("UPDATE anexos SET comentario = ?, chave = ? WHERE tipo = 'conversa' AND id = ?"),
     arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
     arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
     // o arquivo de um comentário à vista (nem ele nem o comentário de cima apagados), ou o solto, que ainda vai sair
@@ -96,6 +111,19 @@ export function criarConversaDoCard(db) {
       `SELECT a.producao, COUNT(*) AS n, MAX(a.criado_em) AS ultimo FROM avisos_da_conversa a JOIN conversa_do_card c ON c.id = a.comentario_id
        WHERE a.email = ? AND a.visto_em IS NULL AND c.apagado_em IS NULL GROUP BY a.producao ORDER BY ultimo DESC`,
     ),
+  };
+  const DA_JUNCAO = 'SELECT comentario_id FROM conversa_juntada WHERE juntada = ?';
+  const j = {
+    anotar: db.prepare('INSERT INTO conversa_juntada (juntada, comentario_id, de, para, em) SELECT ?, id, producao, ?, ? FROM conversa_do_card WHERE producao = ?'),
+    passar: ['conversa_do_card SET producao = ? WHERE producao = ?', 'avisos_da_conversa SET producao = ? WHERE producao = ?', "anexos SET chave = ? WHERE tipo = 'conversa' AND chave = ?"].map((s) => db.prepare(`UPDATE ${s}`)),
+    soltos: db.prepare("SELECT id FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NULL"),
+    devolver: [`conversa_do_card SET producao = ? WHERE id IN (${DA_JUNCAO})`, `avisos_da_conversa SET producao = ? WHERE comentario_id IN (${DA_JUNCAO})`, `anexos SET chave = ? WHERE tipo = 'conversa' AND comentario IN (${DA_JUNCAO})`].map((s) => db.prepare(`UPDATE ${s}`)),
+    devolverSolto: db.prepare("UPDATE anexos SET chave = ? WHERE tipo = 'conversa' AND id = ? AND comentario IS NULL"),
+    // a resposta escrita depois de juntar fica no card que fica, sem o comentário de cima, que volta
+    soltarRespostas: db.prepare(`UPDATE conversa_do_card SET fio = NULL WHERE producao = ? AND fio IN (${DA_JUNCAO}) AND id NOT IN (${DA_JUNCAO})`),
+    visitasDepois: db.prepare('SELECT email, visto_em FROM visitas_da_conversa WHERE producao = ? AND visto_em >= ?'),
+    esquecer: db.prepare('DELETE FROM conversa_juntada WHERE juntada = ?'),
+    vieram: db.prepare('SELECT v.comentario_id, v.de, v.para, v.em FROM conversa_juntada v JOIN conversa_do_card c ON c.id = v.comentario_id WHERE c.producao = ? ORDER BY v.rowid'),
   };
   const arquivoParaFora = (a) => ({
     id: a.id,
@@ -123,11 +151,20 @@ export function criarConversaDoCard(db) {
   /** O comentário (apagado ou não) da Produção, como está no banco. */
   const cru = (producao, id) => q.um.get(id, producao) ?? null;
   return {
-    /** Os comentários e as respostas à vista, na ordem em que chegaram. */
-    daProducao: (producao) => {
+    /** Os comentários e as respostas à vista, em ordem de data. O que veio de outro card ao juntar (#608) leva `chegouEm`:
+        a hora da junção ou, se `email` já o tinha lido, ''. */
+    daProducao: (producao, email = '') => {
+      const visita = (id) => q.visita.get(email, id)?.visto_em ?? '';
+      const passos = Map.groupBy(j.vieram.all(producao), (v) => v.comentario_id);
+      const chegou = (l) => {
+        const dele = passos.get(l.id);
+        if (!dele) return {};
+        const leu = visita(dele[0].de) >= l.criado_em || dele.slice(0, -1).some((v) => visita(v.para) >= v.em);
+        return { chegouEm: leu ? '' : dele.at(-1).em };
+      };
       const porComentario = new Map();
       for (const a of q.arquivosDaProducao.all(producao)) porComentario.set(a.comentario, [...(porComentario.get(a.comentario) ?? []), a]);
-      return q.daProducao.all(producao).map((l) => paraFora(l, porComentario.get(l.id) ?? []));
+      return q.daProducao.all(producao).map((l) => ({ ...paraFora(l, porComentario.get(l.id) ?? []), ...chegou(l) }));
     },
     cru,
     um: (producao, id) => {
@@ -135,12 +172,15 @@ export function criarConversaDoCard(db) {
       return l ? paraFora(l) : null;
     },
     /** Um comentário novo (ou a resposta, com o `fio`), os arquivos que subiram para ele e os avisos dos citados, juntos. */
-    criar({ producao, fio = null, autor, papel, texto, arquivos = [], avisos = [], em }) {
+    criar({ producao: pedida, fio: pai = null, autor, papel, texto, arquivos = [], avisos = [], em }) {
       const id = randomUUID();
+      const producao = ondeEsta(pedida);
+      // o comentário de cima que voltou para o outro card (o desfazer do juntar) não leva a resposta
+      const fio = pai && cru(producao, pai) ? pai : null;
       db.exec('BEGIN');
       try {
         q.criar.run(id, producao, fio, String(autor.email).toLowerCase(), autor.nome, papel, texto, em);
-        for (const arquivo of arquivos) q.ligarArquivo.run(id, arquivo);
+        for (const arquivo of arquivos) q.ligarArquivo.run(id, producao, arquivo);
         for (const email of avisos) q.avisar.run(email, id, producao, em);
         db.exec('COMMIT');
       } catch (e) {
@@ -148,6 +188,23 @@ export function criarConversaDoCard(db) {
         throw e;
       }
       return paraFora(q.um.get(id, producao));
+    },
+    /** Juntar cards (#608): a conversa inteira de `de` passa para `para`, também o apagado e o arquivo que ainda vai sair.
+        Dentro da transação da junção. @returns os arquivos ainda sem comentário, para o `devolver` */
+    passar({ juntada, de, para, em }) {
+      const soltos = j.soltos.all(de).map((a) => a.id);
+      j.anotar.run(juntada, para, em, de);
+      for (const mudar of j.passar) mudar.run(para, de);
+      return soltos;
+    },
+    /** O desfazer do `passar`: cada comentário volta para `de`. O escrito depois fica em `para`, e quem leu lá continua com
+        os que voltam lidos. */
+    devolver({ juntada, de, para, em, soltos }) {
+      j.soltarRespostas.run(para, juntada, juntada);
+      for (const mudar of j.devolver) mudar.run(de, juntada);
+      for (const id of soltos) j.devolverSolto.run(de, id);
+      for (const v of j.visitasDepois.all(para, em)) if (v.visto_em > (q.visita.get(v.email, de)?.visto_em ?? '')) q.visitar.run(v.email, de, v.visto_em);
+      j.esquecer.run(juntada);
     },
     editar: (id, texto, em) => void q.editar.run(texto, em, id),
     /** Apaga (o desfazer devolve, com os arquivos); o apagado há mais de um dia perde os arquivos de vez. */
@@ -160,7 +217,7 @@ export function criarConversaDoCard(db) {
     guardarArquivo({ producao, nome, mime, dados, quem, em, duracao = null }) {
       const id = randomUUID();
       const b = Buffer.from(dados);
-      q.guardarArquivo.run(id, producao, nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
+      q.guardarArquivo.run(id, ondeEsta(producao), nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
       return arquivoParaFora({ id, nome, mime, tamanho: b.length, duracao });
     },
     /** A transcrição da mensagem de voz (#531) saiu para o n8n: o arquivo mostra "a caminho" até ela voltar. */

@@ -19,6 +19,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { areaDeToque, letraAMao, textosInclinados, ehPedidoAoTrello, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
+const { assentou } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -158,7 +159,7 @@ async function auditoriaDeUi(navegador, url, ids) {
       await p.getByRole('button', { name: 'Nova campanha' }).click();
       const campo = p.getByRole('textbox', { name: 'O nome da campanha nova' });
       await campo.waitFor();
-      await p.waitForTimeout(350);
+      await assentou(p);
       assert.equal(await resumo(), antes, `${onde}: a lista fica no lugar`);
       const alturas = await p.locator('.camp-nome-campo :is(input, button)').evaluateAll((es) => es.map((e) => [Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().top)]));
       assert.equal(new Set(alturas.map(String)).size, 1, `${onde}: o campo, o Criar e o Cancelar na mesma linha e altura (${JSON.stringify(alturas)})`);
@@ -205,7 +206,7 @@ async function auditoriaDeUi(navegador, url, ids) {
             await p.goto(`${url}${rota}`);
             const h1 = p.locator('h1.titulo-da-pagina:not(.prod-titulo-leitor)');
             await h1.first().waitFor();
-            await p.waitForTimeout(500);
+            await assentou(p);
             const onde1 = await h1.first().evaluate((h) => [Math.round(h.getBoundingClientRect().left), Math.round(h.getBoundingClientRect().top), getComputedStyle(h).fontSize]);
             assert.deepEqual(onde1, [32, 90, largura > 900 ? '42px' : '34px'], `${largura} ${rota}: o título`);
           }

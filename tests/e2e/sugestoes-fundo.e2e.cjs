@@ -14,6 +14,7 @@
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:sugestoes-fundo
 const assert = require('node:assert/strict');
 const { montar, abrir, CHEFE } = require('./temas.cjs');
+const { assentou } = require('./chegar.cjs');
 
 let chromium;
 try {
@@ -39,12 +40,11 @@ async function conferir(b, s, reduzido) {
   const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo: 'claro' });
   if (reduzido) await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
-  await p.waitForTimeout(500);
   const grupo = p.locator('#peca-SugestoesEmBotoes .sugestoes-em-botoes').nth(1); // a com a escolhida (RJ)
   await grupo.scrollIntoViewIfNeeded();
   const op = grupo.locator('.ligar-sug');
   await p.mouse.move(0, 0);
-  await p.waitForTimeout(600);
+  await assentou(p);
   // (a) parado, só a escolhida
   const parado = await opcoes(grupo);
   assert.deepEqual(parado.map((o) => o.alvo), [false, true, false], 'parado, o alvo é a escolhida (RJ)');
@@ -62,7 +62,7 @@ async function conferir(b, s, reduzido) {
     e.addEventListener('transitionrun', (ev) => e.transicoesVistas.push(ev.propertyName));
   });
   await op.nth(2).hover();
-  await p.waitForTimeout(600);
+  await assentou(p);
   const transicoes = await op.nth(2).evaluate((e) => e.transicoesVistas);
   // (no movimento reduzido, a regra geral ainda dispara o `color` em 0,01 ms: o que conta é o fundo não andar)
   if (reduzido) assert.ok(!transicoes.includes('background-color'), `no movimento reduzido, o fundo troca direto (${transicoes})`);
@@ -78,7 +78,7 @@ async function conferir(b, s, reduzido) {
   assert.deepEqual(noG5.map((o) => o.caixa), parado.map((o) => o.caixa), 'as opções não se mexem');
   // (d) sem o hover, volta à escolhida
   await p.mouse.move(0, 0);
-  await p.waitForTimeout(600);
+  await assentou(p);
   assert.deepEqual((await opcoes(grupo)).map((o) => o.alvo), [false, true, false], 'sem o hover, o alvo volta à escolhida');
   // (e) as etiquetas da Vitrine
   if (!reduzido) {

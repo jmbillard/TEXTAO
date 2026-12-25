@@ -14,6 +14,7 @@ import { Colunas, mudarVisao, tirarTrechosVazios, type Visao } from '../editor/c
 import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
 import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -496,7 +497,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
         avisar(`Lista com ${plural(s.artes.length, 'arte copiada', 'artes copiadas')}. É só colar.`);
       } else window.print();
     } catch (e) {
-      avisar((e as Error).message || 'Não consegui exportar. Tente de novo.');
+      avisar((await fraseDoQueNaoChegou(e)) ?? ((e as Error).message || 'Não consegui exportar. Tente de novo.'));
     }
   };
 

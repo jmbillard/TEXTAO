@@ -5,7 +5,9 @@
  *     de agora (o card que volta e sai de novo avisa de novo); "Apagar a Produção" apaga só no PROMeiro: a linha fica no
  *     Teable, com as artes do acervo, e o card não é tocado (o que voltou ao Trello é recusado);
  *   - o apagar que parou no meio (servidor/apagar-do-card.mjs: o Teable ou o Trello falhou), com o "Tentar de novo" e o
- *     "Deixar no Teable".
+ *     "Deixar no Teable";
+ *   - a junção de cards que não valeu (ou foi desfeita) e deixou no Trello o que ele não aceita voltar (#608,
+ *     servidor/juntar-cards.mjs), com o "Tentar de novo" e o "Deixar assim".
  * Cada aviso diz o caso de Duplicadas ligado a ele (o "Também": um card do caso é o da Produção, pelo id, pelo card ou
  * pela linha do Teable) e, na Produção fora do Trello, o card que a pessoa apagou hoje nas Duplicadas deixando este.
  * Nada aqui escreve no Teable nem no Trello: o que vai lá é do apagar.
@@ -21,6 +23,7 @@ import { artesDoChecklist } from './producoes.mjs';
 const MANTER_SEM_CARD = 'manter-sem-card';
 const DEIXAR_NO_TEABLE = 'deixar-no-teable';
 const TENTAR_DE_NOVO = 'tentar-de-novo';
+const DEIXAR_O_TRELLO = 'deixar-o-trello';
 const APAGAR_FORA_DO_TRELLO = 'apagar-fora-do-trello';
 
 /** O id da Produção que veio no pedido ('' sem ele). */
@@ -30,13 +33,14 @@ export const idDe = (producao) => (typeof producao === 'string' ? producao.trim(
  * @param deps.db o SQLite do PROMeiro
  * @param deps.producoes o módulo das Produções (`uma`, `dasVarias`, `saidaDoTrello`, `apagadasDesde`)
  * @param deps.apagarDoCard o apagar da Produção (servidor/apagar-do-card.mjs)
+ * @param deps.juntarCards o juntar cards (`avisos`, `tentarDeNovo`, `deixarAssim`, `deixado`, `voltarAAvisar`)
  * @param deps.porDe (eu) => { email, nome }: quem fez
  * @param deps.relogio () => o instante de agora
  * @returns { ler, tipos, acoes, apagar }: `ler({ quem, casos, desde })` os avisos; `tipos` os passos dos Resolvidos;
  *   `acoes` as rotas POST (caminho → (corpo, eu) => { status, corpo, passo? }); `apagar` o Apagar da Produção fora do
  *   Trello (a lixeira das Pendências com `lista: 'manutencao'`)
  */
-export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio }) {
+export function criarManutencao({ db, producoes, apagarDoCard, juntarCards, porDe, relogio }) {
   db.exec(`CREATE TABLE IF NOT EXISTS pendencias_sem_card (
     producao TEXT PRIMARY KEY,
     fora_em TEXT NOT NULL,
@@ -84,7 +88,8 @@ export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio })
       return saida && l.mantida !== saida.em ? [{ id: l.id, saida }] : [];
     });
     const paradas = apagarDoCard.paradas();
-    const daProducao = producoes.dasVarias([...foras.map((f) => f.id), ...paradas.map((x) => x.id)]);
+    const juncoes = juntarCards.avisos();
+    const daProducao = producoes.dasVarias([...foras.map((f) => f.id), ...paradas.map((x) => x.id), ...juncoes.flatMap((x) => [x.producao, x.outra])]);
     const hoje = quem ? apagadasHoje(quem) : new Map();
     const base = (p, tipo, em) => ({ id: `${tipo}:${p.id}`, producao: p.id, titulo: p.claquete, praca: p.praca ?? '', codigo: p.cardId ? codigoDoCard(p.cardId) : '', em: em ?? null, url: null, tambem: tambemDa(p, casos) });
     const avisos = [];
@@ -104,6 +109,10 @@ export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio })
     for (const { id, apagada, falhou } of paradas) {
       const p = daProducao.get(id);
       if (p) avisos.push({ ...base(p, 'apagar', apagada.em), tipo: 'apagar', por: apagada.por?.nome || apagada.por?.email || '', ...falhou, erro: apagada.erro ?? null });
+    }
+    for (const j of juncoes) {
+      const [p, outra] = [daProducao.get(j.producao), daProducao.get(j.outra)];
+      if (p) avisos.push({ ...base(p, 'juntar', j.em), tipo: 'juntar', url: p.cardId ? `https://trello.com/c/${encodeURIComponent(p.cardId)}` : null, outro: { titulo: outra?.claquete ?? '', codigo: outra?.cardId ? codigoDoCard(outra.cardId) : '' }, desfeita: j.desfeita, erro: j.erro });
     }
     return avisos;
   }
@@ -125,6 +134,13 @@ export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio })
       voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca || apagadaDe(alvo)?.teable !== 'deixada',
       conferir: () => null,
       desfazer: ({ alvo }) => apagarDoCard.voltarAAvisar(alvo),
+    },
+    [DEIXAR_O_TRELLO]: {
+      rotulo: ({ contexto: c }) => `${c.claquete}: o Trello fica como está`,
+      verbo: () => 'Voltar a avisar',
+      voltou: ({ contexto: c, marca }) => juntarCards.deixado(c.juntada) !== marca,
+      conferir: () => null,
+      desfazer: ({ contexto: c }) => juntarCards.voltarAAvisar(c.juntada),
     },
     // o que faltava do apagar foi feito: sem desfazer
     [TENTAR_DE_NOVO]: {
@@ -183,10 +199,21 @@ export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio })
     return r.status === 200 ? { ...r, passo: passo(DEIXAR_NO_TEABLE, producoes.uma(id), marca) } : r;
   }
 
+  /** "Tentar de novo" na junção: o que o Trello não aceitou voltar, outra vez. */
+  const voltarOTrello = ({ producao }) => juntarCards.tentarDeNovo(idDe(producao));
+
+  /** "Deixar assim": o Trello fica como está. */
+  function deixarOTrello({ producao }) {
+    const id = idDe(producao);
+    const { marca, id: juntada, ...r } = juntarCards.deixarAssim(id);
+    const p = producoes.uma(id);
+    return r.status === 200 ? { ...r, passo: { lista: 'manutencao', itens: [{ tipo: DEIXAR_O_TRELLO, alvo: id, marca, contexto: { ...contexto(p), juntada } }] } } : r;
+  }
+
   return {
     ler,
     tipos,
     apagar,
-    acoes: { '/api/pendencias/manter-sem-card': manterSemCard, '/api/pendencias/tentar-de-novo': tentarDeNovo, '/api/pendencias/deixar-no-teable': deixarNoTeable },
+    acoes: { '/api/pendencias/manter-sem-card': manterSemCard, '/api/pendencias/tentar-de-novo': tentarDeNovo, '/api/pendencias/deixar-no-teable': deixarNoTeable, '/api/pendencias/voltar-o-trello': voltarOTrello, '/api/pendencias/deixar-o-trello': deixarOTrello },
   };
 }

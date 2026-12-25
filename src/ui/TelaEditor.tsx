@@ -14,6 +14,7 @@ import { EditorContent, type Editor } from '@tiptap/react';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { yUndoPluginKey } from 'y-prosemirror';
 import type { Transaction } from '@tiptap/pm/state';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { iniciais, ponteirosDaSala, type Sala } from '../dados/colaboracao';
 import { useRoteiroAberto } from './roteiroAberto';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
@@ -1207,8 +1208,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
       } else window.print();
       // exportar é um marco: fica registrado no histórico (quem só lê não grava nada)
       nucleo.marcar('exportou');
-    } catch {
-      avisar('Não consegui exportar. Tente de novo.');
+    } catch (e) {
+      avisar((await fraseDoQueNaoChegou(e)) ?? 'Não consegui exportar. Tente de novo.');
     }
   };
 

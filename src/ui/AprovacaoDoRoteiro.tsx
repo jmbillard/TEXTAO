@@ -10,7 +10,7 @@ import { mudancaNaClaquete, trechosDoTextoGuardado } from '../modelo/mudancasNoT
 import { comoDuracao, duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import type { Meta, NoJSON } from '../modelo/tipos';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { PerguntaDaLiberacao } from './Comparar';
+import { PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { useVersaoDoEditor } from './EscritaNaFolha';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';

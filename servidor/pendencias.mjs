@@ -22,7 +22,7 @@
  * Resolvidos (o passo inteiro, ou o item pelo id dele): antes de o card sair do Trello, a Produção volta; depois, o card
  * é recriado da cópia (#68, servidor/copia-do-card.mjs), com a confirmação da tela. A Produção que voltou por fora (a
  * caixinha do desfazer, o Desfazer do card aberto) conta como desfeita, também quando é apagada de novo depois.
- * POST /api/pendencias/juntar { producao, fica } é o Juntar das Duplicadas (#495, servidor/juntar-cards.mjs): o passo
+ * POST /api/pendencias/juntar { producao, fica, escolhas?, artes?, visto?, pedido? } é o Juntar das Duplicadas (#495, servidor/juntar-cards.mjs): o passo
  * desfaz a junção, no prazo dela.
  *
  * As Atrações (#600, #601, servidor/atracoes-das-pendencias.mjs): as atrações do cadastro sem key, sem projeto, sem output
@@ -30,7 +30,7 @@
  * (as keys numa lista, o caminho ou a categoria num texto) e guarda o passo. A entrada leva os caminhos das pastas de
  * todas as atrações (`caminhos`), para o autocompletar e o sistema de quem vê.
  * A Manutenção (#602, servidor/manutencao-das-pendencias.mjs): a Produção fora do Trello e o apagar que parou no meio,
- * com POST /api/pendencias/manter-sem-card, /tentar-de-novo e /deixar-no-teable { producao } (cada um vira um passo); o
+ * com POST /api/pendencias/manter-sem-card, /tentar-de-novo, /deixar-no-teable, /voltar-o-trello e /deixar-o-trello { producao } (cada um vira um passo); o
  * apagar da Produção fora do Trello (só no PROMeiro) é o /apagar com { lista: 'manutencao' }. Cada ação devolve o passo
  * ({ lista, itens }) e o `agir` o guarda nos Resolvidos.
  *
@@ -48,10 +48,12 @@ import { criarRedatorDasPendencias, DAR_O_REDATOR } from './redator-das-pendenci
 import { json, lerCorpo } from './http.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 import { ESPERA_DO_TRELLO_MS } from './apagar-do-card.mjs';
-import { DESFAZER_MS } from './juntar-cards.mjs';
+import { CORPO_DO_JUNTAR, DESFAZER_MS } from './juntar-cards.mjs';
 
 /** O corpo do ligar: o lote cheio, com cada id no tamanho máximo que o servidor lê (100 letras). */
 const CORPO_DO_LOTE = MAXIMO_DO_LOTE * 128 + 1024;
+/** O maior pedido das ações que levam mais que os ids. */
+const TAMANHO_DO_CORPO = { '/api/pendencias/ligar': CORPO_DO_LOTE, '/api/pendencias/juntar': CORPO_DO_JUNTAR };
 
 const APAGAR_DA_DUPLICADA = 'apagar-da-duplicada';
 const JUNTAR_DA_DUPLICADA = 'juntar-da-duplicada';
@@ -148,7 +150,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   let daClaquete = () => '';
   const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
   const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
-  const manutencao = criarManutencao({ db, producoes, apagarDoCard, porDe, relogio });
+  const manutencao = criarManutencao({ db, producoes, apagarDoCard, juntarCards, porDe, relogio });
   const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas });
   /** O cadastro das atrações, lido uma vez por pedido (os nomes do seletor das Produções e a aba Atrações). */
   const lerCadastro = async () => {
@@ -332,11 +334,11 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   }
 
   /** O Juntar das Duplicadas (#495): o card que sai entra no que fica (servidor/juntar-cards.mjs) e devolve o passo. */
-  async function juntarDaDuplicada({ producao, fica }, eu) {
+  async function juntarDaDuplicada({ producao, fica, escolhas, artes, visto, pedido }, eu) {
     const id = idDe(producao);
     const destino = idDe(fica);
     if (!id || !destino) return { status: 400, corpo: { erro: 'Falta o card que sai e o que fica.' } };
-    const r = await juntarCards.juntar({ producao: id, destino }, { por: porDe(eu) });
+    const r = await juntarCards.juntar({ producao: id, destino, escolhas, artes, visto, pedido }, { por: porDe(eu), eu });
     if (r.status !== 200) return r;
     const contexto = { claquete: producoes.uma(id).claquete, fica: producoes.uma(destino).claquete };
     return { ...r, passo: { lista: 'duplicadas', itens: [{ tipo: JUNTAR_DA_DUPLICADA, alvo: id, marca: r.corpo.em, contexto }] } };
@@ -394,7 +396,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     try {
       if (caminho === '/api/pendencias/contagem') return json(res, 200, { total: quantasPendencias(await portas()) });
       if (!acao) return json(res, 200, await ler(eu));
-      const r = await agir(acao, (await lerCorpo(req, caminho === '/api/pendencias/ligar' ? CORPO_DO_LOTE : 4096, 'Pedido')) ?? {}, eu);
+      const r = await agir(acao, (await lerCorpo(req, TAMANHO_DO_CORPO[caminho] ?? 4096, 'Pedido')) ?? {}, eu);
       return json(res, r.status, r.corpo);
     } catch (e) {
       console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);
