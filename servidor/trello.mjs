@@ -29,6 +29,10 @@ const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const API_PADRAO = 'https://api.trello.com/1';
+/* O Trello recusa (429) o token que passa de 100 pedidos em 10 s. O PROMeiro inteiro usa um token só: o teto fica abaixo
+   disso, com 1 s a mais na janela para o que atrasa na rede. */
+const TETO_DA_JANELA = 90;
+const JANELA_DO_TRELLO_MS = 11_000;
 
 /** Chave da claquete como o n8n e a pauta escrevem: "Quem Ama(Prologo)26/10 Rede" → "QUEM AMA PROLOGO 26 10 REDE". */
 export const chaveN8n = (claquete) =>
@@ -292,12 +296,14 @@ export function artesAgrupadas(itens) {
  * @param deps.buscar fetch
  * @param deps.consultar (sql, params) => linhas; sem ele, abre o Postgres de TEABLE_PG_URL (com deps.abrirPg, se vier)
  * @param deps.agora () => Date; o relógio da lista de prioridade no andamento (o envio usa o `agora` do próprio envio)
+ * @param deps.dormir (ms) => Promise; a espera do limite de pedidos do Trello
  * @param deps.anexos os anexos guardados pelo PROMeiro (servidor/anexos.mjs, #90): o PDF do envio fica lá, ligado ao
  *   card da Produção (nenhum link do PDF vai ao Teable)
  * @param deps.fichas () => [{ nome, noTeable, projeto, saida }], as atrações do cadastro do PROMeiro (a atração do card é
  *   a ficha daqui)
  */
 export function criarTrello(env, deps = {}) {
+  const dormir = deps.dormir ?? ((ms) => new Promise((ok) => setTimeout(ok, ms)));
   const c = configDoTrello(env);
   const buscar = deps.buscar ?? fetch;
   const relogio = deps.agora ?? (() => new Date());
@@ -334,7 +340,19 @@ export function criarTrello(env, deps = {}) {
 
   /* ---------- Trello ---------- */
   const autenticar = (url) => `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(c.chave)}&token=${encodeURIComponent(c.token)}`;
-  async function trello(metodo, rota, { consulta, corpo, form } = {}) {
+  // o começo dos últimos pedidos: com TETO_DA_JANELA deles em 10 s, o próximo espera o mais antigo sair da janela
+  const comecos = [];
+  let fila = Promise.resolve();
+  const vez = () =>
+    (fila = fila.then(async () => {
+      if (comecos.length >= TETO_DA_JANELA) {
+        const falta = comecos.shift() + JANELA_DO_TRELLO_MS - performance.now();
+        if (falta > 0) await dormir(falta);
+      }
+      comecos.push(performance.now());
+    }));
+  async function trello(metodo, rota, { consulta, corpo, form } = {}, vezes = 3) {
+    await vez();
     const qs = consulta ? `?${new URLSearchParams(Object.entries(consulta).filter(([, v]) => v !== undefined && v !== ''))}` : '';
     const r = await buscar(autenticar(`${API}${rota}${qs}`), {
       method: metodo,
@@ -342,6 +360,12 @@ export function criarTrello(env, deps = {}) {
       body: form ?? (corpo ? JSON.stringify(corpo) : undefined),
       signal: AbortSignal.timeout(30_000),
     });
+    // o Trello recusou a gravação por excesso, sem fazer nada (outro programa usa o mesmo token): espera a janela virar e
+    // grava de novo. A leitura não espera: a tela que a pediu tem o que mostrar sem ela
+    if (r.status === 429 && metodo !== 'GET' && vezes > 1) {
+      await dormir(JANELA_DO_TRELLO_MS);
+      return trello(metodo, rota, { consulta, corpo, form }, vezes - 1);
+    }
     // a rota pode ter o token (os webhooks do token, #87): nem ele nem os ids vão para a mensagem
     if (!r.ok) throw new Error(`Trello respondeu ${r.status} em ${metodo} ${(c.token ? rota.split(c.token).join('…') : rota).replace(/\/[0-9a-f]{24}/g, '/…')}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
     return r.json().catch(() => ({}));

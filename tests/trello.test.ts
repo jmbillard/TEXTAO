@@ -311,6 +311,43 @@ describe('envio para o Trello', () => {
     expect(semChecklist.pedidos.find((p) => p.url.pathname === '/1/cards/card1/attachments')!.corpo).toMatchObject({ name: 'Festa na Praça 19_11 SP.pdf' });
   });
 
+  it('o PROMeiro não passa do limite do Trello: com 90 pedidos em 10 s, o próximo espera a janela virar', async () => {
+    const f = falsos();
+    const esperas: number[] = [];
+    const trello = criarTrello(ENV, { buscar: f.buscar, consultar: banco().consultar, dormir: async (ms: number) => void esperas.push(ms) });
+    const artes = Array.from({ length: 100 }, (_, i) => `ARTE ${i}`);
+    const r = await trello.enviar({ meta, artes });
+    const noTrello = f.pedidos.filter((p) => p.url.host === 'api.trello.com');
+    expect(esperas).toHaveLength(noTrello.length - 90);
+    expect(Math.min(...esperas)).toBeGreaterThan(10_000);
+    expect(noTrello.filter((p) => p.url.pathname.endsWith('/checkItems')).map((p) => p.url.searchParams.get('name'))).toEqual(artes);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('o pedido recusado por excesso (429) espera e vai de novo: nenhuma arte some nem repete; se seguir recusado, vira aviso', async () => {
+    const f = falsos();
+    let recusas = 1;
+    const esperas: number[] = [];
+    const itens: string[] = [];
+    const buscar = async (e: string, init: RequestInit = {}) => {
+      const url = new URL(e);
+      if (url.pathname.endsWith('/checkItems')) {
+        const nome = url.searchParams.get('name')!;
+        if (nome === 'DOIS' && recusas-- > 0) return { ok: false, status: 429, text: async () => 'API_TOKEN_LIMIT_EXCEEDED', json: async () => ({}) };
+        itens.push(nome);
+      }
+      return f.buscar(e, init);
+    };
+    const trello = criarTrello(ENV, { buscar, consultar: banco().consultar, dormir: async (ms: number) => void esperas.push(ms) });
+    expect((await trello.enviar({ meta, artes: ['UM', 'DOIS', 'TRÊS'] })).avisos).toEqual([]);
+    expect(itens).toEqual(['UM', 'DOIS', 'TRÊS']);
+    expect(esperas).toHaveLength(1);
+
+    recusas = 99;
+    expect((await trello.enviar({ meta, artes: ['UM', 'DOIS'] })).avisos).toEqual([expect.stringMatching(/criar a checklist: Trello respondeu 429/)]);
+    expect(esperas).toHaveLength(3);
+  });
+
   it('desligado sem chave, token e lista', () => {
     expect(criarTrello({}).ligado).toBe(false);
     expect(criarTrello({ ...ENV, TRELLO_LISTA: '', TRELLO_LISTA_SP: '' }).ligado).toBe(false);
