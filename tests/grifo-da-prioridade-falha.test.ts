@@ -3,6 +3,7 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LinhaDaPauta, ProducaoNaPauta } from '../src/modelo/pauta';
 
 vi.mock('../src/dados/armazenamento', async (original) => ({
   ...(await original<typeof import('../src/dados/armazenamento')>()),
@@ -50,8 +51,8 @@ describe('a prioridade que não mudou (#638)', () => {
     expect((await nomeNaFalha('a Produção', false)).classList.contains('mono')).toBe(false);
   });
   it('na Pauta, a claquete da linha vai na mono', async () => {
-    const producao = { id: 'p1', etapa: 'producao', praca: 'SP', alta: false, designers: [], artes: null } as never;
-    const linha = { id: 'l1', dia: '2026-12-23', editor: '', tipo: 'claquete', texto: 'SHOW DA NOITE', turno: null, versoes: [], semVersao: 'SHOW DA NOITE', producoes: [producao] } as never;
+    const producao: ProducaoNaPauta = { id: 'p1', claquete: 'SHOW DA NOITE', etapa: 'produzindo', praca: 'SP', alta: false, designers: [], artes: null, entradaEm: null, entregaEm: null };
+    const linha: LinhaDaPauta = { id: 'l1', dia: '2026-12-23', editor: '', tipo: 'claquete', texto: 'SHOW DA NOITE', turno: null, versoes: [], semVersao: 'SHOW DA NOITE', producoes: [producao] };
     act(() => raiz.render(createElement(TextoDaClaquete, { linha })));
     const b = await falhaDoMenu();
     expect(b.textContent).toBe('SHOW DA NOITE');
