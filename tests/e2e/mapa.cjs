@@ -33,7 +33,7 @@ const TELAS = {
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
-    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais'],
+    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais', 'pecas-que-se-cobrem'],
   },
   card: {
     fontes: ui(
@@ -64,7 +64,7 @@ const TELAS = {
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [
-      'folha-alinhada', 'escrita', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
+      'folha-alinhada', 'escrita', 'pecas-que-se-cobrem', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
     ],
   },
   fila: {

@@ -39,6 +39,9 @@ const passoDasMarcas = (escala: number) => (escala <= 50 ? 10 : escala <= 110 ? 
  * @param tempo a medida do texto (`tempoDaChamada`)
  * @param ir leva a folha ao trecho da fala (o índice do parágrafo no documento)
  */
+/** A distância, em fração da trilha, em que o pino (17 px) alcança o rótulo (uns 20 px) numa trilha de 260 px. */
+const PINO_JUNTO_DO_LIMITE = 0.08;
+
 export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; duracao: DuracaoDaChamada | null; ir: (trecho: number) => void }) {
   const alvo = duracao?.seg ?? null;
   const passou = alvo !== null && tempo.segundos > alvo;
@@ -47,8 +50,10 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
   const passo = passoDasMarcas(escala);
   const marcas: number[] = [];
   for (let m = 0; m <= escala; m += passo) marcas.push(m);
+  // o pino de arte junto do limite cobriria o rótulo da duração: aí o rótulo sobe uma linha
+  const pinoNoLimite = alvo !== null && tempo.pinos.some((p) => p.tipo === 'arte' && Math.abs(p.t - alvo) / escala < PINO_JUNTO_DO_LIMITE);
   return (
-    <div className="regua-do-tempo" data-passou={passou || undefined}>
+    <div className="regua-do-tempo" data-passou={passou || undefined} data-pino-no-limite={pinoNoLimite || undefined}>
       <div className="regua-pinos" aria-hidden="true">
         {tempo.pinos
           .filter((p) => p.tipo === 'arte')

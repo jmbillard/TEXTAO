@@ -116,7 +116,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .lista-da-claquete.em-linha { position: relative; top: auto; left: auto; width: 100%; animation: none; }
 .lista-da-claquete.em-cima { transform: translateY(-100%); animation: abrir-escolha-em-cima 0.16s var(--suave); }
 @keyframes abrir-escolha-em-cima { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } }
-.lista-da-claquete.menu-ligar ul { border-top: 0; padding-top: 0; max-height: var(--alto-da-lista, 280px); }
+.lista-da-claquete.menu-ligar ul { border-top: 0; margin-inline: -6px; padding-top: 0; max-height: var(--alto-da-lista, 280px); }
 .lista-da-claquete li { justify-content: flex-start; font-size: 13.5px; }
 .lista-da-claquete li > svg { flex: none; color: var(--tinta3); }
 .lista-da-claquete .nome-da-opcao { flex: 1; }

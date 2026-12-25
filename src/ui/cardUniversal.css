@@ -260,6 +260,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .nota-da-alteracao { margin: 2px 0 10px 34px; }
 .nota-da-alteracao .balao-comentario { width: auto; max-width: 520px; }
 .nota-vazia { margin: 0; color: var(--tinta3); font-size: 13px; }
+/* sem nota e sem caixa de escrever, a caixa fica do tamanho do texto: o × precisa do lugar dele ao lado */
+.nota-da-alteracao .nota-vazia { padding-right: 32px; }
 @media (max-width: 600px) { .cu-nota { width: 44px; height: 44px; } .nota-da-alteracao { margin-left: 0; } }
 /* #565: o balão vai na linha do texto, antes do fogo; a margem negativa deixa a linha da alteração na altura da arte */
 .pa-artes .arte-linha > .cu-nota { margin-block: -6px; }

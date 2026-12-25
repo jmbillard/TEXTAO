@@ -1,5 +1,5 @@
 /* A régua do tempo (#460): a trilha das falas, a linha da duração, os pinos das artes e dos TCs, as marcas e as partes. */
-.regua-do-tempo { position: relative; padding: 22px 0 32px; }
+.regua-do-tempo { position: relative; padding: 22px 0 32px; transition: padding-top var(--medio) var(--suave); }
 .regua-trilho { position: relative; height: 22px; border-radius: 8px; background: var(--neutro); }
 .regua-fala { all: unset; box-sizing: border-box; position: absolute; top: 3px; bottom: 3px; margin-left: 1px; border-radius: 4px; background: color-mix(in srgb, var(--tinta) 22%, transparent); cursor: pointer; transition: left var(--medio) var(--suave), width var(--medio) var(--suave), background-color var(--rapido) var(--suave); }
 /* a sonora, listrada: as duas partes se distinguem sem depender só da cor */
@@ -9,9 +9,13 @@
 .regua-fala.passou { background-color: color-mix(in srgb, var(--falta) 50%, transparent); }
 .regua-fala:hover { background-color: color-mix(in srgb, var(--ultra) 45%, transparent); }
 .regua-fala:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.regua-alvo { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--tinta); pointer-events: none; transition: left var(--medio) var(--suave); }
+.regua-alvo { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--tinta); pointer-events: none; transition: left var(--medio) var(--suave), top var(--medio) var(--suave); }
 .regua-alvo > span { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); font: 600 10px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); white-space: nowrap; }
-.regua-pinos { position: absolute; left: 0; right: 0; top: 2px; height: 17px; }
+.regua-pinos { position: absolute; left: 0; right: 0; top: 2px; height: 17px; transition: top var(--medio) var(--suave); }
+/* o pino junto do limite: a trilha desce uma linha, a linha do limite cresce e o rótulo fica por cima dos pinos */
+.regua-do-tempo[data-pino-no-limite] { padding-top: 36px; }
+.regua-do-tempo[data-pino-no-limite] .regua-alvo { top: -20px; }
+.regua-do-tempo[data-pino-no-limite] .regua-pinos:not(.baixo) { top: 16px; z-index: 1; }
 .regua-pinos.baixo { top: auto; bottom: 13px; height: 18px; }
 .regua-pino { position: absolute; display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: -8px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; font: 600 10px/1 var(--sans); transition: left var(--medio) var(--suave); }
 .regua-pino.arte { background: var(--ultra); color: var(--no-ultra); }
@@ -33,4 +37,4 @@
 .tempo-em-numero[data-passou] > b { color: var(--falta); }
 .tempo-palpite { margin-left: 1px; font: 700 12px/1 var(--sans); font-variant-numeric: tabular-nums; font-style: normal; color: var(--tinta3); }
 
-@media (prefers-reduced-motion: reduce) { .regua-fala, .regua-alvo, .regua-pino { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .regua-do-tempo, .regua-fala, .regua-alvo, .regua-pino, .regua-pinos { transition: none; } }
