@@ -1800,6 +1800,8 @@ async function oPousoEntreColunas(m) {
     depois de 1 s parado, e a ordem volta igual ao recarregar. */
 async function oLargadoNaRecolhida(m) {
   const antes = m.db.prepare("SELECT id, etapa, designers, artes_marcadas, entrega_em FROM producoes WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%' OR claquete LIKE 'Jogo Final%'").all();
+  // os passos de antes podem ter levado os dois para outra coluna
+  m.db.prepare("UPDATE producoes SET etapa = 'entrada', entrega_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%'").run();
   // o Jogo Final já está na Entregue quando os outros chegam
   m.db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(new Date(Date.now() - 60000).toISOString());
   const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
