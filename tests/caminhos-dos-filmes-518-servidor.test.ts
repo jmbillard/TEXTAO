@@ -158,3 +158,13 @@ describe('a migração dos caminhos gravados (#518)', () => {
     expect(pastas.todas().map((l: { projeto: string }) => l.projeto)).toEqual(['P:\\FALSO\\_F_\\FILME DIFERENTE', 'Q:\\NOVO\\O TESTE IGUAL', 'Q:\\NOVO\\SEM PASTA AINDA']);
   });
 });
+
+it('a regra com o mês acompanha a virada do ano nos caminhos lembrados', () => {
+  const db = bancoDeAntes([{ filme: 'recMes000001', titulo: 'Filme do Mês', ano: 2020, projeto: '', saida: '' }]);
+  let agora = new Date('2026-12-31T12:00:00Z');
+  const pastas = criarPastasDosFilmes(db, { lerFilmes: async () => [], agora: () => agora });
+  pastas.mudarRegra({ projeto: 'P:\\FALSO\\{ano}\\{mes}\\{atracao}', saida: 'S:\\FALSO\\{ano}\\{mes}\\{atracao}' });
+  expect(pastas.todas()).toEqual([{ filme: 'recMes000001', projeto: 'P:\\FALSO\\2026\\12\\FILME DO MES', saida: 'S:\\FALSO\\2026\\12\\FILME DO MES' }]);
+  agora = new Date('2027-01-01T12:00:00Z');
+  expect(pastas.todas()).toEqual([{ filme: 'recMes000001', projeto: 'P:\\FALSO\\2027\\01\\FILME DO MES', saida: 'S:\\FALSO\\2027\\01\\FILME DO MES' }]);
+});
