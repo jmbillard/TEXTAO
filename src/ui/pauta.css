@@ -160,5 +160,8 @@ html.com-dias-presos { scroll-padding-top: 48px; }
 
 /* "Para escalar" (#424): a lista em cima da semana, com os cartões lado a lado (as peças são as da coluna do Montar) */
 .pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 20px 0 0; }
+/* enquanto a lista não chega, a caixa vazia no lugar dela */
+.pauta-para-escalar[aria-busy] { box-sizing: border-box; }
+.pauta-para-escalar[aria-busy] > .coluna-caixa { flex: 1; }
 .pauta-para-escalar .coluna-todas { align-self: flex-start; }
 .pauta-para-escalar-aviso { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }

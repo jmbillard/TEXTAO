@@ -57,8 +57,8 @@ const fimAVista = (lugar: HTMLElement, dentro: HTMLElement | null) => Math.min(l
     conteúdo num movimento só. A `vez` (o dia escolhido) que muda sem segurar também anima. Fora disso, a altura é a do
     conteúdo. O que está à vista não pula: o lugar que já passou do alto da janela troca de uma vez, com a rolagem junto.
     Com `cresce` (nada embaixo dele), o conteúdo mais alto aparece inteiro mesmo seguro, e a janela que ficaria em branco sobe
-    com o fim do conteúdo. */
-export function LugarGuardado({ segura = false, vez, cresce = false, children }: { segura?: boolean; vez?: string; cresce?: boolean; children: ReactNode }) {
+    com o fim do conteúdo. `noFim` (também nada embaixo): não há o que segurar no lugar, e quem cuida da rolagem é a tela. */
+export function LugarGuardado({ segura = false, vez, cresce = false, noFim = false, children }: { segura?: boolean; vez?: string; cresce?: boolean; noFim?: boolean; children: ReactNode }) {
   const fora = useRef<HTMLDivElement>(null);
   const dentro = useRef<HTMLDivElement>(null);
   const movimento = useRef<Animation | null>(null);
@@ -87,7 +87,7 @@ export function LugarGuardado({ segura = false, vez, cresce = false, children }:
       if (!segura) quieto.current = window.setTimeout(soltar, msDoToken('--medio') + 50);
       const altura = lugar.getBoundingClientRect().height;
       if (cresce && !foto.passou && fimAVista(lugar, conteudo) <= 0) tirarOCalco();
-      if (foto.passou) rolarJunto(altura - foto.altura);
+      if (foto.passou && !noFim) rolarJunto(altura - foto.altura);
       else if (!reduzido && Math.abs(altura - foto.altura) >= 1) movimento.current = lugar.animate([{ height: `${foto.altura}px` }, { height: `${altura}px` }], { duration: msDoToken('--medio'), easing: SUAVE });
     }
     // o conteúdo mais alto que o lugar fica atrás da borda até ele crescer

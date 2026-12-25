@@ -107,7 +107,7 @@ async function subir() {
   const base = `http://localhost:${(servidor.address() as AddressInfo).port}`;
   const como = (email: string) => (caminho: string, corpo?: unknown, method = 'POST') => fetch(base + caminho, { ...(corpo ? { method, body: JSON.stringify(corpo) } : {}), headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
   const guardada: Producoes = criarProducoes(db);
-  guardada.guardarPelaVersao(app.mudancas.versao);
+  guardada.guardarPelaVersao(app.mudancas.versaoDasProducoes);
   const nova: Producoes = criarProducoes(db);
   const ler = (p: Producoes) => ({ pauta: p.naPauta(ha(120)), repartida: p.naPautaRepartida(`${ha(120).slice(0, 10)}T12:00:00.000Z`), prazo: p.sugerirPrazo({ praca: 'SP', artes: null, exibe: new Date(Date.now() + 20 * DIA).toISOString().slice(0, 10) }) });
   const emDia = (passo: string) => expect(ler(guardada), passo).toEqual(ler(nova));
@@ -435,5 +435,24 @@ describe('a memória das contas pelo texto', () => {
     for (let i = 0; i < 20; i++) lembrar(`texto ${i}`);
     expect(lembrar('a')).toBe('A');
     expect(contas).toBe(24);
+  });
+});
+
+describe('publicar a pauta não faz reler as Produções', () => {
+  it('a lista repartida é a mesma depois de publicar, e outra depois de uma Produção mudar', async () => {
+    const db = abrirBanco(':memory:');
+    const app = criarApp({ db, env: {} });
+    await app.tabelasProntas;
+    await app.releituraPronta;
+    await app.pessoasProntas;
+    const desde = `${ha(120).slice(0, 10)}T12:00:00.000Z`;
+    const producoes: Producoes = criarProducoes(db);
+    producoes.guardarPelaVersao(app.mudancas.versaoDasProducoes);
+    const antes = producoes.naPautaRepartida(desde);
+    db.prepare("INSERT INTO escala_publicacoes (id, dia, em, pendencias, posicoes) VALUES ('x', '2026-12-26', 'x', 0, '[]')").run();
+    expect(producoes.naPautaRepartida(desde)).toBe(antes);
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES ('p-nova', 'Festa Azul 26/12', 'SP', 'entrada', ?, ?, ?)").run(ha(1), ha(1), ha(1));
+    expect(producoes.naPautaRepartida(desde).map((p: { id: string }) => p.id)).toEqual(['p-nova']);
+    await app.fechar();
   });
 });

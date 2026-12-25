@@ -13,6 +13,7 @@ import { BolinhaDeEstado, Vazio } from './pecas';
 import { Bolinha, PessoaNoCard } from './pecasDoCard';
 import { BlocoDaPessoa, ClaqueteFina, ColunaDaEquipe, PainelDeApoio } from './pecasDoDiaDaPauta';
 import { useEditorQueRecebe, useRecebeNaPauta } from './ParaEscalarNaPauta';
+import { plural } from './util';
 import { Vagas } from './vagas';
 
 /* O dia da Pauta na sanfona da semana:
@@ -21,7 +22,6 @@ import { Vagas } from './vagas';
      editor é o primeiro cartão da Edição; os ausentes ficam no fim da coluna da equipe deles;
    - fechado: a bolinha de cada editor e a etapa das claquetes dele. */
 
-const plural = (n: number) => `${n} ${n === 1 ? 'claquete' : 'claquetes'}`;
 const etapaDe = (l: LinhaDaPauta) => resumoDaProducao(l.producoes)?.etapa ?? 'sem-card';
 
 /** O que o dia precisa da semana lida. */
@@ -77,7 +77,7 @@ function EditorDoTurno({ c, praca, turno, p }: { c: ColunaDoDia; praca: string |
 function TurnoDosEditores({ t, p }: { t: TurnoNaSanfona; p: NoDia }) {
   const praca = pracaDeTodas(t.editores);
   return (
-    <CartaoComFios nivel="h4" titulo={t.nome || 'Sem horário'} acao={praca} n={t.n || undefined} rotulo={plural(t.n)}>
+    <CartaoComFios nivel="h4" titulo={t.nome || 'Sem horário'} acao={praca} n={t.n || undefined} rotulo={plural(t.n, 'claquete', 'claquetes')}>
       {t.editores.map((c) => (
         <li key={c.editor}>
           <EditorDoTurno c={c} praca={praca} p={p} />
@@ -131,7 +131,7 @@ function DesignerDoTurno({ d, p }: { d: DesignerNoTurno; p: NoDia }) {
 function TurnoDosDesigners({ t, p }: { t: TurnoDoDesign; p: NoDia }) {
   const n = quantasDistintas(t.designers);
   return (
-    <CartaoComFios nivel="h4" titulo={t.nome} n={n || undefined} rotulo={plural(n)}>
+    <CartaoComFios nivel="h4" titulo={t.nome} n={n || undefined} rotulo={plural(n, 'claquete', 'claquetes')}>
       {t.designers.map((d) => (
         <li key={d.nome}>
           <DesignerDoTurno d={d} p={p} />
@@ -193,14 +193,14 @@ export function DiaAbertoDaPauta({ passou, ...resto }: DoDia & { passou: boolean
         !passou && <p className="pauta-vazia">Nada na pauta deste dia.</p>
       ) : (
         <div className="pauta-equipes">
-          <ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={nDaEdicao} rotulo={plural(nDaEdicao)}>
+          <ColunaDaEquipe equipe="edicao" titulo="Edição" icone="edicao" n={nDaEdicao} rotulo={plural(nDaEdicao, 'claquete', 'claquetes')}>
             {!temEdicao && <Vazio className="pauta-equipe-vazia">{comVazios ? 'ninguém da edição neste dia' : 'nada para a edição neste dia'}</Vazio>}
             {temPauta && <MinhaPauta coluna={minha} turno={todos.find((t) => minha && t.editores.includes(minha))?.nome ?? ''} p={p} />}
             {turnos.map((t) => (
               <TurnoDosEditores key={t.nome} t={t} p={p} />
             ))}
             {noPainel.length > 0 && (
-              <PainelDeApoio rotulo="Para escalar" n={noPainel.length} conta={plural(noPainel.length)}>
+              <PainelDeApoio rotulo="Para escalar" n={noPainel.length} conta={plural(noPainel.length, 'claquete', 'claquetes')}>
                 {noPainel.map((l) => (
                   <ClaqueteParaEscalar key={l.id} linha={l} abrir={p.abrir} />
                 ))}
@@ -208,7 +208,7 @@ export function DiaAbertoDaPauta({ passou, ...resto }: DoDia & { passou: boolean
             )}
             <Ausentes papel="Editor" ausentes={ausentes} nomes={p.nomes} />
           </ColunaDaEquipe>
-          <ColunaDaEquipe equipe="design" titulo="Design" icone="arte" n={nDoDesign} rotulo={plural(nDoDesign)}>
+          <ColunaDaEquipe equipe="design" titulo="Design" icone="arte" n={nDoDesign} rotulo={plural(nDoDesign, 'claquete', 'claquetes')}>
             {!temDesign && <Vazio className="pauta-equipe-vazia">{comVazios ? 'ninguém do design neste dia' : 'nada para o design neste dia'}</Vazio>}
             {design.turnos.map((t) => (
               <TurnoDosDesigners key={t.nome} t={t} p={p} />

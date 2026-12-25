@@ -32,11 +32,14 @@ const diferente = (cols) => cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' O
  */
 export function criarMudancas(db) {
   db.exec('CREATE TABLE IF NOT EXISTS mudancas (seq INTEGER PRIMARY KEY AUTOINCREMENT, o TEXT NOT NULL, ref TEXT NOT NULL)');
+  // quantas das marcas são da pauta publicada, que nenhuma leitura das Produções olha (versaoDasProducoes)
+  db.exec('CREATE TABLE IF NOT EXISTS mudancas_da_pauta (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL)');
+  db.exec('INSERT INTO mudancas_da_pauta (id, n) VALUES (1, 0) ON CONFLICT (id) DO NOTHING');
   const gatilhos = [];
   const anotar = (nome, quando, tabela, o, ref, condicao = '') => {
     gatilhos.push(`DROP TRIGGER IF EXISTS mudou_${nome}`);
     gatilhos.push(
-      `CREATE TRIGGER mudou_${nome} AFTER ${quando} ON ${tabela} ${condicao ? `WHEN ${condicao}` : ''} BEGIN INSERT INTO mudancas (o, ref) VALUES ('${o}', ${ref}); END`,
+      `CREATE TRIGGER mudou_${nome} AFTER ${quando} ON ${tabela} ${condicao ? `WHEN ${condicao}` : ''} BEGIN INSERT INTO mudancas (o, ref) VALUES ('${o}', ${ref}); ${o === 'pauta' ? 'UPDATE mudancas_da_pauta SET n = n + 1; ' : ''}END`,
     );
   };
   if (existe(db, 'producoes')) {
@@ -88,10 +91,13 @@ export function criarMudancas(db) {
 
   const q = {
     versao: db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'mudancas'"),
+    daPauta: db.prepare('SELECT n FROM mudancas_da_pauta WHERE id = 1'),
     desde: db.prepare('SELECT seq, o, ref FROM mudancas WHERE seq > ? ORDER BY seq'),
     podar: db.prepare('DELETE FROM mudancas WHERE seq <= ?'),
   };
   const versao = () => Number(q.versao.get()?.seq ?? 0);
+  /** A versão sem as marcas da pauta: publicar um dia não faz reler as Produções inteiras. */
+  const versaoDasProducoes = () => versao() - Number(q.daPauta.get().n);
   let vista = versao();
   // o que sobrou de antes da subida não vira aviso (ninguém estava ouvindo)
   q.podar.run(vista);
@@ -127,5 +133,5 @@ export function criarMudancas(db) {
     }
     return aviso.producoes || aviso.roteiros || aviso.campanhas || aviso.pautas ? aviso : null;
   }
-  return { versao, novas };
+  return { versao, versaoDasProducoes, novas };
 }

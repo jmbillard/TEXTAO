@@ -22,9 +22,11 @@ const ROLAGEM_MS = 1500;
 
 /** Outro dia aberto com a página rolada: ela volta ao alto da semana, para o dia novo aparecer do começo. No tablet e no
     celular, o dia curto encolheria a página de uma vez: a altura fica segura até a rolagem acabar. No computador, quem
-    segura é a sanfona, que anima a altura. */
-export function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string, computador: boolean) {
+    segura é a sanfona, que anima a altura. Na troca de semana (`segunda`), a rolagem vai de uma vez, junto com a semana que
+    entra: o cabeçalho preso fica parado, e a semana curta não passa vazia pela janela. */
+export function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string, segunda: string, computador: boolean) {
   const era = useRef(aberto);
+  const eraDaSemana = useRef(segunda);
   const el = semana.current;
   if (era.current !== aberto && el && !computador) el.style.minHeight = `${el.offsetHeight}px`;
   useLayoutEffect(() => {
@@ -32,8 +34,11 @@ export function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto:
     if (!corpo) return;
     if (era.current === aberto) return void (corpo.style.minHeight = '');
     era.current = aberto;
+    const mesmaSemana = eraDaSemana.current === segunda;
+    eraDaSemana.current = segunda;
     const topoDaSemana = () => corpo.querySelector(SANFONA)?.getBoundingClientRect().top ?? 0;
-    const behavior = semMovimento() ? 'instant' : 'smooth';
+    const behavior = semMovimento() || !mesmaSemana ? 'instant' : 'smooth';
+    if (computador && !mesmaSemana) return void (topoDaSemana() < 0 && window.scrollBy({ top: topoDaSemana(), behavior }));
     if (computador) {
       // no quadro seguinte, com a animação da altura já valendo: medir antes encolheria a página
       const quadro = requestAnimationFrame(() => topoDaSemana() < 0 && window.scrollBy({ top: topoDaSemana(), behavior }));
@@ -61,7 +66,7 @@ export function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto:
     window.addEventListener('scrollend', acabou);
     // outra troca no meio do deslize: a altura já está segura para ela, e quem solta é ela
     return parar;
-  }, [semana, aberto, computador]);
+  }, [semana, aberto, segunda, computador]);
 }
 
 /** Com a semana presa no alto da janela, o cabeçalho dos dias ganha o fundo da página naquele ponto: a cor, a trama ou o

@@ -14,6 +14,7 @@ import { diaCurto } from './ListaParaEscalar';
 import { DiaAbertoDaPauta, DiaFechadoDaPauta } from './PautaNaSanfona';
 import { destinosDoDia, ParaEscalarNaPauta, useParaEscalar, type ClaqueteSemDia } from './ParaEscalarNaPauta';
 import { SanfonaDaSemana, useFaixaDaSanfona } from './SanfonaDaSemana';
+import { plural } from './util';
 import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { PessoaNoCard } from './pecasDoCard';
 import { useDeslize, Vagas } from './vagas';
@@ -104,7 +105,6 @@ function soOQueVe(s: Semana | undefined): Semana | undefined {
   return { ...s, linhas: s.linhas.filter((l) => l.editor || l.tipo !== 'claquete') };
 }
 
-const plural = (n: number) => `${n} ${n === 1 ? 'claquete' : 'claquetes'}`;
 
 /** Os achados da busca, na semana à vista e nas vizinhas: um cartão por dia, com o editor de cada claquete. O total soma os
     da lista Para escalar (`noParaEscalar`), que já mostra os dela com o "Pôr em…". Aparece e some recolhendo. */
@@ -144,7 +144,7 @@ function AchadosDaBusca({ termo, linhas, noParaEscalar, hoje, irPara, abrir }: {
                     nivel="h4"
                     titulo={diaCurto(d)}
                     n={doDia.length}
-                    rotulo={plural(doDia.length)}
+                    rotulo={plural(doDia.length, 'claquete', 'claquetes')}
                     acao={
                       <a className="botao-texto" href={hashDaPauta({ dia: d })} onClick={(e) => (e.preventDefault(), irPara({ dia: d }))}>
                         {relativoA(hoje, d) || 'abrir o dia'}
@@ -236,7 +236,7 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
   const aberto = useDiaNaTroca(diaEscolhidoNaSanfona(dias, pedido, hoje), dias, segunda === alvo);
   const faixa = useFaixaDaSanfona();
   const celular = faixa === 'celular';
-  useDiaDoComeco(raiz, aberto, faixa === 'computador');
+  useDiaDoComeco(raiz, aberto, segunda, faixa === 'computador');
   useFundoDoCabecalho(raiz);
 
   // no dia espiado, abrir a claquete abre também o dia dela, embaixo do card: é para lá que o card volta ao fechar
@@ -257,11 +257,6 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
 
   const monta = souCoordenacao();
   const escalar = useParaEscalar(reler, monta);
-  // o Para escalar fica em cima da semana: os dois entram juntos, para ele não a empurrar
-  const listaLida = !monta || escalar.vistas !== null || !!escalar.erro;
-  const [entrou, setEntrou] = useState(false);
-  const pronta = entrou || (!!dados && listaLida) || !!falha;
-  useEffect(() => void (pronta && setEntrou(true)), [pronta]);
   const lidas = useMemo(() => Object.values(semanas), [semanas]);
 
   // o que pesa só se redesenha com o que é dele, e não a cada passo da troca
@@ -281,7 +276,7 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
         conta={(d) => {
           const n = doDia(d).length;
           const semEditor = doDia(d).filter((l) => !l.editor).length;
-          return { n, rotulo: semEditor ? `${n - semEditor} com editor, ${semEditor} para escalar` : plural(n) };
+          return { n, rotulo: semEditor ? `${n - semEditor} com editor, ${semEditor} para escalar` : plural(n, 'claquete', 'claquetes') };
         }}
         espiavel={(d, comClaquete) => (comClaquete ? destinosDoDia(d, dados.linhas, dados.escala, promeiro) : doDia(d)).length > 0}
         corpoAberto={(d, { passou }) => <DiaAbertoDaPauta semana={dados} dia={d} hoje={hoje} passou={passou} agora={agora} abrir={d === aberto ? abrir : abrirNoEspiado} />}
@@ -304,13 +299,13 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
         <FalhaDaLeitura className="pauta-falha" tentar={tentar}>
           {falha}
         </FalhaDaLeitura>
-      ) : !dados || !pronta ? (
+      ) : !dados ? (
         <p className="pauta-lendo">Lendo a pauta…</p>
       ) : (
         <>
           <CopiaDeReserva leitura={dados} />
           <div className="pauta-dias">
-            <LugarGuardado segura={!troca.assentou} vez={celular ? aberto : undefined}>
+            <LugarGuardado segura={!troca.assentou} vez={celular ? aberto : undefined} noFim>
               {sanfona}
             </LugarGuardado>
           </div>
@@ -321,7 +316,7 @@ function CorpoDaPauta({ segunda: alvo, desta, pedido, semanas, falha, tentar, ho
   return (
     <div className="pauta-corpo" ref={raiz} aria-busy={!lida}>
       {monta ? (
-        <ParaEscalarNaPauta dia={aberto} hoje={hoje} lidas={lidas} escalar={escalar} busca={busca} abrir={abrir} semDia={semDia} mudarSemDia={mudarSemDia} achou={achouNoParaEscalar} pronta={pronta}>
+        <ParaEscalarNaPauta dia={aberto} hoje={hoje} lidas={lidas} escalar={escalar} busca={busca} abrir={abrir} semDia={semDia} mudarSemDia={mudarSemDia} achou={achouNoParaEscalar}>
           {semana}
         </ParaEscalarNaPauta>
       ) : (

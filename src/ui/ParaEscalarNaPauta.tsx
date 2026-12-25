@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { desfazerEscalarNaPauta, escalarNaPauta, lerParaEscalar, lerSemanaDaPauta, type LugarNaPauta } from '../dados/armazenamento';
 import { useAoMudar } from './aoVivo';
@@ -10,6 +10,10 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar } from './arrastar';
 import { BuscaNoMontar, type Destino } from './ColunaDaPauta';
+import { useFaixaDaSanfona } from './SanfonaDaSemana';
+import { SUAVE } from './cena';
+import { msDoToken } from './msDoToken';
+import { semMovimento } from './util';
 import { diaCurto, ListaParaEscalar, type ClaqueteDaLista } from './ListaParaEscalar';
 import { ClaqueteSemDiaAberta, diaEscrito, jaEstaNoDia, useReleitura, versoesDaClaqueteNaPauta, type AbrirClaquete } from './pecasDaPauta';
 
@@ -65,7 +69,11 @@ export function useParaEscalar(reler: () => void, ligado = true) {
       (e: unknown) => setErro(e instanceof Error ? e.message : String(e)),
     );
   }, [ligado]);
-  useEffect(() => ler(), [ler]);
+  // depois do pedido da semana, que é o que a tela espera
+  useEffect(() => {
+    const t = setTimeout(ler, 0);
+    return () => clearTimeout(t);
+  }, [ler]);
   useReleitura(ler);
   useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
@@ -124,6 +132,47 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   const tirarOAviso = useCallback(() => setCaixinha((x) => (x?.desfazer ? x : null)), []);
   const comDiaVistas = useMemo(() => comDia.filter((l) => !levadas.current.has(l.id)), [comDia]);
   return { claquetes, vistas, comDia: comDiaVistas, erro, aviso, levar, porEm, caixinha, tirarOAviso };
+}
+
+const CHAVE_DO_LUGAR = 'pauta.para-escalar.altura';
+/** A altura da lista que quase enche a caixa fechada, para quem abre a Pauta pela primeira vez (px). */
+const LUGAR_DE_FABRICA = { celular: 324, tablet: 200, computador: 148 };
+function lugaresLembrados(): Partial<Record<keyof typeof LUGAR_DE_FABRICA, number>> {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_DO_LUGAR) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+/** O lugar do Para escalar, em cima da semana, que não espera por ele: enquanto a lista não chega, fica guardado na altura
+    da última vez (0 sem lista), e a diferença, quando há, vai num movimento só. */
+function useLugarDoParaEscalar(chegou: boolean, temLista: boolean, semBusca: boolean) {
+  const faixa = useFaixaDaSanfona();
+  const caixa = useRef<HTMLDivElement>(null);
+  const [lembrados] = useState(lugaresLembrados);
+  const aoAbrir = lembrados[faixa] ?? LUGAR_DE_FABRICA[faixa];
+  const guardado = chegou ? 0 : aoAbrir;
+  const esperava = useRef(!chegou);
+  // a altura para a próxima vez: a da lista sem a busca, medida antes do movimento e nunca no meio dele
+  useLayoutEffect(() => {
+    if (!chegou || !semBusca) return;
+    const el = caixa.current;
+    const lembrar = () => !el?.getAnimations().length && localStorage.setItem(CHAVE_DO_LUGAR, JSON.stringify({ ...lugaresLembrados(), [faixa]: el?.offsetHeight ?? 0 }));
+    lembrar();
+    if (!el) return;
+    const o = new ResizeObserver(lembrar);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [chegou, semBusca, temLista, faixa]);
+  useLayoutEffect(() => {
+    if (!chegou || !esperava.current) return;
+    esperava.current = false;
+    const el = caixa.current;
+    const altura = el?.offsetHeight ?? 0;
+    if (el && !semMovimento() && Math.abs(altura - aoAbrir) >= 1) el.animate([{ height: `${aoAbrir}px`, overflow: 'clip' }, { height: `${altura}px`, overflow: 'clip' }], { duration: msDoToken('--medio'), easing: SUAVE });
+  }, [chegou, aoAbrir]);
+  return { caixa, guardado };
 }
 
 /** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
@@ -191,8 +240,6 @@ interface Props {
   mudarSemDia: (c: ClaqueteSemDia | null) => void;
   /** quantas da lista batem com a busca */
   achou: (n: number) => void;
-  /** a lista espera a semana: aparecer antes dela a empurraria */
-  pronta: boolean;
   children: ReactNode;
 }
 
@@ -204,7 +251,7 @@ export interface ClaqueteSemDia {
 
 const diaSemEditor = (d: string, hoje: string) => `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.`;
 
-export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, semDia, mudarSemDia, achou, pronta, children }: Props) {
+export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, semDia, mudarSemDia, achou, children }: Props) {
   const { vistas, comDia, erro, aviso, levar, caixinha, claquetes, tirarOAviso } = escalar;
   useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
   const escalados = lidas[0]?.origem === 'promeiro';
@@ -216,6 +263,9 @@ export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, se
     [lidas, escalados],
   );
   const lista = useMemo((): ClaqueteDaLista[] => [...semEditorPorDia(comDia, hoje, dia).map((linha) => ({ chave: linha.id, linha })), ...(vistas ?? []).map((c) => ({ chave: c.chave, semDia: c }))], [comDia, vistas, hoje, dia]);
+  const chegou = vistas !== null || !!erro;
+  const temLista = lista.length > 0 || !!erro || !!aviso;
+  const lugar = useLugarDoParaEscalar(chegou, temLista, !busca.trim());
   const soltar = (chave: string, alvo: string, editor: string) => {
     const linha = comDia.find((l) => l.id === chave);
     if (linha) return void levar({ chave, claquete: linha.texto, de: { dia: linha.dia, editor: linha.editor } }, alvo, editor);
@@ -251,9 +301,16 @@ export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, se
   return (
     <>
       {semDia && semDiaAberta && <ClaqueteSemDiaAberta key={semDia.chave} claquete={semDiaAberta} origem={semDia.origem} hoje={hoje} fechar={() => mudarSemDia(null)} />}
-      {pronta && (lista.length > 0 || !!erro || !!aviso) && (
+      {lugar.guardado > 0 && (
+        <div className="pauta-para-escalar" style={{ height: lugar.guardado }} aria-busy="true">
+          <section className="coluna-caixa coluna-producoes" aria-label="Para escalar">
+            <h2 className="coluna-rotulo">Para escalar</h2>
+          </section>
+        </div>
+      )}
+      {chegou && temLista && (
         <BuscaNoMontar.Provider value={semAcento(busca.trim())}>
-          <div className="pauta-para-escalar">
+          <div className="pauta-para-escalar" ref={lugar.caixa}>
             <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={semDestino} porEm={porEm} abrir={abrirDaLista} achou={achou} iniciar={iniciar} arrastado={arrastado} />
             {aviso && (
               <p className="pauta-para-escalar-aviso" role="status">

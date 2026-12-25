@@ -6,7 +6,7 @@ import { motivoDaClaquete } from '../dados/armazenamento';
 import { useApelidos } from '../dados/apelidos';
 import { ROTULO_DA_ETAPA_NA_PAUTA, resumoDaProducao, type ClaqueteParaEscolher, type LinhaDaPauta } from '../modelo/pauta';
 import { rotuloDoDiaNaSanfona } from '../modelo/sanfona';
-import { semAcento } from '../modelo/vocabularios';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
 import type { ItemArrastado } from './arrastar';
 import { claqueteParaBuscar, NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
@@ -108,12 +108,14 @@ interface PropsDaLista {
 export const ListaParaEscalar = memo(function ListaParaEscalar({ claquetes, erro, destinos, semDestino, porEm, abrir, achou, iniciar, arrastado }: PropsDaLista) {
   useApelidos();
   const termo = useContext(BuscaNoMontar);
+  const palavras = nomeComparavel(termo).split(' ').filter(Boolean);
   const [todas, setTodas] = useState(false);
   const cabem = FECHADA[useFaixaDaSanfona()];
   const batem = claquetes.filter((c) => {
-    if (!termo) return true;
+    if (!palavras.length) return true;
     const nome = c.linha ? linhaParaBuscar(c.linha) : claqueteParaBuscar(c.semDia.claquete, versoesDaClaqueteParaEscolher(c.semDia), true);
-    return nome.includes(termo) || semAcento(daLista(c).pracas.join(' ')).includes(termo);
+    const onde = nomeComparavel(`${nome} ${daLista(c).pracas.join(' ')}`);
+    return palavras.every((p) => onde.includes(p));
   });
   const batidas = termo ? batem.length : 0;
   useEffect(() => (achou(batidas), () => achou(0)), [achou, batidas]);

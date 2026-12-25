@@ -409,6 +409,33 @@ function pulouNaJanela(quadros) {
 /** O toque sem o Playwright rolar a página até o botão. */
 const tocar = (p, sentido) => p.evaluate((nome) => document.querySelector(`button[aria-label="${nome}"]`).click(), sentido > 0 ? 'Próxima semana' : 'Semana anterior');
 
+/** Numa janela baixa, com a semana rolada até o fim: o cabeçalho dos dias, preso no alto, não sai do lugar em quadro nenhum
+    da troca, também para a semana curta. */
+async function conferirOCabecalhoPreso(falhas, p, caso) {
+  const era = p.viewportSize();
+  await p.setViewportSize({ width: era.width, height: 420 });
+  for (const sentido of [1, -1]) {
+    await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await p.waitForTimeout(150);
+    const nome = sentido > 0 ? 'Próxima semana' : 'Semana anterior';
+    const { preso, andou, topo } = await p.evaluate(async (nome) => {
+      const doCabecalho = () => document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().top;
+      const topoDaSemana = () => document.querySelector('.sanfona').getBoundingClientRect().top;
+      const [antes, preso] = [doCabecalho(), topoDaSemana() < 0];
+      document.querySelector(`button[aria-label="${nome}"]`).click();
+      let andou = 0;
+      for (const ate = performance.now() + 1800; performance.now() < ate; ) {
+        await new Promise((ok) => requestAnimationFrame(ok));
+        andou = Math.max(andou, Math.abs(doCabecalho() - antes));
+      }
+      return { preso, andou, topo: topoDaSemana() };
+    }, nome);
+    if (preso) dizer(falhas, `${caso} · janela baixa, rolada no fim, ${nome.toLowerCase()}`, andou > 1 || topo < -1 ? [`o cabeçalho andou ${Math.round(andou)} px, e a semana ficou em ${Math.round(topo)}`] : []);
+  }
+  await p.setViewportSize(era);
+  await p.evaluate(() => scrollTo(0, 0));
+}
+
 async function conferirRolada(falhas, t, tela, caso, espera) {
   const { p } = t;
   for (const [onde, parte] of [['no topo', 0], ['no meio', 0.5], ['no fim', 1]]) {
@@ -421,6 +448,7 @@ async function conferirRolada(falhas, t, tela, caso, espera) {
     await p.waitForTimeout(150);
     dizer(falhas, `${caso} · de volta ao alto`, await brancoQueFicou(p));
   }
+  if (tela === 'pauta') await conferirOCabecalhoPreso(falhas, p, caso);
 }
 
 async function conferirTudo(navegador, s) {

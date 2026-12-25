@@ -566,6 +566,54 @@ async function noComputador(navegador, url, tema) {
   console.log(`ok: computador ${nome}: a sanfona com hoje aberto (a data e a Conta só no cabeçalho), os turnos, os Ausentes no fim e os Designers do dia; a claquete, a ficha, o apelido, a busca, o código e as semanas`);
 }
 
+/** Quem monta a pauta vê a semana assim que ela chega, com o lugar do Para escalar guardado em cima: a lista que demora não
+    segura nem empurra os dias. Na busca, as palavras valem em qualquer ordem; o fundo do cabeçalho vai até onde o painel do dia
+    espiado pode chegar. */
+async function aAberturaDeQuemMonta(navegador, url) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport }, 'pauta', null, CHEFE);
+    const claquetes = ['Festa da Vila 22/12', 'Novela Sol 22/12 SP', 'Show da Tarde 22/12'].map((claquete, i) => ({ claquete, chave: `pe-${i}`, pracas: [i === 1 ? 'SP' : 'G5'], etapa: 'entrada', producoes: [`pe-${i}`] }));
+    let chegou = Promise.resolve();
+    await ctx.route('**/api/pauta/para-escalar', async (r) => (await chegou, r.fulfill({ json: { comDia: [], claquetes } }).catch(() => undefined)));
+    await p.reload();
+    const lista = p.locator('.pauta-para-escalar .coluna-producao');
+    await lista.first().waitFor();
+    // da segunda vez, a Pauta lembra a altura da lista, que agora demora
+    let soltar;
+    chegou = new Promise((ok) => (soltar = ok));
+    await p.reload();
+    await p.locator('.pauta-sanfona').waitFor();
+    assert.equal(await lista.count(), 0, 'a semana aparece antes da lista');
+    await p.waitForTimeout(600);
+    const topo = () => p.locator('.pauta-sanfona').evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    const antes = await topo();
+    await p.evaluate(() => {
+      window.lugares = new Set();
+      const ver = () => (window.lugares.add(Math.round(document.querySelector('.pauta-sanfona').getBoundingClientRect().top)), requestAnimationFrame(ver));
+      ver();
+    });
+    soltar();
+    await lista.first().waitFor();
+    await p.waitForTimeout(500);
+    assert.deepEqual(await p.evaluate(() => [...window.lugares]), [antes], `${viewport.width}: a lista que chega não empurra a semana`);
+    // a busca por palavras, em qualquer ordem
+    await p.keyboard.press('/');
+    await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('sol sp novela');
+    await lista.nth(1).waitFor({ state: 'detached' });
+    assert.match(await lista.innerText(), /Novela Sol 22\/12 SP/, `${viewport.width}: a busca acha as palavras em qualquer ordem`);
+    if (viewport.width === 1440) {
+      const [esquerda, direita, semana] = await p.evaluate(() => {
+        const fundos = [...document.querySelectorAll('.sanfona-cab-fundo')].map((e) => e.getBoundingClientRect());
+        return [fundos[0].left, fundos.at(-1).right, document.documentElement.clientWidth];
+      });
+      assert.ok(esquerda <= 12 && direita >= semana - 12, `o fundo do cabeçalho preso cobre até onde o painel vai (${esquerda} a ${direita} de ${semana})`);
+    }
+    assert.deepEqual(erros, [], `${viewport.width}: erros na página`);
+    await ctx.close();
+  }
+  console.log('ok: quem monta a pauta: a semana não espera o Para escalar, e a lista que chega não a empurra; a busca por palavras em qualquer ordem');
+}
+
 /**
  * A espiada no computador (#378): com o mouse parado sobre um dia fechado, um anel se fecha em volta da conta em 1 s e o
  * dia abre por cima dos vizinhos, sem mudar nenhuma coluna de lugar; fecha ao sair, ao ir ao dia fixo e com o Esc; o
@@ -2502,6 +2550,8 @@ async function principal() {
       await aAlturaEOVazio(navegador, s.url);
       return;
     }
+    // SO=abertura roda só a abertura de quem monta a pauta
+    if (process.env.SO === 'abertura') return void (await aAberturaDeQuemMonta(navegador, s.url));
     // SO=movimento roda só o que anima e os contadores
     if (process.env.SO === 'movimento') return void (await oMovimento(navegador, s.url), await osContadores(navegador, s.url));
     // SO=codigo roda a info, o resumo com a cópia e o código das versões
@@ -2522,6 +2572,7 @@ async function principal() {
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
+    await aAberturaDeQuemMonta(navegador, s.url);
     await aEspiada(navegador, s.url);
     await noTablet(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);

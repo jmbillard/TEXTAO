@@ -1,5 +1,5 @@
 /* O dia aberto da Pauta na sanfona da semana (#378): os turnos (um cartão por turno, um bloco por editor),
-   as claquetes do dia (a Conta de cada dia), o painel "Designers do dia" e a linha da produção da claquete. Regras
+   as claquetes do dia (a Conta de cada dia), os designers do dia e a linha da produção da claquete. Regras
    puras, sem tela; só sintaxe que o Node apaga. */
 import { PERIODOS, artesNaClaquete, ehDaPessoa, fimNaRegua, naRegua, periodoDoTurno, resumoDaProducao, type ColunaDoDia, type LinhaDaPauta, type ProducaoNaPauta, type Turno } from './pauta.ts';
 import { naEscala, type EscalaNaPauta } from './escalaNaPauta.ts';
@@ -85,14 +85,14 @@ export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly
 /** As claquetes do dia (a Conta da sanfona): de todos os editores e, com `comSobra`, do que sobrou sem editor. */
 export const claquetesDoDia = (linhas: readonly LinhaDaPauta[], dia: string, comSobra: boolean) => linhas.filter((l) => l.dia === dia && l.tipo === 'claquete' && (comSobra || l.editor));
 
-/** Um designer no painel "Designers do dia" ('' é "sem designer") e as claquetes dele. */
+/** Um designer do dia ('' é "sem designer") e as claquetes dele. */
 export interface DesignerDoDia {
   designer: string;
   itens: LinhaDaPauta[];
 }
 
 /**
- * O painel "Designers do dia": cada designer (pelo nome) com as claquetes das Produções dele, em qualquer etapa (a
+ * Os designers do dia, para o Design no dia aberto: cada um (pelo nome) com as claquetes das Produções dele, em qualquer etapa (a
  * claquete na Entrada que já tem designer vai para ele); a claquete com dois designers aparece com cada um; a sem
  * designer (ou sem Produção) em "sem designer", no fim.
  */

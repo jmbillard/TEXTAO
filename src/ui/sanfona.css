@@ -90,6 +90,9 @@
 .sanfona-cab-preso { position: sticky; top: 0; z-index: 7; margin: -4px -4px 0; padding: 4px 4px 8px; }
 /* o fundo só com a semana presa: o da página inteira, no ponto em que a faixa está (useFundoDoCabecalho) */
 .sanfona-cab-fundo { position: absolute; inset: 0; z-index: -1; overflow: clip; visibility: hidden; }
+/* nas pontas, até a margem da página: o painel do dia espiado passa da semana e some embaixo dele também ali */
+.sanfona-com-espiada > .sanfona-dia:first-child .sanfona-cab-fundo { left: -24px; }
+.sanfona-com-espiada > .sanfona-dia:last-child .sanfona-cab-fundo { right: -24px; }
 .sanfona-cab-fundo > i { position: absolute; top: 0; left: 0; background: var(--mesa-fundo, var(--mesa)); background-color: var(--mesa); }
 [data-preso] .sanfona-cab-fundo { visibility: visible; }
 .sanfona-com-espiada .sanfona-aberto, .sanfona-com-espiada .sanfona-fechado { overflow: clip; }
@@ -102,6 +105,7 @@
 .sanfona-conta { position: relative; flex: none; display: inline-grid; min-width: 20px; height: 20px; }
 .sanfona-anel { position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; pointer-events: none; opacity: 0; transition: opacity var(--medio) var(--suave); }
 .sanfona-anel rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 12px; fill: none; stroke-width: 2; }
+:root[data-estilo='retro'] .sanfona-anel rect { rx: 0; }
 .sanfona-anel-fundo { stroke: color-mix(in srgb, var(--tinta) 14%, transparent); }
 /* parado, o anel está aberto; interrompido, volta a abrir enquanto some */
 .sanfona-anel-conta { stroke: var(--tinta2); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; transition: stroke-dashoffset var(--medio) var(--suave); }

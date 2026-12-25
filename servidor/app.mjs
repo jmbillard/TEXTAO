@@ -10441,8 +10441,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */
   mudancas = criarMudancas(db);
-  producoes.guardarPelaVersao(mudancas.versao);
-  app.mudancas = { versao: () => mudancas.versao(), olhar: olharAsMudancas };
+  producoes.guardarPelaVersao(mudancas.versaoDasProducoes);
+  app.mudancas = { versao: () => mudancas.versao(), versaoDasProducoes: () => mudancas.versaoDasProducoes(), olhar: olharAsMudancas };
   return app;
 }
 
