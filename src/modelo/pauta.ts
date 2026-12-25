@@ -300,7 +300,8 @@ export function linhaDaPauta(b: LinhaBruta): LinhaDaPauta | null {
   // a claquete mostra qualquer código (o desconhecido, cru); a tarefa sem data ("ESPECIAL (MES)"), só o conhecido; o
   // aviso é um recado, não tem versão
   // #448: o parêntese que não parece código é complemento, parte do nome ("Gala 6/12 (Making Maes)")
-  const lidas = tipo === 'aviso' || tipo === 'info' ? null : lerOCodigoNoFim(texto, dia);
+  // a letra da chamada no fim ("25/10 D", a quarta) é do nome, nunca o código
+  const lidas = tipo === 'aviso' || tipo === 'info' || terminaNaLetraDaChamada(texto) ? null : lerOCodigoNoFim(texto, dia);
   const { versoes, semVersao } = lidas && (tipo === 'claquete' || lidas.versoes.every((v) => v.conhecida)) ? lidas : { versoes: [], semVersao: texto };
   return {
     id: String(b.id ?? ''),

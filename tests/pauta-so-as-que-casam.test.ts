@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { demandaNoPadrao } from '../src/modelo/escala';
+import { versoesDaChamada } from '../src/modelo/versoesDoRoteiro';
 import { colunasDoDia, contaDoEditor, cruzarComAProducao, infoNoPadrao, linhaDaPauta, resumoDaPauta, soAsQueCasam, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
 
 /* Só as claquetes que casam com uma Produção (#199, ADR 0008): a Pauta mostra a claquete que casa (pela chave do
@@ -85,6 +87,21 @@ describe('só as claquetes que casam com uma Produção', () => {
     expect(achada('Circo Verde 28/12 (AH)', 'Circo Verde 28/12', 'Circo Verde 28/12 H')).toEqual(['Circo Verde 28/12']);
     expect(achada('Circo Verde 28/12 (D)', 'Circo Verde 28/12 D')).toEqual([]);
     expect(achada('Circo Verde 28/12 (D)', 'Circo Verde 28/12 D', 'Circo Verde 28/12')).toEqual(['Circo Verde 28/12']);
+  });
+
+  it.each(['B', 'C', 'D', 'E'])('a chamada %s gravada na pauta continua sendo ela: não vira código nem casa com outra chamada', (letra) => {
+    const nome = `Luta Livre 25/11 ${letra}`;
+    expect(demandaNoPadrao(nome, '2026-11-27')).toBe(nome);
+    const l = linha(nome);
+    expect([l.versoes, l.semVersao]).toEqual([[], nome]);
+    const outras = ['', ' B', ' C', ' D', ' E', ' (D)', ' DIA', ' AH'].map((fim) => `Luta Livre 25/11${fim}`).filter((c) => c !== nome);
+    expect(cruzar([l], [...outras, nome].map((c) => producao(c)))[0].producoes!.map((p) => p.claquete)).toEqual([nome]);
+    expect(cruzar([l], outras.map((c) => producao(c)))[0].producoes).toEqual([]);
+    expect(versoesDaChamada({ lidas: [], claquete: nome, planilha: nome, apelido: '', dia: '2026-11-27' }).lista).toEqual([]);
+  });
+
+  it('o código por extenso ou entre parênteses continua virando o do padrão', () => {
+    expect(['Luta Livre 25/11 DIA', 'Luta Livre 25/11 (DIA)', 'Luta Livre 25/11 D (DIA)', 'Luta Livre 25/11 H'].map((t) => demandaNoPadrao(t, '2026-11-27'))).toEqual(['Luta Livre 25/11 (D)', 'Luta Livre 25/11 (D)', 'Luta Livre 25/11 D (D)', 'Luta Livre 25/11 (H)']);
   });
 
   it('o aviso e o recado do dia ficam, mesmo sem claquete', () => {

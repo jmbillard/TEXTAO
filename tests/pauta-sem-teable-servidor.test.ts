@@ -234,6 +234,19 @@ describe('"para escalar" na Pauta (#424)', () => {
     await foraDasListas();
   });
 
+  it('a quarta chamada ("… D"), posta no dia ao lado da primeira, continua a quarta no texto gravado e na Pauta', async () => {
+    const { db, chefe, lia } = await subir();
+    const LUTA = `Luta Livre ${diaMes(AMANHA)}`;
+    const [, quarta] = porProducoes(db, [LUTA, `${LUTA} D`, NOVELA], { perto: hoje });
+    await montar(chefe);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: `${LUTA} D`, dia: AMANHA, editor: 'Elis Furtado' }) })).status).toBe(200);
+    await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
+    const dia = (await (await lia(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura;
+    expect(dia.linhas.filter((l) => l.editor === 'Elis Furtado').map((l) => [l.texto, l.producoes?.map((p) => p.id)])).toEqual([[`${LUTA} D`, [quarta]]]);
+    // a primeira segue sem dia
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes.map((c) => c.claquete)).toEqual([LUTA]);
+  });
+
   it('levar para o dia publicado grava só no rascunho: a publicação e o histórico ficam; a Pauta mostra "no rascunho" só a quem monta', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: hoje });

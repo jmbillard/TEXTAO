@@ -172,7 +172,7 @@ export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao 
   const aMao = mao ? soConhecidas(lerVersoes(`${nome} (${mao})`, dia).versoes) : [];
   // #439: o que está entre parênteses e o PROMeiro não conhece ("Fant(Making Maes)") é do título, não é versão
   const doApelido = apelido.trim() ? lerVersoesConhecidas(apelido, dia).versoes : [];
-  const daPlanilha = planilha.trim() ? lerVersoesConhecidas(planilha, dia).versoes : [];
+  const daPlanilha = planilha.trim() && !terminaNaLetraDaChamada(planilha) ? lerVersoesConhecidas(planilha, dia).versoes : [];
   // #442: a pauta manda; o que foi feito à mão no apelido só vale sem o código na pauta
   const [lista, de]: [Versao[], FonteDasVersoes | null] = daPlanilha.length
     ? [daPlanilha, 'planilha']
