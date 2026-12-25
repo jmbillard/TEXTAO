@@ -1892,6 +1892,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     pracas: () => pracas,
     designers: () => pessoas.designersAtivos(),
     depois: sincronizarAutomaticas,
+    marcasDe: (id) => {
+      const artes = artesDaCopia(id, producoes.naJanela(id));
+      const marcadas = (marca, semMarca) => Object.fromEntries(artes.filter((a) => a[marca] > semMarca).map((a) => [chaveDeArte(a.nome), a[marca]]));
+      return { fogo: marcadas('fogo', 1), ia: marcadas('ia', 0) };
+    },
+    noRoteiro: {
+      marcada: (roteiro, marca, chave) => MARCAS_NO_ROTEIRO[marca].marcada(fogoNoRoteiro(roteiro, chave, { gravar: false, marca })?.antes),
+      desmarcar: (roteiro, marca, chave) => fogoNoRoteiro(roteiro, chave, { nivel: marca === 'ia' ? 0 : 1, marca }),
+    },
+    noTeable: { atracoes: () => atracoesDoCadastro(), ligar: (card, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, card, mudanca) },
     tela: {
       pode: (eu) => pode(eu, 'producoes'),
       recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
@@ -1904,6 +1914,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
       cards: (cards) => comAsVersoesDeTodos(cards),
+      pessoas: () => pessoasDosCards(),
     },
   });
   void juntarCards.retomar();

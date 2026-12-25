@@ -1,16 +1,24 @@
 /*
  * Juntar cards (#495, ADR 0015 item 8; GLOSSARY "Associar e juntar cards"): quem quer um card só junta o card novo no
- * outro da mesma praça. O de destino fica com o nome e a claquete dele.
+ * outro da mesma praça.
+ *
+ * As escolhas (#608, src/modelo/escolhasDoJuntar.ts): as listas juntam ou ficam só as de um card, e os campos vêm de um
+ * card só. A tela lê as partes dos dois cards (`partes`) e devolve as escolhas com o `visto`, a marca do que ela leu: se
+ * um dos cards mudou depois, nada se junta. Sem escolhas (o PROMeiro aberto com a versão antiga), as listas juntam e os
+ * campos ficam os do card que fica. A mesma arte entregue num card e por fazer no outro fica entregue.
  *
  * A junção é uma lista de mudanças no card de destino, a mesma forma do card aberto e do Pedido avulso: as artes do
  * card que sai entram (`arte-incluida`), com o estado e quem fez (`arte-marcada` em nome de quem marcou, ou de quem
  * entregou o card que sai); os designers que faltam entram (`designer-entrou`), com os das artes (`designer-da-arte`); o
  * destino entregue que recebe arte por fazer reabre pela regra do Reabrir (#382, #567: nada é marcado por isso); e a
- * linha do tempo registra (`cards-juntados`). O fogo, o uso de IA, os anexos e as notas das Alterações passam junto. O
+ * linha do tempo registra (`cards-juntados`). As escolhas acrescentam a arte apagada e a renomeada, o designer que sai e os
+ * campos. O roteiro do card que sai vem com o vínculo das artes, o texto já lido e o envio dele. O anexo que não fica no
+ * card vai para a Produção que sai, que é apagada com ele. O fogo, o uso de IA, os anexos e as notas das Alterações passam junto. O
  * card que sai é apagado pelo apagar de sempre (`como: 'juntada'`: não conta mais como linha da produção da arte).
  *
  * No Trello, antes do PROMeiro e tudo ou nada (`executar`): os itens no checklist do destino (o checklist que falta é
- * criado uma vez), os membros, o destino reaberto de volta à entrada, e o card que sai ganha o comentário com o link do
+ * criado uma vez), os membros, o nome, o prazo, o destino reaberto de volta à entrada, a atração na linha do card no
+ * Teable, e o card que sai ganha o comentário com o link do
  * destino e é arquivado. Cada passo leva o próprio contrário, em dados, guardado na junção a cada passo feito. O card
  * que não está no Trello (sem card, ou fora do Trello) junta só no PROMeiro: nada é comentado nem arquivado.
  *
@@ -19,13 +27,17 @@
  * duas sumiu ou o destino mudou desde o plano, nada se grava e o Trello volta.
  *
  * O desfazer (até DESFAZER_MS, a caixinha de 60 s com a folga da rede) grava as mudanças contrárias com `desfaz`, por
- * `doPROMeiro`, e só se o destino não mudou depois da junção. No Trello, os contrários na ordem inversa; o que o Trello
+ * `doPROMeiro`, e devolve as colunas do destino como a foto de antes da junção as guardou. Só vale se o destino não mudou
+ * depois dela. No Trello, os contrários na ordem inversa; o que o Trello
  * já não tem (404) conta como feito, e o que falhar fica guardado para a próxima tentativa.
  *
  * Na subida (`retomar`), a junção que parou no meio do Trello (o servidor caiu) é desfeita lá.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { semOTipo } from '../src/modelo/arteNoTexto.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { conferirEscolhas } from '../src/modelo/escolhasDoJuntar.ts';
 import { destinosDoJuntar, mesmaPraca } from '../src/modelo/juntarCards.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { pracaDasListas } from '../src/modelo/pracas.ts';
@@ -38,7 +50,11 @@ import { artesFeitas } from './producoes.mjs';
 /** Até quando a junção se desfaz: a caixinha (60 s) e a folga da rede. */
 export const DESFAZER_MS = PRAZO_DO_APAGAR_MS + 5_000;
 /** Os caminhos da rota. */
-export const CAMINHOS = ['/api/producoes/juntar', '/api/producoes/juntar/desfazer'];
+export const CAMINHOS = ['/api/producoes/juntar', '/api/producoes/juntar/desfazer', '/api/producoes/juntar/partes'];
+/** O maior pedido: as escolhas com as artes renomeadas. */
+export const CORPO_DO_JUNTAR = 64 * 1024;
+/** As colunas da Produção que a junção muda: a foto delas é o que o desfazer devolve. */
+const DA_FOTO = ['claquete', 'claquete_id', 'atracao', 'prazo_em', 'descricao', 'roteiro_id', 'exibicao_em', 'texto_visto', 'etapa', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_renomeadas', 'artes_marcadas', 'artes_origem', 'artes_ordem', 'artes_em_duvida', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes'];
 
 const NAO_ESTA = { status: 404, corpo: { erro: 'Esse card não está mais na tela.' } };
 const OCUPADA = { status: 409, corpo: { erro: 'Um destes cards está sendo juntado agora. Tente de novo daqui a pouco.' } };
@@ -58,7 +74,11 @@ const lerJson = (texto, padrao) => {
 const CONTRARIO = {
   'arte-incluida': (m) => ({ tipo: 'arte-apagada', antes: m.depois }),
   'arte-marcada': (m) => ({ tipo: 'arte-desmarcada', antes: m.depois }),
+  'arte-apagada': (m) => ({ tipo: 'arte-incluida', depois: m.antes }),
+  'arte-renomeada': (m) => ({ tipo: 'arte-renomeada', antes: m.depois, depois: m.antes }),
   'designer-entrou': (m) => ({ tipo: 'designer-saiu', antes: m.depois }),
+  'designer-saiu': (m) => ({ tipo: 'designer-entrou', depois: m.antes }),
+  campo: (m) => ({ tipo: 'campo', campo: m.campo, antes: m.depois, depois: m.antes }),
   'designer-da-arte': (m) => ({ tipo: 'designer-da-arte', campo: m.campo, antes: m.depois, depois: null }),
   etapa: (m) => ({ tipo: 'etapa', antes: m.depois, depois: m.antes }),
 };
@@ -67,16 +87,22 @@ const CONTRARIO = {
  * @param deps.db o SQLite do PROMeiro (a tabela `juntadas` é criada aqui)
  * @param deps.producoes o módulo das Produções
  * @param deps.anexos os anexos do card (`doCard`, `umDoCard`, `passarParaAProducao`, `noTrello`)
- * @param deps.notas as notas das Alterações (`passar`, `voltar`)
+ * @param deps.notas as notas das Alterações (`passar`, `renomear`, `voltar`)
+ * @param deps.marcasDe (id) => o fogo e o uso de IA de cada arte como a tela mostra, só os marcados: { fogo, ia }, por chave
+ * @param deps.noRoteiro as marcas que moram no Roteiro (o fogo da Produção passa para ele na leitura, #174): { marcada:
+ *   (roteiro, 'fogo' | 'ia', chave) => tem marca, desmarcar: (roteiro, 'fogo' | 'ia', chave) }
+ * @param deps.noTeable { atracoes: async () => [{ id, nome }], ligar: async (cardId, { nova, tira, exatos, viu }) } o link da
+ *   atração na linha do card (servidor/projeto-do-padeiro.mjs, ligarAAtracao)
  * @param deps.trello () => o Trello de agora
  * @param deps.pracas () => as praças da Configuração
  * @param deps.designers () => os designers ativos do cadastro: [{ nome, membro }]
  * @param deps.depois async (id) => o que muda depois no destino (as etiquetas automáticas)
  * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), porDe(eu), leitura: async () =>
- *   { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards) }
- * @returns { juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos }
+ *   { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
+ *   pessoas dos cards }
+ * @returns { partes, juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos }
  */
-export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas, designers = () => [], depois = async () => {}, tela = null, relogio = () => new Date() }) {
+export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS juntadas (
     id TEXT PRIMARY KEY,
     sai TEXT NOT NULL,
@@ -99,42 +125,210 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     desfeita: db.prepare("UPDATE juntadas SET estado = 'desfeita', desfeita_em = ? WHERE id = ?"),
     ultimaDe: db.prepare('SELECT * FROM juntadas WHERE sai = ? ORDER BY em DESC LIMIT 1'),
     juntando: db.prepare("SELECT * FROM juntadas WHERE estado = 'juntando'"),
+    foto: db.prepare(`SELECT ${DA_FOTO.join(', ')} FROM producoes WHERE id = ?`),
+    daClaquete: db.prepare('UPDATE producoes SET claquete_id = ? WHERE id = ?'),
+    doRoteiro: db.prepare('UPDATE producoes SET roteiro_id = ?, exibicao_em = COALESCE(exibicao_em, ?), texto_visto = ?, artes_origem = ?, artes_ordem = NULL, artes_em_duvida = ? WHERE id = ?'),
+    // os roteiros dos dois cards: o ligado à Produção e os enviados para o card
+    roteirosDe: db.prepare("SELECT id, claquete_id FROM roteiros WHERE id = ? OR id IN (SELECT roteiro_id FROM envios WHERE card_id = ? AND card_id <> '')"),
+    claqueteDoRoteiro: db.prepare('UPDATE roteiros SET claquete_id = ? WHERE id = ?'),
+    enviosDe: db.prepare("SELECT roteiro_id, card_id, url FROM envios WHERE roteiro_id = ? OR (card_id = ? AND card_id <> '')"),
+    mudarEnvio: db.prepare('UPDATE envios SET card_id = ?, url = ? WHERE roteiro_id = ?'),
+    pdfsDe: db.prepare("SELECT id, card FROM anexos WHERE tipo = 'roteiro' AND card = ?"),
+    mudarPdf: db.prepare("UPDATE anexos SET card = ? WHERE tipo = 'roteiro' AND id = ?"),
   };
   const ocupadas = new Set();
   const emAndamento = new Map();
   const membroDe = (nome) => designers().find((d) => nomeComparavel(d.nome) === nomeComparavel(nome)) ?? null;
   const agora = () => relogio().toISOString();
 
+  /** A Produção com as partes que a confirmação compara (src/modelo/escolhasDoJuntar.ts). */
+  function comPartes(id, atracaoDaClaquete) {
+    const p = producoes.uma(id);
+    const marcadas = new Set(p.artesMarcadas.map(chaveDeArte));
+    const daArte = (a) => ({ nome: a.nome, feita: a.feita, marcada: marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) });
+    const artes = artesFeitas(p).map(daArte);
+    const roteiro = p.roteiroId ? producoes.roteiroDe(id) : null;
+    return {
+      id,
+      claquete: p.claquete,
+      apelido: tela.apelidoDe(id) ?? '',
+      praca: p.praca,
+      etapa: p.etapa,
+      atracao: producoes.umaNaTela(id, atracaoDaClaquete)?.atracao ?? '',
+      prazo: p.prazoEm,
+      descricao: p.descricao,
+      roteiro: p.roteiroId ? { id: String(p.roteiroId), em: roteiro?.criadoEm ?? null, versao: Math.max(Number(roteiro?.meta.versao) || 1, roteiro?.meta.v2De ? 2 : 1) } : null,
+      artes: artes.filter((a) => !ehAlteracao(a.nome)),
+      alteracoes: artes.filter((a) => ehAlteracao(a.nome)),
+      anexos: anexos.doCard(id).map(({ id: anexo, nome, mime, tamanho, em, quem, caminho }) => ({ id: anexo, nome, mime, tamanho, em, quem, caminho })),
+      designers: p.designers,
+    };
+  }
+  /** A marca do que a tela leu dos dois cards, a mesma depois do inverter. */
+  const vistoDe = (a, b) => createHash('sha256').update(JSON.stringify([a, b].sort((x, y) => (x.id < y.id ? -1 : 1)))).digest('base64url');
+
+  /** Os dois cards que se juntam, ou a recusa. */
+  function osDois(producao, destino) {
+    if (!producao || !destino) return { recusa: { status: 400, corpo: { erro: 'Falta o card que sai e o de destino.' } } };
+    if (producao === destino) return { recusa: { status: 400, corpo: { erro: 'Escolha outro card: um card não se junta nele mesmo.' } } };
+    const sai = producoes.uma(producao);
+    const fica = producoes.uma(destino);
+    if (!sai || !fica || sai.arquivada || fica.arquivada) return { recusa: NAO_ESTA };
+    if (!mesmaPraca(sai, fica)) return { recusa: { status: 400, corpo: { erro: `Só se junta na mesma praça: ${sai.claquete} é do ${sai.praca} e ${fica.claquete}, do ${fica.praca}.` } } };
+    return { sai, fica };
+  }
+
+  /** As partes dos dois cards, para a confirmação. @returns { status, corpo: { sai, fica, visto, pessoas } | { erro } } */
+  async function partes({ producao, destino }) {
+    const { recusa: r } = osDois(producao, destino);
+    if (r) return r;
+    const { atracaoDaClaquete } = await tela.leitura();
+    const pessoas = await tela.pessoas();
+    // os cards podem ter mudado enquanto as pessoas eram lidas
+    const agoraOsDois = osDois(producao, destino);
+    if (agoraOsDois.recusa) return agoraOsDois.recusa;
+    const [sai, fica] = [comPartes(producao, atracaoDaClaquete), comPartes(destino, atracaoDaClaquete)];
+    return { status: 200, corpo: { sai, fica, visto: vistoDe(sai, fica), pessoas } };
+  }
+
+  /** Quem fez cada arte do card: quem marcou; a feita sem marca (o card entregue, #382) é de quem entregou. */
+  function autoriaDe(p, por) {
+    const quemMarcou = producoes.quemMarcou(p.id);
+    const u = p.etapa === 'entregue' ? producoes.ultimaMudanca(p.id) : null;
+    const entregou = u?.depois === 'entregue' && u.quem ? { email: u.quem, nome: u.quemNome ?? u.quem } : null;
+    return (item) => quemMarcou.get(chaveDeArte(item)) ?? entregou ?? por;
+  }
+
+  /** O nome novo de um item da arte renomeada: a arte de vários tipos guarda o tipo de cada item. */
+  const comONomeNovo = (grupo, item, novo) => (chaveDeArte(grupo) === chaveDeArte(item) ? novo : `${novo}${item.slice(semOTipo(item).length)}`);
+
+  /**
+   * O que muda nas artes (ou nas alterações) do destino, item a item, pelas escolhas.
+   * @returns { apagar: [item], marcar: [{ item, por }], renomear: [{ antes, depois }], incluir: [{ item, nome, feita, por }],
+   *   grupos: [{ antes, depois, daFica, daSai }] (as artes que ficam, com o nome de antes e o de agora) }
+   */
+  function mudancasDaLista(gruposDaFica, gruposDaSai, { escolha, mudancas, fica, sai, por }) {
+    const chave = (g) => chaveDeArte(g.nome);
+    const [naFica, naSai] = [new Map(gruposDaFica.map((g) => [chave(g), g])), new Map(gruposDaSai.map((g) => [chave(g), g]))];
+    const itensDa = (grupos) => new Set(grupos.flatMap((g) => g.itens.map(chaveDeArte)));
+    const [itensDaFica, itensDaSai] = [itensDa(gruposDaFica), itensDa(gruposDaSai)];
+    const [autorNaFica, autorNaSai] = [autoriaDe(fica, por), autoriaDe(sai, por)];
+    const marcadasNaFica = new Set(fica.artesMarcadas.map(chaveDeArte));
+    const marcadasNaSai = new Set(sai.artesMarcadas.map(chaveDeArte));
+    const r = { apagar: [], marcar: [], renomear: [], incluir: [], grupos: [] };
+    for (const k of new Set([...naFica.keys(), ...naSai.keys()])) {
+      const [daFica, daSai] = [naFica.get(k), naSai.get(k)];
+      const nome = (daFica ?? daSai).nome;
+      const novo = Object.hasOwn(mudancas, k) ? mudancas[k] : nome;
+      const ficam = novo === null ? [] : (daFica?.itens ?? []).filter((i) => escolha !== 'sai' || itensDaSai.has(chaveDeArte(i)));
+      const entram = novo === null || escolha === 'fica' ? [] : (daSai?.itens ?? []).filter((i) => !itensDaFica.has(chaveDeArte(i)));
+      r.apagar.push(...(daFica?.itens ?? []).filter((i) => !ficam.includes(i)));
+      if (!ficam.length && !entram.length) continue;
+      const mudou = novo !== nome;
+      const comNome = (i) => (mudou ? comONomeNovo(nome, i, novo) : i);
+      const entregue = !!daFica && !!daSai && (daFica.feita || daSai.feita);
+      const autor = daFica?.feita ? autorNaFica : autorNaSai;
+      if (entregue) r.marcar.push(...ficam.filter((i) => !marcadasNaFica.has(chaveDeArte(i))).map((item) => ({ item, por: autor(item) })));
+      if (mudou) r.renomear.push(...ficam.map((i) => ({ antes: i, depois: comNome(i) })));
+      r.incluir.push(...entram.map((i) => ({ item: i, nome: comNome(i), feita: entregue || daSai.feita || marcadasNaSai.has(chaveDeArte(i)), por: (entregue ? autor : autorNaSai)(i) })));
+      r.grupos.push({ antes: nome, depois: novo, daFica: !!ficam.length, daSai: !!daSai });
+    }
+    return r;
+  }
+
   /**
    * O que juntar `sai` em `fica` muda no destino, sem gravar nada.
-   * @returns { sai, fica, mudancas, designersNovos, reabre, artes: [chaves], marcas: { fogo, ia } }
+   * @param o { por, escolhas, artes (as renomeadas e apagadas), partes: { sai, fica } }
+   * @returns { sai, fica, partes, escolhas, mudancas, grupos, incluir: [{ item, nome }], renomear, designersNovos, designersQueSaem,
+   *   reabre, claquete, prazo, atracao (undefined: não muda), marcas: { fogo, ia } }
    */
-  function plano(sai, fica, por) {
-    const jaTem = new Set(fica.artes.map(chaveDeArte));
-    const marcadas = new Set(sai.artesMarcadas.map(chaveDeArte));
-    const artes = artesFeitas(sai).flatMap((a) => a.itens.filter((i) => !jaTem.has(chaveDeArte(i))).map((item) => ({ item, feita: a.feita || marcadas.has(chaveDeArte(item)) })));
-    // quem fez: quem marcou no card que sai; a feita sem marca (o card entregue, #382) é de quem entregou
-    const quemMarcou = producoes.quemMarcou(sai.id);
-    const u = sai.etapa === 'entregue' ? producoes.ultimaMudanca(sai.id) : null;
-    const entregou = u?.depois === 'entregue' && u.quem ? { email: u.quem, nome: u.quemNome ?? u.quem } : null;
-    const designersNovos = sai.designers.filter((n) => !fica.designers.some((x) => nomeComparavel(x) === nomeComparavel(n)));
-    const dasArtes = producoes.designersDasArtes(sai.id);
-    const chaves = artes.map((a) => chaveDeArte(a.item));
-    const reabre = fica.etapa === 'entregue' && artes.some((a) => !a.feita);
+  function plano(sai, fica, { por, escolhas, artes, partes: lidas }) {
+    const daLista = (id) => escolhas[id] ?? 'juntar';
+    const doSai = (id) => escolhas[id] === 'sai';
+    const [gruposDaFica, gruposDaSai] = [artesFeitas(fica), artesFeitas(sai)];
+    const lista = (id, ehDela, mudancas) => mudancasDaLista(gruposDaFica.filter(ehDela), gruposDaSai.filter(ehDela), { escolha: daLista(id), mudancas, fica, sai, por });
+    const dasArtes = lista('artes', (g) => !ehAlteracao(g.nome), artes);
+    const dasAlteracoes = lista('alteracoes', (g) => ehAlteracao(g.nome), {});
+    const todas = (campo) => [...dasArtes[campo], ...dasAlteracoes[campo]];
+    const [incluir, renomear, grupos] = [todas('incluir'), todas('renomear'), todas('grupos')];
+    const reabre = fica.etapa === 'entregue' && incluir.some((a) => !a.feita);
+    // no card que continua Entregue, a arte já conta como feita sem marca (#382)
+    const marcar = fica.etapa !== 'entregue' || reabre ? todas('marcar') : [];
+
+    const mesma = (a) => (b) => nomeComparavel(a) === nomeComparavel(b);
+    const designersNovos = daLista('designers') === 'fica' ? [] : sai.designers.filter((n) => !fica.designers.some(mesma(n)));
+    const designersQueSaem = daLista('designers') === 'sai' ? fica.designers.filter((n) => !sai.designers.some(mesma(n))) : [];
+    const noCard = [...fica.designers.filter((n) => !designersQueSaem.includes(n)), ...designersNovos];
+    // os designers das artes que entram; na arte dos dois cards, os do que sai só quando ninguém do que fica continua nela
+    const [naFica, naSai] = [producoes.designersDasArtes(fica.id), producoes.designersDasArtes(sai.id)];
+    const daArte = (mapa, nomes) => nomes.flatMap((n) => mapa[chaveDeArte(n)] ?? []).filter((d) => noCard.some(mesma(d)));
+    const designersDasArtes = grupos.flatMap((g) => {
+      if (!g.daSai || (g.daFica && daArte(naFica, [g.antes]).length)) return [];
+      return daArte(naSai, [g.antes]).map((nome) => ({ tipo: 'designer-da-arte', campo: g.depois, antes: null, depois: nome }));
+    });
+
+    const claquete = doSai('nome') ? sai.claquete : fica.claquete;
+    const prazo = doSai('prazo') ? sai.prazoEm : fica.prazoEm;
+    const atracao = doSai('atracao') && lidas.sai.atracao !== lidas.fica.atracao ? lidas.sai.atracao : undefined;
+    const campo = (nome, antes, depois) => ((antes ?? '') === (depois ?? '') ? [] : [{ tipo: 'campo', campo: nome, antes: antes || null, depois: depois || null }]);
     const mudancas = [
-      ...artes.flatMap(({ item, feita }) => [{ tipo: 'arte-incluida', antes: null, depois: item }, ...(feita ? [{ tipo: 'arte-marcada', antes: null, depois: item, por: quemMarcou.get(chaveDeArte(item)) ?? entregou ?? por }] : [])]),
+      ...todas('apagar').map((item) => ({ tipo: 'arte-apagada', antes: item, depois: null })),
+      ...marcar.map((a) => ({ tipo: 'arte-marcada', antes: null, depois: a.item, por: a.por })),
+      ...renomear.map((a) => ({ tipo: 'arte-renomeada', ...a })),
+      ...incluir.flatMap((a) => [{ tipo: 'arte-incluida', antes: null, depois: a.nome }, ...(a.feita ? [{ tipo: 'arte-marcada', antes: null, depois: a.nome, por: a.por }] : [])]),
+      ...designersQueSaem.map((nome) => ({ tipo: 'designer-saiu', antes: nome, depois: null })),
       ...designersNovos.map((nome) => ({ tipo: 'designer-entrou', antes: null, depois: nome })),
-      ...artes.flatMap(({ item }) => (dasArtes[chaveDeArte(item)] ?? []).map((nome) => ({ tipo: 'designer-da-arte', campo: item, antes: null, depois: nome }))),
+      ...designersDasArtes,
+      ...campo('claquete', fica.claquete, claquete),
+      ...campo('atracao', lidas.fica.atracao, atracao ?? lidas.fica.atracao),
+      ...campo('prazo', fica.prazoEm, prazo),
+      ...campo('descricao', fica.descricao, doSai('descricao') ? sai.descricao : fica.descricao),
+      ...(doSai('roteiro') ? campo('roteiro', fica.roteiroId, sai.roteiroId) : []),
       ...(reabre ? [reabrir(fica, { trello: null, pracas: [] }).mudanca] : []),
       { tipo: 'cards-juntados', campo: 'recebeu', antes: null, depois: sai.claquete },
     ];
-    const deSai = producoes.marcasDasArtes(sai.id);
-    const deFica = producoes.marcasDasArtes(fica.id);
-    const marcas = Object.fromEntries(['fogo', 'ia'].map((m) => [m, Object.fromEntries(Object.entries(deSai[m]).filter(([k]) => chaves.includes(k) && !(k in deFica[m])))]));
-    return { sai, fica, mudancas, designersNovos, reabre, artes: chaves, marcas };
+    return { sai, fica, partes: lidas, escolhas, mudancas, grupos, incluir, renomear, designersNovos, designersQueSaem, reabre, claquete, prazo, atracao, marcas: marcasQueFicam({ sai, fica, grupos, doRoteiro: doSai('roteiro'), incluir }) };
   }
-  /** O que o plano muda, para conferir dentro da transação que o destino não mudou. */
-  const assinatura = (p) => JSON.stringify([p.mudancas, p.marcas, p.fica.etapa, p.fica.designers]);
+
+  /**
+   * O fogo e o uso de IA que o destino passa a guardar: os das artes que entram e, quando o nome ou o roteiro do card
+   * muda, os das que ele já tinha (a marca pode morar no roteiro de antes, pelo nome de antes).
+   */
+  function marcasQueFicam({ sai, fica, grupos, doRoteiro, incluir }) {
+    const [daFica, daSai] = [marcasDe(fica.id), marcasDe(sai.id)];
+    return Object.fromEntries(
+      ['fogo', 'ia'].map((m) => {
+        const marcas = {};
+        for (const g of grupos) {
+          const [antes, depois] = [chaveDeArte(g.antes), chaveDeArte(g.depois)];
+          if (g.daFica && daFica[m][antes] !== undefined) {
+            if (antes !== depois || doRoteiro) marcas[depois] = daFica[m][antes];
+          } else if (g.daSai && daSai[m][antes] !== undefined) marcas[depois] = daSai[m][antes];
+        }
+        for (const a of incluir) if (daSai[m][chaveDeArte(a.item)] !== undefined) marcas[chaveDeArte(a.nome)] ??= daSai[m][chaveDeArte(a.item)];
+        return [m, marcas];
+      }),
+    );
+  }
+
+  /** O link da atração escolhida na linha do card no Teable: a nova em primeiro, sem a de antes (como o card aberto). */
+  async function passoDaAtracao({ fica, partes: p, atracao }) {
+    const cadastro = await noTeable.atracoes();
+    const idDe = (nome) => (nome ? (cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(nome))?.id ?? '') : '');
+    const antiga = p.fica.atracao;
+    const saiu = (x) => (!!idDe(antiga) && x.id === idDe(antiga)) || (!!antiga && nomeComparavel(x.title ?? '') === nomeComparavel(antiga));
+    let links = [];
+    return {
+      nome: 'atracao-no-teable',
+      doTeable: true,
+      fazer: async () => {
+        const motivoDeNao = await noTeable.ligar(fica.cardId, { nova: idDe(atracao), tira: atracao ? saiu : () => true, viu: (l) => (links = l) });
+        if (motivoDeNao && motivoDeNao !== 'fora') console.warn(`[juntar] a atração de ${fica.claquete} não foi ao Teable: ${motivoDeNao}`);
+        return !motivoDeNao;
+      },
+      volta: () => [{ tipo: 'atracao-no-teable', card: fica.cardId, links: links.map((x) => x?.id).filter(Boolean) }],
+    };
+  }
 
   /** Os passos no Trello, cada um com o contrário em dados (`volta()`). */
   async function passosNoTrello(p, t, por) {
@@ -142,37 +336,57 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     const passos = [];
     if (noTrello(fica)) {
       passos.push(...passosDoChecklist(fica, p.mudancas, await t.itensDoCard(fica.cardId), t));
+      for (const nome of p.designersQueSaem) {
+        const membro = membroDe(nome)?.membro;
+        if (membro) passos.push({ ...passoDoMembro(fica, false, membro, t), volta: () => [{ tipo: 'membro-entrou', card: fica.cardId, membro }] });
+      }
       for (const nome of p.designersNovos) {
         const membro = membroDe(nome).membro;
         passos.push({ ...passoDoMembro(fica, true, membro, t), volta: () => [{ tipo: 'membro-saiu', card: fica.cardId, membro }] });
       }
+      if (p.claquete !== fica.claquete) passos.push({ nome: 'nome-do-card', fazer: () => t.renomearCard(fica.cardId, p.claquete), volta: () => [{ tipo: 'nome-do-card', card: fica.cardId, nome: fica.claquete }] });
+      if (p.prazo !== fica.prazoEm) passos.push({ nome: 'prazo-mudou', fazer: () => t.mudarPrazoDoCard(fica.cardId, p.prazo), volta: () => [{ tipo: 'prazo', card: fica.cardId, prazo: fica.prazoEm }] });
       if (p.reabre) {
         const r = reabrir(fica, { trello: t, pracas: pracas() });
         const saida = pracaDasListas(fica, pracas())?.saida ?? '';
         passos.push(r.passo.erro ? r.passo : { ...r.passo, volta: () => (saida ? [{ tipo: 'card-movido', card: fica.cardId, lista: saida }] : []) });
       }
     }
+    if (fica.cardId && p.atracao !== undefined) passos.push(await passoDaAtracao(p));
     if (noTrello(sai)) {
       const destino = noTrello(fica) ? `https://trello.com/c/${fica.cardId}` : 'só no PROMeiro, sem card no Trello';
       let acao = null;
       passos.push({
         nome: 'comentario',
-        fazer: async () => void (acao = await t.comentar(sai.cardId, `${por.nome} juntou este card a ${fica.claquete} pelo PROMeiro (${destino}). As artes estão lá agora.`)),
-        desfazer: () => (acao ? t.apagarComentario(acao) : Promise.resolve()),
+        fazer: async () => void (acao = await t.comentar(sai.cardId, `${por.nome} juntou este card a ${p.claquete} pelo PROMeiro (${destino}). As artes estão lá agora.`)),
         volta: () => (acao ? [{ tipo: 'comentario-apagado', acao }] : []),
       });
-      passos.push({ nome: 'card-arquivado', fazer: () => t.arquivarCard(sai.cardId, true), desfazer: () => t.arquivarCard(sai.cardId, false), volta: () => [{ tipo: 'card-arquivado', card: sai.cardId, arquivar: false }] });
+      passos.push({ nome: 'card-arquivado', fazer: () => t.arquivarCard(sai.cardId, true), volta: () => [{ tipo: 'card-arquivado', card: sai.cardId, arquivar: false }] });
     }
     return passos;
+  }
+
+  /** O item apagado do checklist volta, marcado como estava e no lugar dele. O que já voltou numa tentativa que parou no
+      meio não entra duas vezes. */
+  async function reporItem(t, v) {
+    const jaVoltou = (await t.itensDoCard(v.card)).find((i) => i.lista === v.lista && chaveDeArte(i.nome) === chaveDeArte(v.nome));
+    const item = jaVoltou ?? (await t.incluirItemNoCard(v.card, v.lista, v.nome, v.feito));
+    if (Number.isFinite(v.pos)) await t.posicionarItemDoCard(v.card, item.id, v.pos);
   }
 
   /** Faz um contrário guardado no Trello; o que o Trello já não tem (404) conta como feito. */
   async function aplicar(t, v) {
     const feitos = {
       'item-apagado': () => t.apagarItemDoCard(v.lista, v.item),
+      'item-posto': () => reporItem(t, v),
+      'item-renomeado': () => t.renomearItemDoCard(v.card, v.item, v.nome),
       'checklist-apagado': () => t.apagarChecklist(v.lista),
       'item-marcado': () => t.marcarItemDoCard(v.card, v.item, v.feito),
       'membro-saiu': () => t.sairDoCard(v.card, v.membro),
+      'membro-entrou': () => t.entrarNoCard(v.card, v.membro),
+      'nome-do-card': () => t.renomearCard(v.card, v.nome),
+      prazo: () => t.mudarPrazoDoCard(v.card, v.prazo),
+      'atracao-no-teable': () => noTeable.ligar(v.card, { exatos: v.links }),
       'card-movido': () => t.moverCardEmSegundo(v.card, v.lista),
       'comentario-apagado': () => t.apagarComentario(v.acao),
       'card-arquivado': () => t.arquivarCard(v.card, v.arquivar),
@@ -218,21 +432,28 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
 
   /**
    * Junta `producao` (o card que sai) em `destino`. Quem chama confere a permissão.
+   * @param pedido { producao, destino, escolhas?, artes?, visto? }: as escolhas e as artes renomeadas e apagadas
+   *   (src/modelo/escolhasDoJuntar.ts) e a marca do que a tela leu; sem as escolhas, o padrão
    * @param por { email, nome } de quem junta
-   * @returns { status, corpo: { feito, producao, destino (o id), em } | { erro } }
+   * @returns { status, corpo: { feito, producao, destino (o id), em } | { erro, mudou? } }; `mudou`: um dos cards mudou
+   *   depois que a tela leu, e nada se juntou
    */
-  function juntar({ producao, destino }, { por }) {
-    if (!producao || !destino) return Promise.resolve({ status: 400, corpo: { erro: 'Falta o card que sai e o de destino.' } });
-    if (producao === destino) return Promise.resolve({ status: 400, corpo: { erro: 'Escolha outro card: um card não se junta nele mesmo.' } });
-    return ocupando([producao, destino], () => juntarJa(producao, destino, por));
+  function juntar(pedido, { por }) {
+    const { recusa: r } = osDois(pedido.producao, pedido.destino);
+    if (r) return Promise.resolve(r);
+    return ocupando([pedido.producao, pedido.destino], () => juntarJa(pedido, por));
   }
 
-  async function juntarJa(producao, destino, por) {
-    const sai = producoes.uma(producao);
-    const fica = producoes.uma(destino);
-    if (!sai || !fica || sai.arquivada || fica.arquivada) return NAO_ESTA;
-    if (!mesmaPraca(sai, fica)) return { status: 400, corpo: { erro: `Só se junta na mesma praça: ${sai.claquete} é do ${sai.praca} e ${fica.claquete}, do ${fica.praca}.` } };
-    const p = plano(sai, fica, por);
+  async function juntarJa({ producao, destino, escolhas, artes, visto }, por) {
+    const { atracaoDaClaquete } = await tela.leitura();
+    const { sai, fica, recusa: r } = osDois(producao, destino);
+    if (r) return r;
+    const lidas = { sai: comPartes(producao, atracaoDaClaquete), fica: comPartes(destino, atracaoDaClaquete) };
+    const comEscolhas = escolhas !== undefined || artes !== undefined;
+    if (comEscolhas && visto !== vistoDe(lidas.sai, lidas.fica)) return { status: 409, corpo: { erro: 'Um dos cards mudou enquanto a janela estava aberta: nada foi juntado. Confira as escolhas e junte de novo.' } };
+    const conferidas = conferirEscolhas({ escolhas, artes }, lidas.fica, lidas.sai);
+    if ('erro' in conferidas) return { status: 400, corpo: conferidas };
+    const p = plano(sai, fica, { por, ...conferidas, partes: lidas });
     // o designer que entra no card do Trello precisa do membro (a mesma regra do card aberto)
     if (noTrello(fica)) {
       const semMembro = p.designersNovos.find((n) => !membroDe(n)?.membro);
@@ -242,70 +463,157 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     const comTrello = noTrello(sai) || noTrello(fica);
     if (comTrello && semTrello(t)) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
     const id = randomUUID();
-    q.criar.run(id, sai.id, fica.id, agora(), por.email, por.nome, JSON.stringify({ mudancas: p.mudancas, marcas: p.marcas, artes: p.artes, sai: sai.claquete, fica: fica.claquete }));
+    q.criar.run(id, sai.id, fica.id, agora(), por.email, por.nome, JSON.stringify({ mudancas: p.mudancas, sai: sai.claquete, fica: fica.claquete }));
     const voltas = [];
-    if (comTrello) {
+    let recusou = 'Trello';
+    if (comTrello || p.atracao !== undefined) {
       try {
-        const passos = (await passosNoTrello(p, t, por)).map((x) =>
-          x.erro
-            ? x
-            : {
-                ...x,
-                fazer: async () => {
-                  if ((await x.fazer()) === false) return false;
-                  voltas.push(...(x.volta?.() ?? []));
-                  q.voltas.run(JSON.stringify(voltas), id);
-                },
-              },
-        );
-        const r = await executar(sai, passos);
-        if (r.erro) {
+        const passos = (await passosNoTrello(p, t, por)).map((x) => (x.erro ? x : comAVoltaGuardada(x, { id, t, voltas, falhou: () => (recusou = x.doTeable ? 'Teable' : 'Trello') })));
+        const feito = await executar(sai, passos);
+        if (feito.erro) {
           q.estado.run('falhou', id);
-          return { status: 502, corpo: { erro: r.erro } };
+          return { status: 502, corpo: { erro: feito.erro.replace(/^O Trello recusou/, `O ${recusou} recusou`) } };
         }
       } catch (e) {
         q.estado.run('falhou', id);
-        return { status: 502, corpo: { erro: `O Trello recusou: ${motivo(e)}. Nada mudou.` } };
+        return { status: 502, corpo: { erro: `O ${recusou} recusou: ${motivo(e)}. Nada mudou.` } };
       }
     }
     try {
-      gravar(id, p, por);
+      gravar(id, p, { por, atracaoDaClaquete, voltas });
     } catch (e) {
       // nada foi gravado no PROMeiro: o Trello volta
-      const naoVoltou = comTrello ? await voltarNoTrello(id, voltas, t) : '';
+      const naoVoltou = voltas.length ? await voltarNoTrello(id, voltas, t) : '';
       q.estado.run('falhou', id);
       if (e?.recusa) return e.recusa;
       console.warn(`[juntar] não gravei a junção de ${sai.claquete} em ${fica.claquete}: ${motivo(e)}`);
       return { status: 500, corpo: { erro: `Não deu para juntar: ${motivo(e)}.${naoVoltou ? ' Não deu para desfazer tudo no Trello: confira o card.' : ' Nada mudou.'}` } };
     }
-    console.log(`[juntar] ${por.email} juntou ${sai.claquete} em ${fica.claquete} (${p.artes.length} arte(s))`);
+    console.log(`[juntar] ${por.email} juntou ${sai.claquete} em ${fica.claquete} (${p.incluir.length} arte(s))`);
     await depois(fica.id);
     return { status: 200, corpo: { feito: true, producao: sai.id, destino: fica.id, em: q.ultimaDe.get(sai.id).em } };
   }
 
+  /** O passo que, feito, guarda o contrário dele na junção `id`; o desfazer do passo é esse contrário. */
+  function comAVoltaGuardada(passo, { id, t, voltas, falhou }) {
+    let dele = [];
+    return {
+      ...passo,
+      fazer: async () => {
+        try {
+          if ((await passo.fazer()) === false) return false;
+        } catch (e) {
+          falhou();
+          throw e;
+        }
+        dele = passo.volta?.() ?? [];
+        voltas.push(...dele);
+        q.voltas.run(JSON.stringify(voltas), id);
+      },
+      desfazer: async () => {
+        for (const v of [...dele].reverse()) await aplicar(t, v);
+      },
+    };
+  }
+
   const recusa = (erro) => Object.assign(new Error(erro), { recusa: { status: 409, corpo: { erro } } });
 
-  /** O PROMeiro, numa transação: o plano refeito confere que nada mudou; depois as mudanças, as marcas, os anexos, as
-      notas e o card que sai apagado. */
-  function gravar(id, antes, por) {
+  /** O checklist visto (#255) com o que a junção escreveu no Trello: a leitura seguinte não toma isso por mudança de lá. */
+  function vistoComAsVoltas(visto, voltas) {
+    const itens = new Map(visto.itens.map((i) => [i.id, i]));
+    for (const v of voltas) {
+      if (v.tipo === 'item-apagado') itens.set(v.item, { id: v.item, nome: v.nome, feito: v.feito });
+      else if (v.tipo === 'item-posto') itens.delete(v.item);
+      else if (v.tipo === 'item-renomeado' && itens.has(v.item)) itens.set(v.item, { ...itens.get(v.item), nome: v.agora });
+      else if (v.tipo === 'item-marcado' && itens.has(v.item)) itens.set(v.item, { ...itens.get(v.item), feito: !v.feito });
+    }
+    return { ...visto, itens: [...itens.values()] };
+  }
+
+  /** O roteiro do card que sai no destino: o vínculo das artes e o texto já lido vão junto (sem eles, a leitura seguinte
+      do texto mexeria nas artes escolhidas), e o envio e o PDF passam a ser do card que fica. */
+  function trazerORoteiro({ sai, fica, incluir, renomear }) {
+    const origensDaSai = producoes.origensDasArtes(sai.id);
+    const daSai = q.foto.get(sai.id);
+    const novoNome = new Map([...renomear.map((a) => [chaveDeArte(a.antes), a.depois]), ...incluir.map((a) => [chaveDeArte(a.item), a.nome])]);
+    const origens = origensDaSai && Object.fromEntries(Object.entries(origensDaSai).map(([item, origem]) => [chaveDeArte(novoNome.get(chaveDeArte(item)) ?? item), origem]));
+    q.doRoteiro.run(sai.roteiroId, sai.exibicaoEm, daSai.texto_visto, origens ? JSON.stringify(origens) : null, daSai.artes_em_duvida, fica.id);
+    for (const e of q.enviosDe.all(sai.roteiroId, fica.cardId)) {
+      const card = e.roteiro_id === sai.roteiroId ? fica.cardId : sai.cardId;
+      q.mudarEnvio.run(card, card ? `https://trello.com/c/${card}` : null, e.roteiro_id);
+    }
+    const [pdfsDaFica, pdfsDaSai] = [q.pdfsDe.all(fica.cardId), q.pdfsDe.all(sai.cardId)];
+    for (const a of pdfsDaFica) q.mudarPdf.run(sai.cardId, a.id);
+    if (fica.cardId) for (const a of pdfsDaSai) q.mudarPdf.run(fica.cardId, a.id);
+  }
+
+  /** O fogo e o uso de IA das artes que ficam, no nome de agora; o nome de antes e a apagada ficam sem marca. */
+  function gravarAsMarcas(id, p) {
+    const semMarca = new Set(p.mudancas.filter((m) => m.tipo === 'arte-apagada' || m.tipo === 'arte-renomeada').map((m) => chaveDeArte(m.antes)));
+    const guardadas = producoes.marcasDasArtes(id);
+    for (const m of ['fogo', 'ia']) {
+      const ficam = Object.entries(guardadas[m]).filter(([k]) => !semMarca.has(k));
+      const novas = { ...Object.fromEntries(ficam), ...p.marcas[m] };
+      if (JSON.stringify(novas) !== JSON.stringify(guardadas[m])) producoes.gravarMarcasDasArtes(id, m, novas);
+    }
+  }
+
+  /** Os anexos de cada card no lugar escolhido: os que ficam no destino, e os que não ficam na Produção que sai.
+      @returns os que mudaram: [{ id, de, card, trello }], como estavam */
+  function mudarOsAnexos({ sai, fica, escolhas }) {
+    const escolha = escolhas.anexos ?? 'juntar';
+    const passar = ({ id }, de, para) => {
+      const { card, trello: espelho } = anexos.umDoCard(id);
+      anexos.passarParaAProducao(id, de.id, para.id, noTrello(para) ? para.cardId : null);
+      // o espelho no Trello fica no card de antes: no outro, o anexo está só no PROMeiro
+      if (espelho) anexos.noTrello(id, { trello: null });
+      return { id, de: de.id, para: para.id, card, trello: espelho };
+    };
+    const entram = escolha === 'fica' ? [] : anexos.doCard(sai.id);
+    const saem = escolha === 'sai' ? anexos.doCard(fica.id) : [];
+    return [...entram.map((a) => passar(a, sai, fica)), ...saem.map((a) => passar(a, fica, sai))];
+  }
+
+  /** O PROMeiro, numa transação: as partes lidas de novo conferem que nada mudou; depois as mudanças, o roteiro, as marcas,
+      os anexos, as notas e o card que sai apagado. A foto do destino antes e depois fica na junção, para o desfazer. */
+  function gravar(id, p, { por, atracaoDaClaquete, voltas }) {
     db.exec('BEGIN');
     try {
-      const sai = producoes.uma(antes.sai.id);
-      const fica = producoes.uma(antes.fica.id);
-      if (!sai || !fica || sai.arquivada || fica.arquivada) throw recusa('Um dos cards saiu da tela enquanto juntava: nada mudou.');
-      const p = plano(sai, fica, por);
-      if (assinatura(p) !== assinatura(antes)) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
+      const { sai, fica, recusa: r } = osDois(p.sai.id, p.fica.id);
+      if (r) throw recusa('Um dos cards saiu da tela enquanto juntava: nada mudou.');
+      if (vistoDe(comPartes(sai.id, atracaoDaClaquete), comPartes(fica.id, atracaoDaClaquete)) !== vistoDe(p.partes.sai, p.partes.fica)) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
+      const doSai = (parte) => p.escolhas[parte] === 'sai';
+      const antes = q.foto.get(fica.id);
+      const roteiros = [...q.roteirosDe.all(fica.roteiroId, fica.cardId), ...q.roteirosDe.all(sai.roteiroId, sai.cardId)];
+      const envios = [...q.enviosDe.all(fica.roteiroId, fica.cardId), ...q.enviosDe.all(sai.roteiroId, sai.cardId)];
+      const pdfs = [...q.pdfsDe.all(fica.cardId), ...q.pdfsDe.all(sai.cardId)];
+      const visto = producoes.checklistVisto(fica.id);
+
       const doDestino = producoes.doPROMeiro(fica.id, p.mudancas, por);
-      const agoraEm = producoes.marcasDasArtes(fica.id);
-      for (const m of ['fogo', 'ia']) if (Object.keys(p.marcas[m]).length) producoes.gravarMarcasDasArtes(fica.id, m, { ...agoraEm[m], ...p.marcas[m] });
-      const passaram = anexos.doCard(sai.id).filter((a) => anexos.passarParaAProducao(a.id, sai.id, fica.id, noTrello(fica) ? fica.cardId : null));
-      const espelhos = passaram.map((a) => ({ id: a.id, trello: anexos.umDoCard(a.id)?.trello ?? null }));
-      // o espelho no Trello fica no card arquivado: no destino, o anexo está só no PROMeiro
-      for (const a of espelhos) if (a.trello) anexos.noTrello(a.id, { trello: null });
-      const dasNotas = notas.passar(sai.id, fica.id, p.mudancas.filter((m) => m.tipo === 'arte-incluida').map((m) => m.depois));
-      const deSai = producoes.doPROMeiro(sai.id, [{ tipo: 'cards-juntados', campo: 'saiu', antes: null, depois: fica.claquete }], por);
+      let { em } = doDestino;
+      if (doSai('nome')) q.daClaquete.run(tela.claqueteDe(sai.id), fica.id);
+      if (doSai('roteiro')) trazerORoteiro(p);
+      if (doSai('nome') || doSai('roteiro')) {
+        // o roteiro que fica no card é da Claquete dele: solta, a leitura seguinte poderia levar o card para a do roteiro
+        const { roteiro_id: roteiro, claquete_id: claquete } = q.foto.get(fica.id);
+        if (roteiro) q.claqueteDoRoteiro.run(claquete, roteiro);
+        // a atração lida do nome e do roteiro não muda sem a escolha dela
+        const escolhida = p.atracao ?? p.partes.fica.atracao;
+        if ((producoes.umaNaTela(fica.id, atracaoDaClaquete)?.atracao ?? '') !== escolhida) ({ em } = producoes.doPROMeiro(fica.id, [{ tipo: 'campo', campo: 'atracao', antes: null, depois: escolhida || null }], por));
+      }
+      gravarAsMarcas(fica.id, p);
+      const osAnexos = mudarOsAnexos(p);
+      const dasNotas = notas.passar(sai.id, fica.id, p.grupos.filter((g) => g.daSai).map((g) => g.antes));
+      const renomeadas = [...p.renomear, ...p.incluir.filter((a) => a.nome !== a.item).map((a) => ({ antes: a.item, depois: a.nome }))];
+      for (const a of renomeadas) notas.renomear(fica.id, a.antes, a.depois);
+      if (visto) producoes.guardarChecklistVisto(fica.id, vistoComAsVoltas(visto, voltas));
+      const guardada = q.foto.get(fica.id);
+      // as marcas que o roteiro do card ainda não tem: passam para ele na próxima leitura, e o desfazer as tira
+      const semMarcaNoRoteiro = guardada.roteiro_id ? Object.entries(p.marcas).flatMap(([marca, m]) => Object.keys(m).filter((chave) => !noRoteiro.marcada(guardada.roteiro_id, marca, chave)).map((chave) => ({ marca, chave }))) : [];
+
+      const deSai = producoes.doPROMeiro(sai.id, [{ tipo: 'cards-juntados', campo: 'saiu', antes: null, depois: p.claquete }], por);
       producoes.apagar(sai.id, { quem: por, como: 'juntada' });
-      q.feita.run(doDestino.em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], marcas: p.marcas, anexos: espelhos, notas: dasNotas }), id);
+      q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
@@ -326,6 +634,17 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     return { j: { ...l, plano: lerJson(l.plano, {}), voltas: lerJson(l.voltas, []), promeiro: lerJson(l.promeiro, {}), fica } };
   }
 
+  /** O checklist visto do destino como antes da junção, com o id novo do item que foi apagado e voltou. null sem ele. */
+  async function vistoDeAntes(j, t) {
+    const { visto } = j.promeiro;
+    if (!visto || !j.plano.mudancas.some((m) => m.tipo === 'arte-apagada') || !noTrello(j.fica)) return visto ?? null;
+    const itens = await t.itensDoCard(j.fica.cardId);
+    const conhecidos = new Set(visto.itens.map((i) => i.id));
+    const novos = itens.filter((i) => !conhecidos.has(i.id));
+    const idDe = (v) => (itens.some((i) => i.id === v.id) ? v.id : (novos.find((i) => chaveDeArte(i.nome) === chaveDeArte(v.nome))?.id ?? v.id));
+    return { ...visto, itens: visto.itens.map((v) => ({ ...v, id: idDe(v) })) };
+  }
+
   /**
    * O desfazer: o Trello volta (os contrários guardados, na ordem inversa) e, só então, o PROMeiro, com as mudanças
    * contrárias marcadas com `desfaz`.
@@ -338,27 +657,38 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     return ocupando([sai, l.fica], async () => {
       const { j, recusa: r } = aDesfazer(sai);
       if (r) return r;
-      if (j.voltas.length) {
-        const t = trello();
-        if (semTrello(t)) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
-        const erro = await voltarNoTrello(j.id, j.voltas, t);
-        if (erro) return { status: 502, corpo: { erro: `Não deu para desfazer tudo no Trello (${erro}). O PROMeiro continua com a junção: tente de novo.` } };
+      const t = trello();
+      if (j.voltas.some((v) => v.tipo !== 'atracao-no-teable') && semTrello(t)) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
+      const recusou = (erro) => ({ status: 502, corpo: { erro: `O Trello ou o Teable recusou o desfazer (${erro}). O PROMeiro continua com a junção: tente de novo.` } });
+      const erro = await voltarNoTrello(j.id, j.voltas, t);
+      if (erro) return recusou(erro);
+      let visto;
+      try {
+        visto = await vistoDeAntes(j, t);
+      } catch (e) {
+        return recusou(motivo(e));
       }
       db.exec('BEGIN');
       try {
         const contrarias = [...j.plano.mudancas].reverse().map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
+        const { antes, depois: depoisDela, semMarcaNoRoteiro, roteiros, envios, pdfs, notas: dasNotas, incluir, renomear } = j.promeiro;
+        const deAgora = q.foto.get(j.fica.id);
         producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz });
-        const agoraEm = producoes.marcasDasArtes(j.fica.id);
-        for (const m of ['fogo', 'ia']) {
-          const vieram = Object.entries(j.promeiro.marcas?.[m] ?? {});
-          if (vieram.length) producoes.gravarMarcasDasArtes(j.fica.id, m, Object.fromEntries(Object.entries(agoraEm[m]).filter(([k, v]) => !vieram.some(([kk, vv]) => kk === k && vv === v))));
-        }
-        const p = producoes.uma(sai);
-        for (const a of j.promeiro.anexos ?? []) {
-          anexos.passarParaAProducao(a.id, j.fica.id, sai, p.cardId);
+        // cada coluna volta como a foto a guardou; a que outra leitura mudou sem evento fica como está
+        for (const c of DA_FOTO) if (c === 'claquete_id' || deAgora[c] === depoisDela[c]) db.prepare(`UPDATE producoes SET ${c} = ? WHERE id = ?`).run(antes[c], j.fica.id);
+        for (const { marca, chave } of semMarcaNoRoteiro) if (noRoteiro.marcada(depoisDela.roteiro_id, marca, chave)) noRoteiro.desmarcar(depoisDela.roteiro_id, marca, chave);
+        for (const r of roteiros) q.claqueteDoRoteiro.run(r.claquete_id, r.id);
+        for (const e of envios) q.mudarEnvio.run(e.card_id, e.url, e.roteiro_id);
+        for (const a of pdfs) q.mudarPdf.run(a.card, a.id);
+        for (const a of j.promeiro.anexos) {
+          anexos.passarParaAProducao(a.id, a.para, a.de, a.card ?? producoes.uma(a.de).cardId);
           if (a.trello) anexos.noTrello(a.id, { trello: a.trello });
         }
-        notas.voltar(j.promeiro.notas ?? [], sai);
+        for (const a of [...renomear, ...incluir.map((x) => ({ antes: x.item, depois: x.nome }))]) if (a.antes !== a.depois) notas.renomear(j.fica.id, a.depois, a.antes);
+        notas.voltar(dasNotas, sai);
+        // a nota escrita depois numa alteração que veio do outro card volta com ela
+        notas.passar(j.fica.id, sai, incluir.map((a) => a.item));
+        if (visto) producoes.guardarChecklistVisto(j.fica.id, visto);
         producoes.doPROMeiro(sai, [{ tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.fica }], por, { desfaz: j.promeiro.desfazSai });
         producoes.devolver(sai);
         q.desfeita.run(agora(), j.id);
@@ -397,7 +727,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
     }
   }
 
-  /** A rota: GET ?producao&busca? os destinos; POST { producao, destino } junta; …/desfazer { producao } volta. */
+  /** A rota: GET ?producao&busca? os destinos; GET …/partes?producao&destino as partes dos dois cards, para a confirmação;
+      POST { producao, destino, escolhas?, artes?, visto? } junta; …/desfazer { producao } volta. */
   async function rota(req, res, eu, caminho) {
     if (!tela.pode(eu)) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não junta cards.' });
     const { atracaoDaClaquete, keysDe } = await tela.leitura();
@@ -417,20 +748,25 @@ export function criarJuntarCards({ db, producoes, anexos, notas, trello, pracas,
       };
       return json(res, 200, { sugeridos: tela.cards(sugeridos.map(limpo)), outros: tela.cards(outros.map(limpo)) });
     }
-    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-    const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+    const lendo = caminho === CAMINHOS[2];
+    if (req.method !== (lendo ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
+    const corpo = lendo ? Object.fromEntries(new URL(req.url, 'http://x').searchParams) : ((await lerCorpo(req, CORPO_DO_JUNTAR, 'Pedido')) ?? {});
     const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
     const juntando = caminho === CAMINHOS[0];
-    const destino = juntando ? (typeof corpo.destino === 'string' ? corpo.destino.trim().slice(0, 100) : '') : (q.ultimaDe.get(id)?.fica ?? '');
+    const destino = juntando || lendo ? (typeof corpo.destino === 'string' ? corpo.destino.trim().slice(0, 100) : '') : (q.ultimaDe.get(id)?.fica ?? '');
     // a praça dos dois cards; no desfazer, o destino é o da junção guardada (não o que vem do pedido)
     for (const x of [id, destino].filter(Boolean)) {
       const naPraca = tela.recusaNaPraca(eu, x);
       if (naPraca) return json(res, 403, { erro: naPraca });
     }
-    const r = juntando ? await juntar({ producao: id, destino }, { por: tela.porDe(eu) }) : await desfazer({ producao: id }, { por: tela.porDe(eu) });
+    if (lendo) {
+      const lidas = await partes({ producao: id, destino });
+      return json(res, lidas.status, lidas.corpo);
+    }
+    const r = juntando ? await juntar({ ...corpo, producao: id, destino }, { por: tela.porDe(eu) }) : await desfazer({ producao: id }, { por: tela.porDe(eu) });
     if (r.status !== 200) return json(res, r.status, r.corpo);
     return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
   }
 
-  return { juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos: CAMINHOS };
+  return { partes, juntar, desfazer, mudouDesde, voltou, emCurso, retomar, rota, caminhos: CAMINHOS };
 }

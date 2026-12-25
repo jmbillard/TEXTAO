@@ -345,10 +345,15 @@ export function passosDoChecklist(p, mudancas, itens, trello) {
       if (!i || i.feito === feito) return [];
       return [{ nome: feito ? 'item-marcado' : 'item-desmarcado', fazer: () => trello.marcarItemDoCard(p.cardId, i.id, feito), desfazer: () => trello.marcarItemDoCard(p.cardId, i.id, !feito), volta: () => [{ tipo: 'item-marcado', card: p.cardId, item: i.id, feito: !feito }] }];
     }
+    // o item renomeado (juntar cards, #608); pode ser o que acabou de ser marcado
+    if (m.tipo === 'arte-renomeada')
+      return itens
+        .filter((i) => chaveDeArte(i.nome) === chaveDeArte(m.antes))
+        .map((i) => ({ nome: 'item-renomeado', fazer: () => trello.renomearItemDoCard(p.cardId, i.id, m.depois), volta: () => [{ tipo: 'item-renomeado', card: p.cardId, item: i.id, nome: i.nome, agora: m.depois }] }));
     if (m.tipo === 'arte-apagada') {
       const i = achar(m.antes);
       if (!i) return [];
-      return [{ nome: 'item-apagado', fazer: () => trello.apagarItemDoCard(i.lista, i.id), desfazer: () => trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito) }];
+      return [{ nome: 'item-apagado', fazer: () => trello.apagarItemDoCard(i.lista, i.id), desfazer: () => trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito), volta: () => [{ tipo: 'item-posto', card: p.cardId, lista: i.lista, item: i.id, nome: i.nome, feito: i.feito, pos: i.pos }] }];
     }
     if (m.tipo !== 'arte-incluida') return [];
     // o item que já está no checklist não entra de novo
@@ -366,7 +371,7 @@ export function passosDoChecklist(p, mudancas, itens, trello) {
           if (posto.listaCriada && trello.apagarChecklist) return trello.apagarChecklist(posto.lista);
           return trello.apagarItemDoCard(posto.lista, posto.id);
         },
-        volta: () => [...(posto.listaCriada ? [{ tipo: 'checklist-apagado', lista: posto.lista }] : []), { tipo: 'item-apagado', lista: posto.lista, item: posto.id }],
+        volta: () => [...(posto.listaCriada ? [{ tipo: 'checklist-apagado', lista: posto.lista }] : []), { tipo: 'item-apagado', lista: posto.lista, item: posto.id, nome: m.depois, feito: marcadas.has(chaveDeArte(m.depois)) }],
       },
     ];
   });

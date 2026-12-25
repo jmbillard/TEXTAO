@@ -14,6 +14,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
 import { chaveDeArte } from '../src/modelo/diferencas';
+import type { CardComPartes as Partes } from '../src/modelo/escolhasDoJuntar';
 import type { EntradaDasPendencias } from '../src/modelo/pendencias';
 
 /* Juntar cards (#495, ADR 0015 item 8), pela API, com o Trello e o Teable de mentira: o card A (entregue) recebe o card
@@ -55,9 +56,9 @@ const designers = (caioComMembro = true) => [
 ];
 /** O Trello do começo: A com as artes no checklist (sem marca), B com as dele, C sem checklist. */
 const cardsNoTrello = () => ({
-  [card(51)]: { lista: 'saidaSP', membros: ['membroAna'], checklists: [{ itens: [{ nome: 'HOJE' }, { nome: 'AMANHÃ' }] }] },
-  [card(52)]: { lista: 'entradaSP', membros: ['membroCaio'], checklists: [{ itens: [{ nome: 'CHROMA' }, { nome: 'LETTERING' }] }] },
-  [card(53)]: { lista: 'entradaSP' },
+  [card(51)]: { nome: 'Novela Sinfonia 20/12 SP', lista: 'saidaSP', membros: ['membroAna'], checklists: [{ itens: [{ nome: 'HOJE' }, { nome: 'AMANHÃ' }] }] },
+  [card(52)]: { nome: 'NOVELA SINFONIA 20-12 SP', lista: 'entradaSP', membros: ['membroCaio'], checklists: [{ itens: [{ nome: 'CHROMA' }, { nome: 'LETTERING' }] }] },
+  [card(53)]: { nome: 'Jornal da Noite 21/12 SP', lista: 'entradaSP' },
   [card(54)]: { lista: 'entradaRJ' },
 });
 
@@ -65,10 +66,10 @@ type Pedido = { metodo: string; caminho: string; consulta: Record<string, string
 type Falso = {
   buscar: (u: string, i?: RequestInit) => Promise<Response>;
   pedidos: Pedido[];
-  estado: { recusar: null | ((p: Pedido) => boolean | number); atraso: number; itens: { id: string; card: string; name: string }[]; comentarios: { id: string; card: string; texto: string }[] };
+  estado: { recusar: null | ((p: Pedido) => boolean | number); atraso: number; itens: { id: string; card: string; name: string; state: string }[]; checklists: { id: string; card: string }[]; comentarios: { id: string; card: string; texto: string }[] };
   itensDe: (card: string) => string[];
   checklistsDe: (card: string) => number;
-  cardDe: (card: string) => { lista: string | null; arquivado: boolean; membros: string[] };
+  cardDe: (card: string) => { nome: string; prazo: string | null; lista: string | null; arquivado: boolean; membros: string[] };
 };
 
 let parar: (() => Promise<void>) | null = null;
@@ -78,7 +79,7 @@ afterEach(async () => {
 });
 
 type Card = { id: string; claquete: string; praca: string; etapa: string };
-type Aberta = { artesDoCard: { nome: string; feita: boolean; designers?: string[] }[] };
+type Aberta = { artesDoCard: { nome: string; feita: boolean; fogo?: number; designers?: string[] }[] };
 type Banco = { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown; all: (...a: unknown[]) => unknown[] } };
 type Resposta = { status: number; corpo: { feito?: boolean; erro?: string; destino?: Card } };
 
@@ -93,7 +94,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
     abrirPg: teable.abrirPg,
     esperaDoAviso: 0,
     cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }),
-    trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: (u: string, i?: RequestInit) => (u.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(u, i) : t.buscar(u, i)) }),
+    trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, dormir: async () => {}, buscar: (u: string, i?: RequestInit) => (u.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(u, i) : t.buscar(u, i)) }),
   });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
@@ -136,7 +137,32 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
     await app.avisosEmDia();
     await app.avisosEmDia();
   };
-  return { db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
+  type Lidas = { sai: Partes; fica: Partes; visto: string; pessoas: { nome: string }[]; erro?: string };
+  const partes = async (producao: string, destino: string, quem = ana) => {
+    const r = await quem(`/api/producoes/juntar/partes?${new URLSearchParams({ producao, destino })}`);
+    return { status: r.status, corpo: (await r.json()) as Lidas };
+  };
+  /** Junta com as escolhas, como a janela: lê as partes e manda o `visto` delas. */
+  const juntarCom = async (producao: string, destino: string, escolhas: Record<string, string>, mudancas: Record<string, string | null> = {}): Promise<Resposta> => {
+    const { visto } = (await partes(producao, destino)).corpo;
+    const r = await post(ana, '/api/producoes/juntar', { producao, destino, escolhas, artes: mudancas, visto });
+    return { status: r.status, corpo: await r.json() };
+  };
+  /** Tudo o que os dois cards têm no PROMeiro, no Trello e no Teable, sem as horas da mudança: o que o desfazer devolve. */
+  const tudo = () => {
+    const linhas = (sql: string) => (db.prepare(sql).all() as Record<string, unknown>[]).map(({ atualizada_em: _, ...l }) => l);
+    return {
+      producoes: linhas('SELECT * FROM producoes ORDER BY id').map((l) => ({ ...l, checklist_visto: l.checklist_visto && (JSON.parse(String(l.checklist_visto)) as { itens: { nome: string; feito: boolean }[] }).itens.map((i) => `${i.nome}:${i.feito}`) })),
+      anexos: linhas('SELECT id, tipo, chave, card, trello FROM anexos ORDER BY id'),
+      notas: linhas('SELECT * FROM notas_das_alteracoes ORDER BY id'),
+      envios: linhas('SELECT * FROM envios ORDER BY roteiro_id'),
+      roteiros: linhas('SELECT id, meta, claquete_id FROM roteiros ORDER BY id'),
+      trello: [51, 52, 53].map((n) => ({ ...t.cardDe(card(n)), itens: t.itensDe(card(n)), membros: [...t.cardDe(card(n)).membros].sort() })),
+      comentarios: t.estado.comentarios.length,
+      atracoesNoTeable: producaoDaArte.map((l) => ((l.fields.atracao ?? []) as { id: string }[]).map((x) => x.id)),
+    };
+  };
+  return { tudo, partes, juntarCom, teable, db, app, ana, caio, como, post, duplicadas, trello: t, juntar, desfazer, destinos, aberta, artes, naTela, linha, marcadas, escritasNoTeable, avisar, a: daCard(51), b: daCard(52), c: daCard(53), rio: daCard(54) };
 }
 
 describe('juntar cards (#495)', () => {
@@ -405,5 +431,253 @@ describe('juntar cards (#495)', () => {
     db.prepare("UPDATE claquetes SET apelido = 'Milionário de domingo' WHERE id IN (?, ?)").run(claquete(a), claquete(b));
     const pelaBusca = await destinos(b, 'milionário de domingo');
     expect([...pelaBusca.sugeridos, ...pelaBusca.outros].map((x) => x.id)).toEqual([a]);
+  });
+});
+
+const NOVELA = registro('recAtrNovela', { atracao: 'Novela Sinfonia', categoria: 'Novelas', pattern: ['NOVELA SINFONIA'] });
+const JORNAL = registro('recAtrJornal', { atracao: 'Jornal da Noite', categoria: 'Jornalismo', pattern: ['JORNAL DA NOITE'] });
+
+/** O caso cheio: B (sai) e C (fica, no Produzindo) com artes nos dois, alterações, designers, prazo, descrição, roteiro,
+    apelido, fogo, anexos e notas diferentes, e o link da atração no Teable. */
+async function cheio() {
+  const producaoDaArte = linhas();
+  producaoDaArte[2].fields.artes = 'VINHETA | CHROMA | GC';
+  producaoDaArte[2].fields.designers = '["Ana Souza"]';
+  producaoDaArte[2].fields.atracao = [{ id: 'recAtrJornal', title: 'Jornal da Noite' }, { id: 'recAtrOutra', title: 'Outra' }];
+  const x = await preparado({ producaoDaArte, atracoes: [NOVELA, JORNAL] });
+  const { post, ana, caio, como, db, b, c, trello } = x;
+  const certo = async (r: Promise<Response>) => expect((await r).status).toBe(200);
+  trello.cardDe(card(53)).membros.push('membroAna');
+  await trello.buscar(`https://api.trello.com/1/checklists?idCard=${card(53)}&name=ARTES`, { method: 'POST' });
+  for (const nome of ['VINHETA', 'CHROMA', 'GC']) await trello.buscar(`https://api.trello.com/1/checklists/${trello.estado.checklists.find((l) => l.card === card(53))!.id}/checkItems?name=${nome}&pos=bottom`, { method: 'POST' });
+  const chefe = como('chefe@empresa.com');
+  for (const [id, prazo] of [[b, '2027-01-04T18:00:00.000Z'], [c, '2027-01-05T15:00:00.000Z']]) await certo(post(chefe, '/api/producoes/prazo', { producao: id, prazo }));
+  await certo(post(ana, '/api/producoes/descricao', { producao: b, descricao: 'a descrição de B' }));
+  await certo(post(caio, '/api/producoes/arte', { producao: b, arte: 'CHROMA', acao: 'marcar' }));
+  await certo(post(ana, '/api/producoes/arte', { producao: c, arte: 'VINHETA', acao: 'marcar' }));
+  await certo(post(ana, '/api/producoes/arte', { producao: c, arte: 'trocar a cor', acao: 'incluir', alteracao: true }));
+  await certo(post(caio, '/api/producoes/arte', { producao: b, arte: 'trocar a fonte', acao: 'incluir', alteracao: true }));
+  await certo(post(ana, '/api/producoes/designer-da-arte', { producao: c, arte: 'VINHETA', designer: 'Ana Souza', entra: true }));
+  await certo(post(caio, '/api/producoes/designer-da-arte', { producao: b, arte: 'LETTERING', designer: 'Caio Prates', entra: true }));
+  await certo(post(ana, '/api/producoes/fogo', { producao: c, arte: 'GC', nivel: 3 }));
+  await certo(post(caio, '/api/producoes/fogo', { producao: b, arte: 'LETTERING', nivel: 2 }));
+  const doc = JSON.stringify({ type: 'doc', content: [] });
+  for (const [roteiro, id, n, claquete] of [['rotB', b, 52, 'NOVELA SINFONIA 20-12 SP'], ['rotC', c, 53, 'Jornal da Noite 21/12 SP']] as const) {
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'ana@empresa.com', 'Ana Souza', ?, ?, ?, ?)").run(roteiro, JSON.stringify({ claquete }), doc, ha(2), ha(2));
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em) VALUES (?, 'enviado', ?, ?, ?)").run(roteiro, card(n), `https://trello.com/c/${card(n)}`, ha(2));
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(roteiro, id);
+    db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, card) VALUES (?, 'roteiro', ?, 'roteiro.pdf', 'application/pdf', x'00', ?, ?)").run(`pdf-${roteiro}`, roteiro, ha(2), card(n));
+    db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, trello, card) VALUES (?, 'card', ?, ?, 'image/png', x'00', ?, 'Ana Souza', 1, ?, ?)").run(`anexo-${roteiro}`, id, `${roteiro}.png`, ha(1), `espelho-${roteiro}`, card(n));
+  }
+  db.prepare("INSERT INTO notas_das_alteracoes (id, producao, arte, autor_email, autor_nome, papel, texto, em) VALUES ('notaB', ?, ?, 'caio@empresa.com', 'Caio Prates', 'designer', 'nota fictícia', ?)").run(b, chaveDeArte('ALTERAÇÃO: trocar a fonte'), ha(1));
+  // as leituras que acertam as Claquetes, os vínculos do texto e o checklist visto, antes da foto
+  for (const id of [b, c]) await ana(`/api/producoes/aberta?producao=${id}`);
+  const claquete = (id: string) => (db.prepare('SELECT claquete_id FROM producoes WHERE id = ?').get(id) as { claquete_id: string }).claquete_id;
+  db.prepare("UPDATE claquetes SET apelido = 'A novela' WHERE id = ?").run(claquete(b));
+  await ana('/api/producoes/por-praca');
+  return x;
+}
+/** Sem o que é rastro: a posição na lista de anexos e os comentários não mudam, e o resto tem de voltar igual. */
+const igualAoDeAntes = (depois: unknown, antes: unknown) => expect(depois).toEqual(antes);
+
+describe('juntar cards com as escolhas (#608)', () => {
+  it('as partes dos dois cards vêm para a confirmação, com as pessoas; outra praça e quem não junta, não', async () => {
+    const { partes, b, c, rio, como, db } = await cheio();
+    const { status, corpo } = await partes(b, c);
+    expect(status).toBe(200);
+    expect(corpo.sai).toMatchObject({ id: b, claquete: 'NOVELA SINFONIA 20-12 SP', apelido: 'A novela', atracao: 'Novela Sinfonia', prazo: '2027-01-04T18:00:00.000Z', descricao: 'a descrição de B', roteiro: { id: 'rotB', versao: 1 }, designers: ['Caio Prates'] });
+    expect(corpo.sai.artes).toEqual([{ nome: 'CHROMA', feita: true, marcada: true }, { nome: 'LETTERING', feita: false, marcada: false }]);
+    expect(corpo.sai.alteracoes.map((a) => a.nome)).toEqual(['ALTERAÇÃO: trocar a fonte']);
+    expect(corpo.fica.anexos).toEqual([expect.objectContaining({ id: 'anexo-rotC', nome: 'rotC.png', quem: 'Ana Souza' })]);
+    expect(corpo.pessoas.map((p) => p.nome)).toContain('Caio Prates');
+    expect((await partes(c, b)).corpo.visto).toBe(corpo.visto);
+    expect((await partes(b, rio)).status).toBe(400);
+    expect((await partes(b, 'nada')).status).toBe(404);
+    darPapel(db, 'edu@empresa.com', 'editor');
+    expect((await partes(b, c, como('edu@empresa.com'))).status).toBe(403);
+  });
+
+  it('sem escolhas (a versão antiga aberta), as listas juntam, os campos ficam, e a arte entregue num dos dois fica entregue', async () => {
+    const { juntar, desfazer, artes, b, c, linha, trello, tudo, db } = await cheio();
+    const antes = tudo();
+    expect((await juntar(b, c)).status).toBe(200);
+    // CHROMA: por fazer no que fica, entregue por Caio no que sai
+    expect(await artes(c)).toEqual(['VINHETA:true', 'CHROMA:true', 'GC:false', 'ALTERAÇÃO: trocar a cor:false', 'LETTERING:false', 'ALTERAÇÃO: trocar a fonte:false']);
+    expect(db.prepare("SELECT quem_nome FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' AND depois = 'CHROMA'").get(c)).toEqual({ quem_nome: 'Caio Prates' });
+    expect(trello.itensDe(card(53))).toContain('CHROMA:complete');
+    expect(trello.cardDe(card(53))).toMatchObject({ nome: 'Jornal da Noite 21/12 SP', prazo: '2027-01-05T15:00:00.000Z' });
+    expect(db.prepare('SELECT claquete, descricao, roteiro_id FROM producoes WHERE id = ?').get(c)).toEqual({ claquete: 'Jornal da Noite 21/12 SP', descricao: '', roteiro_id: 'rotC' });
+    expect(JSON.parse(linha(c).designers)).toEqual(['Ana Souza', 'Caio Prates']);
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('a mesma arte entregue no card Entregue que fica e por fazer no que sai continua entregue quando ele reabre', async () => {
+    const { a, b, juntar, desfazer, artes, post, ana, trello, tudo } = await preparado();
+    expect((await post(ana, '/api/producoes/arte', { producao: b, arte: 'HOJE', acao: 'incluir' })).status).toBe(200);
+    const antes = tudo();
+    expect((await juntar(b, a)).status).toBe(200);
+    expect(await artes(a)).toEqual(['HOJE:true', 'AMANHÃ:false', 'CHROMA:false', 'LETTERING:false']);
+    expect(trello.itensDe(card(51))[0]).toBe('HOJE:complete');
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  const TUDO_DO_SAI = { nome: 'sai', atracao: 'sai', prazo: 'sai', descricao: 'sai', roteiro: 'sai', artes: 'sai', alteracoes: 'sai', anexos: 'sai', designers: 'sai' };
+  const TUDO_DO_FICA = Object.fromEntries(Object.keys(TUDO_DO_SAI).map((k) => [k, 'fica']));
+
+  it('tudo do card que sai: o destino fica com as partes dele nos três sistemas; o desfazer devolve tudo', async () => {
+    const { juntarCom, desfazer, artes, b, c, db, trello, tudo, partes, ana } = await cheio();
+    const antes = tudo();
+    const doSai = (await partes(b, c)).corpo.sai;
+    const r = await juntarCom(b, c, TUDO_DO_SAI);
+    expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+    expect(r.corpo.destino).toMatchObject({ id: c, claquete: 'NOVELA SINFONIA 20-12 SP', atracao: 'Novela Sinfonia', prazo: '2027-01-04T18:00:00.000Z' });
+    // CHROMA continua sendo o item do destino, agora entregue; os outros dele saem
+    expect((await artes(c)).sort()).toEqual(['ALTERAÇÃO: trocar a fonte:false', 'CHROMA:true', 'LETTERING:false']);
+    const ficou = db.prepare('SELECT claquete, descricao, roteiro_id, designers, designers_das_artes FROM producoes WHERE id = ?').get(c) as Record<string, string>;
+    expect(ficou).toMatchObject({ claquete: doSai.claquete, descricao: doSai.descricao, roteiro_id: 'rotB', designers: '["Caio Prates"]', designers_das_artes: JSON.stringify({ LETTERING: ['Caio Prates'] }) });
+    expect(trello.cardDe(card(53))).toMatchObject({ nome: doSai.claquete, prazo: doSai.prazo, membros: ['membroCaio'], arquivado: false });
+    expect(trello.itensDe(card(53)).sort()).toEqual(['ALTERAÇÃO: trocar a fonte:incomplete', 'CHROMA:complete', 'LETTERING:incomplete']);
+    expect(tudo().atracoesNoTeable[2]).toEqual(['recAtrNovela', 'recAtrOutra']);
+    expect(db.prepare("SELECT id, chave FROM anexos WHERE tipo = 'card' ORDER BY id").all()).toEqual([{ id: 'anexo-rotB', chave: c }, { id: 'anexo-rotC', chave: b }]);
+    expect(db.prepare('SELECT roteiro_id, card_id FROM envios ORDER BY roteiro_id').all()).toEqual([{ roteiro_id: 'rotB', card_id: card(53) }, { roteiro_id: 'rotC', card_id: card(52) }]);
+    // o card aberto (que lê o texto, o checklist e o apelido) não muda as escolhas nem fecha a porta do desfazer
+    const aberta = (await (await ana(`/api/producoes/aberta?producao=${c}`)).json()) as Aberta;
+    expect(aberta.artesDoCard.map((x) => `${x.nome}:${x.fogo}`).sort()).toEqual(['ALTERAÇÃO: trocar a fonte:1', 'CHROMA:1', 'LETTERING:2']);
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+    // a leitura do card depois do desfazer não apaga o item que voltou com outro id
+    await ana(`/api/producoes/aberta?producao=${c}`);
+    expect(await artes(c)).toEqual(['VINHETA:true', 'CHROMA:false', 'GC:false', 'ALTERAÇÃO: trocar a cor:false']);
+  });
+
+  it('tudo do card que fica: só o outro sai, e a arte entregue nele fica entregue; o desfazer devolve tudo', async () => {
+    const { juntarCom, desfazer, artes, b, c, tudo, trello } = await cheio();
+    const antes = tudo();
+    expect((await juntarCom(b, c, TUDO_DO_FICA)).status).toBe(200);
+    expect(await artes(c)).toEqual(['VINHETA:true', 'CHROMA:true', 'GC:false', 'ALTERAÇÃO: trocar a cor:false']);
+    const depois = tudo();
+    expect(depois.anexos).toEqual(antes.anexos);
+    expect(depois.trello[2]).toEqual({ ...antes.trello[2], itens: antes.trello[2].itens.map((i) => i.replace('CHROMA:incomplete', 'CHROMA:complete')) });
+    expect(trello.cardDe(card(52)).arquivado).toBe(true);
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('a atração escolhida não muda com o nome e o roteiro do outro card', async () => {
+    const { juntarCom, desfazer, partes, a, b, c, tudo, ana } = await cheio();
+    const antes = tudo();
+    expect((await juntarCom(b, c, { ...TUDO_DO_SAI, atracao: 'fica' })).corpo.destino).toMatchObject({ claquete: 'NOVELA SINFONIA 20-12 SP', atracao: 'Jornal da Noite' });
+    await ana('/api/producoes/por-praca');
+    expect((await partes(a, c)).corpo.fica).toMatchObject({ claquete: 'NOVELA SINFONIA 20-12 SP', apelido: 'A novela', atracao: 'Jornal da Noite' });
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('as artes renomeadas e apagadas na lista dos dois juntos, dos dois cards; o desfazer devolve nomes, marcas e lugares', async () => {
+    const { juntarCom, desfazer, artes, b, c, tudo, trello, db } = await cheio();
+    const antes = tudo();
+    const r = await juntarCom(b, c, {}, { VINHETA: 'VINHETA NOVA', GC: null, CHROMA: 'CHROMA FINAL', LETTERING: 'LETTERING FINAL' });
+    expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+    expect(await artes(c)).toEqual(['VINHETA NOVA:true', 'CHROMA FINAL:true', 'ALTERAÇÃO: trocar a cor:false', 'LETTERING FINAL:false', 'ALTERAÇÃO: trocar a fonte:false']);
+    expect(trello.itensDe(card(53))).toEqual(['VINHETA NOVA:complete', 'CHROMA FINAL:complete', 'ALTERAÇÃO: trocar a cor:incomplete', 'LETTERING FINAL:incomplete', 'ALTERAÇÃO: trocar a fonte:incomplete']);
+    expect(JSON.parse((db.prepare('SELECT designers_das_artes AS d FROM producoes WHERE id = ?').get(c) as { d: string }).d)).toEqual({ [chaveDeArte('VINHETA NOVA')]: ['Ana Souza'], [chaveDeArte('LETTERING FINAL')]: ['Caio Prates'] });
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('o Trello ou o Teable que recusa em qualquer passo não muda nada', async () => {
+    const { juntarCom, artes: _, b, c, tudo, trello, teable } = await cheio();
+    const antes = tudo();
+    const mudancas = { VINHETA: 'VINHETA NOVA', GC: null };
+    const escolhas = { ...TUDO_DO_SAI, artes: 'juntar' };
+    const comecou = trello.pedidos.length;
+    // quantas escritas o juntar inteiro faz
+    let total = 0;
+    trello.estado.recusar = (p) => p.metodo === 'PUT' && p.consulta.closed === 'true';
+    expect((await juntarCom(b, c, escolhas, mudancas)).status).toBe(502);
+    total = trello.pedidos.slice(comecou).filter((p) => p.metodo !== 'GET').findIndex((p) => p.consulta.closed === 'true') + 1;
+    expect(total).toBeGreaterThan(8);
+    igualAoDeAntes(tudo(), antes);
+    for (let passo = 1; passo < total; passo++) {
+      let n = 0;
+      trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n === passo;
+      const r = await juntarCom(b, c, escolhas, mudancas);
+      expect(r.status, `a escrita ${passo}`).toBe(502);
+      expect(r.corpo.erro).toMatch(/^O Trello recusou/);
+      igualAoDeAntes(tudo(), antes);
+    }
+    trello.estado.recusar = null;
+    teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
+    expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O Teable recusou/);
+    teable.estado.falhar = null;
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('o desfazer que falha em qualquer passo continua de onde parou, sem item em dobro', async () => {
+    const { juntarCom, desfazer, b, c, tudo, trello, linha } = await cheio();
+    const antes = tudo();
+    expect((await juntarCom(b, c, { ...TUDO_DO_SAI, artes: 'juntar' }, { VINHETA: 'VINHETA NOVA', GC: null })).status).toBe(200);
+    let tentativas = 0;
+    let r: Resposta;
+    // cada tentativa faz uma escrita e cai na seguinte
+    do {
+      let n = 0;
+      trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n > 1;
+      r = await desfazer(b);
+      if (r.status !== 200) expect(linha(b).apagada).not.toBeNull();
+    } while (r.status === 502 && ++tentativas < 60);
+    expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+    expect(tentativas).toBeGreaterThan(8);
+    trello.estado.recusar = null;
+    igualAoDeAntes(tudo(), antes);
+    expect((await desfazer(b)).status).toBe(409);
+  });
+
+  it('o card que mudou com a janela aberta: nada se junta, e a resposta diz que mudou', async () => {
+    const { partes, post, ana, b, c, linha } = await cheio();
+    const { visto } = (await partes(b, c)).corpo;
+    expect((await post(ana, '/api/producoes/descricao', { producao: c, descricao: 'nova' })).status).toBe(200);
+    const r = await post(ana, '/api/producoes/juntar', { producao: b, destino: c, escolhas: { descricao: 'sai' }, visto });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ erro: expect.stringMatching(/mudou enquanto a janela/) });
+    expect(linha(b).apagada).toBeNull();
+    // as escolhas sem o visto não são de janela nenhuma
+    expect((await post(ana, '/api/producoes/juntar', { producao: b, destino: c, escolhas: {} })).status).toBe(409);
+  });
+
+  it('as escolhas que não existem são recusadas', async () => {
+    const { juntarCom, b, c, linha } = await cheio();
+    expect((await juntarCom(b, c, { nome: 'juntar' })).status).toBe(400);
+    expect((await juntarCom(b, c, { artes: 'fica' }, { GC: null })).status).toBe(400);
+    expect((await juntarCom(b, c, {}, { GC: 'VINHETA' })).corpo.erro).toMatch(/Já há uma arte/);
+    expect(linha(b).apagada).toBeNull();
+  });
+
+  it('o pedido repetido e os dois desfazer ao mesmo tempo valem uma vez', async () => {
+    const { partes, post, ana, b, c, tudo, trello, desfazer } = await cheio();
+    const antes = tudo();
+    trello.estado.atraso = 5;
+    const { visto } = (await partes(b, c)).corpo;
+    const pedir = () => post(ana, '/api/producoes/juntar', { producao: b, destino: c, escolhas: TUDO_DO_SAI, visto }).then((r) => r.status);
+    expect((await Promise.all([pedir(), pedir()])).sort()).toEqual([200, 409]);
+    expect(await pedir()).toBe(404);
+    expect(trello.estado.comentarios).toHaveLength(1);
+    expect((await Promise.all([desfazer(b), desfazer(b)])).map((r) => r.status).sort()).toEqual([200, 409]);
+    igualAoDeAntes(tudo(), antes);
+  });
+
+  it('nas Duplicadas, as escolhas valem igual, e o desfazer do passo devolve tudo', async () => {
+    const { partes, post, como, b, c, tudo, artes } = await cheio();
+    const antes = tudo();
+    const chefe = como('chefe@empresa.com');
+    const { visto } = (await partes(b, c)).corpo;
+    const r = await post(chefe, '/api/pendencias/juntar', { producao: b, fica: c, escolhas: TUDO_DO_SAI, visto });
+    const { passo } = (await r.json()) as { passo: string };
+    expect(r.status).toBe(200);
+    expect((await artes(c)).sort()).toEqual(['ALTERAÇÃO: trocar a fonte:false', 'CHROMA:true', 'LETTERING:false']);
+    expect((await post(chefe, '/api/pendencias/desfazer', { passo })).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
   });
 });

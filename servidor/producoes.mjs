@@ -1096,6 +1096,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     } else if (ev.tipo === 'arte-renomeada') renomearNaProducao(id, ev.antes, ev.depois, em);
     // a volta (o desfazer das Pendências, o do cadastro) deixa a Produção sem escolha: a atração volta a ser lida
     else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.volta ? null : (ev.depois ?? ''), em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'claquete' && ev.depois) q.mudarClaquete.run(ev.depois, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prazo') q.mudarPrazo.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'caminhos') q.mudarCaminhos.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'descricao') q.mudarDescricao.run(ev.depois ?? '', em, id);
@@ -1170,7 +1171,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // o card movido de volta ao quadro (#324) volta ao Trello
     else if (ev.tipo === 'criada' && fora === 'movido') q.mudarForaDoTrello.run(null, id);
     else if (ev.tipo === 'etiqueta') q.mudarEtiquetas.run(comOuSem(a.etiquetas_trello, ev.campo, !!ev.depois), em, id);
-    else if (ev.tipo === 'campo' && ev.campo === 'claquete' && ev.depois) q.mudarClaquete.run(ev.depois, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prioridade') q.mudarPrioridade.run(ev.depois ?? '', em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'complexidade') q.mudarComplexidade.run(ev.depois ?? '', em, id);
     if (!DO_DESIGNER.includes(ev.tipo) && ev.tipo !== 'etiqueta') return 0;
