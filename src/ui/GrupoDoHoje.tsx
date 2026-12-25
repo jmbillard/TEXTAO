@@ -62,7 +62,7 @@ function useColunasQueDeslizam(arranjo: RefObject<HTMLDivElement | null>) {
         const dx = a.left - b.left;
         const dy = a.top - b.top;
         if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-        p.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: msDoToken('--medio'), easing: getComputedStyle(document.documentElement).getPropertyValue('--suave').trim() || 'ease-out' });
+        p.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: msDoToken('--medio'), easing: SUAVE });
       });
     };
     const mo = new MutationObserver(conferir);

@@ -23,7 +23,7 @@ import { CartaoComFios } from './CartaoComFios';
 import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
 import { batemNaBusca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, ParaDistribuir, SemEscala, TravaDaClaquete, VersoesNoMontar, type Destino } from './ColunaDaPauta';
 import { useColunaQueCabe } from './colunaQueCabe';
-import { ConferirODia, DiaPublicado, quantas } from './ConferirPauta';
+import { ConferirODia, DiaPublicado } from './ConferirPauta';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { DiaVazio, textoDoRepetido } from './DiaVazio';
 import { EstadoDoDia, type Gravacao } from './EstadoDoDia';
@@ -38,7 +38,7 @@ import { jaEstaNoDia, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import { novoId, PosicaoDoDia, type Foco, type ListaDaPosicao } from './PosicaoDoDia';
 import { SeletorDeDias } from './SeletorDeDias';
 import { TituloDaPagina } from './TituloDaPagina';
-import { dataPorExtenso } from './util';
+import { dataPorExtenso, plural } from './util';
 import './pauta.css';
 import './montarPauta.css';
 
@@ -941,7 +941,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                   </p>
                 )}
                 {!pode.pauta && !vazio && <p className="montar-so-ler">As claquetes e os avisos são só para ler.</p>}
-                {!!termo && (nAchadas ? <p className="montar-achadas">{quantas(nAchadas, 'claquete', 'claquetes')} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
+                {!!termo && (nAchadas ? <p className="montar-achadas">{plural(nAchadas, 'claquete', 'claquetes')} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
                 {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia, quando há foto */}
                 <LadoALado trocando={trocando} dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />
                 <ParadoNaTroca trocando={trocando} vez={atual.dia} esperando={diaMedido !== atual.dia}>
@@ -993,7 +993,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                             key={t.id}
                             titulo={t.nome}
                             n={doTurno.length ? claquetes : undefined}
-                            rotulo={quantas(claquetes, 'claquete', 'claquetes')}
+                            rotulo={plural(claquetes, 'claquete', 'claquetes')}
                             className="montar-turno"
                             lista="montar-celulas"
                             solta={`turno:${t.id}`}

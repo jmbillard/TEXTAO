@@ -189,8 +189,14 @@ function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, 
   );
 }
 
+/** Onde o resumo se prende: o botão que abriu ou, no celular e sem o botão à vista, o canto de cima da tela. */
+export const ancoraDoResumo = (celular: boolean, botao: Element | null | undefined): DOMRect => {
+  const r = botao?.getBoundingClientRect();
+  return celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r;
+};
+
 /**
- * @param ancora o botão que abriu (no celular, o canto de cima da tela)
+ * @param ancora o botão que abriu (`ancoraDoResumo`)
  * @param pronto o texto já salvo e nada sendo mandado: o "Mandar para aprovar" do pé espera por ele
  * @param ir leva ao lugar da linha (o título, a praça, a régua, o texto, os comentários); o balão fecha antes
  * @param confirmarTodos confirma os palpites (os tipos e a duração lida do texto)

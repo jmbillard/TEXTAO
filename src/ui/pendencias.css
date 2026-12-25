@@ -4,7 +4,7 @@
    aberto se marca pelo peso do nome. */
 /* o pé guarda o lugar das caixinhas do desfazer: a altura delas (`--sobe-do-desfazer`, que a caixinha mede) mais a
    distância delas até a borda de baixo; sem caixinha, nada */
-.pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 24px)); max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; color: var(--tinta); font: 400 14px/1.45 var(--sans); }
+.pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 24px)); max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo); color: var(--tinta); font: 400 14px/1.45 var(--sans); }
 .pd-tela p { margin: 0; }
 .pd-linha, .pd-linha-nome { scroll-margin: 70px 0 calc(var(--pd-pe) + 14px); }
 
@@ -131,5 +131,4 @@
   .pd-pilulas > * { flex: none; }
 }
 
-/* a margem do logo (#634) */
-@media (max-width: 600px) { .pd-tela { padding: 0 16px; } .pd-titulo { padding-top: 10px; } }
+@media (max-width: 600px) { .pd-titulo { padding-top: 10px; } }

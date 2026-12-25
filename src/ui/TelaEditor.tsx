@@ -40,7 +40,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
-import { ResumoDoEnviar } from './ResumoDoMandar';
+import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -51,7 +51,7 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
+import { ehAClaquete, planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
@@ -1295,11 +1295,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
   // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai, como o Mandar para aprovar; o Enter envia.
   // No celular, no alto da tela
-  const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
+  const [resumoDoEnviar, setResumoDoEnviar] = useState<DOMRect | null>(null);
   const abrirOResumo = () => {
-    if (resumoDoEnvio) return;
-    const r = document.activeElement?.closest('.acao-principal')?.getBoundingClientRect() ?? document.querySelector('.acao-principal')?.getBoundingClientRect();
-    setResumoDoEnvio(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    if (resumoDoEnviar) return;
+    setResumoDoEnviar(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
     if (await mandarTrello()) await irAoProximo();
@@ -1385,7 +1384,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
           {comServidor && !doTour ? (
-            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(inicial.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(inicial.id))}>
               {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
             </GrifoDaPrioridade>
           ) : celular ? (
@@ -2091,9 +2090,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
-      {resumoDoEnvio && botao.acao === 'mandar' && (
+      {resumoDoEnviar && botao.acao === 'mandar' && (
         <ResumoDoEnviar
-          ancora={resumoDoEnvio}
+          ancora={resumoDoEnviar}
           celular={celular}
           vai={{ claquete: claqueteNoTopo, praca: meta.praca ?? '', artes: nAProduzir, complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard] }}
           pendencias={lista}
@@ -2102,7 +2101,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           oQueFaz={botao.oQueFaz}
           ir={irAsPendencias}
           enviar={() => void enviarDeVez()}
-          fechar={() => setResumoDoEnvio(null)}
+          fechar={() => setResumoDoEnviar(null)}
         />
       )}
     </div>

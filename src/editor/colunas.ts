@@ -64,8 +64,8 @@ const celulaVazia = (linha: number, coluna: string, vao: number) => () => {
   return el;
 };
 
-/** O TC da sonora no vídeo da mesma linha: a ficha inteira (HH:MM:SS:FF), com a origem embaixo. Cada TC fica na altura
-    da linha da sonora em que ele está (`alinharOsTcs`); o relógio que ficou na fala é o par dele (`data-par`). */
+/** O TC da sonora no vídeo da mesma linha: a ficha inteira (HH:MM:SS:FF), com a origem embaixo. O relógio
+    que ficou na fala é o par de cada TC (`data-par`). */
 const tcNoVideo = (linha: number, vao: number, pos: number, tcs: ReturnType<typeof timecodesDoTrecho>) => () => {
   const el = document.createElement('div');
   el.className = 'tc-no-video';
@@ -166,55 +166,6 @@ function decorar(state: EditorState, ativo: boolean): Estado {
   });
   return { ativo, decos: DecorationSet.create(state.doc, decos), assinatura: JSON.stringify([lugares, vazios]) };
 }
-
-/* ---------- o TC na altura da linha da sonora ---------- */
-
-/**
- * Cada TC do vídeo na altura da linha da sonora em que ele está: o meio da ficha no meio do relógio que ficou na fala.
- * Medido sem as transformações (a troca de visão anima os trechos). Não passa por cima do rótulo do tipo do vídeo que
- * começa na mesma linha (desce para baixo dele) nem do TC de cima. Sem o relógio (o cursor na ficha), fica onde estava.
- */
-export function alinharOsTcs(dom: HTMLElement) {
-  const tcs = [...dom.querySelectorAll<HTMLElement>(':scope > .tc-no-video')];
-  // fora da Folha, o TC fica só na fala (B-S9): nada a alinhar
-  if (tcs[0] && !tcs[0].offsetParent) return;
-  if (getComputedStyle(dom).display !== 'grid') {
-    for (const w of tcs) for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) l.style.top = '';
-    return;
-  }
-  // primeiro todas as medidas, depois todas as escritas: o navegador refaz o layout uma vez só
-  const base = tcs[0]?.offsetParent;
-  const topo = (el: HTMLElement) => {
-    let y = 0;
-    for (let e: Element | null = el; e instanceof HTMLElement && e !== base; e = e.offsetParent) y += e.offsetTop;
-    return y;
-  };
-  const rotulos = tcs.length ? [...dom.querySelectorAll<HTMLElement>(':scope > p[data-coluna="video"]')].map((p) => topo(p) + parseFloat(getComputedStyle(p).paddingTop)) : [];
-  const medidas = tcs.map((w) => ({
-    topoDoTc: topo(w),
-    linhas: [...w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')].flatMap((l) => {
-      const ficha = l.firstElementChild as HTMLElement | null;
-      const par = ficha?.dataset.par;
-      const relogio = par ? dom.querySelector<HTMLElement>(`.tc-no-video-ja[data-par="${CSS.escape(par)}"]`) : null;
-      if (!ficha || !relogio) return [];
-      return [{ l, altura: l.offsetHeight, ficha: ficha.offsetHeight, meio: topo(relogio) + relogio.offsetHeight / 2 }];
-    }),
-  }));
-  for (const { topoDoTc, linhas } of medidas) {
-    let baixo = -Infinity;
-    for (const { l, altura, ficha, meio: meioDoRelogio } of linhas) {
-      let meio = meioDoRelogio - ficha / 2;
-      // o rótulo do tipo do vídeo ocupa o alto da primeira linha dele
-      const rotulo = rotulos.find((r) => meio + ficha > r - 2 && meio < r + ALTURA_DO_ROTULO + 2);
-      if (rotulo !== undefined) meio = rotulo + ALTURA_DO_ROTULO + 4;
-      const top = Math.round(Math.max(meio - topoDoTc, baixo + 4, 0));
-      if (l.style.top !== `${top}px`) l.style.top = `${top}px`;
-      baixo = top + altura;
-    }
-  }
-}
-/** A altura do rótulo do tipo na margem (`.tipo-na-margem`). */
-const ALTURA_DO_ROTULO = 20;
 
 /* ---------- o vínculo: acender os dois lados ---------- */
 
@@ -866,28 +817,19 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
         view: () => {
           let antes = new Map<HTMLElement, DOMRect>();
           let assinatura = '';
-          // o TC acompanha a linha da sonora também quando a largura muda (a quebra das linhas muda)
-          const tamanho = typeof ResizeObserver === 'function' ? new ResizeObserver(() => alinharOsTcs(editor.view.dom)) : null;
           return {
-            update: (view, anterior) => {
+            update: (view) => {
               const st = chave.getState(view.state);
               if (!st?.ativo) {
                 antes = new Map();
                 assinatura = '';
-                tamanho?.disconnect();
                 return;
               }
               if (assinatura && st.assinatura !== assinatura) animar(antes);
               assinatura = st.assinatura;
               antes = medir(view);
-              // só a seleção andou: os TCs ficam onde estão (a largura que muda é com o ResizeObserver)
-              if (view.state.doc !== anterior.doc || st !== chave.getState(anterior)) alinharOsTcs(view.dom);
-              tamanho?.observe(view.dom);
             },
-            destroy: () => {
-              tamanho?.disconnect();
-              acenderOPar(null);
-            },
+            destroy: () => acenderOPar(null),
           };
         },
       }),

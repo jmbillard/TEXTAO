@@ -9,6 +9,7 @@ import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { ItemArrastado } from './arrastar';
 import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
+import { ContaDaColuna } from './pecasDaPauta';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { PessoaNoCard } from './pecasDoCard';
@@ -106,11 +107,7 @@ export function GrupoDaColuna({ titulo, rotulo = titulo, n, acao, dica, recebe, 
       <header className="coluna-cabeca" title={dica}>
         <h2 className="coluna-rotulo">
           {titulo}{' '}
-          {n !== null && (
-            <span className="coluna-n">
-              <span className="algarismos">{n}</span>
-            </span>
-          )}
+          {n !== null && <ContaDaColuna n={n} />}
         </h2>
         {acao}
       </header>

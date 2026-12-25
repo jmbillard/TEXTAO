@@ -14,7 +14,7 @@ import { BolinhaDeEstado, BotaoDeVoltar, CartaoDeAviso } from './pecas';
 import { partes } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
 import { TituloDaPagina } from './TituloDaPagina';
-import { dataPorExtenso } from './util';
+import { dataPorExtenso, plural } from './util';
 import './conferirPauta.css';
 
 /* Montar a pauta, conferir e publicar (#127): a conferência antes de publicar e o dia publicado, com o voltar e o título
@@ -28,7 +28,6 @@ import './conferirPauta.css';
 const diaMes = (iso: string) => `${partes(iso).dia}/${partes(iso).mes + 1}`;
 /** "18h42", no horário de São Paulo. */
 const hora = (iso: string) => horaEmSaoPaulo(new Date(iso)).replace(':', 'h');
-export const quantas = (n: number, uma: string, varias: string) => `${n} ${n === 1 ? uma : varias}`;
 
 /** As posições como o servidor grava: sem as linhas de demanda e de aviso vazias. */
 const semLinhaVazia = (ps: readonly PosicaoDaEscala[]) => ps.map((p) => ({ ...p, demandas: p.demandas.filter((d) => d.texto.trim()), avisos: p.avisos.filter((a) => a.texto.trim()) }));
@@ -38,7 +37,7 @@ function resumoDoDia(posicoes: readonly PosicaoDaEscala[], dia: string, recado: 
   const claquetes = quantasClaquetes(posicoes, dia);
   const editores = new Set(posicoes.map((p) => nomeComparavel(p.editor)).filter(Boolean)).size;
   const avisos = posicoes.reduce((n, p) => n + p.avisos.length, 0) + (recado.trim() ? 1 : 0);
-  return [quantas(claquetes, 'claquete', 'claquetes'), quantas(posicoes.length, 'posição', 'posições'), quantas(editores, 'editor', 'editores'), avisos && quantas(avisos, 'aviso', 'avisos')].filter(Boolean).join(', ');
+  return [plural(claquetes, 'claquete', 'claquetes'), plural(posicoes.length, 'posição', 'posições'), plural(editores, 'editor', 'editores'), avisos && plural(avisos, 'aviso', 'avisos')].filter(Boolean).join(', ');
 }
 
 /** A conferência do que está na tela, com as dispensadas separadas. */
@@ -75,7 +74,7 @@ export function ConferirODia({ dados, posicoes, xaras, recado, hoje, publicando,
   const comNomeCurto = (p: Pendencia, texto: string) => (p.tipo.startsWith('Nome ') ? texto : ps.reduce((t, { editor }) => (editor.trim() ? t.replaceAll(editor.trim(), nomeNoDia(editor, xaras)) : t), texto));
   const grupo = (titulo: string, itens: readonly Pendencia[], qual: 'olhar' | 'saber' | 'conferida') =>
     itens.length > 0 && (
-      <CartaoComFios titulo={titulo} n={itens.length} rotulo={quantas(itens.length, 'item', 'itens')}>
+      <CartaoComFios titulo={titulo} n={itens.length} rotulo={plural(itens.length, 'item', 'itens')}>
         {itens.map((p) => (
           <li key={p.chave} className={`conf-prob ${qual}`} data-chave={p.chave}>
             <div className="conf-prob-texto">
@@ -115,7 +114,7 @@ export function ConferirODia({ dados, posicoes, xaras, recado, hoje, publicando,
         )}
         <aside className="conf-publicar">
           <p>
-            <b>{n ? `${quantas(n, 'item', 'itens')} para olhar.` : 'Nada para olhar.'}</b>
+            <b>{n ? `${plural(n, 'item', 'itens')} para olhar.` : 'Nada para olhar.'}</b>
             {n > 0 && ' Dá para publicar assim mesmo.'}
           </p>
           <button type="button" className="botao primario" title={`Os editores veem na Pauta${ondeVai}. Dá para mudar depois e publicar de novo`} disabled={publicando || !ps.length} onClick={publicar}>
@@ -183,8 +182,8 @@ export function DiaPublicado({ dados, posicoes, xaras, recado, voltar, desfazer,
   };
   const linha = [
     resumoDoDia(ps, dados.dia, recado),
-    semEditor > 0 && `${quantas(semEditor, 'claquete', 'claquetes')} ainda sem editor`,
-    !!pub?.pendencias && `${quantas(pub.pendencias, 'pendência ficou', 'pendências ficaram')} para olhar`,
+    semEditor > 0 && `${plural(semEditor, 'claquete', 'claquetes')} ainda sem editor`,
+    !!pub?.pendencias && `${plural(pub.pendencias, 'pendência ficou', 'pendências ficaram')} para olhar`,
     teable?.gravadoEm && !teable.erro && `gravada no Teable às ${hora(teable.gravadoEm)}`,
   ].filter(Boolean);
   return (
@@ -223,7 +222,7 @@ export function DiaPublicado({ dados, posicoes, xaras, recado, voltar, desfazer,
           if (!doTurno.length) return null;
           const claquetes = quantasClaquetes(doTurno, dados.dia);
           return (
-            <CartaoComFios key={t.id} titulo={t.nome} n={claquetes} rotulo={quantas(claquetes, 'claquete', 'claquetes')}>
+            <CartaoComFios key={t.id} titulo={t.nome} n={claquetes} rotulo={plural(claquetes, 'claquete', 'claquetes')}>
               {doTurno.map((p) => {
                 const quem = p.editor.trim();
                 return (
