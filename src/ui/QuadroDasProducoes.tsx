@@ -483,6 +483,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   /** "coluna|card": o card largado em outra coluna, que já saiu desta (a vaga dele não volta a abrir enquanto a etapa nova chega) */
   const [saiuDe, setSaiuDe] = useState<string | null>(null);
   const arrastou = useRef(false);
+  const fantasmaNoAr = useRef<HTMLDivElement>(null);
   /** o card largado onde o quadro aceita: de onde o card no ar estava (ele desce dali até a vaga que abriu) */
   const pouso = useRef<{ id: string; x: number; y: number } | null>(null);
   const lugares = useRef(new Map<string, Lugar>());
@@ -548,6 +549,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const x0 = e.clientX;
     const y0 = e.clientY;
     let subiu = false;
+    let voando: NoAr | null = null;
     let ultimo = { x: x0, y: y0 };
     const travaToque = (ev: TouchEvent) => ev.preventDefault();
     const subir = () => {
@@ -557,7 +559,15 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     };
     const atualizar = () => {
       const em = embaixo(ultimo.x, ultimo.y, c);
-      setNoAr({ c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) } });
+      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) } };
+      // enquanto ele passa sobre o mesmo lugar, só o card no ar anda: o quadro não redesenha a cada passo do ponteiro
+      if (voando && fantasmaNoAr.current && JSON.stringify(voando.sobre) === JSON.stringify(novo.sobre)) {
+        Object.assign(voando, { x: novo.x, y: novo.y });
+        Object.assign(fantasmaNoAr.current.style, { left: `${novo.x - novo.dx}px`, top: `${novo.y - novo.dy}px` });
+        return;
+      }
+      voando = novo;
+      setNoAr(novo);
     };
     const segurou = toque
       ? setTimeout(() => {
@@ -923,7 +933,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         </Vagas>
       </div>
       {fantasma && (
-        <div className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura }} aria-hidden="true">
+        <div ref={fantasmaNoAr} className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura }} aria-hidden="true">
           {p.card(fantasma.c, { sigla: true, densidade })}
           {sobre && 'recusa' in sobre.resultado && (
             <span className="quadro-fantasma-nao">
