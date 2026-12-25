@@ -2,9 +2,8 @@ import { imagemDaPagina, type Previa } from '../dados/armazenamento';
 import { telaFinal, type FilmeNaSequencia } from '../filmes/sequencia';
 import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { anotacao, envioDesligado, soVeAPrevia } from './Filmes';
+import { plural } from './util';
 import './resumoDoEnvio.css';
-
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** O botão do topo da prévia que abre o resumo (V10): quem cria os cards é o PROMeiro. */
 export const CRIAR_CARDS = { botao: 'Criar cards', fazendo: 'Criando cards…' };
