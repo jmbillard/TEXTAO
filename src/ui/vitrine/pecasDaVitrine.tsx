@@ -50,7 +50,8 @@ import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, ty
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmacaoNoLugar, ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
-import { ConfirmarEntreCards } from '../EntreCards';
+import { ConfirmarJuntar } from '../ConfirmarJuntar';
+import { JuntarNoArrasto, type MudarOSinal } from '../JuntarNoArrasto';
 import { JanelaDoDialogo } from '../JanelaDoDialogo';
 import { EscolhaDaProducao } from '../EscolhaDaProducao';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
@@ -74,7 +75,7 @@ import { BarraDaFileira } from '../BarraDaFileira';
 import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { montarSequencia } from '../../filmes/sequencia';
-import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazenamento';
+import type { Conferencia, FilmeLido, PaginaDaPrevia, PartesDoJuntar } from '../../dados/armazenamento';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { palavraDaPraca } from '../../modelo/pracas';
@@ -202,6 +203,50 @@ const CARDS_DO_QUADRO: CardDaProducao[] = [
 ];
 const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
   ['SP', 'RJ', 'FILMES'].map((praca) => ({ praca, nome: praca, colunas: { entrada: cards.filter((c) => c.praca === praca && c.etapa === 'entrada'), produzindo: cards.filter((c) => c.praca === praca && c.etapa === 'produzindo'), entregue: cards.filter((c) => c.praca === praca && c.etapa === 'entregue') } }));
+/** O Juntar (#608) na vitrine: dois cards da mesma chamada, com tudo diferente. */
+const PARTES_NA_VITRINE: PartesDoJuntar = {
+  visto: 'vitrine',
+  pessoas: [ANA, BETO, CLARA],
+  sai: {
+    id: 'v-sai', claquete: 'Domingo de Estrelas Final 20/12 SP', apelido: '', praca: 'SP', etapa: 'entrada', atracao: 'Domingo de Estrelas', prazo: '2026-12-19T13:00:00.000Z',
+    descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.', roteiro: null, designers: [CLARA.nome], alteracoes: [],
+    artes: [{ nome: 'VINHETA FINAL', feita: false, marcada: false }, { nome: 'DOMINGO', feita: true, marcada: true }],
+    anexos: [{ id: 'v-ax1', nome: 'foto-do-elenco.jpg', mime: 'image/jpeg', tamanho: 48_000, em: '2026-12-17T11:40:00.000Z', quem: BETO.nome, caminho: POSTER }],
+  },
+  fica: {
+    id: 'v-fica', claquete: 'Domingo de Estrelas 20/12 SP', apelido: '', praca: 'SP', etapa: 'produzindo', atracao: 'Domingo de Estrelas', prazo: '2026-12-18T18:00:00.000Z',
+    descricao: '', roteiro: { id: 'v-roteiro', em: '2026-12-16T12:50:00.000Z', versao: 1 }, designers: [ANA.nome],
+    alteracoes: [{ nome: 'ALTERAÇÃO: Trocar a cor do lettering', feita: false, marcada: false }],
+    artes: [{ nome: 'HOJE', feita: true, marcada: true }, { nome: 'AMANHÃ', feita: false, marcada: false }, { nome: 'DOMINGO', feita: false, marcada: false }],
+    anexos: [],
+  },
+};
+const cardNaVitrine = ({ id, claquete, etapa }: PartesDoJuntar['sai']) => ({ id, claquete, etapa, artes: '' });
+const JuntarNaVitrine = () => <ConfirmarJuntar sai={cardNaVitrine(PARTES_NA_VITRINE.sai)} fica={cardNaVitrine(PARTES_NA_VITRINE.fica)} partes={PARTES_NA_VITRINE} juntar={() => Promise.resolve()} cancelar={nada} />;
+/** O sinal do arrasto parado sobre um card de exemplo. */
+function SinalNaVitrine({ outraPraca = false }: { outraPraca?: boolean }) {
+  const alvo = useRef<HTMLDivElement>(null);
+  const mudar = useRef<MudarOSinal>(null);
+  useEffect(() => {
+    const el = alvo.current!;
+    const mostrar = () => {
+      const r = el.getBoundingClientRect();
+      mudar.current?.({ alvo: el, ponteiro: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, toque: false, contou: 1200, conta: 1, outraPraca, aviso: outraPraca });
+    };
+    mostrar();
+    // a página da vitrine rola: o sinal é preso à janela
+    addEventListener('scroll', mostrar, true);
+    return () => removeEventListener('scroll', mostrar, true);
+  }, [outraPraca]);
+  return (
+    <div style={{ paddingBottom: 90, width: 280 }}>
+      <div ref={alvo}>
+        <CardDaTela c={card({ id: 'v-alvo', praca: outraPraca ? 'RJ' : 'SP' })} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', sigla: outraPraca, densidade: 'card' }} />
+      </div>
+      <JuntarNoArrasto ref={mudar} card={card({ id: 'v-ar', etapa: 'entrada', claquete: 'Show da Noite Final 05/12 SP' })} />
+    </div>
+  );
+}
 /** Na vitrine, o arrasto de ninguém (sem designer ligado). */
 const NA_VITRINE = { designer: null, arrasto: true };
 function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linhas?: boolean; inicial?: EscolhaDoQuadro }) {
@@ -1365,24 +1410,26 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  ConfirmarEntreCards: {
+  ConfirmarJuntar: {
     grupo: 'botoes',
+    nota: 'Os dados são fictícios: o clique no valor, o inverter e a edição das artes valem; juntar não faz nada.',
     variacoes: [
-      v('o juntar de dois cards', () => (
-        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas' }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'entregue', artes: '2 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
-      ), { largo: true }),
-      v('o card que sai está fora do Trello', () => (
-        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas', semCard: true }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'produzindo', artes: '1 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
-      ), { largo: true }),
+      v('o juntar de dois cards, com as escolhas', () => <JuntarNaVitrine />, { largo: true }),
+      v('estreita: o celular e a coluna das Duplicadas', () => <div style={{ width: 360, maxWidth: '100%' }}><JuntarNaVitrine /></div>),
     ],
   },
+  JuntarNoArrasto: {
+    grupo: 'card',
+    nota: 'O sinal do card arrastado, parado no meio de outro: a conta dos 2 s e, na outra praça, o aviso.',
+    variacoes: [v('a conta para juntar', () => <SinalNaVitrine />), v('outra praça', () => <SinalNaVitrine outraPraca />)],
+  },
+  JanelaDoJuntar: { grupo: 'card', sem: SERVIDOR('as partes dos dois cards') },
   DialogoEntreCards: { grupo: 'card', sem: SERVIDOR('os cards da praça para escolher o outro card') },
   JanelaDoDialogo: {
     grupo: 'botoes',
     variacoes: [
       v('a janela com o título', () => (
-        <JanelaDoDialogo titulo="vitrine-janela" fechar={nada}>
-          <h2 id="vitrine-janela">Um diálogo</h2>
+        <JanelaDoDialogo idDoTitulo="vitrine-janela" titulo="Um diálogo" fechar={nada}>
           <p>O conteúdo de quem usa a janela.</p>
         </JanelaDoDialogo>
       )),

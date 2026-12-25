@@ -4,7 +4,8 @@ import { temProducao, trechoQueDifere, type CardComProducao, type CardNaComparac
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { ConfirmarApagar, umEnterPorDecisao } from './ConfirmarApagar';
-import { cardDaConfirmacao, ConfirmarEntreCards } from './EntreCards';
+import type { PedidoDoJuntar } from '../dados/armazenamento';
+import { cardDaConfirmacao, ConfirmarJuntar } from './ConfirmarJuntar';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Vagas } from './vagas';
@@ -13,7 +14,7 @@ import './comparacaoDosCards.css';
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio
    entre eles; a coluna em que os cards diferem vai no peso. Nenhum card vem marcado e nada diz qual sai: cada card com
    Produção tem a lixeira, que abre embaixo dele a confirmação (o `ConfirmarApagar`), e o card apagado fecha a vaga. Ao
-   lado da lixeira, o Juntar (#495) abre a confirmação do `ConfirmarEntreCards`, com a escolha do card que fica (a
+   lado da lixeira, o Juntar (#495) abre a confirmação do `ConfirmarJuntar`, com a escolha do outro card (a
    `EscolhaNoBalao`) quando há mais de um; o card juntado também fecha a vaga. As artes aparecem uma vez: no bloco "Artes de cada card" quando mais de um card tem arte; senão, numa frase no próprio
    card. */
 
@@ -56,10 +57,10 @@ function ClaqueteMarcada({ claquete, todas }: { claquete: string; todas: string[
 /**
  * @param titulo o título do caso: a claquete do card só aparece quando difere dele ou dos outros cards
  * @param apagar apaga o card (a Produção dele); sem ele, a tabela só compara
- * @param juntar junta o card (`sai`) ao outro (`fica`), os dois com Produção; sem ele, não há o Juntar
+ * @param juntar junta dois cards com Produção pelo pedido da confirmação (lança a recusa); sem ele, não há o Juntar
  * @param recusa a recusa do servidor ao último apagar, embaixo da tabela (quem chama guarda: o caso pode ter saído e voltado)
  */
-export function ComparacaoDosCards({ titulo, cards, apagar, juntar, recusa }: { titulo: string; cards: CardNaComparacao[]; apagar?: (card: CardComProducao, ficam: CardNaComparacao[]) => void; juntar?: (sai: CardComProducao, fica: CardComProducao) => void; recusa?: string }) {
+export function ComparacaoDosCards({ titulo, cards, apagar, juntar, recusa }: { titulo: string; cards: CardNaComparacao[]; apagar?: (card: CardComProducao, ficam: CardNaComparacao[]) => void; juntar?: (pedido: PedidoDoJuntar) => Promise<void>; recusa?: string }) {
   const [confirmando, setConfirmando] = useState<{ card: string; acao: Acao; fica?: string } | null>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>());
   const claquetes = cards.map((c) => c.claquete);
@@ -156,11 +157,11 @@ export function ComparacaoDosCards({ titulo, cards, apagar, juntar, recusa }: { 
                     <div className="cc-juntar-confirma">
                       {destinos.length > 1 && (
                         <div className="cc-fica">
-                          <span>Fica o card</span>
-                          <EscolhaNoBalao rotulo="O card que fica" valor={fica.card} opcoes={destinos.map((d) => ({ id: d.card, nome: d.codigo }))} escolher={(card) => setConfirmando({ card: c.card, acao: 'juntar', fica: card })} />
+                          <span>O outro card</span>
+                          <EscolhaNoBalao rotulo="O outro card" valor={fica.card} opcoes={destinos.map((d) => ({ id: d.card, nome: d.codigo }))} escolher={(card) => setConfirmando({ card: c.card, acao: 'juntar', fica: card })} />
                         </div>
                       )}
-                      <ConfirmarEntreCards um={cardDaConfirmacao(c)} outro={cardDaConfirmacao(fica)} confirmar={() => (setConfirmando(null), juntar(c, fica))} cancelar={() => cancelar(c.card, 'juntar')} />
+                      <ConfirmarJuntar key={fica.card} sai={cardDaConfirmacao(c)} fica={cardDaConfirmacao(fica)} juntar={(pedido) => juntar(pedido).then(() => setConfirmando(null))} cancelar={() => cancelar(c.card, 'juntar')} />
                     </div>
                   )}
                   {aberta === 'apagar' && apagar && temProducao(c) && (

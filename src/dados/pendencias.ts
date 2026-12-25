@@ -1,6 +1,6 @@
 import type { GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import type { CampoDaProducao, EntradaDasPendencias, IdDaListaAResolver } from '../modelo/pendencias';
-import { pedir, type RecriadoDaDuplicada } from './armazenamento';
+import { pedir, type PedidoDoJuntar, type RecriadoDaDuplicada } from './armazenamento';
 
 /* As chamadas das Pendências (#594 a #602): a tela, a contagem da Configuração e as ações de cada aba. */
 
@@ -16,9 +16,9 @@ export const preencherNasPendencias = (producoes: string[], campo: CampoDaProduc
     PROMeiro (a Manutenção, #602). Vira um passo nos Resolvidos. */
 export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista: IdDaListaAResolver) =>
   pedir<{ feito: true; producao: string; trello: boolean; teable?: boolean; passo: string; aviso?: string }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
-/** O Juntar das Duplicadas (#495): o card `producao` entra no `fica`, e o juntar vira um passo dos Resolvidos (o `passo`,
+/** O Juntar das Duplicadas (#495), com as escolhas da confirmação (#608): o card `sai` entra no `fica`, e o juntar vira um passo dos Resolvidos (o `passo`,
     para o Desfazer). */
-export const juntarPelasPendencias = (producao: string, fica: string) => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+export const juntarPelasPendencias = ({ sai, ...pedido }: PedidoDoJuntar) => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, ...pedido }) });
 /** As ações da Manutenção que escrevem pela própria rota (o Apagar vai pelo `apagarProducaoPelasPendencias`). */
 export type AcaoDaManutencao = 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable';
 /** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */

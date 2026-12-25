@@ -51,6 +51,7 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
       semLista
       busca={false}
       largura={300}
+      viraParaCima
       ancora={ancora}
       opcoes={[]}
       candidatos={[]}

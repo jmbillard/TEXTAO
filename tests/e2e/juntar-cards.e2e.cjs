@@ -5,8 +5,8 @@
 // chamada escrita de outro jeito, num segundo card (CHROMA por fazer, do Caio), e um Jornal que não tem nada com elas.
 // Tudo fictício.
 // - No card aberto: a Ana abre o segundo card e escolhe "Juntar a outro card" no menu "…". O diálogo sugere a Novela
-//   (a mesma chamada) e a busca acha o Jornal; escolher a Novela mostra os dois cards lado a lado e o que acontece em
-//   cada sistema. O Enter no Juntar não faz nada; o clique junta. Juntar fecha o card, o segundo card sai do quadro, a
+//   (a mesma chamada) e a busca acha o Jornal; escolher a Novela mostra os dois cards lado a lado e as partes que
+//   diferem (#608). O Enter no Juntar não faz nada; o clique junta. Juntar fecha o card, o segundo card sai do quadro, a
 //   Novela fica com as três artes e volta para a Entrada (sem marcar as dela: o Reabrir); no Trello, o segundo card fica
 //   arquivado, com o comentário, a Novela ganha o item, o Caio e volta à entrada. O Desfazer da caixinha devolve tudo.
 // - Nas Duplicadas: o Administrador abre o caso; o Juntar do segundo card abre a confirmação embaixo dele; o
@@ -115,14 +115,15 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   await dialogo.getByRole('searchbox').fill('');
   await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Da mesma chamada');
 
-  // a confirmação: os dois lado a lado e o que acontece em cada sistema
+  // a confirmação: os dois lado a lado e as partes que diferem
   await dialogo.locator('.entre-grupo').first().getByRole('radio').first().click();
-  const confirma = dialogo.locator('.entre-confirma');
+  const confirma = dialogo.locator('.confirmar-juntar');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
-  assert.deepEqual(await confirma.locator('.entre-efeitos dt').allTextContents(), ['PROMeiro', 'Trello', 'Teable']);
-  assert.match(await texto(confirma.locator('.entre-card').first()), new RegExp(`sai ?${OUTRA}`));
-  assert.match(await texto(confirma.locator('.entre-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
+  await confirma.locator('.juntar-tabela').waitFor();
+  assert.deepEqual(await confirma.locator('.juntar-parte').allTextContents(), ['Nome / Claquete', 'Artes', 'Designers'], 'só as partes que diferem');
+  assert.match(await texto(confirma.locator('.juntar-card').first()), new RegExp(`sai ?${OUTRA}`));
+  assert.match(await texto(confirma.locator('.juntar-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
   assert.match(await texto(confirma.locator('.confirmacao-dica')), /Shift \+ Enter junta/);
   await coerente(p, `${nome}, a confirmação`);
   await capturar(p, `${nome}-3-confirmacao`);
@@ -174,7 +175,7 @@ async function pelasDuplicadas(navegador, s, t, aparelho, tema) {
   const botao = comparacao.getByRole('button', { name: 'Juntar o card 0002 a outro', exact: true });
   assert.equal(await comparacao.locator('.cc-juntar').count(), 2, 'um Juntar por card');
   await botao.click();
-  const confirma = comparacao.locator('.entre-confirma');
+  const confirma = comparacao.locator('.confirmar-juntar');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
   await p.keyboard.press('Escape');

@@ -1,4 +1,5 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
+import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
@@ -2462,8 +2463,25 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
     e os outros da praça; com `busca`, os da praça que batem com ela. */
 export const lerDestinosDoJuntar = (producao: string, busca = '', sinal?: AbortSignal) =>
   pedir<{ sugeridos: CardDaProducao[]; outros: CardDaProducao[] }>(`/api/producoes/juntar?${new URLSearchParams({ producao, ...(busca ? { busca } : {}) }).toString()}`, sinal ? { signal: sinal } : undefined);
-/** Juntar o card `producao` no card `destino` (#495); responde o destino como a tela mostra. */
-export const juntarProducao = (producao: string, destino: string) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao, destino }) });
+/** As partes dos dois cards, para a confirmação do juntar (#608); `visto` é a marca do que foi lido. */
+export interface PartesDoJuntar {
+  sai: CardComPartes;
+  fica: CardComPartes;
+  visto: string;
+  pessoas: { nome: string; email: string; papel: string }[];
+}
+export const lerPartesDoJuntar = (sai: string, fica: string) => pedir<PartesDoJuntar>(`/api/producoes/juntar/partes?${new URLSearchParams({ producao: sai, destino: fica }).toString()}`);
+/** O que a confirmação do juntar decidiu (#608): qual card sai e qual fica, de onde vem cada parte, as artes renomeadas e
+    apagadas (pela chave do nome de antes) e a marca do que foi lido. */
+export interface PedidoDoJuntar {
+  sai: string;
+  fica: string;
+  escolhas: EscolhasDoJuntar;
+  artes: MudancasNasArtes;
+  visto: string;
+}
+/** Juntar cards (#495) com as escolhas; responde o destino como a tela mostra. */
+export const juntarProducao = ({ sai, fica, ...escolhas }: PedidoDoJuntar) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao: sai, destino: fica, ...escolhas }) });
 /** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
 export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */
