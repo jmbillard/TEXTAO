@@ -2,9 +2,12 @@
 // para a rede), abre a Vitrine (`#/vitrine`), captura cada peça que tem vitrine, no claro e no escuro, e grava em
 // `docs/componentes/<peça>-claro.png` e `-escuro.png` (PNG, densidade 1, no máximo 1100 x 1400 px). Depois põe a imagem
 // na linha da peça em `docs/componentes.md` (e, na peça que mora dentro de outra, a imagem da peça de fora).
-// Rode quando uma peça mudar ou entrar: NODE_PATH=$(npm root -g) npm run catalogo:capturas
-// SO=Peca1,Peca2 captura só essas (as outras imagens ficam como estão); SEM_CATALOGO=1 não mexe no `componentes.md`.
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+// Junto das imagens vai o `<peça>.hash` do que as desenhou: o `tests/capturas-em-dia.test.ts` acusa a captura velha (#642).
+// Rode quando uma peça mudar ou entrar: NODE_PATH=$(npm root -g) npm run catalogo:capturas -- velhas
+// Sem o `velhas`, captura todas. SO=Peca1,Peca2 captura só essas (as outras imagens ficam como estão); SEM_CATALOGO=1 não mexe no `componentes.md`.
+const { execFileSync } = require('node:child_process');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { montar, abrir, CHEFE } = require('../tests/e2e/temas.cjs');
 
@@ -19,14 +22,43 @@ try {
 const RAIZ = join(__dirname, '..');
 const PASTA = join(RAIZ, 'docs', 'componentes');
 const CATALOGO = join(RAIZ, 'docs', 'componentes.md');
-const LARGURA = 1100;
-const ALTURA_MAXIMA = 1400;
-const SO = process.env.SO ? process.env.SO.split(',') : null;
+/** A janela, o relógio parado (o que diz "hoje" não muda de um dia para o outro) e as peças que se escrevem sozinhas: os
+    mesmos da checagem da captura velha. */
+const { largura: LARGURA, altura: ALTURA_MAXIMA, quando: QUANDO, seEscrevem } = require('./captura.json');
+const VELHAS = process.argv.includes('velhas');
+let SO = process.env.SO ? process.env.SO.split(',') : null;
+
+/** Roda a checagem da captura velha, que lista as velhas ou grava os hashes, conforme o `env`. */
+const checagem = (env) =>
+  execFileSync(process.execPath, [join(RAIZ, 'node_modules', 'vitest', 'vitest.mjs'), 'run', 'tests/capturas-em-dia.test.ts'], { cwd: RAIZ, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
+
+function lerAsVelhas() {
+  const pasta = mkdtempSync(join(tmpdir(), 'capturas-'));
+  const lista = join(pasta, 'velhas');
+  try {
+    checagem({ LISTAR_VELHAS: lista });
+    return readFileSync(lista, 'utf8').split(',').filter(Boolean);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
 
 /** As peças que se escrevem sozinhas (por código, fora do CSS): capturadas com o movimento reduzido, que as mostra
     paradas e inteiras. As outras ficam no modo normal, porque o reduzido também muda o desenho delas (o halo do `Fogo`,
     a sombra da `CaixinhaDoDesfazer`). */
-const SE_ESCREVEM = new Set(['ConviteDeArrastar', 'TituloQueSeEscreve', 'LinkQuebrado']);
+const SE_ESCREVEM = new Set(seEscrevem);
+
+/** Só a peça fotografada fica na página: assim ela cai sempre no mesmo lugar. Com o resto em cima, a posição dela em
+    fração de pixel mudava com o texto do catálogo, e a imagem da mesma peça saía diferente (#642). A lateral só fica
+    invisível, para a coluna das peças manter a largura. */
+const SO_A_DA_FOTO =
+  '.vitrine-cabeca,.vitrine-grupo-cabeca,.vitrine-peca-cabeca,.vitrine-texto,.vitrine-nota,.vitrine-grupo:not(:has([data-foto])),.vitrine-peca:not([data-foto]){display:none!important}.vitrine-indice{visibility:hidden!important}';
+
+/** O sorteio dá sempre o mesmo número na página: a peça que sorteia uma frase sai sempre com a mesma, em qualquer ordem
+    de montagem (uma sequência com semente mudava com o que sorteasse antes). */
+function semAcaso() {
+  Math.random = () => 0.25;
+}
 
 const arquivoDe = (id, modo) => `${id.replace(/[^\w-]/g, '_')}-${modo}.png`;
 
@@ -42,19 +74,24 @@ const lerPecas = (p) =>
 
 async function capturarModo(b, s, modo, pecas, reduzido) {
   if (!pecas.length) return { feitas: [], erros: [] };
-  const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo });
+  const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo, quando: QUANDO });
   await p.setViewportSize({ width: LARGURA, height: ALTURA_MAXIMA });
-  if (reduzido) {
-    await p.emulateMedia({ reducedMotion: 'reduce' });
-    await p.reload();
-  }
+  if (reduzido) await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.addInitScript(semAcaso);
+  await p.reload();
   await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
   await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}' });
+  await p.addStyleTag({ content: SO_A_DA_FOTO });
   await p.waitForTimeout(800);
   const feitas = [];
   for (const peca of pecas) {
     const alvo = p.locator(`[id="peca-${peca.id}"] .vitrine-variacoes`);
     if (!(await alvo.count())) continue;
+    await p.evaluate((id) => {
+      document.querySelector('[data-foto]')?.removeAttribute('data-foto');
+      document.getElementById(`peca-${id}`).setAttribute('data-foto', '');
+    }, peca.id);
+    await p.waitForTimeout(150);
     // a peça no topo da janela (que tem o tamanho máximo da captura): o recorte é em coordenadas da janela
     const caixa = await alvo.evaluate((e) => {
       e.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -118,6 +155,11 @@ function atualizarCatalogo(pecas) {
 
 (async () => {
   mkdirSync(PASTA, { recursive: true });
+  if (VELHAS) {
+    SO = lerAsVelhas();
+    if (!SO.length) return console.log('nenhuma captura velha');
+    console.log(`velhas: ${SO.join(', ')}`);
+  }
   const s = await montar();
   const b = await chromium.launch();
   let falhou = false;
@@ -138,6 +180,7 @@ function atualizarCatalogo(pecas) {
       if (r.feitas.length !== pecas.length) throw new Error(`faltou capturar: ${pecas.filter((p) => !r.feitas.includes(p.id)).map((p) => p.id).join(', ')}`);
     }
     if (erros.length) throw new Error(`erro na página: ${erros.join(' | ')}`);
+    if (pecas.length) checagem({ GRAVAR_HASHES: pecas.map((p) => p.id).join(',') });
     const linhas = atualizarCatalogo(todas);
     console.log(`catálogo: ${linhas} linhas com imagem (${todas.filter((p) => p.mostra === 'variacoes').length} peças com vitrine de ${todas.length})`);
   } catch (e) {

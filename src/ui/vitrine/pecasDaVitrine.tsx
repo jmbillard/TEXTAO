@@ -19,7 +19,7 @@ import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
 import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
-import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
+import { ResumoDoEnviar, ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
 import { resumoDoMandar } from '../../modelo/resumoDoMandar';
 import type { TempoDaChamada } from '../../modelo/tempoDaChamada';
 import { BalaoAoPassar } from '../BalaoAoPassar';
@@ -640,6 +640,19 @@ function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameter
         Mandar para aprovar
       </button>
       {ancora && <ResumoDoMandar ancora={ancora} resumo={resumo} vai={vai} ir={nada} confirmarTodos={nada} mandar={nada} fechar={() => setAncora(null)} />}
+    </>
+  );
+}
+
+/** O resumo do Enviar da revisão, preso ao botão que o abre. */
+function ComOResumoDoEnviar({ pendencias }: { pendencias: { id: string; texto: string }[] }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  return (
+    <>
+      <button type="button" className="botao primario" onClick={(e) => setAncora(e.currentTarget.getBoundingClientRect())}>
+        Enviar
+      </button>
+      {ancora && <ResumoDoEnviar ancora={ancora} vai={{ claquete: VAI_DE_EXEMPLO.claquete, praca: 'G5', artes: 3, complexidade: 'MÉDIA' }} pendencias={pendencias} rotulo="Enviar" oQueFaz="Cria o card com as artes, os campos e o PDF e abre o próximo" ir={nada} enviar={nada} fechar={() => setAncora(null)} />}
     </>
   );
 }
@@ -1884,6 +1897,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
       v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
+      v('o Enviar da revisão, com pendências', () => <ComOResumoDoEnviar pendencias={[{ id: 'data', texto: 'Falta a data de exibição' }]} />),
     ],
   },
   Dobra: {

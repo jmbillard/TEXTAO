@@ -15,6 +15,11 @@ quê ("sem vitrine ainda") ou leva à peça em que mora. Ela é só do administr
 quem roda o Vite. Peça nova no catálogo ganha a linha com o link e a entrada em `src/ui/vitrine/pecasDaVitrine.tsx`: o
 teste `tests/vitrine.test.ts` falha sem as duas.
 
+**A captura em dia** (#642): ao lado de cada captura vai o `<peça>.hash` do que a desenhou (o que a peça monta, as regras
+de CSS que casam com ela e os tokens que usam). Mudou isso sem gerar a imagem de novo, o `tests/capturas-em-dia.test.ts`
+falha e diz quais peças; `NODE_PATH=$(npm root -g) npm run catalogo:capturas -- velhas` gera só essas. O que só muda numa
+medida feita em código (a largura que cabe, a posição do balão) a checagem não vê.
+
 ## Regras que valem para todas
 
 - **Nada de "unha"** (faixa colorida na borda esquerda). O estado vai numa bolinha, numa etiqueta, no fundo

@@ -1,0 +1,6 @@
+{
+  "largura": 1100,
+  "altura": 1400,
+  "quando": "2026-12-05T15:00:00Z",
+  "seEscrevem": ["ConviteDeArrastar", "TituloQueSeEscreve", "LinkQuebrado"]
+}
