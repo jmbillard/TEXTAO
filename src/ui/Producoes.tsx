@@ -1475,13 +1475,16 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
       );
     });
   }, [volta, edicao, pauta, lido, lembrada]);
+  // o card que o aviso pede: a coluna dele monta antes de o card abrir
+  const [daConversa, setDaConversa] = useState<string>();
   /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
-     painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
+     painel cresce do card, se ele está no quadro) assim que monta, e também quando o pedido chega com ela já aberta */
   useEffect(() => {
     let vivo = true;
     const abrirOPedido = () => {
       const id = conversaPedida();
       if (!id) return;
+      setDaConversa(id);
       void lerProducaoAberta(id).then(
         (l) => {
           if (!vivo || !l.card) return;
@@ -2252,6 +2255,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
                   revelar={revelar}
+                  cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
                   aoRevelar={() => setRevelar(undefined)}
                 />
               </DockDasProducoes>

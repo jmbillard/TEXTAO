@@ -71,6 +71,9 @@ export interface PropsDoQuadro {
   revelar?: string;
   /** o card já foi revelado (a volta não repete na próxima desenhada) */
   aoRevelar?: () => void;
+  /** o card aberto ou o que o aviso da conversa vai abrir (o id): a coluna dele monta os cards mesmo recolhida, porque o
+      card aberto cresce do card do quadro e volta para ele */
+  cardAberto?: string;
 }
 
 /** O lugar de uma coluna no quadro, pela chave "conjunto/coluna". */
@@ -716,6 +719,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
   const vistos = p.aviso ? [] : conjuntos.map((j) => ({ j, colunas: colunasDe(j) })).filter((x) => x.colunas.length);
   const idsVistos = vistos.map((x) => x.j.id);
+  const precisaMontar = (cards: readonly CardDaProducao[]) => cards.some((c) => c.id === p.revelar || c.id === p.cardAberto);
   const alca = useOrdemPelaAlca();
   const reordenar = {
     mudar: (ids: string[]) => mudarEscolha({ ordem: { promeiro: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, false),
@@ -821,7 +825,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   recolhida={fechado}
                   alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
                 />
-                <Dobra soAberta={!s.cards.some((c) => c.id === p.revelar)} dobrada={fechado}>
+                <Dobra soAberta={!precisaMontar(s.cards)} dobrada={fechado}>
                   {cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
               </div>
@@ -899,7 +903,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             />
           </span>
         </h3>
-        <Dobra soAberta={!col.cards.some((c) => c.id === p.revelar)} dobrada={fechada} className="quadro-coluna-corpo">
+        <Dobra soAberta={!precisaMontar(col.cards)} dobrada={fechada} className="quadro-coluna-corpo">
           <div className="quadro-coluna-dentro">{corpo ?? (nColunas > 0 && <Vazio pequeno className="quadro-nada">{marcadas ? 'nada nesta atração' : 'nada aqui'}</Vazio>)}</div>
         </Dobra>
         {sobre?.k === k && <MarcaDoAlvo k={k} estado={'recusa' in sobre.resultado ? 'recusa' : aceita ? 'aceita' : 'nada'} abrir={() => setRecolhidas((r) => ({ ...r, [k]: false }))} />}
