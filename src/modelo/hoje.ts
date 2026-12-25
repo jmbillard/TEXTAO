@@ -251,7 +251,7 @@ export function comOCardNoHoje(hoje: CardsDoHoje, card: CardDaProducao, designer
 /** Quantos dias depois de hoje os Próximos dias do Editor olham (#272): a semana que vem, como as Produções da edição. */
 export const DIAS_DOS_PROXIMOS = 6;
 
-/** Uma posição da pauta já ligada à Produção da claquete (a da praça dela, `producaoDaLinha` das Produções da edição). */
+/** Uma posição da pauta já ligada à Produção da claquete (cada card tem a linha dele). */
 export interface PosicaoDoEditor {
   producao: string;
   dia: string;

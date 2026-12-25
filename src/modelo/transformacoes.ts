@@ -5,7 +5,7 @@
    Produção e versão) e o da arte daquela versão (a arte que diz a versão, pela mesma leitura das versões do roteiro).
    A claquete só fica editada quando todas as versões estão montadas. Regras puras, as mesmas no servidor e no
    navegador (só sintaxe que o Node apaga). */
-import { ORDEM_DAS_VERSOES, letraDoPadrao, producaoDaLinha, type Versao } from './pauta.ts';
+import { ORDEM_DAS_VERSOES, letraDoPadrao, type Versao } from './pauta.ts';
 import { contaAsProntas } from './alteracoes.ts';
 import { versoesDoRoteiro } from './versoesDoRoteiro.ts';
 
@@ -97,16 +97,13 @@ export function estadoPelasVersoes(marcado: EstadoDaEdicao, versoes: readonly Pi
   return { estado, faltam: estado === 'editando' ? faltam : [] };
 }
 
-export { producaoDaLinha };
-
 /**
  * O apelido e as versões à mão da linha da Pauta (ADR 0015): a Pauta casa pelo nome, perto do dia
- * (`cruzarComAProducao`), e a linha mostra o apelido da Claquete da Produção casada (a da praça da linha, como o card
- * aberto). A linha sem Produção mostra o nome como veio da planilha, sem apelido.
+ * (`cruzarComAProducao`), e a linha mostra o apelido da Claquete da Produção casada (a do card que ela abre). A linha sem Produção mostra o nome como veio da planilha, sem apelido.
  * @param daProducao (id da Produção) => o apelido e as versões à mão da Claquete dela ('' sem eles)
  */
-export function apelidoDaLinhaDaPauta(l: { texto: string; producoes?: readonly { id: string; praca: string }[] }, daProducao: (id: string) => { apelido: string; mao: string }): { apelido: string; mao: string } {
-  const id = producaoDaLinha(l.texto, l.producoes ?? []);
+export function apelidoDaLinhaDaPauta(l: { producoes?: readonly { id: string }[] }, daProducao: (id: string) => { apelido: string; mao: string }): { apelido: string; mao: string } {
+  const id = l.producoes?.[0]?.id;
   return id ? daProducao(id) : { apelido: '', mao: '' };
 }
 

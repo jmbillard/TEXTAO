@@ -186,7 +186,7 @@ describe('"para escalar" na Pauta (#424)', () => {
     const { db, chefe } = await subir();
     const [show] = porProducoes(db, [SHOW], { perto: hoje });
     const [semData] = porProducoes(db, ['Bastidores do Verao'], { perto: hoje });
-    const duas = [...porProducoes(db, [`${NOVELA} SP`], { perto: hoje, praca: 'SP' }), ...porProducoes(db, [NOVELA], { perto: mais(hoje, -1), praca: 'RJ' })];
+    const duas = [...porProducoes(db, [`${NOVELA} SP`], { perto: hoje, praca: 'SP' }), ...porProducoes(db, [NOVELA], { perto: mais(hoje, -1), praca: 'SP' })];
     porProducoes(db, ['Velha 1/1'], { perto: mais(hoje, -95) });
     for (const id of [show, semData]) porRoteiro(db, id);
     const r = await chefe(`/api/montar-pauta/claquetes?dia=${AMANHA}`);
@@ -195,7 +195,7 @@ describe('"para escalar" na Pauta (#424)', () => {
     const montar = (await r.json()) as { claquetes: Record<string, unknown>[]; producoesDoDia: Record<string, unknown>[] };
     const daShow = montar.claquetes.find((c) => c.claquete === SHOW)!;
     expect(Object.keys(daShow).sort()).toEqual(['chave', 'claquete', 'etapa', 'noTrello', 'pracas', 'producoes']);
-    // com mais de uma Produção, a que dá o apelido vai escrita
+    // com mais de uma Produção da mesma praça, a que dá o apelido vai escrita
     expect(montar.claquetes.find((c) => (c.producoes as string[]).length === 2)).toMatchObject({ comApelido: duas[0] });
     expect(montar.producoesDoDia.map((p) => p.id).sort()).toEqual([show, semData, ...duas].sort());
     expect(Object.keys(montar.producoesDoDia.find((p) => p.id === show)!).sort()).toEqual(['claquete', 'entradaEm', 'id', 'praca', 'roteiro']);

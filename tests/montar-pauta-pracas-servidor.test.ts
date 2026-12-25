@@ -99,11 +99,11 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     servidor.close();
   });
 
-  it('escolher: só as claquetes da praça dela (a de duas praças também); a do RJ e a sem praça são recusadas', async () => {
+  it('escolher: só as claquetes da praça dela (também a que o RJ também tem); a do RJ e a sem praça são recusadas', async () => {
     await comecar();
     // vê todas as claquetes das Produções, com as praças de cada uma: ver nunca se limita
     const lista = await (await pri(`/api/montar-pauta/claquetes?dia=${SEXTA}`)).json();
-    expect(lista.claquetes.map((c: { claquete: string; pracas: string[] }) => [c.claquete, c.pracas])).toEqual(expect.arrayContaining([[DUAS, ['RJ', 'SP']], [SEM, []]]));
+    expect(lista.claquetes.map((c: { claquete: string; pracas: string[] }) => [c.claquete, c.pracas])).toEqual(expect.arrayContaining([[`${DUAS} SP`, ['SP']], [`RIO ${DUAS}`, ['RJ']], [SEM, []]]));
     const rj = await post(pri, 'escolher', { claquete: 'Noite de Gala 27/11 (DP)' });
     expect(rj.status).toBe(403);
     expect((await rj.json()).erro).toBe('A claquete Noite de Gala 27/11 (DP) é do RJ: só para quem é do SP.');
@@ -114,7 +114,7 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     // a do SP sai do dia, para poder ser escolhida de novo (a que já está no dia não entra outra vez)
     expect((await post(bia, 'devolver', { demanda: 'd-sp' })).status).toBe(200);
     expect((await post(bia, 'para-distribuir/tirar', { id: 'd-sp' })).status).toBe(200);
-    expect((await post(pri, 'escolher', { claquete: DUAS, posicao: 'pos-2' })).status).toBe(200);
+    expect((await post(pri, 'escolher', { claquete: `${DUAS} SP`, posicao: 'pos-2' })).status).toBe(200);
     expect((await post(pri, 'escolher', { claquete: 'Mundo Animal 30/11 SP (P)' })).status).toBe(200);
     // e a Bia, de todas as praças, põe a sem praça
     expect((await post(bia, 'escolher', { claquete: SEM })).status).toBe(200);
@@ -182,11 +182,11 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     const so = await post(pri, 'distribuir');
     expect(so.status).toBe(403);
     expect((await so.json()).erro).toMatch(/Nenhuma claquete de "Para distribuir" é da sua praça/);
-    expect((await post(pri, 'escolher', { claquete: DUAS })).status).toBe(200);
+    expect((await post(pri, 'escolher', { claquete: `${DUAS} SP` })).status).toBe(200);
     const r = await post(pri, 'distribuir');
     expect(r.status).toBe(200);
     const d: Dia = await r.json();
-    expect(d.distribuidas?.map((x) => x.texto)).toEqual([DUAS]);
+    expect(d.distribuidas?.map((x) => x.texto)).toEqual([`${DUAS} SP`]);
     expect(d.paraDistribuir.map((x) => x.texto)).toEqual([SEM]);
     // desfazer a dela, sim; a do RJ (que não veio da distribuição dela), não
     expect((await post(pri, 'desfazer-distribuicao', { itens: [{ id: 'd-rj', deQuem: '' }] })).status).toBe(403);

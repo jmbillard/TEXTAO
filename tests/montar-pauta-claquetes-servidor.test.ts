@@ -87,14 +87,12 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     servidor.close();
   });
 
-  it('as claquetes das Produções perto do dia: as praças juntas, sem as arquivadas, sem as que já estão no dia', async () => {
+  it('as claquetes das Produções perto do dia: cada praça é uma, sem as arquivadas, sem as que já estão no dia', async () => {
     const l = await lista();
     expect(l.dia).toBe(SEXTA);
     // a Corujão já está no rascunho; a Festa Velha está arquivada
-    expect(l.claquetes.map((c) => c.claquete)).toEqual(['Noite de Gala 27/11', 'Mundo Animal 30/11 SP']);
-    const mundo = l.claquetes[1];
-    expect(mundo).toMatchObject({ pracas: ['G5', 'SP'], etapa: 'entrada', noTrello: true });
-    expect(mundo.producoes).toHaveLength(2);
+    expect(l.claquetes.map((c) => c.claquete)).toEqual(['Noite de Gala 27/11', 'Mundo Animal 30/11 SP', 'Mundo Animal 30/11']);
+    expect(l.claquetes.slice(1).map((c) => [c.pracas, c.producoes.length])).toEqual([[['SP'], 1], [['G5'], 1]]);
     expect(l.claquetes[0].noTrello).toBe(false);
   });
 
@@ -122,7 +120,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     expect(r.status).toBe(200);
     const d: Dia = await r.json();
     expect(d.paraDistribuir.map((x) => x.texto)).toEqual(['Noite de Gala 27/11']);
-    expect((await lista()).claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP']);
+    expect((await lista()).claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11 SP', 'Mundo Animal 30/11']);
   });
 
   it('escolher com a posição põe direto nela (antes de uma demanda, ou no fim), com o id que a tela mostrou', async () => {
@@ -133,7 +131,8 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       ['d-da-tela', 'Mundo Animal 30/11 SP'],
       ['d-1', 'Corujão 28/11 (A)'],
     ]);
-    expect((await lista()).claquetes).toEqual([]);
+    // a do G5 é outro card: continua na lista
+    expect((await lista()).claquetes.map((c) => c.claquete)).toEqual(['Mundo Animal 30/11']);
   });
 
   it('não há linha livre: a claquete que não casa e a tarefa são recusadas, e nada muda', async () => {
@@ -161,11 +160,11 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     const dia = async (d = SEXTA): Promise<Dia> => (await bia(`/api/montar-pauta?dia=${d}`)).json();
     const textos = (d: Dia) => [...d.posicoes.flatMap((p) => p.demandas.map((x) => x.texto)), ...d.paraDistribuir.map((x) => x.texto)];
 
-    it('em "Para distribuir" ou numa posição, sem a praça e sem o código das versões; responde com o dia como está', async () => {
+    it('em "Para distribuir" ou numa posição, sem o código das versões; responde com o dia como está', async () => {
       const antes = await dia();
       for (const corpo of [
         { claquete: 'Noite de Gala 27/11' },
-        { claquete: 'Mundo Animal 30/11' },
+        { claquete: 'Mundo Animal 30/11 SP (AH)' },
         { claquete: 'Mundo Animal 30/11 SP', id: 'd-outro' },
         { claquete: 'Corujão 28/11', posicao: 'pos-1' },
       ]) {
@@ -177,7 +176,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     });
 
     it('diz com quem ela está, ou que está sem editor', async () => {
-      expect((await (await escolher({ claquete: 'Mundo Animal 30/11' })).json()).jaNoDia).toEqual({ editor: 'Rui Teixeira' });
+      expect((await (await escolher({ claquete: 'Mundo Animal 30/11 SP' })).json()).jaNoDia).toEqual({ editor: 'Rui Teixeira' });
       expect((await (await escolher({ claquete: 'Noite de Gala 27/11' })).json()).jaNoDia).toEqual({ editor: '' });
     });
 
@@ -227,7 +226,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
 
     it('o "para escalar" da Pauta também não grava outra, e não oferece desfazer o que não fez', async () => {
       const antes = await dia();
-      const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Mundo Animal 30/11', dia: SEXTA, editor: 'Rui Teixeira' }) });
+      const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Mundo Animal 30/11 SP', dia: SEXTA, editor: 'Rui Teixeira' }) });
       expect(r.status).toBe(200);
       expect(await r.json()).toMatchObject({ ok: true, demanda: null, jaNoDia: { editor: 'Rui Teixeira' } });
       expect(textos(await dia())).toEqual(textos(antes));
@@ -303,7 +302,7 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     porProducoes(db, [`${nome} N`], { perto: hoje, praca: 'RJ' });
     expect((await bia(`/api/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', body: JSON.stringify({ claquete: `${nome} N` }) })).status).toBe(200);
     const paraEscalar = ((await (await bia('/api/pauta/para-escalar')).json()).claquetes as Escolha[]).map((c) => c.claquete).filter((c) => c.startsWith(nome));
-    expect(paraEscalar).toEqual([nome]);
+    expect(paraEscalar).toEqual([`${nome} SP`]);
   });
 
   it('as Produções do dia que vão à tela dizem qual está arquivada', async () => {

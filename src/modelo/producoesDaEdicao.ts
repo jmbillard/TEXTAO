@@ -8,7 +8,7 @@
    dois). O mesmo módulo serve ao navegador e aos testes: só sintaxe que o Node apaga. */
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { segundaDaSemana, type LinhaDaPauta, type ProducaoNaPauta } from './pauta.ts';
-import { pracasRegistradas, reconhecerPraca, type Praca } from './pracas.ts';
+import type { Praca } from './pracas.ts';
 import { COLUNAS_DO_BLOCO, DIAS_DO_ENTREGUE, blocosDasProducoes, type CardDaProducao, type ColunaDoBloco, type TelaDeProducoes } from './producoesPorPraca.ts';
 
 /** O estado da edição (o de servidor/editadas.mjs). */
@@ -34,16 +34,6 @@ export function semanasDaEdicao(hoje: string): string[] {
   const semanas: string[] = [];
   for (let s = segundaDaSemana(de, hoje); s <= ate; s = somarDias(s, 7)) semanas.push(s);
   return semanas;
-}
-
-/** A Produção da claquete: a da praça escrita no fim dela ("… 26/11 SP") ou a que a regra das praças reconhece; sem
-    nenhuma das duas, a primeira. A mesma escolha do card aberto da Pauta (`ClaqueteAberta`). */
-export function producaoDaLinha(l: Pick<LinhaDaPauta, 'texto' | 'producoes'>, pracas: readonly Praca[] = pracasRegistradas()): ProducaoNaPauta | null {
-  const producoes = l.producoes ?? [];
-  if (!producoes.length) return null;
-  const semCodigo = l.texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  const daPraca = producoes.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(l.texto, pracas);
-  return producoes.find((p) => p.praca === daPraca) ?? producoes[0];
 }
 
 /** O card da posição da pauta: o id é o da linha; a Produção, a escolhida; a ordem e o Entregue, pelo dia da pauta. */
@@ -95,7 +85,7 @@ export function telaDaEdicao(linhas: readonly LinhaDaPauta[], { hoje, pracas, mi
   const cards: CardDaProducao[] = [];
   for (const l of linhas) {
     if (l.tipo !== 'claquete' || !entraNoDia(l, hoje)) continue;
-    const p = producaoDaLinha(l, pracas);
+    const p = l.producoes?.[0];
     if (p && vejo(p.praca)) cards.push(cardDaLinha(l, p));
   }
   const blocos = blocosDasProducoes(cards, pracas.filter((p) => p.semOpcao || vejo(p.sigla))).filter((b) => !b.semOpcao || COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length));

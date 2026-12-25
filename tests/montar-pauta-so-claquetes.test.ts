@@ -78,7 +78,7 @@ describe('as claquetes para escolher', () => {
   const producao = (id: string, claquete: string, entradaEm: string | null, extra: Partial<ProducaoNaPauta> = {}): ProducaoNaPauta => ({ id, claquete, praca: '', etapa: 'entrada', artes: null, designers: [], alta: false, entradaEm, entregaEm: null, ...extra });
   const semPraca = (chave: string) => chave.replace(/ SP$/, '');
 
-  it('uma por chave (as praças juntas), da que entrou por último para a mais velha, sem arquivadas, sem as que estão no dia, só perto do dia', () => {
+  it('uma por chave (cada praça é uma), da que entrou por último para a mais velha, sem arquivadas, sem as que estão no dia, só perto do dia', () => {
     const lista = claquetesParaEscolher(
       [
         producao('a', 'Bola Cheia 29/11', '2026-11-20T12:00:00.000Z'),
@@ -94,7 +94,8 @@ describe('as claquetes para escolher', () => {
       { comCard: new Set(['c']), noDia: new Set(['e']) },
     );
     expect(lista.map((c) => [c.claquete, c.pracas, c.etapa, c.noTrello, c.producoes])).toEqual([
-      ['Mundo Animal 28/11 SP', ['G5', 'SP'], 'produzindo', true, ['b', 'c']],
+      ['Mundo Animal 28/11 SP', ['SP'], 'produzindo', false, ['b']],
+      ['Mundo Animal 28/11', ['G5'], 'entregue', true, ['c']],
       ['Bola Cheia 29/11', [], 'entrada', false, ['a']],
       ['Sem Data Ainda', [], 'entrada', false, ['g']],
     ]);

@@ -15,7 +15,7 @@
    continua como antes. */
 import { horarioEntendido, lerHorario, type PosicaoDaEscala } from './escala.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { diaVizinho, linhaDaPauta, type LinhaDaPauta } from './pauta.ts';
+import { diaVizinho, lerVersoesConhecidas, linhaDaPauta, type LinhaDaPauta } from './pauta.ts';
 
 /** Um dia publicado no PROMeiro: as posições como foram publicadas. */
 export interface DiaPublicado {
@@ -73,21 +73,26 @@ function linhasDoDia(publicado: DiaPublicado): LinhaDaPauta[] {
   });
 }
 
+/** A chave da claquete no dia (`chaveNoDia`): a do card dela, com a praça. */
+type ChaveDaClaquete = (texto: string, dia: string) => string;
+
 /** O que faz duas linhas do mesmo dia serem a mesma coisa na pauta. */
-const mesma = (l: LinhaDaPauta) => (l.tipo === 'claquete' ? `${l.dia}|claquete|${nomeComparavel(l.semVersao)}` : `${l.dia}|${l.tipo === 'aviso' ? 'aviso' : 'tarefa'}|${nomeComparavel(l.editor)}|${nomeComparavel(l.texto)}`);
+const mesma = (chaveDe: ChaveDaClaquete) => (l: LinhaDaPauta) => (l.tipo === 'claquete' ? `${l.dia}|claquete|${chaveDe(l.texto, l.dia)}` : `${l.dia}|${l.tipo === 'aviso' ? 'aviso' : 'tarefa'}|${nomeComparavel(l.editor)}|${nomeComparavel(l.texto)}`);
 
 /**
  * As linhas do Teable mais as dos dias publicados no PROMeiro, na ordem dos dias. No dia que vale (#134: o PROMeiro o
  * gravou no Teable), só as publicadas; nos outros, as do Teable, todas, e as publicadas que o Teable não tem naquele dia
  * (dentro do dia, as do Teable primeiro).
+ * @param chaveDe a claquete é a mesma pela chave do dia (com a praça); sem ela, pelo nome sem as versões
  */
-export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: readonly DiaPublicado[]): LinhaDaPauta[] {
+export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: readonly DiaPublicado[], chaveDe: ChaveDaClaquete = (texto) => nomeComparavel(lerVersoesConhecidas(texto, '').semVersao)): LinhaDaPauta[] {
   if (!publicadas.length) return [...doTeable];
   const valem = new Set(publicadas.filter((p) => p.vale).map((p) => p.dia));
   const teable = doTeable.filter((l) => !valem.has(l.dia));
-  const ja = new Set(teable.map(mesma));
+  const aMesma = mesma(chaveDe);
+  const ja = new Set(publicadas.length > valem.size ? teable.map(aMesma) : []);
   // só contra o Teable: o que o próprio dia publicado repete fica como foi publicado
-  const novas = publicadas.flatMap((p) => (p.vale ? linhasDoDia(p) : linhasDoDia(p).filter((l) => !ja.has(mesma(l)))));
+  const novas = publicadas.flatMap((p) => (p.vale ? linhasDoDia(p) : linhasDoDia(p).filter((l) => !ja.has(aMesma(l)))));
   // a ordenação é estável: dentro do dia, a ordem de antes
   return [...teable, ...novas].sort((a, b) => a.dia.localeCompare(b.dia));
 }
@@ -110,7 +115,7 @@ export interface MudancasDoRascunho {
   /** as que saíram destes dias, com a chave da claquete */
   levadas: readonly { demanda: string; dia: string; editor: string; chave: string }[];
   /** a chave da claquete no dia, a mesma das `levadas` */
-  chaveDe: (texto: string, dia: string) => string;
+  chaveDe: ChaveDaClaquete;
 }
 
 const DO_PROMEIRO = 'promeiro:';
@@ -137,8 +142,9 @@ export function comORascunho(linhas: readonly LinhaDaPauta[], dias: readonly Ras
   const ficam = linhas.filter((l) => !saiu(l));
   const novas = dias.flatMap((d) => linhasDoRascunho(d, m));
   // a do Teable que já está no dia não aparece de novo como sem editor
-  const ja = new Set(ficam.filter((l) => l.tipo === 'claquete').map(mesma));
-  return [...ficam, ...novas.filter((l) => l.editor || l.tipo !== 'claquete' || !ja.has(mesma(l)))].sort((a, b) => a.dia.localeCompare(b.dia));
+  const aMesma = mesma(m.chaveDe);
+  const ja = new Set(ficam.filter((l) => l.tipo === 'claquete').map(aMesma));
+  return [...ficam, ...novas.filter((l) => l.editor || l.tipo !== 'claquete' || !ja.has(aMesma(l)))].sort((a, b) => a.dia.localeCompare(b.dia));
 }
 
 /** O que o rascunho de um dia acrescenta à pauta: as linhas, com o editor e o horário da posição do rascunho. */

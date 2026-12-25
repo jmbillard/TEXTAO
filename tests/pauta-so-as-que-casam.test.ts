@@ -83,7 +83,7 @@ describe('só as claquetes que casam com uma Produção', () => {
       const de = chave(X, producao(`Circo Verde 28/12 ${fim}`));
       expect(de(`Circo Verde 28/12 ${gravado}`)).not.toBe(de('Circo Verde 28/12'));
       expect(de(`Circo Verde 28/12 ${gravado}`)).toBe(de(`Circo Verde 28/12 ${fim}`));
-      expect(de('Circo Verde 28/12 (NAH)')).toBe(de('Circo Verde 28/12 RJ'));
+      expect(de('Circo Verde 28/12 (NAH)')).toBe(de('Circo Verde 28/12 REDE'));
     });
 
     it('sem a Produção de código solto viva e perto do dia, o código não separa', () => {
@@ -121,9 +121,9 @@ describe('só as claquetes que casam com uma Produção', () => {
       expect(achadas(producao(SOLTA, etapa), producao(SEM_CODIGO, etapa))).toEqual([SOLTA]);
     });
 
-    it('em praças separadas, a linha acha as duas', () => {
-      expect(achadas(producao(SOLTA, 'entrada', 'RJ'), producao(NO_PADRAO, 'entrada', 'SP'))).toEqual([`RJ: ${SOLTA}, SP: ${NO_PADRAO}`]);
-      expect(achadas(producao(SOLTA, 'arquivada', 'RJ'), producao(SEM_CODIGO, 'entrada', 'SP'))).toEqual([`RJ: ${SOLTA}, SP: ${SEM_CODIGO}`]);
+    it('em praças separadas, a linha acha a da praça dela', () => {
+      const [rj, sp] = [producao(SOLTA, 'entrada', 'RJ'), producao(NO_PADRAO, 'entrada', 'SP')];
+      expect(cruzar([linha('Circo Verde 28/12 SP (AH)'), linha('RIO Circo Verde 28/12 (AH)')], [rj, sp]).map((l) => l.producoes!.map((p) => p.praca))).toEqual([['SP'], ['RJ']]);
     });
 
     it('o espaço no fim do nome não faz do código entre parênteses um código solto', () => {
@@ -214,7 +214,7 @@ describe('#515: o que veio de um roteiro é claquete, com ou sem data no nome', 
   it('casa como a claquete com data: sem a praça e com as versões da chamada', () => {
     const [l] = cruzar([linha('Festival Fict 2027 (A)')], [doRoteiro('Festival Fict 2027 SP', 'SP')]);
     expect(l.tipo).toBe('claquete');
-    expect(l.semVersao).toBe('Festival Fict 2027');
+    expect([l.semVersao, l.nome]).toEqual(['Festival Fict 2027 SP', 'Festival Fict 2027 SP (A)']);
     expect(l.versoes.map((v) => v.codigo)).toEqual(['A']);
     expect(l.producoes?.map((p) => p.praca)).toEqual(['SP']);
   });

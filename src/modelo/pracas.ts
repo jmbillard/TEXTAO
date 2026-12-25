@@ -177,6 +177,8 @@ const rePracaNoComeco = rePor((pracas: readonly Praca[]) => comAsPalavras(palavr
 const rePracaNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras(palavrasDoFim(pracas), (a) => `\\s+(?:${a})$`, 'i'));
 const rePracaOuTodasNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([...palavrasDoFim(pracas), MARCA_TODAS], (a) => `\\s+(?:${a})$`, 'i'));
 
+const rePadraoNoFim = rePor((pracas: readonly Praca[]) => comAsPalavras([pracaPadrao(pracas).sigla, ...pracaPadrao(pracas).tambem], (a) => `\\s+(?:${a})$`, 'i'));
+
 /** A regra bate na claquete? "Começa com": a palavra e um separador ("RIO ", "Rio(", "Rio_"; não "RIOS");
     "termina em": um espaço e a palavra (" SP"). */
 function bate(regra: RegraDaPraca, claquete: string): boolean {
@@ -200,6 +202,40 @@ export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = 
   const pelaRegra = doTrello.find((p) => p.regra && bate(p.regra, c));
   const peloTambem = pelaRegra ? null : doTrello.find((p) => bate({ onde: 'fim', palavras: p.tambem }, c));
   return (pelaRegra ?? peloTambem)?.sigla ?? null;
+}
+
+/**
+ * A praça escrita numa linha da pauta, sem o código das versões (a sigla): a do `pracaEscritaNoNome` e também a sigla ou o
+ * "também lida como" no fim ("… RJ", "… IN"). null sem praça escrita ou com a palavra da praça padrão ("Rede").
+ */
+export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string | null {
+  const padrao = pracaPadrao(pracas).sigla;
+  const nome = String(claquete ?? '').trim();
+  const doNome = (t: string) => {
+    const escrita = pracaEscritaNoNome(t, pracas);
+    if (escrita && escrita !== padrao) return escrita;
+    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && bate({ onde: 'fim', palavras: [p.sigla, ...p.tambem] }, t))?.sigla ?? null;
+  };
+  return doNome(nome) ?? doNome(nome.replace(/\s*\([^()]*\)$/, ''));
+}
+
+/**
+ * A claquete, sem o código das versões, com o nome da praça dela: a palavra da regra no fim (" SP") ou no começo ("RIO "),
+ * e a sigla no fim na praça sem palavra na regra. A que já escreve a praça fica como está, e a da praça padrão não leva
+ * nada.
+ */
+export function comAPraca(claquete: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
+  const praca = pracasDoTrello(pracas).find((p) => p.sigla === sigla);
+  if (!praca || praca === pracaPadrao(pracas) || pracaNaLinha(claquete, pracas) === sigla) return claquete;
+  const nome = semAPracaPadrao(claquete, pracas);
+  const palavra = praca.regra?.palavras[0];
+  return palavra && praca.regra?.onde === 'comeco' ? `${palavra} ${nome}` : `${nome} ${palavra ?? praca.sigla}`;
+}
+
+/** A claquete sem a palavra da praça padrão no fim ("Feira 28/12 REDE" → "Feira 28/12"). */
+export function semAPracaPadrao(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
+  const re = rePadraoNoFim(pracas);
+  return re ? claquete.replace(re, '') : claquete;
 }
 
 /** A praça da pessoa, quando é uma só; com várias, ou com todas (`null`), nenhuma. */

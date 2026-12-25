@@ -5,9 +5,10 @@ import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { BolinhasQueAbrem } from './BolinhasDaArte';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type ClaqueteParaEscolher, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, claqueteComPraca, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, pracaDoCard, resumoDaProducao, type ClaqueteParaEscolher, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { semPracaNoFim } from '../modelo/pracas';
 import type { FuncaoNoCard } from '../modelo/secoesDoCard';
-import { apelidoDaLinhaDaPauta, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
+import { apelidoDaLinhaDaPauta, estadoPelasVersoes, letrasDaClaquete, versoesNaPauta } from '../modelo/transformacoes';
 import { estadoDaLinha } from '../modelo/producoesDaEdicao';
 import { VersoesDaClaquete } from './VersoesDaClaquete';
 import { montadasNaTela, useMudadasDasVersoes } from './versoesMontadas';
@@ -98,8 +99,7 @@ export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
  */
 export function transformacoesDaLinha(l: LinhaDaPauta) {
   if (l.tipo !== 'claquete') return null;
-  const producoes = l.producoes ?? [];
-  const p = producoes.find((x) => x.id === producaoDaLinha(l.texto, producoes));
+  const p = l.producoes?.[0];
   if (!p) return null;
   const valem = versoesDaClaqueteNaPauta(l).lista;
   const lidas = lidasDaLinha(l);
@@ -154,7 +154,8 @@ function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
   const { apelido, mao } = apelidoDaLinhaDaPauta(l, daProducao);
   const lidas = lidasDaLinha(l);
   const v = versoesDaChamada({ lidas, claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
-  const texto = apelido || l.texto;
+  // o apelido também diz a praça do card: o de SP termina em "SP"
+  const texto = apelido ? claqueteComPraca(apelido, pracaDoCard(l.producoes![0])) : (l.nome ?? l.texto);
   // #439: o nome mostrado tira só o código que o PROMeiro conhece; o "(Making Maes)" é do título e fica nele
   return { ...l, texto, semVersao: lerVersoesConhecidas(texto, l.dia).semVersao, versoes: v.lista, de: v.de, ...(apelido ? { original: l.texto } : {}) };
 }
@@ -220,11 +221,11 @@ function AteDaLinha({ linha }: { linha: LinhaNaTela }) {
 }
 
 /** O nome da claquete como a linha da pauta o mostra, sem o grifo nem o menu: o apelido, o código das versões e o selo. A
-    última palavra (a data) e o código descem juntos para a linha de baixo. */
+    data, a praça e o código descem juntos para a linha de baixo. */
 export function nomeNaLinhaFina(linha: LinhaDaPauta) {
   const l = comApelidoNaPauta(linha);
   const { nome, selo } = nomeESeloNaTela(l.semVersao, resumoDaProducao(l.producoes)?.letraEVersao ?? '');
-  const corte = nome.lastIndexOf(' ') + 1;
+  const corte = semPracaNoFim(nome).lastIndexOf(' ') + 1;
   return (
     <>
       {nome.slice(0, corte)}
@@ -289,7 +290,7 @@ const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaLinhaDaPauta(linha, daPro
 
 /** #497: a Produção da claquete (a que o card aberto lê) começa a ser lida no toque, antes de o clique terminar. */
 export function useAdiantarAClaquete(linha: LinhaDaPauta) {
-  const producao = producaoDaLinha(linha.texto, linha.producoes ?? []) ?? '';
+  const producao = linha.producoes?.[0]?.id ?? '';
   return useMemo(() => (producao ? adiantarNoCard(producao) : {}), [producao]);
 }
 
@@ -434,16 +435,16 @@ export interface ClaqueteNaTela extends ComoAbrir {
 }
 
 /** A Produção lida antes de o card abrir (até um instante), para o painel crescer já com a altura dela, como nas Produções;
-    null enquanto espera. A troca de praça não espera de novo. */
+    null enquanto espera. */
 function useLeituraAntesDeAbrir(producao: string) {
-  const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);
+  const [inicial, setInicial] = useState<{ lida: ProducaoAbertaLida | null } | null>(null);
   useEffect(() => {
     if (!producao || inicial) return;
     let vivo = true;
     let lida: ProducaoAbertaLida | null = null;
     // #497: a leitura que começou no toque do item da Pauta (a mesma promessa, sem ler de novo)
     const pedido = leituraRapida(producao).then((l) => (lida = l), () => null);
-    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: producao, lida }));
+    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ lida }));
     return () => {
       vivo = false;
     };
@@ -454,26 +455,16 @@ function useLeituraAntesDeAbrir(producao: string) {
 /** A claquete do Para escalar que ainda não tem dia, aberta no card da edição: sem posição na pauta, fica sem o que
     depende dela (o editor, a edição, as etiquetas da edição, o "Abrir na Pauta"). */
 export function ClaqueteSemDiaAberta({ claquete, origem, hoje, fechar }: { claquete: ClaqueteParaEscolher; origem: HTMLElement | null; hoje: string; fechar: () => void }) {
-  const [escolhida, setEscolhida] = useState(claquete.comApelido ?? claquete.producoes[0]);
-  const inicial = useLeituraAntesDeAbrir(escolhida);
+  const producao = claquete.comApelido ?? claquete.producoes[0];
+  const inicial = useLeituraAntesDeAbrir(producao);
   if (!inicial) return null;
-  return (
-    <ProducaoAberta
-      producao={escolhida}
-      origem={origem}
-      inicial={inicial.id === escolhida ? inicial.lida : null}
-      hoje={hoje}
-      fechar={fechar}
-      rosto="editor"
-      pracas={claquete.porPraca ? { atual: escolhida, opcoes: claquete.porPraca, trocar: setEscolhida } : undefined}
-    />
-  );
+  return <ProducaoAberta producao={producao} origem={origem} inicial={inicial.lida} hoje={hoje} fechar={fechar} rosto="editor" />;
 }
 
 /**
  * Onde a claquete abre (#160, alternativa A, escolhida pelo usuário; #233, o card aberto universal): o mesmo card das
  * Produções, crescendo do card clicado e voltando para ele ao fechar (no celular, a tela toda), com a Produção da
- * claquete (a da praça dela; com uma Produção por praça, a troca na linha do cabeçalho) e o que a Pauta sabe: as linhas
+ * linha (cada card tem a dele) e o que a Pauta sabe: as linhas
  * da mesma claquete (os dias, o editor, a versão e o turno), a estimativa dos dias que passaram e os avisos da posição
  * (#441: a ilha dividida fica só na Pauta: o card não é o lugar dela). O lápis do card da Pauta abre o título já no apelido.
  */
@@ -481,11 +472,9 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
   // a linha como a pauta relida a tem agora (a marca de editada muda depois de abrir)
   const daPauta = todas.find((l) => l.id === aberta.linha.id) ?? aberta.linha;
   const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === daPauta.id || (!!daPauta.chave && l.chave === daPauta.chave)));
-  const producoes = [...new Map([daPauta, ...linhas].flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
-  // a Produção da praça da claquete: a escrita no fim dela ("… 28/11 SP (H)") ou a que a regra das praças reconhece
-  // (a mesma das versões montadas, #407)
-  const [escolhida, setEscolhida] = useState(() => producaoDaLinha(daPauta.texto, producoes) ?? '');
-  const inicial = useLeituraAntesDeAbrir(escolhida);
+  // o card não troca de Produção enquanto está aberto, mesmo que a pauta relida mude o cruzamento
+  const [producao] = useState(() => daPauta.producoes?.[0]?.id ?? '');
+  const inicial = useLeituraAntesDeAbrir(producao);
   const avisos = todas.filter((l) => l.tipo === 'aviso' && l.dia === daPauta.dia && l.editor === daPauta.editor);
   // a info da claquete (a observação do produtor): a claquete aberta pela busca vem sem as infos, que saem da posição
   const infos =
@@ -494,7 +483,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       .flatMap((c) => c.itens)
       .find((l) => l.id === daPauta.id)?.infos ??
     [];
-  if (!producoes.length) {
+  if (!producao) {
     const versoes = versoesDaClaqueteNaPauta(daPauta).lista;
     return (
       <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
@@ -537,17 +526,16 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
   );
   return (
     <ProducaoAberta
-      producao={escolhida}
+      producao={producao}
       origem={aberta.origem}
-      inicial={inicial.id === escolhida ? inicial.lida : null}
+      inicial={inicial.lida}
       hoje={hoje}
       fechar={fechar}
-      alvoDoApelido={{ producao: escolhida }}
+      alvoDoApelido={{ producao }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
       rosto={aberta.rosto}
       daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoes?.versoes.map((v) => v.letra) ?? [], entregas: transformacoes?.versoes ?? [], rotulos: transformacoes?.rotulos }, mudou: reler }}
-      pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
     />
   );
 }

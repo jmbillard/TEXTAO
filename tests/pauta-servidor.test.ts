@@ -337,12 +337,9 @@ describe('a claquete da pauta com a produção da arte (#96)', () => {
     expect(por('recC2').producoes).toEqual([expect.objectContaining({ praca: 'G5', etapa: 'produzindo', artes: 1, designers: ['Designer Dois'], alta: false })]);
   });
 
-  it('sem a praça, quando nem a exata nem a sem versão acham: a produção de cada praça', async () => {
+  it('sem a praça, quando nem a exata nem a sem versão acham: só o card do G5', async () => {
     const por = await semanaComArte();
-    const producoes = por('recC3').producoes!;
-    expect(producoes.map((p) => p.praca).sort()).toEqual(['G5', 'SP']);
-    expect(producoes.find((p) => p.praca === 'SP')).toMatchObject({ etapa: 'entrada', artes: 2, designers: [] });
-    expect(producoes.find((p) => p.praca === 'G5')).toMatchObject({ etapa: 'produzindo', designers: ['Designer Um', 'Designer Dois'] });
+    expect(por('recC3').producoes).toEqual([expect.objectContaining({ praca: 'G5', etapa: 'produzindo', designers: ['Designer Um', 'Designer Dois'] })]);
   });
 
   it('a claquete sem produção e a tarefa ficam de fora (#199); o aviso não cruza', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesPorVersao, entregasDoCard, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesDoPedidoDaEdicao, versoesNaPauta } from '../src/modelo/transformacoes';
+import { artesPorVersao, entregasDoCard, estadoPelasVersoes, letrasDaClaquete, versoesDoPedidoDaEdicao, versoesNaPauta } from '../src/modelo/transformacoes';
 import type { Versao } from '../src/modelo/pauta';
 
 /* As transformações (#407): uma Produção, várias versões. A claquete da Pauta mostra as letras das versões (do roteiro
@@ -115,20 +115,6 @@ describe('estadoPelasVersoes: a claquete só fica editada com todas as versões 
   it('sem versões, vale o estado marcado (como antes)', () => {
     expect(estadoPelasVersoes('editada', [])).toEqual({ estado: 'editada', faltam: [] });
     expect(estadoPelasVersoes('entrada', [])).toEqual({ estado: 'entrada', faltam: [] });
-  });
-});
-
-describe('producaoDaLinha: a Produção da claquete da Pauta', () => {
-  const rj = { id: 'p-rj', praca: 'RJ' };
-  const sp = { id: 'p-sp', praca: 'SP' };
-
-  it('a da praça escrita no fim da claquete (antes do código)', () => {
-    expect(producaoDaLinha('Show da Tarde 27/11 SP (H)', [rj, sp])).toBe('p-sp');
-  });
-
-  it('sem praça escrita, a primeira pela praça; sem Produção, null', () => {
-    expect(producaoDaLinha('Show da Tarde 27/11', [sp, rj])).toBe('p-rj');
-    expect(producaoDaLinha('Show da Tarde 27/11', [])).toBeNull();
   });
 });
 

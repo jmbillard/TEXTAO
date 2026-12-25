@@ -10,7 +10,7 @@ const producao = (id: string, claquete: string, entradaEm: string | null, extra:
 const semPraca = (chave: string) => chave.replace(/ (SP|RJ)$/, '');
 
 describe('para escalar (#424)', () => {
-  it('as recentes sem dia, uma por claquete, sem as arquivadas', () => {
+  it('as recentes sem dia, uma por claquete e praça, sem as arquivadas', () => {
     const lista = paraEscalar(
       [
         producao('p1', 'Novela Sol 4/12 SP', '2026-12-01T12:00:00Z', { praca: 'SP' }),
@@ -23,7 +23,8 @@ describe('para escalar (#424)', () => {
     );
     expect(lista.map((c) => [c.chave, c.pracas, c.producoes])).toEqual([
       ['SHOW DA TARDE 3 12', [], ['p3']],
-      ['NOVELA SOL 4 12', ['RJ', 'SP'], ['p1', 'p2']],
+      ['NOVELA SOL 4 12 RJ', ['RJ'], ['p2']],
+      ['NOVELA SOL 4 12 SP', ['SP'], ['p1']],
     ]);
   });
 

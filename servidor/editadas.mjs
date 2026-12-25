@@ -23,6 +23,7 @@ export function criarEditadas(db) {
     marcar: db.prepare('INSERT INTO editadas (dia, claquete, estado, producao, por_email, em) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (dia, claquete) DO UPDATE SET estado = excluded.estado, producao = excluded.producao, por_email = excluded.por_email, em = excluded.em'),
     tirar: db.prepare('DELETE FROM editadas WHERE dia = ? AND claquete = ?'),
     uma: db.prepare('SELECT estado FROM editadas WHERE dia = ? AND claquete = ?'),
+    renomear: db.prepare('UPDATE OR IGNORE editadas SET claquete = ? WHERE dia = ? AND claquete = ?'),
     doPeriodo: db.prepare('SELECT dia, claquete, estado FROM editadas WHERE dia >= ? AND dia <= ?'),
   };
   return {
@@ -35,6 +36,10 @@ export function criarEditadas(db) {
       if (estado === 'entrada') q.tirar.run(dia, c);
       else q.marcar.run(dia, c, estado, producao, String(email ?? '').toLowerCase(), new Date().toISOString());
       return antes;
+    },
+    /** A claquete do dia mudou de nome: a marca vai junto (a do nome novo, se já houver, fica). */
+    renomear(dia, de, para) {
+      q.renomear.run(chaveDaEditada(para), dia, chaveDaEditada(de));
     },
     /** Os estados de um período: { "dia|CLAQUETE": 'editando' | 'editada' }. */
     doPeriodo: (de, ate) => new Map(q.doPeriodo.all(de, ate).map((l) => [`${l.dia}|${l.claquete}`, l.estado])),

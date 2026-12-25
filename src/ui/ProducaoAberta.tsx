@@ -151,8 +151,6 @@ interface Props {
   /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
       estimativa dos dias que passaram, os avisos) */
   daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[]; /** #504: as versões da claquete com a edição (montada ou não), de onde saem as entregas por versão */ entregas?: readonly VersaoNaPauta[]; rotulos?: Partial<Record<string, string>> }; mudou?: () => void };
-  /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
-  pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
   alvoDoApelido?: AlvoDoApelido;
   /** o rosto do card: o da arte ou o da edição; sem ele, o da função de quem usa. Só muda o que aparece: quem pode o quê
@@ -267,7 +265,7 @@ const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrit
 const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
 /** O miolo do card aberto universal, sem o CardAberto: o card resumido da Agenda (#241) se alarga nele, no lugar. */
-export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, rosto, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
+export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, rosto, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const funcao: FuncaoNoCard = rosto ?? funcaoDeQuemUsa();
   const [lida, setLida] = useState<Lida | null>(inicial);
@@ -1654,17 +1652,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               <dd>
                 <p className="cu-linha cu-linha-prazo">
                   <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar naFicha />
-                  {pracas && pracas.opcoes.length > 1 ? (
-                    <span className="segmento cu-pracas" role="radiogroup" aria-label="A Produção de cada praça">
-                      {pracas.opcoes.map((o) => (
-                        <button key={o.id} type="button" role="radio" aria-checked={o.id === card.id} onClick={() => o.id !== card.id && pracas.trocar(o.id)}>
-                          {o.praca || 'sem praça'}
-                        </button>
-                      ))}
-                    </span>
-                  ) : (
-                    card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca sem">sem praça</span>
-                  )}
+                  {card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca sem">sem praça</span>}
                 </p>
               </dd>
             </div>

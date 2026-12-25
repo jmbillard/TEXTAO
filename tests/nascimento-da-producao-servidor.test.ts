@@ -137,7 +137,7 @@ describe('a Produção nasce na aprovação, sem o Trello (#426)', () => {
     const a = await s.aberta(feito.producao.id);
     expect(a.eventos.map((e: { tipo: string; campo?: string }) => `${e.tipo}${e.campo ? `:${e.campo}` : ''}`)).toEqual(expect.arrayContaining(['criada', 'aprovacao:aprovou']));
     // o "para escalar" da Pauta, sem dia
-    expect(await s.paraEscalar()).toContain(claquete);
+    expect(await s.paraEscalar()).toContain(`RIO ${claquete}`);
   });
 
   it('a revisão da arte na fila leva as artes mudadas à Produção que já existe, sem o Trello', async () => {
@@ -316,7 +316,7 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
     const ps = s.producoesDoBanco();
     expect(ps).toEqual([expect.objectContaining({ id: feito.producao.id, card_id: 'cardFalso01', roteiro_id: feito.fila, etapa: 'entrada' })]);
     expect((await s.entrada()).find((c) => c.id === feito.producao.id)).toMatchObject({ bloco: 'RJ' });
-    expect(await s.paraEscalar()).toContain(ps[0].claquete);
+    expect(await s.paraEscalar()).toContain(`RIO ${ps[0].claquete}`);
   });
 
   it('a reaprovação não cria outro card nem outra Produção', async () => {
