@@ -219,16 +219,21 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     medir();
     const cab = a.querySelector<HTMLElement>(':scope > .cu-cabeca');
     // a cabeça que muda de tamanho (a largura do card, o pôster que chega): mede de novo; não a que o progresso corta
+    // (o observador avisa sempre uma vez ao começar: com tudo do tamanho em que foi medido, não mede de novo)
     let largura = a.clientWidth;
+    const tamanhos = () => `${a.clientWidth}|${[...(cab?.children ?? [])].map((el) => `${el.clientWidth}x${el.clientHeight}`)}`;
+    let medido = tamanhos();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
       const f = agora.current.formas;
       if (f && cab && cab.style.height && a.clientWidth === largura) return;
+      if (tamanhos() === medido) return;
       largura = a.clientWidth;
       medir();
+      medido = tamanhos();
     }) : null;
     ro?.observe(a);
     if (cab) for (const el of cab.children) ro?.observe(el);
-    void document.fonts?.ready.then(() => medir());
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(() => medir());
     // #575: o Design à vista sem rolar (sem a faixa de papel que fica em cima do rodapé fixo)
     const m = agora.current;
     if (encolherSeNaoCouber && !m.decidiu && m.mover) {
