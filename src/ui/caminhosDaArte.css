@@ -12,6 +12,7 @@
 
 .caminhos-da-arte, .bases-da-edicao { display: grid; gap: 8px; margin: 12px 0 0; }
 .cda-cabeca { display: flex; }
+.caminhos-da-arte > .cda-cabeca { align-items: center; min-height: 32px; }
 .cda-titulo { display: inline-flex; align-items: baseline; gap: 8px; font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cda-titulo small { font: 600 11px var(--sans); letter-spacing: 0.04em; color: var(--tinta2); }
 
@@ -36,6 +37,7 @@
   .cda-caminho { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cabeca' 'texto' 'botao'; row-gap: 8px; }
   .cda-caminho .copiar-caminho { justify-self: stretch; justify-content: center; }
   .copiar-caminho { height: 44px; }
+  .caminhos-da-arte > .cda-cabeca { min-height: 50px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
