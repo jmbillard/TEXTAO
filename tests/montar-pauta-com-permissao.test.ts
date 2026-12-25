@@ -71,18 +71,20 @@ const caixaDaColuna = (rotulo: string) => caixa.querySelector(`section[aria-labe
 describe('o Montar a pauta com cada permissão (#373)', () => {
   it('só com a pauta: as claquetes, os avisos e o recado mudam; o editor, a ilha, o horário, o "+ posição" e a escala, não', async () => {
     await abrir({ entra: true, pauta: true, escala: false, colar: false });
-    expect(campo('Editor').readOnly).toBe(true);
+    // o editor é a pílula, sem o "Trocar"
+    expect(caixa.querySelector('.montar-quem .cu-pessoa')).not.toBeNull();
+    expect(caixa.querySelector('.montar-trocar')).toBeNull();
     expect(campo('Ilha').readOnly).toBe(true);
     expect(campo('Horário').readOnly).toBe(true);
-    expect(caixa.querySelector('[aria-label="Tirar esta posição"]')).toBeNull();
+    expect(caixa.querySelector('.montar-tirar')).toBeNull();
     expect(botao('+ posição')).toBeUndefined();
     expect(botao('Colar da planilha')).toBeUndefined();
     expect(botao('+ marcar ausência')).toBeUndefined();
     // a sua parte
     expect(campo('Aviso').readOnly).toBe(false);
-    expect((caixa.querySelector('.montar-recado-in') as HTMLTextAreaElement).readOnly).toBe(false);
+    expect((caixa.querySelector('.montar-recado textarea') as HTMLTextAreaElement).readOnly).toBe(false);
     expect(botao('+ aviso')).toBeDefined();
-    expect(botao('+ info')).toBeDefined();
+    expect(caixa.querySelector('.montar-mais-info')).not.toBeNull();
     expect(botao('Conferir e publicar')).toBeDefined();
     expect(caixaDaColuna('Para distribuir')).not.toBeNull();
     expect(pedidos.claquetes).toBe(1);
@@ -90,17 +92,18 @@ describe('o Montar a pauta com cada permissão (#373)', () => {
 
   it('só com a Escala da edição: o editor, a ilha, o horário, o "+ posição" e as ausências mudam; as claquetes, os avisos, o recado e publicar, não', async () => {
     await abrir({ entra: true, pauta: false, escala: true, colar: false });
-    expect(campo('Editor').readOnly).toBe(false);
+    expect(caixa.querySelector('.montar-trocar')).not.toBeNull();
     expect(campo('Ilha').readOnly).toBe(false);
     expect(campo('Horário').readOnly).toBe(false);
     expect(botao('+ posição')).toBeDefined();
     expect(botao('+ marcar ausência')).toBeDefined();
-    // as claquetes ficam só para ler, como as de outra praça (#212), com o motivo
-    expect(caixa.querySelector('.montar-demanda.travada')?.textContent).toContain('Só para quem monta a pauta');
-    expect(botao('+ info')).toBeUndefined();
+    // as claquetes ficam só para ler, como as de outra praça (#212), com o motivo dito uma vez na tela
+    expect(caixa.querySelector('.montar-demanda.travada')).not.toBeNull();
+    expect(caixa.querySelector('.montar-so-ler')?.textContent).toBe('As claquetes e os avisos são só para ler.');
+    expect(caixa.querySelector('.montar-mais-info')).toBeNull();
     expect(campo('Aviso').readOnly).toBe(true);
     expect(botao('+ aviso')).toBeUndefined();
-    expect((caixa.querySelector('.montar-recado-in') as HTMLTextAreaElement).readOnly).toBe(true);
+    expect((caixa.querySelector('.montar-recado textarea') as HTMLTextAreaElement).readOnly).toBe(true);
     expect(botao('Conferir e publicar')).toBeUndefined();
     expect(botao('Colar da planilha')).toBeUndefined();
     // sem a coluna das Produções (nem a leitura delas)
@@ -110,7 +113,7 @@ describe('o Montar a pauta com cada permissão (#373)', () => {
 
   it('com as duas: tudo, e o Colar da planilha', async () => {
     await abrir({ entra: true, pauta: true, escala: true, colar: true });
-    expect(campo('Editor').readOnly).toBe(false);
+    expect(caixa.querySelector('.montar-trocar')).not.toBeNull();
     expect(campo('Aviso').readOnly).toBe(false);
     expect(botao('+ posição')).toBeDefined();
     expect(botao('Colar da planilha')).toBeDefined();

@@ -1,12 +1,5 @@
 /* Montar a pauta, ausências (#128): a caixa "Fora" da coluna lateral (#126) e o diálogo de marcar. Os estados vão em texto, etiqueta
    ou fundo levemente tingido (nada de faixa colorida na borda). */
-.aus-linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-.aus-linha .espaco { flex: 1; }
 .aus-rotulo {
   font-size: 11px;
   font-weight: 600;
@@ -14,20 +7,7 @@
   text-transform: uppercase;
   color: var(--tinta3);
 }
-.aus-n {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  margin-left: 4px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--neutro);
-  color: var(--tinta2);
-  letter-spacing: 0;
-}
-.aus-ninguem { font-size: 13px; color: var(--tinta3); }
-.aus-ausentes, .aus-ja ul {
+.aus-ja ul {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -35,23 +15,13 @@
   padding: 0;
   list-style: none;
 }
-.aus-ausentes { flex-direction: column; }
-.aus-pessoa {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-}
-.aus-quem { display: flex; flex-direction: column; min-width: 0; }
-.aus-marcar { align-self: flex-start; }
-.aus-painel .pauta-avatar, .aus-dlg .pauta-avatar {
+.aus-dlg .pauta-avatar {
   --bolinha: 22px;
   margin: 0;
   --letra: 10px;
 }
-.aus-pessoa strong { font-weight: 500; }
-.aus-motivo, .aus-de { color: var(--tinta3); font-size: 12.5px; overflow-wrap: anywhere; }
+.aus-motivo { color: var(--tinta3); font-size: 12.5px; overflow-wrap: anywhere; }
+.coluna-pessoa > .aus-motivo { flex: 1; min-width: 0; font: 400 12px/1.3 var(--sans); text-align: right; }
 .aus-aviso, .aus-erro { margin: 0; font-size: 13px; color: var(--tinta2); }
 .aus-erro { color: var(--perigo); }
 .aus-oferta {

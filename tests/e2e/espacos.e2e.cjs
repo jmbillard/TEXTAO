@@ -119,13 +119,18 @@ async function asColunasSemRealce(navegador, url) {
 
 async function oRecadoNoCartao(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/pauta/montar', PAULA);
-  await p.locator('[data-campo="recado"]').fill('reunião de pauta às 15h');
+  const campo = p.locator('[data-campo="recado"]');
+  await p.locator('.montar-dia').waitFor();
+  if (!(await campo.count())) await p.getByRole('button', { name: '+ recado' }).click();
+  await campo.fill('reunião de pauta às 15h');
   await p.getByRole('button', { name: /Conferir|Publicar/ }).first().click();
   await p.getByRole('button', { name: /^Publicar/ }).first().click();
-  const recado = p.locator('.pub-recado.cartao-aviso');
+  const recado = p.locator('.publicada .cartao-aviso');
   await recado.waitFor();
   const [rotulo, texto] = await Promise.all([recado.locator('.cartao-aviso-rotulo').boundingBox(), recado.locator('p').boundingBox()]);
-  assert.ok(texto.y >= rotulo.y + rotulo.height, 'o texto do recado fica embaixo do rótulo');
+  // no computador, o texto na linha do rótulo (o protótipo aprovado), com o espaço entre os dois
+  assert.ok(texto.x >= rotulo.x + rotulo.width + 8, 'o texto do recado não encosta no rótulo');
+  assert.ok(rotulo.y >= texto.y && rotulo.y + rotulo.height <= texto.y + texto.height, 'o rótulo e o texto ficam na mesma linha');
   await ctx.close();
 }
 
@@ -239,14 +244,14 @@ const contornoCortado = (p) =>
     return c.outlineStyle === 'none' ? ['sem contorno'] : corta;
   });
 
-/** #643: nas abas do Montar a pauta, o contorno do foco de cada dia aparece inteiro. */
-async function oFocoNasAbasDoMontar(navegador, url) {
+/** #643: nas pastilhas dos dias do Montar a pauta, o contorno do foco de cada dia aparece inteiro. */
+async function oFocoNosDiasDoMontar(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/pauta/montar', PAULA, { viewport: { width: 1440, height: 900 } });
-  await p.locator('.montar-abas .botao-icone').first().focus();
+  await p.locator('.seletor-de-dias .semana-setas button').last().focus();
   for (let i = 0; i < 7; i++) {
     await p.keyboard.press('Tab');
-    assert.ok(await p.evaluate(() => document.activeElement.matches('.montar-aba')), `o Tab ${i + 1} está numa aba`);
-    assert.deepEqual(await contornoCortado(p), [], `o contorno da aba ${i + 1} inteiro`);
+    assert.ok(await p.evaluate(() => document.activeElement.matches('.seletor-de-dias [role="tab"]')), `o Tab ${i + 1} está num dia`);
+    assert.deepEqual(await contornoCortado(p), [], `o contorno do dia ${i + 1} inteiro`);
   }
   await ctx.close();
 }
@@ -291,7 +296,7 @@ async function principal() {
     ['o exemplo da Nova campanha inteiro no campo', () => oExemploDaCampanha(navegador, vite.url)],
     ['a Decupagem com nome de arquivo comprido', () => aDecupagemDeNomeComprido(navegador, vite.url)],
     ['a data da Fila numa linha, no celular', () => aDataDaFilaInteira(navegador, vite.url)],
-    ['o contorno do foco nas abas do Montar', () => oFocoNasAbasDoMontar(navegador, vite.url)],
+    ['o contorno do foco nos dias do Montar', () => oFocoNosDiasDoMontar(navegador, vite.url)],
     ['o foco na pilha das praças recolhidas', () => oFocoNaPilha(navegador, vite.url)],
   ];
   try {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { lerAFotoDoDia, temConector } from '../dados/armazenamento';
+import { lerAFotoDoDia } from '../dados/armazenamento';
 import { horarioNoPadrao, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { diferencasDaFoto, type CampoDaDiferenca, type DiferencaDaPosicao, type FotoDoDia } from '../modelo/fotoDaPlanilha';
 import { rotuloDaIlha } from '../modelo/ilhas';
@@ -19,7 +19,7 @@ const diaMes = (iso: string) => {
   return `${p.dia}/${p.mes + 1}`;
 };
 const quando = (iso: string) => `${diaMes(iso)} às ${hora(iso)}`;
-const NOME_DO_CAMPO: Record<CampoDaDiferenca, string> = { turno: 'Turno', ilha: 'Ilha', horario: 'Horário', demandas: 'Demandas', avisos: 'Avisos' };
+const NOME_DO_CAMPO: Record<CampoDaDiferenca, string> = { turno: 'Turno', ilha: 'Ilha', horario: 'Horário', demandas: 'Claquetes', avisos: 'Avisos' };
 
 /** As posições como o servidor grava: o horário no padrão, sem as linhas de demanda e de aviso vazias. */
 const comoGravadas = (ps: readonly PosicaoDaEscala[]) =>
@@ -68,14 +68,8 @@ function Faixa({ dados, posicoes, foraNoDia, leu }: Props & { leu: (dia: string)
 
   if (falha) return <p className="lado-planilha lado-falha">Lado a lado com a planilha: {falha}.</p>;
   if (!lido) return null;
-  if (!lido.foto || !diferencas)
-    // #437: sem o n8n, ninguém manda a foto: a faixa não aparece (sem conector, nada fala dele)
-    return !temConector('n8n') ? null : (
-      <p className="lado-planilha lado-sem" role="status">
-        {/* o "·" fica com o título: a linha que quebra não começa num separador */}
-        <b>Lado a lado com a planilha</b>{'\u00a0·'} ainda não chegou foto da planilha para este dia (o n8n manda de hora em hora).
-      </p>
-    );
+  // sem a foto do dia não há o que comparar: a faixa não aparece
+  if (!lido.foto || !diferencas) return null;
   const { foto } = lido;
   const fora = diferencas.fora.soNoPromeiro.length + diferencas.fora.soNaPlanilha.length;
   const total = diferencas.posicoes.length + fora;
@@ -93,9 +87,10 @@ function Faixa({ dados, posicoes, foraNoDia, leu }: Props & { leu: (dia: string)
       <div className="lado-cab">
         <span className={`lado-ponto${total ? ' difere' : ''}`} aria-hidden="true" />
         <span className="lado-texto">
-          <b>Lado a lado com a planilha</b> · aba {foto.aba}, lida {quando(foto.lidaEm)}
+          {/* o "·" fica preso ao que vem antes: a linha que quebra não começa num separador */}
+          <b>Lado a lado com a planilha</b>{'\u00a0·'} aba {foto.aba}, lida {quando(foto.lidaEm)}
           {foto.confirmadaEm !== foto.recebidaEm && <> (igual até {quando(foto.confirmadaEm)})</>}
-          {' · '}
+          {'\u00a0· '}
           {total ? (
             <span className="lado-conta">
               {total} {total === 1 ? 'diferença' : 'diferenças'}
@@ -103,7 +98,7 @@ function Faixa({ dados, posicoes, foraNoDia, leu }: Props & { leu: (dia: string)
           ) : (
             'tudo igual'
           )}
-          {diferencas.iguais > 0 && ` · ${diferencas.iguais} ${diferencas.iguais === 1 ? 'posição igual' : 'posições iguais'}`}
+          {diferencas.iguais > 0 && `\u00a0· ${diferencas.iguais} ${diferencas.iguais === 1 ? 'posição igual' : 'posições iguais'}`}
         </span>
         <button type="button" className="botao-texto" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
           {aberto ? 'esconder' : total ? 'ver as diferenças' : 'ver a foto'}

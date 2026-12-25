@@ -114,9 +114,10 @@ describe('o Montar a pauta e as praças sem o n8n', () => {
     await act(async () => {});
   };
 
-  it('com o n8n, sem foto do dia: a frase de sempre', async () => {
+  // a frase "ainda não chegou foto" saiu com a tela nova do Montar: aparecia em quase todo dia
+  it('com o n8n, sem foto do dia: nada', async () => {
     await montar();
-    expect(caixa.textContent).toBe('Lado a lado com a planilha · ainda não chegou foto da planilha para este dia (o n8n manda de hora em hora).');
+    expect(caixa.textContent).toBe('');
   });
 
   it('sem o n8n, sem foto do dia: nada', async () => {

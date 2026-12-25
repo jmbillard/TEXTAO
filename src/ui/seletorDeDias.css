@@ -1,0 +1,40 @@
+/* Os sete dias em cima do dia, numa linha só: as células da sanfona, na altura da cabeça do dia da Agenda da Fila. */
+.seletor-de-dias { overflow-x: clip; overflow-clip-margin: 4px; }
+/* o "voltar para hoje" aparece sem mexer no seletor: a altura já conta com ele */
+.seletor-de-dias .secao-trello-topo { box-sizing: border-box; flex-wrap: nowrap; align-items: center; height: 62px; padding-top: 20px; }
+.seletor-de-dias .semana-nav { flex: none; align-self: center; min-height: 34px; white-space: nowrap; }
+.seletor-de-dias .ct-voltar { margin-left: -4px; padding-left: 4px; }
+
+.seletor-de-dias-celulas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.seletor-de-dias-celulas > .sanfona-celula { position: relative; min-height: 32px; }
+/* 44 px para o dedo, quase todos para cima: a coluna do dia começa logo embaixo */
+@media (pointer: coarse) {
+  .seletor-de-dias-celulas > .sanfona-celula::after { content: ''; position: absolute; inset: min(0px, 100% - 42px) -2px -2px; }
+  /* as setas de 34 px: a da direita cresce para dentro, porque o seletor corta o que passa dele */
+  .seletor-de-dias .semana-setas > .botao-icone { position: relative; }
+  .seletor-de-dias .semana-setas > .botao-icone::after { content: ''; position: absolute; inset: min(0px, (100% - 44px) / 2); }
+  .seletor-de-dias .semana-setas > .botao-icone:last-child::after { inset-inline: min(0px, 100% - 44px) 0; }
+}
+/* #643: o seletor corta de lado o que passa dele: o contorno do foco vai por dentro */
+.seletor-de-dias-celulas > .sanfona-celula:focus-visible { outline-offset: -2px; }
+.seletor-de-dias-celulas > .marcada .sanfona-sem { color: var(--tinta); }
+.seletor-de-dias-celulas > .marcada.hoje .sanfona-sem { color: var(--ultra-tinta); }
+.seletor-de-dias-miolo { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
+/* a bolinha não ocupa espaço no texto: quando chega com a semana lida, o dia não se mexe */
+.seletor-de-dias-miolo > .bolinha-estado { position: absolute; left: calc(100% + 7px); top: 50%; margin: -3px 0 0; animation: seletor-aparece var(--medio) var(--suave); }
+@keyframes seletor-aparece { from { opacity: 0; } }
+
+/* no celular, o dia da semana e o número não cabem lado a lado: o dia em cima e, embaixo, o número com a bolinha, no
+   centro com ou sem ela */
+@media (max-width: 700px) {
+  .seletor-de-dias-celulas { gap: 4px; }
+  .seletor-de-dias-celulas > .sanfona-celula { padding: 5px 2px 6px; }
+  .seletor-de-dias-miolo { flex-direction: column; gap: 0; }
+  .seletor-de-dias-miolo > .bolinha-estado { left: calc(50% + 14px); top: auto; bottom: 7px; margin: 0; }
+  /* o período ganha a linha dele, com as setas nas pontas, e o "voltar para hoje" vai para a linha do título: a altura
+     é a mesma em toda semana */
+  .seletor-de-dias .secao-trello-topo { display: grid; grid-template: 'titulo voltar' auto 'nav nav' auto / auto minmax(0, 1fr); row-gap: 0; height: auto; margin-bottom: 8px; }
+  .seletor-de-dias .secao-trello-conta { grid-area: voltar; justify-self: end; }
+  .seletor-de-dias .semana-nav { grid-area: nav; width: 100%; margin: 0; }
+  .seletor-de-dias .semana-setas { display: flex; justify-content: space-between; width: 100%; }
+}

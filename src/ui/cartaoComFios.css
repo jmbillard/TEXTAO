@@ -1,0 +1,11 @@
+/* O cartão com fios: o recuo e o fio são os do cartão de grupo do Hoje. As medidas ficam no cartão, para o que mora nele
+   (o bloco do editor, a posição) começar no mesmo x do título. */
+.cartao-com-fios { --recuo: 16px; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); transition: background-color var(--rapido) var(--suave); }
+.cartao-com-fios-cabeca { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 8px var(--recuo); }
+.cartao-com-fios-cabeca > h2 { flex: 0 1 auto; min-width: 0; margin: 0; font: 400 20px/1.2 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+.cartao-com-fios-acao { flex: none; margin-left: auto; font-size: 13px; color: var(--tinta3); }
+.cartao-com-fios > ul { margin: 0; padding: 0; list-style: none; }
+.cartao-com-fios > ul > li { min-width: 0; border-top: 1px solid var(--regua); }
+.cartao-com-fios[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 25%, var(--cartao)); }
+.cartao-com-fios[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
+@media (max-width: 700px) { .cartao-com-fios { --recuo: 14px; } }

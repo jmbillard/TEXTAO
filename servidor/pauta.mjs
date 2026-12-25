@@ -114,6 +114,8 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     for (const d of dias) copiados[d] = em;
     copia.guardar(COPIA_DAS_LINHAS, { dias: copiados, linhas });
     diasCopiados = copiados;
+    // as claquetes lidas da cópia de antes não valem mais
+    planilha.em = 0;
   }
   /** As linhas brutas destes dias na cópia e a hora da cópia (a do dia copiado há mais tempo); null se falta um dia. */
   function linhasDaCopia(dias) {
