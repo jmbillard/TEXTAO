@@ -53,18 +53,27 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
     doPeriodo: db.prepare('SELECT dia, texto FROM escala_para_distribuir WHERE dia >= ? AND dia <= ?'),
   };
   const posicoesDe = (dia) => escala.lerDia(dia).posicoes;
-  const separadas = (dia, posicoes, so) => separarPosicoes(posicoes, dia, porPraca, chaveNoDia(dia), so);
-  /** A lista do dia com cada "PRACAS" separada; `deTodas` é o item gravado. */
-  const listaSeparada = (dia) =>
-    q.lista.all(dia).flatMap((l) => {
-      const partes = porPraca(l.texto, dia);
-      return partes.length ? partes.map(({ texto, sufixo }) => ({ ...l, id: `${l.id}${sufixo}`, texto, deTodas: l })) : [l];
+  const separadas = (dia, posicoes, so) => separarPosicoes(posicoes, dia, porPraca, chaveNoDia(dia), { so, naLista: q.lista.all(dia).map((l) => l.texto) });
+  /** A lista do dia com cada "PRACAS" separada; `deTodas` é o item gravado. A claquete que também está escrita à parte, na
+      lista ou numa posição, fica só com a escrita à parte. */
+  const listaSeparada = (dia) => {
+    const gravada = q.lista.all(dia).map((l) => ({ l, partes: porPraca(l.texto, dia) }));
+    if (!gravada.some((x) => x.partes.length)) return gravada.map((x) => x.l);
+    const chaveDe = chaveNoDia(dia);
+    const ja = new Set([...gravada.filter((x) => !x.partes.length).map((x) => x.l.texto), ...separadas(dia, posicoesDe(dia)).flatMap((p) => p.demandas.map((d) => d.texto))].map(chaveDe));
+    return gravada.flatMap(({ l, partes }) => {
+      if (!partes.length) return [l];
+      const ficam = partes.filter(({ texto }) => !ja.has(chaveDe(texto)));
+      for (const { texto } of ficam) ja.add(chaveDe(texto));
+      return ficam.map(({ texto, sufixo }) => ({ ...l, id: `${l.id}${sufixo}`, texto, deTodas: l }));
     });
+  };
   /** Grava na lista as claquetes de uma "PRACAS", no lugar dela. */
   const separarNaLista = (dia, item, por) => {
-    const [primeira, ...outras] = porPraca(item.texto, dia);
-    q.mudarTexto.run(primeira.texto, dia, item.id);
-    porNaLista(dia, outras.map(({ texto, sufixo }) => ({ id: `${item.id}${sufixo}`, texto, deQuem: item.de_quem })), por);
+    const partes = listaSeparada(dia).filter((l) => l.deTodas?.id === item.id);
+    if (partes[0]?.id === item.id) q.mudarTexto.run(partes.shift().texto, dia, item.id);
+    else q.tirar.run(dia, item.id);
+    porNaLista(dia, partes.map(({ id, texto }) => ({ id, texto, deQuem: item.de_quem })), por);
   };
   /** A claquete entre as do dia: a de mesmo texto ou, sem ela, a de mesma chave. */
   const acharNelas = (demandas, texto, mesma) => demandas.find((d) => d.texto === texto) ?? demandas.find(mesma);
@@ -181,7 +190,10 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
       if (naLista) {
         if (naLista.deTodas) separarNaLista(de.dia, naLista.deTodas, por);
         const destino = acrescentarDemanda(posicoesDe(para.dia), para.posicao, { id: naLista.id, texto: naLista.texto });
-        escala.gravarDia(para.dia, destino, por, undefined, () => q.tirar.run(de.dia, naLista.id));
+        escala.gravarDia(para.dia, destino, por, undefined, () => {
+          q.tirar.run(de.dia, naLista.id);
+          if (foraDoRascunho) lembrar();
+        });
         return { id: naLista.id, volta: { dia: de.dia, lista: true, deQuem: naLista.de_quem } };
       }
       // a claquete de uma "PRACAS" se separa das outras para sair; o desfazer as junta de novo
@@ -191,7 +203,8 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
       const tirada = tirarDemanda(origem, demanda.id);
       const naOrigem = origem.find((p) => p.id === dona.id).demandas;
       const seguinte = naOrigem[naOrigem.findIndex((d) => d.id === demanda.id) + 1 + tirada.infos.length]?.id ?? null;
-      if (para.dia === de.dia) escala.gravarDia(de.dia, moverDemanda(origem, demanda.id, para.posicao), por);
+      // no mesmo dia, a linha que também está na pauta de fora continuaria lá com o editor de antes
+      if (para.dia === de.dia) escala.gravarDia(de.dia, moverDemanda(origem, demanda.id, para.posicao), por, undefined, foraDoRascunho ? lembrar : undefined);
       else {
         const destino = acrescentarDemanda(posicoesDe(para.dia), para.posicao, tirada.demanda, null, tirada.infos);
         const estavaPublicada = escala.publicadas(de.dia, de.dia).some((p) => p.posicoes.some((x) => x.demandas.some((d) => d.id === demanda.id)));
@@ -219,7 +232,10 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw erro('Falta de onde a claquete saiu.');
       if (volta.lista) {
         const deQuem = String(volta.deQuem ?? '').trim().slice(0, LIMITES.editor);
-        return void escala.gravarDia(agora.dia, tirada.posicoes, por, undefined, () => porNaLista(dia, [{ id: tirada.demanda.id, texto: tirada.demanda.texto, deQuem }], por));
+        return void escala.gravarDia(agora.dia, tirada.posicoes, por, undefined, () => {
+          porNaLista(dia, [{ id: tirada.demanda.id, texto: tirada.demanda.texto, deQuem }], por);
+          escala.esquecerLevada(tirada.demanda.id);
+        });
       }
       const posicao = umId(volta.posicao, 'a posição');
       const antesDe = typeof volta.antesDe === 'string' ? volta.antesDe : null;

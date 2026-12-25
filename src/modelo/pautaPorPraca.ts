@@ -43,16 +43,26 @@ type PosicaoSeparada = Omit<PosicaoDaEscala, 'demandas'> & { demandas: DemandaSe
 
 const ehInfo = (texto: string) => tipoDaLinha(texto.trim(), false) === 'info';
 
+/** As infos de uma "PRACAS" que não estão, iguais, entre as que a claquete já tem. */
+const infosQueFaltam = <T extends { texto: string }>(infos: readonly T[], ja: readonly { texto: string }[]) => infos.filter((x) => !ja.some((j) => j.texto.trim() === x.texto.trim()));
+
 /**
  * As posições do dia com cada "PRACAS" separada, as infos dela repetidas em cada uma. Os ids são sempre os mesmos: a
- * primeira praça fica com o da demanda, e as outras levam a sigla no fim.
- * @param so separa só esta demanda
+ * primeira praça fica com o da demanda, e as outras levam a sigla no fim. Com todas as praças já escritas à parte, a
+ * "PRACAS" sai, e as infos dela passam às que estão à parte.
+ * @param o.so separa só esta demanda
+ * @param o.naLista os textos de "Para distribuir", que também valem como escritos à parte
  */
-export function separarPosicoes(posicoes: readonly PosicaoDaEscala[], dia: string, porPraca: PorPraca, chaveDe: ChaveDaClaquete, so?: string): PosicaoSeparada[] {
-  const todas = new Map(posicoes.flatMap((p) => p.demandas).map((d) => [d.id, porPraca(d.texto, dia)] as const).filter(([, partes]) => partes.length));
+export function separarPosicoes(posicoes: readonly PosicaoDaEscala[], dia: string, porPraca: PorPraca, chaveDe: ChaveDaClaquete, { so, naLista = [] }: { so?: string; naLista?: readonly string[] } = {}): PosicaoSeparada[] {
+  const doDia = posicoes.flatMap((p) => p.demandas);
+  const todas = new Map(doDia.map((d) => [d.id, porPraca(d.texto, dia)] as const).filter(([, partes]) => partes.length));
   if (!todas.size) return posicoes as PosicaoSeparada[];
-  const aParte = new Set(posicoes.flatMap((p) => p.demandas).filter((d) => !todas.has(d.id)).map((d) => chaveDe(d.texto, dia)));
-  return posicoes.map((p) => {
+  const chave = (texto: string) => chaveDe(texto, dia);
+  const aParte = new Map(doDia.filter((d) => !todas.has(d.id) && !ehInfo(d.texto)).map((d) => [chave(d.texto), d.id]));
+  const daLista = new Set(naLista.filter((t) => !porPraca(t, dia).length).map(chave));
+  // as infos da "PRACAS" que saiu, pelo id da claquete à parte
+  const herdadas = new Map<string, DemandaDaEscala[]>();
+  const separadas: PosicaoSeparada[] = posicoes.map((p) => {
     const demandas: DemandaSeparada[] = [];
     for (let i = 0; i < p.demandas.length; i++) {
       const d = p.demandas[i];
@@ -63,13 +73,31 @@ export function separarPosicoes(posicoes: readonly PosicaoDaEscala[], dia: strin
       }
       const infos: DemandaDaEscala[] = [];
       while (p.demandas[i + 1] && ehInfo(p.demandas[i + 1].texto)) infos.push(p.demandas[++i]);
+      const naoEscritas = partes.filter((x) => !aParte.has(chave(x.texto)));
+      const foraDaLista = naoEscritas.filter((x) => !daLista.has(chave(x.texto)));
+      // a info não tem para onde ir na lista: a "PRACAS" com info fica na posição
+      const ficam = foraDaLista.length || !infos.length ? foraDaLista : naoEscritas;
+      for (const { texto, sufixo } of ficam) demandas.push({ id: `${d.id}${sufixo}`, texto, deTodas: d }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+      if (ficam.length) continue;
       for (const { texto, sufixo } of partes) {
-        if (aParte.has(chaveDe(texto, dia))) continue;
-        demandas.push({ id: `${d.id}${sufixo}`, texto, deTodas: d }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+        const id = aParte.get(chave(texto));
+        if (id) herdadas.set(id, [...(herdadas.get(id) ?? []), ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` }))]);
       }
     }
     return { ...p, demandas };
   });
+  if (!herdadas.size) return separadas;
+  return separadas.map((p) => ({
+    ...p,
+    demandas: p.demandas.flatMap((d, i) => {
+      // depois das infos que a claquete à parte já tem
+      let dona = i;
+      while (dona > 0 && ehInfo(p.demandas[dona].texto)) dona--;
+      const ultima = !p.demandas[i + 1] || !ehInfo(p.demandas[i + 1].texto);
+      const novas = ultima ? herdadas.get(p.demandas[dona].id) : undefined;
+      return novas ? [d, ...infosQueFaltam(novas, p.demandas.slice(dona + 1, i + 1))] : [d];
+    }),
+  }));
 }
 
 /** O contrário de separar: a "PRACAS" gravada de volta, quando as claquetes dela estão juntas na mesma posição, como a
@@ -89,7 +117,8 @@ export function juntarDeNovo(posicoes: readonly PosicaoDaEscala[], dia: string, 
 }
 
 /**
- * As linhas da pauta com cada "PRACAS" separada, como `separarPosicoes`, com as infos que vêm depois dela na mesma posição.
+ * As linhas da pauta com cada "PRACAS" separada, como `separarPosicoes`, com as infos que vêm depois dela na mesma
+ * posição.
  * @param outras os textos de outras fontes da pauta do mesmo dia (o publicado), que também valem como escritos à parte
  */
 export function separarLinhas(linhas: readonly LinhaDaPauta[], porPraca: PorPraca, chaveDe: ChaveDaClaquete, outras: readonly { dia: string; texto: string }[] = []): LinhaDaPauta[] {
@@ -98,23 +127,43 @@ export function separarLinhas(linhas: readonly LinhaDaPauta[], porPraca: PorPrac
   const naChave = (dia: string, texto: string) => `${dia}|${chaveDe(texto, dia)}`;
   const dias = new Set([...todas.keys()].map((l) => l.dia));
   const aParte = new Set([...linhas.filter((l) => l.tipo === 'claquete' && !todas.has(l)), ...outras].filter((l) => dias.has(l.dia) && !porPraca(l.texto, l.dia).length).map((l) => naChave(l.dia, l.texto)));
-  const infosDe = new Set<LinhaDaPauta>();
-  const saida: LinhaDaPauta[] = [];
-  linhas.forEach((l, i) => {
-    if (infosDe.has(l)) return;
-    const partes = todas.get(l);
-    if (!partes) return void saida.push(l);
+  const naLinha = new Map(linhas.flatMap((l) => (l.tipo === 'claquete' && !todas.has(l) && dias.has(l.dia) ? [[naChave(l.dia, l.texto), l] as const] : [])));
+  /** As infos que vêm depois da linha, na mesma posição. */
+  const infosDepois = (l: LinhaDaPauta) => {
     const infos: LinhaDaPauta[] = [];
-    for (const x of linhas.slice(i + 1)) {
+    for (const x of linhas.slice(linhas.indexOf(l) + 1)) {
       if (x.dia !== l.dia || x.editor !== l.editor || x.tipo === 'aviso') continue;
       if (x.tipo !== 'info') break;
       infos.push(x);
-      infosDe.add(x);
     }
-    for (const { texto, sufixo } of partes) {
-      if (aParte.has(naChave(l.dia, texto))) continue;
-      saida.push({ ...l, id: `${l.id}${sufixo}`, texto, ...lerVersoesConhecidas(texto, l.dia) }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+    return infos;
+  };
+  const infosDe = new Set([...todas.keys()].flatMap(infosDepois));
+  // as infos da "PRACAS" que saiu, pela claquete à parte
+  const herdadas = new Map<LinhaDaPauta, LinhaDaPauta[]>();
+  const saida: LinhaDaPauta[] = [];
+  for (const l of linhas) {
+    if (infosDe.has(l)) continue;
+    const partes = todas.get(l);
+    if (!partes) {
+      saida.push(l);
+      continue;
     }
-  });
+    const infos = infosDepois(l);
+    const ficam = partes.filter((p) => !aParte.has(naChave(l.dia, p.texto)));
+    for (const { texto, sufixo } of ficam) saida.push({ ...l, id: `${l.id}${sufixo}`, texto, ...lerVersoesConhecidas(texto, l.dia) }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+    if (ficam.length || !infos.length) continue;
+    const donas = partes.flatMap(({ texto, sufixo }) => {
+      const dona = naLinha.get(naChave(l.dia, texto));
+      return dona ? [{ dona, sufixo }] : [];
+    });
+    for (const { dona, sufixo } of donas) herdadas.set(dona, [...(herdadas.get(dona) ?? []), ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}`, editor: dona.editor, turno: dona.turno }))]);
+    // a claquete está à parte só no publicado: a info fica na posição de quem a tinha
+    if (!donas.length) saida.push(...infos.map((x) => ({ ...x, naPosicao: true as const })));
+  }
+  for (const [dona, novas] of herdadas) {
+    const ja = infosDepois(dona);
+    saida.splice(saida.indexOf(ja.at(-1) ?? dona) + 1, 0, ...infosQueFaltam(novas, ja));
+  }
   return saida;
 }

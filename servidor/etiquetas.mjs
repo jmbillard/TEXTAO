@@ -27,7 +27,8 @@ export function criarEtiquetas(db) {
     lista: db.prepare('SELECT lista FROM etiquetas_da_edicao_lista WHERE id = 1'),
     salvarLista: db.prepare('INSERT INTO etiquetas_da_edicao_lista (id, lista, em) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET lista = excluded.lista, em = excluded.em'),
     porNaEdicao: db.prepare('INSERT INTO etiquetas_da_edicao (dia, claquete, etiqueta, por_email, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (dia, claquete, etiqueta) DO NOTHING'),
-    renomearNaEdicao: db.prepare('UPDATE OR IGNORE etiquetas_da_edicao SET claquete = ? WHERE dia = ? AND claquete = ?'),
+    copiarNaEdicao: db.prepare('INSERT INTO etiquetas_da_edicao (dia, claquete, etiqueta, por_email, em) SELECT dia, ?, etiqueta, por_email, em FROM etiquetas_da_edicao WHERE dia = ? AND claquete = ? ON CONFLICT (dia, claquete, etiqueta) DO NOTHING'),
+    tirarTodasDaEdicao: db.prepare('DELETE FROM etiquetas_da_edicao WHERE dia = ? AND claquete = ?'),
     tirarDaEdicao: db.prepare('DELETE FROM etiquetas_da_edicao WHERE dia = ? AND claquete = ? AND etiqueta = ?'),
     daEdicaoNoPeriodo: db.prepare('SELECT dia, claquete, etiqueta FROM etiquetas_da_edicao WHERE dia >= ? AND dia <= ? ORDER BY em'),
   };
@@ -57,8 +58,11 @@ export function criarEtiquetas(db) {
       if (poe) q.porNaEdicao.run(dia, chaveDaEditada(claquete), etiqueta, String(email ?? '').toLowerCase(), agora());
       else q.tirarDaEdicao.run(dia, chaveDaEditada(claquete), etiqueta);
     },
-    /** A claquete do dia mudou de nome: as etiquetas vão junto. */
-    renomearNaEdicao: (dia, de, para) => void q.renomearNaEdicao.run(chaveDaEditada(para), dia, chaveDaEditada(de)),
+    /** A claquete do dia passou a se chamar `para` (com a "PRACAS" separada, vários nomes): as etiquetas vão junto. */
+    levarNaEdicao(dia, de, para) {
+      for (const nome of para) q.copiarNaEdicao.run(chaveDaEditada(nome), dia, chaveDaEditada(de));
+      q.tirarTodasDaEdicao.run(dia, chaveDaEditada(de));
+    },
     /** As da edição de um período: { "dia|CLAQUETE": [ids] }. */
     daEdicaoNoPeriodo(de, ate) {
       const m = new Map();

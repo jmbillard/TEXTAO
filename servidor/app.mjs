@@ -20,7 +20,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, resumoDaProducao, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
+import { casaComAProducao, chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, comOCardDeOutraPraca, cruzarComAProducao, DIAS_EM_VOLTA, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, resumoDaProducao, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -1323,8 +1323,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const dias = [de];
     while (dias.at(-1) < ate) dias.push(diaVizinho(dias.at(-1), 1));
     const { linhas: lidas, erro } = await pautaJuntaNosDias(dias);
-    const linhas = cruzarComAProducao(lidas, naPauta, semPracaDaPauta, pracas).flatMap((l) =>
-      (l.producoes ?? []).filter((p) => ids.has(p.id)).map((p) => ({ producao: p.id, dia: l.dia, editor: l.editor, claquete: l.texto, turno: l.turno })),
+    // a linha que ficou com o card de outra praça pode ser de uma Produção que não foi pedida: confere com todas
+    const soDelas = cruzarComAProducao(lidas, naPauta, semPracaDaPauta, pracas);
+    const todas = soDelas.some((l) => comOCardDeOutraPraca(l, pracas)) ? new Map((await cruzarNosDias(lidas, dias)).map((l) => [l.id, l])) : null;
+    const linhas = soDelas.map((l) => (todas && comOCardDeOutraPraca(l, pracas) ? todas.get(l.id) : l)).flatMap((l) =>
+      (l.producoes ?? []).filter((p) => ids.has(p.id)).map((p) => ({ producao: p.id, dia: l.dia, editor: l.editor, claquete: l.texto, ...(l.nome ? { nome: l.nome } : {}), turno: l.turno })),
     );
     return erro ? { linhas, erro } : { linhas };
   }
@@ -1497,7 +1500,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const publicadas = diasPublicados.flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
     const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
     const dosDias = claquetesDosDias(primeiro);
-    const linhas = textos.flatMap((t) => comAsDePraca(t.texto, t.dia, dosDias.porPraca).map((claquete, i) => linhaDaPauta({ id: String(i), claquete, data: t.dia }))).filter(Boolean);
+    const linhas = comoLinhas(textos, dosDias.porPraca);
     let deFora = [];
     try {
       const dias = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(primeiro)) / 86_400_000) + 1 }, (_, i) => diaVizinho(primeiro, i));
@@ -1507,14 +1510,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // sem a pauta do Teable, vale o que o PROMeiro tem
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
-    const comDia = producoesComDia(cruzarComAProducao(linhas, ps, semPracaDaPauta, pracas));
+    const comDia = producoesComDia(cruzarComAProducao(linhas, producoesPerto(primeiro), semPracaDaPauta, pracas));
     const daqui = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(hoje)) / 86_400_000) + 1 }, (_, i) => diaVizinho(hoje, i));
     const adiante = new Set(daqui);
-    const valem = comAsQueValem(diasPublicados.filter((p) => adiante.has(p.dia)));
-    const semEditor = comORascunhoDosDias(juntarPorPraca(deFora.filter((l) => adiante.has(l.dia)), valem, dosDias), daqui, valem, dosDias).filter((l) => !l.editor);
+    const valem = comAsQueValem(diasPublicados);
+    const juntas = juntarPorPraca(deFora, valem, dosDias);
+    const daquiEmDiante = comORascunhoDosDias(juntas.filter((l) => adiante.has(l.dia)), daqui, valem.filter((p) => adiante.has(p.dia)), dosDias);
+    const cruzadas = cruzarComAProducao(daquiEmDiante, producoesPerto(primeiro), semPracaDaPauta, pracas, juntas.filter((l) => !adiante.has(l.dia)));
     return {
       claquetes: claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comDia, pracas })),
-      comDia: soAsQueCasam(cruzarComAProducao(semEditor, producoesPerto(hoje), semPracaDaPauta, pracas)).linhas.filter((l) => l.tipo === 'claquete'),
+      comDia: soAsQueCasam(cruzadas.filter((l) => !l.editor)).linhas.filter((l) => l.tipo === 'claquete'),
     };
   }
   /** Os dias publicados, com a marca dos que valem por cima do Teable: os que ele já recebeu ou, sem ele (#424), todos. */
@@ -1530,11 +1535,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return juntarAPublicada(separarLinhas(deFora, dosDias.porPraca, dosDias.chaveDe, publicados), separadas, dosDias.chaveDe);
   }
   /** O dia com cada "PRACAS" das posições separada. */
-  const separada = (dia, dosDias) => ({ ...dia, posicoes: separarPosicoes(dia.posicoes, dia.dia, dosDias.porPraca, dosDias.chaveDe) });
+  const separada = (dia, dosDias, naLista) => ({ ...dia, posicoes: separarPosicoes(dia.posicoes, dia.dia, dosDias.porPraca, dosDias.chaveDe, { naLista }) });
   /** A pauta destes dias como quem a monta a vê, com o que o rascunho mudou (comORascunho). */
   function comORascunhoDosDias(linhas, dias, publicadas, dosDias) {
     const publicadaDe = new Map(publicadas.map((p) => [p.dia, separada(p, dosDias)]));
-    const rascunhos = dias.map((dia) => ({ dia, posicoes: separada({ dia, posicoes: escala.lerDia(dia).posicoes }, dosDias).posicoes, paraDistribuir: distribuicao.paraDistribuirPorPraca(dia), publicada: publicadaDe.get(dia) ?? null }));
+    const rascunhos = dias.map((dia) => ({ dia, posicoes: separada({ dia, posicoes: escala.lerDia(dia).posicoes }, dosDias, distribuicao.paraDistribuir(dia).map((d) => d.texto)).posicoes, paraDistribuir: distribuicao.paraDistribuirPorPraca(dia), publicada: publicadaDe.get(dia) ?? null }));
     // a do Teable que voltou a valer (publicada com ele no mesmo dia, antes da virada) aparece de novo
     const levadas = escala.levadas(dias[0], dias.at(-1)).filter((x) => !publicadaNoTeable(x, publicadaDe.get(x.dia)));
     return comORascunho(linhas, rascunhos, { ondeEsta: distribuicao.ondeEsta, ehLevada: escala.ehLevada, levadas, chaveDe: dosDias.chaveDe });
@@ -1556,13 +1561,42 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return { ...c, ...(versoesLidas.length ? { versoesLidas } : {}), ...(c.producoes.length > 1 ? { comApelido } : {}), ...(planilha ? { planilha } : {}) };
     });
   }
-  /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */
+  /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. Os
+      dias de agora e os que vêm usam a mesma lista: montar o índice dela é o que custa. */
   function producoesPerto(dia) {
-    return producoes.naPautaRepartida(desdeOCruzamento(dia));
+    const deAgora = diaVizinho(diaEmSaoPaulo(), -(DIAS_EM_VOLTA + 7));
+    return producoes.naPautaRepartida(desdeOCruzamento(dia < deAgora ? dia : deAgora));
   }
   /** O instante de 120 dias antes do dia: de quando o cruzamento da Pauta lê as Produções. */
   function desdeOCruzamento(dia) {
     return new Date(Date.parse(`${dia}T12:00:00Z`) - 120 * 86_400_000).toISOString();
+  }
+  /**
+   * A pauta em volta destes dias, seguidos (DIAS_EM_VOLTA antes e depois), sem eles: para dizer de quem é o card que duas
+   * linhas querem. A do Teable e a publicada; com `rascunhos`, também o que está no Montar, para quem vai gravar. null
+   * com a pauta fora do ar: não dá para dizer.
+   */
+  async function emVoltaDos(dias, { rascunhos = false } = {}) {
+    const [primeiro, ultimo] = [dias[0], dias.at(-1)];
+    const antes = Array.from({ length: DIAS_EM_VOLTA }, (_, i) => diaVizinho(primeiro, i - DIAS_EM_VOLTA));
+    const depois = Array.from({ length: DIAS_EM_VOLTA }, (_, i) => diaVizinho(ultimo, i + 1));
+    const [umas, outras] = await Promise.all([pautaJuntaNosDias(antes), pautaJuntaNosDias(depois)]);
+    if (umas.erro || outras.erro) return null;
+    const noPeriodo = new Set(dias);
+    const [de, ate] = [antes[0], depois.at(-1)];
+    const doMontar = rascunhos ? [...escala.demandasNoPeriodo(de, ate), ...distribuicao.doPeriodo(de, ate)].filter((t) => !noPeriodo.has(t.dia)) : [];
+    return [...umas.linhas, ...outras.linhas, ...comoLinhas(doMontar, claquetesDosDias(primeiro).porPraca)];
+  }
+  /** Os textos ({ dia, texto }) como linhas da pauta, cada "PRACAS" separada. */
+  function comoLinhas(textos, separar) {
+    return textos.flatMap((t) => comAsDePraca(t.texto, t.dia, separar).map((claquete, i) => linhaDaPauta({ id: String(i), claquete, data: t.dia }))).filter(Boolean);
+  }
+  /** As linhas destes dias, seguidos, com a Produção de cada uma. A pauta em volta só é lida quando alguma linha ficou
+      com o card de outra praça. */
+  async function cruzarNosDias(linhas, dias) {
+    const cruzadas = cruzarComAProducao(linhas, producoesPerto(dias[0]), semPracaDaPauta, pracas);
+    if (!cruzadas.some((l) => comOCardDeOutraPraca(l, pracas))) return cruzadas;
+    return cruzarComAProducao(linhas, producoesPerto(dias[0]), semPracaDaPauta, pracas, (await emVoltaDos(dias)) ?? []);
   }
   /** A chave sem a praça do fim, a mesma do cruzamento da Pauta. */
   function semPracaDaPauta(chave) {
@@ -1570,9 +1604,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /** Estes textos como linhas da pauta do dia, pelo mesmo cruzamento da Pauta (com a claquete do roteiro, #515), na
       ordem; null no texto que não é linha (o vazio). */
-  function cruzadasNoDia(textos, dia) {
+  function cruzadasNoDia(textos, dia, emVolta = []) {
     const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: String(t ?? ''), data: dia }));
-    const porId = new Map(cruzarComAProducao(linhas.filter(Boolean), producoesPerto(dia), semPracaDaPauta, pracas).map((l) => [l.id, l]));
+    const porId = new Map(cruzarComAProducao(linhas.filter(Boolean), producoesPerto(dia), semPracaDaPauta, pracas, emVolta).map((l) => [l.id, l]));
     return textos.map((_, i) => porId.get(String(i)) ?? null);
   }
   /** O texto ou, numa "PRACAS", o de cada claquete dela. */
@@ -1584,37 +1618,87 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function comONomeDoCard(texto, dia) {
     return cruzadasNoDia([texto], dia)[0]?.nome ?? texto;
   }
-  /** O nome de cada um destes textos com a praça do card dele ("Feira 28/12" → "Feira 28/12 SP"), só dos que mudam. */
-  function nomesComAPraca(textos, dia) {
+  /** O nome de cada um destes textos, os do dia inteiro, com a praça do card dele ("Feira 28/12" → "Feira 28/12 SP"), só
+      dos que mudam. A linha com o card de outra praça fica como está escrita quando a pauta em volta (`emVolta`) tem a
+      dele, ou não foi lida (null, undefined). */
+  function nomesComAPraca(textos, dia, emVolta) {
     const unicos = [...new Set(textos)];
-    return new Map(cruzadasNoDia(unicos, dia).flatMap((l, i) => (l?.nome && l.nome !== unicos[i] && pracaNaLinha(l.semVersao, pracas) ? [[unicos[i], l.nome]] : [])));
+    const vale = (l) => l?.nome && pracaNaLinha(l.semVersao, pracas) && (emVolta || !comOCardDeOutraPraca(l, pracas));
+    return new Map(cruzadasNoDia(unicos, dia, emVolta ?? []).flatMap((l, i) => (vale(l) && l.nome !== unicos[i] ? [[unicos[i], l.nome]] : [])));
   }
-  /** As posições do dia como a Pauta as mostra: cada "PRACAS" separada em uma claquete por card, e cada claquete com o
-      nome do card dela. `nomes`, os que mudaram. */
-  function comAsPracas(posicoes, dia) {
-    const separadas = soOGravado(separada({ dia, posicoes }, claquetesDosDias(dia)).posicoes);
-    const nomes = nomesComAPraca(separadas.flatMap((p) => p.demandas.map((d) => d.texto)), dia);
-    return { nomes, posicoes: separadas.map((p) => ({ ...p, demandas: p.demandas.map((d) => (nomes.has(d.texto) ? { ...d, texto: nomes.get(d.texto) } : d)) })) };
+  /**
+   * O dia do Montar como a Pauta o mostra: cada "PRACAS" separada em uma claquete por card, e cada claquete com o nome do
+   * card dela, nas posições e em "Para distribuir".
+   * @param emVolta a de `emVoltaDos`, com os rascunhos
+   */
+  function comAsPracas(posicoes, lista, dia, emVolta) {
+    const separadas = soOGravado(separarPosicoes(posicoes, dia, porPraca, chaveNaPauta(dia), { naLista: distribuicao.paraDistribuir(dia).map((d) => d.texto) }));
+    const nomes = nomesComAPraca([...separadas.flatMap((p) => p.demandas), ...lista].map((d) => d.texto), dia, emVolta);
+    const comONome = (d) => (nomes.has(d.texto) ? { ...d, texto: nomes.get(d.texto) } : d);
+    return { posicoes: separadas.map((p) => ({ ...p, demandas: p.demandas.map(comONome) })), lista: lista.map(comONome) };
   }
-  /** "Para distribuir" como `comAsPracas`. */
-  function listaComAsPracas(dia) {
-    const lista = distribuicao.paraDistribuirPorPraca(dia);
-    const nomes = nomesComAPraca(lista.map((d) => d.texto), dia);
-    return lista.map((d) => (nomes.has(d.texto) ? { ...d, texto: nomes.get(d.texto) } : d));
+  /** A pauta em volta do dia do Montar (`emVoltaDos`, com os rascunhos), só quando o rascunho dele tem uma linha com o card
+      de outra praça; undefined quando não tem, e ninguém a leu. */
+  async function emVoltaDoRascunho(dia) {
+    const textos = [...escala.lerDia(dia).posicoes.flatMap((p) => p.demandas), ...distribuicao.paraDistribuir(dia)].flatMap((d) => comAsDePraca(d.texto, dia));
+    return cruzadasNoDia(textos, dia).some((l) => l && comOCardDeOutraPraca(l, pracas)) ? emVoltaDos([dia], { rascunhos: true }) : undefined;
   }
-  /** Grava o rascunho do dia como `comAsPracas` o mostra, antes de mudar ou publicar o dia: publicada, a linha diz de qual
-      card é. A marca de editada e as etiquetas vão junto. */
-  function escreverAsPracas(dia, por) {
+  /** O rascunho gravado do dia como `comAsPracas`. */
+  const rascunhoComAsPracas = (dia, emVolta) => comAsPracas(escala.lerDia(dia).posicoes, distribuicao.paraDistribuirPorPraca(dia), dia, emVolta);
+  /** Grava o rascunho do dia como o Montar o mostra, antes de o mudar ou publicar: publicada, a linha diz de qual card é. */
+  function escreverAsPracas(dia, por, emVolta) {
     const gravadas = escala.lerDia(dia).posicoes;
-    const { posicoes, nomes } = comAsPracas(gravadas, dia);
-    distribuicao.escreverNaLista(dia, listaComAsPracas(dia), por);
-    if (!nomes.size && !posicoes.some((p, i) => p.demandas.length !== gravadas[i].demandas.length || p.demandas.some((d, k) => d.texto !== gravadas[i].demandas[k].texto))) return;
-    escala.gravarDia(dia, posicoes, por, undefined, () => {
-      for (const [de, para] of nomes) {
-        editadas.renomear(dia, de, para);
-        etiquetas.renomearNaEdicao(dia, de, para);
+    const { posicoes, lista } = rascunhoComAsPracas(dia, emVolta);
+    distribuicao.escreverNaLista(dia, lista, por);
+    if (posicoes.some((p, i) => p.demandas.length !== gravadas[i].demandas.length || p.demandas.some((d, k) => d.texto !== gravadas[i].demandas[k].texto))) escala.gravarDia(dia, posicoes, por);
+  }
+  /** Por que nomes a marca de editada e as etiquetas de uma claquete valem no dia: o escrito e, na "PRACAS", o de cada
+      card, ou o que ganha a praça do card. */
+  function nomesDaMarca(claquete, dia, dosDias = claquetesDosDias(dia)) {
+    const partes = dosDias.porPraca(claquete, dia).map((p) => p.texto);
+    return partes.length ? partes : [comONomeDoCard(claquete, dia)];
+  }
+  /** As marcas de editada e as etiquetas dos dias, pela claquete da linha ({ dia, texto, nome? }), também quando o nome
+      dela mudou desde que foi marcada (a "PRACAS" separada, a que ganhou o "SP"). */
+  function marcasDosDias(de, ate) {
+    const dosDias = claquetesDosDias(de);
+    const pelosNomes = (marcas) => {
+      const todas = new Map(marcas);
+      for (const [k, v] of marcas) {
+        const dia = k.slice(0, 10);
+        for (const nome of nomesDaMarca(k.slice(11), dia, dosDias)) {
+          const outra = `${dia}|${chaveDaEditada(nome)}`;
+          if (!todas.has(outra)) todas.set(outra, v);
+        }
       }
-    });
+      return ({ dia, texto, nome }) => todas.get(`${dia}|${chaveDaEditada(texto)}`) ?? (nome ? todas.get(`${dia}|${chaveDaEditada(nome)}`) : undefined);
+    };
+    return { edicaoDe: pelosNomes(editadas.doPeriodo(de, ate)), etiquetasDe: pelosNomes(etiquetas.daEdicaoNoPeriodo(de, ate)) };
+  }
+  /** Os nomes em que o dia guarda marcas e etiquetas. */
+  const marcadasNoDia = (dia) => new Set([...editadas.doPeriodo(dia, dia).keys(), ...etiquetas.daEdicaoNoPeriodo(dia, dia).keys()].map((k) => k.slice(11)));
+  /** Antes de mudar a marca ou uma etiqueta da claquete do dia: as que estão guardadas com outro nome dela passam ao de
+      agora. As da "PRACAS" passam a cada uma das claquetes dela: mudar uma não muda a outra. Devolve a claquete. */
+  function comAsMarcasNoNome(dia, claquete) {
+    const [agora, ...outros] = [claquete, comONomeDoCard(claquete, dia)].map(chaveDaEditada);
+    const ehEla = (nome) => nome === agora || outros.includes(nome);
+    for (const de of marcadasNoDia(dia)) {
+      const para = nomesDaMarca(de, dia).map(chaveDaEditada);
+      if (de !== agora && [de, ...para].some(ehEla)) levarAMarca(dia, de, para.map((p) => (ehEla(p) ? agora : p)));
+    }
+    return claquete;
+  }
+  function levarAMarca(dia, de, para) {
+    editadas.levar(dia, de, para);
+    etiquetas.levarNaEdicao(dia, de, para);
+  }
+  /** Publicado o dia, as marcas e as etiquetas passam aos nomes publicados. */
+  function levarAsMarcas(dia) {
+    const publicadas = new Set(escala.publicadas(dia, dia).flatMap((p) => p.posicoes.flatMap((x) => x.demandas.map((d) => chaveDaEditada(d.texto)))));
+    for (const de of marcadasNoDia(dia)) {
+      const para = nomesDaMarca(de, dia).map(chaveDaEditada).filter((p) => publicadas.has(p));
+      if (!publicadas.has(de) && para.length) levarAMarca(dia, de, para);
+    }
   }
   /** Quais destes textos são claquetes que casam com uma Produção no dia (#199), pelo mesmo cruzamento da Pauta. */
   function casamNoDia(textos, dia) {
@@ -4684,7 +4768,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
     const foto = fotosDaEdicao.doDia(dia);
     if (!foto) return json(res, 200, { dia, foto: null, daFoto: null, diferencas: null });
-    const { posicoes } = comAsPracas(escala.lerDia(dia).posicoes, dia);
+    const emVolta = await emVoltaDos([dia], { rascunhos: true });
+    const { posicoes } = rascunhoComAsPracas(dia, emVolta);
     const ctx = {
       dia,
       turnos: turnosDoDia(turnosDaConfiguracao(configuracao.valores()), posicoes),
@@ -4698,7 +4783,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const textos = [...new Set(lida.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)))];
     const casam = new Map(casamNoDia(textos, dia).map((c, i) => [textos[i], c]));
     const queEntram = lida.posicoes.map((p) => ({ ...p, demandas: demandasQueEntram(p.demandas.map((d) => d.texto), (t) => !!casam.get(t)).entram.map((i) => p.demandas[i]) }));
-    const daFoto = { ...lida, posicoes: comAsPracas(queEntram, dia).posicoes };
+    const daFoto = { ...lida, posicoes: comAsPracas(queEntram, [], dia, emVolta).posicoes };
     const foraNoPromeiro = ausencias.noPeriodo(dia, dia).map((a) => a.editor);
     const diferencas = diferencasDaFoto(posicoes, daFoto.posicoes, { dia, foraNoPromeiro, foraNaPlanilha: daFoto.fora, ilhas: ctx.ilhas });
     return json(res, 200, { dia, foto, daFoto, diferencas });
@@ -4726,21 +4811,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { casam: casamNoDia(textos.map((t) => String(t ?? '').slice(0, 200)), dia) });
     }
     const ps = comAsVersoesLidas(producoesPerto(dia));
-    const lido = escala.lerDia(dia);
-    const naLista = listaComAsPracas(dia);
-    const noDiaTextos = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...naLista.map((d) => d.texto)];
+    const emVolta = await emVoltaDoRascunho(dia);
+    const { posicoes, lista: naLista } = rascunhoComAsPracas(dia, emVolta);
+    const noDiaTextos = [...posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...naLista.map((d) => d.texto)];
     const noDia = producoesComDia(
       cruzarComAProducao(
-        noDiaTextos.flatMap((t) => comAsDePraca(t, dia)).map((t, i) => linhaDaPauta({ id: String(i), claquete: t, data: dia })).filter(Boolean),
+        noDiaTextos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t, data: dia })).filter(Boolean),
         ps,
         semPracaDaPauta,
         pracas,
+        emVolta ?? [],
       ),
     );
     const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { noDia, pracas }));
     // as de "Para distribuir" saem de `claquetes`, mas a coluna mostra a etapa e as praças delas também
     const paraDistribuir = Object.fromEntries(
-      cruzarComAProducao(naLista.map((d) => linhaDaPauta({ id: d.id, claquete: d.texto, data: dia })).filter(Boolean), ps, semPracaDaPauta, pracas).flatMap(({ id, producoes: dela }) => {
+      cruzarComAProducao(naLista.map((d) => linhaDaPauta({ id: d.id, claquete: d.texto, data: dia })).filter(Boolean), ps, semPracaDaPauta, pracas, emVolta ?? []).flatMap(({ id, producoes: dela }) => {
         const resumo = resumoDaProducao(dela);
         return resumo ? [[id, { etapa: resumo.etapa, pracas: [...resumo.pracas].sort() }]] : [];
       }),
@@ -4749,7 +4835,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let erroDeFora;
     try {
       const doTeable = await pauta.dia(dia);
-      deFora = soAsQueCasam(cruzarComAProducao(doTeable.linhas, ps, semPracaDaPauta, pracas)).deFora;
+      deFora = soAsQueCasam(await cruzarNosDias(doTeable.linhas, [dia])).deFora;
     } catch (e) {
       erroDeFora = e instanceof Error ? e.message : 'A Pauta não respondeu.';
     }
@@ -4775,6 +4861,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let repetido;
     let distribuidas;
     let escolhida;
+    // lida antes: do pedido inteiro até gravar, nada espera
+    const emVolta = req.method === 'GET' ? undefined : await emVoltaDoRascunho(dia);
     try {
       if (req.method === 'PUT') {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -4785,7 +4873,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           corpo.posicoes = naQueFicou(corpo.posicoes);
           if (corpo.base && typeof corpo.base === 'object') corpo.base.posicoes = naQueFicou(corpo.base.posicoes);
         }
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         // o que está gravado agora, lido depois do pedido chegar inteiro (o que vem daqui até gravar não espera nada)
         const gravado = escala.lerDia(dia);
         const antes = gravado.posicoes;
@@ -4824,9 +4912,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         escala.conferida(dia, chave, !!certo, eu.email);
       }
       if (acao === 'publicar') {
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         const { posicoes, dispensadas, publicacao } = escala.lerDia(dia);
         escala.publicar(dia, pendenciasQueFicaram(conferirODia({ dia, posicoes, editores, turnos: turnosDoDia(turnos, posicoes) }), dispensadas), eu.email);
+        levarAsMarcas(dia);
         console.log(`[montar-pauta] ${eu.email} publicou ${dia}`);
         // com a chave da virada ligada (#134), o dia vai ao Teable; o erro fica no dia, a publicação vale mesmo assim
         await pautaNoTeable.gravar(dia);
@@ -4850,7 +4939,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // escalado e não está fora recebe. Nada é publicado: as claquetes vão para o rascunho
         // só as claquetes que a pessoa pode mexer (#212): as de outras praças ficam na lista
         const historico = await historicoDaContinuidade(dia);
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         const pracasDaLista = eu.pracas ? pracasDasClaquetes(distribuicao.paraDistribuir(dia).map((d) => d.texto), dia) : new Map();
         const podeMexer = (texto) => !pracasDaLista.has(texto.trim()) || !recusaDaClaquete(eu, pracasDaLista.get(texto.trim()));
         distribuidas = naPracaDe(eu, () => distribuicao.distribuir(dia, { historico, fora: ausencias.noPeriodo(dia, dia).map((a) => a.editor), sortear: Math.random, podeMexer }, eu.email));
@@ -4858,7 +4947,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (acao === 'desfazer-distribuicao') {
         const { itens } = (await lerCorpo(req)) ?? {};
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         naPracaDe(eu, () => distribuicao.recolher(dia, itens, eu.email));
       }
       if (acao === 'escolher') {
@@ -4869,12 +4958,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!casamNoDia([corpo.claquete], dia)[0]) throw Object.assign(new Error('Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.'), { status: 422 });
         const recusa = recusaNasClaquetes(eu, [corpo.claquete], dia);
         if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, comONomeDoCard(corpo.claquete, dia), { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
       }
       if (['para-distribuir', 'levar', 'mover', 'devolver', 'escalar'].includes(acao)) {
         const corpo = (await lerCorpo(req)) ?? {};
-        escreverAsPracas(dia, eu.email);
+        escreverAsPracas(dia, eu.email, emVolta);
         if (acao === 'para-distribuir') {
           const recusa = typeof corpo.texto === 'string' ? recusaNasClaquetes(eu, corpo.texto.split(/\r?\n/), dia) : null;
           if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
@@ -4896,11 +4985,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
     }
+    if (req.method !== 'GET') mudouOMontar();
+    const depois = await emVoltaDoRascunho(dia);
     // a versão vai junto do dia lido no mesmo instante (#131): quem está na sala sabe se já tem o mais novo
-    const versao = req.method === 'GET' ? versaoDoMontar : mudouOMontar();
+    const versao = versaoDoMontar;
     const gravado = escala.lerDia(dia);
-    const lido = { ...gravado, posicoes: comAsPracas(gravado.posicoes, dia).posicoes };
-    const paraDistribuir = listaComAsPracas(dia);
+    const { posicoes, lista: paraDistribuir } = rascunhoComAsPracas(dia, depois);
+    const lido = { ...gravado, posicoes };
     const semana = escala.estados(diasDaSemana(segundaDaSemana(dia)));
     return json(res, 200, {
       dia,
@@ -5094,8 +5185,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * cruzamento da Pauta: uma por linha, com o dia, o editor ('' sem editor) e o turno. Para a pauta do Editor (#272) e
    * Hoje na edição (#275) no Hoje.
    */
-  function posicoesDaPauta(lidas, atracaoDaClaquete) {
-    const cruzadas = cruzarComAProducao(lidas, producoes.naPauta(new Date(Date.now() - 120 * 86_400_000).toISOString(), atracaoDaClaquete), semPracaDaPauta, pracas);
+  async function posicoesDaPauta(lidas, dias) {
+    const cruzadas = await cruzarNosDias(lidas, dias);
     return soAsQueCasam(cruzadas).linhas.flatMap((l) => {
       const p = l.tipo === 'claquete' ? l.producoes?.[0] : null;
       return p ? [{ producao: p.id, dia: l.dia, editor: l.editor ?? '', turno: l.turno }] : [];
@@ -5114,7 +5205,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const dias = Array.from({ length: DIAS_DOS_PROXIMOS + 1 }, (_, i) => diaVizinho(hoje, i));
     const { linhas: lidas, erro } = await pautaJuntaNosDias(dias);
-    const posicoes = posicoesDaPauta(lidas, atracaoDaClaquete).filter((p) => ehDaPessoa(p.editor, editor));
+    const posicoes = (await posicoesDaPauta(lidas, dias)).filter((p) => ehDaPessoa(p.editor, editor));
     // as Produções do nome dele (as da tela, com as entregues da última semana) e as da pauta, cada uma uma vez
     const gravadas = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(gravadas.map((c) => c.id));
@@ -5175,7 +5266,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const amanha = diaVizinho(hoje, 1);
     const { linhas: lidas, erro } = await pautaJuntaNosDias([hoje]);
-    const posicoes = posicoesDaPauta(lidas, atracaoDaClaquete);
+    const posicoes = await posicoesDaPauta(lidas, [hoje]);
     const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(naTela.map((c) => c.id));
     const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
@@ -5191,7 +5282,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let deFora = [];
     try {
       const doTeable = await pauta.dia(amanha);
-      deFora = soAsQueCasam(cruzarComAProducao(doTeable.linhas, producoesPerto(amanha), semPracaDaPauta, pracas)).deFora.filter((f) => f.tipo === 'claquete').map((f) => f.texto);
+      deFora = soAsQueCasam(await cruzarNosDias(doTeable.linhas, [amanha])).deFora.filter((f) => f.tipo === 'claquete').map((f) => f.texto);
     } catch (e) {
       console.error('[inicio] a pauta de amanhã no Teable:', e instanceof Error ? e.message : e);
     }
@@ -8201,7 +8292,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const publicadas = comAsQueValem(escala.publicadas(dias[0], dias.at(-1)));
       const dosDias = claquetesDosDias(dias[0]);
       const juntas = juntarPorPraca(doTeable.linhas, publicadas, dosDias);
-      const s = !publicadas.length ? doTeable : { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
+      const s = { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
       // a claquete com a produção da arte (#96): as Produções do PROMeiro (sem ler o Teable de novo), pela chave, com a
       // tolerância da busca do editor (sem a versão, sem a praça)
       const desde = new Date(Date.parse(`${s.inicio ?? s.dia}T12:00:00Z`) - 120 * 86_400_000).toISOString();
@@ -8215,7 +8306,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #424: quem monta a pauta vê cada claquete onde o rascunho a põe (comORascunho), marcada "no rascunho"
       const comAsDoRascunho = pode(eu, 'pauta') ? comORascunhoDosDias(s.linhas, dias, publicadas, dosDias) : s.linhas;
       // cruza com a lista repartida entre os pedidos: o índice dela já está montado, e a atração não entra no cruzamento
-      const cruzadasSo = cruzarComAProducao(comAsDoRascunho, producoesPerto(dias[0]), semPracaDaPauta, pracas);
+      const cruzadasSo = await cruzarNosDias(comAsDoRascunho, dias);
       // o que é caro de ler vai só nas Produções que casaram (o cruzamento não olha nada disso)
       const achadas = new Set(cruzadasSo.flatMap((l) => l.producoes ?? []).map((p) => p.id));
       const casaram = new Map(daPauta.filter((p) => achadas.has(p.id)).map((p) => [p.id, p]));
@@ -8232,12 +8323,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
-      const marcadas = editadas.doPeriodo(dias[0], dias.at(-1));
-      // as etiquetas da edição da claquete (#237), pela posição
-      const daEdicao = etiquetas.daEdicaoNoPeriodo(dias[0], dias.at(-1));
+      // as etiquetas da edição da claquete (#237) também
+      const { edicaoDe, etiquetasDe } = marcasDosDias(dias[0], dias.at(-1));
       const linhas = soAsQueCasam(cruzadas).linhas.map((l) => {
-        const estado = l.tipo === 'claquete' ? marcadas.get(`${l.dia}|${chaveDaEditada(l.texto)}`) : null;
-        const postas = l.tipo === 'claquete' ? daEdicao.get(`${l.dia}|${chaveDaEditada(l.texto)}`) : null;
+        const estado = l.tipo === 'claquete' ? edicaoDe(l) : null;
+        const postas = l.tipo === 'claquete' ? etiquetasDe(l) : null;
         const comEtiquetas = postas ? { ...l, etiquetas: postas } : l;
         return estado === 'editada' ? { ...comEtiquetas, editada: true } : estado === 'editando' ? { ...comEtiquetas, editando: true } : comEtiquetas;
       });
@@ -8395,7 +8485,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!dia || !claquete || typeof corpo.poe !== 'boolean') return json(res, 400, { erro: 'Falta o dia, a claquete ou se a etiqueta entra.' });
       if (!etiqueta || etiqueta.automatica) return json(res, 400, { erro: 'Essa etiqueta não é uma escolha da edição.' });
       if (producao && !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
-      etiquetas.mudarEdicao({ dia, claquete, etiqueta: etiqueta.id, poe: corpo.poe, email: eu.email });
+      etiquetas.mudarEdicao({ dia, claquete: comAsMarcasNoNome(dia, claquete), etiqueta: etiqueta.id, poe: corpo.poe, email: eu.email });
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao) producoes.doPROMeiro(producao, [{ tipo: 'etiqueta-da-edicao', campo: etiqueta.nome, antes: corpo.poe ? null : dia, depois: corpo.poe ? dia : null }], { email: eu.email, nome });
       return json(res, 200, { ok: true, aberta: producao ? await abertaNaTela(producao, eu) : null });
@@ -8626,7 +8716,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (producao && !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       // as versões da claquete (#407): o "Entregar" monta todas; sair da editada ("Desmarcar editada") desmarca todas
       const versoes = Array.isArray(corpo.versoes) ? ORDEM_DAS_VERSOES.filter((l) => corpo.versoes.includes(l)) : [];
-      const antes = editadas.mudar({ dia, claquete, producao: producao || null, email: eu.email, estado });
+      const antes = editadas.mudar({ dia, claquete: comAsMarcasNoNome(dia, claquete), producao: producao || null, email: eu.email, estado });
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
       const mudaram = producao && versoes.length && (estado === 'editada' || antes === 'editada') ? mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome }, desfazendo: corpo.desfazer === true }) : [];
@@ -8660,7 +8750,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const antes = versoesMontadas.daProducao(producao).includes(versao);
       mudarAsVersoes({ producao, letras: [versao], montada: corpo.montada, quem, desfazendo });
       const montadas = versoesMontadas.daProducao(producao);
-      const edicaoAntes = editadas.estado(dia, claquete);
+      const edicaoAntes = editadas.estado(dia, comAsMarcasNoNome(dia, claquete));
       const edicao = desfazendo ? corpo.edicao : estadoPelasVersoes(edicaoAntes, versoes.map((letra) => ({ letra, montada: montadas.includes(letra) }))).estado;
       if (edicao !== edicaoAntes) {
         editadas.mudar({ dia, claquete, producao, email: eu.email, estado: edicao });
@@ -9760,11 +9850,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       try {
         if (pautaLida?.erro) throw pautaLida.erro;
         const lidas = pautaLida.linhas;
-        const marcadas = lidas.length ? editadas.doPeriodo(lidas.map((l) => l.dia).sort()[0], lidas.map((l) => l.dia).sort().at(-1)) : new Map();
-        const daEdicao = lidas.length ? etiquetas.daEdicaoNoPeriodo(lidas.map((l) => l.dia).sort()[0], lidas.map((l) => l.dia).sort().at(-1)) : new Map();
-        naPauta = lidas.map(({ dia, editor, claquete, turno }) => {
-          const edicao = marcadas.get(`${dia}|${chaveDaEditada(claquete)}`);
-          const postas = daEdicao.get(`${dia}|${chaveDaEditada(claquete)}`);
+        const doPeriodo = lidas.map((l) => l.dia).sort();
+        const { edicaoDe, etiquetasDe } = marcasDosDias(doPeriodo[0] ?? '', doPeriodo.at(-1) ?? '');
+        naPauta = lidas.map(({ dia, editor, claquete, nome, turno }) => {
+          const edicao = edicaoDe({ dia, texto: claquete, nome });
+          const postas = etiquetasDe({ dia, texto: claquete, nome });
           return { dia, editor, claquete, turno, ...(edicao ? { edicao } : {}), ...(postas ? { etiquetas: postas } : {}) };
         });
       } catch (e) {
