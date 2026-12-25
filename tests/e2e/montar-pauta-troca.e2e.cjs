@@ -85,7 +85,7 @@ const GRAVAR_O_MONTAR = () => {
   const ler = () => {
     const corpo = document.querySelector('.montar-corpo');
     const seta = document.querySelector('.seletor-de-dias [aria-label="Próxima semana"]');
-    q.push({ t: performance.now(), corpo: !!corpo, fim: corpo ? corpo.getBoundingClientRect().bottom : 0, rolagem: scrollY, seta: seta ? seta.getBoundingClientRect().top : -1, pagina: document.documentElement.scrollHeight, largura: document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingRight) });
+    q.push({ t: performance.now(), corpo: !!corpo, fim: corpo ? corpo.getBoundingClientRect().bottom : 0, rolagem: scrollY, seta: seta ? seta.getBoundingClientRect().top : -1, setas: ['Semana anterior', 'Próxima semana'].map((n) => Math.round(document.querySelector(`.seletor-de-dias [aria-label="${n}"]`)?.getBoundingClientRect().left ?? -1)).join(' e '), pagina: document.documentElement.scrollHeight, largura: document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingRight) });
     if (window.__gravando) requestAnimationFrame(ler);
   };
   requestAnimationFrame(ler);
@@ -124,6 +124,7 @@ async function conferirAsPecas(navegador, s, falhas, largura, o) {
       const naPagina = quadros.map((q) => q.seta + q.rolagem);
       const faixa = (v) => [Math.min(...v), Math.max(...v)].map(Math.round);
       const andou = (v) => Math.max(...v) - Math.min(...v) > 1;
+      if (new Set(quadros.map((q) => q.setas)).size > 1) erros.push(`as setas andaram de lado: ${[...new Set(quadros.map((q) => q.setas))].join(', ')}`);
       if (andou(naPagina)) erros.push(`as setas andaram de ${faixa(naPagina).join(' a ')} na página`);
       if (antes.seta >= 0 && andou(naJanela)) erros.push(`as setas andaram de ${faixa(naJanela).join(' a ')} na janela`);
       if (Math.max(...rolagens) > antes.rolagem + 1 || (antes.fim > 0 && depois.fim <= 0) || (depois.rolagem < antes.rolagem - 1 && depois.rolagem + TAMANHOS[largura] < depois.pagina - 2)) erros.push(`a rolagem foi de ${antes.rolagem} a ${depois.rolagem} (o dia acaba a ${Math.round(depois.fim)} px da janela)`);

@@ -6,13 +6,13 @@
 // O papel: a administradora dá à Bia o papel de Produtor da edição (a coordenação de antes; nas Pessoas, #215/#220). A Lia (que não é da coordenação)
 // não vê a entrada "Montar a pauta" (nem no topo, nem na Pauta), e o endereço da tela a leva para a Pauta, com o aviso;
 // a rota recusa. O topo não tem mais o Montar (#286): a Bia vê a entrada na cabeça da Pauta, como no protótipo, e abre
-// a tela (a Pauta aberta no topo, e o voltar dela leva de volta) em amanhã, com as abas da semana (o dia
+// a tela (a Pauta aberta no topo, e o voltar dela leva de volta) em amanhã, com os dias da semana (o dia
 // vazio). Tudo pelo teclado: "+ posição" na Madrugada põe o foco no editor; "rui" mostra o Rui na lista (livre) e Enter
 // escolhe e vai ao horário; "22 AS 06" mostra "grava 22h às 6h" e, ao sair, vira o padrão. Não há linha livre (#199):
-// a lupa acha a claquete na lista "Das Produções" e ela é arrastada para o Rui (sai da lista), com o que o PROMeiro
-// entendeu (a atração, a data e as versões); o "+ info" abre a info dela (a que não é info grava com "OBS:"), Enter
+// a lupa acha a claquete na lista "Em produção" e ela é arrastada para o Rui (sai da lista), com o que o PROMeiro
+// entendeu (a atração, a data e as versões); o botão da info abre a info dela (a que não é info grava com "OBS:"), Enter
 // abre outra, Backspace na vazia apaga. Na Tarde, a claquete vai pelo "Pôr em…"; o Rui aparece "já na madrugada" na lista, e o Tab
-// completa "eli" com a Elis. O rascunho é gravado sozinho: a aba de amanhã passa a rascunho e, recarregada a página,
+// completa "eli" com a Elis. O rascunho é gravado sozinho: o dia de amanhã passa a rascunho e, recarregada a página,
 // tudo volta como foi gravado (o horário e a claquete no padrão). Outro dia da semana continua vazio. No celular
 // (escuro), o rascunho cabe na tela, sem rolar para o lado.
 // As ilhas e os turnos (#124): a Bia cadastra as ilhas na Pauta e escala da Configuração (#218/#220) (AVID 46 e VDI 7 com nome; a ILHA 46
@@ -24,10 +24,10 @@
 // Os turnos vêm da Configuração: com um turno salvo a mais (Plantão), a grade ganha o bloco dele.
 //
 // Conferir e publicar (#127): o Teable falso também tem o Postgres da pauta, com linhas de amanhã (uma delas a mesma
-// claquete que a Bia montou; uma tarefa e uma claquete sem Produção, que o Montar mostra no "2 de fora", #199). A Bia
+// claquete que a Bia montou; uma tarefa e uma claquete sem Produção, que o Montar mostra no "De fora", #199). A Bia
 // abre uma posição vazia na Noite e arrasta a Vale a Pena Rever das Produções para a Elis; "Conferir e publicar" mostra
-// o placar e a pendência "Turno sem editor"; o "Corrigir" volta à grade com o foco no editor. O "está certo" do turno o leva para as
-// conferidas, e publicar mostra "publicada!", com a aba de amanhã publicada. Na Pauta da edição, a Lia vê o dia com a
+// o dia em números e a pendência "Turno sem editor"; o "Corrigir" volta à grade com o foco no editor. O "está certo" do turno o leva para as
+// conferidas, e publicar mostra "Publicada às…", com o dia de amanhã publicada. Na Pauta da edição, a Lia vê o dia com a
 // do Teable inteira e o que só o PROMeiro tem, sem a claquete em dobro. Mexer depois deixa o dia "alterado"; publicar
 // de novo entra no histórico; Desfazer volta à publicação anterior e, de novo, tira a publicação: a Pauta volta a ser
 // só a do Teable.
@@ -38,7 +38,7 @@
 // tirá-lo, e tirar deixa a posição vaga, manda as demandas para "Para distribuir" e o dia fica alterado. Na Pauta da
 // edição, a Lia vê os dois "fora", sem o motivo; a administradora vê o motivo.
 //
-// Os avisos e o recado do dia (#125): a Bia escreve o recado do dia, no campo acima da grade, e, no Rui, abre os avisos
+// Os avisos e o recado do dia (#125): a Bia escreve o recado do dia, pelo "+ recado", e, no Rui, abre os avisos
 // pelo "+ aviso" (Enter cria outro, Backspace na vazia apaga), à parte das demandas. Recarregada, tudo volta como foi
 // gravado. A conferência conta os avisos (o recado conta como um) e a tela "publicada" mostra o recado e os avisos. Na
 // Pauta da edição, a Lia vê os avisos no balão do Rui e o recado no da coluna "sem editor"; o aviso que o Teable já tem
@@ -304,12 +304,12 @@ async function montarPeloTeclado(navegador, url) {
   await ate(async () => assert.equal(await dasProducoes.locator('.coluna-producao').count(), 0, 'escolhida, sai da lista'));
   await lupaDoDia.press('Escape');
 
-  // a info para o editor, presa à claquete: "+ info", Enter abre outra, Backspace na vazia apaga; a que o PROMeiro não
+  // a info para o editor, presa à claquete: o botão dela, Enter abre outra, Backspace na vazia apaga; a que o PROMeiro não
   // leria como info grava com "OBS:" na frente
   await linhaDaClaquete.hover();
   await linhaDaClaquete.getByRole('button', { name: /^Uma info em/ }).click();
   f = await focado(p);
-  assert.deepEqual([f.campo, f.valor], ['demanda', ''], '"+ info" abre a info e põe o foco nela');
+  assert.deepEqual([f.campo, f.valor], ['demanda', ''], 'o botão abre a info e põe o foco nela');
   await p.keyboard.type('Cuidado com o áudio');
   await capturar(p, '01b-montar-info');
   await p.keyboard.press('Enter');
@@ -1494,7 +1494,7 @@ function porAsProducoes(db) {
 /**
  * A praça do Produtor (#212): a Pri é Produtora só do SP. Num dia adiante, a Bia (de todas as praças) deixa no Rui uma
  * claquete do RJ, com a info dela, e uma do SP. A Pri abre o dia: a do RJ aparece só para ler (sem a alça, sem o ⇄,
- * sem o "+ info", a info sem editar), com o motivo no texto; a posição não sai. Na lista das Produções, a outra do RJ
+ * sem o botão da info, a info sem editar), com o motivo no texto; a posição não sai. Na lista das Produções, a outra do RJ
  * também fica só para ler, sem o "+", e a do SP ela põe em "Para distribuir". A rota recusa mover a do RJ.
  */
 async function pracaDoProdutor(navegador, url, api, db) {
@@ -1522,7 +1522,7 @@ async function pracaDoProdutor(navegador, url, api, db) {
   const daRJ = celula.locator('.montar-demanda.t-claquete', { hasText: rj });
   await ate(async () => assert.ok(await daRJ.evaluate((el) => el.classList.contains('travada')), 'a do RJ fica só para ler'));
   await daRJ.getByText('É do RJ: só para quem é do SP').waitFor();
-  assert.equal(await daRJ.locator('.montar-mover, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o "+ info"');
+  assert.equal(await daRJ.locator('.montar-mover, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o botão da info');
   assert.equal(await celula.locator('textarea[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
   assert.ok(await celula.getByRole('button', { name: /^Tirar a posição de/ }).isDisabled(), 'a posição com a do RJ não sai');
   const daSP = celula.locator('.montar-demanda.t-claquete', { hasText: sp });
@@ -1648,7 +1648,7 @@ async function escalaDaEdicao(navegador, url, api) {
     if (claquete) await celula.locator('.montar-demanda.travada').waitFor();
     // o motivo é o mesmo em todas: a tela diz uma vez
     await p.locator('.montar-so-ler', { hasText: 'As claquetes e os avisos são só para ler.' }).waitFor();
-    assert.equal(await celula.locator('.montar-mais-info, .montar-mover').count(), 0, 'sem o "+ info" e o ⇄');
+    assert.equal(await celula.locator('.montar-mais-info, .montar-mover').count(), 0, 'sem o botão da info e o ⇄');
     assert.equal(await celula.getByLabel('Aviso', { exact: true }).getAttribute('readonly'), '', 'o aviso só para ler');
     assert.equal(await celula.getByRole('button', { name: '+ aviso' }).count(), 0);
     assert.equal(await p.locator('.montar-recado textarea').getAttribute('readonly'), '');
