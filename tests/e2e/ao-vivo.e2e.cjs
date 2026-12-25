@@ -474,7 +474,15 @@ async function principal() {
     );
     console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: a rede voltou e a tela se acertou em ${voltou === Infinity ? 'nunca (8 s)' : `${voltou} ms`}`);
 
-    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
+    // 4b. o card chega à Entregue recolhida, que só monta os cards quando abre: a conta do topo sobe sem recarregar
+    // com o card fechado: aberto, ele monta a coluna do card
+    await a.p.locator('section.card-aberto').getByRole('button', { name: 'Fechar a Produção' }).click();
+    await a.p.locator('section.card-aberto').waitFor({ state: 'detached' });
+    const naRecolhida = () => {
+      const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+      return col ? Number(col.querySelector('.quadro-coluna-n').textContent) : 0;
+    };
+    const antesNaEntregue = await a.p.evaluate(naRecolhida);
     await avisar(
       acao('updateCard', {
         card: { ...doCard(ID, SHOW), idList: 'lSaidaSP' },
@@ -484,6 +492,18 @@ async function principal() {
       }),
     );
     await s.app.avisosEmDia();
+    const chegouRecolhida = await emAte(
+      a.p,
+      ([id, n]) => {
+        const col = document.querySelector('.quadro-coluna[data-coluna="entregue"][data-recolhida]:not(.saindo *)');
+        return Number(col?.querySelector('.quadro-coluna-n').textContent) === n && ![...document.querySelectorAll(`.prod-card[data-producao="${id}"]`)].some((e) => !e.closest('.saindo, [data-coluna="entregue"]'));
+      },
+      [producao.id, antesNaEntregue + 1],
+      4000,
+    );
+    console.log(`${process.env.SO_MEDIR ? 'medida' : 'ok'}: o card chegou à Entregue recolhida em ${chegouRecolhida === Infinity ? 'nunca' : `${chegouRecolhida} ms`}`);
+
+    // 5. recarregar depois de uma mudança: o primeiro desenho já é o estado novo (nem um quadro do antigo)
     await a.p.addInitScript((id) => {
       window.__quadros = [];
       const olhar = () => {
@@ -507,15 +527,12 @@ async function principal() {
         everyNthFrame: 1,
       });
     }
-    // a coluna Entregue começa recolhida (#520) e só monta os cards aberta: a escolha de abrir fica guardada
-    await a.p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-coluna="entregue"] .quadro-coluna-topo')].some((t) => !t.closest('.saindo') && /[1-9]/.test(t.innerText)), null, { timeout: 15000 });
+    // aberta, a Entregue mostra o card, ainda sem recarregar; a escolha de abrir fica guardada
     const nomeDaEntregue = a.p.locator('.quadro-coluna[data-recolhida] .quadro-coluna-nome', { hasText: 'Entregue' });
-    if (await nomeDaEntregue.count()) {
-      const guardou = a.p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
-      await nomeDaEntregue.evaluate((b) => b.click()); // com o card aberto por cima
-      await guardou;
-    }
-    await cardDaTela.waitFor({ state: 'attached' });
+    const guardou = a.p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('preferencia'));
+    await nomeDaEntregue.click();
+    await guardou;
+    await a.p.locator(`.quadro-coluna[data-coluna="entregue"] .prod-card[data-producao="${producao.id}"]`).waitFor();
     await a.p.waitForTimeout(1000);
     const t0 = Date.now();
     await a.p.reload();
