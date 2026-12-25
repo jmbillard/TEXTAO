@@ -2985,7 +2985,8 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .cx-lote button:hover kbd { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }
-body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+/* sem `body:has()`: com o "?" na tela, ele refaz o estilo da página inteira a cada elemento que entra ou sai */
+.estatisticas ~ .botao-atalhos, .pagina.editor:has(.estatisticas) ~ .botao-atalhos { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 /* dentro da claquete escura, o balão não herda as cores dela */
 .balao-ligar, .balao-ligar .balao-topo > span { color: var(--tinta2); }
 .balao-ligar input.key {

@@ -2,7 +2,7 @@ import { apelidoDaProducao, apelidoDoRoteiro } from '../dados/apelidos';
 import { codigoDasVersoesLigado, type Andamento, type Resumo } from '../dados/armazenamento';
 import { nomeInteiroNaAgenda } from '../modelo/agendaNaSanfona';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
-import { nomeESeloNaTela, sufixoDasVersoes } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, sufixoDasVersoes } from '../modelo/versoesDoRoteiro';
 import { versoesDoCard, versoesDoResumo } from './Apelido';
 import { claqueteParaMostrar } from './fila';
 import { bateNoCard, bateNosCampos } from '../modelo/buscaDoCard';
@@ -24,8 +24,8 @@ export const bateNoRoteiroDaTela = (termo: string, nomes: readonly (string | und
 export function bateNaAgenda(termo: string, r: Resumo, andamento: Andamento | undefined): boolean {
   const card = andamento?.card;
   const nome = card ? apelidoDaProducao(card.producao ?? card.id) || card.claquete : claqueteParaMostrar(r.meta, andamento, r.id);
-  const naTela = nomeESeloNaTela(nome, card ? card.letraEVersao : marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
   const versoes = (card ? versoesDoCard(card) : versoesDoResumo(r))?.lista ?? [];
+  const naTela = nomeESeloNaTela(nomeSemOCodigoSolto(nome, versoes, true), card ? card.letraEVersao : marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
   const visto = nomeInteiroNaAgenda(naTela.nome, card ? card.praca : r.meta.praca, codigoDasVersoesLigado() ? sufixoDasVersoes(versoes) : '', naTela.selo);
   if (card) return bateNoCardDaTela(card, termo, visto);
   return bateNoRoteiroDaTela(termo, [r.meta.claquete, r.meta.titulo, r.meta.redator, r.meta.editor, apelidoDoRoteiro(r.id), visto], r.meta.programa);

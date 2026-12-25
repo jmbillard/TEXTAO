@@ -66,8 +66,8 @@
 .secao-trello.encolhida.na-sanfona :is(.card-semana-claquete, .card-semana-producao .prod-claquete) { font: 600 13px/1.3 var(--mono); letter-spacing: -0.01em; overflow-wrap: break-word; white-space: normal; }
 /* a data e os códigos não se hifenizam */
 .secao-trello.na-sanfona :is(.card-semana-claquete, .prod-claquete) :is(.nome-fim, .sufixo-versoes, .selo-da-versao) { -webkit-hyphens: manual; hyphens: manual; }
-.secao-trello.na-sanfona .card-semana-producao > .card-lixo, .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: auto; bottom: 3px; right: 3px; margin: 0; }
-.card-semana-producao:hover > .card-lixo { opacity: 1; }
+/* a lixeira: só no card do roteiro sem Produção, onde tirar da fila faz o card sumir */
+.secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: auto; bottom: 3px; right: 3px; margin: 0; }
 /* na coluna estreita (o tablet): sem as bolinhas (como no minicard), a letra menor e a bolinha da etapa embaixo, para o
    nome ter a largura toda */
 @container card (max-width: 140px) {
@@ -82,21 +82,23 @@
 /* o x onde há mouse: aparece no hover e no foco do teclado, por cima do canto de baixo, com o fundo do card atrás, sem
    reservar altura */
 @media (hover: hover) {
-  .secao-trello.na-sanfona :is(.card-semana, .card-semana-producao) > .card-lixo { background: var(--papel); border-radius: 6px; }
-  .secao-trello.na-sanfona :is(.card-semana, .card-semana-producao).a-entregar > .card-lixo { background: var(--sanfona-pilha); }
-  .secao-trello.na-sanfona :is(.card-semana, .card-semana-producao):has(:focus-visible) > .card-lixo { opacity: 1; }
+  .secao-trello.na-sanfona .card-semana > .card-lixo { background: var(--papel); border-radius: 6px; }
+  .secao-trello.na-sanfona .card-semana.a-entregar > .card-lixo { background: var(--sanfona-pilha); }
+  .secao-trello.na-sanfona .card-semana:has(:focus-visible) > .card-lixo { opacity: 1; }
 }
-/* no toque, o x fica sempre à vista numa linha dele, embaixo: a atração e o nome sozinho deixam o lugar. No celular não
-   há x (apagar não é coisa do celular) */
+/* no toque, o x fica sempre à vista numa linha dele, embaixo. No celular não há x (apagar não é coisa do celular) */
 @media (hover: none) and (min-width: 601px) {
-  .card-semana-producao:has(> .card-lixo) > .prod-card .prod-atracao { padding-right: 22px; }
-  .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-bottom: 24px; }
-  .card-semana-producao:has(> .card-lixo) > .prod-card:not(:has(.prod-atracao)) { padding-bottom: 24px; }
+  .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-bottom: 26px; }
 }
 /* na coluna estreita, no toque, a bolinha à direita e o x à esquerda */
 @media (hover: none) {
   @container card (max-width: 140px) {
-    .card-semana-producao:has(> .card-lixo) > .prod-card .card-semana-sinal, .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-sinal { right: 8px; top: auto; }
-    .secao-trello.na-sanfona .card-semana-producao > .card-lixo, .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { right: auto; left: 3px; }
+    .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-sinal { right: 8px; top: auto; }
+    .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { right: auto; left: 3px; }
   }
+}
+/* a conta e a pílula das prioridades descem inteiras para outra linha quando não cabem ao lado das abas: a pílula não
+   sai da janela nem é cortada */
+@media (min-width: 601px) {
+  .secao-trello.na-sanfona .linha-criterio { flex-wrap: wrap; row-gap: 0; }
 }

@@ -21,7 +21,7 @@ const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
 const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** Um dia de verdade (AAAA-MM-DD)? */
-export const ehDia = (v: unknown): v is string => typeof v === 'string' && SO_O_DIA.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
+export const ehDia = (v: unknown): v is string => typeof v === 'string' && SO_O_DIA.test(v) && new Date(`${v}T12:00:00Z`).toJSON()?.slice(0, 10) === v;
 /** Uma hora (HH:MM, de 00:00 a 23:59)? */
 export const ehHora = (v: unknown): v is string => typeof v === 'string' && HORA.test(v);
 

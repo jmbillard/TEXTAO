@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
-import { nomeComAPraca, partesDoNome } from '../src/modelo/agendaNaSanfona';
+import { linhasDoTexto, nomeComAPraca, nomeEncurtado, nomeQueCabe, partesDoNome } from '../src/modelo/agendaNaSanfona';
 import { comAsProducoes, ehSoProducao, montarSemana } from '../src/ui/fila';
 
 /* A Agenda da Fila junta, aos cards dos roteiros enviados, todas as outras Produções, sem repetir. */
@@ -34,11 +34,54 @@ describe('comAsProducoes', () => {
 });
 
 describe('partesDoNome', () => {
-  it('a data e o que vem depois ficam sempre à vista; sem data, o código ou a letra do fim', () => {
-    expect(partesDoNome('Novela das Nove 25/12 (NAH)')).toEqual({ cabeca: 'Novela das Nove ', fim: '25/12 (NAH)' });
-    expect(partesDoNome('Jornal da Manhã 26/12 MNT').fim).toBe('26/12 MNT');
-    expect(partesDoNome('VT_EVENTO_AH').fim).toBe('AH');
-    expect(partesDoNome('VT Institucional')).toEqual({ cabeca: 'VT Institucional', fim: '' });
+  it('separa a data e as marcas do fim, que não encurtam, do texto antes e depois', () => {
+    expect(partesDoNome('Novela das Nove 25/12 (NAH)')).toEqual({ antes: 'Novela das Nove ', data: '25/12', depois: '', fim: ' (NAH)' });
+    expect(partesDoNome('Jornal da Manhã 26/12 MNT').fim).toBe(' MNT');
+    expect(partesDoNome('26/12 Especial da Virada SP')).toEqual({ antes: '', data: '26/12', depois: ' Especial da Virada', fim: ' SP' });
+    expect(partesDoNome('VT_EVENTO_AH')).toEqual({ antes: 'VT_EVENTO', data: '', depois: '', fim: '_AH' });
+    expect(partesDoNome('VT Institucional')).toEqual({ antes: 'VT Institucional', data: '', depois: '', fim: '' });
+  });
+
+  it('o parêntese comprido é texto: encurta no lugar do nome', () => {
+    expect(partesDoNome('Fant 26/12 (Nome Comprido)')).toMatchObject({ depois: ' (Nome Comprido)', fim: '' });
+  });
+});
+
+describe('o nome em até três linhas', () => {
+  // cada letra mede 1: a largura é a conta de letras
+  const medir = (t: string) => t.length;
+  const escrito = (nome: string, largura: number, soltos: number[] = []) => {
+    const n = nomeQueCabe(partesDoNome(nome), 3, largura, medir, soltos);
+    return n.antes + n.data + n.depois + n.fim;
+  };
+
+  it.each([
+    ['começa pela data', '26/12 Especial da Virada do Ano com nome longo depois da data inteira'],
+    ['texto longo depois da data', 'Festa 26/12 com um complemento bem comprido depois da data (AH)'],
+    ['texto longo antes da data', 'CHAMADA_COMPRIDA_DO_ESPECIAL_DE_FIM_DE_ANO_26/12 SP'],
+    ['uma palavra só, sem espaço', 'Superincrivelmentecompridasemnenhumespaconomeio 26/12 SP'],
+  ])('%s: cabe, com a data e o fim à vista', (_, nome) => {
+    for (const largura of [12, 13, 16, 20]) {
+      const curto = escrito(nome, largura);
+      expect(linhasDoTexto(curto, largura, medir), `${largura}: ${curto}`).toBeLessThanOrEqual(3);
+      expect(curto).toContain('26/12');
+      expect(curto.endsWith(partesDoNome(nome).fim)).toBe(true);
+      expect(curto).toContain('…');
+    }
+  });
+
+  it('o "…" fica só onde houve corte', () => {
+    expect(escrito('Festa 26/12 com um complemento bem comprido depois da data', 16)).toMatch(/^Festa 26\/12 com .*…$/);
+    expect(escrito('26/12 Especial da Virada do Ano com nome longo', 16)).toMatch(/^26\/12 Especial.*…$/);
+    const inteiro = partesDoNome('Festa 26/12 na Praça SP');
+    expect(nomeEncurtado(inteiro, 40)).toEqual(inteiro);
+  });
+
+  it('conta o que vem depois do nome e as letras inteiras de cada linha', () => {
+    expect(linhasDoTexto('Festa 26/12', 11, medir)).toBe(1);
+    expect(linhasDoTexto('Festa 26/12', 11, medir, [4])).toBe(2);
+    // 10,5 de largura: dez letras por linha, e a que sobra ocupa a dela
+    expect(linhasDoTexto('abcdefghijk 123456789', 10.5, medir)).toBe(3);
   });
 });
 
@@ -66,6 +109,7 @@ describe('uma claquete em duas praças são dois cards', () => {
     expect(nomeComAPraca('Show 9/12 SP', 'SP')).toBe('Show 9/12 SP');
     expect(nomeComAPraca('Show 9/12', 'RJ')).toBe('RIO Show 9/12');
     expect(nomeComAPraca('RIO Show 9/12', 'RJ')).toBe('RIO Show 9/12');
+    expect(nomeComAPraca('Show 9/12 RJ', 'RJ')).toBe('RIO Show 9/12');
     expect(nomeComAPraca('Show 9/12', 'G5')).toBe('Show 9/12');
     expect(nomeComAPraca('Show 9/12', '')).toBe('Show 9/12');
   });

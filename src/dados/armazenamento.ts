@@ -2141,12 +2141,11 @@ export interface AndamentoDoProjeto {
   foraDoAr: { motivo: string; desde: string } | null;
   repo: string;
 }
-/** A Semana da pauta da edição (#94): qualquer dia da semana (sem ele, a de hoje). Sem o Postgres do Teable, o erro diz. */
+/** A tela de produções (#109): as Produções abertas num bloco por praça (nada do Trello). */
+export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes/por-praca');
 /** As Produções da Agenda da Fila que caem entre `de` e `ate` pelo critério; `ha`: existe alguma Produção. */
 export const lerAgendaDasProducoes = (de: string, ate: string, criterio: string, sinal?: AbortSignal) =>
   pedir<{ ha: boolean; cards: { roteiro: string | null; andamento: Andamento }[] }>(`/api/producoes/agenda?${new URLSearchParams({ de, ate, criterio }).toString()}`, sinal ? { signal: sinal } : undefined);
-/** A tela de produções (#109): as Produções abertas num bloco por praça (nada do Trello). */
-export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes/por-praca');
 /** A busca da tela de produções (#161): no histórico todo (também os entregues antigos), pela claquete, pela atração e
     pelas pessoas, uma página por vez (de 0), das mais recentes para as mais antigas. */
 export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) =>
@@ -2590,6 +2589,7 @@ const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) 
   const q = new URLSearchParams(Object.entries({ ...busca, ...(filtro ? { filtro } : {}) }).filter(([, v]) => v)).toString();
   return q ? `?${q}` : '';
 };
+/** A Semana da pauta da edição (#94): qualquer dia da semana (sem ele, a de hoje). Sem o Postgres do Teable, o erro diz. */
 export const lerSemanaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<SemanaDaPauta & LeituraDaPauta>(`/api/pauta/semana${comFiltro({ inicio: dia }, filtro)}`);
 /** O Dia da pauta da edição (#97): um dia (AAAA-MM-DD; sem ele, hoje), com cada editor numa coluna. */
 export const lerDiaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<DiaDaPauta & LeituraDaPauta>(`/api/pauta/dia${comFiltro({ dia }, filtro)}`);

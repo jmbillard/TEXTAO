@@ -527,7 +527,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   // as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora
   const versoes = versoesDoCard(c);
-  const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} comoNome={comoNome} /> : 'Sem claquete'}</span>;
+  const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} naPauta={!!comoNome} daProducao comoNome={comoNome} /> : 'Sem claquete'}</span>;
   const artes = artesEscritas(c);
   const adiantar = useMemo(() => adiantarNoCard(c.producao ?? c.id, cliqueDeAbrir), [c.producao, c.id]);
   const arrastar = acoes?.arrastar ?? null;

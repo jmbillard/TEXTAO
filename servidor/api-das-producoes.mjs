@@ -5,6 +5,7 @@
 import { separarAsAlteracoes } from '../src/modelo/alteracoes.ts';
 import { diaEmSaoPaulo, diaVizinho, diasDaSemana, periodoDosDias, segundaDaSemana } from '../src/modelo/pauta.ts';
 import { letraEVersaoDoRoteiro } from '../src/modelo/letraEVersao.ts';
+import { ehDia } from '../src/modelo/prazo.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
 
 /** O endereço da API, embaixo de /api/publico/ (o Bypass do Access é só para `api/publico/producoes`). */
@@ -14,8 +15,6 @@ export const DIAS_NO_MAXIMO = 31;
 /** Os pedidos aceitos (com o token certo) em cada minuto; passados eles, 429 até o minuto virar. */
 export const PEDIDOS_POR_MINUTO = 30;
 
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
-const ehDia = (d) => DIA_ISO.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 const erro = (mensagem) => Object.assign(new Error(mensagem), { status: 400 });
 
 /**

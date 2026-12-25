@@ -16,7 +16,7 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { ehAClaquete, SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
-import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, nomeSemOCodigoSolto } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, comAsProducoes, ehSoProducao, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
@@ -439,13 +439,14 @@ function dadosDoCard(c: CardDaSemana) {
   const { r, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   // #508: a letra e a versão do roteiro escritas no fim do nome vão só no selo da versão
-  const naTela = nomeESeloNaTela(claqueteParaMostrar(r.meta, andamento, r.id), marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
+  const versoes = versoesDoResumo(r);
+  const naTela = nomeESeloNaTela(nomeSemOCodigoSolto(claqueteParaMostrar(r.meta, andamento, r.id), versoes.lista, true), marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
   // o card simulado do roteiro de exemplo, no fim do tour: não é um card do Trello
   const doTour = ehDoTour(r.id);
   return {
     naTela,
     claquete: naTela.nome || r.meta.titulo || 'Sem claquete',
-    versoes: versoesDoResumo(r),
+    versoes,
     doTour,
     // #455: a Produção do card, que o clique abre direto no card completo
     producao: doTour ? null : (andamento?.producao ?? null),
@@ -519,11 +520,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />
         {menuDoApelido}
-        {tirar && (
-          <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
-            <Icone nome="lixo" tam={11} traco={2.4} />
-          </button>
-        )}
       </div>
     );
   }
@@ -637,7 +633,8 @@ function NoTrello({ lista, todas, pedirSemana, andamento, abrir, tirar, corrigir
   const agora = diaDeBrasilia();
   const hoje = isoLocal(agora);
   useEffect(() => pedirSemana(criterio, deslocamento), [pedirSemana, criterio, deslocamento]);
-  const semana = montarSemana(lista, andamento, agora, troca.mostrada, criterio);
+  // a conta passa por todas as Produções lidas: só quando muda o que entra nela, não a cada passo da troca de semana
+  const semana = useMemo(() => montarSemana(lista, andamento, agora, troca.mostrada, criterio), [lista, andamento, hoje, troca.mostrada, criterio]); // eslint-disable-line react-hooks/exhaustive-deps
   // os "dias anteriores" são só os dos roteiros enviados daqui: as outras Produções são lidas semana a semana
   const s = { ...semana, anteriores: semana.anteriores.map((d) => ({ ...d, cards: d.cards.filter((c) => !ehSoProducao(c.r)) })).filter((d) => d.cards.length) };
   // o período conta, pelas datas, até a semana na tela (também quando o critério muda o começo da semana: por entrada,
@@ -717,7 +714,8 @@ function NoTrello({ lista, todas, pedirSemana, andamento, abrir, tirar, corrigir
       noDiaDaExibicao={criterio === 'exibicao'}
       aberto={aberto?.id === c.r.id}
       abrirCard={(origem, noApelido = false) => setAberto({ id: c.r.id, noApelido, origem })}
-      tirar={ehSoProducao(c.r) ? undefined : () => tirar(c.r)}
+      // com Produção, tirar apagaria o roteiro e o card continuaria na Agenda
+      tirar={c.andamento?.producao ? undefined : () => tirar(c.r)}
     />
   );
   // a pílula das prioridades (#285), a mesma de "sem designer" e "meus cards" das Produções
@@ -860,7 +858,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const [andamentoLido, setAndamentoLido] = useState(false);
   // a Agenda mostra todas as Produções, não só as dos roteiros enviados daqui
   const criterioDaAgenda: CriterioDaAgenda = aba.atual === 'banco' ? 'exibicao' : aba.atual;
-  const producoesDaAgenda = useProducoesNaAgenda(criterioDaAgenda);
+  const relerProducoes = useRef(() => {});
   // a leitura mais nova vence (#352): a resposta de uma leitura antiga que chega depois não desfaz a mudança ao vivo
   const leituraDoAndamento = useRef(0);
   const lerOAndamento = useCallback(() => {
@@ -874,7 +872,6 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const carregar = () => {
     // o andamento junto, sem esperar a lista voltar (#352); na primeira leitura, ele espera saber se há roteiro
     const comAndamento = haRoteiros.current && document.visibilityState === 'visible' ? lerOAndamento() : null;
-    if (document.visibilityState === 'visible') producoesDaAgenda.reler();
     const lista = armazenamento.listar().then(
       (l) => {
         // a leitura igual à tela não redesenha a Fila
@@ -883,6 +880,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       },
       () => setNaoLeu(true),
     );
+    if (document.visibilityState === 'visible') relerProducoes.current();
     return Promise.all([lista, comAndamento]);
   };
   useEffect(() => {
@@ -899,6 +897,11 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       window.removeEventListener(PRIORIDADE_MUDOU, ler);
     };
   }, [temRoteiros, lerOAndamento]);
+  // sem o andamento, não se sabe qual Produção cada enviado já mostra: as outras esperam por ele (e os primeiros cards,
+  // que vêm com ele, não esperam por elas no servidor)
+  const sabeOsRepetidos = roteiros !== null && (andamentoLido || !roteiros.some(noTrello));
+  const producoesDaAgenda = useProducoesNaAgenda(criterioDaAgenda, sabeOsRepetidos);
+  relerProducoes.current = producoesDaAgenda.reler;
   useEffect(() => {
     void carregar();
   }, [chegou]);
@@ -1144,9 +1147,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const paraRevisar = todos.filter((r) => pendente.has(r.id) && pedeRevisao(r)).length;
   // #458: a busca do card, uma regra só (a mesma das Produções e do Hoje): o roteiro pelo nome, a atração e as keys, as
   // pessoas; o card da Produção dele (a Agenda) também pelo apelido, as campanhas e os caminhos
-  // sem o andamento, não se sabe qual Produção cada enviado já mostra: as outras esperam por ele
-  const semRepetir = andamentoLido || !todos.some(noTrello);
-  const agenda = comAsProducoes(todos.filter(noTrello), andamento, semRepetir ? producoesDaAgenda.cards : []);
+  const agenda = comAsProducoes(todos.filter(noTrello), andamento, sabeOsRepetidos ? producoesDaAgenda.cards : []);
   const achado = (r: Resumo) => !termo || bateNoRoteiroDaTela(busca, [r.meta.claquete, r.meta.titulo, r.meta.redator, r.meta.editor, apelidoDoRoteiro(r.id)], r.meta.programa) || (!!agenda.andamento[r.id]?.card && bateNoCardDaTela(agenda.andamento[r.id].card!, busca));
   const visiveis = todos
     .filter(achado)

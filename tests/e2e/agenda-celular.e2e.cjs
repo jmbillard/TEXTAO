@@ -1791,6 +1791,134 @@ async function gestoNaSemana(navegador, url, conferir) {
   }
 }
 
+/* ---------- todas as Produções na Agenda ---------- */
+
+/** Os nomes que dão trabalho à coluna estreita, com a praça e a letra; a data é a de depois de amanhã. */
+const NOMES_DIFICEIS = [
+  ['Feira {d} (AH)', 'G5'],
+  ['Feira {d} (AH)', 'SP'],
+  ['Feira Letra {d} - D', 'SP'],
+  ['Feira Dupla {d} RJ (AH)', 'RJ'],
+  ['Dobro {d} AH (AH)', 'RJ'],
+  ['{d} Especial da Virada do Ano com nome longo depois da data inteira', 'RJ'],
+  ['Festa {d} com um complemento bem comprido depois da data que não acaba (AH)', 'RJ'],
+  ['CHAMADA_COMPRIDA_DO_ESPECIAL_DE_FIM_DE_ANO_COM_MUITAS_PALAVRAS_{d} (NAH)', 'SP'],
+  ['Superincrivelmentecompridasemnenhumespaconomeio {d} (AH)', 'RJ'],
+  ['VT Institucional da Casa Fictícia {d}', 'RJ'],
+];
+
+/**
+ * A Agenda com todas as Produções: uma leitura só ao abrir; o nome em até três linhas em toda largura, com a data e a
+ * praça à vista e o "…" só no corte; as medidas em lote (nada de medir e escrever card a card); a lixeira só no card do
+ * roteiro sem Produção, sem cobrir nada no toque; nada passa da janela a 601 px.
+ */
+async function todasAsProducoes(navegador, url, db, conferir) {
+  const dia = diaMais(2);
+  const dm = `${dia.getDate()}/${dia.getMonth() + 1}`;
+  const agora = new Date().toISOString();
+  const por = db.prepare("INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, exibicao_em, entrada_em, criada_em, atualizada_em, designers, artes) VALUES (?, ?, ?, 'produzindo', ?, ?, ?, ?, '[]', '[]')");
+  const ids = [];
+  for (let volta = 0; volta < 4; volta++)
+    NOMES_DIFICEIS.forEach(([nome, praca], i) => {
+      const id = `agdprod${volta}x${i}`;
+      ids.push(id);
+      por.run(id, nome.replace('{d}', dm), praca, isoLocal(dia), agora, agora, agora);
+    });
+  const larguras = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['janela estreita', { viewport: { width: 1024, height: 900 } }],
+    ['tablet', { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }],
+    ['601 px', { viewport: { width: 601, height: 900 }, hasTouch: true, isMobile: true }],
+    ['celular', aparelho('iPhone 13')],
+  ];
+  try {
+    for (const [nome, opcoes] of larguras) {
+      const rotulo = (t) => `Produções na Agenda, ${nome}: ${t}`;
+      const { ctx, p } = await contexto(navegador, 'about:blank', opcoes);
+      // cada leitura da Fila (ao abrir e a cada aviso do servidor) lê o andamento e a Agenda uma vez
+      const pedidos = { andamento: 0, agenda: 0 };
+      p.on('request', (r) => {
+        if (/\/api\/andamento/.test(r.url())) pedidos.andamento++;
+        if (/\/api\/producoes\/agenda/.test(r.url())) pedidos.agenda++;
+      });
+      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+      // quantas vezes uma medida do nome vem logo depois de um nome escrito
+      await ctx.addInitScript(() => {
+        window.__idas = 0;
+        let escreveu = false;
+        const altura = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+        const CAIXA = '.prod-claquete, .card-semana-claquete';
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+          ...altura,
+          get() {
+            if (escreveu && this.matches(CAIXA)) {
+              window.__idas++;
+              escreveu = false;
+            }
+            return altura.get.call(this);
+          },
+        });
+        const trocar = Element.prototype.replaceChildren;
+        Element.prototype.replaceChildren = function (...filhos) {
+          if (this.closest(CAIXA)) escreveu = true;
+          return trocar.apply(this, filhos);
+        };
+      });
+      try {
+        await p.goto(url);
+        await p.waitForSelector('.secao-trello .sanfona .card-semana-producao, .secao-trello .sanfona .card-semana');
+        await p.waitForTimeout(1500);
+        conferir(pedidos.agenda > 0 && pedidos.agenda <= pedidos.andamento, rotulo(`uma leitura da Agenda por leitura da Fila (${pedidos.agenda} de ${pedidos.andamento})`));
+        const idas = await p.evaluate(() => window.__idas);
+        conferir(idas <= 5, rotulo(`os nomes medidos em lote (${idas} idas e voltas, ${ids.length} Produções)`));
+        await abrirODiaDaAgenda(p, isoLocal(dia));
+        await p.waitForTimeout(600);
+        const vistos = await p.evaluate((ids) => {
+          const cards = [...document.querySelectorAll('.secao-trello .sanfona .card-semana-producao')].filter((c) => ids.some((id) => c.dataset.card === `producao:${id}`) && c.getClientRects().length);
+          return cards.map((c) => {
+            const q = c.querySelector('.prod-claquete');
+            return { id: c.dataset.card.slice(9), texto: q.innerText.replace(/\s+/g, ' ').trim(), linhas: Math.round(q.offsetHeight / parseFloat(getComputedStyle(q).lineHeight)), passa: q.scrollWidth > q.clientWidth + 1 };
+          });
+        }, ids);
+        conferir(vistos.length === ids.length, rotulo(`cada Produção é um card (${vistos.length} de ${ids.length})`));
+        const ruins = vistos.filter((v) => v.linhas > 3 || v.passa || !v.texto.includes(dm));
+        conferir(!ruins.length, rotulo(`o nome em até três linhas, com a data à vista (${JSON.stringify(ruins.slice(0, 3))})`));
+        const nomeDe = (i) => vistos.find((v) => v.id === `agdprod0x${i}`)?.texto;
+        if (nome === 'computador') {
+          const inteiros = [0, 1, 2, 3, 4].map(nomeDe);
+          conferir(JSON.stringify(inteiros) === JSON.stringify([`Feira ${dm} (AH)`, `Feira ${dm} SP (AH)`, `Feira Letra ${dm} SP D`, `RIO Feira Dupla ${dm} (AH)`, `RIO Dobro ${dm} (AH)`]), rotulo(`o nome com a praça, a letra e o código uma vez só (${inteiros.join(' | ')})`));
+          conferir(nomeDe(5).startsWith(`RIO ${dm} Especial`) && nomeDe(5).endsWith('…'), rotulo(`o que começa pela data encurta só no fim ("${nomeDe(5)}")`));
+          conferir(nomeDe(6).startsWith(`RIO Festa ${dm} com `) && nomeDe(6).endsWith('… (AH)'), rotulo(`o texto depois da data encurta antes do código ("${nomeDe(6)}")`));
+        }
+        const lixeiras = await p.evaluate(() => {
+          const lixos = [...document.querySelectorAll('.secao-trello .card-lixo')].filter((l) => l.getClientRects().length);
+          const cobre = [];
+          for (const l of lixos) {
+            const b = l.getBoundingClientRect();
+            const c = l.closest('[data-card]');
+            const textos = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+            for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+              if (l.contains(t) || !t.data.trim()) continue;
+              const g = document.createRange();
+              g.selectNodeContents(t);
+              if ([...g.getClientRects()].some((r) => r.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom)) cobre.push(t.data);
+            }
+          }
+          return { quantas: lixos.length, comProducao: document.querySelectorAll('.card-semana-producao .card-lixo').length, cobre };
+        });
+        conferir(!lixeiras.comProducao, rotulo('sem lixeira no card com Produção'));
+        if (opcoes.hasTouch) conferir(nome === 'celular' ? lixeiras.quantas === 0 : !lixeiras.cobre.length, rotulo(`no toque, a lixeira não cobre texto (${lixeiras.quantas} à vista; ${lixeiras.cobre.join(', ')})`));
+        const passam = await p.evaluate(() => [...document.querySelectorAll('.secao-trello-topo *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className));
+        conferir(!passam.length, rotulo(`o topo da Agenda cabe na janela (${passam.join(', ')})`));
+      } finally {
+        await ctx.close();
+      }
+    }
+  } finally {
+    db.prepare("DELETE FROM producoes WHERE id LIKE 'agdprod%'").run();
+  }
+}
+
 async function principal() {
   const amb = await subir();
   // a agenda mora na Fila, em #/designer (a raiz é o Hoje, #269)
@@ -1860,6 +1988,9 @@ async function principal() {
       await capturasDaSanfona(navegador, amb.url);
       return void (await diaCheio(navegador, amb.url, amb.api, conferir));
     }
+    // SO=producoes roda só as Produções na Agenda (os nomes, a lixeira, a leitura)
+    await todasAsProducoes(navegador, amb.url, amb.db, conferir);
+    if (process.env.SO === 'producoes') return;
     await sanfonaNaAgenda(navegador, amb.url, conferir);
     await capturasDaSanfona(navegador, amb.url);
     await computador(navegador, amb.url, conferir);

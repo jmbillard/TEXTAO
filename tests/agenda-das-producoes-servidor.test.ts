@@ -98,8 +98,8 @@ describe('GET /api/producoes/agenda', () => {
     expect(await ids(await pedir(`${SEMANA}&criterio=exibicao`, ANA))).toEqual(['deSaoPaulo', 'doRio']);
   });
 
-  it('recusa o pedido sem datas, o período longo demais e o critério desconhecido', async () => {
+  it('recusa o pedido sem datas, a data impossível, o período longo demais e o critério desconhecido', async () => {
     const pedir = await comServidor(abrirBanco(':memory:'));
-    for (const q of ['criterio=exibicao', 'de=2026-12-01&ate=2027-03-01&criterio=exibicao', `${SEMANA}&criterio=outro`]) expect((await pedir(q)).status).toBe(400);
+    for (const q of ['criterio=exibicao', 'de=2026-12-01&ate=2027-03-01&criterio=exibicao', `${SEMANA}&criterio=outro`, 'de=2026-13-45&ate=2026-12-13&criterio=exibicao', 'de=2026-12-07&ate=2026-13-45&criterio=exibicao', 'de=2026-02-30&ate=2026-03-05&criterio=exibicao']) expect((await pedir(q)).status).toBe(400);
   });
 });

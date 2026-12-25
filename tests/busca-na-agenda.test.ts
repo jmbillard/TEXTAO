@@ -12,11 +12,12 @@ describe('bateNaAgenda', () => {
     ['Produção de SP', roteiro('', 'SP'), comCard('Feira 28/12 (AH)', 'SP'), 'Feira 28/12 SP (AH)'],
     ['Produção do Rio', roteiro('', 'RJ'), comCard('Feira 28/12 (AH)', 'RJ'), 'RIO Feira 28/12 (AH)'],
     ['roteiro sem Produção, de SP', roteiro('Feira 28/12 (AH)', 'SP'), undefined, 'Feira 28/12 SP (AH)'],
+    ['o código escrito duas vezes no nome aparece uma', roteiro('', 'SP'), comCard('Dobro 28/12 AH (AH)', 'SP'), 'Dobro 28/12 SP (AH)'],
   ];
 
   it.each(casos)('%s: pelo nome inteiro como aparece e pela praça', (_, r, a, visto) => {
     const praca = visto.startsWith('RIO') ? 'RIO' : 'SP';
-    for (const termo of [visto, praca, `feira ${praca}`]) expect(bateNaAgenda(termo, r, a), termo).toBe(true);
+    for (const termo of [visto, praca, `${visto.includes('Dobro') ? 'dobro' : 'feira'} ${praca}`]) expect(bateNaAgenda(termo, r, a), termo).toBe(true);
   });
 
   it('continua achando pelo nome guardado e não acha a praça dos outros', () => {

@@ -221,17 +221,17 @@ function fotografarCards(raiz: HTMLElement): Map<string, Foto> {
 const caixasQueCrescem = (raiz: HTMLElement) => [raiz, ...raiz.querySelectorAll<HTMLElement>('.sanfona .sanfona-aberto')];
 const alturasDe = (raiz: HTMLElement) => caixasQueCrescem(raiz).map((e) => e.getBoundingClientRect().height);
 
-/** As caixas em volta do card que o cortariam no voo deixam de cortar; a que já rola fica como está. Devolve o desfazer. */
-function semCorte(card: HTMLElement, raiz: HTMLElement): (() => void)[] {
-  const desfazer: (() => void)[] = [];
-  for (let p = card.parentElement; p && p !== raiz; p = p.parentElement) {
+/** As caixas em volta dos cards que os cortariam no voo deixam de cortar; a que já rola fica como está. Devolve o
+    desfazer. Lê todas antes de mudar a primeira. */
+function semCorte(cards: Iterable<HTMLElement>, raiz: HTMLElement): (() => void)[] {
+  const caixas = new Set<HTMLElement>();
+  for (const card of cards) for (let p = card.parentElement; p && p !== raiz && !caixas.has(p); p = p.parentElement) caixas.add(p);
+  const cortam = [...caixas].filter((p) => {
     const o = getComputedStyle(p);
-    if ((o.overflowX === 'visible' && o.overflowY === 'visible') || p.scrollTop || p.scrollHeight > p.clientHeight + 1) continue;
-    const caixa = p;
-    caixa.style.overflow = 'visible';
-    desfazer.push(() => (caixa.style.overflow = ''));
-  }
-  return desfazer;
+    return (o.overflowX !== 'visible' || o.overflowY !== 'visible') && !p.scrollTop && p.scrollHeight <= p.clientHeight + 1;
+  });
+  for (const p of cortam) p.style.overflow = 'visible';
+  return cortam.map((p) => () => (p.style.overflow = ''));
 }
 
 /** `--dobra`, em ms. */
@@ -266,7 +266,7 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
     const agora = new Map<string, HTMLElement>();
     for (const c of el.querySelectorAll<HTMLElement>(VOA)) if (naTela(c)) agora.set(chaveDe(c), c);
     // antes de encolher as caixas: o que rola se mede na altura final
-    const desfazer = [...agora.values()].flatMap((c) => semCorte(c, el));
+    const desfazer = semCorte(agora.values(), el);
     // as alturas, antes das posições: o voo sai de onde o card estava com as caixas ainda na altura de antes
     const novas = alturasDe(el);
     caixasQueCrescem(el).forEach((caixa, i) => {
@@ -276,6 +276,11 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
       vao(caixa.animate([{ height: `${de}px`, ...solta }, { height: `${novas[i]}px`, ...solta }], { duration: dobraEmMs(caixa), easing: SUAVE }));
     });
 
+    // todas as posições (a rolagem também) lidas antes de o primeiro card voar: mudar um e medir o seguinte refaz o
+    // estilo a cada card
+    const [rolouX, rolouY] = [scrollX, scrollY];
+    const b = camada.current?.getBoundingClientRect();
+    const lugares = new Map([...agora].map(([id, c]) => [id, c.getBoundingClientRect()]));
     for (const [id, c] of agora) {
       const f = foto.cards.get(id);
       if (!f) {
@@ -285,9 +290,9 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
       }
       const pe = c.querySelector<HTMLElement>('.card-outra');
       if (pe) vao(pe.animate([{ opacity: 0, transform: 'translateY(-2px)' }, { opacity: 1, transform: 'none' }], { duration: PE_MS, easing: SUAVE }));
-      const r = c.getBoundingClientRect();
-      const dx = f.x - (r.left + scrollX);
-      const dy = f.y - (r.top + scrollY);
+      const r = lugares.get(id)!;
+      const dx = f.x - (r.left + rolouX);
+      const dy = f.y - (r.top + rolouY);
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       // um arco leve: quem vai longe sobe um pouco no meio do caminho, por cima dos outros
       const arco = Math.min(18, Math.hypot(dx, dy) * 0.04);
@@ -304,8 +309,7 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
 
     // saiu da agenda à vista: um fantasma no lugar antigo anda 10px para trás e some
     const base = camada.current;
-    if (base) {
-      const b = base.getBoundingClientRect();
+    if (base && b) {
       for (const [id, f] of foto.cards) {
         if (agora.has(id) || !f.aVista) continue;
         const g = f.el.cloneNode(true) as HTMLElement;
@@ -319,7 +323,7 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
           fantasma.className = 'semana-avulsa';
           fantasma.append(g);
         }
-        Object.assign(fantasma.style, { position: 'absolute', left: `${f.x - (b.left + scrollX)}px`, top: `${f.y - (b.top + scrollY)}px`, width: `${f.largura}px`, margin: '0' });
+        Object.assign(fantasma.style, { position: 'absolute', left: `${f.x - (b.left + rolouX)}px`, top: `${f.y - (b.top + rolouY)}px`, width: `${f.largura}px`, margin: '0' });
         base.appendChild(fantasma);
         const a = fantasma.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-ANDA_PX * lado}px)` }], { duration: SOME_MS, easing: 'ease-out', fill: 'forwards' });
         const tirar = () => fantasma.remove();

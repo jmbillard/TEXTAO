@@ -326,10 +326,15 @@ export function nomeNaTela(nome: string): string {
  */
 export function nomeESeloNaTela(nome: string, marca = ''): { nome: string; selo: string } {
   const texto = nomeNaTela(nome);
-  let lido = letraEVersaoNoFimDoNome(texto);
+  // "Feira 26/12 - D": sem a letra, o traço que a separava também sai
+  const semALetra = (t: string) => {
+    const l = letraEVersaoNoFimDoNome(t);
+    return l && { ...l, nome: l.nome.replace(/\s+[-–]$/, '') };
+  };
+  let lido = semALetra(texto);
   if (!lido) {
     const semPraca = semPracaNoFim(texto);
-    const antes = semPraca !== texto ? letraEVersaoNoFimDoNome(semPraca) : null;
+    const antes = semPraca !== texto ? semALetra(semPraca) : null;
     if (antes) lido = { nome: `${antes.nome}${texto.slice(semPraca.length)}`, marca: antes.marca };
   }
   return { nome: lido?.nome ?? texto, selo: marca || lido?.marca || '' };
