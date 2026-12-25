@@ -95,7 +95,7 @@ async function preparado({ caioComMembro = true, producaoDaArte = linhas(), atra
     abrirPg: teable.abrirPg,
     esperaDoAviso: 0,
     cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }),
-    trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, dormir: async () => {}, buscar: (u: string, i?: RequestInit) => (u.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(u, i) : t.buscar(u, i)) }),
+    trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: (u: string, i?: RequestInit) => (u.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(u, i) : t.buscar(u, i)) }),
   });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));

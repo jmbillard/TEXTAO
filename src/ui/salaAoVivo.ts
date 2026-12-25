@@ -44,8 +44,10 @@ const FECHAR_MS = 3000;
  * Fecha a sala de vez: sem destruir a conexão e o documento, os relógios deles seguem rodando e seguram o texto na
  * memória. Se falta gravar algo desta aba, só destrói quando o servidor recebeu tudo: a conexão que fecha limpa entregou
  * o que levava; a que estava caída (ou muda, com a rede fora) conecta de novo, sem presença, até entregar.
+ * O texto é de quem digitou (`autor`, o e-mail): com outra pessoa na sessão, o servidor recusa e a sala segue tentando. Se
+ * o documento de onde ele saiu não existe mais (substituído ou apagado), o servidor encerra, e a sala para.
  */
-export function fecharSala(sala: Sala) {
+export function fecharSala(sala: Sala, autor: string) {
   const { provedor, doc } = sala;
   let prazo: ReturnType<typeof setTimeout> | undefined;
   let muda: ReturnType<typeof setTimeout> | undefined;
@@ -78,6 +80,12 @@ export function fecharSala(sala: Sala) {
       // quem saiu não aparece mais no roteiro, nem repassa a presença da sala que ele abrir de novo
       provedor.awareness.destroy();
       provedor.maxBackoffTime = 10_000;
+      provedor.params = { ...provedor.params, entrega: autor };
+      // nem passa o texto às outras abas deste navegador, que o mandariam com o nome de quem está nelas
+      provedor.disableBc = true;
+      // a conexão que já estava abrindo não diz que é entrega: larga dela e abre outra
+      provedor.disconnect();
+      provedor.on('closed', destruir);
       provedor.on('sync', (ok: boolean) => ok && entregar());
     }
     provedor.connect();
@@ -136,7 +144,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
       pararDeOuvir();
-      saindo.set(sala, setTimeout(() => fecharSala(sala)));
+      saindo.set(sala, setTimeout(() => fecharSala(sala, email)));
     };
   }, [sala, email, nome]);
 

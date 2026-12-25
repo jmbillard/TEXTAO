@@ -591,10 +591,11 @@ export function chaveDaClaquete(claquete: string): string {
 /**
  * A chave da claquete para cruzar dentro do PROMeiro (a pauta da edição com as Produções, as Duplicadas): a de
  * `chaveDaClaquete`, sem também o (M) do padrão das versões. O PROMeiro grava "(M)" onde vinha "(MES)" ou "(MÊS)"
- * (#118), e a fórmula do Teable não conhece o (M): para cruzar com a key do Teable, vale `chaveDaClaquete`.
+ * (#118), e a fórmula do Teable não conhece o (M): para cruzar com a key do Teable, vale `chaveDaClaquete`. Com M, só
+ * sai o que está escrito como código: sem letra repetida e não colado antes da data ("Gala(Mm)7/2" é nome).
  */
 export function chaveDaClaqueteNoPadrao(claquete: string): string {
-  return chaveSemAsVersoes(claquete, /\([PNAHDM/+\s]+\)/g);
+  return chaveSemAsVersoes(claquete, /\([PNAH/+D\s]+\)|\((?![^()]*([PNAHDM])[^()]*\1)[PNAHDM/+\s]+\)(?!\s*\d)/g);
 }
 
 function chaveSemAsVersoes(claquete: string, versoes: RegExp): string {

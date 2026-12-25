@@ -6,8 +6,8 @@
 
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { MARCA_TODAS, pracasDaConfiguracao, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro.ts';
-import { colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, linhaDaPauta, nomeDoEditor, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
+import { chaveDoNome, chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro.ts';
+import { codigoDasVersoes, colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, lerVersoesConhecidas, linhaDaPauta, nomeDoEditor, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
 
 const NOME = /^[A-Za-z0-9_]+$/;
 const DIAS = 45; // a mesma chave volta a existir no ano seguinte ("QUEM AMA 20 11"); só vale a pauta recente
@@ -151,18 +151,25 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return achada && { editor: achada.editor, claquete: achada.claquete };
   }
 
-  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos. */
+  /** As claquetes da planilha pelo nome no padrão (`chaveSemAsVersoes`, #334), refeitas no máximo a cada 30 segundos.
+      A linha "28/12 (N)" vem também em `letra:… 28 12 N`: é assim que a pauta grava a Produção "28/12 N". */
   let planilha = { em: 0, porChave: new Map() };
   function planilhaPorChave() {
     if (Date.now() - planilha.em < 30_000) return planilha.porChave;
     const porChave = new Map();
     const quando = new Map();
+    const guardar = (k, t, dia) => {
+      if (quando.has(k) && quando.get(k) > dia) return;
+      porChave.set(k, t);
+      quando.set(k, dia);
+    };
     const por = (texto, dia) => {
       const t = String(texto ?? '').trim();
       const k = t && chaveSemAsVersoes(t, pracas);
-      if (!k || (quando.has(k) && quando.get(k) > dia)) return;
-      porChave.set(k, t);
-      quando.set(k, dia);
+      if (!k) return;
+      guardar(k, t, dia);
+      const letra = /^\(([MPNH])\)$/.exec(codigoDasVersoes(lerVersoesConhecidas(t, dia).versoes))?.[1];
+      if (letra) guardar(`letra:${k} ${letra}`, t, dia);
     };
     for (const p of vocabulario?.naHora?.()?.pauta ?? []) por(p.claquete, '');
     for (const bruta of copia?.ler(COPIA_DAS_LINHAS)?.dados?.linhas ?? []) por(bruta.claquete, String(bruta.dia ?? ''));
@@ -278,8 +285,10 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
      * (vocabulario.mjs). Na mesma chave, vale a linha mais recente. '' sem a linha.
      */
     claqueteDaPlanilha(claquete) {
-      const k = claquete ? chaveSemAsVersoes(String(claquete), pracas) : '';
-      return (k && planilhaPorChave().get(k)) || '';
+      const k = claquete ? chaveDoNome(String(claquete), pracas) : '';
+      if (!k) return '';
+      const linhas = planilhaPorChave();
+      return linhas.get(k) || linhas.get(`letra:${k}`) || '';
     },
     /** Quem está com a claquete. A grafia só vem quando a chave bate inteira. */
     async achar(chave) {

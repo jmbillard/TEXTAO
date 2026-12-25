@@ -1105,7 +1105,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     l.k === 'claquete' ? (
                       <ResumoNoHoje
                         id={`escalar-${l.c.chave}`}
-                        titulo={<span className="prod-claquete"><NomeDaClaquete naPauta nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
+                        titulo={<span className="prod-claquete"><NomeDaClaquete naPauta daProducao nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
                         estado={l.c.etapa}
                         botao={destinos.length > 0 && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
                       >
