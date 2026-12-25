@@ -37,6 +37,7 @@ export function BancoNaAgenda({ abas, ...banco }: { abas: ReactNode } & Omit<Com
               )
             }
             nav={t.vista}
+            navNaConta
           />
         )}
       />

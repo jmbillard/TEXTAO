@@ -224,6 +224,26 @@ export function nomeSemOCodigo(nome: string): string {
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
 }
 
+/** As letras do dia que, sozinhas no fim do nome, são o código: a chamada não chega a elas. O D é a quarta chamada. */
+const LETRA_SOLTA_E_CODIGO = /^[MPNH]$/;
+
+/**
+ * O nome da claquete nas listas da pauta, onde o código solto depois da data ("Feira 28/12 AH", também antes da praça)
+ * é a mesma informação do sufixo: sai do nome quando há sufixo, para o código não aparecer duas vezes. Sem versão, o
+ * nome como está. A letra da chamada fica no nome, também quando é igual ao código ("Feira 28/12 D" com "(D)"); só M,
+ * P, N e H sozinhos saem, e quando são o código do sufixo.
+ */
+export function nomeSemOCodigoSolto(nome: string, versoes: readonly Versao[]): string {
+  const sufixo = sufixoDasVersoes(versoes);
+  if (!sufixo) return nome;
+  const texto = nomeNaTela(nome);
+  const semPraca = lerVersoesConhecidas(texto, '').versoes.length ? texto : semPracaNoFim(texto);
+  const { versoes: soltas, semVersao } = lerVersoesConhecidas(semPraca, '');
+  const letra = letraEVersaoNoFimDoNome(semPraca)?.marca;
+  if (!soltas.length || (letra && !(LETRA_SOLTA_E_CODIGO.test(letra) && sufixo === `(${letra})`))) return texto;
+  return `${semVersao}${texto.slice(semPraca.length)}`;
+}
+
 /** Um código conhecido das versões entre parênteses no fim ("(AH)", "( dia )", "(MNT)"). */
 const CODIGO_ENTRE_PARENTESES = /\s*\(\s*([^()]*?)\s*\)$/u;
 const ehCodigoConhecido = (bruto: string) => {

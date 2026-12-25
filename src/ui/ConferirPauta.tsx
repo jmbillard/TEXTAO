@@ -1,8 +1,10 @@
+import { useContext } from 'react';
 import { temConector } from '../dados/armazenamento';
 import { conferirODia, type AlvoDaPendencia, type Pendencia } from '../modelo/conferenciaDaEscala';
 import { TituloDaPagina } from './TituloDaPagina';
 import { Riscado } from './Riscado';
 import { NomeComVersoes } from './CodigoDasVersoes';
+import { VersoesNoMontar } from './ColunaDaPauta';
 import { horarioNoPadrao, lerDemanda, type DiaDaEscala, type PosicaoDaEscala, type PublicacaoDoDia } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaEHoraEmSaoPaulo, diaVizinho, horaEmSaoPaulo } from '../modelo/pauta';
@@ -163,6 +165,7 @@ interface PropsDaPublicada {
 
 /** Depois de publicar: o carimbo, o resumo do que foi publicado, o Desfazer e a pauta do dia por turno. */
 export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara }: PropsDaPublicada) {
+  const versoesDoTexto = useContext(VersoesNoMontar);
   const ps = semLinhaVazia(posicoes);
   const n = placar(ps, recado);
   const semEditor = ps.filter((p) => !p.editor.trim()).reduce((k, p) => k + p.demandas.length, 0);
@@ -222,11 +225,12 @@ export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara
                         return l.tipo === 'claquete' ? (
                           <li key={d.id} className="pub-item pub-claquete">
                             {/* o código no fim do nome, uma vez só, se a pessoa liga (#152) */}
-                            <NomeComVersoes nome={l.padrao} versoes={l.versoes} de="da claquete" />
+                            <NomeComVersoes nome={l.padrao} versoes={versoesDoTexto(d.texto).lista} de="da claquete" />
                           </li>
                         ) : (
                           <li key={d.id} className="pub-item pub-tarefa">
-                            {d.texto}
+                            {/* a claquete do roteiro sem data no nome (#515) também sabe as versões */}
+                            <NomeComVersoes nome={d.texto} versoes={versoesDoTexto(d.texto).lista} de="da claquete" />
                           </li>
                         );
                       })}

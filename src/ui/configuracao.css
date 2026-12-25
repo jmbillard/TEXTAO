@@ -605,6 +605,9 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 /* os filtros não encostam na lista que filtram */
 .cfg-pessoas-aba .cfg-filtros + .cfg-tabela-pessoas { margin-top: 8px; }
 .cfg-filtros + .cfg-tabela-atracoes { margin-top: 16px; }
+/* a categoria de nome comprido quebra dentro da pílula */
+.banco-atracoes-corpo > .cfg-filtros .cfg-filtro { max-width: 100%; height: auto; min-height: 32px; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.banco-atracoes-corpo > .cfg-filtros .cfg-filtro b { flex: none; }
 
 /* a tabela densa: uma grade só para o cabeçalho e as linhas (as linhas nas vagas animadas) */
 .cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
@@ -750,26 +753,38 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 /* ---------- Atrações (#220, AtracoesDaConfiguracao.tsx) ---------- */
 
 /* a key em duas atrações: o aviso no topo, no fundo levemente tingido de laranja (nunca uma faixa na borda) */
-.cfg-conflito { background: color-mix(in srgb, var(--ultra) 7%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 24%, var(--regua)); border-radius: 16px; padding: 16px 20px; margin-bottom: 10px; }
+.cfg-conflito { background: color-mix(in srgb, var(--ultra) 7%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 24%, var(--regua)); border-radius: 14px; padding: 16px; overflow-wrap: anywhere; margin-bottom: 10px; }
 .cfg-conflito-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
 .cfg-conflito-topo h2 { font: 400 22px/1.15 var(--serifa); margin: 0; color: var(--tinta); }
 .cfg-conflito-topo h2 code { font: 600 0.9em var(--mono); }
 .cfg-conflito-nota { font: 400 13px var(--sans); color: var(--tinta3); }
 .cfg-conflito-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; }
-.cfg-conflito-atracoes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cfg-conflito-atracoes { min-width: 0; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .cfg-conflito-atracao { display: inline-block; padding: 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--tinta) 6%, var(--papel)); font: 500 13.5px var(--sans); color: var(--tinta); }
-.cfg-conflito-x { margin: 0 6px; color: var(--tinta2); font-weight: 600; }
-.cfg-conflito-acoes { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cfg-conflito-x { margin: 0 6px 0 0; color: var(--tinta2); font-weight: 600; }
+.cfg-conflito-acoes { min-width: 0; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cfg-conflito-fica { font: 400 13px var(--sans); color: var(--tinta3); }
 
 /* as claquetes sem atração: uma linha que abre a lista (as linhas do Sem cadastro de antes) */
 .cfg-atr-sem { padding: 0; overflow: hidden; }
-.cfg-atr-sem-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 18px; border: 0; background: none; text-align: left; font: 400 13.5px var(--sans); color: var(--tinta2); cursor: pointer; }
+/* cada aviso do banco leva o respiro até o bloco de baixo (a vaga que fecha leva o respiro junto) e a sombra dos cartões */
+.banco-atracoes-corpo > .cfg-falha, .banco-atracoes-corpo > .vaga-y > .vaga-dentro > * { margin-bottom: 16px; }
+.banco-atracoes-corpo > .vaga-y > .vaga-dentro > * { box-shadow: var(--sombra-folha); }
+.cfg-atr-sem-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; border: 0; border-radius: 13px; background: none; text-align: left; font: 400 13.5px var(--sans); color: var(--tinta2); cursor: pointer; }
+.cfg-atr-sem-topo[aria-expanded='true'] { border-radius: 13px 13px 0 0; }
+/* por dentro: o cartão corta o que passa dele */
+.cfg-atr-sem-topo:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 .cfg-atr-sem-topo b { font-weight: 600; color: var(--tinta); }
 .cfg-atr-sem-topo span { flex: 1; color: var(--tinta3); }
 .cfg-atr-sem-topo svg { transition: transform var(--medio) var(--suave); color: var(--tinta3); }
 .cfg-atr-sem-topo:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
-.cfg-atr-sem-lista { padding: 0 12px 8px; border-top: 1px solid var(--regua); animation: cfg-atr-abre 0.22s var(--suave); }
+.cfg-atr-sem-lista { padding: 0 16px 8px; border-top: 1px solid var(--regua); animation: cfg-atr-abre 0.22s var(--suave); }
+.cfg-atr-sem-lista .item-cad { padding-left: 0; }
+.cfg-atr-sem-lista .key { min-width: 0; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.cfg-atr-sem-lista .exemplos span { max-width: 100%; }
+.cfg-atr-sem-lista > .vaga-y:first-child .item-cad { border-top: 0; }
+/* os cartões dos conflitos (no celular) a 12 px da borda, por todos os lados; o último já traz os 10 px dele */
+.cfg-atr-sem-lista:has(> .vaga-y .cfg-conflito) { padding: 12px 12px 2px; }
 @keyframes cfg-atr-abre { from { opacity: 0; transform: translateY(-4px); } }
 
 /* a página Atrações (só de leitura): as categorias, as raízes, as bases e os compartilhamentos, em linhas com régua */
@@ -786,23 +801,30 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-atr-regra > b { font: 600 14.5px var(--sans); color: var(--tinta); }
 .cfg-atr-regra .bases-da-edicao { margin: 0; }
 
-/* a tabela das atrações, agrupada pela categoria: o mesmo desenho da tabela das pessoas */
-.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding-bottom: 6px; }
-.cfg-ta-cabeca, .cfg-ta-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 16px; }
-.cfg-ta-cabeca { min-height: 40px; border-bottom: 1px solid var(--regua-forte); font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-ta-titulo { padding: 16px 16px 6px; font: 600 11.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua); }
-.cfg-ta-titulo b { margin-left: 6px; font: 600 12px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--tinta2); }
+/* a tabela das atrações: os nomes das colunas em cima e cada categoria no cartão dela, com as medidas dos grupos da
+   Lista das Produções (.prod-grupos, .prod-grupo, .prod-grupo-topo e .prod-grupo-nome, em producoes.css). As colunas são
+   da tabela, e tudo dentro dela as herda (subgrid): os nomes começam onde começa o conteúdo, em todas as categorias. A categoria
+   que o filtro tira ou põe fecha ou abre a vaga dela, com o vão */
+.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; display: grid; grid-template-columns: var(--colunas); gap: 12px; --vaga-gap: 12px; }
+.cfg-ta-cabeca, .cfg-ta-grupo, .cfg-ta-titulo, .cfg-tabela-atracoes .vaga-y, .cfg-tabela-atracoes .vaga-dentro, .cfg-ta-linha { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.cfg-ta-titulo > span { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cfg-ta-grupo { --vaga-gap: 0px; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+.cfg-ta-cabeca, .cfg-ta-linha { align-items: center; padding: 0 16px; }
+.cfg-ta-cabeca { border-inline: 1px solid transparent; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-ta-titulo { padding: 10px 16px; font: 400 26px/1.15 var(--serifa); color: var(--tinta); border-bottom: 1px solid var(--regua); }
+.cfg-ta-nome { min-width: 0; overflow-wrap: anywhere; }
+.cfg-ta-titulo .prod-conta { flex: none; }
 .cfg-ta-grupo > .vaga-y + .vaga-y .cfg-ta-linha { border-top: 1px solid var(--regua); }
-/* cada categoria se separa da anterior: a régua forte e um respiro antes do título */
-.cfg-ta-grupo + .cfg-ta-grupo { margin-top: 12px; border-top: 1px solid var(--regua-forte); }
 .cfg-ta-linha { min-height: 44px; padding-top: 5px; padding-bottom: 5px; font: 400 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-ta-linha:hover, .cfg-ta-linha.aberta { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .cfg-ta-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.cfg-ta-grupo > .vaga-y:last-child .cfg-ta-linha { border-radius: 0 0 13px 13px; }
 .cfg-ta-linha.chegou { animation: cfg-atr-chegou 2.4s var(--suave); }
 @keyframes cfg-atr-chegou { 0%, 40% { background: var(--ultra-suave); } }
 .cfg-ta-linha > span { min-width: 0; }
-.cfg-ta-linha .c-nome b { font-weight: 600; color: var(--tinta); overflow-wrap: break-word; }
+.cfg-ta-linha .c-nome b { min-width: 0; font-weight: 600; color: var(--tinta); }
 .cfg-ta-linha .c-keys { display: flex; flex-wrap: wrap; gap: 4px; }
+.cfg-ta-linha .key { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .cfg-ta-linha .c-acervo { font-size: 12.5px; color: var(--tinta3); }
 .cfg-ta-linha .c-pastas { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--tinta3); }
 .cfg-tabela-atracoes .vazio-a-mao, .cfg-tabela-atracoes .nada-na-busca { padding: 14px 18px; margin: 0; }
@@ -846,13 +868,17 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-atracoes .c-acervo { display: none; }
 }
 @media (max-width: 760px) {
-  .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; }
+  .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; column-gap: 8px; }
   .cfg-tabela-atracoes .c-keys, .cfg-tabela-atracoes .c-acervo { display: none; }
-  .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; column-gap: 8px; }
+  .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; }
+  .cfg-ta-titulo { padding-inline: 12px; }
   .cfg-ta-linha { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
   .cfg-ficha-atracao { padding: 18px 16px 20px; }
   .cfg-atr-imagem-capa { width: 96px; }
   .cfg-atr-imagem-soltar.cu-soltar { min-height: 96px; }
+  .cfg-atr-sem-topo { padding-inline: 12px; }
+  .banco-atracoes-corpo > .vaga-y .cfg-conflito { padding-inline: 12px; }
+  .cfg-atr-sem-lista { padding-inline: 12px; }
   .cfg-atr-sem-topo span { display: none; }
   .cfg-atr-sem-topo b { flex: 1; }
 }
@@ -1022,7 +1048,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-secao .cfg-etiquetas > * + * .cfg-etiqueta, .cfg-secao .cfg-etiquetas > .cfg-etiqueta + .cfg-etiqueta { border-top: 1px solid var(--regua); }
 .cfg-secao .cfg-exc { background: none; border: 0; border-radius: 10px; padding: 10px 0; }
 .cfg-secao .cfg-exc.problema { background: color-mix(in srgb, var(--ultra) 7%, transparent); padding-inline: 12px; }
-.cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa, .cfg-secao .cfg-tabela-atracoes { background: none; border: 0; border-radius: 0; }
+.cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa { background: none; border: 0; border-radius: 0; }
 .cfg-secao .cfg-tp-cabeca { border-bottom: 1px solid var(--regua); background: none; border-radius: 0; }
 .cfg-secao .cfg-tp-corpo > .vaga-y:last-child .cfg-tp-linha { border-radius: 0; }
 .cfg-secao-corpo > .cfg-lig:first-child { border-top: 0; }

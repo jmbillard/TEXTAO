@@ -16,6 +16,7 @@
      feita na primeira leitura de cada filme com o cadastro (`conferir_titulo`), antes de qualquer regravação.
    O cadastro dos filmes continua no Teable; nada vai ao Trello. */
 
+import { lembrarPeloTexto } from '../src/modelo/lembrar.ts';
 import { CAMINHOS_DO_FILME, REGRA_VAZIA, anoDe, caminhoAMao, caminhosAutomaticos, caminhosQueValem, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme.ts';
 
 const PREENCHIDO = 'pastas-dos-filmes-312';
@@ -99,6 +100,14 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
     for (const k of CAMINHOS_DO_FILME) if (l[`${k}_titulo_antigo`]) c[k].tituloAntigo = l[`${k}_titulo_antigo`];
     return c;
   }
+
+  /** Os caminhos do filme gravado, lembrados pelo que os decide: o card aberto, o Hoje e a busca leem os de todos os
+      filmes, e quase nenhum mudou. */
+  const caminhosGravados = lembrarPeloTexto((decide) => {
+    const [titulo, ano, projeto_a_mao, saida_a_mao, projeto, saida] = JSON.parse(decide);
+    const c = valem({ titulo, ano, projeto_a_mao, saida_a_mao }, null, { projeto, saida });
+    return { projeto: c.projeto.caminho, saida: c.saida.caminho };
+  });
 
   /** Avisa quem espelha; o aviso que falha não desfaz a gravação. */
   const avisar = (linhas) => {
@@ -208,10 +217,9 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
         inteiro, #315, e o autocompletar). Só calcula. */
     todas: () => {
       const r = regra();
-      return q.todas.all().map((l) => {
-        const c = valem(l, null, r);
-        return { filme: l.filme, projeto: c.projeto.caminho, saida: c.saida.caminho };
-      });
+      // os tokens do dia são o mês e o ano
+      const mes = agora().toLocaleDateString('sv').slice(0, 7);
+      return q.todas.all().map((l) => ({ filme: l.filme, ...caminhosGravados(JSON.stringify([l.titulo, l.ano, l.projeto_a_mao, l.saida_a_mao, r.projeto, r.saida, mes])) }));
     },
     /** Muda a regra: o caminho automático de todos os filmes acompanha (o à mão fica). @returns quantos mudaram */
     mudarRegra(nova, quem = null) {

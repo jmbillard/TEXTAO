@@ -136,7 +136,7 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12
 export function quandoEscrito(iso: string, agora: number = Date.now()): { curto: string; completo: string } {
   if (Number.isNaN(Date.parse(iso))) return { curto: iso, completo: iso };
   const { dia, hora } = diaEHoraDoPrazo(iso);
-  const hoje = new Date(agora).toLocaleDateString('en-CA', { timeZone: FUSO });
+  const hoje = DIA_EM_SAO_PAULO.format(agora);
   const [a, m, d] = dia.split('-');
   const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
   const atras = diasEntre(dia, hoje);

@@ -1,15 +1,17 @@
 /* Comparação de dois roteiros: palavra por palavra no texto, item por item nas artes.
    Serve para decidir se o roteiro que chegou é o mesmo que já está na produção, outro, ou uma versão nova. */
+import { lembrarPeloTexto } from './lembrar.ts';
 
 /** `antigo`: num trecho igual, como ele estava escrito no texto antigo (com as quebras de linha de lá). */
 /** A arte do jeito de comparar com o acervo: sem acento, sem caixa, sem pontuação (igual ao servidor). */
-export const chaveDeArte = (texto: string) =>
+export const chaveDeArte = lembrarPeloTexto((texto) =>
   texto
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+    .trim(),
+);
 
 export type Trecho = { tipo: 'igual' | 'saiu' | 'entrou'; texto: string; antigo?: string };
 

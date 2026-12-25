@@ -7,6 +7,7 @@
    atração). Aqui, o token sem valor no contexto fica como está ({atracao}), e quem mostra marca o que falta.
    Regra pura, sem rede e sem relógio (o `agora` vem de fora); só sintaxe que o Node apaga (o servidor usa). */
 
+import { lembrarPeloTexto } from './lembrar.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
 
 export type PastaDaEdicao = 'EDIT RJ' | 'EDIT SP';
@@ -58,13 +59,15 @@ const CONHECIDOS = new Set(TOKENS.map((t) => t.nome));
 export const MESES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 
 /** O nome de pasta do Padeiro (o aepName): sem acentos e símbolos, em maiúsculas, com espaço simples. */
-export const nomeDePasta = (texto: string) =>
-  String(texto ?? '')
+export const nomeDePasta = (texto: string) => semAcentoNemSimbolo(String(texto ?? ''));
+const semAcentoNemSimbolo = lembrarPeloTexto((texto) =>
+  texto
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, ' ')
-    .trim();
+    .trim(),
+);
 
 /* Os artigos da frente do nome: os mesmos do letterOf do Padeiro (extension/client/js/attractions.js), com o "AN". A
    letra da pasta dos filmes tem de ser a mesma que o Padeiro calcula, senão os dois apontam pastas diferentes para o
