@@ -187,6 +187,26 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
     expect((await ler(marina, 'escrito-envio-1')).meta).toMatchObject({ versao: 2 });
   });
 
+  it('o que a revisão escreveu na cópia anterior, antes e depois do reenvio, fica no histórico da nova', async () => {
+    await comecarComTexto('escrito-revisado');
+    const escrito = await ler(marina, 'escrito-revisado');
+    const corpo = { roteiro: { meta: { ...escrito.meta, ...conferida() }, doc: escrito.doc } };
+    expect((await enviar(marina, 'escrito-revisado', { ...corpo, copia: 'revisado-1' })).status).toBe(201);
+    const aberta = await ler(davi, 'revisado-1');
+    const salvar = (texto: string) => davi('/api/roteiros/revisado-1', { method: 'PUT', body: JSON.stringify({ roteiro: { ...aberta, doc: { type: 'doc', content: [par([txt(texto)], {})] } }, nArtes: 0 }) });
+    expect((await salvar('ANTES DO REENVIO')).status).toBe(200);
+    expect((await enviar(marina, 'escrito-revisado', { ...corpo, copia: 'revisado-2', liberada: false })).status).toBe(201);
+    const recusado = await salvar('DEPOIS DO REENVIO');
+    expect(recusado.status).toBe(410);
+    expect(await recusado.json()).toMatchObject({ substituto: 'revisado-2', guardado: true });
+    const versoes = (await (await davi('/api/roteiros/revisado-2/versoes')).json()) as { n: number; motivo: string; por: { nome: string } }[];
+    const ficaram = versoes.filter((v) => v.motivo === 'escreveu na versão anterior');
+    const lidas = await Promise.all(ficaram.map(async (v) => JSON.stringify(await (await davi(`/api/roteiros/revisado-2/versoes/${v.n}`)).json())));
+    expect(new Set(ficaram.map((v) => v.por.nome)).size).toBe(1);
+    expect(lidas[0]).toContain('DEPOIS DO REENVIO');
+    expect(lidas[1]).toContain('ANTES DO REENVIO');
+  });
+
   it('liberada para exibição, o reenvio vira a letra B, de volta à V1', async () => {
     const escrito = await ler(marina, 'escrito-envio-1');
     const feito = await (await enviar(marina, 'escrito-envio-1', { roteiro: { meta: { ...escrito.meta, ...conferida() }, doc: escrito.doc }, copia: 'envio-brasa-3', liberada: true })).json();
