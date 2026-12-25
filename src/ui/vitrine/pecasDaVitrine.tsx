@@ -7,6 +7,8 @@ import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
+import { ParadoNaTroca } from '../LugarGuardado';
+import { EIXO_DA_SEMANA, numeroDoDia } from '../trocaDaPauta';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
@@ -109,7 +111,7 @@ import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
-import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, PeriodoQueConta, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
@@ -442,6 +444,16 @@ function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar
   return <>{children(v, setV)}</>;
 }
 
+/** O período com as setas, para ver a contagem. */
+function PeriodoComSetas() {
+  const [inicio, setInicio] = useState(() => numeroDoDia('2026-12-21'));
+  return <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={inicio} />} anterior={() => setInicio(inicio - 7)} proxima={() => setInicio(inicio + 7)} />;
+}
+const recadoDoDia = (trocando: boolean) => (
+  <ParadoNaTroca trocando={trocando} vez="2026-12-18">
+    <CartaoDeAviso rotulo="Recado do dia">Reunião geral às 10h, na ilha 4.</CartaoDeAviso>
+  </ParadoNaTroca>
+);
 /** A caixinha do desfazer no próprio palco: no app ela é fixa no pé da tela, aqui fica dentro da caixa da variação. */
 function CaixinhaNoLugar() {
   const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
@@ -1966,10 +1978,11 @@ export const VITRINE: Record<string, NaVitrine> = {
   Periodo: {
     grupo: 'listas',
     variacoes: [
-      v('mesma semana', () => <Periodo dia1={1} mes1=" de dezembro" dia2={7} mes2=" de dezembro" mesesApagados largura="suave" />),
-      v('virando o mês', () => <Periodo dia1={29} mes1="/11" dia2={5} mes2="/12" mesesApagados={false} largura="fixa" />),
+      v('mesma semana', () => <Periodo dia1={1} mes1="" dia2={7} mes2=" dez" mesesApagados />),
+      v('virando o mês', () => <Periodo dia1={29} mes1=" nov" dia2={5} mes2=" dez" mesesApagados={false} />),
     ],
   },
+  PeriodoQueConta: { grupo: 'listas', variacoes: [v('com as setas', () => <PeriodoComSetas />)] },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
   VoltarParaHoje: { grupo: 'listas', variacoes: [v('à vista', () => <VoltarParaHoje ver sentido={1} voltar={nada} />)] },
   TopoDoDia: {
@@ -2421,6 +2434,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   useFiltroDasPrioridades: { grupo: 'comportamento', sem: GANCHO },
   useContagem: { grupo: 'comportamento', sem: MOVIMENTO },
   useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
+  useSemanaPedida: { grupo: 'comportamento', sem: MOVIMENTO },
+  LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale em toda tela com a semana.' },
+  ParadoNaTroca: { grupo: 'comportamento', variacoes: [v('o dia na tela', () => recadoDoDia(false)), v('esperando o dia pedido', () => recadoDoDia(true))] },
   useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
   useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },
   useFolhasA4: { grupo: 'comportamento', sem: 'Desenha as folhas A4 atrás do editor de texto aberto: só existe com ele.' },
