@@ -58,6 +58,7 @@ import './ui/viradaDaConfiguracao.css';
 import './ui/andamento.css';
 import './ui/correcoes.css';
 import './ui/montarPauta.css';
+import './ui/lugarGuardado.css';
 import './ui/sanfona.css';
 import './ui/pauta.css';
 import './ui/campoDaIlha.css';

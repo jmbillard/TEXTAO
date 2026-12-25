@@ -333,8 +333,21 @@ function pontosDepoisDoCorte(texto: string): FichaNoTexto[] {
   });
 }
 
+/** As fichas já lidas, pelo texto do trecho: a cada tecla, a folha, a lateral e o rodapé perguntam por todos os trechos,
+    e só um mudou. O mapa recomeça ao encher. */
+const fichasLidas = new Map<string, readonly FichaNoTexto[]>();
+const MAX_FICHAS_LIDAS = 2000;
+
 /** Os timecodes e os arquivos da rede do texto, na ordem, sem se sobrepor: o timecode dentro de um caminho é do caminho. */
-export function fichasDoTexto(texto: string): FichaNoTexto[] {
+export function fichasDoTexto(texto: string): readonly FichaNoTexto[] {
+  let fichas = fichasLidas.get(texto);
+  if (!fichas) {
+    if (fichasLidas.size >= MAX_FICHAS_LIDAS) fichasLidas.clear();
+    fichasLidas.set(texto, (fichas = lerFichas(texto)));
+  }
+  return fichas;
+}
+function lerFichas(texto: string): FichaNoTexto[] {
   const candidatas = [
     ...achar(texto, RE_CAMINHO_ENTRE_ASPAS, 'arquivo'),
     ...achar(texto, RE_CAMINHO, 'arquivo'),
@@ -609,7 +622,7 @@ const contarPalavras = (s: string) => (s.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{
 /** O texto sem as fichas: o timecode e o caminho não são palavras. */
 const semFichas = (texto: string) => {
   let out = texto;
-  for (const f of fichasDoTexto(texto).reverse()) out = out.slice(0, f.ini) + ' ' + out.slice(f.fim);
+  for (const f of [...fichasDoTexto(texto)].reverse()) out = out.slice(0, f.ini) + ' ' + out.slice(f.fim);
   return out;
 };
 

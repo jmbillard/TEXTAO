@@ -21,7 +21,7 @@ vi.mock('../src/dados/armazenamento', () => ({
   roteiroDa: (l: { estado: string; roteiro?: unknown }) => (l.estado === 'ok' ? l.roteiro : undefined),
 }));
 
-import { useSalaAoVivo } from '../src/ui/salaAoVivo';
+import { fecharSala, useSalaAoVivo } from '../src/ui/salaAoVivo';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,7 +33,7 @@ function salaDeMentira() {
     on: (ev: string, f: (...a: unknown[]) => void) => void (ouvintes.get(ev) ?? ouvintes.set(ev, new Set()).get(ev)!).add(f),
     off: (ev: string, f: (...a: unknown[]) => void) => void ouvintes.get(ev)?.delete(f),
     connect: vi.fn(),
-    disconnect: vi.fn(),
+    destroy: vi.fn(),
     awareness: { on: () => {}, off: () => {}, setLocalStateField: () => {}, getStates: () => new Map() },
   };
   const sala = { doc, provedor, meta: doc.getMap('meta'), comentarios: doc.getMap('comentarios'), aoGravar: () => () => {}, pendente: () => false } as unknown as Sala;
@@ -42,6 +42,9 @@ function salaDeMentira() {
 }
 /** Põe um parágrafo no texto da sala, como se outra aba já o tivesse preenchido. */
 const comTexto = (sala: Sala) => sala.doc.getXmlFragment('doc').insert(0, [new Y.XmlElement('paragraph')]);
+
+const conexao = () => new EventTarget() as unknown as WebSocket;
+const fechou = (c: WebSocket, wasClean: boolean) => c.dispatchEvent(Object.assign(new Event('close'), { wasClean }));
 
 function editorDeMentira() {
   return { commands: { setContent: vi.fn(), focus: vi.fn() }, setEditable: vi.fn(), state: {} };
@@ -182,6 +185,56 @@ describe('a sala ao vivo', () => {
     raiz = createRoot(caixa);
     await esperar(10000);
     expect(servidor.ler).toBe(1);
-    expect(sala.provedor.disconnect).toHaveBeenCalled();
+    expect(sala.provedor.destroy).toHaveBeenCalled();
+    expect(sala.doc.isDestroyed).toBe(true);
+  });
+
+  it('com texto por entregar, só destrói depois que a conexão fecha limpa; a que cai conecta de novo e entrega', () => {
+    const { sala, sincronizar } = salaDeMentira();
+    const provedor = Object.assign(sala.provedor, { ws: conexao(), synced: true, disconnect: vi.fn() });
+    const semPresenca = vi.fn();
+    provedor.awareness.destroy = semPresenca;
+    sala.pendente = () => true;
+
+    fecharSala(sala, 'ana@empresa.com');
+    expect(provedor.disconnect).toHaveBeenCalledTimes(1);
+    expect(sala.doc.isDestroyed).toBe(false);
+    // a rede estava fora: a conexão não fecha limpa
+    fechou(provedor.ws!, false);
+    expect(sala.doc.isDestroyed).toBe(false);
+    expect(semPresenca).toHaveBeenCalledTimes(1);
+    expect(provedor.connect).toHaveBeenCalledTimes(1);
+    // reconectou numa rede muda: não espera o navegador desistir de fechar
+    provedor.ws = conexao();
+    sincronizar();
+    vi.advanceTimersByTime(3000);
+    expect(provedor.connect).toHaveBeenCalledTimes(2);
+    expect(sala.doc.isDestroyed).toBe(false);
+    // a rede voltou
+    provedor.ws = conexao();
+    sincronizar();
+    expect(sala.doc.isDestroyed).toBe(false);
+    fechou(provedor.ws, true);
+    expect(provedor.destroy).toHaveBeenCalledTimes(1);
+    expect(sala.doc.isDestroyed).toBe(true);
+    // e não sobra relógio nenhum tentando de novo
+    vi.advanceTimersByTime(2 * 60 * 60_000);
+    expect(provedor.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconectada, mas ainda sem sincronizar: o que se escreveu sem rede não foi, e a sala não se dá por entregue', () => {
+    const { sala, sincronizar } = salaDeMentira();
+    const primeira = conexao();
+    const provedor = Object.assign(sala.provedor, { ws: primeira, synced: false, disconnect: vi.fn() });
+    provedor.awareness.destroy = vi.fn();
+    sala.pendente = () => true;
+    fecharSala(sala, 'ana@empresa.com');
+    // a conexão que estava abrindo fecha limpa, mas o texto não foi por ela
+    fechou(primeira, true);
+    expect(sala.doc.isDestroyed).toBe(false);
+    Object.assign(provedor, { synced: true, ws: conexao() });
+    sincronizar();
+    fechou(provedor.ws!, true);
+    expect(sala.doc.isDestroyed).toBe(true);
   });
 });

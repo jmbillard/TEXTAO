@@ -269,8 +269,9 @@ async function naTelaDoRoteiro(navegador, url, largura, tema) {
   const erros = [];
   pg.on('pageerror', (e) => erros.push(String(e)));
   await pg.goto(`${url}#/r/${REVISAO}`);
-  await pg.waitForSelector('.area .folha .texto p', { timeout: 45000 });
   await pg.locator('aside.lado .claquete').waitFor({ timeout: 15000 });
+  // a folha já tem um parágrafo, vazio, antes de o texto chegar da sala; a Decupagem só vem com ele
+  await pg.locator('.area article .decupagem').waitFor({ timeout: 45000 });
   await pg.waitForTimeout(400);
   assert.equal(await pg.locator('.decupagem-na-lateral').count(), 0, `${sufixo}: com TC, a Decupagem fora da lateral`);
   assert.ok(await pg.locator('aside.lado .claquete').isVisible(), `${sufixo}: a claquete à vista`);
@@ -291,7 +292,7 @@ async function revisaoSemTc(navegador, url, tema) {
   const erros = [];
   pg.on('pageerror', (e) => erros.push(String(e)));
   await pg.goto(`${url}#/r/${REVISAO_SEM_TC}`);
-  await pg.waitForSelector('.area .folha .texto p', { timeout: 45000 });
+  await pg.locator('.area .folha .texto p', { hasText: /\S/ }).first().waitFor({ timeout: 45000 });
   await pg.locator('aside.lado .claquete').waitFor({ timeout: 15000 });
   await pg.waitForTimeout(400);
   assert.ok(await pg.locator('aside.lado .claquete').isVisible(), `${sufixo}: a claquete à vista`);

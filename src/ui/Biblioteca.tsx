@@ -18,7 +18,7 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -28,9 +28,11 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, PeriodoQueConta, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useAbaDaAgenda } from './useAbaDaAgenda';
-import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
+import { LugarGuardado } from './LugarGuardado';
+import { diaVizinho } from '../modelo/pauta';
+import { useDiaNaTroca, useSemanaPedida, useTrocaDeCriterio } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
 import type { Identidade } from '../dados/identidade';
@@ -624,9 +626,9 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   const [pedido, setPedido] = useState<string | null>(null);
   // no celular, o topo em linhas (o título e as setas; as abas; o resumo, a pílula e o "voltar para hoje")
   const celular = useTelaDeCelular();
-  // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
+  // a semana na tela chega à que as setas pediram depois que a anterior sai (useSemanaPedida), em todas as larguras
   const grade = useRef<HTMLDivElement>(null);
-  const troca = useTrocaDeSemana(grade, deslocamento, DA_SEMANA_NA_SANFONA, DA_SEMANA_NA_SANFONA, true);
+  const troca = useSemanaPedida(grade, deslocamento, DA_SEMANA_NA_SANFONA);
   // #437: o hoje da Agenda é o de Brasília, como nas Produções, em qualquer fuso
   const agora = diaDeBrasilia();
   const hoje = isoLocal(agora);
@@ -635,7 +637,6 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   // ela termina hoje)
   const eixo = eixoDaSemana(agora);
   const inicio = inicioDaSemana(troca.mostrada, criterio);
-  const contagem = useContagemDoPeriodo(eixo, inicio);
   // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" (N conta a semana, em todas as
   // larguras) mostra só os cards de prioridade, de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das
   // listas); não fica guardado. #317: sem prioridade na semana (o número em zero), continua ligado e a agenda mostra o
@@ -646,7 +647,19 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   const dias = agenda.dias.map((d) => d.iso);
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
-  const diaEscolhido = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
+  const chegou = troca.mostrada === deslocamento;
+  const diaEscolhido = useDiaNaTroca(diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje), dias, chegou);
+  // o dia escolhido no celular continua no mesmo lugar do seletor na outra semana
+  const andar = (n: 1 | -1) => {
+    setPedido((d) => diaVizinho(chegou || !d ? diaEscolhido : d, 7 * n));
+    setDeslocamento((d) => d + n);
+  };
+  const voltarParaHoje = () => {
+    setPedido(null);
+    setDeslocamento(0);
+  };
+  // numa sequência de toques que passa por hoje, ele não some e volta
+  const verVoltar = deslocamento !== 0 || troca.mostrada !== 0;
   const cardsDoDia = (iso: string) => agenda.dias.find((d) => d.iso === iso)?.cards ?? [];
   // ao vivo: o que sai fecha a vaga, o que entra abre a sua, e o que troca de coluna (o sem data que ganhou data)
   // desliza até o lugar novo. Outra semana (as setas, a virada do dia) não abre vagas: a troca de semana tem o
@@ -664,17 +677,20 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
   useDeslize(secao, '.sanfona [data-card], .sem-data [data-card]', disposicao, mesmaVista);
   // dois dedos no trackpad (e o dedo, no celular) passam a semana, como as setas (#230)
-  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !aberto, sinal: DA_SEMANA_NA_SANFONA });
+  useGestoDaSemana(secao, andar, { ligado: !aberto, sinal: DA_SEMANA_NA_SANFONA });
   useLayoutEffect(() => {
     vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
   // o minicard do card aberto, o que está na página (não o que fecha a vaga)
-  const minicard = (id: string) => [...(secao.current?.querySelectorAll<HTMLElement>(`[data-card="${id}"]`) ?? [])].find((e) => !e.closest('[inert]')) ?? null;
+  const naPagina = (e: HTMLElement) => e.isConnected && !e.closest('[inert]');
+  const minicard = (id: string) => [...(secao.current?.querySelectorAll<HTMLElement>(`[data-card="${id}"]`) ?? [])].find(naPagina) ?? null;
   const fechado = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (aberto) {
       // saiu da fila (tirado, apagado): o card aberto vai junto
       if (!roteiroAberto) return setAberto(null);
+      // a origem fica enquanto está na página: o mesmo card pode estar na coluna e nos dias anteriores
+      if (aberto.origem && naPagina(aberto.origem)) return;
       const origem = minicard(aberto.id);
       if (origem && origem !== aberto.origem) setAberto({ ...aberto, origem });
       return;
@@ -716,11 +732,11 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
       dias anteriores
     </button>
   );
-  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
+  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} lugarFixo={celular ? 'duas-linhas' : 'largura'} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
-  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />} anterior={() => setDeslocamento((n) => n - 1)} proxima={() => setDeslocamento((n) => n + 1)} />;
+  const setas = <SetasDoPeriodo periodo={<PeriodoQueConta eixo={eixo} inicio={inicioDaSemana(troca.periodo, criterio)} />} anterior={() => andar(-1)} proxima={() => andar(1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
-  // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
+  // guardado); os "dias anteriores" no pé. No computador, o "voltar para hoje" guarda o lugar entre os links
   const topo = (
     <TopoDaAgenda
       titulo="Agenda"
@@ -730,7 +746,7 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
         <>
           {resumo}
           {pilulaDasPrioridades}
-          {celular && <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />}
+          {celular && <VoltarParaHoje ver={verVoltar} sentido={troca.sentido} voltar={voltarParaHoje} />}
         </>
       }
       nav={
@@ -738,7 +754,7 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
           setas
         ) : (
           <>
-            <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
+            <VoltarParaHoje ver={verVoltar} sentido={troca.sentido} voltar={voltarParaHoje} />
             {/* os dias anteriores podem acabar (a semana muda): o link fecha a vaga, como o "voltar para hoje"; o filtro
                 das prioridades troca de estalo (a `key`) */}
             <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
@@ -759,7 +775,9 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
       {/* #317: o filtro das prioridades sem nenhuma na semana: o aviso, no mesmo lugar, com o desligar */}
       {filtro.ligado && s.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
+      {/* na troca de semana, o sem data e os dias anteriores, embaixo, andam uma vez só */}
       <div className="agenda-sanfona" ref={grade}>
+        <LugarGuardado segura={!troca.assentou} vez={pedido ?? undefined}>
         <SanfonaDaSemana
           dias={dias}
           aberto={diaEscolhido}
@@ -770,6 +788,7 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
           colunas
           corpoAberto={(d) => <DiaAbertoDaAgenda cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
+        </LugarGuardado>
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data). Na troca de critério
           ela, o pé e os dias anteriores entram e saem sem vaga (a `key`), que cortaria os cards no voo: quem anima a
@@ -826,54 +845,53 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // #624: a leitura que falhou não é a Fila vazia. Com a lista já à vista, a falha da releitura não apaga nada; sem ela,
   // a tela diz que não leu e oferece o "Tentar de novo"
   const [naoLeu, setNaoLeu] = useState(false);
-  const carregar = () =>
-    armazenamento.listar().then(
-      (lista) => {
-        setRoteiros(lista);
-        setNaoLeu(false);
-      },
-      () => setNaoLeu(true),
-    );
   // o andamento dos cards (a etapa): junto com a fila, a cada minuto só com a aba à vista, e de novo quando a aba volta
-  // à vista ou ganha o foco. Com o aviso do Trello ligado, vem das Produções, ao vivo (#352); sem ele, da produção da
-  // arte, que o servidor guarda por 30 s
+  // à vista ou ganha o foco (o `useAoMudar`, abaixo). Com o aviso do Trello ligado, vem das Produções, ao vivo (#352);
+  // sem ele, da produção da arte, que o servidor guarda por 30 s
   const [andamento, setAndamento] = useState<Record<string, Andamento>>({});
   // a leitura mais nova vence (#352): a resposta de uma leitura antiga que chega depois não desfaz a mudança ao vivo
   const leituraDoAndamento = useRef(0);
   const lerOAndamento = useCallback(() => {
     const n = ++leituraDoAndamento.current;
-    void armazenamento.andamento().then((a) => n === leituraDoAndamento.current && setAndamento(a));
+    return armazenamento.andamento().then((a) => n === leituraDoAndamento.current && setAndamento(a));
   }, []);
   // vem também para a fila de revisão: quais roteiros estão na lista de prioridade
   const temRoteiros = !!roteiros?.length;
+  const haRoteiros = useRef(false);
+  haRoteiros.current = temRoteiros;
+  const carregar = () => {
+    // o andamento junto, sem esperar a lista voltar (#352); na primeira leitura, ele espera saber se há roteiro
+    const comAndamento = haRoteiros.current && document.visibilityState === 'visible' ? lerOAndamento() : null;
+    const lista = armazenamento.listar().then(
+      (l) => {
+        // a leitura igual à tela não redesenha a Fila
+        setRoteiros((antes) => (antes && JSON.stringify(antes) === JSON.stringify(l) ? antes : l));
+        setNaoLeu(false);
+      },
+      () => setNaoLeu(true),
+    );
+    return Promise.all([lista, comAndamento]);
+  };
   useEffect(() => {
     if (!temRoteiros) return;
     const ler = () => {
-      if (document.visibilityState === 'visible') lerOAndamento();
+      if (document.visibilityState === 'visible') void lerOAndamento();
     };
     ler();
     const t = setInterval(ler, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', ler);
-    window.addEventListener('focus', ler);
     // a prioridade mudada à mão (#247): o "N prioridades" e o filtro contam de novo
     window.addEventListener(PRIORIDADE_MUDOU, ler);
     return () => {
       clearInterval(t);
-      document.removeEventListener('visibilitychange', ler);
-      window.removeEventListener('focus', ler);
       window.removeEventListener(PRIORIDADE_MUDOU, ler);
     };
-  }, [temRoteiros, roteiros, lerOAndamento]);
+  }, [temRoteiros, lerOAndamento]);
   useEffect(() => {
     void carregar();
   }, [chegou]);
   // ao vivo (#344): um roteiro ou uma Produção mudou no servidor (o Trello, outra pessoa, o Padeiro): a fila e a agenda
   // releem (o andamento vem junto)
-  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, () => {
-    void carregar();
-    // o andamento junto, sem esperar a lista voltar (#352: com o aviso do Trello, vem das Produções, ao vivo)
-    if (temRoteiros && document.visibilityState === 'visible') lerOAndamento();
-  });
+  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, carregar, { aoVoltar: true, aoFocar: true });
 
   // fila ao vivo: o que os colegas sobem aparece aqui na hora, com a mesma animação
   const [deOutros, setDeOutros] = useState<string[]>([]);
@@ -915,7 +933,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     let prazo: ReturnType<typeof setTimeout> | undefined;
     const recarregar = () => {
       clearTimeout(prazo);
-      prazo = setTimeout(() => void carregar(), 350);
+      // com a aba escondida, não: a volta à vista relê a Fila
+      prazo = setTimeout(() => document.visibilityState === 'visible' && void carregar(), 350);
     };
     const f = ouvirFila((e) => {
       if (e.tipo === 'cor') {
