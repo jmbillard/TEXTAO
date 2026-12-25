@@ -7,6 +7,7 @@ import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
+import { EIXO_DA_SEMANA, numeroDoDia } from '../trocaDaPauta';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
@@ -109,7 +110,7 @@ import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
-import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, PeriodoQueConta, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
@@ -441,6 +442,11 @@ function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar
   return <>{children(v, setV)}</>;
 }
 
+/** O período com as setas, para ver a contagem. */
+function PeriodoComSetas() {
+  const [inicio, setInicio] = useState(() => numeroDoDia('2026-12-21'));
+  return <SetasDoPeriodo periodo={<PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={inicio} />} anterior={() => setInicio(inicio - 7)} proxima={() => setInicio(inicio + 7)} />;
+}
 /** A caixinha do desfazer no próprio palco: no app ela é fixa no pé da tela, aqui fica dentro da caixa da variação. */
 function CaixinhaNoLugar() {
   const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
@@ -1949,6 +1955,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('virando o mês', () => <Periodo dia1={29} mes1=" nov" dia2={5} mes2=" dez" mesesApagados={false} />),
     ],
   },
+  PeriodoQueConta: { grupo: 'listas', variacoes: [v('com as setas', () => <PeriodoComSetas />)] },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
   VoltarParaHoje: { grupo: 'listas', variacoes: [v('à vista', () => <VoltarParaHoje ver sentido={1} voltar={nada} />)] },
   TopoDoDia: {

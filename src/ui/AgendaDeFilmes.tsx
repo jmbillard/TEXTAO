@@ -7,7 +7,7 @@ import { FORMAS_DA_AGENDA, ROTULO_DO_ESTADO_DO_CARD, bolinhaDoCard, buscarNaAgen
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
 import { MaisQueAbre } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
-import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
+import { eixoDaSemana, inicioDaSemana, isoLocal, type DiaDaSemana, type EixoDoPeriodo } from './fila';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { createPortal } from 'react-dom';
@@ -19,7 +19,7 @@ import { Icone } from './icones';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, FalhaDaLeitura, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
-import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo, TituloDaAgenda } from './topoDaAgenda';
+import { AbasDeTexto, DiasQueContam, ItemQueAbre, PeriodoQueConta, ResumoQueConta, TopoDoDia, VoltarParaHoje, useDiasNaContagem, type PalavrasDoResumo, TituloDaAgenda } from './topoDaAgenda';
 import { useSemanaPedida } from './trocaDeSemana';
 import { LugarGuardado } from './LugarGuardado';
 import { useGestoDaSemana } from './gestoDaSemana';
@@ -95,6 +95,19 @@ export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha:
 }
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
+
+/** A coluna de um dia: o número conta com a semana, e as marcas chegam no fim. Os pôsteres não se redesenham com ela. */
+function DiaDosFilmes({ dia: iso, k, eixo, hoje, children }: { dia: string; k: number; eixo: EixoDoPeriodo; hoje: string; children: ReactNode }) {
+  const { primeiro, contando } = useDiasNaContagem();
+  const dia = diaDaSemana(hoje, iso);
+  const quando = contando ? '' : quandoPassa(iso, hoje);
+  return (
+    <section className={`coluna ${quando === 'hoje' ? 'hoje' : ''} ${quando === 'passou' ? 'passou' : ''} ${dia.fimDeSemana ? 'fim-de-semana' : ''}`} aria-label={dataPorExtenso(iso)}>
+      <TopoDoDia d={dia} numero={Number(eixo.dia(primeiro + k).slice(8))} marcas={!contando} escrever />
+      <ul className="coluna-corpo">{children}</ul>
+    </section>
+  );
+}
 
 /** `calarDesligada` (#638): a tela já disse (ou ainda vai dizer, quando a leitura das prévias voltar) que a aba Filmes está
     desligada; desligada também, a agenda não repete. */
@@ -183,10 +196,6 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
   // os números dos dias contam até a semana na tela; o período do seletor, até a pedida
   const eixo = eixoDaSemana(new Date(`${hoje}T12:00:00`));
   const inicio = inicioDaSemana(troca.mostrada);
-  const contagem = useContagemDoPeriodo(eixo, inicio);
-  const doSeletor = useContagemDoPeriodo(eixo, inicioDaSemana(troca.periodo));
-  const contando = contagem.p < 1;
-  const inicioNaContagem = posicaoNaContagem(eixo, contagem.de, contagem.para, contagem.p);
   // depois da primeira troca, os pôsteres que entram chegam com a troca, não com a cascata da primeira carga
   const [trocou, setTrocou] = useState(false);
   if (troca.mostrada !== 0 && !trocou) setTrocou(true);
@@ -237,7 +246,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
               <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
                 <Icone nome="voltar" tam={16} traco={2.2} />
               </button>
-              <Periodo {...periodoNaContagem(eixo, doSeletor.de, doSeletor.para, doSeletor.p)} />
+              <PeriodoQueConta eixo={eixo} inicio={inicioDaSemana(troca.periodo)} />
               <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
                 <Icone nome="direita" tam={16} traco={2.2} />
               </button>
@@ -325,24 +334,19 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
           // as sete colunas ficam no lugar quando a semana troca: os números contam e as marcas do dia (o hoje
           // circulado) se escrevem quando a contagem termina, como na Agenda
           <LugarGuardado key="data" segura={!troca.assentou}>
-          <div className={`semana filmes-dias${trocou ? ' trocou' : ''}`} ref={grade}>
-            {semana.dias.map((d, k) => {
-              const dia = diaDaSemana(hoje, d.dia);
-              const quando = contando ? '' : quandoPassa(d.dia, hoje);
-              return (
-                <section key={k} className={`coluna ${quando === 'hoje' ? 'hoje' : ''} ${quando === 'passou' ? 'passou' : ''} ${dia.fimDeSemana ? 'fim-de-semana' : ''}`} aria-label={dataPorExtenso(d.dia)}>
-                  <TopoDoDia d={dia} numero={Number(eixo.dia(inicioNaContagem + k).slice(8))} marcas={!contando} escrever />
-                  <ul className="coluna-corpo">
+            <DiasQueContam eixo={eixo} inicio={inicio}>
+              <div className={`semana filmes-dias${trocou ? ' trocou' : ''}`} ref={grade}>
+                {semana.dias.map((d, k) => (
+                  <DiaDosFilmes key={k} dia={d.dia} k={k} eixo={eixo} hoje={hoje}>
                     {/* a exibição que chega ou sai na releitura abre ou fecha a vaga (#261); a troca de semana é a troca (a key
                         do dia: as vagas não contam) */}
                     <Vagas key={d.dia} como="li" itens={d.itens} chave={(x) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
                       {(x) => <PosterNaAgenda filme={x.filme} exibicao={x.exibicao} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={(origem) => abrir(x, origem)} />}
                     </Vagas>
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
+                  </DiaDosFilmes>
+                ))}
+              </div>
+            </DiasQueContam>
           </LugarGuardado>
         ) : !sessoes.length ? (
           <Vazio className="nada agenda-filmes-nada">nenhum filme na grade dos próximos dias</Vazio>

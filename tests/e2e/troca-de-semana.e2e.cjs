@@ -217,7 +217,7 @@ const GRAVAR = ([raiz, sanfona, pecas, dosDias]) => {
         if (nome === 'coluna do dia' && caixas[`${nome} ${i + 1}`]) caixas[`${nome} ${i + 1}`][3] = 0;
       });
     }
-    caixas['página'] = [0, 0, document.documentElement.clientWidth, document.documentElement.scrollHeight];
+    caixas['página'] = [0, 0, document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingRight), document.documentElement.scrollHeight];
     const conteudo = [...(s?.querySelectorAll('.pauta-turnos, .pauta-fechado-editores, .agenda-dia-aberto') ?? [])];
     q.push({ t: performance.now(), caixas, dias: [...(s?.querySelectorAll('.sanfona-dia[data-dia], .sanfona-so-o-dia, .coluna, .cfg-arte-dia[data-dia]') ?? [])].map((e) => e.dataset.dia ?? e.getAttribute('aria-label')).join(' '), aberto: s?.querySelector('.sanfona-dia.aberto, .sanfona-so-o-dia')?.dataset.dia ?? '', lendo: !s || (s.matches('.cfg-arte-grade') && !s.querySelector('.cfg-arte-celula')), conteudo: conteudo.length, rolagem: scrollY });
     if (window.__gravando) requestAnimationFrame(ler);
@@ -349,7 +349,7 @@ function foraDoLugar(quadros, { tela, largura, menos = () => false, semanas: qua
     // a barra da página acompanha o conteúdo dos dias, mas não aparece nem some; o "voltar para hoje" aparece e some no
     // lugar dele
     if (nome === 'página') {
-      if (m.deLado) erros.push(`a barra de rolagem apareceu ou sumiu (${m.deLado} px)`);
+      if (m.deLado) erros.push(`a barra de rolagem mexeu na largura da página (${m.deLado} px)`);
       continue;
     }
     if (menos(nome)) continue;

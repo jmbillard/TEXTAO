@@ -7,8 +7,8 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { Icone } from './icones';
 import { BolinhaDeEstado, DivisoriaRecolhivel } from './pecas';
 import { Vagas } from './vagas';
-import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
-import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem } from './trocaDaPauta';
+import { PeriodoQueConta, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
+import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia } from './trocaDaPauta';
 import { useSemanaPedida } from './trocaDeSemana';
 import { LugarGuardado } from './LugarGuardado';
 import './semanaDaEscala.css';
@@ -93,7 +93,6 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
   const lida = !!linhasDosDias(diasDaEscalaDesde(inicio), linhasDe);
   const troca = useSemanaPedida(raiz, numeroDoDia(inicio), DA_SEMANA_NA_ESCALA, lida);
   const sentido = useSentidoDaTroca(inicio);
-  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, troca.periodo);
   useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: DA_SEMANA_NA_ESCALA });
   const dias = diasDaEscalaDesde(diaDoNumero(troca.mostrada));
   const linhas = linhasDosDias(dias, linhasDe);
@@ -105,7 +104,7 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
           <Icone nome="voltar" tam={15} traco={2.2} />
         </button>
         <span className="cfg-arte-periodo" aria-hidden="true">
-          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />
+          <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
         </span>
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}

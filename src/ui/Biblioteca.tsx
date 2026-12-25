@@ -18,7 +18,7 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -28,7 +28,7 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, PeriodoQueConta, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useAbaDaAgenda } from './useAbaDaAgenda';
 import { LugarGuardado } from './LugarGuardado';
 import { diaVizinho } from '../modelo/pauta';
@@ -637,7 +637,6 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   // ela termina hoje)
   const eixo = eixoDaSemana(agora);
   const inicio = inicioDaSemana(troca.mostrada, criterio);
-  const contagem = useContagemDoPeriodo(eixo, inicioDaSemana(troca.periodo, criterio));
   // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" (N conta a semana, em todas as
   // larguras) mostra só os cards de prioridade, de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das
   // listas); não fica guardado. #317: sem prioridade na semana (o número em zero), continua ligado e a agenda mostra o
@@ -735,7 +734,7 @@ function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '',
   );
   const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} lugarFixo={celular ? 'duas-linhas' : 'largura'} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
-  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />} anterior={() => andar(-1)} proxima={() => andar(1)} />;
+  const setas = <SetasDoPeriodo periodo={<PeriodoQueConta eixo={eixo} inicio={inicioDaSemana(troca.periodo, criterio)} />} anterior={() => andar(-1)} proxima={() => andar(1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
   // guardado); os "dias anteriores" no pé. No computador, o "voltar para hoje" guarda o lugar entre os links
   const topo = (

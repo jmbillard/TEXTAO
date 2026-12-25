@@ -4,6 +4,15 @@ import { SUAVE } from './topoDaAgenda';
 import { semMovimento } from './util';
 import './lugarGuardado.css';
 
+/** A largura da barra de rolagem deste navegador, medida numa caixa fora da tela (0 na que passa por cima da página). */
+function medirABarra() {
+  const caixa = document.createElement('div');
+  caixa.style.cssText = 'position: fixed; top: -99px; width: 50px; height: 50px; overflow: scroll; visibility: hidden';
+  document.body.append(caixa);
+  const largura = caixa.offsetWidth - caixa.clientWidth;
+  caixa.remove();
+  return largura;
+}
 /** O calço no fim da página: enquanto existe, ela não fica mais curta que o ponto até onde a pessoa rolou. */
 let calco: HTMLElement | null = null;
 const ateOndeVai = (rolagem: number) => rolagem + document.documentElement.clientHeight;
@@ -36,6 +45,19 @@ function rolarJunto(quanto: number) {
   scrollBy(0, quanto);
 }
 
+/** Quantos lugares da tela pedem cada classe do `html`. No `html` por código, e não por `:has()`: com ele, o navegador
+    procura o lugar na página inteira a cada redesenho. */
+const pedidos = new Map<string, number>();
+function pedirNaPagina(classe: string): () => void {
+  const contar = (n: number) => {
+    const total = (pedidos.get(classe) ?? 0) + n;
+    pedidos.set(classe, total);
+    document.documentElement.classList.toggle(classe, total > 0);
+  };
+  contar(1);
+  return () => contar(-1);
+}
+
 /** Até onde o lugar se vê na janela: a margem embaixo do conteúdo e o que está atrás da borda não contam. */
 const fimAVista = (lugar: HTMLElement, dentro: HTMLElement | null) => Math.min(lugar.getBoundingClientRect().bottom, dentro?.lastElementChild?.getBoundingClientRect().bottom ?? Infinity);
 
@@ -48,6 +70,11 @@ export function LugarGuardado({ segura = false, vez, children }: { segura?: bool
   const dentro = useRef<HTMLDivElement>(null);
   const movimento = useRef<Animation | null>(null);
   const quieto = useRef(0);
+  const soltarARolagem = useRef<(() => void) | null>(null);
+  const soltar = () => {
+    soltarARolagem.current?.();
+    soltarARolagem.current = null;
+  };
   const antes = useRef({ segura, vez });
   const mudou = antes.current.segura !== segura || antes.current.vez !== vez;
   // a foto de antes: na renderização, antes de o React mexer na tela
@@ -62,9 +89,9 @@ export function LugarGuardado({ segura = false, vez, children }: { segura?: bool
       movimento.current = null;
       const reduzido = semMovimento();
       lugar.style.height = segura && !reduzido ? `${foto.altura}px` : '';
-      lugar.classList.add('mudando');
+      soltarARolagem.current ??= pedirNaPagina('lugar-mudando');
       clearTimeout(quieto.current);
-      if (!segura) quieto.current = window.setTimeout(() => lugar.classList.remove('mudando'), msDoToken('--medio') + 50);
+      if (!segura) quieto.current = window.setTimeout(soltar, msDoToken('--medio') + 50);
       const altura = lugar.getBoundingClientRect().height;
       if (foto.passou) rolarJunto(altura - foto.altura);
       else if (!reduzido && Math.abs(altura - foto.altura) >= 1) movimento.current = lugar.animate([{ height: `${foto.altura}px` }, { height: `${altura}px` }], { duration: msDoToken('--medio'), easing: SUAVE });
@@ -74,7 +101,11 @@ export function LugarGuardado({ segura = false, vez, children }: { segura?: bool
     lugar.classList.toggle('corta', passa);
     if (passa && movimento.current) movimento.current.onfinish = () => lugar.classList.remove('corta');
   });
-  useEffect(() => () => (clearTimeout(quieto.current), tirarOCalco()), []);
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--largura-da-barra', `${medirABarra()}px`);
+    return pedirNaPagina('com-lugar-guardado');
+  }, []);
+  useEffect(() => () => (clearTimeout(quieto.current), soltar(), tirarOCalco()), []);
   return (
     <div ref={fora} className="lugar-guardado">
       <div ref={dentro} className="lugar-guardado-dentro">

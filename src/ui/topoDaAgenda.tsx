@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, periodoFalado, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, periodoFalado, periodoNaContagem, posicaoNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
-import { mesFaladoDoPeriodo } from '../modelo/prazo';
 import { Icone, type NomeIcone } from './icones';
 import { semMovimento } from './util';
 
@@ -334,29 +333,42 @@ export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number):
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante
     a virada e o mês da esquerda, que abre ou fecha a vaga. A caixa guarda a largura do maior período (estilos.css:
     .lugar-do-maior), com o texto no meio: as setas não andam quando ele muda. É um só em todas as telas e larguras
-    ("16 – 22 nov", fila.ts: periodoCurto, #171), e o leitor de tela ouve por extenso. A Pauta (#170), no Dia, escreve um
-    dia só, com o dia da semana (`semana`: "sexta, 27 nov"; os dois lados do período são o mesmo dia). */
-export function Periodo({ mesesApagados, semana, ...partes }: PartesDoPeriodo & { mesesApagados: boolean; semana?: string }) {
+    ("16 – 22 nov", fila.ts: periodoCurto, #171), e o leitor de tela ouve por extenso. */
+export function Periodo({ mesesApagados, ...partes }: PartesDoPeriodo & { mesesApagados: boolean }) {
   const { dia1, mes1, dia2, mes2 } = partes;
   const apagado = mesesApagados ? ' apagado' : '';
   return (
-    <b className="lugar-do-maior" data-maior={MAIOR_PERIODO} role="img" aria-label={semana === undefined ? periodoFalado(partes) : `${semana}, ${dia2}${mesFaladoDoPeriodo(mes2)}`}>
-      {semana !== undefined ? (
-        <span className="p-sem">{`${semana}, `}</span>
-      ) : (
-        <>
-          <span className="p-dia p-d1">{dia1}</span>
-          {/* a vaga do mês é larga (" dez") e empurra o resto do período: abre e fecha sem estalo (#251) */}
-          <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
-            <span className={`p-mes${apagado}`}>{mes1}</span>
-          </ItemQueAbre>
-          {' – '}
-        </>
-      )}
+    <b className="lugar-do-maior" data-maior={MAIOR_PERIODO} role="img" aria-label={periodoFalado(partes)}>
+      <span className="p-dia p-d1">{dia1}</span>
+      {/* a vaga do mês é larga (" dez") e empurra o resto do período: abre e fecha sem estalo (#251) */}
+      <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
+        <span className={`p-mes${apagado}`}>{mes1}</span>
+      </ItemQueAbre>
+      {' – '}
       <span className="p-dia p-d2">{dia2}</span>
       <span className={`p-mes${apagado}`}>{mes2}</span>
     </b>
   );
+}
+
+/** O `Periodo` que conta sozinho até a posição `inicio` do eixo: a cada quadro da contagem só ele se redesenha, e não a
+    tela que o usa. */
+export function PeriodoQueConta({ eixo, inicio }: { eixo: EixoDoPeriodo | string[]; inicio: number }) {
+  const { de, para, p } = useContagemDoPeriodo(eixo, inicio);
+  return <Periodo {...periodoNaContagem(eixo, de, para, p)} />;
+}
+
+/** Os dias de uma semana contando até a posição `inicio` do eixo: o primeiro dia deste instante e se ainda anda. */
+const DiasNaContagem = createContext({ primeiro: 0, contando: false });
+export const useDiasNaContagem = () => useContext(DiasNaContagem);
+
+/** Conta os números dos dias de quem está dentro (`useDiasNaContagem`). Só quem lê a contagem se redesenha com ela. */
+export function DiasQueContam({ eixo, inicio, children }: { eixo: EixoDoPeriodo | string[]; inicio: number; children: ReactNode }) {
+  const { de, para, p } = useContagemDoPeriodo(eixo, inicio);
+  const primeiro = posicaoNaContagem(eixo, de, para, p);
+  const contando = p < 1;
+  const valor = useMemo(() => ({ primeiro, contando }), [primeiro, contando]);
+  return <DiasNaContagem.Provider value={valor}>{children}</DiasNaContagem.Provider>;
 }
 
 /** O cabeçalho de um dia da agenda: "QUA 25 hoje", com o hoje na cor de destaque (#264: sem o círculo à caneta, que

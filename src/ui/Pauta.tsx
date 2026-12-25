@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { TituloDaPagina } from './TituloDaPagina';
 import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
@@ -16,11 +16,11 @@ import { ParaEscalarNaPauta } from './ParaEscalarNaPauta';
 import { SanfonaDaSemana, useFaixaDaSanfona } from './SanfonaDaSemana';
 import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { useDeslize, Vagas } from './vagas';
-import { periodoPorExtenso, posicaoNaContagem } from './fila';
-import { Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
+import { periodoPorExtenso } from './fila';
+import { PeriodoQueConta, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { ClaqueteAberta, EditorNaPauta, ReaparicoesDaPauta, SobreALeitura, comAEditadaPelasVersoes, diaEscrito, hashDaPauta, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
-import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta } from './trocaDaPauta';
+import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia } from './trocaDaPauta';
 import { useDiaNaTroca, useSemanaPedida } from './trocaDeSemana';
 import { LugarGuardado } from './LugarGuardado';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
@@ -61,30 +61,17 @@ type SemanaNaTela = { segunda: string; periodo: string };
 /** Quantas partes o dia aberto da Pauta ocupa na sanfona (os fechados, uma cada): o protótipo aprovado (#378). */
 const PESO_DO_DIA_ABERTO = 4.8;
 
-/** A semana na tela conta até `segunda` (SemanaQueConta): o período da Semana, os números do cabeçalho da grade e os
-    da fita do Dia contam juntos, como o período e os dias da agenda no computador (#170). Só quem lê a contagem
-    renderiza a cada quadro; o resto da página não. */
-function ContagemDaSemana({ segunda, children }: { segunda: string; children: ReactNode }) {
-  const contagem = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(segunda));
-  const { de, para, p } = contagem;
-  const valor = useMemo(() => ({ contagem: { de, para, p }, inicio: posicaoNaContagem(EIXO_DA_SEMANA, de, para, p), contando: p < 1 }), [de, para, p]);
-  return <SemanaQueConta.Provider value={valor}>{children}</SemanaQueConta.Provider>;
-}
-
-/** O período da semana na Pauta, com o período da agenda (topoDaAgenda.tsx: Periodo): "30 nov – 6 dez",
+/** O período da semana na Pauta, com o período da agenda (`PeriodoQueConta`): "30 nov – 6 dez",
     contando junto com a troca de semana. Os dias contam pelas datas; na virada do mês, os meses apagam e
     voltam; a caixa tem largura fixa, e as setas não andam. Com o movimento reduzido, só esmaece. O texto
     parado vai para o leitor de tela à parte (a contagem não é anunciada). */
 function PeriodoDaPauta({ segunda }: { segunda: string }) {
-  const semana = useContext(SemanaQueConta);
-  const parada = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(segunda));
-  const c = semana ? semana.contagem : parada;
   const el = useRef<HTMLSpanElement>(null);
   useEsmaeceAoMudar(el, segunda);
   return (
     <>
       <span ref={el} className="pauta-periodo" aria-hidden="true">
-        <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />
+        <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={numeroDoDia(segunda)} />
       </span>
       <span className="pauta-leitor" aria-live="polite">
         {periodoPorExtenso(diasDaSemana(segunda)[0], diasDaSemana(segunda)[6])}
@@ -376,43 +363,41 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
           </header>
         )}
         <main className="pauta-pagina" ref={pagina}>
-          <ContagemDaSemana segunda={segundaNaTela}>
-            <div className="pauta-cabeca">
-              <TituloDaPagina>Pauta da edição</TituloDaPagina>
-              <div className="pauta-controles">
-                {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê. Abre no
-                    dia do rascunho que espera publicar (#589), senão em amanhã */}
-                {montar && (
-                  <button type="button" className="botao primario pauta-ir-montar" onClick={() => montar(diaDoMontar(lidas, aberto, hoje))}>
-                    Montar a pauta <span aria-hidden="true">→</span>
-                  </button>
-                )}
-                <InterruptorDoCodigo />
-                {/* a busca da Pauta: a lupa é a da barra do topo, no lugar de todas (#209) */}
-                <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
-                <nav className="pauta-nav nav-do-tempo" aria-label="Semana">
-                  {/* o "voltar para hoje" da agenda (#171): aparece quando a semana ou o dia aberto não é o de hoje */}
-                  <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara({})} />
-                  <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior (←)" onClick={() => ir(-1)}>
-                    <Icone nome="voltar" tam={16} traco={2.2} />
-                  </button>
-                  <PeriodoDaPauta segunda={segundaNaTela} />
-                  <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana (→)" onClick={() => ir(1)}>
-                    <Icone nome="direita" tam={16} traco={2.2} />
-                  </button>
-                </nav>
-              </div>
+          <div className="pauta-cabeca">
+            <TituloDaPagina>Pauta da edição</TituloDaPagina>
+            <div className="pauta-controles">
+              {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê. Abre no
+                  dia do rascunho que espera publicar (#589), senão em amanhã */}
+              {montar && (
+                <button type="button" className="botao primario pauta-ir-montar" onClick={() => montar(diaDoMontar(lidas, aberto, hoje))}>
+                  Montar a pauta <span aria-hidden="true">→</span>
+                </button>
+              )}
+              <InterruptorDoCodigo />
+              {/* a busca da Pauta: a lupa é a da barra do topo, no lugar de todas (#209) */}
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
+              <nav className="pauta-nav nav-do-tempo" aria-label="Semana">
+                {/* o "voltar para hoje" da agenda (#171): aparece quando a semana ou o dia aberto não é o de hoje */}
+                <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara({})} />
+                <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior (←)" onClick={() => ir(-1)}>
+                  <Icone nome="voltar" tam={16} traco={2.2} />
+                </button>
+                <PeriodoDaPauta segunda={segundaNaTela} />
+                <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana (→)" onClick={() => ir(1)}>
+                  <Icone nome="direita" tam={16} traco={2.2} />
+                </button>
+              </nav>
             </div>
-            {!falha && <SobreALeitura leitura={lidaNaTela} />}
-            <AchadosDaBusca termo={busca} linhas={lidas} hoje={hoje} irPara={irPara} abrir={abrir} />
-            {falha ? (
-              <FalhaDaLeitura className="pauta-falha" tentar={tentar}>
-                {falha}
-              </FalhaDaLeitura>
-            ) : (
-              <CorpoDaPauta segunda={segunda} pedido={dia} semanas={semanas} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={setNaTela} busca={busca} reler={reler} />
-            )}
-          </ContagemDaSemana>
+          </div>
+          {!falha && <SobreALeitura leitura={lidaNaTela} />}
+          <AchadosDaBusca termo={busca} linhas={lidas} hoje={hoje} irPara={irPara} abrir={abrir} />
+          {falha ? (
+            <FalhaDaLeitura className="pauta-falha" tentar={tentar}>
+              {falha}
+            </FalhaDaLeitura>
+          ) : (
+            <CorpoDaPauta segunda={segunda} pedido={dia} semanas={semanas} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={setNaTela} busca={busca} reler={reler} />
+          )}
         </main>
         {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} fechar={fecharFicha} reler={reler} />}
       </div>
