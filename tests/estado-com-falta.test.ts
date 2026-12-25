@@ -27,6 +27,12 @@ describe('a classe global `.falta` (#634)', () => {
     expect(achadas).toEqual([]);
   });
 
+  // na folha da própria `Falta`, nem presa: `main .falta`, `div.falta` e `:is(.a, .falta)` também pegariam os outros
+  it('não aparece em seletor nenhum do `falta.css`', () => {
+    const css = semComentarios(readFileSync(join(SRC, 'ui', 'falta.css'), 'utf8'), true);
+    expect(css.match(/\.falta(?![\w-])/g) ?? []).toEqual([]);
+  });
+
   it('a checagem pega a regra global e deixa passar a presa', () => {
     const globais = '.falta { display: grid; }\n@media (max-width: 600px) { .a, .falta > b { gap: 0; } }\nbody .falta:hover { color: red; }\n:where(.falta) p { margin: 0; }';
     expect(regrasGlobaisDaFalta(globais)).toEqual(['.falta', '.falta > b', 'body .falta:hover', ':where(.falta) p']);
