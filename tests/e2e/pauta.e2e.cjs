@@ -2067,6 +2067,22 @@ async function oRosto(navegador, url, api, db) {
     await fechar();
     await abreCom(noDesign(p, 'Dora Lima', claquete), funcao, 'o Design, pela função');
     await fechar();
+    // a volta da revisão reabre o card com o mesmo rosto
+    for (const [alvo, rosto, onde] of [
+      [naEdicao, 'editor', 'a Edição'],
+      [noDesign(p, 'Dora Lima', claquete), funcao, 'o Design'],
+    ]) {
+      await abreCom(alvo, rosto, onde);
+      await card.locator('.cu-texto-revisao:visible').first().click();
+      await card.waitFor({ state: 'detached' });
+      await p.waitForFunction(() => !location.hash.startsWith('#/pauta'));
+      await p.waitForTimeout(500);
+      await p.locator('.topo .aberto-voltar, .escrita-voltar').first().click();
+      await card.locator('.cu-corpo-do-card').waitFor();
+      assert.equal(await card.getAttribute('data-funcao'), rosto, `${quem}: a volta da revisão, ${onde}`);
+      await p.waitForTimeout(350);
+      await fechar();
+    }
     // a busca
     await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp');
     await abreCom(p.locator('[data-equipe="edicao"] .pauta-claquete-botao, .pauta-achados .pauta-claquete-botao').first(), 'editor', 'a busca');

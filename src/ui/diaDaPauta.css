@@ -145,7 +145,7 @@
 
 /* ---------- o Para escalar ---------- */
 .pauta-para-escalar-corpo[role='button'] { cursor: pointer; border-radius: 6px; }
-.pauta-para-escalar-corpo[role='button']:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.pauta-para-escalar-corpo[role='button']:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
 .pauta-dia-marcado { font-weight: 600; color: var(--tinta); }
 .pauta-para-escalar-corpo ~ .pa-bolinhas-que-abrem { align-self: center; }
 .pauta-so-ver .mono { line-height: 17px; }
