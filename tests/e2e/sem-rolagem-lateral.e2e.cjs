@@ -240,7 +240,7 @@ const ESTREITAS = [601, 621, 646, 681, 760];
         r.fulfill({ json: Array.from({ length: 135 }, (_, i) => ({ id: `na-fila-${i}`, meta: { claquete: `CHAMADA_${i}`, titulo: '', status: 'rascunho' }, atualizadoEm: new Date().toISOString() })) }),
       );
       await p.reload();
-      await p.locator('.barra-topo .caminho-conta .algarismos', { hasText: '135' }).first().waitFor({ state: 'attached' });
+      await p.locator('.barra-topo .caminho-conta .texto-da-bolinha', { hasText: '135' }).first().waitFor({ state: 'attached' });
       const colegas = [];
       for (const quantos of [0, 1, 3]) {
         while (colegas.length < quantos) colegas.push(await abrir(c.navegador, c.url, {}, 'fila', { email: `colega${colegas.length}@exemplo.com` }));
