@@ -121,6 +121,7 @@ import {
   BotaoDeVoltar,
   BotaoDoTrello,
   BotaoQueSeExpande,
+  CampoQueQuebra,
   CartaoDeAviso,
   Conta,
   ConviteCompacto,
@@ -1647,6 +1648,26 @@ export const VITRINE: Record<string, NaVitrine> = {
             <small>Redator</small>
             <ComValor inicial="">{(n, m) => <ListaDeNomes campo rotulo="Redator" valor={n} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={m} vazio="redator?" />}</ComValor>
           </div>
+        </div>
+      )),
+    ],
+  },
+  CampoQueQuebra: {
+    grupo: 'campos',
+    variacoes: [
+      v('quebra e cresce', () => (
+        <div className="claquete" style={{ maxWidth: 260 }}>
+          <div className="campo-c">
+            <small>Claquete</small>
+            <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
+          </div>
+        </div>
+      )),
+      v('com o espelho, a pílula por baixo do texto', () => (
+        <div className="etapa-linha" style={{ maxWidth: 260 }}>
+          <ComValor inicial="45s festa na praça com a orquestra">
+            {(t, m) => <CampoQueQuebra className="etapa-linha-campo" value={t} onChange={m} aria-label="A linha livre" espelho={<><mark className="etapa-linha-achado" data-campo="duracao">{t.slice(0, 3)}</mark>{t.slice(3)}</>} />}
+          </ComValor>
         </div>
       )),
     ],
