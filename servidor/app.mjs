@@ -71,7 +71,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
+import { SUBSTITUIU, acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
@@ -2474,6 +2474,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     vivosDesde: db.prepare("SELECT id, json_extract(meta, '$.claquete') AS claquete FROM roteiros WHERE atualizado_em >= ? AND escrito IS NULL ORDER BY atualizado_em DESC"),
     ultimaVersao: db.prepare('SELECT n, criado_em, meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
+    trocaDo: db.prepare('SELECT MAX(n) AS n FROM versoes WHERE roteiro_id = ? AND motivo = ?'),
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     // as últimas 200 (e a de antes delas), em ordem crescente (#401: a lista compara o texto de cada uma com o da anterior)
@@ -2652,6 +2653,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     sala = { doc, presenca: pres, conexoes: new Map(), prazo: null, autor: null };
     const gravar = () => {
       sala.prazo = null;
+      if (sala.encerrada) return;
       // a sala em que ninguém escreveu nada (quem abriu saiu antes de a folha ser preenchida) não grava: o documento
       // vazio guardado contava como preenchido, e a folha ficava vazia para todos, até para o dono (#623)
       if (salaIntocada(doc)) return;
@@ -2980,6 +2982,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const [ws, con] of sala.conexoes) if (filtro(con)) ws.close(4001, motivo);
   }
 
+  /** Qual texto o roteiro guarda: o número da versão que tomou o lugar da anterior por último (0 sem nenhuma). Quem abre
+      recebe, e devolve ao salvar e ao entrar na sala: o que partiu de outro texto não vai por cima deste. */
+  const trocaDo = (id) => q.trocaDo.get(id, SUBSTITUIU).n ?? 0;
+  /** O documento da sala não vale mais (o roteiro foi apagado, ou uma versão nova tomou o lugar do texto): quem está nela
+      sai de vez e lê o roteiro de novo, e nada do que ainda chegar dela se grava. */
+  function encerrarSala(id) {
+    reservas.delete(id);
+    const sala = salas.get(id);
+    if (!sala) return;
+    sala.encerrada = true;
+    salas.delete(id);
+    for (const ws of sala.conexoes.keys()) ws.close(...DOCUMENTO_TROCADO);
+  }
+
   /* ---------- fila ao vivo ---------- */
 
   // Quem está com a fila aberta recebe um aviso quando um roteiro chega, muda ou sai.
@@ -3183,23 +3199,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       // quem saiu sem rede volta só para entregar o que escreveu (`fecharSala`, no navegador). O texto é de quem digitou:
       // com outra pessoa na sessão, espera a dona voltar; sem o documento de onde ele saiu, não há onde pôr
-      const entrega = new URL(req.url, 'http://x').searchParams.get('entrega');
-      if (entrega !== null) {
-        if (entrega.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
-        if (!salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc) return wss.handleUpgrade(req, socket, head, (ws) => ws.close(...DOCUMENTO_TROCADO));
-      }
+      const params = new URL(req.url, 'http://x').searchParams;
+      const entrega = params.get('entrega');
+      if (entrega !== null && entrega.toLowerCase() !== eu.email.toLowerCase()) return recusar('403 Forbidden');
       const a = acesso(m[1], eu);
-      if (!a.ler) return recusar('404 Not Found');
+      const apagado = !a.linha && !!lapideDe(m[1], eu);
+      if (!a.ler && !apagado) return recusar('404 Not Found');
+      const troca = params.get('troca');
+      const trocado = apagado || (troca !== null && Number(troca) !== trocaDo(m[1])) || (entrega !== null && !salas.has(m[1]) && !q.ydoc.get(m[1])?.ydoc);
+      if (trocado) return wss.handleUpgrade(req, socket, head, (ws) => ws.close(...DOCUMENTO_TROCADO));
       // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
-      const aba = String(new URL(req.url, 'http://x').searchParams.get('aba') ?? '').slice(0, 64);
+      const aba = String(params.get('aba') ?? '').slice(0, 64);
       wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba, entrega !== null));
     } catch {
       recusar('500 Internal Server Error');
     }
   }
   /**
-   * O fechamento da entrega que não tem mais onde ir: o roteiro foi apagado, ou uma versão nova tomou o lugar do texto
-   * (e o documento da sala é outro). Na faixa 4400-4499, o y-websocket não tenta de novo.
+   * O fechamento de quem está com um documento que não é mais o do roteiro: ele foi apagado, ou uma versão nova tomou o
+   * lugar do texto. Na faixa 4400-4499, o y-websocket não tenta de novo.
    */
   const DOCUMENTO_TROCADO = [4404, 'o documento é outro'];
   /** Os dois saíram do mesmo documento: há o que alguém escreveu nos dois. Cada documento novo começa com autores novos. */
@@ -3221,7 +3239,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let conferida = !entrega;
     let recusada = false;
     ws.on('message', (dados) => {
-      if (recusada) return;
+      if (recusada || sala.encerrada) return;
       try {
         if (!conferida) {
           const d = dec.createDecoder(new Uint8Array(dados));
@@ -3252,13 +3270,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a aba que tinha a vez de preencher saiu sem preencher: a vez fica livre na hora, e quem abre depois (o dono, que
       // abre depois de quem só lê) preenche sem esperar os 20 s da reserva (#623)
       const aindaNaSala = [...sala.conexoes.values()].some((c) => c.aba === con.aba);
-      if (con.aba && !aindaNaSala && reservas.get(id)?.aba === con.aba && !salaPreenchida(sala.doc)) reservas.delete(id);
+      if (!sala.encerrada && con.aba && !aindaNaSala && reservas.get(id)?.aba === con.aba && !salaPreenchida(sala.doc)) reservas.delete(id);
       if (!doDia) avisarNoRoteiro(id);
       if (!sala.conexoes.size) {
         if (sala.prazo) clearTimeout(sala.prazo);
         if (q.um.get(id)) sala.gravar();
         sala.doc.destroy();
-        salas.delete(id);
+        if (!sala.encerrada) salas.delete(id);
       }
     });
 
@@ -3347,7 +3365,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function versionar(id, eu, meta, doc, motivo, agora) {
     const ultima = q.ultimaVersao.get(id);
-    if (ultima && ultima.meta === meta && ultima.doc === doc) return;
+    if (ultima && ultima.meta === meta && ultima.doc === doc && motivo !== SUBSTITUIU) return;
     const escrito = !!q.um.get(id)?.escrito;
     if (!ultima && escrito && !temTexto(JSON.parse(doc))) return;
     const reprovadoEm = ultima && escrito && !motivo ? aprovacao.paraCorrigirDesde(id) : null;
@@ -3404,12 +3422,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   }
 
+  /** A lápide do roteiro apagado, para quem podia lê-lo. */
+  function lapideDe(id, eu) {
+    const l = q.lapide.get(id);
+    return l && (aberto || l.publico || l.por_email === eu.email || JSON.parse(l.leitores).includes(eu.email)) ? l : null;
+  }
+
   /** O link de um roteiro que não existe mais: 410 com a lápide (a claquete, quem apagou, quando e, se houver, a
       versão nova), para quem podia lê-lo; 404 para os outros e para o que nunca existiu. */
   function lapide(res, id, eu) {
-    const l = q.lapide.get(id);
-    const podia = l && (aberto || l.publico || l.por_email === eu.email || JSON.parse(l.leitores).includes(eu.email));
-    if (!podia) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    const l = lapideDe(id, eu);
+    if (!l) return json(res, 404, { erro: 'Roteiro não encontrado.' });
     // a versão nova: o roteiro vivo (e legível) com a mesma chave da claquete, dos últimos 3 meses, como na fila
     const chave = chaveDaClaquete(l.claquete);
     const limite = new Date(Date.now() - 92 * 86_400_000).toISOString();
@@ -4099,7 +4122,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)
       marcarOsTrechosDoEscrito(id, (texto) => idsNovos.get(texto)?.shift() ?? randomUUID());
       if (anteriorLinha) {
-        fecharSala(anteriorLinha.id, 'apagado');
+        encerrarSala(anteriorLinha.id);
         avisarFila('apagado', anteriorLinha.id, eu);
       }
       avisarFila('criado', novo, eu);
@@ -8385,7 +8408,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // preenchida migrou ao abrir
       const salaDeAgora = salas.get(id);
       const lido = !(salaDeAgora && salaPreenchida(salaDeAgora.doc)) && miniaturas.temAntiga(atual.meta) && miniaturas.migrar(id, salaDeAgora?.doc) ? q.um.get(id) : atual;
-      const fora = { ...paraFora(lido, eu), podeEditar };
+      const fora = { ...paraFora(lido, eu), podeEditar, troca: trocaDo(id) };
       // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
       const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
       if (planilha) fora.planilha = planilha;
@@ -8429,7 +8452,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         db.exec('ROLLBACK');
         throw e;
       }
-      fecharSala(id, 'apagado');
+      encerrarSala(id);
       if (atual.escrito !== 'sendo-escrito') avisarFila('apagado', id, eu);
       return json(res, 200, { ok: true });
     }
@@ -8439,9 +8462,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (atual?.escrito && !podeEditar) return json(res, 403, { erro: `Este roteiro está sendo escrito por ${atual.dono_nome}: você só lê.` });
       if (atual && !podeEditar) return json(res, 403, { erro: pode(eu, 'revisar') ? 'Este roteiro é de outra pessoa. Duplique para editar.' : 'Quem não revisa roteiros só lê.' });
       if (!atual && !pode(eu, 'revisar')) return json(res, 403, { erro: 'Quem não revisa roteiros não sobe roteiro na fila.' });
+      // o apagado não renasce com o que salva quem ainda estava com ele aberto
+      if (!atual && q.lapide.get(id)) return lapide(res, id, eu);
       const corpo = await lerCorpo(req);
       const r = corpo?.roteiro;
       if (!r || typeof r.meta !== 'object' || r.doc?.type !== 'doc') return json(res, 400, { erro: 'Roteiro inválido.' });
+      // uma versão nova tomou o lugar do texto de onde este partiu
+      if (atual && Number.isInteger(r.troca) && r.troca !== trocaDo(id)) return json(res, 409, { erro: 'Este roteiro tem uma versão nova.' });
       // sendo escrito, o status é o de rascunho: só o Enviar (#194) o tira dali
       const sendoEscrito = atual?.escrito === 'sendo-escrito';
       if (sendoEscrito) r.meta = { ...r.meta, status: 'rascunho' };
@@ -8460,6 +8487,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const publico = r.publico ? 1 : 0;
       const revisao = Number.isInteger(r.revisao) ? r.revisao : 1;
       const motivo = typeof corpo.marco === 'string' ? corpo.marco.slice(0, 40) : '';
+      const substitui = !!atual && motivo === SUBSTITUIU;
       let mudouAcesso = false;
       let novoRevisor = false;
       db.exec('BEGIN');
@@ -8490,14 +8518,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           novoRevisor = atual.revisado_email !== eu.email;
           q.revisou.run(eu.email, eu.nome, id);
         }
-        // texto trocado por fora da edição simultânea (versão nova do arquivo): o estado guardado da sala
-        // ficaria por cima dele na próxima abertura; sem ninguém na sala, ele é descartado
-        if (atual && motivo === 'substituiu a versão anterior' && !salas.get(id)?.conexoes.size) q.limparYdoc.run(id);
+        // texto trocado por fora da edição simultânea (versão nova do arquivo): o estado guardado da sala ficaria por
+        // cima dele na próxima abertura
+        if (substitui) q.limparYdoc.run(id);
         // metadados mudados por fora do editor (atração reconhecida num cadastro, "manter as duas"): sem ninguém
         // na sala, o estado guardado dela recebe a mudança, senão a próxima abertura traria os valores antigos de volta
         else if (atual && !pelaSala && atual.meta !== meta && !salas.get(id)?.conexoes.size) metaNoYdoc(id, r.meta);
         versionar(id, eu, meta, doc, motivo, agora);
         db.exec('COMMIT');
+        if (substitui) encerrarSala(id);
         // #508: a letra e a versão mudadas no roteiro que já está com o card (a resposta da liberação corrigida, a versão
         // nova que ficou com ele), na linha do tempo do card
         if (atual) {

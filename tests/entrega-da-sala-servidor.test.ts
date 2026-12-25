@@ -58,8 +58,8 @@ const ate = async (ok: () => boolean, ms = 8000) => {
   return ok();
 };
 const naoEntregues: Sala[] = [];
-const entrar = async (id: string) => {
-  const s = abrirSala(id);
+const entrar = async (id: string, troca?: number) => {
+  const s = abrirSala(id, troca);
   naoEntregues.push(s);
   s.provedor.connect();
   expect(await ate(() => s.provedor.synced)).toBe(true);
@@ -196,5 +196,81 @@ describe('o texto que ficou por entregar', () => {
     expect(await entrou(MARINA)).toBe(false);
     expect(await entrou('')).toBe(false);
     expect(await entrou(LIA)).toBe(true);
+  });
+});
+
+/** O roteiro como a tela o lê ao abrir. */
+const ler = async (id: string, email = MARINA) => (await (await pedir(email, `/api/roteiros/${id}`)).json()) as { troca: number; doc: ReturnType<typeof doc> };
+/** O salvar da tela que leu `lido`. */
+const salvarDaTela = (id: string, lido: object, texto: string, email = MARINA) =>
+  pedir(email, `/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...lido, doc: doc(texto) }, nArtes: 0 }) });
+/** A Marina abre a tela: lê, entra na sala e a preenche. */
+async function abrirATela(id: string) {
+  const lido = await ler(id);
+  const s = await entrar(id, lido.troca);
+  escrever(s, 'DA PRIMEIRA');
+  await espera(200);
+  let encerrada = 0;
+  s.provedor.on('closed', () => void encerrada++);
+  return { lido, s, encerrada: () => encerrada > 0 };
+}
+const SUBSTITUIU = 'substituiu a versão anterior';
+
+describe('a tela aberta quando o texto do roteiro é trocado', () => {
+  it('com rede: a sala encerra na hora, e quem abre depois recebe a versão nova', async () => {
+    await salvar('aberta-com-rede', 'DA PRIMEIRA');
+    const { s, encerrada } = await abrirATela('aberta-com-rede');
+    await salvar('aberta-com-rede', 'A VERSÃO NOVA', SUBSTITUIU);
+    expect(await ate(encerrada)).toBe(true);
+    // o que ainda se digita na folha velha não chega
+    escrever(s, 'DEPOIS');
+    await espera(300);
+    const agora = await ler('aberta-com-rede');
+    expect(agora.doc).toEqual(doc('A VERSÃO NOVA'));
+    const nova = await entrar('aberta-com-rede', agora.troca);
+    expect(textoDaSala(nova)).toBe('');
+  });
+
+  it('sem rede: ao voltar, o texto velho não entra na sala do novo', async () => {
+    await salvar('aberta-sem-rede', 'DA PRIMEIRA');
+    const { s, encerrada } = await abrirATela('aberta-sem-rede');
+    cairARede();
+    await ate(() => !s.provedor.wsconnected);
+    escrever(s, 'SEM REDE');
+    await salvar('aberta-sem-rede', 'A VERSÃO NOVA', SUBSTITUIU);
+    s.provedor.disconnect();
+    rede = true;
+    const nova = await entrar('aberta-sem-rede', (await ler('aberta-sem-rede')).troca);
+    escrever(nova, 'A VERSÃO NOVA');
+    s.provedor.connect();
+    expect(await ate(encerrada)).toBe(true);
+    expect(textoDaSala(nova)).toBe('A VERSÃO NOVA');
+  });
+
+  it('quem salva logo depois não grava por cima, e quem leu a nova salva', async () => {
+    await salvar('aberta-e-salva', 'DA PRIMEIRA');
+    const lido = await ler('aberta-e-salva');
+    await salvar('aberta-e-salva', 'A VERSÃO NOVA', SUBSTITUIU);
+    expect((await salvarDaTela('aberta-e-salva', lido, 'DA PRIMEIRA E MAIS')).status).toBe(409);
+    const agora = await ler('aberta-e-salva');
+    expect(agora.doc).toEqual(doc('A VERSÃO NOVA'));
+    expect((await salvarDaTela('aberta-e-salva', agora, 'A VERSÃO NOVA E MAIS')).status).toBe(200);
+  });
+
+  it('apagado com a tela aberta, com e sem rede: a sala encerra e o salvar não o faz renascer', async () => {
+    await salvar('aberta-e-apagada', 'DA PRIMEIRA');
+    const { lido, encerrada } = await abrirATela('aberta-e-apagada');
+    const fora = await entrar('aberta-e-apagada', lido.troca);
+    let foraEncerrada = false;
+    fora.provedor.on('closed', () => void (foraEncerrada = true));
+    fora.provedor.disconnect();
+    await pedir(MARINA, '/api/roteiros/aberta-e-apagada', { method: 'DELETE' });
+    expect(await ate(encerrada)).toBe(true);
+    fora.provedor.connect();
+    expect(await ate(() => foraEncerrada)).toBe(true);
+    const r = await salvarDaTela('aberta-e-apagada', lido, 'DA PRIMEIRA E MAIS');
+    expect(r.status).toBe(410);
+    expect(await r.json()).toMatchObject({ por: 'Marina' });
+    expect((await pedir(MARINA, '/api/roteiros/aberta-e-apagada')).status).toBe(410);
   });
 });

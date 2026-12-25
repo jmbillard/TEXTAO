@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, releitura, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, mostraAClaquete, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
@@ -153,7 +153,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         setUltimo(l.envio);
         setLeitura(l.leitura);
       });
-    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura(l));
+    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura((antes) => releitura(antes, l)));
     return () => {
       vivo = false;
     };
@@ -171,10 +171,10 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar ?? 'Roteiros'} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
+  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
-function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+function Folha({ inicial, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
@@ -249,6 +249,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       ...(pessoaRef.current ? { alteradoPor: pessoaRef.current } : {}),
     }),
     aoFalhar: (e) => avisar(e.message || 'Não consegui salvar o roteiro.'),
+    aoTrocar: lerDeNovo,
     editor: {
       extensoes: [
         // o teclado da escrita (#190) vem antes do da revisão: o "/", o Tab nos tipos, o Ctrl+U no trecho, as fichas

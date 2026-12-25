@@ -20,7 +20,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
-import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
+import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
@@ -415,7 +415,7 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
-    void armazenamento.ler(id).then((l) => vivo && setLeitura(l));
+    void armazenamento.ler(id).then((l) => vivo && setLeitura((antes) => releitura(antes, l)));
     return () => {
       vivo = false;
     };
@@ -434,10 +434,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha topo={topo} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, lerDeNovo, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -598,6 +598,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       ...(mexeu && pessoa ? { alteradoPor: pessoa, criadoPor: inicial.criadoPor ?? pessoa } : {}),
     }),
     aoFalhar: (e) => avisar(comServidor ? e.message : 'Não consegui salvar neste navegador.'),
+    aoTrocar: lerDeNovo,
     editor: {
       // depois do schema do Roteiro (com o tipo do trecho guardado no parágrafo, #187): o reconhecimento, o teclado e a
       // trava do texto da revisão (só as marcas, ou o cadeado aberto)

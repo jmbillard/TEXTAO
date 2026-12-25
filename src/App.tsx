@@ -677,12 +677,12 @@ export function App() {
         const dados = await arquivo.arrayBuffer();
         if (/\.json$/i.test(arquivo.name)) {
           const roteiro = roteiroDoJson(JSON.parse(new TextDecoder().decode(dados)));
-                    // reabre com o mesmo ID; se esse ID já é de outra pessoa, entra como um roteiro novo
+                    // reabre com o mesmo ID; se esse ID já é de outra pessoa ou foi apagado, entra como um roteiro novo
           let novo = { ...roteiro, origem: arquivo.name, publico: false, meu: true };
           try {
             await armazenamento.salvar(novo);
           } catch (e) {
-            if ((e as { status?: number }).status !== 403) throw e;
+            if (![403, 404, 410].includes((e as { status?: number }).status ?? 0)) throw e;
             novo = { ...novo, id: novoId(), criadoPor: pessoa, alteradoPor: pessoa };
             await armazenamento.salvar(novo);
           }

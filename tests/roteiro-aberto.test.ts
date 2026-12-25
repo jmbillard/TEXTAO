@@ -335,3 +335,23 @@ describe('Roteiro aberto: a marca de salvo', () => {
     expect(marcaDeSalvo('erro', 'salvo')).toBe('erro');
   });
 });
+
+describe('Roteiro aberto: o texto trocado por fora', () => {
+  it.each([409, 410])('a gravação recusada com %i: a tela lê de novo uma vez, sem aviso de falha, e nada mais se grava', async (status) => {
+    const aoTrocar = vi.fn();
+    const aoFalhar = vi.fn();
+    const { aberto, gravacao } = abrir({ aoTrocar, aoFalhar });
+    gravacao.falhar(Object.assign(new Error('recusado'), { status }));
+    aberto.textoMudou();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(aoTrocar).toHaveBeenCalledTimes(1);
+    expect(aoFalhar).not.toHaveBeenCalled();
+    const antes = gravacao.gravados.length;
+    aberto.textoMudou();
+    aberto.sair();
+    aberto.largar();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(gravacao.gravados).toHaveLength(antes);
+    expect(aoTrocar).toHaveBeenCalledTimes(1);
+  });
+});

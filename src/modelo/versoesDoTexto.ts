@@ -15,6 +15,9 @@ export interface VersaoGuardada {
   doEscrito?: boolean;
 }
 
+/** O motivo da versão nova que tomou o lugar da anterior: dali em diante, o texto do roteiro é outro. */
+export const SUBSTITUIU = 'substituiu a versão anterior';
+
 /** O que cada motivo guardado diz, depois do nome de quem fez. */
 /* #417 (decisão do usuário): a primeira versão do roteiro que chegou de um arquivo ou de um colado (o subido na Fila,
    "criação"; o começado de fora na escrita, "começou do arquivo" e "começou do colado") é de quem subiu: quem escreveu é

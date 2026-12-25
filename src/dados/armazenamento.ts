@@ -23,6 +23,7 @@ import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesParaOCard, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
 import { manterAsDuas, substituirVersao } from '../modelo/versoes';
+import { SUBSTITUIU } from '../modelo/versoesDoTexto';
 import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -108,6 +109,13 @@ export interface ConteudoVersao {
   meta: Meta;
   doc: NoJSON;
 }
+
+/** A releitura de um roteiro aberto: com o mesmo texto guardado, a tela fica com a leitura que já tinha. */
+export const releitura = (antes: Leitura | undefined, agora: Leitura): Leitura => {
+  if (antes?.estado !== 'ok') return agora;
+  const mesma = agora.estado === 'ok' ? agora.roteiro.troca === antes.roteiro.troca : agora.estado === 'erro' && !!antes.roteiro.semSala;
+  return mesma ? antes : agora;
+};
 
 /** O roteiro apagado, como o servidor lembra dele: a claquete, quem apagou, quando e, se houver, a versão nova. */
 export interface Lapide {
@@ -1119,7 +1127,7 @@ export const versaoNova = {
       return { roteiro, herdadas: 0, cardHerdado: false };
     }
     const { roteiro, herdadas } = substituirVersao(rn, ra, { liberada });
-    await armazenamento.salvar(roteiro, 'substituiu a versão anterior');
+    await armazenamento.salvar(roteiro, SUBSTITUIU);
     // o card que a anterior já tinha fica com a nova, antes que ela saia
     const cardHerdado = await anteriorNoTrello(ra.id);
     if (cardHerdado) await herdarEnvio(rn.id, ra.id).catch(() => {});

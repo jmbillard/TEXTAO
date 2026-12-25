@@ -72,6 +72,8 @@ export interface OpcoesDoRoteiroAberto {
   montar?: (base: Roteiro, mexeu: boolean) => Roteiro;
   /** a gravação falhou */
   aoFalhar?: (e: Error) => void;
+  /** o texto daqui não é mais o do roteiro: a tela lê de novo */
+  aoTrocar?: () => void;
 }
 
 export interface RoteiroAberto {
@@ -104,16 +106,19 @@ export interface RoteiroAberto {
   ligarTexto(texto: TextoDoRoteiro | null): void;
   /** a tela sai (o `pagehide` ou a tela que desmonta): o que falta gravar grava de uma vez */
   sair(): void;
+  /** uma versão nova tomou o lugar do texto, ou o roteiro foi apagado: nada mais se grava daqui, e a tela lê de novo */
+  largar(): void;
   /** o Ctrl+S (P31 do teste de uso, 19/12/2026): o que espera para gravar grava já, sem esperar a pausa */
   gravarJa(): void;
 }
 
-export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escreve, espera, montar = (b) => b, aoFalhar }: OpcoesDoRoteiroAberto): RoteiroAberto {
+export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escreve, espera, montar = (b) => b, aoFalhar, aoTrocar }: OpcoesDoRoteiroAberto): RoteiroAberto {
   let estado: EstadoDoRoteiroAberto = { meta: { ...metaVazia(), ...inicial.meta }, salvamento: 'salvo', volta: null };
   const ouvintes = new Set<() => void>();
   let texto: TextoDoRoteiro | null = null;
   // sem sala, não há o que esperar: o texto é o do roteiro
   let liberado = !sala;
+  let largado = false;
   let mexeu = false;
   // quantas mudanças houve: a gravação que volta só deixa salvo se nada mudou enquanto ela ia e voltava
   let mudancas = 0;
@@ -126,7 +131,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     ouvintes.forEach((f) => f());
   };
   const roteiro = (): Roteiro => montar({ ...inicial, meta: estado.meta, doc: texto ? texto.ler() : inicial.doc, atualizadoEm: new Date().toISOString() }, mexeu);
-  const podeGravar = () => escreve && liberado;
+  const podeGravar = () => escreve && liberado && !largado;
 
   const gravarAgora = () => {
     prazo = undefined;
@@ -135,11 +140,18 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     const vez = mudancas;
     gravacao.salvar(roteiro(), m, !mexeu).then(
       () => mudancas === vez && mudar({ salvamento: 'salvo' }),
-      (e: Error) => {
+      (e: Error & { status?: number }) => {
+        if (e.status === 409 || e.status === 410) return largar();
         mudar({ salvamento: 'erro' });
         aoFalhar?.(e);
       },
     );
+  };
+  const largar = () => {
+    if (largado) return;
+    clearTimeout(prazo);
+    largado = true;
+    aoTrocar?.();
   };
   const agendar = () => {
     clearTimeout(prazo);
@@ -233,6 +245,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     ligarTexto: (t) => {
       texto = t;
     },
+    largar,
     gravarJa: () => {
       if (!podeGravar() || estado.salvamento === 'salvo') return;
       if (prazo === undefined && estado.salvamento !== 'erro') return;
