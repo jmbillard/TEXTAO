@@ -50,7 +50,7 @@ export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado =
         return (
           <section key={g.chave} className="banco-pasta" data-bloco={id} {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
             <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={g.nome} n={g.itens.length} rotuloDaConta={contar(g.itens.length)} recolhido={recolhido} alternar={() => alternar(id)} />
-            <Dobra dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
+            <Dobra soAberta dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
               <ul className="banco-grade">
                 {g.itens.map((x) => (
                   <li key={chave(x)}>{item(x)}</li>
