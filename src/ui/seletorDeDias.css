@@ -9,6 +9,8 @@
 .seletor-de-dias-celulas > .sanfona-celula { position: relative; min-height: 32px; }
 /* 44 px para o dedo, quase todos para cima: a coluna do dia começa logo embaixo */
 @media (pointer: coarse) { .seletor-de-dias-celulas > .sanfona-celula::after { content: ''; position: absolute; inset: min(0px, 100% - 42px) -2px -2px; } }
+/* #643: o seletor corta de lado o que passa dele: o contorno do foco vai por dentro */
+.seletor-de-dias-celulas > .sanfona-celula:focus-visible { outline-offset: -2px; }
 .seletor-de-dias-celulas > .marcada .sanfona-sem { color: var(--tinta); }
 .seletor-de-dias-celulas > .marcada.hoje .sanfona-sem { color: var(--ultra-tinta); }
 .seletor-de-dias-miolo { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }

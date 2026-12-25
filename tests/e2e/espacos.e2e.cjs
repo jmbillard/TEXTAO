@@ -244,14 +244,14 @@ const contornoCortado = (p) =>
     return c.outlineStyle === 'none' ? ['sem contorno'] : corta;
   });
 
-/** #643: nas abas do Montar a pauta, o contorno do foco de cada dia aparece inteiro. */
-async function oFocoNasAbasDoMontar(navegador, url) {
+/** #643: nas pastilhas dos dias do Montar a pauta, o contorno do foco de cada dia aparece inteiro. */
+async function oFocoNosDiasDoMontar(navegador, url) {
   const { ctx, p } = await entrar(navegador, url, '#/pauta/montar', PAULA, { viewport: { width: 1440, height: 900 } });
-  await p.locator('.montar-abas .botao-icone').first().focus();
+  await p.locator('.seletor-de-dias .semana-setas button').last().focus();
   for (let i = 0; i < 7; i++) {
     await p.keyboard.press('Tab');
-    assert.ok(await p.evaluate(() => document.activeElement.matches('.montar-aba')), `o Tab ${i + 1} está numa aba`);
-    assert.deepEqual(await contornoCortado(p), [], `o contorno da aba ${i + 1} inteiro`);
+    assert.ok(await p.evaluate(() => document.activeElement.matches('.seletor-de-dias [role="tab"]')), `o Tab ${i + 1} está num dia`);
+    assert.deepEqual(await contornoCortado(p), [], `o contorno do dia ${i + 1} inteiro`);
   }
   await ctx.close();
 }
@@ -296,7 +296,7 @@ async function principal() {
     ['o exemplo da Nova campanha inteiro no campo', () => oExemploDaCampanha(navegador, vite.url)],
     ['a Decupagem com nome de arquivo comprido', () => aDecupagemDeNomeComprido(navegador, vite.url)],
     ['a data da Fila numa linha, no celular', () => aDataDaFilaInteira(navegador, vite.url)],
-    ['o contorno do foco nas abas do Montar', () => oFocoNasAbasDoMontar(navegador, vite.url)],
+    ['o contorno do foco nos dias do Montar', () => oFocoNosDiasDoMontar(navegador, vite.url)],
     ['o foco na pilha das praças recolhidas', () => oFocoNaPilha(navegador, vite.url)],
   ];
   try {
