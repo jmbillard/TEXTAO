@@ -33,7 +33,7 @@ Ainda em escolha pelo usuário:
 - [ ] A semana vem embaixo do que é da página, com o topo da Agenda: o título, a conta, o "voltar para hoje" e as setas.
 - [ ] O seletor não muda de lugar quando o "voltar para hoje" aparece nem enquanto a semana é lida.
 - [ ] A busca acha pela claquete, pela atração, pelo editor e pelo designer; o campo diz "Buscar claquete, editor ou designer".
-- [ ] Os achados ficam em cima, num cartão por dia.
+- [ ] Os achados ficam em cima, num cartão por dia. O total soma os cartões e o que a lista "Para escalar" mostra.
 
 ## Para escalar
 
@@ -71,8 +71,8 @@ Ainda em escolha pelo usuário:
 - [ ] A dica e o leitor de tela dizem "no turno agora".
 - [ ] A barra só aparece no dia de agora. Depois da meia-noite, ela segue no turno que começou na véspera.
 - [ ] A ilha e as marcas ficam embaixo do nome do editor.
-- [ ] Quem está no turno sem claquete aparece só para quem monta a pauta, com "fila vazia", nas duas equipes.
-- [ ] O "fila vazia" fica à mesma distância do nome que a primeira claquete.
+- [ ] Quem está no turno sem claquete aparece só para quem monta a pauta, com "fila vazia", nas duas equipes. O designer que olha sempre se vê no turno dele, em primeiro, também sem claquete.
+- [ ] O "fila vazia" fica à mesma distância que a primeira claquete do que vem em cima: o nome, a ilha ou o aviso da ilha dividida.
 
 ## Claquete
 

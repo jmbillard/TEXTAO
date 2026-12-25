@@ -19,7 +19,6 @@
 .pr-vazio-da-equipe { padding: 2px calc(var(--pr-recuo) + 1px); }
 /* à mesma distância do nome que a primeira claquete */
 .pr-vazio { padding: 0 0 0 12px; }
-.pr-claquetes .pr-vazio { padding-top: 1px; }
 .pr-vazio-da-equipe { line-height: 19px; }
 .pr-vazio-do-cartao { padding: 14px var(--pr-recuo); }
 .pr-dia-vazio { margin: 0; padding: 16px; font: 500 14px/1.4 var(--sans); color: var(--tinta3); }

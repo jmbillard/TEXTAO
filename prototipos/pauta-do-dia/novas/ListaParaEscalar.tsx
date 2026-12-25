@@ -1,7 +1,7 @@
 /* A lista única "Para escalar": as claquetes sem editor. A que já tem dia mostra o dia e abre o card; as do dia aberto
    vêm primeiro, depois as dos outros dias, depois as sem dia. É a `ClaquetesDasProducoes` da Pauta, com as mesmas peças e
    classes; na implementação, o dia, o designer e o clique viram opções dela. */
-import { useContext, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { motivoDaClaquete } from '../../../src/dados/armazenamento';
 import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type LinhaDaPauta } from '../../../src/modelo/pauta';
@@ -94,7 +94,7 @@ function PorEm({ c, destinos, semDestino, porEm }: { c: ClaqueteDaLista; destino
 /** Quantas aparecem antes do "mostrar todas": a lista fecha em duas fileiras no computador. */
 const FECHADA = { celular: 4, tablet: 6, computador: 10 };
 
-export const ListaParaEscalar = pecaNova('Para escalar numa lista só', function ListaParaEscalar({ claquetes, erro, destinos, semDestino, porEm, abrir, arraste: { iniciar, arrastado } }: {
+export const ListaParaEscalar = pecaNova('Para escalar numa lista só', function ListaParaEscalar({ claquetes, erro, destinos, semDestino, porEm, abrir, achou, arraste: { iniciar, arrastado } }: {
   claquetes: readonly ClaqueteDaLista[];
   erro: string;
   /** os editores que podem receber a claquete: os do dia dela ou os do dia aberto */
@@ -103,12 +103,16 @@ export const ListaParaEscalar = pecaNova('Para escalar numa lista só', function
   semDestino: string;
   porEm: (c: ClaqueteDaLista, valor: string) => void;
   abrir: Abrir;
+  /** quantas batem com a busca, para a conta dos achados */
+  achou: (n: number) => void;
   arraste: { iniciar: (item: ItemArrastado) => (e: React.PointerEvent<HTMLElement>) => void; arrastado: ItemArrastado | null };
 }) {
   const termo = useContext(BuscaNoMontar);
   const [todas, setTodas] = useState(false);
   const cabem = FECHADA[useFaixaDaSanfona()];
   const batem = claquetes.filter((c) => !termo || semAcento(`${c.naTela} ${c.pracas.join(' ')} ${c.designers.join(' ')}`).includes(termo));
+  const batidas = termo ? batem.length : 0;
+  useEffect(() => (achou(batidas), () => achou(0)), [achou, batidas]);
   const vistas = termo || todas ? batem : batem.slice(0, cabem);
   return (
     <section className="coluna-caixa coluna-producoes" aria-label="Para escalar">

@@ -188,7 +188,7 @@ interface TurnoDoDesign {
 const SEM_TURNO = 'Sem turno';
 
 /** O design do dia pela escala da arte: um turno por nome, na ordem do dia, com quem trabalha nele (você primeiro) e as
-    claquetes de cada um. Quem não tem claquete só aparece com `comVazios` (para quem monta, como o editor escalado). Quem
+    claquetes de cada um. Quem não tem claquete só aparece com `comVazios` (para quem monta, como o editor escalado) ou quando é quem olha. Quem
     tem claquete e não trabalha no dia vai para o "Sem turno", no fim; os de folga ou férias sem claquete saem à parte. */
 function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: SemanaDaEscalaDaArte | null, dia: string, { voce, comVazios, motivos }: { voce: string | null | undefined; comVazios: boolean; motivos: boolean }): { turnos: TurnoDoDesign[]; ausentes: { nome: string; motivo?: string }[] } {
   const itensDe = new Map(comClaquete.map((d) => [nomeComparavel(d.designer), d]));
@@ -211,7 +211,7 @@ function designDoDia(comClaquete: ReturnType<typeof designersDoDia>, arte: Seman
       else ausentes.push({ nome: p.nome, motivo });
       continue;
     }
-    if (!comVazios && !itensDe.has(chave)) continue;
+    if (!comVazios && !itensDe.has(chave) && !ehDaPessoa(p.nome, voce)) continue;
     const turno = r.inicio && r.fim ? { inicio: r.inicio.slice(11), fim: r.fim.slice(11) } : null;
     por(r.turno?.nome ?? 'Sem horário', r.inicio ?? '~', { nome: p.nome, turno, itens: itensDe.get(chave)?.itens ?? [] });
     itensDe.delete(chave);
@@ -388,7 +388,7 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'nomes'> & { passou: boolea
 
 /** O "Para escalar", com o código das versões no nome. Não é da semana: fica de pé enquanto ela é lida (`semana` só dá os
     editores do "Pôr em…"), para o seletor não mudar de lugar. */
-function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, children }: { dia: string; semana: Semana | undefined; lidas: readonly Semana[]; hoje: string; falhou: boolean; abrir: AbrirClaquete; busca: string; reler: () => void; children: ReactNode }) {
+function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, achou, reler, children }: { achou: (n: number) => void; dia: string; semana: Semana | undefined; lidas: readonly Semana[]; hoje: string; falhou: boolean; abrir: AbrirClaquete; busca: string; reler: () => void; children: ReactNode }) {
   const { vistas, claquetes: todas, erro, aviso, levar, caixinha } = useParaEscalar(reler);
   const comCodigo = useCodigoDasVersoes();
   const escalados = semana?.origem === 'promeiro';
@@ -431,6 +431,7 @@ function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, ch
                 if (lugar?.tipo === 'editor' && lugar.dia) soltar(c.chave, lugar.dia, lugar.id);
               }}
               abrir={abrir}
+              achou={achou}
               arraste={{ iniciar, arrastado }}
             />
             {aviso && <p className="pauta-para-escalar-aviso" role="status">{aviso}</p>}
@@ -514,18 +515,19 @@ function useSoltarOndeNaoDa(chave: string | undefined, porQueNao: (dia: string, 
   return aviso;
 }
 
-function Achados({ termo, linhas, hoje, abrir, irPara }: { termo: string; linhas: readonly LinhaDaPauta[]; hoje: string; abrir: AbrirClaquete; irPara: (e: EnderecoDaPauta) => void }) {
+function Achados({ termo, linhas, noParaEscalar, hoje, abrir, irPara }: { termo: string; /** quantas a lista Para escalar mostra para o mesmo termo */ noParaEscalar: number; linhas: readonly LinhaDaPauta[]; hoje: string; abrir: AbrirClaquete; irPara: (e: EnderecoDaPauta) => void }) {
   const todos = useMemo(() => (termo ? buscarNaPauta(linhas, termo, (l) => (l.producoes ?? []).flatMap((p) => p.designers).join(' ')) : []), [linhas, termo]);
   // as que quem escala já acha na lista Para escalar, com o "Pôr em…", não saem de novo aqui
   const achados = souCoordenacao() ? todos.filter((l) => l.editor || l.dia < hoje) : todos;
   if (!termo) return null;
+  const total = achados.length + noParaEscalar;
   const dias = [...new Set(achados.map((l) => l.dia))].sort();
   return (
     <section className="pr-achados" aria-label="Achados da busca" aria-live="polite">
       <p className="pr-achados-topo">
-        <b>{todos.length ? `${todos.length} ${todos.length === 1 ? 'achada' : 'achadas'}` : 'Nada'}</b> para “{termo}”, na semana à vista e nas vizinhas
+        <b>{total ? `${total} ${total === 1 ? 'achada' : 'achadas'}` : 'Nada'}</b> para “{termo}”, na semana à vista e nas vizinhas{noParaEscalar > 0 && `, com ${noParaEscalar} para escalar`}
       </p>
-      {!todos.length && <NadaNaBusca termo={termo} onde="por aqui" />}
+      {!total && <NadaNaBusca termo={termo} onde="por aqui" />}
       <div className="pr-achados-dias">
         {dias.map((d) => {
           const doDia = achados.filter((l) => l.dia === d);
@@ -711,6 +713,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
   const desta = segundaDaSemana(hoje, hoje);
   const { semanas, falha, ler } = useSemanas(segunda, desta);
   const [busca, setBusca] = useBuscaDaTela();
+  const [noParaEscalar, setNoParaEscalar] = useState(0);
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const abrir: AbrirClaquete = useCallback((linha, origem, peloLapis = false) => setAberta({ linha, origem, peloLapis }), []);
   // no dia espiado, abrir a claquete abre também o dia dela, embaixo do card: é para lá que o card volta ao fechar
@@ -823,10 +826,10 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
                   <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, editor ou designer" rotulo="Buscar na pauta" />
                 </div>
               </div>
-              <Achados termo={busca.trim()} linhas={lidas} hoje={hoje} abrir={abrir} irPara={irPara} />
+              <Achados termo={busca.trim()} linhas={lidas} noParaEscalar={noParaEscalar} hoje={hoje} abrir={abrir} irPara={irPara} />
               <div ref={corpo} className="pr-corpo">
                 {souCoordenacao() ? (
-                  <ParaEscalar dia={aberto} semana={dados} lidas={todasLidas} hoje={hoje} falhou={!!falha} abrir={abrir} busca={busca} reler={ler}>
+                  <ParaEscalar dia={aberto} semana={dados} lidas={todasLidas} hoje={hoje} falhou={!!falha} abrir={abrir} busca={busca} achou={setNoParaEscalar} reler={ler}>
                     {daSemana}
                   </ParaEscalar>
                 ) : (
