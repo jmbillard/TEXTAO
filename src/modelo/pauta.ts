@@ -14,7 +14,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { reconhecerPraca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
@@ -628,6 +628,13 @@ const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l
 /** O nome sem o código e o código das versões, no padrão: o que a gravação da pauta não muda ("28/12 AH" e "28/12 (AH)"). */
 const chaveComOCodigo = ({ semVersao, versoes }: Pick<LinhaDaPauta, 'semVersao' | 'versoes'>) => `${chaveSemVersao({ semVersao })} ${codigoDasVersoes(versoes)}`;
 
+/** O código solto no fim do nome da Produção ("Feira 28/12 AH", "… N", "… Manut"), com o nome sem ele: a chave da linha
+    em que a pauta a grava ("28/12 (AH)"). '' sem código solto. */
+function chaveDeCodigoSolto(claquete: string): string {
+  const lida = claquete.trimEnd().endsWith(')') ? null : lerVersoesConhecidas(claquete, '');
+  return lida?.versoes.length ? chaveComOCodigo(lida) : '';
+}
+
 /** As Produções de um cruzamento, pelas chaves em que cada tentativa procura. */
 interface ProducoesPelaChave {
   semPraca: (chave: string) => string;
@@ -649,11 +656,10 @@ function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (ch
   for (const p of producoes) {
     const { claquete } = p;
     // a Produção gravada no padrão (#118) tem "(M)" onde a pauta escreve "(MES)"
-    const chave = chaveDaClaqueteNoPadrao(claquete);
+    const chave = chaveDaClaqueteNoPadrao(manutPorExtenso(claquete));
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
-    const lida = claquete.trimEnd().endsWith(')') ? null : lerVersoesConhecidas(claquete, '');
-    if (lida?.versoes.length) juntar(deCodigoSolto, chaveComOCodigo(lida), p);
+    juntar(deCodigoSolto, chaveDeCodigoSolto(claquete), p);
   }
   const novas = { semPraca, deCodigoSolto, exatas, semAPraca };
   lembradas.set(producoes, novas);
@@ -810,6 +816,39 @@ export function producaoDaLinha(texto: string, producoes: readonly { id: string;
   return (ordem.find((p) => daPraca && p.praca === daPraca) ?? ordem[0])?.id ?? null;
 }
 
+/** As chaves das linhas da pauta que são de uma Produção viva de código solto, perto do dia. */
+const chavesDasDeCodigoSolto = (producoes: readonly ProducaoNaPauta[], dia: string) =>
+  new Set(producoes.filter((p) => p.etapa !== 'arquivada' && pertoDoDia(dia)(p)).map((p) => chaveDeCodigoSolto(p.claquete)).filter(Boolean));
+
+/**
+ * A chave de uma claquete escrita no dia, para a mesma não entrar duas vezes: sem a praça e sem o código das versões
+ * ("28/12 (AH)" e "28/12 (H)" são a mesma). A linha de uma Produção de código solto guarda o código: "28/12 N", que o dia
+ * grava "28/12 (N)", e "28/12 Dp" são outras claquetes, e cabem no dia com a "28/12".
+ * @param producoes as Produções que o dia cruza
+ */
+export function chaveNoDia(producoes: readonly ProducaoNaPauta[], dia: string, semPraca: (chave: string) => string): (texto: string) => string {
+  const deCodigoSolto = chavesDasDeCodigoSolto(producoes, dia);
+  return (texto) => {
+    const comCodigo = chaveComOCodigo(lerVersoesConhecidas(texto, ''));
+    return deCodigoSolto.has(comCodigo) ? comCodigo : semPraca(chaveDaClaqueteNoPadrao(texto));
+  };
+}
+
+/**
+ * As Produções que já têm dia: as das linhas cruzadas (`cruzarComAProducao`). A linha de uma Produção de código solto
+ * ("28/12 (N)") é só dela: a "28/12", que o cruzamento também acha noutra praça, segue sem dia.
+ */
+export function producoesComDia(cruzadas: readonly LinhaDaPauta[]): Set<string> {
+  return new Set(
+    cruzadas.flatMap((l) => {
+      const ps = l.producoes ?? [];
+      const daLinha = chaveComOCodigo(l);
+      if (!chavesDasDeCodigoSolto(ps, l.dia).has(daLinha)) return ps;
+      return ps.filter((p) => chaveComOCodigo(lerVersoesConhecidas(p.claquete, '')) === daLinha);
+    }).map((p) => p.id),
+  );
+}
+
 /** Uma claquete que a coordenação pode pôr no Montar a pauta (#199): a de uma Produção, perto do dia. */
 export interface ClaqueteParaEscolher {
   /** a claquete como a Produção a tem (a que entrou por último) */
@@ -847,7 +886,7 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
   const grupos = new Map<string, ProducaoNaPauta[]>();
   for (const p of producoes) {
     if (!perto(p)) continue;
-    const chave = semPraca(chaveDaClaqueteNoPadrao(p.claquete));
+    const chave = semPraca(chaveDaClaqueteNoPadrao(manutPorExtenso(p.claquete)));
     if (!chave) continue;
     grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
   }

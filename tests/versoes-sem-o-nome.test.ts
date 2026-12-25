@@ -114,7 +114,7 @@ describe('nomeNaTela: o nome como está, sem o código das versões entre parên
   });
 
   it('a letra A depois da data nunca aparece', () => {
-    expect(['CCXP 3/12 A', 'CCXP 3/12 A V2', 'CCXP 3/12 A RJ', 'CCXP 3/12 A (AH)', 'Vitamina A'].map(nomeNaTela)).toEqual(['CCXP 3/12', 'CCXP 3/12 V2', 'CCXP 3/12 RJ', 'CCXP 3/12', 'Vitamina A']);
+    expect(['CCXP 3/12 A', 'CCXP 3/12 A V2', 'CCXP 3/12 A RJ', 'CCXP 3/12 A (AH)', 'Vitamina A', 'Copa 3/12 Serie A'].map(nomeNaTela)).toEqual(['CCXP 3/12', 'CCXP 3/12 V2', 'CCXP 3/12 RJ', 'CCXP 3/12', 'Vitamina A', 'Copa 3/12 Serie A']);
   });
 
   it('a letra, a versão do roteiro, o ano e o código que o PROMeiro não conhece ficam no nome', () => {
@@ -137,6 +137,7 @@ describe('nomeSemOCodigoSolto: nas listas da pauta, o código solto do nome dá 
   it('no nome da Produção, a letra sozinha é a da chamada e fica', () => {
     for (const letra of ['D', 'M', 'P', 'N', 'H']) for (const praca of ['', ' RJ']) expect(nomeSemOCodigoSolto(`Feira 28/12 ${letra}${praca}`, doCodigo(letra), true)).toBe(`Feira 28/12 ${letra}${praca}`);
     expect(nomeSemOCodigoSolto('Feira 28/12 AH', doCodigo('AH'), true)).toBe('Feira 28/12');
+    expect(nomeSemOCodigoSolto('Copa 28/12 Serie A', doCodigo('A'), true)).toBe('Copa 28/12 Serie A');
   });
 
   it('fica a letra da chamada, o complemento, e o nome inteiro quando não há sufixo', () => {

@@ -233,6 +233,20 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       expect(textos(await dia())).toEqual(textos(antes));
     });
 
+    it.each([['N', '(N)'], ['Dp', '(DP)'], ['Manut', '(MNT)'], ['MNT', '(MNT)']])('a primeira e a "%s" cabem no dia, em qualquer ordem; cada uma, uma vez só', async (fim, gravado) => {
+      const NOME = `Baile ${fim} 1/12`;
+      porProducoes(db, [NOME, `${NOME} ${fim}`], { perto: SEXTA });
+      for (const [d, ordem] of [['2026-12-01', [NOME, `${NOME} ${fim}`]], ['2026-12-02', [`${NOME} ${fim}`, NOME]]] as const) {
+        const por = async (claquete: string) => (await bia(`/api/montar-pauta/escolher?dia=${d}`, { method: 'POST', body: JSON.stringify({ claquete }) })).json();
+        expect((await lista(d)).claquetes.map((c) => c.claquete)).toEqual(expect.arrayContaining([...ordem]));
+        await por(ordem[0]);
+        expect((await lista(d)).claquetes.map((c) => c.claquete).filter((c) => c.startsWith(NOME))).toEqual([ordem[1]]);
+        expect((await por(ordem[1])).jaNoDia).toBeUndefined();
+        for (const claquete of ordem) expect((await por(claquete)).jaNoDia, claquete).toEqual({ editor: '' });
+        expect(textos(await dia(d)).filter((t) => t.startsWith(NOME)).sort()).toEqual([NOME, `${NOME} ${gravado}`]);
+      }
+    });
+
     it('pôr a mesma em dois editores pela grade continua valendo, e o que já está duplicado fica', async () => {
       const outro = '2026-11-29';
       const posicoes = ['Rui Teixeira', 'Elis Furtado'].map((editor, i) => ({ id: `pos-${i}-29`, turno: 'manha', editor, horario: '6h às 15h', demandas: [{ id: `d-${i}-29`, texto: 'Noite de Gala 27/11' }] }));

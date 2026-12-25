@@ -612,9 +612,13 @@ function chaveSemAsVersoes(claquete: string, versoes: RegExp): string {
     .trim();
 }
 
+/** O nome do arquivo ou da Produção com o "MNT" solto depois da data escrito "MANUT" ("25/10 MNT"): as chaves apagam o
+    MNT, e a manutenção ficaria com a chave da primeira chamada. O "(MNT)", o da pauta, fica como está. */
+export const manutPorExtenso = (nome: string): string => nome.replace(/(\d\s+)MNT\b/i, '$1MANUT');
+
 /** O que a pauta da edição sabe desta claquete: quem está editando e, se a chave bate inteira, como ela é escrita lá. */
 export function naPauta(claquete: string): { editor: string; claquete: string } {
-  const chave = chaveDaClaquete(claquete);
+  const chave = chaveDaClaquete(manutPorExtenso(claquete));
   const exata = pauta.get(chave);
   if (exata) return exata;
   // sem a praça no fim, ainda serve para achar o editor, mas a grafia já não é desta claquete

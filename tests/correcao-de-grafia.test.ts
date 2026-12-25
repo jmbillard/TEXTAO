@@ -70,6 +70,15 @@ describe('a letra da chamada no fim não é código: o D como o B e o C', () => 
     }
   });
 
+  it('o A que não vem logo depois da data, do "-2" ou da praça é do nome', () => {
+    for (const nome of ['Copa 28/12 Serie A', 'Copa 28/12-2 Serie A', 'Copa 28/12 C/C A']) {
+      expect(nomeSemOCodigo(nome), nome).toBe(nome);
+      expect(chaveDoNome(nome), nome).toMatch(/ A$/);
+      expect(claqueteComAsVersoes(nome, 'AH'), nome).toBe(`${nome} (AH)`);
+    }
+    for (const [nome, sem] of [['Copa 28/12 A', 'Copa 28/12'], ['Copa 28/12-2 A', 'Copa 28/12-2'], ['Copa 28/12 SP A', 'Copa 28/12 SP'], ['Copa 28/12 A (AH)', 'Copa 28/12'], ['Copa 20 A 25/10 A', 'Copa 20 A 25/10']]) expect(nomeSemOCodigo(nome), nome).toBe(sem);
+  });
+
   it('o "dia" da pauta e os outros códigos soltos continuam código', () => {
     expect(['DIA', '(DIA)', 'dia', 'd', 'H', 'A', 'N', 'P', 'M', 'Dp'].map((c) => para(`Luta Livre 25/11 ${c}`))).toEqual(['(D)', '(D)', '(D)', '(D)', '(H)', '(A)', '(N)', '(P)', '(M)', '(DP)'].map((c) => `Luta Livre 25/11 ${c}`));
     expect(lerVersoes('Luta Livre 25/11 (D)', '2026-11-24').versoes.map((v) => v.rotulo)).toEqual(['dia 25']);
