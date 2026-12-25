@@ -121,11 +121,12 @@
 .campo-c textarea.claquete-nome-livre.trocada, .claquete-nome-livre.trocada { color: var(--claquete-falta); }
 .nome-livre-menu { padding: 6px; }
 
-/* o campo que quebra e cresce (a `CampoQueQuebra`, #631): a cópia invisível do texto dá a altura, o campo ocupa a mesma
-   célula; os dois com a letra, o respiro e a quebra iguais */
+/* o campo que quebra e cresce (a `CampoQueQuebra`, #631): a cópia do texto dá a altura, o campo ocupa a mesma célula; os
+   dois com a letra, o respiro e a quebra iguais. A cópia é o `::after` invisível ou o espelho, que quem usa pinta */
 .campo-que-quebra { display: grid; flex: 1; min-width: 0; font: 500 14px/1.4 var(--sans); }
-.campo-que-quebra > textarea, .campo-que-quebra::after { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border-bottom: 1px dashed transparent; font: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-.campo-que-quebra::after { content: attr(data-texto) ' '; visibility: hidden; }
+.campo-que-quebra > :is(textarea, span), .campo-que-quebra[data-texto]::after { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border-bottom: 1px dashed transparent; font: inherit; letter-spacing: inherit; word-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.campo-que-quebra[data-texto]::after { content: attr(data-texto) ' '; visibility: hidden; }
+.campo-que-quebra-espelho { color: transparent; pointer-events: none; }
 .campo-c .campo-que-quebra > textarea, .campo-que-quebra > textarea { display: block; width: 100%; box-sizing: border-box; height: 100%; overflow: hidden; resize: none; font: inherit; text-align: inherit; }
 
 /* o menu de escolher passa da claquete: ela não corta mais o que sai dela; a ripa guarda os cantos */

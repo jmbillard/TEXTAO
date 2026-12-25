@@ -23,6 +23,7 @@ import {
 import { dataDaClaquete } from '../modelo/vocabularios';
 import { diaQueExiste } from './claqueteDaEtapa';
 import { Claquete } from './Claquete';
+import { CampoQueQuebra } from './pecas';
 import { msDoToken } from './msDoToken';
 import './etapaDaClaquete.css';
 
@@ -111,7 +112,6 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   useEffect(() => mudouALinha?.(linha), [linha, mudouALinha]);
   const raiz = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
-  const espelho = useRef<HTMLDivElement>(null);
   const [marcado, setMarcado] = useState(0);
   const [comFoco, setComFoco] = useState(true);
   const { achados, complemento } = useMemo(() => lerALinha(linha, v), [linha, v]);
@@ -179,8 +179,6 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     }
     // P15 (teste de uso, 19/12/2026): o Enter na linha faz o mesmo que o Seguir (antes, só o Ctrl+Enter)
     if (e.key === 'Enter') {
-      // a linha é uma só, mesmo quando quebra na tela (#631): o Enter nunca a parte em duas
-      e.preventDefault();
       if (!e.shiftKey) pedirSeguir();
     }
   };
@@ -222,7 +220,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
         const chave = `${a.campo}:${a.valor}`;
         voaram.current.add(chave);
         pousando.current.add(chave);
-        const marca = espelho.current?.querySelector<HTMLElement>(`mark[data-de="${a.de}"]`);
+        const marca = raiz.current?.querySelector<HTMLElement>(`.etapa-linha-achado[data-de="${a.de}"]`);
         const alvos = DESTINOS[a.campo].map((rotulo) => campoDaClaquete(raiz.current, rotulo)).filter((x): x is HTMLElement => !!x);
         const pousar = () => {
           pousando.current.delete(chave);
@@ -255,16 +253,12 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   return (
     <div className="etapa-da-claquete" ref={raiz}>
       <div className="etapa-linha" title={linha ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
-        <div ref={espelho} className="etapa-linha-espelho" aria-hidden="true">
-          {linha ? pedacos : <span className="etapa-linha-exemplo">{exemplo}</span>}
-          {'\u200b'}
-        </div>
-        <textarea
+        <CampoQueQuebra
           ref={campo}
           className="etapa-linha-campo"
-          rows={1}
+          espelho={linha ? pedacos : <span className="etapa-linha-exemplo">{exemplo}</span>}
           value={linha}
-          onChange={(e) => setLinha(e.target.value.replace(/[\r\n]+/g, ' '))}
+          onChange={setLinha}
           onKeyDown={tecla}
           enterKeyHint="go"
           onFocus={() => setComFoco(true)}

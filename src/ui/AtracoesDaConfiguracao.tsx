@@ -31,6 +31,7 @@ import {
   type PreviaDaImportacao,
   type RegraDaAtracao,
   type ResultadoDaImportacao,
+  souAdministrador,
 } from '../dados/armazenamento';
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, contagemPorCategoria, gruposPorCategoria, keyComparavel, type ConflitoDeKey, type PastaDaArea } from '../modelo/atracoesDaConfiguracao';
@@ -73,6 +74,9 @@ import './configuracao.css';
    atração (recolhidas), a grade ou a tabela, a ficha no card aberto (o nome, as keys, a categoria, os caminhos,
    o acervo) e a atração nova. O PROMeiro grava no Teable só nos campos da atração e nas keys dela. No celular, só
    consulta. */
+
+/** O aviso do servidor sem o Teable: o administrador lê o que falta; os outros, o que fazer (#643). */
+export const semOTeable = () => `As atrações vêm do Teable, e este servidor ainda não está ligado a ele${souAdministrador() ? ' (TEABLE_URL, TEABLE_TOKEN e as tabelas).' : '. Fale com o administrador.'}`;
 
 /** O que a página lê: os cadastros (com o conflito e as pastas), as claquetes sem atração e o total do acervo. */
 export interface EstadoDasAtracoes {
@@ -519,7 +523,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
           </section>
         ) : (
           <>
-            {!dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
+            {!dados.ligado && <p className="cfg-falha">{semOTeable()}</p>}
             {/* a key em duas atrações: um aviso por conflito, no topo; no celular, onde não se resolve, numa linha recolhida (S8).
                 A `key` separa as duas listas: ao cruzar a largura, a vaga que fecha numa não é desenhada pela outra */}
             {celular ? (
@@ -806,7 +810,7 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
       <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar categoria" rotulo="Buscar nas Atrações" />
       {a.falha && <p className="cfg-falha">{a.falha}</p>}
-      {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
+      {dados && !dados.ligado && <p className="cfg-falha">{semOTeable()}</p>}
       {!dados && !a.falha && <p className="cfg-lendo">Lendo…</p>}
       {dados && (
         <>

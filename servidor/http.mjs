@@ -12,10 +12,20 @@ const JSON_SEM_GUARDAR = { 'content-type': 'application/json; charset=utf-8', 'c
 /** Quem não é o navegador (o Padeiro, a API de fora, o aviso do Trello): só recebe em gzip a rota que diz `gzip: true`. */
 const DE_FORA = /^\/api\/(?:padeiro|publico|trello)\//;
 
+/** O texto sem o nome da variável do servidor entre parênteses: "Portainer (TEAMS_PAUTA_URL)" vira "Portainer". */
+export const semVariaveis = (texto) => (typeof texto === 'string' ? texto.replace(/ \([^()]*\b(?:TRELLO|TEABLE|TEAMS)_[^()]*\)/g, '') : texto);
+/** O erro e os avisos da resposta para quem não administra (#643): sem os nomes de variável. */
+const paraQuemNaoAdministra = (corpo) => ({
+  ...corpo,
+  ...(corpo.erro && { erro: semVariaveis(corpo.erro) }),
+  ...(corpo.aviso && { aviso: semVariaveis(corpo.aviso) }),
+  ...(Array.isArray(corpo.avisos) && { avisos: corpo.avisos.map(semVariaveis) }),
+});
+
 /** O JSON da resposta. O grande vai em gzip para o navegador que aceita (6 a 10 vezes menor), comprimido fora da linha
     do Node: os outros pedidos não esperam. Com `gzip: true`, vai em gzip em qualquer tamanho e para qualquer um que aceite. */
 export const json = (res, status, corpo, { gzip: sempre = false } = {}) => {
-  const texto = JSON.stringify(corpo);
+  const texto = JSON.stringify(res.semVariaveis && (corpo?.erro || corpo?.aviso || corpo?.avisos) ? paraQuemNaoAdministra(corpo) : corpo);
   const comprimir = sempre || (texto?.length >= VALE_COMPRIMIR && !DE_FORA.test(res.req?.url ?? ''));
   if (!comprimir || !/\bgzip\b/i.test(String(res.req?.headers['accept-encoding'] ?? ''))) {
     res.writeHead(status, JSON_SEM_GUARDAR);

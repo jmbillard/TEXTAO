@@ -40,7 +40,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
-import { ResumoDoEnviar } from './ResumoDoMandar';
+import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -51,7 +51,7 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
+import { ehAClaquete, planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
@@ -68,7 +68,7 @@ import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, RedatorDaRevis
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
 import { BlocosDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { irAoTrecho } from './irAoTrecho';
-import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
+import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha, souAdministrador } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
 import { MaisArte, TituloDoCard } from './pecasDoCard';
@@ -409,6 +409,9 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 }
 
 /* ---------- tela ---------- */
+
+/** Por que o envio ao Trello está desligado: o administrador lê o que falta; os outros, o que fazer (#643). */
+export const porQueOEnvioDesligado = () => `O envio está desligado neste servidor: ${souAdministrador() ? 'faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.' : 'fale com o administrador.'}`;
 
 export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -1292,11 +1295,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
   // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai, como o Mandar para aprovar; o Enter envia.
   // No celular, no alto da tela
-  const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
+  const [resumoDoEnviar, setResumoDoEnviar] = useState<DOMRect | null>(null);
   const abrirOResumo = () => {
-    if (resumoDoEnvio) return;
-    const r = document.activeElement?.closest('.acao-principal')?.getBoundingClientRect() ?? document.querySelector('.acao-principal')?.getBoundingClientRect();
-    setResumoDoEnvio(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+    if (resumoDoEnviar) return;
+    setResumoDoEnviar(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
     if (await mandarTrello()) await irAoProximo();
@@ -1382,7 +1384,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
           {comServidor && !doTour ? (
-            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(inicial.id)}>
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={ehAClaquete(naTela.nome, apelidoDoRoteiro(inicial.id))}>
               {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
             </GrifoDaPrioridade>
           ) : celular ? (
@@ -1486,7 +1488,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {/* #436: só com o Trello configurado (falta a lista); sem o conector, nada fala dele */}
       {comServidor && temConector('trello') && !temTrello() && !leitura && (
         <section className="cartao trello-lado desligado" aria-label="Trello">
-          <small><LogoDoTrello tam={13} /> O envio está desligado neste servidor: faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.</small>
+          <small><LogoDoTrello tam={13} /> {porQueOEnvioDesligado()}</small>
         </section>
       )}
     </>
@@ -2088,9 +2090,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
-      {resumoDoEnvio && botao.acao === 'mandar' && (
+      {resumoDoEnviar && botao.acao === 'mandar' && (
         <ResumoDoEnviar
-          ancora={resumoDoEnvio}
+          ancora={resumoDoEnviar}
           celular={celular}
           vai={{ claquete: claqueteNoTopo, praca: meta.praca ?? '', artes: nAProduzir, complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard] }}
           pendencias={lista}
@@ -2099,7 +2101,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           oQueFaz={botao.oQueFaz}
           ir={irAsPendencias}
           enviar={() => void enviarDeVez()}
-          fechar={() => setResumoDoEnvio(null)}
+          fechar={() => setResumoDoEnviar(null)}
         />
       )}
     </div>

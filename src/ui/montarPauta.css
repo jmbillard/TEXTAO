@@ -15,6 +15,8 @@
 .montar-abas { position: relative; display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--regua-forte); margin: 4px 0 16px; scrollbar-width: none; }
 .montar-abas .botao-icone, .montar-abas .ct-voltar { flex: none; align-self: center; margin-bottom: 4px; }
 .montar-aba { flex: none; display: flex; align-items: center; gap: 7px; margin-bottom: -1px; padding: 8px 14px 9px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--tinta3); font: 600 12px var(--sans); letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+/* #643: a faixa rola de lado e corta o que passa dela: o contorno do foco vai por dentro */
+.montar-abas :focus-visible { outline-offset: -2px; }
 .montar-aba:hover { color: var(--tinta); }
 .montar-aba[aria-current='page'] { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); }
 .montar-aba .n { font: 400 18px/1 var(--serifa); letter-spacing: 0; }

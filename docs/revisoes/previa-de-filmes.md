@@ -18,7 +18,7 @@ cada item pelas capturas.
     usa essa opção. É uma variação da peça, não uma cópia.
   - O botão Enviar é o mesmo do editor de roteiros e passa a receber os textos como opção. A prévia de filmes usa
     "Criar cards"; o editor de roteiros continua como está. (Na implementação: o botão da prévia e o Enviar do editor
-    eram peças diferentes. Os textos chegaram a virar uma opção do `ResumoDoEnvio`, mas só a prévia de filmes usa o
+    eram peças diferentes. Os textos chegaram a virar uma opção do `ResumoDosCards`, mas só a prévia de filmes usa o
     resumo, e a opção saiu: os textos moram na peça.)
   - O título do card do filme (`Titulo`) deixa de ser editável em toda a prévia.
   - As bolinhas das páginas do topo saíram (15/12/2026): a barra da fileira, no pé, é o indicador de páginas.

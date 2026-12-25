@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
+import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, souAdministrador, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BolinhaDeEstado, FalhaDaLeitura, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
@@ -14,8 +14,9 @@ import './cartaoDoTeamsDaConfiguracao.css';
    de salvar. "Enviar um teste" posta um cartão de prova no canal e diz se chegou. No celular, só consulta. O do plantão
    (#389) tem também a hora (na véspera, 14h de fábrica), o último envio e o aviso do card que não saiu. */
 
-const AJUDA =
-  'O endereço do fluxo do Teams (Power Automate) de cada cartão que o PROMeiro manda ao canal. Fica guardado no PROMeiro, nunca aparece inteiro na tela nem no log. Cole o endereço e salve; "Enviar um teste" posta um cartão de prova no canal. Quem muda cada um é quem tem a permissão daquele cartão; o administrador muda todos. A antiga TEAMS_PAUTA_URL do Portainer veio para o cartão da pauta e já pode sair de lá.';
+export const ajudaDosCartoes = () =>
+  'O endereço do fluxo do Teams (Power Automate) de cada cartão que o PROMeiro manda ao canal. Fica guardado no PROMeiro, nunca aparece inteiro na tela nem no log. Cole o endereço e salve; "Enviar um teste" posta um cartão de prova no canal. Quem muda cada um é quem tem a permissão daquele cartão; o administrador muda todos.' +
+  (souAdministrador() ? ' A antiga TEAMS_PAUTA_URL do Portainer veio para o cartão da pauta e já pode sair de lá.' : '');
 
 /** O que cada cartão leva, numa linha. */
 const O_QUE_LEVA: Record<WebhookDoTeams['cartao'], string> = {
@@ -228,7 +229,7 @@ export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams
               icone="fala"
               titulo="Cartões do Teams"
               conta={{ n: t.cartoes.length, rotulo: plural(t.cartoes.length, 'cartão', 'cartões') }}
-              ajuda={AJUDA}
+              ajuda={ajudaDosCartoes()}
               cor="ok"
             >
                 <ul className="cfg-teams" aria-label="Cartões do Teams">
