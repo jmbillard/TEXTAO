@@ -20,3 +20,13 @@
   [data-lado="novo"] [role="radiogroup"] > button[aria-label] { min-height: 44px; min-width: 44px; justify-content: center; }
   [data-lado="novo"] [role="switch"] { min-height: 44px; }
 }
+/* os botões da decisão: sem sobra embaixo e, no celular, empilhados com a mesma largura */
+[data-moldura-do-pedaco] > [class="comparar-cabeca"]:last-child { margin-bottom: 0; }
+@media (max-width: 600px) {
+  [data-lado="novo"] [class="comparar-decisao"] { flex-direction: column; align-items: stretch; width: 100%; }
+  [data-lado="novo"] [class="comparar-decisao"] > button { text-align: center; }
+}
+/* a marca da peça nova sem afastar o campo dos vizinhos */
+[data-campo-novo] .pr-peca-nova { margin: 0; }
+[data-campo-novo] .pr-peca-nova-selo { top: -4px; left: auto; right: -6px; }
+[role="dialog"] > .pr-peca-nova { margin: 32px 6px 6px; }

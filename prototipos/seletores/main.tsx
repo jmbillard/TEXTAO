@@ -4,11 +4,13 @@
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './novas/pagina';
+import { CampoDaOutraHora } from './novas/OutraHora';
+import { CampoTipoDeAusencia, type Tipo } from './novas/TipoDeAusencia';
 import { BalaoDeEscolha, EscolhaNoBalao } from '../../src/ui/BalaoDeEscolha';
 import { decisaoDaComparacao } from '../../src/ui/Comparar';
 import { Icone } from '../../src/ui/icones';
 import { SeletorComIcones } from '../../src/ui/IconeDoSeletor';
-import { BolinhaDeEstado, Interruptor, SeletorDePraca } from '../../src/ui/pecas';
+import { BolinhaDeEstado, Interruptor } from '../../src/ui/pecas';
 import { PerguntaDaLiberacao } from '../../src/ui/PerguntaDaLiberacao';
 import { PrazoDoCard } from '../../src/ui/PrazoDaProducao';
 import { HOJE, card } from '../../src/ui/vitrine/dadosFicticios';
@@ -92,6 +94,43 @@ const horaDigitada = (t: string) => {
 /** Janeiro de 2027 começa numa sexta. */
 const CASAS = [null, null, null, null, null, ...Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))];
 
+/** A pílula da hora: as horas de sempre na lista e, embaixo, o campo da outra hora. */
+function HoraDoPrazo({ hora, horas, escolher }: { hora: string; horas: string[]; escolher: (h: string) => void }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  const [texto, setTexto] = useState('');
+  const digitada = horaDigitada(texto);
+  const opcoes = digitada && !horas.includes(digitada) ? [...horas, digitada] : horas;
+  const usar = (h: string) => (escolher(h), setTexto(''), setAncora(null));
+  return (
+    <span className="escolha-no-balao-caixa">
+      <button type="button" className="escolha-no-balao alvo-de-toque" aria-haspopup="dialog" aria-expanded={!!ancora} aria-label={`Hora: ${horaCurta(hora)}`} onClick={(e) => setAncora(ancora ? null : e.currentTarget.getBoundingClientRect())}>
+        <Icone nome="relogio" tam={15} traco={2} />
+        <span className="escolha-no-balao-valor">{horaCurta(hora)}</span>
+        <Icone nome="baixo" tam={11} />
+      </button>
+      {ancora && (
+        <BalaoDeEscolha
+          titulo="Hora"
+          className="escolha-no-balao-lista com-icones"
+          busca={false}
+          emOrdem
+          teclado
+          sobe
+          pelaEsquerda
+          largura={220}
+          ancora={ancora}
+          opcoes={opcoes.map((h) => ({ ...opcaoDaHora(h), nota: '', desligada: false }))}
+          candidatos={[]}
+          atuais={[hora]}
+          escolher={usar}
+          fechar={() => (setAncora(null), setTexto(''))}
+          pe={<CampoDaOutraHora texto={texto} escrever={setTexto} usar={() => digitada && usar(digitada)} />}
+        />
+      )}
+    </span>
+  );
+}
+
 function PrazoNovo() {
   const [dia, setDia] = useState<string | null>('09');
   const [hora, setHora] = useState('15:00');
@@ -121,6 +160,7 @@ function PrazoNovo() {
           subtitulo={CARD.claquete}
           busca={false}
           emOrdem
+          pelaEsquerda
           largura={Math.min(300, window.innerWidth - 24)}
           ancora={ancora}
           opcoes={[...DIAS.map((d) => ({ ...d, desligada: false })), { id: 'calendario', nome: 'outra data', nota: '', desligada: false }]}
@@ -132,19 +172,7 @@ function PrazoNovo() {
           antes={
             <>
               <div className="prazo-horas">
-                <EscolhaNoBalao
-                  rotulo="Hora"
-                  valor={hora}
-                  opcoes={horas.map(opcaoDaHora)}
-                  escolher={setHora}
-                  livre={(q) => {
-                    const h = horaDigitada(q);
-                    return h && opcaoDaHora(h);
-                  }}
-                  alvoDeToque
-                  pelaEsquerda
-                  largura={200}
-                />
+                <HoraDoPrazo hora={hora} horas={horas} escolher={setHora} />
               </div>
               {calendario && (
                 <div className="prazo-calendario">
@@ -260,32 +288,24 @@ function PracaDeHoje() {
 
 function PracaNova() {
   const [praca, setPraca] = useState('RJ');
-  const [sigla, setSigla] = useState('RJ');
   return (
-    <>
-      <CabecaDoPedido
-        praca={
-          <span className="pedido-pracas-lugar">
-            <EscolhaNoBalao rotulo="A praça do pedido" titulo="Praça" valor={praca} opcoes={PRACAS} escolher={setPraca} alvoDeToque pelaEsquerda largura={200} />
-          </span>
-        }
-      />
-      <h4>Com uma praça só, o texto como hoje</h4>
-      <CabecaDoPedido praca={<span className="cu-praca">Rio</span>} />
-      <h4>Outra saída é o seletor de praça padrão do app, que mostra a sigla e não tem ícone</h4>
-      <CabecaDoPedido praca={<SeletorDePraca valor={sigla} escolher={setSigla} />} />
-    </>
+    <CabecaDoPedido
+      praca={
+        <span className="pedido-pracas-lugar">
+          <EscolhaNoBalao rotulo="A praça do pedido" titulo="Praça" valor={praca} opcoes={PRACAS} escolher={setPraca} alvoDeToque pelaEsquerda largura={200} />
+        </span>
+      }
+    />
   );
 }
 
 /* ---------- 3. o tipo de ausência ---------- */
 
-type Tipo = 'ferias' | 'folga' | 'dm' | 'licenca';
 const TIPOS = [
-  { id: 'ferias' as const, nome: 'Férias', icone: 'sol' as const },
-  { id: 'folga' as const, nome: 'Folga', icone: 'lua' as const },
-  { id: 'dm' as const, nome: 'DM', icone: 'mais' as const, dica: 'Dispensa médica' },
-  { id: 'licenca' as const, nome: 'Licença', icone: 'arquivo' as const },
+  { id: 'ferias' as const, nome: 'Férias' },
+  { id: 'folga' as const, nome: 'Folga' },
+  { id: 'dm' as const, nome: 'DM' },
+  { id: 'licenca' as const, nome: 'Licença' },
 ];
 
 function Ausencia({ novo = false }: { novo?: boolean }) {
@@ -307,7 +327,9 @@ function Ausencia({ novo = false }: { novo?: boolean }) {
             <input className="aus-in" defaultValue="Clara Modelo" />
           </label>
           {novo ? (
-            <EscolhaNoBalao className="aus-tipos" rotulo="Tipo" valor={tipo} opcoes={TIPOS} escolher={(id) => setTipo(id as Tipo)} alvoDeToque pelaEsquerda largura={200} />
+            <div data-campo-novo>
+              <CampoTipoDeAusencia valor={tipo} escolher={setTipo} />
+            </div>
           ) : (
             <div className="segmento aus-tipos" role="radiogroup" aria-label="Tipo">
               {TIPOS.map((t) => (
@@ -458,7 +480,7 @@ function DecisaoNova({ daFila }: { daFila: boolean }) {
             <button type="button" className="botao quebra" title={DA_FILA[0].dica} onClick={() => setFeito('As duas ficam na fila. Segue para a revisão.')}>
               Manter as duas e revisar
             </button>
-            <button type="button" className="botao primario quebra" title={DA_FILA[1].dica} onClick={() => setPerguntando(true)}>
+            <button type="button" className="botao quebra" title={DA_FILA[1].dica} onClick={() => setPerguntando(true)}>
               Substituir a anterior e revisar
             </button>
           </div>
@@ -534,10 +556,10 @@ function Prototipo() {
       <p>Rascunho com dados fictícios. Cada bloco mostra o pedaço da tela como é hoje e como ficaria.</p>
       <Caso titulo="1. Balão do prazo: a hora" frase="Os quatro botões e o campo viram uma escolha só, com o relógio. Toque no prazo para abrir." hoje={<PrazoDeHoje />} novo={<PrazoNovo />} />
       <Caso titulo="2. Pedido avulso: a praça" frase="A praça vira uma pílula com o pino, que abre as outras num balão." hoje={<PracaDeHoje />} novo={<PracaNova />} />
-      <Caso titulo="3. Marcar ausência: o tipo" frase="Os quatro tipos viram uma pílula, com um ícone para cada um. No celular e no tablet, o seletor de hoje aparece sem os nomes, por um defeito do app." hoje={<Ausencia />} novo={<Ausencia novo />} />
+      <Caso titulo="3. Marcar ausência: o tipo" frase="Os quatro tipos viram uma pílula com o rótulo Tipo e um ícone para cada um." hoje={<Ausencia />} novo={<Ausencia novo />} />
       <Caso titulo="4. Comparar: a vista dos roteiros" frase="Continua seletor, agora com ícones. O nome aparece só na vista aberta." hoje={<VistaDosRoteiros novo={false} />} novo={<VistaDosRoteiros novo />} />
-      <Caso titulo="5. Comparar: o que fazer com a versão anterior" frase="Sai o seletor. Cada botão já executa a escolha, e o principal fica à direita." hoje={<DecisaoDeHoje daFila />} novo={<DecisaoNova daFila />} />
-      <Caso titulo="5. Comparar: o que fazer com o card que já existe" frase="Quando a claquete já tem card, o mesmo seletor vira três botões." hoje={<DecisaoDeHoje daFila={false} />} novo={<DecisaoNova daFila={false} />} />
+      <Caso titulo="5. Comparar: versão anterior" frase="Sai o seletor e cada botão já executa a escolha. Os dois são iguais, porque substituir apaga e nenhum vem escolhido." hoje={<DecisaoDeHoje daFila />} novo={<DecisaoNova daFila />} />
+      <Caso titulo="5. Comparar: card que já existe" frase="Quando a claquete já tem card, são três botões. Atualizar o card continua principal, como hoje." hoje={<DecisaoDeHoje daFila={false} />} novo={<DecisaoNova daFila={false} />} />
       <Caso titulo="6. Card da Fila: a versão anterior foi liberada?" frase="O Sim | Não vira o interruptor do app, com a pergunta escrita como afirmação." hoje={<CardComALiberacao novo={false} />} novo={<CardComALiberacao novo />} />
     </main>
   );
