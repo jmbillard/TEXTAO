@@ -2087,7 +2087,9 @@ async function oRosto(navegador, url, api, db) {
     }
     // a busca
     await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp');
-    await abreCom(p.locator('[data-equipe="edicao"] .pauta-claquete-botao, .pauta-achados .pauta-claquete-botao').first(), 'editor', 'a busca');
+    await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 1);
+    await p.waitForTimeout(400);
+    await abreCom(p.locator('.pauta-achados .pauta-claquete-botao'), 'editor', 'a busca');
     await fechar();
     await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('');
     // a espiada
