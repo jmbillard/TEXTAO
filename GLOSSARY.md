@@ -2437,6 +2437,7 @@ mesma chave, sem a versão e sem a praça), os dias e turnos em que ela aparece 
 própria claquete ficam a etapa, as artes a produzir (sem repetir), os designers, a praça e o marca-texto da prioridade
 ALTA da produção da arte, ou "sem card". O cruzamento é pela chave da claquete, com a tolerância da busca do editor:
 a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha, uma por praça.
+A Produção de código solto no nome ("28/12 AH") casa com a linha no padrão ("28/12 (AH)") só com o nome e o código iguais.
 Como no mock-up aprovado, a ficha diz também onde a claquete está ("Na pauta de X · AVID 30 · 14:00–22:53", com a
 **ilha dividida**, se houver), a **atração** da Produção e quando a claquete vai ao ar (a data escrita nela), as artes
 prontas, as **artes** de cada Produção (a mesma peça do card aberto de Produções, com o fogo, só para ler), os caminhos
