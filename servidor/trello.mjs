@@ -13,6 +13,7 @@ import { normalizarKey } from './cadastros.mjs';
 import { claquetePadrao, jaFoiExibida } from '../src/modelo/vocabularios.ts';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { alternativa, palavrasDoComeco, palavrasDoFim, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasRegistradas } from '../src/modelo/pracas.ts';
+import { nomeDaProducao } from '../src/modelo/versoesDoRoteiro.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { comServidor, semServidor } from '../src/modelo/pastasDasAtracoes.ts';
 import { opcaoDaPracaDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
@@ -97,7 +98,7 @@ export const chaveDaAtracao = (claquete, pracas = pracasRegistradas()) =>
 
 /** Comparação de claquetes escritas de jeitos diferentes ("Festa_19_11" e "Festa 19/11"; "(DIA)" e "(D)", #118: o
     PROMeiro grava o código de versão no padrão, e o que veio antes, ou de fora, pode estar em outra grafia). */
-const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(String(claquete || '').trim())).replace(/ /g, '');
+const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(nomeDaProducao(String(claquete || '').trim()))).replace(/ /g, '');
 export const mesmaClaquete = (a, b) => comparavel(a) === comparavel(b);
 
 /** O que o cadastro escreve quando não sabe o caminho (o card fica sem; a importação do acervo também ignora). */
@@ -728,9 +729,9 @@ export function criarTrello(env, deps = {}) {
     // sem claquete, o card leva o título ou o nome do arquivo: nada impede o envio. A data vai sempre com barra
     // ("DONA 27-11" → "DONA 27/11"), no card e na produção da arte; a chave não muda com isso
     const comoChegou = claquetePadrao(String(m.claquete || m.titulo || (r.original?.nome ?? '').replace(/\.[^.]+$/, '').replace(/_/g, ' ') || 'Roteiro sem claquete').trim(), c.pracas);
-    // e o código de versão vai no padrão (#118: "Dp" → "(DP)", "(DIA)" → "(D)"); a key continua a da claquete como
-    // chegou, a que a lista de prioridade e o n8n conhecem
-    const claquete = claquetePadrao(claqueteNoPadrao(comoChegou), c.pracas);
+    // e o código de versão entre parênteses vai no padrão (#118: "(DIA)" → "(D)"); o solto fica como veio, porque o
+    // arquivo não traz código. A key continua a da claquete como chegou, a que a lista de prioridade e o n8n conhecem
+    const claquete = claquetePadrao(nomeDaProducao(comoChegou), c.pracas);
     const avisos = [];
     const tentar = async (o_que, f) => {
       try {
@@ -769,7 +770,7 @@ export function criarTrello(env, deps = {}) {
       tentar('achar o redator', () => acharRedator(m.redator)),
       tentar('achar o editor', () => acharEditor(m.editor)),
       tentar('achar a atração', () => acharAtracao(claquete, m.programa)),
-      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claquete)], agora)),
+      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claqueteNoPadrao(claquete))], agora)),
     ]);
     const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nomeNoTeable, m.dataExibicao));
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão

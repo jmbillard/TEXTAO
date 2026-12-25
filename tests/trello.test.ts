@@ -1181,11 +1181,16 @@ describe('o envio grava a claquete no padrão (#118)', () => {
 
   it.each([
     ['Festa na Praça 19/11 (Dia)', 'Festa na Praça 19/11(D)'],
-    ['Festa na Praça 19-11 Dp', 'Festa na Praça 19/11(DP)'],
     ['Festa na Praça 19/11 SP (MÊS)', 'Festa na Praça 19/11 SP(M)'],
     ['Festa na Praça 19/11 (ah)', 'Festa na Praça 19/11(AH)'],
-    ['Festa na Praça 19/11 H', 'Festa na Praça 19/11(H)'],
-    ['Festa na Praça 19/11 mnt', 'Festa na Praça 19/11(MNT)'],
+    // o arquivo não traz código: a letra sozinha é a da chamada, e o resto fica como veio
+    ...['B', 'D', 'M', 'P', 'N', 'H', 'Dp', 'AH', 'Manut', 'mnt', 'DIA', 'N V2'].map((fim) => [`Festa na Praça 19-11 ${fim}`, `Festa na Praça 19/11 ${fim}`]),
+    // a primeira chamada fica sem letra
+    ['Festa na Praça 19/11 A', 'Festa na Praça 19/11'],
+    ['Festa na Praça 19/11 A V2', 'Festa na Praça 19/11 V2'],
+    ['Festa na Praça 19/11 A SP', 'Festa na Praça 19/11 SP'],
+    ['Festa de A a Z 19/11', 'Festa de A a Z 19/11'],
+    ['Festival A', 'Festival A'],
   ])('%s vai como %s, no card e na produção da arte', async (chegou, gravada) => {
     const { buscar, pedidos } = falsos();
     const t = criarTrello(ENV, { buscar, consultar: banco().consultar });
@@ -1224,7 +1229,7 @@ describe('o envio grava a claquete no padrão (#118)', () => {
   it.each([
     ['B', ['Festa na Praça 19/11 B']],
     // antes o PROMeiro gravava a quarta como "(D)": a versão nova acha a mesma Produção
-    ['D', ['Festa na Praça 19/11 D', 'Festa na Praça 19/11(D)', 'Festa na Praça 19/11 (D)']],
+    ...['D', 'M', 'P', 'N', 'H', 'DP'].map((l): [string, string[]] => [l, [`Festa na Praça 19/11 ${l}`, `Festa na Praça 19/11(${l})`, `Festa na Praça 19/11 (${l})`]]),
   ])('a versão nova da chamada %s acha a Produção dela, e não a de outra chamada', async (letra, gravadas) => {
     const chegou = `Festa na Praça 19/11 ${letra}`;
     const linha = (claquete: string, dia: number) => ({ registro: `r${dia}`, card_ID: claquete, claquete, key: chaveN8n(claquete), status: '[]', data_entrada: new Date(`2026-11-${dia}T13:00:00Z`), artes_quantidade: 1 });
@@ -1237,10 +1242,19 @@ describe('o envio grava a claquete no padrão (#118)', () => {
     expect(pedidos.filter((p) => p.metodo !== 'GET')).toEqual([]);
   });
 
+  it('a letra A do arquivo é a primeira chamada: acha a Produção sem letra, e o contrário; a "(A)" e a "(MNT)" antigas também são achadas', async () => {
+    for (const [gravada, chegou] of [['Festa na Praça 19/11', 'Festa na Praça 19/11 A'], ['Festa na Praça 19/11 A', 'Festa na Praça 19/11'], ['Festa na Praça 19/11(A)', 'Festa na Praça 19/11 A'], ['Festa na Praça 19/11(MNT)', 'Festa na Praça 19/11 MANUT'], ['Festa na Praça 19/11 MANUT', 'Festa na Praça 19/11 MANUT']]) {
+      const linha = { registro: 'r1', card_ID: 'card1', claquete: gravada, key: chaveN8n(gravada), status: '[]', data_entrada: new Date('2026-11-19T13:00:00Z'), artes_quantidade: 1 };
+      expect((await criarTrello(ENV, { consultar: async () => [linha] }).naProducao(chegou))?.card).toBe('card1');
+    }
+  });
+
   it('a prioridade ALTA vem da lista escrita com qualquer grafia do código', async () => {
     for (const [naLista, chegou] of [
       ['Festa na Praça 19/11 (DIA)', 'Festa na Praça 19/11 (Dia)'],
       ['Festa na Praça 19/11(D)', 'Festa na Praça 19/11 (DIA)'],
+      ['Festa na Praça 19/11(MNT)', 'Festa na Praça 19/11 Manut'],
+      ['Festa na Praça 19/11(N)', 'Festa na Praça 19/11 N'],
     ]) {
       const { buscar, pedidos } = falsos();
       const { consultar } = banco({ prioridade: [{ claquete: naLista, data: '2026-11-19' }] });
