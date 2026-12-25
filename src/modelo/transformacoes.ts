@@ -5,9 +5,8 @@
    Produção e versão) e o da arte daquela versão (a arte que diz a versão, pela mesma leitura das versões do roteiro).
    A claquete só fica editada quando todas as versões estão montadas. Regras puras, as mesmas no servidor e no
    navegador (só sintaxe que o Node apaga). */
-import { ORDEM_DAS_VERSOES, letraDoPadrao, type Versao } from './pauta.ts';
+import { ORDEM_DAS_VERSOES, letraDoPadrao, producaoDaLinha, type Versao } from './pauta.ts';
 import { contaAsProntas } from './alteracoes.ts';
-import { reconhecerPraca } from './pracas.ts';
 import { versoesDoRoteiro } from './versoesDoRoteiro.ts';
 
 /** Uma letra das versões da chamada, no padrão (M D P N A H). */
@@ -98,16 +97,7 @@ export function estadoPelasVersoes(marcado: EstadoDaEdicao, versoes: readonly Pi
   return { estado, faltam: estado === 'editando' ? faltam : [] };
 }
 
-/**
- * A Produção da claquete da Pauta (a do card aberto, #233): a da praça escrita no fim da claquete (antes do código) ou
- * a que a regra das praças reconhece; sem praça, a primeira pela praça. null sem Produção.
- */
-export function producaoDaLinha(texto: string, producoes: readonly { id: string; praca: string }[]): string | null {
-  const ordem = [...producoes].sort((a, b) => a.praca.localeCompare(b.praca));
-  const semCodigo = texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  const daPraca = ordem.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(texto);
-  return (ordem.find((p) => daPraca && p.praca === daPraca) ?? ordem[0])?.id ?? null;
-}
+export { producaoDaLinha };
 
 /**
  * O apelido e as versões à mão da linha da Pauta (ADR 0015): a Pauta casa pelo nome, perto do dia

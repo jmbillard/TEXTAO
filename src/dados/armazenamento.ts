@@ -1689,7 +1689,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 /* ---------- o recriar do card apagado e a Linha do tempo ---------- */
 
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
-import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
+import { type ClaqueteParaEscolher, type ProducaoNaPauta, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
 import type { AusenciaMarcada, EdicaoDoDia, LinhaDoBlocoPendencias, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
@@ -2523,6 +2523,8 @@ export const juntarParaDistribuir = (dia: string, texto: string) => naColuna(dia
 export interface ClaquetesDoMontar {
   dia: string;
   claquetes: ClaqueteParaEscolher[];
+  /** as Produções perto do dia: o Montar cruza com elas o que está escrito, para o código das versões */
+  producoesDoDia: ProducaoNaPauta[];
   /** null: o Postgres do Teable não respondeu (o motivo em erroDeFora) */
   deFora: DeForaDaPauta[] | null;
   erroDeFora?: string;
@@ -2531,15 +2533,19 @@ export interface ClaquetesDoMontar {
  * Escolhe uma claquete das Produções (#199): no fim de "Para distribuir" ou, com `posicao`, nela (antes de `antesDe`, ou
  * no fim), com o `id` que a tela já mostrou. O servidor recusa (422) a que não casa com uma Produção.
  */
-export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}) => naColuna(dia, 'escolher', { claquete, ...onde });
+export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}): Promise<DiaDaEscala & { jaNoDia?: JaNoDia }> => naColuna(dia, 'escolher', { claquete, ...onde });
+/** A escolhida que já estava no dia: com que editor ('' sem editor). */
+export type JaNoDia = { editor: string };
 /** As claquetes das Produções perto do dia que ainda não estão nele e o que o Teable tem no dia e não casa (#199). */
 export const lerAsClaquetesDoMontar = (dia: string) => pedir<ClaquetesDoMontar>(`/api/montar-pauta/claquetes?dia=${dia}`);
 /** "Para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta. */
 export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[] }>('/api/pauta/para-escalar').then((r) => r.claquetes);
 /** Leva a claquete do "para escalar" para o dia e o editor (#424): só no rascunho do dia (publica-se no Montar). */
-export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
-/** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar". */
-export const desfazerEscalarNaPauta = (dia: string, demanda: string) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda }) });
+export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } | null; jaNoDia?: JaNoDia; daLista?: DaLista }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
+/** A levada que veio do "Para distribuir" do dia: de quem era, para o desfazer a devolver para lá. */
+export type DaLista = { deQuem: string };
+/** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar"; a que veio da lista, à lista. */
+export const desfazerEscalarNaPauta = (dia: string, demanda: string, daLista?: DaLista) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda, daLista }) });
 /** Quais destes textos casam com uma Produção no dia (#199): o colar da planilha só põe no rascunho o que casa. */
 export const quaisCasam = (dia: string, textos: readonly string[]) => pedir<{ casam: boolean[] }>(`/api/montar-pauta/casam?dia=${dia}`, { method: 'POST', body: JSON.stringify({ textos }) }).then((r) => r.casam);
 /** Leva uma claquete de "Para distribuir" para a posição (antes de `antesDe`, ou no fim). */

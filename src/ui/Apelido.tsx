@@ -1,8 +1,9 @@
 import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
+import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { nomeESeloNaTela, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { Resumo } from '../dados/armazenamento';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import './apelido.css';
@@ -32,13 +33,23 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
   return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), planilha: planilhaDaClaquete(c.claquete ?? '', c.planilha), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
 }
 
+/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
+    card, com o apelido e o feito à mão da Claquete dela. O código que só o nome traz ("Circo 28/12 (AH)") não conta
+    (#334) e some da lista: para ele valer aqui, basta o nome entrar como `planilha` quando não há outra.
+    @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
+export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
+  const comApelido = c.comApelido ?? c.producoes[0];
+  return versoesDaChamada({ lidas: c.versoesLidas ?? [], claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(comApelido), mao: versoesAMaoDaProducao(comApelido), dia });
+}
+
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a
     dica do significado e de onde veio. Com a opção desligada, só o nome. Depois, o selo da versão (#508): a letra e a
     versão do roteiro saem do texto do nome e vão só no selo.
     @param marca a letra e a versão guardadas no roteiro ('' na A V1; sem elas, vale a que o nome diz)
-    @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim) */
-export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean }) {
-  const naTela = nomeESeloNaTela(nome, marca);
+    @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim)
+    @param naPauta nas listas da pauta, o código solto do nome ("28/12 AH") também dá lugar ao sufixo */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true, naPauta = false }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean; naPauta?: boolean }) {
+  const naTela = nomeESeloNaTela(naPauta ? nomeSemOCodigoSolto(nome, versoes?.lista ?? []) : nome, marca);
   return (
     <>
       {naTela.nome}

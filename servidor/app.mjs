@@ -20,7 +20,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -68,7 +68,7 @@ import { conectoresDe } from './conectores.mjs';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
-import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
@@ -1385,7 +1385,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // pedido de agora (pracaDoPedido, posta só em volta da chamada, que não espera nada)
   let pracaDoPedido = null;
   const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
-  const distribuicao = criarDistribuicao(db, escalaDaColuna);
+  const distribuicao = criarDistribuicao(db, escalaDaColuna, (texto) => semPracaDaPauta(chaveDaClaqueteNoPadrao(texto)));
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
   // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
   const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
@@ -1450,7 +1450,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const primeiro = diaVizinho(hoje, -(PARA_ESCALAR_DIAS + 7));
     const ultimo = diaVizinho(hoje, 21);
     const desde = new Date(Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * 86_400_000).toISOString();
-    const ps = producoes.naPauta(desde);
+    const ps = comAsVersoesLidas(producoes.naPauta(desde));
     const publicadas = escala.publicadas(primeiro, ultimo).flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
     const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
     const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t.texto, data: t.dia })).filter(Boolean);
@@ -1462,7 +1462,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
     const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
-    return paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia });
+    return claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia }));
+  }
+  /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
+  function comAsVersoesLidas(ps) {
+    return ps.map((p) => {
+      const { lidas } = claquetes.roteiroDaProducao(p.id);
+      return lidas.length ? { ...p, versoesLidas: lidas } : p;
+    });
+  }
+  /** As claquetes para escolher com a grafia da planilha da edição (#334), de onde também saem as versões, e só com o
+      que a tela usa. */
+  function claquetesParaATela(escolhas) {
+    return escolhas.map(({ entradaEm: _e, versoesLidas, comApelido, ...c }) => {
+      const planilha = planilhaDe(c.claquete);
+      return { ...c, ...(versoesLidas.length ? { versoesLidas } : {}), ...(c.producoes.length > 1 ? { comApelido } : {}), ...(planilha ? { planilha } : {}) };
+    });
   }
   /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */
   function producoesPerto(dia) {
@@ -4299,8 +4314,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * As claquetes do Montar a pauta (#199, ADR 0008), só para a coordenação. GET /api/montar-pauta/claquetes?dia= (sem
    * ele, amanhã) devolve `claquetes`, as das Produções perto do dia que ainda não estão nele (claquetesParaEscolher), e
-   * `deFora`, o que o Teable tem no dia e não casa com uma Produção (as tarefas e as claquetes sem Produção, que a Pauta
-   * não mostra e a publicação não apaga), ou null com o Postgres fora do ar (o motivo em `erroDeFora`).
+   * `producoesDoDia` (o Montar cruza com elas o que está escrito), `deFora`, o que o Teable tem no dia e não casa com
+   * uma Produção (as tarefas e as claquetes sem Produção, que a Pauta não mostra e a publicação não apaga), ou null com
+   * o Postgres fora do ar (o motivo em `erroDeFora`).
    * POST /api/montar-pauta/casam?dia= { textos } diz quais casam ({ casam: [bool] }): o colar da planilha (#130) só põe
    * no rascunho o que casa.
    */
@@ -4316,7 +4332,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!Array.isArray(textos) || textos.length > 2000) return json(res, 400, { erro: 'Faltam as claquetes.' });
       return json(res, 200, { casam: casamNoDia(textos.map((t) => String(t ?? '').slice(0, 200)), dia) });
     }
-    const ps = producoesPerto(dia);
+    const ps = comAsVersoesLidas(producoesPerto(dia));
     const lido = escala.lerDia(dia);
     const noDiaTextos = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...distribuicao.paraDistribuir(dia).map((d) => d.texto)];
     const noDia = new Set(
@@ -4326,7 +4342,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         semPracaDaPauta,
       ).flatMap((l) => (l.producoes ?? []).map((p) => p.id)),
     );
-    const claquetes = claquetesParaEscolher(ps, dia, semPracaDaPauta, { comCard: producoes.comCard(desdeOCruzamento(dia)), noDia });
+    const escolhas = claquetesParaATela(claquetesParaEscolher(ps, dia, semPracaDaPauta, { comCard: producoes.comCard(desdeOCruzamento(dia)), noDia }));
     let deFora = null;
     let erroDeFora;
     try {
@@ -4335,7 +4351,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       erroDeFora = e instanceof Error ? e.message : 'A Pauta da edição não respondeu.';
     }
-    return json(res, 200, { dia, claquetes, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
+    // as Produções vão junto: o Montar cruza com elas o que está escrito no dia, para o código das versões. O Roteiro
+    // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10")
+    const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro }) => ({ id, claquete, praca, entradaEm, versoesLidas, roteiro }));
+    return jsonComprimido(req, res, 200, { dia, claquetes: escolhas, producoesDoDia, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
   }
 
   async function rotaDeMontarAPauta(req, res, eu, acao = '') {
@@ -4352,6 +4371,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const turnos = turnosDaConfiguracao(configuracao.valores());
     let repetido;
     let distribuidas;
+    let escolhida;
     try {
       if (req.method === 'PUT') {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -4442,7 +4462,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!casamNoDia([corpo.claquete], dia)[0]) throw Object.assign(new Error('Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.'), { status: 422 });
         const recusa = recusaNasClaquetes(eu, [corpo.claquete], dia);
         if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
-        naPracaDe(eu, () => distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
+        escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
       }
       if (['para-distribuir', 'levar', 'mover', 'devolver', 'escalar'].includes(acao)) {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -4479,6 +4499,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o que cada opção do Repetir traz (#129), só no dia vazio
       repetir: lido.estado === 'vazio' ? await opcoesDoDiaVazio(dia, semana) : null,
       ...(repetido ? { repetido } : {}),
+      // a escolhida que já estava no dia: com quem, para a tela avisar
+      ...(escolhida?.jaNoDia ? { jaNoDia: escolhida.jaNoDia } : {}),
       // depois de distribuir (#151): cada claquete com a posição, o editor, o motivo e de quem era (para o desfazer)
       ...(distribuidas ? { distribuidas } : {}),
       turnos: turnosDoDia(turnos, lido.posicoes),
@@ -8086,7 +8108,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // claquete entra no fim da posição do editor, só no rascunho do dia (o mesmo "escolher" do Montar a pauta): a
       // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
       // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
-      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer)
+      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer). A claquete que já estava no dia vem com demanda
+      // null e jaNoDia { editor }; a que veio de "Para distribuir", com daLista { deQuem }, que o desfazer manda de volta
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8100,19 +8123,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const posicao = escala.lerDia(dia).posicoes.find((p) => p.editor && nomeComparavel(p.editor) === nomeComparavel(editor));
       if (!posicao) return json(res, 409, { erro: `${editor} não está escalado neste dia: escale no Montar a pauta.` });
       let demanda;
+      let daLista;
       try {
-        const id = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
-        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === id);
+        const escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
+        if (escolhida.jaNoDia) return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null, ...escolhida });
+        daLista = escolhida.daLista;
+        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === escolhida.id);
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }
       console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}`);
       mudouOMontar();
-      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda });
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, ...(daLista ? { daLista } : {}) });
     }
     if (caminho === '/api/pauta/escalar/desfazer') {
       // o desfazer da levada do "para escalar" (#424): { dia, demanda } tira a claquete do rascunho, e ela volta ao
-      // "para escalar". Quem monta a pauta, na praça
+      // "para escalar"; com `daLista`, volta para o "Para distribuir" do dia, onde estava. Quem monta a pauta, na praça
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Desfazer é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8122,7 +8148,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const tirada = tirarDemanda(escala.lerDia(dia).posicoes, demanda);
       if (!tirada) return json(res, 404, { erro: 'Essa claquete não está mais no rascunho.' });
       try {
-        naPracaDe(eu, () => escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email));
+        naPracaDe(eu, () => {
+          if (corpo.daLista) distribuicao.recolher(dia, [{ id: demanda, deQuem: corpo.daLista.deQuem }], eu.email);
+          else escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email);
+        });
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }
