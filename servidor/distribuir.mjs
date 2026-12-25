@@ -27,9 +27,9 @@ const umId = (v, oQue) => {
 /**
  * @param db o SQLite do PROMeiro, com as tabelas da escala e das ausências já criadas
  * @param escala o rascunho do dia (criarEscala): lerDia e gravarDia
- * @param chaveDe a chave da claquete na lista "Das Produções" (sem a praça e sem o código das versões)
+ * @param chaveNoDia (dia) => (texto) => a chave da claquete no dia (src/modelo/pauta.ts, chaveNoDia)
  */
-export function criarDistribuicao(db, escala, chaveDe) {
+export function criarDistribuicao(db, escala, chaveNoDia) {
   const q = {
     lista: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? ORDER BY ordem'),
     item: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
@@ -77,6 +77,7 @@ export function criarDistribuicao(db, escala, chaveDe) {
       if (!texto) throw erro('Falta a claquete.');
       const posicoes = posicoesDe(dia);
       if (posicao !== null && posicao !== undefined && !posicoes.some((p) => p.id === umId(posicao, 'a posição'))) throw erro('Essa posição não existe mais.');
+      const chaveDe = chaveNoDia(dia);
       const chave = chaveDe(texto);
       const mesma = (d) => chave && chaveDe(d.texto) === chave;
       const comEla = posicoes.find((p) => p.demandas.some(mesma));

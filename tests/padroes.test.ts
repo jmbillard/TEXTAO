@@ -212,6 +212,25 @@ describe('claquete, praça e editor', () => {
     expect(chaveDaClaquete('LANÇAMENTO DONA DO PEDAÇO')).toBe('LANCAMENTO DONA DO PEDACO');
     expect(chaveDaClaquete('Rio(Vim De La)clip 14/11 AH')).toBe('RIO VIM DE LA CLIP 14 11 AH');
   });
+  it('a manutenção do arquivo acha o editor na linha "(MNT)", e nunca o da primeira', async () => {
+    const { registrarVocabulario, naPauta } = await import('../src/modelo/vocabularios');
+    const comPauta = (...linhas: [chave: string, editor: string, claquete: string][]) =>
+      registrarVocabulario({ programas: [], redatores: [], editores: [], pauta: linhas.map(([chave, editor, claquete]) => ({ chave, editor, claquete })) });
+    const MNT: [string, string, string] = ['FESTA NA PRACA 25 10', 'Fulano Silva', 'Festa na Praça 25/10 (MNT)'];
+    try {
+      comPauta(MNT);
+      for (const fim of ['MNT', 'Manut']) {
+        expect(naPauta(`Festa na Praça 25/10 ${fim}`), fim).toEqual({ editor: 'Fulano Silva', claquete: MNT[2] });
+        expect(naPauta(`Festa na Praça 25/10 ${fim} SP`), fim).toEqual({ editor: 'Fulano Silva', claquete: '' });
+      }
+      comPauta(['FESTA NA PRACA 25 10', 'Outro Editor', 'Festa na Praça 25/10']);
+      for (const fim of ['MNT', 'Manut', 'MNT SP']) expect(naPauta(`Festa na Praça 25/10 ${fim}`), fim).toEqual({ editor: '', claquete: '' });
+      comPauta(MNT, ['FESTA NA PRACA 25 10 MANUT', 'Dela Mesma', 'Festa na Praça 25/10 Manut']);
+      expect(naPauta('Festa na Praça 25/10 MNT').editor).toBe('Dela Mesma');
+    } finally {
+      registrarVocabulario(null);
+    }
+  });
   it('o editor vem da pauta, pela claquete; a praça, do começo ou do fim dela', async () => {
     const { registrarVocabulario, editorDaPauta, naPauta } = await import('../src/modelo/vocabularios');
     registrarVocabulario({ programas: [], redatores: [], editores: ['Fulano Silva'], pauta: [{ chave: 'FESTA NA PRACA 26 10', editor: 'Fulano Silva', claquete: 'Festa(Na Praca)26/10 (AH)' }] });

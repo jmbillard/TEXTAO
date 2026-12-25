@@ -1,4 +1,4 @@
-import { chaveDaClaqueteNoPadrao } from './vocabularios.ts';
+import { chaveDaClaqueteNoPadrao, manutPorExtenso } from './vocabularios.ts';
 import { alternativa, normalizarPraca, palavrasDoFim, pracaEscritaNoNome, pracasRegistradas, reconhecerPraca, semPracaNoComeco, type Praca } from './pracas.ts';
 import { ignorarCard } from './ignorarCard.ts';
 
@@ -102,7 +102,7 @@ export function versaoDaClaquete(nome: string, pracas: readonly Praca[] = pracas
 export function grupoDoCard(card: { nome: string; praca: string }, pracas: readonly Praca[] = pracasRegistradas()): { id: string; chave: string; praca: string; versao: string } {
   const { base, versao } = versaoDaClaquete(card.nome, pracas);
   // o (M) do padrão (#118) é a mesma versão da chamada que o (MES)
-  const chave = semPracaNoComeco(chaveDaClaqueteNoPadrao(base), pracas);
+  const chave = semPracaNoComeco(chaveDaClaqueteNoPadrao(manutPorExtenso(base)), pracas);
   // a praça escrita no nome separa o caso; sem ela, vale a da coluna, e por fim a padrão
   const escrita = pracaEscritaNoNome(card.nome, pracas);
   const praca = escrita ?? (card.praca ? normalizarPraca(card.praca, pracas) : reconhecerPraca(card.nome, pracas));

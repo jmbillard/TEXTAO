@@ -1342,6 +1342,13 @@ describe('o envio grava a claquete no padrão (#118)', () => {
     ['Festa na Praça 19/11 A', 'Festa na Praça 19/11'],
     ['Festa na Praça 19/11 A V2', 'Festa na Praça 19/11 V2'],
     ['Festa na Praça 19/11 A SP', 'Festa na Praça 19/11 SP'],
+    ['Festa na Praça 19/11-2 A', 'Festa na Praça 19/11-2'],
+    ['Festa na Praça 19/11 SP A', 'Festa na Praça 19/11 SP'],
+    ['Festa na Praça 19/11 A (AH)', 'Festa na Praça 19/11(AH)'],
+    ['Festa na Praça 19/11 A (DIA) SP', 'Festa na Praça 19/11(DIA) SP'],
+    // o A que não vem logo depois da data é do nome
+    ['Festa 19/11 Serie A', 'Festa 19/11 Serie A'],
+    ['Festa 19/11 Serie A V2', 'Festa 19/11 Serie A V2'],
     ['Festa de A a Z 19/11', 'Festa de A a Z 19/11'],
     ['Festival A', 'Festival A'],
   ])('%s vai como %s, no card e na produção da arte', async (chegou, gravada) => {
@@ -1349,7 +1356,7 @@ describe('o envio grava a claquete no padrão (#118)', () => {
     const t = criarTrello(ENV, { buscar, consultar: banco().consultar });
     await t.enviar({ meta: { ...meta, claquete: chegou }, artes: ['X'], original }, new Date('2026-11-19T12:00:00Z'));
     expect(nomeDoCard(pedidos)).toBe(gravada);
-    expect(registroDe(pedidos)).toMatchObject({ claquete: gravada, key: chaveN8n(chegou) });
+    expect(registroDe(pedidos)).toMatchObject({ claquete: gravada, key: chaveN8n(chegou.replace('mnt', 'MANUT')) });
   });
 
   it('a claquete já no padrão, sem código ou com um código que a pauta não reconhece vai como estava', async () => {
@@ -1400,6 +1407,55 @@ describe('o envio grava a claquete no padrão (#118)', () => {
       const linha = { registro: 'r1', card_ID: 'card1', claquete: gravada, key: chaveN8n(gravada), status: '[]', data_entrada: new Date('2026-11-19T13:00:00Z'), artes_quantidade: 1 };
       expect((await criarTrello(ENV, { consultar: async () => [linha] }).naProducao(chegou))?.card).toBe('card1');
     }
+  });
+
+  describe('"19/11 Manut" é uma Produção própria, e não a primeira', () => {
+    const linha = (claquete: string, dia: number, key = chaveN8n(claquete)) => ({ registro: `r${dia}`, card_ID: claquete, claquete, key, status: '[]', data_entrada: new Date(`2026-11-${dia}T13:00:00Z`), artes_quantidade: 1 });
+    const acha = async (chegou: string, ...linhas: ReturnType<typeof linha>[]) => (await criarTrello(ENV, { consultar: async () => linhas }).naProducao(chegou))?.card ?? null;
+    const [PRIMEIRA, GRAVADA] = ['Festa na Praça 19/11', 'Festa na Praça 19/11(MNT)'];
+
+    it.each(['Manut', 'MANUT', 'MNT', 'mnt', 'Manut SP', 'MNT SP'])('"%s": a V2 não oferece a primeira, nem a primeira acha ela', async (fim) => {
+      const nome = `Festa na Praça 19/11 ${fim}`;
+      expect(await acha(nome, linha(PRIMEIRA, 19), linha(`${PRIMEIRA} SP`, 18), linha(`${PRIMEIRA} B`, 17))).toBeNull();
+      expect(await acha(PRIMEIRA, linha(nome, 19))).toBeNull();
+      expect(await acha(nome, linha(PRIMEIRA, 19), linha(nome, 18))).toBe(nome);
+      expect(await acha(PRIMEIRA, linha(nome, 19), linha(PRIMEIRA, 18))).toBe(PRIMEIRA);
+    });
+
+    it.each(['Manut', 'MNT'])('"%s" acha a gravada como "(MNT)", também com a primeira mais nova', async (fim) => {
+      expect(await acha(`Festa na Praça 19/11 ${fim}`, linha(PRIMEIRA, 19), linha(GRAVADA, 18))).toBe(GRAVADA);
+    });
+
+    it('o "(MNT)" da pauta não separa: a primeira é achada como antes, e a "(MNT)" vem antes dela', async () => {
+      expect(await acha(GRAVADA, linha(PRIMEIRA, 19))).toBe(PRIMEIRA);
+      expect(await acha(PRIMEIRA, linha(GRAVADA, 19))).toBe(GRAVADA);
+      expect(await acha(GRAVADA, linha(PRIMEIRA, 19), linha(GRAVADA, 18))).toBe(GRAVADA);
+    });
+
+    it('no mesmo dia da primeira, o card nasce, com a key dela', async () => {
+      for (const fim of ['Manut', 'MNT']) {
+        const { buscar, pedidos } = falsos();
+        const hoje = async (sql: string, params: unknown[] = []) => (sql.includes('"producao"') ? [{ claquete: PRIMEIRA }] : banco().consultar(sql, params));
+        expect(await criarTrello(ENV, { buscar, consultar: hoje }).enviar({ meta: { ...meta, claquete: `${PRIMEIRA} ${fim}` }, artes: ['X'], original })).not.toMatchObject({ duplicado: true });
+        expect(registroDe(pedidos)).toMatchObject({ claquete: `${PRIMEIRA} ${fim}`, key: 'FESTA NA PRACA 19 11 MANUT' });
+      }
+      const { buscar } = falsos();
+      const jaTem = async (sql: string, params: unknown[] = []) => (sql.includes('"producao"') ? [{ claquete: GRAVADA }] : banco().consultar(sql, params));
+      expect(await criarTrello(ENV, { buscar, consultar: jaTem }).enviar({ meta: { ...meta, claquete: `${PRIMEIRA} Manut` }, artes: [], original })).toMatchObject({ duplicado: true });
+    });
+
+    it('o card do Pedido registra a key da manutenção', async () => {
+      const { buscar, pedidos } = falsos();
+      await criarTrello(ENV, { buscar, consultar: banco().consultar }).criarCardDoPedido({ claquete: `${PRIMEIRA} MNT`, praca: 'G5', artes: ['X'] });
+      expect(registroDe(pedidos)).toMatchObject({ claquete: `${PRIMEIRA} MNT`, key: 'FESTA NA PRACA 19 11 MANUT' });
+    });
+
+    it('a prioridade da primeira não é dela', async () => {
+      const { buscar, pedidos } = falsos();
+      const { consultar } = banco({ prioridade: [{ claquete: PRIMEIRA, data: '2026-11-19' }] });
+      await criarTrello(ENV, { buscar, consultar }).enviar({ meta: { ...meta, claquete: `${PRIMEIRA} Manut` }, artes: ['X'], original }, new Date('2026-11-19T12:00:00Z'));
+      expect(campoPut(pedidos, 'cPrio')).toBeUndefined();
+    });
   });
 
   it('a prioridade ALTA vem da lista escrita com qualquer grafia do código', async () => {

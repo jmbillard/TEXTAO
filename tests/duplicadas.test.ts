@@ -97,6 +97,11 @@ describe('agrupar as linhas da produção da arte', () => {
     expect(grupos(linhas)).toEqual([['Praia Viva 5/12-V2', 'Praia Viva 5/12 V2', 'Praia Viva 5/12-2']]);
   });
 
+  it('a manutenção ("Manut" ou "MNT") não é duplicada da primeira', () => {
+    expect(grupos([linha('Praia Viva 5/12'), linha('Praia Viva 5/12 MNT')])).toEqual([]);
+    expect(grupos([linha('Praia Viva 5/12'), linha('Praia Viva 5/12 Manut'), linha('Praia Viva 5/12 MNT')])).toEqual([['Praia Viva 5/12 Manut', 'Praia Viva 5/12 MNT']]);
+  });
+
   it('o mesmo nome e a mesma praça, sem versão, continuam duplicados', () => {
     expect(grupos([linha('Praia Viva 5/12'), linha('PRAIA VIVA 5/12')])).toEqual([['Praia Viva 5/12', 'PRAIA VIVA 5/12']]);
   });
