@@ -117,3 +117,11 @@ A tela da branch `claude/pauta-nova` ao lado do protótipo aprovado (`claude/pro
 - [`hoje-1440-cyber`](lado-a-lado/hoje-1440-cyber.png)
 - [`hoje-1440-gradientes`](lado-a-lado/hoje-1440-gradientes.png)
 - [`hoje-1440-retro`](lado-a-lado/hoje-1440-retro.png)
+
+## Os dois pedidos de 25/12/2026
+
+O card da edição para todos e a Pauta sem citar o Trello. Dados fictícios.
+
+- `card-da-edicao/designer-1440.png`: a designer clicou na coluna Edição.
+- `card-da-edicao/sem-dia-1440.png`: a claquete do Para escalar que ainda não tem dia.
+- `card-da-edicao/para-escalar-1440.png`: a lista sem o "no Trello". As capturas de `lado-a-lado` são de antes e ainda o mostram.
