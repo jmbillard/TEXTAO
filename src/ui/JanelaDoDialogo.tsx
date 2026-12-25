@@ -7,7 +7,8 @@ const FOCAVEIS = 'input:not([disabled]):not([type="hidden"]), textarea:not([disa
 
 /**
  * A janela de diálogo por cima da tela (#68, #495): o véu, que fecha no clique fora, e a janela de papel, com o `titulo` e
- * o × no canto de cima, à direita, na linha dele (#608: o mesmo em toda janela). O × e o Esc fecham. `largura` é a
+ * o × no canto de cima, à direita, na linha dele. O × é da janela, e nenhuma nasce sem ele (o usuário, 19/12 e 25/12/2026,
+ * #608): faz o mesmo que o Cancelar e o Esc, mas muita gente vai nele por reflexo. `largura` é a
  * largura máxima. Com `cabeNaTela`, a janela não passa da altura da tela, e quem rola é um filho dela. Quem chama decide
  * se pode fechar agora (o `fechar` que não faz nada enquanto grava).
  * P5 (teste de uso, 19/12/2026): abre com o cursor no primeiro campo vazio (ou no primeiro campo), o Tab anda só dentro

@@ -1408,6 +1408,13 @@ export const VITRINE: Record<string, NaVitrine> = {
           <p>O que a ação faz, antes dos botões.</p>
         </ConfirmacaoNoLugar>
       )),
+      v('dentro de uma janela', () => (
+        <JanelaDoDialogo idDoTitulo="vitrine-confirmacao" titulo="Uma confirmação" fechar={nada}>
+          <ConfirmacaoNoLugar rotulo="Juntar os cards da janela" acao="Juntar" noTeclado="junta" confirmar={nada} cancelar={nada}>
+            <p>O rodapé é o das outras janelas.</p>
+          </ConfirmacaoNoLugar>
+        </JanelaDoDialogo>
+      ), { largo: true }),
     ],
   },
   ConfirmarJuntar: {

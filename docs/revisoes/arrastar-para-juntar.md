@@ -45,7 +45,8 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [x] Na coluna "os dois juntos", a lista das artes se edita ali mesmo, com a edição da própria lista: o clique no nome abre o campo para renomear, e a lixeira apaga a arte.
 - [x] Os designers aparecem nas pílulas das pessoas: a bolinha das iniciais e o primeiro nome.
 - [x] Os anexos aparecem como no card aberto: a miniatura, o nome, quem mandou e quando.
-- [x] Decisão do usuário (25/12/2026): ao lado dos botões, a dica mostra as teclas com o ícone de cada uma (⇧ Shift e ↵ Enter), em letra do tamanho do texto da janela, e diz só o que elas fazem: "junta". Sem o "No teclado,".
+- [x] Decisão do usuário (25/12/2026): o rodapé da confirmação em janela é o das outras janelas do app: os botões na ponta direita, o Cancelar e depois o principal, que encosta na vertical da borda direita da tabela e do ×. O fio de cima e o recuo de baixo são os do `DialogoRecriar`. A confirmação que abre no lugar, dentro do card, continua com os botões à esquerda.
+- [x] Decisão do usuário (25/12/2026): a dica, à esquerda no rodapé, mostra as teclas com o ícone de cada uma (⇧ Shift e ↵ Enter), em letra do tamanho do texto da janela, e diz só o que elas fazem: "junta". Sem o "No teclado,". No celular, a dica some.
 - [x] Decisão do usuário (25/12/2026): a janela tem o botão de fechar (×) no canto de cima, à direita, na linha do título. Ele faz o mesmo que o Cancelar e o Esc, e fica à vista com a tabela rolada.
 - [x] O campo vazio no card que fica e preenchido no que sai vem marcado no preenchido, também depois do inverter.
 - [x] Sem anexo, o "nenhum anexo" tem o tamanho e o tom dos outros vazios da tabela.

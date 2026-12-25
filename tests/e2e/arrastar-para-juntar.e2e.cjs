@@ -375,6 +375,19 @@ async function oCardMudou(m) {
   await tela.fechar();
 }
 
+/** O rodapé como o das outras janelas: o principal por último, na vertical da borda direita da tabela, e a dica à esquerda. */
+async function oRodape(janela, onde, { comDica = true } = {}) {
+  const [cancelar, juntar] = await Promise.all((await janela.locator('.confirmacao-acoes button').all()).map(caixaDe));
+  const [tabela, x, papel] = [await caixaDe(janela.locator('.juntar-tabela')), await caixaDe(janela.locator('.janela-fechar svg')), await caixaDe(janela)];
+  const direita = (c) => c.x + c.width;
+  assert.ok(cancelar.x < juntar.x && Math.abs(cancelar.y + cancelar.height / 2 - juntar.y - juntar.height / 2) <= 1, `${onde}: o Cancelar antes do principal, na mesma linha`);
+  assert.ok(Math.abs(direita(juntar) - direita(tabela)) <= 1 && Math.abs(direita(juntar) - direita(x)) <= 1, `${onde}: o principal na vertical da tabela e do ×`);
+  assert.ok(Math.abs(papel.y + papel.height - juntar.y - juntar.height - 20) <= 1, `${onde}: 20 px embaixo dos botões, como no DialogoRecriar`);
+  const dica = janela.locator('.confirmacao-dica');
+  assert.equal(await dica.isVisible(), comDica, `${onde}: a dica das teclas`);
+  if (comDica) assert.ok(Math.abs((await caixaDe(dica)).x - tabela.x) <= 1, `${onde}: a dica à esquerda`);
+}
+
 async function noCardAberto(m) {
   await m.voltar();
   const tela = await abrirAsProducoes(m);
@@ -386,6 +399,15 @@ async function noCardAberto(m) {
   await escolha.getByRole('radio').first().click();
   const janela = juntarAberto(p);
   await janela.locator('.juntar-tabela').waitFor();
+  await assentou(p);
+  await oRodape(janela, 'no computador');
+  await p.setViewportSize({ width: 390, height: 844 });
+  await assentou(p);
+  await oRodape(janela, 'estreita', { comDica: false });
+  await valor(janela, 'artes', DO_SAI).click({ position: { x: 6, y: 4 } });
+  await oRodape(janela, 'estreita, com o aviso no botão', { comDica: false });
+  await valor(janela, 'artes', JUNTOS).click({ position: { x: 6, y: 4 } });
+  await p.setViewportSize({ width: 1440, height: 900 });
   await janela.locator('.juntar-rolo').evaluate((r) => r.scrollTo(0, r.scrollHeight));
   await valor(janela, 'designers', JUNTOS).getByRole('button', { name: /Clara/ }).click();
   await p.locator('.cu-balao-pessoa').waitFor();
@@ -435,6 +457,7 @@ async function noDedo(m) {
   assert.deepEqual(await juntarAberto(p).locator('.juntar-valor .txt b').evaluateAll((l) => l.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)), [], 'o nome da arte quebra, sem corte');
   await p.waitForTimeout(300);
   assert.equal(await juntarAberto(p).count(), 1, 'soltar o dedo não fecha');
+  await oRodape(juntarAberto(p), 'no tablet');
   const fechar = await areaDeToque(juntarAberto(p).locator('.janela-fechar'));
   assert.ok(fechar.w >= 44 && fechar.h >= 44, `o × com 44 px de toque: ${JSON.stringify(fechar)}`);
   await juntarAberto(p).locator('.janela-fechar').tap();

@@ -42,12 +42,11 @@
 /* na janela: a rolagem da tabela fica por dentro do recuo, longe do canto arredondado, com o cabeçalho das colunas preso
    e o traço dele (o da primeira linha, que rola) */
 @media (min-height: 521px) {
-  .cabe-na-tela > .confirmar-juntar { flex: 0 1 auto; min-height: 0; padding-bottom: 4px; }
+  .cabe-na-tela > .confirmar-juntar { flex: 0 1 auto; min-height: 0; }
   .cabe-na-tela .juntar-rolo { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -14px 0 -3px; padding: 0 14px 3px 3px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
   .cabe-na-tela .juntar-cabeca { position: sticky; top: 0; z-index: 1; background: var(--papel); box-shadow: 3px 0 var(--papel), -6px 0 var(--papel), 0 4px var(--papel), -6px 4px var(--papel), 0 5px var(--regua), -6px 5px var(--regua); }
   .cabe-na-tela .juntar-cabeca:first-child { box-shadow: -3px 0 var(--papel), 0 4px var(--papel), -3px 4px var(--papel), 0 5px var(--regua); }
 }
-.cabe-na-tela > .confirmar-juntar > .confirmacao-acoes { flex: none; padding-top: 12px; border-top: 1px solid var(--regua); }
 
 /* estreita (o celular, a coluna das Duplicadas): o nome da parte e, embaixo, um valor sobre o outro, com o nome da coluna */
 @container confirmar-juntar (max-width: 560px) {
@@ -58,6 +57,6 @@
 }
 @media (max-width: 600px) {
   .juntar-valor > .artes.so-lista.pa-artes li.pa-arte { padding-left: 10px; }
-  .confirmar-juntar > .confirmacao-acoes .botao { flex: 1 1 auto; justify-content: center; }
+  .cc-juntar-confirma .confirmacao-acoes .botao { flex: 1 1 auto; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .juntar-valor { transition: none; } }
