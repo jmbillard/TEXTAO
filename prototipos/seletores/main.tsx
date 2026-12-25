@@ -68,7 +68,7 @@ function PrazoDeHoje() {
   const [prazo, setPrazo] = useState(CARD.prazo ?? null);
   return (
     <CabecaDoCard>
-      <PrazoDoCard c={{ ...CARD, prazo }} hoje={HOJE_DO_PRAZO} definir={(_, p) => setPrazo(p)} livre />
+      <PrazoDoCard c={{ ...CARD, prazo }} hoje={HOJE_DO_PRAZO} definir={(_, p) => setPrazo(p)} convidar livre />
     </CabecaDoCard>
   );
 }
@@ -172,7 +172,7 @@ function PrazoNovo() {
   return (
     <CabecaDoCard>
       <span onClickCapture={() => (meu.current = true)}>
-        <PrazoDoCard c={{ ...CARD, prazo }} hoje={HOJE_DO_PRAZO} definir={(_, p) => setPrazo(p)} livre />
+        <PrazoDoCard c={{ ...CARD, prazo }} hoje={HOJE_DO_PRAZO} definir={(_, p) => setPrazo(p)} convidar livre />
       </span>
       {horas && createPortal(<HoraDoPrazo hora={hora} escolher={escolher} texto={texto} escrever={escrever} />, horas)}
     </CabecaDoCard>
@@ -517,7 +517,7 @@ function Prototipo() {
       <Caso emColuna titulo="4. Comparar: a vista dos roteiros" frase="Continua seletor, agora com ícones. O nome aparece só na vista aberta." hoje={<CabecaDoComparar daFila />} novo={<CabecaDoComparar daFila novo="vista" />} />
       <Caso emColuna titulo="5a. Comparar: versão anterior" frase="Sai o seletor e cada botão já executa a escolha. Os dois são iguais, porque substituir apaga e nenhum vem escolhido." hoje={<CabecaDoComparar daFila />} novo={<CabecaDoComparar daFila novo="decisao" />} />
       <Caso emColuna titulo="5b. Comparar: card que já existe" frase="Quando a claquete já tem card, são três botões. Atualizar o card continua principal, como hoje." hoje={<CabecaDoComparar daFila={false} />} novo={<CabecaDoComparar daFila={false} novo="decisao" />} />
-      <Caso emColuna titulo="5b. Card que já existe, com os roteiros iguais" frase="Sem diferença entre os dois, o principal é Ignorar e voltar." hoje={<CabecaDoComparar daFila={false} mesmo />} novo={<CabecaDoComparar daFila={false} mesmo novo="decisao" />} />
+      <Caso emColuna titulo="5c. Comparar: card que já existe, com os roteiros iguais" frase="Sem diferença entre os dois, o principal é Ignorar e voltar." hoje={<CabecaDoComparar daFila={false} mesmo />} novo={<CabecaDoComparar daFila={false} mesmo novo="decisao" />} />
       <Caso titulo="6. Card da Fila: a versão anterior foi liberada?" frase="O Sim | Não vira o interruptor do app, com a pergunta escrita como afirmação." hoje={<CardComALiberacao novo={false} />} novo={<CardComALiberacao novo />} />
     </main>
   );
