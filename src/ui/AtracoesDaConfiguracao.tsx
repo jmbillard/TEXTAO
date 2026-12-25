@@ -554,6 +554,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
                 grupos={grupos.map((g) => ({ chave: g.categoria, nome: g.categoria, itens: g.atracoes }))}
                 idDoGrupo={idDaCategoria}
                 chave={(x) => x.id}
+                nomeDoItem={(x) => x.nome}
                 contar={(n) => plural(n, 'atração', 'atrações')}
                 lembrar="atracoes"
                 proporcao="quadrada"

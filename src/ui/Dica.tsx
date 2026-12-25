@@ -66,7 +66,9 @@ let loteMarcado = false;
 
 function reverOLote() {
   loteMarcado = false;
-  const lidos = [...aRever].filter((el) => el.isConnected && el.hasAttribute('data-dica-aria')).map((el) => [el, textoAVista(el)] as const);
+  // o que o navegador não desenha (longe da tela, no content-visibility) fica com a escolha do textContent: medi-lo o desenharia
+  const desenhado = (el: Element) => el.checkVisibility?.({ contentVisibilityAuto: true }) ?? true;
+  const lidos = [...aRever].filter((el) => el.isConnected && el.hasAttribute('data-dica-aria') && desenhado(el)).map((el) => [el, textoAVista(el)] as const);
   aRever.clear();
   lidos.forEach(([el, texto]) => porNoAria(el, el.getAttribute('data-dica') ?? '', texto));
 }

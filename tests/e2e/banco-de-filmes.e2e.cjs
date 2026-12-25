@@ -222,6 +222,14 @@ async function noComputador(navegador, s) {
   // cada filme: o pôster, o título e o ano; o sem pôster, a capa reserva só com o ícone (#635)
   assert.equal(await p.locator('.banco-grade .poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), '');
   assert.equal(await p.locator('.banco-grade .poster-filme', { hasText: 'Zepelim' }).locator('.poster-filme-linha').textContent(), '2003');
+  // os pôsteres carregam ao chegar perto da tela: passa por cada um e volta ao topo
+  await p.evaluate(async () => {
+    for (const li of document.querySelectorAll('.banco-grade > li')) {
+      li.scrollIntoView({ block: 'center' });
+      await new Promise(requestAnimationFrame);
+    }
+    scrollTo(0, 0);
+  });
   await p.waitForFunction(() => [...document.querySelectorAll('.banco-grade img')].every((i) => i.complete), null, { timeout: 10000 });
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.banco-grade img')].filter((i) => !i.naturalWidth).length), 0, 'nenhuma imagem quebrada');
   await semRolagemDeLado(p, 'computador, o banco');

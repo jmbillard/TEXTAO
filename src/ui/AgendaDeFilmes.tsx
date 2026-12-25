@@ -93,6 +93,7 @@ export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha:
   );
 }
 const idDoFilme = (f: FilmeDaAgenda) => f.id;
+const nomeDoFilme = (f: FilmeDaAgenda) => f.titulo;
 const contarFilmes = (n: number) => plural(n, 'filme', 'filmes');
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
@@ -326,6 +327,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
               grupos={pastas}
               idDoGrupo={idDaPasta}
               chave={idDoFilme}
+              nomeDoItem={nomeDoFilme}
               contar={contarFilmes}
               lembrar="filmes"
               item={posterDoBanco}

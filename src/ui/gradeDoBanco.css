@@ -9,6 +9,11 @@
 .banco-pasta .hoje-bloco-cabeca h2 { font-size: 26px; }
 .banco-grade { list-style: none; margin: 0; padding: 14px 8px 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 137px)); gap: 14px 12px; }
 .banco-grade > li { min-width: 0; }
+/* são milhares de pôsteres: o navegador só desenha os que estão perto da tela (o contorno do foco sai da caixa, por isso a
+   margem; sem ela, o navegador fica como antes) */
+@supports (content-visibility: auto) and (overflow-clip-margin: 6px) {
+  [data-proporcao='poster'] .banco-grade > li { content-visibility: auto; overflow-clip-margin: 6px; contain-intrinsic-size: auto 124px auto 240px; }
+}
 .banco-grade .poster-filme-capa { border-radius: 8px; }
 .banco-grade .poster-filme-titulo { font-size: 12px; margin-top: 6px; }
 .banco-grade .poster-filme-linha { font-size: 11px; }
