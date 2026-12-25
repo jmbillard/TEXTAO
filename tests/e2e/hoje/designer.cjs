@@ -325,6 +325,36 @@ async function rodar({ soOsEstilos = false } = {}) {
       await ctx.close();
     }
     ok('de 3 para 2 colunas, as colunas deslizam (com o movimento reduzido, trocam direto)');
+    // numa coluna só, o bloco que cresce empurra os de baixo sem deslize: o número de colunas não mudou
+    {
+      const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+      const p = await ctx.newPage();
+      await p.goto(s.url);
+      await noBloco(p, 'meus').first().waitFor();
+      await noBloco(p, 'chegou').first().waitFor();
+      await quieta(p);
+      const { desceu, deslizes } = await p.evaluate(async () => {
+        const feitos = [];
+        const original = Element.prototype.animate;
+        Element.prototype.animate = function (...a) {
+          if (this.classList.contains('hoje-pilha')) feitos.push(this.className);
+          return original.apply(this, a);
+        };
+        const chegou = document.querySelector('.hoje-pilha-chegou');
+        const antes = chegou.offsetTop;
+        const bloco = document.createElement('div');
+        bloco.style.height = '200px';
+        document.querySelector('.hoje-pilha-demandas').append(bloco);
+        // o observador das colunas roda numa microtarefa: no quadro seguinte ele já decidiu
+        await new Promise(requestAnimationFrame);
+        return { desceu: chegou.offsetTop - antes, deslizes: feitos };
+      });
+      assert.ok(desceu >= 200, `o bloco de baixo desceu com o que cresceu: ${desceu}`);
+      assert.deepEqual(deslizes, [], 'o bloco que cresce numa coluna não desliza os de baixo');
+      await ctx.close();
+    }
+    ok('numa coluna só, o bloco que cresce empurra os de baixo sem deslize');
 
     /* ---------- 1. a entrada, o topo e os links antigos ---------- */
     {
