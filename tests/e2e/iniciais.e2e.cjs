@@ -4,7 +4,7 @@
 // 1, 1,1, 1,25, 1,5 e 2, com os textos mais tortos (o "VM" tem o branco todo de um lado, o "1" é estreito).
 //
 // O limite é meio pixel da tela: a linha de base da letra pousa num pixel inteiro, e o círculo também. Além dele, só a folga
-// de 0,1 px: de lado, a letra anda de quarto em quarto de pixel (até 1/8 de erro), e o contraste que o navegador dá à letra
+// de 0,15 px: de lado, a letra anda de quarto em quarto de pixel (até 1/8 de erro), e o contraste que o navegador dá à letra
 // pesa mais a linha pintada pela metade.
 //
 // Duas partes: `pecas`, com a bolinha de cada lugar em cada tamanho que o app usa; e `telas`, com toda bolinha à vista em
@@ -31,7 +31,7 @@ try {
 const LIA = 'lia.moraes@exemplo.com';
 const BRUNO = 'bruno.teixeira@exemplo.com';
 const LIMITE = 0.5;
-const FOLGA = 0.1;
+const FOLGA = 0.15;
 const { PARTE, FOLHAS, TABELA, SO } = process.env;
 const DENSIDADES = [1, 1.1, 1.25, 1.5, 2];
 
