@@ -777,7 +777,7 @@ describe('uma entrada por praça', () => {
   it('praça sem a sua lista vai para a TRELLO_LISTA, com aviso', async () => {
     const r = await lista({ ...env, TRELLO_LISTA_IN: '' }, 'IN');
     expect(r.lista).toBe('listaPadrao');
-    expect(r.avisos.join(' ')).toContain('sem TRELLO_LISTA_IN');
+    expect(r.avisos.join(' ')).toContain('sem lista de entrada (TRELLO_LISTA_IN)');
   });
 });
 

@@ -168,7 +168,7 @@ function LinhaDoCartao({ c, celular, mudou, avisar }: { c: WebhookDoTeams; celul
           </span>
         )}
       </div>
-      {c.salvo && c.quem && c.em && <p className="cfg-teams-w-quem">salvo por {souAdministrador() ? c.quem : c.quem.replace(/ \([A-Z_]+\)$/, '')}, {quandoFoi(c.em)}</p>}
+      {c.salvo && c.quem && c.em && <p className="cfg-teams-w-quem">salvo por {c.quem}, {quandoFoi(c.em)}</p>}
       {c.cartao === 'plantao' && c.hora && !aberto && <HoraDoPlantao c={c} pode={pode} mudou={mudou} avisar={avisar} />}
       {pode && aberto && (
         <form
