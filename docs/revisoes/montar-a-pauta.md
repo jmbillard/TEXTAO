@@ -27,6 +27,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] Os botões ficam na linha do título, na ponta direita: "+ recado", o estado, quem mais está no dia, "Colar da planilha" e "Conferir e publicar".
 - [x] Embaixo das pastilhas não há linha de botões: vem o dia.
 - [x] Os textos da linha do título têm a mesma linha de base, dentro e fora de botão.
+- [x] O nome e o horário de cada posição têm a mesma linha de base, também na publicada.
 - [x] No tablet e no celular, os botões descem juntos para baixo do título.
 - [x] O voltar do Montar diz "Pauta"; o do Conferir e o da publicada dizem "Montar a pauta".
 - [x] O voltar fica na altura da `TelaDaEtapa` (`#/roteiros/novo`) e começa na vertical do título, também no celular, e o título não muda de lugar entre o Montar, o Conferir e a publicada.

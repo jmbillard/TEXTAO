@@ -30,7 +30,8 @@
 .bloco-topo > .cu-pessoa-lugar, .bloco-topo .cu-pessoa { min-width: 0; }
 .bloco-topo .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bloco-sem-editor { display: inline-flex; align-items: center; gap: 7px; font: italic 500 14px var(--sans); color: var(--tinta3); }
-.bloco-horario { display: inline-flex; flex: none; align-items: center; gap: 6px; font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
+/* 1 px abaixo, para ter a linha de base do nome */
+.bloco-horario { position: relative; top: 1px; display: inline-flex; flex: none; align-items: center; gap: 6px; font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
 .bloco-horario > svg { flex: none; color: var(--tinta3); }
 .bloco-ilha { min-height: 18px; margin-left: 31px; font: 400 12px/18px var(--sans); color: var(--tinta3); }
 .bloco-ilha:empty { display: none; }

@@ -1838,6 +1838,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
       await p.waitForTimeout(300);
       assert.deepEqual(await pontos(), doTitulo, `${largura}: e os da publicada`);
       await naVertical('a publicada');
+      naMesmaBase(await linhasDeBase(p, '.bloco-topo:first-child :is(.cu-nome, .bloco-sem-editor, .bloco-horario)'), `${largura}, a publicada`);
       await semTrello(p, `${largura}, a publicada`);
     }
     assert.deepEqual(erros, [], `medidas ${largura}: erros na página`);
