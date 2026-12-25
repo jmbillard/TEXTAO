@@ -68,6 +68,11 @@ async function principal() {
     // um outro roteiro na fila: para quem revisa, haveria o "+1 para revisar"
     await semear(s.api, 'faixa-de-leitura-outro');
     const h = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
+    // sem o que pedir revisão, ele não entra na fila de ninguém
+    const outro = await (await fetch(`${s.api}/roteiros/faixa-de-leitura-outro`, { headers: h(LIA) })).json();
+    const doOutro = outro.roteiro ?? outro;
+    const pede = await fetch(`${s.api}/roteiros/faixa-de-leitura-outro`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ roteiro: { ...doOutro, meta: { ...doOutro.meta, naProducao: true } }, nArtes: 2 }) });
+    assert.ok(pede.ok, `o outro pede revisão: ${pede.status}`);
     // o roteiro leva o nome do login de quando foi criado; a Lia entrou depois, com o nome do cadastro
     const lido = await (await fetch(`${s.api}/roteiros/${id}`, { headers: h(LIA) })).json();
     const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ roteiro: { ...(lido.roteiro ?? lido), criadoPor: { nome: 'Apelido Antigo do Login', email: LIA } }, nArtes: 2 }) });
