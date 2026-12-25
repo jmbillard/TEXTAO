@@ -38,6 +38,7 @@ import { jaEstaNoDia, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import { novoId, PosicaoDoDia, type Foco, type ListaDaPosicao } from './PosicaoDoDia';
 import { SeletorDeDias } from './SeletorDeDias';
 import { TituloDaPagina } from './TituloDaPagina';
+import { avisarDaAcao, esperarPor, esquecerODia, guardarODia, largarODia, usarODia } from '../dados/pautaPorGravar';
 import { dataPorExtenso, plural } from './util';
 import './pauta.css';
 import './montarPauta.css';
@@ -168,6 +169,13 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const emCurso = useRef<Promise<void> | null>(null);
   const base = useRef<BaseDoDia | null>(null);
   const pagina = useRef<HTMLElement>(null);
+  // a tela ainda está aberta: o que falhar depois dela vai para a caixinha do App (dados/pautaPorGravar.ts)
+  const montada = useRef(true);
+  /** O dia da tela com a base dele, para guardar o que falta gravar. */
+  const paraGuardar = () => {
+    const b = base.current;
+    return b && { dia: b.dia, posicoes: posicoesAgora.current, recado: recadoAgora.current, base: { posicoes: b.posicoes, recado: b.recado, versao: b.versao } };
+  };
   // a caixa "Ausentes" lê de novo quando a sala avisa que o dia mudou (#131)
   const [releitura, setReleitura] = useState(0);
 
@@ -210,12 +218,15 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         // o dia gravado (com o que outra pessoa gravou nesse meio-tempo) juntado com o que está na tela: o que a pessoa
         // digitou depois de mandar fica (#131)
         if (!chegou(d)) setDados((antes) => (antes?.dia === d.dia ? { ...antes, estado: d.estado, semana: d.semana, gravadoEm: d.gravadoEm, gravadoPor: d.gravadoPor } : antes));
+        if (!pendente.current) esquecerODia(p.dia);
         setErroAoGravar('');
         setGravacao(pendente.current ? 'esperando' : 'gravado');
       })
       .catch((e) => {
         // não perde o que foi digitado: volta a ficar pendente, para a próxima mudança (ou o "tentar de novo")
         pendente.current ??= p;
+        const falta = paraGuardar();
+        if (falta?.dia === p.dia) guardarODia(falta, true);
         setErroAoGravar(e instanceof Error ? e.message : String(e));
         setGravacao('erro');
       })
@@ -262,24 +273,36 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     setRecado(recadoAgora.current);
     setGravacao('gravado');
   }, []);
-  // o dia: o que falta gravar do outro vai antes; depois, lê
+  // o dia: o que falta gravar do outro vai antes; depois, lê (e junta o que ficou por gravar dele, de quem saiu da tela)
   const carregar = useCallback(() => {
     let vivo = true;
     const vale = () => vivo && diaPedido.current === dia;
     setFalha('');
     void gravarAgora()
-      .then(() => {
+      .then(async () => {
         // o que não gravou é do dia de antes: a tela não passa para o novo por cima dele
         const falta = pendente.current;
         if (falta && falta.dia !== dia) throw new Error(`Não consegui gravar ${dataPorExtenso(falta.dia)}. O que você mudou está guardado aqui: tente de novo antes de trocar de dia.`);
-        return lerRascunhoDoDia(dia);
+        if (!montada.current) return null;
+        const guardado = await usarODia(dia);
+        return { guardado, d: await lerRascunhoDoDia(dia) };
       })
-      .then((d) => {
-        if (!vale()) return;
+      .then((lido) => {
+        if (!lido || !vale()) return;
+        const { guardado, d } = lido;
         // o mesmo dia, com uma mudança feita enquanto ele era lido (ou já gravada depois): junta, em vez de desfazer
         const b = base.current;
         if (b?.dia === d.dia && (pendente.current || emCurso.current || (d.versao ?? 0) < b.versao)) chegou(d);
-        else mostrar(d);
+        else {
+          mostrar(d);
+          if (guardado && b?.dia !== dia) {
+            base.current = { dia, ...guardado.base, versao: 0 };
+            posicoesAgora.current = guardado.posicoes;
+            recadoAgora.current = guardado.recado;
+            chegou(d);
+            gravarDepois(dia, true);
+          }
+        }
       })
       .catch((e) => {
         if (!vale()) return;
@@ -291,7 +314,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     return () => {
       vivo = false;
     };
-  }, [dia, chegou, gravarAgora, mostrar]);
+  }, [dia, chegou, gravarAgora, gravarDepois, mostrar]);
   useEffect(() => carregar(), [carregar]);
 
   /* ---------- duas pessoas ao mesmo tempo (#131) ---------- */
@@ -329,11 +352,19 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const { outros, estarEm } = useSalaDoDia(dados?.dia ?? null, pessoa, (v) => void versaoNova(v));
   // ao sair da tela (ou fechar a aba), o que falta vai na hora
   useEffect(() => {
-    const sair = () => void gravarAgora();
-    window.addEventListener('pagehide', sair);
+    montada.current = true;
+    const sair = () => {
+      const falta = (pendente.current || emCurso.current) && paraGuardar();
+      if (falta) guardarODia(falta, false);
+      return gravarAgora();
+    };
+    const fecharAPagina = () => void sair();
+    window.addEventListener('pagehide', fecharAPagina);
     return () => {
-      window.removeEventListener('pagehide', sair);
-      sair();
+      window.removeEventListener('pagehide', fecharAPagina);
+      montada.current = false;
+      esperarPor(sair());
+      largarODia();
     };
   }, [gravarAgora]);
 
@@ -476,6 +507,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
       }
       // a tela pode já estar em outro dia: o erro diz de qual é
       const porque = e instanceof Error ? e.message : String(e);
+      if (!montada.current) avisarDaAcao({ dia, porque });
       setErroDaColuna(diaPedido.current === dia ? porque : `${dataPorExtenso(dia)}: ${porque}`);
       return false;
     }
@@ -797,6 +829,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
       window.scrollTo(0, 0);
     } catch (e) {
       const porque = e instanceof Error ? e.message : String(e);
+      if (!montada.current) avisarDaAcao({ dia: doPedido, porque: `Não consegui publicar: ${porque}` });
       if (aindaNele()) setErroAoPublicar(porque);
       else setErroDaColuna(`Não consegui publicar ${dataPorExtenso(doPedido)}: ${porque}`);
     } finally {
@@ -810,13 +843,20 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
       daPublicacao(await desfazerAPublicacao(doPedido));
       if (diaPedido.current === doPedido) setVista('montar');
     } catch (e) {
-      setErroDaColuna(`Não consegui desfazer a publicação de ${dataPorExtenso(doPedido)}: ${e instanceof Error ? e.message : String(e)}`);
+      const porque = e instanceof Error ? e.message : String(e);
+      if (!montada.current) avisarDaAcao({ dia: doPedido, porque: `Não consegui desfazer a publicação: ${porque}` });
+      setErroDaColuna(`Não consegui desfazer a publicação de ${dataPorExtenso(doPedido)}: ${porque}`);
       if (diaPedido.current === doPedido) setVista('montar');
     }
   };
   const marcar = (chave: string, certo: boolean) => {
     if (!dados || parado.current) return;
-    marcarPendencia(dados.dia, chave, certo).then(daPublicacao, (e) => setErroAoPublicar(e instanceof Error ? e.message : String(e)));
+    const doPedido = dados.dia;
+    marcarPendencia(doPedido, chave, certo).then(daPublicacao, (e) => {
+      const porque = e instanceof Error ? e.message : String(e);
+      if (!montada.current) avisarDaAcao({ dia: doPedido, porque });
+      setErroAoPublicar(porque);
+    });
   };
 
   // o dia na tela: o do seletor ou, enquanto ele não chega, o de antes, esmaecido e parado (o ParadoNaTroca)

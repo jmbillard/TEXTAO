@@ -79,7 +79,7 @@ const TELAS = {
     baterias: ['pauta', 'troca-de-semana', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
   },
   'montar-a-pauta': {
-    fontes: ui('MontarPauta', 'PosicaoDoDia', 'SeletorDeDias', 'EstadoDoDia', 'CartaoComFios', 'acoesFixas'),
+    fontes: ui('MontarPauta', 'PosicaoDoDia', 'SeletorDeDias', 'EstadoDoDia', 'CartaoComFios', 'acoesFixas', 'avisosDaPautaPorGravar'),
     baterias: ['montar-pauta', 'montar-pauta-juntos', 'troca-de-semana', 'pauta-sem-teable', 'hoje'],
   },
   campanhas: {

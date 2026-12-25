@@ -575,6 +575,7 @@ async function conferirMontar(navegador, s, falhas) {
   if (doCaso('montar no meio da troca')) await conferirNoMeioDaTroca(navegador, s, falhas);
   if (doCaso('montar na conferência')) await conferirAVistaNaTroca(navegador, s, falhas);
   if (doCaso('montar que não gravou')) await conferirONaoGravado(navegador, s, falhas);
+  if (doCaso('montar que saiu sem gravar')) await conferirASaidaSemGravar(navegador, s, falhas);
 }
 
 /** Com o servidor lento, o dia de antes ainda está na tela: nada dele se edita, se arrasta nem se grava no dia errado. */
@@ -716,6 +717,94 @@ async function conferirONaoGravado(navegador, s, falhas) {
       await fechar({ conferir: false });
     }
   }
+}
+
+/** Sair do Montar para outra tela com o servidor sem gravar: a caixinha diz que não gravou, em qualquer tela, e a mudança
+    grava sozinha quando ele volta, ou reaparece ao abrir o dia. A ação da coluna que caiu depois da saída também avisa. */
+async function conferirASaidaSemGravar(navegador, s, falhas) {
+  const saidas = {
+    'pelo voltar': (p) => p.getByRole('button', { name: 'Pauta', exact: true }).first().click(),
+    'pelo endereço': (p) => p.evaluate(() => (location.hash = '#/hoje')),
+  };
+  let vez = 0;
+  for (const [queda, atraso] of [['recusa na hora', 0], ['queda no meio do envio', 900]]) {
+    for (const [por, sair] of Object.entries(saidas)) {
+      for (const volta of ['sozinha', 'ao abrir o dia', 'ao recarregar']) {
+        vez++;
+        const { p, fechar } = await abrirMontar(navegador, s, OUTRO, 1440);
+        const perguntas = [];
+        p.on('dialog', (d) => (perguntas.push(d.type()), d.accept().catch(() => undefined)));
+        let caido = true;
+        let chegaram = 0;
+        await p.context().route(/\/api\/montar-pauta\?/, async (r) => {
+          if (r.request().method() !== 'PUT' || !caido) return r.fallback();
+          chegaram++;
+          await new Promise((ok) => setTimeout(ok, atraso));
+          return atraso ? r.abort() : r.fulfill({ status: 500, json: { erro: 'fora do ar' } });
+        });
+        const texto = `recado ${vez} de quem saiu`;
+        const recado = p.locator('[data-campo="recado"]');
+        if (!(await recado.count())) await p.getByRole('button', { name: '+ recado' }).click();
+        await recado.fill(texto);
+        if (atraso) for (let n = 0; n < 60 && !chegaram; n++) await p.waitForTimeout(50);
+        await sair(p);
+        const erros = [];
+        await p.locator('.montar-pauta').waitFor({ state: 'detached' });
+        const caixinha = p.locator('.desfazer').filter({ hasText: 'Não consegui gravar domingo, 20 de dezembro' });
+        await caixinha.waitFor({ timeout: 8000 }).catch(() => erros.push('saiu sem dizer que não gravou'));
+        if ((await noServidor(s, OUTRO)).includes(texto)) erros.push('o servidor caído gravou');
+        if (volta === 'sozinha') {
+          caido = false;
+          await p.evaluate(() => window.dispatchEvent(new Event('online')));
+          await caixinha.waitFor({ state: 'detached', timeout: 8000 }).catch(() => erros.push('a caixinha ficou depois de gravar'));
+        } else {
+          if (volta === 'ao recarregar') {
+            if (process.env.FOTO && vez === 3) await p.screenshot({ path: process.env.FOTO });
+            await p.reload();
+            if (!perguntas.includes('beforeunload')) erros.push('o navegador não perguntou antes de fechar a página');
+            await caixinha.waitFor({ timeout: 8000 }).catch(() => erros.push('recarregou sem dizer que não gravou'));
+          }
+          await caixinha.getByRole('button', { name: 'Abrir o dia' }).click({ timeout: 5000 }).catch(() => erros.push('sem o "Abrir o dia"'));
+          await recado.waitFor({ timeout: 8000 }).catch(() => undefined);
+          if ((await recado.inputValue({ timeout: 1000 }).catch(() => '')) !== texto) erros.push('de volta ao dia, a mudança não está na tela');
+          const naTela = p.locator('.montar-erro').filter({ hasText: 'Não consegui gravar' });
+          await naTela.waitFor({ timeout: 8000 }).catch(() => erros.push('de volta ao dia, não diz que não gravou'));
+          await caixinha.waitFor({ state: 'detached', timeout: 2000 }).catch(() => erros.push('a caixinha ficou por cima do dia aberto'));
+          caido = false;
+          await naTela.getByRole('button', { name: 'tentar de novo' }).click({ timeout: 2000 }).catch(() => undefined);
+          await naTela.waitFor({ state: 'detached', timeout: 8000 }).catch(() => erros.push('o aviso ficou depois de gravar'));
+        }
+        if (!(await noServidor(s, OUTRO)).includes(texto)) erros.push('com o servidor de volta, a mudança não foi gravada');
+        dizer(falhas, `montar que saiu sem gravar: ${queda}, ${por}, volta ${volta}`, erros);
+        await fechar({ conferir: false });
+      }
+    }
+  }
+  // a ação da coluna grava por outro caminho: o que caiu depois da saída não volta sozinho, e a caixinha diz
+  const { p, fechar } = await abrirMontar(navegador, s, CHEIO, 1440);
+  const antes = await noServidor(s, CHEIO);
+  let foram = 0;
+  await p.context().route(/\/api\/montar-pauta\/[a-z-]+\?/, async (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    foram++;
+    await new Promise((ok) => setTimeout(ok, 700));
+    return r.abort();
+  });
+  const alca = p.locator('.montar-demanda .arrasto-alca').first();
+  await alca.scrollIntoViewIfNeeded();
+  const de = await alca.boundingBox();
+  const para = await p.locator('.montar-celula').nth(1).boundingBox();
+  await p.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(para.x + 60, para.y + 60, { steps: 6 });
+  await p.mouse.up();
+  for (let n = 0; n < 60 && !foram; n++) await p.waitForTimeout(50);
+  const erros = foram ? [] : ['a ação não foi ao servidor'];
+  await saidas['pelo endereço'](p);
+  await p.locator('.desfazer').filter({ hasText: 'a última mudança não foi gravada' }).waitFor({ timeout: 8000 }).catch(() => erros.push('saiu sem dizer que a ação não gravou'));
+  if ((await noServidor(s, CHEIO)) !== antes) erros.push('o dia mudou no servidor');
+  dizer(falhas, 'montar que saiu sem gravar: a ação da coluna', erros);
+  await fechar({ conferir: false });
 }
 
 /** A conferência e a publicada com o servidor lento: pedir outro dia volta à grade na hora, esmaecida, e a resposta da

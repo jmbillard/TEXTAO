@@ -45,6 +45,14 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] O título, as setas e as pastilhas não mudam de lugar ao trocar de dia ou de semana.
 - [x] Enquanto o dia pedido não chega, o de antes fica na tela, esmaecido.
 
+## Sair sem gravar
+
+- [x] Quem sai do Montar com uma mudança que não gravou vê, em qualquer tela, a caixinha com o dia e o "Abrir o dia". Ela fica até gravar ou até o ×, que só fecha o aviso.
+- [x] A mudança fica guardada na aba, também se a página recarregar, e grava sozinha quando o servidor volta.
+- [x] Ao abrir o dia, a mudança está na tela, e o aviso é o de sempre, em cima do dia.
+- [x] Ao fechar a aba com algo por gravar, o navegador pergunta antes.
+- [x] A ação da coluna, a publicação e o "está certo" que falham depois da saída também avisam. Esses a pessoa refaz.
+
 ## Avisos em cima do dia
 
 - [x] A faixa "Lado a lado com a planilha" só aparece no dia que tem foto.
