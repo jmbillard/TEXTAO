@@ -125,7 +125,7 @@ const TELAS = {
  * As baterias que passam por muitas telas e não pertencem a uma só: ficam fora da rodada curta e só rodam na completa.
  * (`temas`, `busca-no-topo`, `sem-sublinhado` e `producoes` também passam por muitas, mas estão numa tela e rodam com ela.)
  */
-const TRANSVERSAIS = ['demonstracao', 'tour-das-telas', 'teclado'];
+const TRANSVERSAIS = ['demonstracao', 'espacos', 'tour-das-telas', 'teclado'];
 
 /** Entradas `e2e:*` do `package.json` que não são baterias de tela. */
 const NAO_SAO_BATERIA = ['tudo', 'mexidas'];

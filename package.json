@@ -34,6 +34,7 @@
     "e2e:proximo": "node tests/e2e/proximo.e2e.cjs",
     "e2e:visor": "node tests/e2e/visor-docx.e2e.cjs",
     "e2e:ficha": "node tests/e2e/ficha-atracao.e2e.cjs",
+    "e2e:espacos": "node tests/e2e/espacos.e2e.cjs",
     "e2e:pendencias": "node tests/e2e/pendencias.e2e.cjs",
     "e2e:pendencias-atracoes": "node tests/e2e/pendencias-atracoes.e2e.cjs",
     "e2e:pendencias-producoes": "node tests/e2e/pendencias-producoes.e2e.cjs",
