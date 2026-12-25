@@ -9,6 +9,9 @@
 // 2. o "ver" abre a versão (o card aberto, com o texto de então) e o "restaurar" volta o texto, com a caixinha do
 //    desfazer, que devolve o texto de antes;
 // 3. o baixar original só na vista do original (o topo sem ele), e o minimapa escondido nela.
+// 4. a versão nova que toma o lugar do roteiro com a tela aberta (outro roteiro, como na Fila), com e sem rede: a tela
+//    leva à nova, e o que a Lia escrevia está na linha do tempo dela, com o "restaurar"; no roteiro apagado sem versão
+//    nova, o texto fica na folha, com o copiar, e quem já tinha saído o recebe na caixinha.
 // Com CAPTURAS=<pasta>, guarda as capturas.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:historico
@@ -64,6 +67,7 @@ async function abrir(navegador, s, id, { tema, celular }) {
     ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }),
     colorScheme: tema === 'escuro' ? 'dark' : 'light',
     acceptDownloads: true,
+    permissions: ['clipboard-read', 'clipboard-write'],
     extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
   });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
@@ -157,9 +161,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
     assert.equal(await dica.count(), 1, `${onde}: a dica do cadeado ainda está na tela`);
     const [bd, bc] = [await dica.boundingBox(), await caixinha.boundingBox()];
     assert.ok(bd && bc && bd.y + bd.height <= bc.y, `${onde}: a dica fica acima da caixinha do desfazer, sem sobrepor`);
-    // #532: a altura mora na `.avisos`, nunca no `style` da raiz (que recalcularia a página inteira)
-    assert.match(await p.evaluate(() => document.querySelector('.avisos').style.getPropertyValue('--sobe-do-desfazer')), /^\d+px$/, `${onde}: a altura da caixinha na .avisos`);
-    assert.equal(await p.evaluate(() => /desfazer|sobe/.test(document.documentElement.getAttribute('style') ?? '')), false, `${onde}: a raiz sem a altura da caixinha`);
+    // #594: a altura da caixinha vai na raiz, para o aviso e para o pé das Pendências
+    assert.match(await p.evaluate(() => document.documentElement.style.getPropertyValue('--sobe-do-desfazer')), /^\d+px$/, `${onde}: a altura da caixinha na raiz`);
     await caixinha.locator('.desfazer-botao').click();
     await p.waitForFunction(() => /A FALA NOVA DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
     // a restauração e o desfazer são marcos: entram na linha do tempo
@@ -192,13 +195,154 @@ async function naRevisao(navegador, s, { tema, celular }) {
   console.log(`ok: ${onde}`);
 }
 
+/** Destrava o texto e escreve no fim da fala. */
+async function escreverNaFala(p, texto) {
+  await p.locator('.cadeado-do-texto').click();
+  await p.locator('.cadeado-do-texto.aberto').waitFor({ timeout: 3000 });
+  await p.locator('.corpo .texto p', { hasText: 'LOC:' }).click();
+  await p.keyboard.press('End');
+  await p.keyboard.type(texto);
+}
+
+/** A versão nova pelo caminho da Fila (`versaoNova.substituir`): outro roteiro, com `meta.substitui`, e a anterior apagada. */
+async function substituir(api, anterior, nova) {
+  const { meta } = await (await fetch(`${api}/roteiros/${anterior}`, { headers: h(LIA) })).json();
+  const salvar = async (daMeta, extra, marco) => {
+    const r = await fetch(`${api}/roteiros/${nova}`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ roteiro: { meta: { ...meta, ...daMeta }, doc: doc('A FALA DA VERSÃO NOVA.'), revisao: 1, publico: true, ...extra }, nArtes: 2, marco }) });
+    assert.equal(r.status, 200);
+  };
+  await salvar({ substitui: anterior }, {});
+  await salvar({ versao: 2 }, { troca: 0 }, 'substituiu a versão anterior');
+  assert.equal((await fetch(`${api}/roteiros/${anterior}`, { method: 'DELETE', headers: h(LIA) })).status, 200);
+}
+
+async function comATelaAberta(navegador, s, semRede) {
+  const onde = `com a tela aberta, ${semRede ? 'sem' : 'com'} rede`;
+  const id = `trocado-${semRede ? 'sem' : 'com'}-rede`;
+  await semear(s.api, id);
+  const { ctx, p, erros } = await abrir(navegador, s, id, { tema: 'claro', celular: false });
+  const conexoes = new Set();
+  let rede = true;
+  await p.routeWebSocket(/\/api\/colab\//, (ws) => {
+    if (!rede) return void ws.close({ code: 1001, reason: 'sem rede' });
+    ws.connectToServer();
+    conexoes.add(ws);
+  });
+  await p.reload();
+  await p.waitForSelector('.texto u.arte[data-id="c2"]', { timeout: 45000 });
+  if (semRede) {
+    rede = false;
+    await ctx.setOffline(true);
+    for (const ws of conexoes) await ws.close({ code: 1001, reason: 'sem rede' });
+  }
+  await escreverNaFala(p, ' E O QUE A LIA ESCREVIA.');
+  const nova = `${id}-v2`;
+  await substituir(s.api, id, nova);
+  if (semRede) {
+    await p.waitForTimeout(1500);
+    assert.match(await textoDaFolha(p), /E O QUE A LIA ESCREVIA/, `${onde}: sem rede, o que ela escreve continua na tela`);
+    rede = true;
+    await ctx.setOffline(false);
+  }
+  await p.getByText('tem uma versão nova').waitFor({ timeout: 20000 });
+  await p.getByRole('button', { name: 'Abrir a versão nova' }).click();
+  await p.waitForFunction(() => /A FALA DA VERSÃO NOVA/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 20000 });
+  await p.waitForFunction(() => !document.querySelector('[inert] ol.artes'), null, { timeout: 20000 });
+  const agora = await (await fetch(`${s.api}/roteiros/${nova}`, { headers: h(LIA) })).json();
+  assert.doesNotMatch(JSON.stringify(agora.doc), /LIA ESCREVIA|DEPOIS DA EXPORTAÇÃO/, `${onde}: o texto velho não vai por cima`);
+  if (await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao.fechada').count()) await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao.fechada > .cu-rotulo h3 button').click();
+  const ficaram = p.locator('.info-da-revisao .cu-tempo-item[data-card$="|Lia Moraes escreveu na versão anterior"]');
+  await ficaram.first().waitFor({ timeout: 15000 });
+  // sem rede, o que já estava salvo fica à parte do que ela entregou depois
+  assert.equal(await ficaram.count(), semRede ? 2 : 1, `${onde}: o que a Lia escrevia fica uma vez na linha do tempo`);
+  const ficou = ficaram.first();
+  await ficou.locator('.versao-ver').click();
+  await p.locator('.versao-aberta .comparar-texto', { hasText: 'E O QUE A LIA ESCREVIA' }).waitFor({ timeout: 10000 });
+  await capturar(p, `05-ficou-${semRede ? 'sem' : 'com'}-rede`);
+  await p.keyboard.press('Escape');
+  await p.locator('.cadeado-do-texto').click();
+  await p.locator('.cadeado-do-texto.aberto').waitFor({ timeout: 3000 });
+  await ficou.locator('.versao-restaurar').click();
+  await p.waitForFunction(() => /E O QUE A LIA ESCREVIA/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
+
+  // apagado com a tela aberta e algo por salvar: ele não renasce, e o texto fica na folha, travado, com como copiar
+  const desligar = async () => {
+    rede = false;
+    await ctx.setOffline(true);
+    for (const ws of conexoes) await ws.close({ code: 1001, reason: 'sem rede' }).catch(() => {});
+  };
+  await p.waitForTimeout(1500);
+  if (semRede) await desligar();
+  await p.locator('.corpo .texto p', { hasText: 'LOC:' }).click();
+  await p.keyboard.press('End');
+  await p.keyboard.type(' MAIS');
+  assert.equal((await fetch(`${s.api}/roteiros/${nova}`, { method: 'DELETE', headers: h(LIA) })).status, 200);
+  if (semRede) {
+    await p.waitForTimeout(1500);
+    rede = true;
+    await ctx.setOffline(false);
+  }
+  const faixa = p.locator('.faixa-leitura', { hasText: 'foi apagado por' });
+  await faixa.waitFor({ timeout: 25000 });
+  await capturar(p, `06-apagado-${semRede ? 'sem' : 'com'}-rede`);
+  assert.match(await textoDaFolha(p), /E O QUE A LIA ESCREVIA\. MAIS/, `${onde}: o texto continua na folha`);
+  assert.equal(await p.locator('.corpo .texto').getAttribute('contenteditable'), 'false', `${onde}: só para ler`);
+  await faixa.getByRole('button', { name: 'Copiar texto' }).click();
+  assert.match(await p.evaluate(() => navigator.clipboard.readText()), /E O QUE A LIA ESCREVIA\. MAIS/, `${onde}: o copiar leva o texto de agora`);
+  await p.waitForTimeout(1500);
+  assert.equal((await fetch(`${s.api}/roteiros/${nova}`, { headers: h(LIA) })).status, 410, `${onde}: o apagado não renasce`);
+
+  // quem já tinha saído, sem rede, recebe o texto de volta onde estiver
+  if (semRede) {
+    const solto = `${id}-solto`;
+    await semear(s.api, solto);
+    await p.goto(`${s.url}#/r/${solto}`);
+    await p.waitForFunction(() => /DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 20000 });
+    await p.waitForFunction(() => !document.querySelector('[inert] ol.artes'), null, { timeout: 20000 });
+    await p.waitForTimeout(1500);
+    // o que a folha de antes devolveu ao sair
+    for (const x of await p.locator('.desfazer-pilha .desfazer-fechar').all()) await x.click();
+    await desligar();
+    await escreverNaFala(p, ' ESCRITO ANTES DE SAIR.');
+    await p.evaluate(() => (location.hash = '#/fila'));
+    await p.locator('.corpo .texto').waitFor({ state: 'detached', timeout: 10000 });
+    assert.equal((await fetch(`${s.api}/roteiros/${solto}`, { method: 'DELETE', headers: h(LIA) })).status, 200);
+    rede = true;
+    await ctx.setOffline(false);
+    const caixinha = p.locator('.desfazer', { hasText: 'foi apagado antes de receber' });
+    await caixinha.waitFor({ timeout: 30000 });
+    await capturar(p, '07-texto-que-sobrou');
+    await caixinha.getByRole('button', { name: 'Copiar texto' }).click();
+    assert.match(await p.evaluate(() => navigator.clipboard.readText()), /ESCRITO ANTES DE SAIR/, `${onde}: a caixinha copia o que ela escreveu`);
+    await caixinha.getByRole('button', { name: 'Fechar' }).click();
+    await caixinha.waitFor({ state: 'detached', timeout: 5000 });
+  } else {
+    // quem só estava com a folha aberta não tem texto nenhum a receber
+    const parado = `${id}-parado`;
+    await semear(s.api, parado);
+    await p.evaluate((x) => (location.hash = `#/r/${x}`), parado);
+    await p.waitForFunction(() => /DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 20000 });
+    await p.waitForFunction(() => !document.querySelector('[inert] ol.artes'), null, { timeout: 20000 });
+    for (const x of await p.locator('.desfazer-pilha .desfazer-fechar').all()) await x.click();
+    assert.equal((await fetch(`${s.api}/roteiros/${parado}`, { method: 'DELETE', headers: h(LIA) })).status, 200);
+    await faixa.waitFor({ timeout: 10000 });
+    await p.evaluate(() => (location.hash = '#/fila'));
+    await p.waitForTimeout(4000);
+    assert.equal(await p.locator('.desfazer', { hasText: 'foi apagado antes de receber' }).count(), 0, `${onde}: sem caixinha para quem não escreveu`);
+  }
+  assert.deepEqual(erros, [], `${onde}: sem erro na página`);
+  await ctx.close();
+  console.log(`ok: ${onde}`);
+}
+
 (async () => {
   const s = await subir();
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(LIA) });
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const tema of temasDaRodada()) for (const celular of process.env.SO_CELULAR ? [true] : [false, true]) await naRevisao(navegador, s, { tema, celular });
+    if (!process.env.SO_ABERTA) for (const tema of temasDaRodada()) for (const celular of process.env.SO_CELULAR ? [true] : [false, true]) await naRevisao(navegador, s, { tema, celular });
+    if (!process.env.SO_CELULAR) for (const semRede of [false, true]) await comATelaAberta(navegador, s, semRede);
   } catch (e) {
     falhou = true;
     console.error(e);

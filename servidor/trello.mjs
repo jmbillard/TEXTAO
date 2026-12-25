@@ -4,6 +4,7 @@
    o card do filme. Depois registra a entrada na tabela de produção da arte do Teable.
    Tudo o que é ID do quadro e das tabelas vem do ambiente: este repositório é público. */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { abrirPg, nomeLimpoPg, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { TABELAS_DO_TEABLE } from '../src/modelo/tabelasDoTeable.ts';
@@ -13,6 +14,7 @@ import { normalizarKey } from './cadastros.mjs';
 import { claquetePadrao, jaFoiExibida } from '../src/modelo/vocabularios.ts';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { alternativa, palavrasDoComeco, palavrasDoFim, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasRegistradas } from '../src/modelo/pracas.ts';
+import { nomeDaProducao } from '../src/modelo/versoesDoRoteiro.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { comServidor, semServidor } from '../src/modelo/pastasDasAtracoes.ts';
 import { opcaoDaPracaDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
@@ -27,8 +29,20 @@ import { MAIOR_USO_DE_IA, nivelDeUsoDeIa, usoDeIaDoCard } from '../src/modelo/us
 /** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
 const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
 
+const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const API_PADRAO = 'https://api.trello.com/1';
+/* O Trello recusa (429) o token que passa de 100 pedidos em 10 s. O PROMeiro inteiro usa um token só: o teto fica abaixo
+   disso, com 1 s a mais na janela para o que atrasa na rede. Só o envio espera a vez: as telas e o Padeiro (que desiste
+   em 8 s) vão na hora, e 20 vagas ficam para eles. */
+const TETO_DA_JANELA = 90;
+const TETO_DOS_ENVIOS = 70;
+const JANELA_DO_TRELLO_MS = 11_000;
+/** Depois disso o envio não pede mais nada ao Trello e responde com os avisos do que faltou: o Cloudflare desiste em 100 s. */
+const TETO_DO_ENVIO_MS = 55_000;
+const PEDIDO_AO_TRELLO_MS = 30_000;
+/** O envio em curso, para cada pedido dele ao Trello saber o prazo: { ate } em `performance.now()`. */
+const envioEmCurso = new AsyncLocalStorage();
 
 /** Chave da claquete como o n8n e a pauta escrevem: "Quem Ama(Prologo)26/10 Rede" → "QUEM AMA PROLOGO 26 10 REDE". */
 export const chaveN8n = (claquete) =>
@@ -97,7 +111,7 @@ export const chaveDaAtracao = (claquete, pracas = pracasRegistradas()) =>
 
 /** Comparação de claquetes escritas de jeitos diferentes ("Festa_19_11" e "Festa 19/11"; "(DIA)" e "(D)", #118: o
     PROMeiro grava o código de versão no padrão, e o que veio antes, ou de fora, pode estar em outra grafia). */
-const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(String(claquete || '').trim())).replace(/ /g, '');
+const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(nomeDaProducao(String(claquete || '').trim()))).replace(/ /g, '');
 export const mesmaClaquete = (a, b) => comparavel(a) === comparavel(b);
 
 /** O que o cadastro escreve quando não sabe o caminho (o card fica sem; a importação do acervo também ignora). */
@@ -334,14 +348,52 @@ export function criarTrello(env, deps = {}) {
 
   /* ---------- Trello ---------- */
   const autenticar = (url) => `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(c.chave)}&token=${encodeURIComponent(c.token)}`;
-  async function trello(metodo, rota, { consulta, corpo, form } = {}) {
+  /** Os pedidos da última janela: { em, doEnvio }. */
+  let recentes = [];
+  const comecou = (doEnvio) => {
+    const em = performance.now();
+    recentes = [...recentes.filter((p) => em - p.em < JANELA_DO_TRELLO_MS), { em, doEnvio }];
+  };
+  /** Quanto falta para o envio poder pedir: os envios juntos têm TETO_DOS_ENVIOS vagas, e nunca passam do teto geral. */
+  const esperaDoEnvio = () => {
+    const agora = performance.now();
+    const vaga = (lista, teto) => (lista.length < teto ? 0 : lista.at(-teto).em + JANELA_DO_TRELLO_MS - agora);
+    return Math.max(vaga(recentes, TETO_DA_JANELA), vaga(recentes.filter((p) => p.doEnvio), TETO_DOS_ENVIOS));
+  };
+  let filaDosEnvios = Promise.resolve();
+  /** @param limite até quando o pedido do envio pode começar */
+  const vezDoEnvio = (limite) => {
+    const vez = filaDosEnvios.then(async () => {
+      for (let falta = esperaDoEnvio(); falta > 0; falta = esperaDoEnvio()) {
+        if (performance.now() + falta > limite) throw new Error('o Trello está recebendo pedidos demais agora');
+        await dormir(falta);
+      }
+      if (performance.now() > limite) throw new Error('o envio passou do tempo');
+      comecou(true);
+    });
+    filaDosEnvios = vez.catch(() => {});
+    return vez;
+  };
+  async function trello(metodo, rota, { consulta, corpo, form } = {}, vezes = 3) {
+    const envio = envioEmCurso.getStore();
+    // o card só começa a nascer com tempo para a resposta inteira: cortado no meio, ele poderia existir sem o PROMeiro
+    // saber, e o reenvio faria outro
+    const limite = envio && envio.ate - (rota === '/cards' ? PEDIDO_AO_TRELLO_MS : PEDIDO_AO_TRELLO_MS / 3);
+    if (envio) await vezDoEnvio(limite);
+    else comecou(false);
     const qs = consulta ? `?${new URLSearchParams(Object.entries(consulta).filter(([, v]) => v !== undefined && v !== ''))}` : '';
     const r = await buscar(autenticar(`${API}${rota}${qs}`), {
       method: metodo,
       headers: corpo ? { 'content-type': 'application/json' } : undefined,
       body: form ?? (corpo ? JSON.stringify(corpo) : undefined),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(envio ? Math.round(Math.min(PEDIDO_AO_TRELLO_MS, envio.ate - performance.now())) : PEDIDO_AO_TRELLO_MS),
     });
+    // o Trello recusou por excesso, sem gravar nada: o envio espera a janela virar e grava de novo. Só ele: quem está na
+    // tela, ou o Padeiro, recebe a recusa na hora e decide
+    if (r.status === 429 && envio && metodo !== 'GET' && vezes > 1 && performance.now() + JANELA_DO_TRELLO_MS < limite) {
+      await dormir(JANELA_DO_TRELLO_MS);
+      return trello(metodo, rota, { consulta, corpo, form }, vezes - 1);
+    }
     // a rota pode ter o token (os webhooks do token, #87): nem ele nem os ids vão para a mensagem
     if (!r.ok) throw new Error(`Trello respondeu ${r.status} em ${metodo} ${(c.token ? rota.split(c.token).join('…') : rota).replace(/\/[0-9a-f]{24}/g, '/…')}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
     return r.json().catch(() => ({}));
@@ -374,6 +426,12 @@ export function criarTrello(env, deps = {}) {
     return item?.idValue ? c.usosDeIa.slice(0, MAIOR_USO_DE_IA).indexOf(item.idValue) + 1 : 0;
   };
 
+  /** A checklist do card, item a item: a ordem das artes no card é a do roteiro. */
+  async function criarChecklist(card, { nome, itens }) {
+    const l = await trello('POST', '/checklists', { consulta: { idCard: card, name: nome } });
+    for (const item of itens) await trello('POST', `/checklists/${l.id}/checkItems`, { consulta: { name: item } });
+  }
+
   /**
    * Um card com o que vier: lista, nome, descrição, etiquetas, data, checklist, campos e anexos (por URL ou arquivo).
    * Sem o card, falha; o resto que der errado vira aviso. É o mesmo caminho do envio de roteiros, para outros usos
@@ -393,11 +451,7 @@ export function criarTrello(env, deps = {}) {
       corpo: { idList: lista, name: nome, desc, ...(etiquetas.length ? { idLabels: etiquetas.join(',') } : {}), ...(data ? { due: data } : {}), ...(posicao ? { pos: posicao } : {}) },
     });
     if (!card?.id) throw new Error('O Trello não devolveu o card criado.');
-    if (checklist?.itens?.length)
-      await tentar('criar a checklist', async () => {
-        const l = await trello('POST', '/checklists', { consulta: { idCard: card.id, name: checklist.nome } });
-        for (const item of checklist.itens) await trello('POST', `/checklists/${l.id}/checkItems`, { consulta: { name: item } });
-      });
+    if (checklist?.itens?.length) await tentar('criar a checklist', () => criarChecklist(card.id, checklist));
     await Promise.all(Object.entries(campos).map(([id, corpo]) => tentar(`preencher o campo ${id}`, () => campo(card.id, id, corpo))));
     const anexados = [];
     for (const a of anexos)
@@ -690,13 +744,16 @@ export function criarTrello(env, deps = {}) {
   }
 
   async function converterNoStirling(original) {
+    // no envio, sobra tempo para fazer o PDF pelo texto e anexá-lo
+    const envio = envioEmCurso.getStore();
+    const prazo = envio ? Math.max(0, envio.ate - performance.now() - PEDIDO_AO_TRELLO_MS / 2) : 60_000;
     const form = new FormData();
     form.append('fileInput', new Blob([original.dados], { type: original.tipo || 'application/octet-stream' }), original.nome);
     const r = await buscar(`${c.stirling.url}/api/v1/convert/file/pdf`, {
       method: 'POST',
       headers: c.stirling.chave ? { 'X-API-KEY': c.stirling.chave } : undefined,
       body: form,
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(Math.round(prazo)),
     });
     if (!r.ok) throw new Error(`o Stirling respondeu ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
@@ -722,15 +779,16 @@ export function criarTrello(env, deps = {}) {
    * @param r.roteiro o id do roteiro no PROMeiro (a chave do PDF guardado)
    * @returns { card: { id, url }, avisos: string[] } ou { duplicado: true }
    */
-  async function enviar(r, agora = new Date()) {
+  const enviar = (r, agora = new Date()) => envioEmCurso.run({ ate: performance.now() + TETO_DO_ENVIO_MS }, () => fazerOEnvio(r, agora));
+  async function fazerOEnvio(r, agora) {
     if (!c.ligado) throw new Error('O Trello não está configurado (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA).');
     const m = r.meta;
     // sem claquete, o card leva o título ou o nome do arquivo: nada impede o envio. A data vai sempre com barra
     // ("DONA 27-11" → "DONA 27/11"), no card e na produção da arte; a chave não muda com isso
     const comoChegou = claquetePadrao(String(m.claquete || m.titulo || (r.original?.nome ?? '').replace(/\.[^.]+$/, '').replace(/_/g, ' ') || 'Roteiro sem claquete').trim(), c.pracas);
-    // e o código de versão vai no padrão (#118: "Dp" → "(DP)", "(DIA)" → "(D)"); a key continua a da claquete como
-    // chegou, a que a lista de prioridade e o n8n conhecem
-    const claquete = claquetePadrao(claqueteNoPadrao(comoChegou), c.pracas);
+    // e o código de versão entre parênteses vai no padrão (#118: "(DIA)" → "(D)"); o solto fica como veio, porque o
+    // arquivo não traz código. A key continua a da claquete como chegou, a que a lista de prioridade e o n8n conhecem
+    const claquete = claquetePadrao(nomeDaProducao(comoChegou), c.pracas);
     const avisos = [];
     const tentar = async (o_que, f) => {
       try {
@@ -763,13 +821,15 @@ export function criarTrello(env, deps = {}) {
     const vt = /\bVt\b/i.test(claquete) || /\bVt\b/i.test(r.original?.nome ?? '');
     const lista = (vt && c.listas.VT) || daPraca.entrada || c.listas.padrao;
     if (!lista) throw new Error(`Não há lista de entrada para ${praca} no Trello (TRELLO_LISTA_${praca}).`);
-    if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem TRELLO_LISTA_${praca}: o card de ${praca} foi para a lista padrão (TRELLO_LISTA)`);
+    if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem lista de entrada (TRELLO_LISTA_${praca}): o card de ${praca} foi para a lista padrão (TRELLO_LISTA)`);
 
+    // o PDF não depende do card: começa agora, enquanto o card é criado e preenchido
+    const pdfPronto = tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
     const [redator, editor, atracao, alta] = await Promise.all([
       tentar('achar o redator', () => acharRedator(m.redator)),
       tentar('achar o editor', () => acharEditor(m.editor)),
       tentar('achar a atração', () => acharAtracao(claquete, m.programa)),
-      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claquete)], agora)),
+      tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claqueteNoPadrao(claquete))], agora)),
     ]);
     const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nomeNoTeable, m.dataExibicao));
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão
@@ -779,10 +839,12 @@ export function criarTrello(env, deps = {}) {
     const usoDeIa = Math.max(usoDeIaDoCard(listaDeArtes), usoDeIaDoFilme(doFilme));
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
-    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes), checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
+    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes) }, avisos);
+    // daqui para baixo, o que não depende um do outro vai junto; o envio só responde com tudo feito
+    const comChecklist = artes.length ? tentar('criar a checklist', () => criarChecklist(card.id, { nome: CHECKLIST_DAS_ARTES, itens: artes })) : null;
     const output = filme?.output || atracao?.output || '';
     const opcaoDaComplexidade = c.campos.complexidade ? c.complexidades[complexidade - 1] : '';
-    await Promise.all([
+    const preenchido = Promise.all([
       tentar('marcar o BOT', () => campo(card.id, c.campos.bot, { value: { checked: 'true' } })),
       daPraca.opcao && tentar('preencher a praça', () => campo(card.id, c.campos.praca, { idValue: daPraca.opcao })),
       redator && tentar('preencher o redator', () => campo(card.id, redator.campo, { idValue: redator.idValue })),
@@ -795,13 +857,16 @@ export function criarTrello(env, deps = {}) {
       opcaoDoUsoDeIa(usoDeIa) && tentar('preencher o uso de IA', () => campo(card.id, c.campos.usoDeIa, { idValue: opcaoDoUsoDeIa(usoDeIa) })),
     ]);
 
-    if (filme)
+    // o link do card do filme vai antes do PDF, para os anexos ficarem na mesma ordem
+    const ligado = filme ? tentar('ligar ao card do filme', () => trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } })) : null;
+    const doCardDoFilme = async () => {
+      if (!(await ligado) || !doFilme) return;
       await tentar('ligar ao card do filme', async () => {
-        await trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } });
-        if (!doFilme) return;
         // os membros do card do filme, um a um (como o "Produzir"): o card fica com os mesmos membros, e o membro que entra
         // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
         for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
+        // por cima do que o envio preencheu
+        await preenchido;
         for (const item of doFilme.customFieldItems ?? []) {
           if (!c.campos.doFilme.includes(item.idCustomField)) continue;
           // a complexidade já foi ao card, a maior entre a do filme e a da revisão: o card fica igual à produção da arte
@@ -811,21 +876,26 @@ export function criarTrello(env, deps = {}) {
           if (corpo) await campo(card.id, item.idCustomField, corpo);
         }
       });
+    };
 
     // o roteiro em PDF, guardado no PROMeiro (#90) e anexado ao card (o original fica no banco do PROMeiro, #205)
-    const pdf = await tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
-    await guardarNoPROMeiro(r, card.id, pdf, tentar);
-    if (pdf)
-      await tentar('anexar o PDF', () => {
-        const form = new FormData();
-        form.append('name', pdf.nome);
-        form.append('mimeType', 'application/pdf');
-        form.append('file', new Blob([pdf.dados], { type: 'application/pdf' }), pdf.nome);
-        return trello('POST', `/cards/${card.id}/attachments`, { form });
-      });
+    const comORoteiro = async () => {
+      const [pdf] = await Promise.all([pdfPronto, ligado]);
+      await guardarNoPROMeiro(r, card.id, pdf, tentar);
+      if (pdf)
+        await tentar('anexar o PDF', () => {
+          const form = new FormData();
+          form.append('name', pdf.nome);
+          form.append('mimeType', 'application/pdf');
+          form.append('file', new Blob([pdf.dados], { type: 'application/pdf' }), pdf.nome);
+          return trello('POST', `/cards/${card.id}/attachments`, { form });
+        });
+    };
+    await Promise.all([comChecklist, preenchido, doCardDoFilme(), comORoteiro()]);
 
+    // o card já está completo: a data de entrada e a linha da produção da arte fecham o envio
     const entrada = agora.toISOString();
-    await tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
+    const entrou = tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
     await tentar('registrar na produção da arte', () =>
       teableCriar(c.teable.producao, {
         claquete,
@@ -850,6 +920,8 @@ export function criarTrello(env, deps = {}) {
         ...(usoDeIa ? { uso_IA: usoDeIa } : {}),
       }),
     );
+
+    await entrou;
 
     // os membros que o card ganhou do card do filme (#282): o PROMeiro os põe como designers da Produção
     const membros = (doFilme?.members ?? []).filter((m) => m?.id && (doFilme.idMembers ?? []).includes(m.id)).map((m) => ({ id: String(m.id), nome: String(m.fullName ?? '').trim() }));
@@ -940,7 +1012,7 @@ export function criarTrello(env, deps = {}) {
     const entradaDaPraca = daConfiguracao || daPraca.entrada;
     const lista = (vt && c.listas.VT) || entradaDaPraca || c.listas.padrao;
     if (!lista) throw new Error(`Não há lista de entrada para ${praca || daPraca.sigla} no Trello (TRELLO_LISTA_${praca || daPraca.sigla})`);
-    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
+    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem lista de entrada (TRELLO_LISTA_${daPraca.sigla}): o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
     // a etiqueta que já existe no quadro (#282: a dos Filmes, pelo pedido dos Filmes)
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), etiquetas, data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
     const achada = await tentar('achar a atração', () => acharAtracao(claquete, atracao));

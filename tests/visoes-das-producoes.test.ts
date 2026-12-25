@@ -188,7 +188,7 @@ describe('por atração', () => {
     const g = gruposPorAtracao(cards, categoriaDe);
     expect(ids(g[2])).toEqual([['Coração de Ferro', ['cora']], ['Vale do Sol', ['vale2', 'vale1']]]);
     expect(ids(g[1])).toEqual([['Sessão da Tarde', ['sessao']]]);
-    expect(ids(g[3])).toEqual([['Comercial', ['vt']], ['Operação Litoral', ['filme']], ['Show Novo', ['semCat']], ['sem atração', ['semAtracao']]]);
+    expect(ids(g[3])).toEqual([['Comercial', ['vt']], ['Operação Litoral', ['filme']], ['Show Novo', ['semCat']], ['Sem atração', ['semAtracao']]]);
     expect(g[0].entregues.map((c) => c.id)).toEqual(['copaEntregue']);
     expect(ids(g[0])).toEqual([['Copa do Brasil', ['copa']]]);
   });

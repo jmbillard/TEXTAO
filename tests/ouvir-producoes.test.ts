@@ -117,6 +117,137 @@ describe('ouvir as Produções (#322)', () => {
     vi.useRealTimers();
   });
 
+  it('com a leitura no meio, a rajada vira uma leitura só depois dela; a leitura sem resposta não segura as próximas', async () => {
+    vi.useFakeTimers();
+    const { useAoMudar } = await import('../src/ui/aoVivo');
+    let responder = () => {};
+    const reler = vi.fn(() => new Promise<void>((ok) => (responder = ok)));
+    const Tela = () => {
+      useAoMudar({ producoes: true }, reler);
+      return null;
+    };
+    let raiz: Root;
+    await act(async () => {
+      raiz = createRoot(document.createElement('div'));
+      raiz.render(createElement(Tela));
+    });
+    const mudou = async () => {
+      WebSocketFalso.abertos[0].chegou({ tipo: 'mudou', versao: 1, producoes: ['p1'] });
+      await vi.advanceTimersByTimeAsync(JUNTAR_MS);
+    };
+    for (let i = 0; i < 5; i++) await mudou();
+    expect(reler).toHaveBeenCalledTimes(1);
+    responder();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reler).toHaveBeenCalledTimes(2);
+    // esta não responde
+    await mudou();
+    expect(reler).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(reler).toHaveBeenCalledTimes(3);
+    await act(async () => raiz.unmount());
+    vi.useRealTimers();
+  });
+
+  it('com `aoVoltar`, a volta à vista relê uma vez, com ou sem mudança no meio', async () => {
+    vi.useFakeTimers();
+    const { useAoMudar } = await import('../src/ui/aoVivo');
+    let vista = 'visible';
+    const espia = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => vista as DocumentVisibilityState);
+    const ficar = (v: string) => {
+      vista = v;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const reler = vi.fn();
+    const Tela = () => {
+      useAoMudar({ producoes: true }, reler, { aoVoltar: true });
+      return null;
+    };
+    let raiz: Root;
+    await act(async () => {
+      raiz = createRoot(document.createElement('div'));
+      raiz.render(createElement(Tela));
+    });
+    ficar('hidden');
+    ficar('visible');
+    vi.advanceTimersByTime(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(1);
+    ficar('hidden');
+    WebSocketFalso.abertos[0].chegou({ tipo: 'mudou', versao: 1, producoes: ['p1'] });
+    vi.advanceTimersByTime(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(1);
+    ficar('visible');
+    vi.advanceTimersByTime(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(2);
+    await act(async () => raiz.unmount());
+    espia.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('a leitura presa de antes de dormir não segura a de agora: nem na volta à vista, nem quando a conexão volta', async () => {
+    vi.useFakeTimers();
+    const { useAoMudar } = await import('../src/ui/aoVivo');
+    let vista = 'visible';
+    const espia = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => vista as DocumentVisibilityState);
+    // nenhuma leitura responde
+    const reler = vi.fn(() => new Promise<void>(() => {}));
+    const Tela = () => {
+      useAoMudar({ producoes: true }, reler, { aoVoltar: true, aoFocar: true });
+      return null;
+    };
+    let raiz: Root;
+    await act(async () => {
+      raiz = createRoot(document.createElement('div'));
+      raiz.render(createElement(Tela));
+    });
+    WebSocketFalso.abertos[0].chegou({ tipo: 'mudou', versao: 1, producoes: ['p1'] });
+    await vi.advanceTimersByTimeAsync(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(1);
+    // dormiu e voltou: a volta à vista e o foco, juntos, leem uma vez
+    vista = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    vista = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(2);
+    // a conexão caiu e voltou
+    WebSocketFalso.abertos[0].onclose?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    WebSocketFalso.abertos.at(-1)!.onopen?.();
+    await vi.advanceTimersByTimeAsync(JUNTAR_MS);
+    expect(reler).toHaveBeenCalledTimes(3);
+    await act(async () => raiz.unmount());
+    espia.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('o que se pergunta de tempo em tempo: nada com a aba escondida, uma leitura na volta e outra quando a rede volta', async () => {
+    vi.useFakeTimers();
+    const { relerComAAbaAVista } = await import('../src/ui/aoVivo');
+    let vista = 'visible';
+    const espia = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => vista as DocumentVisibilityState);
+    const ler = vi.fn();
+    const parar = relerComAAbaAVista(ler, 30_000);
+    vi.advanceTimersByTime(30_000);
+    expect(ler).toHaveBeenCalledTimes(1);
+    vista = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(ler).toHaveBeenCalledTimes(1);
+    vista = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(ler).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event('online'));
+    expect(ler).toHaveBeenCalledTimes(3);
+    parar();
+    vi.advanceTimersByTime(60_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(ler).toHaveBeenCalledTimes(3);
+    espia.mockRestore();
+    vi.useRealTimers();
+  });
+
   it('a conexão muda (sem resposta ao batimento) é fechada e reaberta', async () => {
     vi.useFakeTimers();
     const { ouvirProducoes } = await import('../src/dados/eventos');

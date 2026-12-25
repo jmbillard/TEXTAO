@@ -339,7 +339,7 @@ async function noComputador(navegador, s, video) {
     await p.locator('.filmes-dias .poster-filme[data-card=produzindo] .poster-filme-linha').first().evaluate((l) => getComputedStyle(l).color),
     'a linha do sem card na cor da falta',
   );
-  assert.equal(await p.locator('.agenda-filmes .voltar-hoje').count(), 0);
+  assert.equal(await p.locator('.agenda-filmes .voltar-hoje:not(.fora)').count(), 0);
   // o Vidro (pôster do Teable que não vem) e a Noite (sem pôster): a capa só com o ícone e o nome na legenda (#635: a
   // capa não repete o nome nem corta o acento), nunca a imagem quebrada
   await p.waitForTimeout(1500);
@@ -358,7 +358,7 @@ async function noComputador(navegador, s, video) {
   await capturar(p, 'filmes-01-computador');
 
   // a troca de semana (as setas), como a Agenda: a semana que sai some, a nova chega e os números contam; o
-  // "voltar para hoje" abre a vaga e traz de volta
+  // "voltar para hoje" aparece no lugar guardado e traz de volta
   await p.getByRole('button', { name: 'Próxima semana' }).click();
   await p.locator('.filmes-dias .poster-filme', { hasText: 'Viagem ao Farol' }).waitFor();
   await p.waitForTimeout(900);

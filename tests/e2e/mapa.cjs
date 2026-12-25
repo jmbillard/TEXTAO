@@ -29,7 +29,7 @@ const TELAS = {
   },
   producoes: {
     fontes: ui(
-      'Producoes', 'QuadroDasProducoes', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'Producoes', 'tabDaPilha', 'QuadroDasProducoes', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
@@ -69,25 +69,25 @@ const TELAS = {
   },
   fila: {
     fontes: ui('AgendaNaSanfona', 'topoDaAgenda', 'useAbaDaAgenda', 'fila', 'BancoDeAtracoes', 'BancoDaConfiguracao', 'sanfona', 'andamento', 'Andamento', 'agendaNaSanfona', 'buscaDoCardNaTela', 'ImportarAcervo'),
-    baterias: ['agenda', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'escrita', 'areas', 'fila'],
+    baterias: ['agenda', 'troca-de-semana', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'escrita', 'areas', 'fila'],
   },
   pauta: {
     fontes: ui(
-      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'SanfonaDaSemana',
+      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'LugarGuardado', 'SanfonaDaSemana',
       'ConferirPauta', 'JuntosNoDia', 'gestoDaSemana',
     ),
-    baterias: ['pauta', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
+    baterias: ['pauta', 'troca-de-semana', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
   },
   'montar-a-pauta': {
     fontes: ui('MontarPauta'),
-    baterias: ['montar-pauta', 'montar-pauta-juntos', 'pauta-sem-teable', 'hoje'],
+    baterias: ['montar-pauta', 'montar-pauta-juntos', 'troca-de-semana', 'pauta-sem-teable', 'hoje'],
   },
   campanhas: {
     fontes: ui('Campanhas', 'GanttDaCampanha', 'PosterDaCampanha', 'PosteresDaPrevia'),
     baterias: ['campanhas', 'gantt', 'pauta', 'temas'],
   },
   filmes: {
-    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDoEnvio', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
+    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDosCards', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
     baterias: ['filmes', 'previa', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
   },
   configuracao: {
@@ -137,7 +137,7 @@ const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
  */
 const COMUNS = ui(
   'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
-  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
+  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */

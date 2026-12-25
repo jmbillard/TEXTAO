@@ -2,7 +2,7 @@ import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/d
 import { meuEmail } from '../dados/armazenamento';
 import { PessoasDaDemo } from './PessoasDaDemo';
 import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useId } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { nomeLivre, usarONome } from '../modelo/nomeLivre';
@@ -986,22 +986,40 @@ function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolh
   );
 }
 
+const semQuebra = (texto: string) => texto.replace(/[\r\n]+/g, ' ');
+
 /**
  * O campo de um texto só que quebra em linhas e cresce com o que se escreve (#631): o da claquete, o da atração e do
- * redator nela. Um `textarea` sem Enter e sem quebra de linha; quem dá a altura é a cópia invisível do texto (o
- * `::after`, pelo `data-texto`), sem medir nada. A letra vem da caixa, para as duas cópias quebrarem no mesmo lugar.
+ * redator nela, a linha livre da etapa e a nota da Decupagem no toque. Um `textarea` sem Enter; a quebra de linha colada
+ * vira espaço, com o cursor no fim do que entrou. Quem dá a altura é a cópia do texto por baixo (o `::after`, pelo
+ * `data-texto`), sem medir nada. A letra vem da caixa, para as duas cópias quebrarem no mesmo lugar.
+ * @param espelho a cópia do texto quando ela aparece (as pílulas da etapa da claquete), com o mesmo texto do campo
  */
-export function CampoQueQuebra({ value, placeholder = '', className = '', onChange, onKeyDown, ...resto }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value' | 'rows'> & { value: string; onChange: (texto: string) => void }) {
+export function CampoQueQuebra({ value, placeholder = '', espelho, enterKeyHint = 'done', onChange, onKeyDown, ...resto }: Omit<ComponentProps<'textarea'>, 'onChange' | 'value' | 'rows'> & { value: string; espelho?: ReactNode; onChange: (texto: string) => void }) {
   return (
-    <span className="campo-que-quebra" data-texto={value || placeholder}>
+    <span className="campo-que-quebra" data-texto={espelho ? undefined : value || placeholder}>
+      {espelho && (
+        <span className="campo-que-quebra-espelho" aria-hidden="true">
+          {espelho}
+          {'\u200b'}
+        </span>
+      )}
       <textarea
         {...resto}
-        className={className}
         rows={1}
         value={value}
         placeholder={placeholder}
-        enterKeyHint="done"
-        onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, ' '))}
+        enterKeyHint={enterKeyHint}
+        onChange={(e) => {
+          const campo = e.target;
+          const texto = semQuebra(campo.value);
+          if (texto !== campo.value) {
+            const cursor = semQuebra(campo.value.slice(0, campo.selectionStart)).length;
+            campo.value = texto;
+            campo.setSelectionRange(cursor, cursor);
+          }
+          onChange(texto);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.preventDefault();
           onKeyDown?.(e);

@@ -1,4 +1,4 @@
-import { createContext, Fragment, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
@@ -44,7 +44,7 @@ import {
 import { BarraDoTextoRecolhido, TextoDoRoteiroNoCard } from './TextoDoCard';
 import { useArteAcesa } from './arteAcesa';
 import { useTelaDeCelular, useTelaDeitada } from './faixa';
-import { NomeDaClaquete, versoesDoCard } from './Apelido';
+import { ehAClaquete, NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useMarcarVersao } from './VersoesDaClaquete';
@@ -483,10 +483,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
   // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
-  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo. #499: a leitura rápida
-  // (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
-  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
-    const vale = artesDoCard.leitura();
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, e a releitura vai de novo depois. #499:
+  // a leitura rápida (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
+  const relerAoVivo = useRef(() => {});
+  const relerDepois = useCallback(() => relerAoVivo.current(), []);
+  relerAoVivo.current = () => {
+    const vale = artesDoCard.leitura(relerDepois);
     void lerOTexto();
     // #499: a lista das artes leve primeiro (as artes mudadas na hora), a rápida por cima
     let tomou = false;
@@ -501,7 +503,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       },
       () => {},
     );
-  });
+  };
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, relerDepois);
   useEffect(() => {
     if (!trocou) return;
     const t = setTimeout(() => setTrocou(null), TROCA_MS);
@@ -1573,7 +1576,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             <ComPosterDoFilme poster={lida?.card ? lida.card.poster : card.poster}>
               <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
                 {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
-                <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'} ehClaquete={!apelido && !!card.claquete}>
+                <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'} ehClaquete={ehAClaquete(card.claquete, apelido)}>
                   {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} comSelo={false} /> : 'Sem claquete'}
                 </GrifoDaPrioridade>
               </TituloDoCard>

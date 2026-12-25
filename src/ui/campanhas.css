@@ -103,9 +103,12 @@
 }
 @keyframes chegar-campo { from { opacity: 0; transform: translateY(-4px); } }
 /* o nome da campanha nova (#634): no lugar do botão, na altura dele; a lista fica onde estava */
-.camp-cabeca-acoes:has(> .curto) { flex: 1; min-width: 0; justify-content: flex-end; }
-.camp-nome-campo.curto { flex: 0 1 560px; flex-wrap: nowrap; }
-.camp-nome-campo.curto input { flex: 1 1 0; height: 36px; padding: 0 12px; font: 400 14px/1 var(--sans); }
+/* #643: quando o exemplo não cabe ao lado do título (a letra do Retrô é mais larga), o campo desce para a linha de baixo,
+   como no celular, e a ocupa inteira */
+.camp-cabeca-acoes:has(> .curto) { flex: 1; min-width: min-content; justify-content: flex-end; }
+.camp-nome-campo.curto { flex: 0 1 560px; min-width: min-content; flex-wrap: nowrap; }
+@media (max-width: 768px) { .camp-nome-campo.curto { flex-grow: 1; } }
+.camp-nome-campo.curto input { flex: 1 1 0; width: 160px; min-width: 160px; height: 36px; padding: 0 12px; font: 400 14px/1 var(--sans); }
 .camp-nome-campo.curto .botao { flex: none; height: 36px; }
 
 /* ---------- a página ---------- */
@@ -152,10 +155,11 @@
   .camp-titulo { font-size: 34px; }
   .camp-nome-campo input { font-size: 20px; }
   /* no celular o campo vai na linha de baixo do título, na largura toda */
-  .camp-cabeca-acoes:has(> .curto) { flex-basis: 100%; }
-  .camp-nome-campo.curto { gap: 6px; }
+  .camp-cabeca-acoes:has(> .curto) { flex-basis: 100%; min-width: 0; }
+  /* onde o exemplo não cabe com os dois botões, eles descem */
+  .camp-nome-campo.curto { flex-wrap: wrap; gap: 6px; min-width: 0; }
   .camp-nome-campo.curto input, .camp-nome-campo.curto .botao { height: 44px; }
-  .camp-nome-campo.curto input { font-size: 16px; }
+  .camp-nome-campo.curto input { width: 178px; min-width: 178px; font-size: 16px; }
   .camp-nome-campo.curto .botao { padding-inline: 12px; }
   .camp-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
   .camp-numeros li.largo { grid-column: 1 / -1; }
@@ -171,9 +175,7 @@
   .camp-ligar { transition: opacity 0.18s var(--suave); }
 }
 
-/* a margem esquerda das páginas (#634): a do logo, a mesma das Pendências e dos Filmes */
-/* a margem do logo (#634) */
-@media (min-width: 601px) { .pagina.campanhas .prod-pagina { --margem: 32px; } }
+@media (min-width: 601px) { .pagina.campanhas .prod-pagina { --margem: var(--margem-do-logo); } }
 
 /* os alvos de toque (#634): 24 px no computador e 44 no toque, sem mudar o desenho. No toque, o do
    "Campanhas" cresce para baixo, por cima do título: em cima está a barra do topo */

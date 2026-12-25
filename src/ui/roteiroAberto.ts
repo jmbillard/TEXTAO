@@ -4,6 +4,7 @@ import { armazenamento } from '../dados/armazenamento';
 import { abrirSala } from '../dados/colaboracao';
 import { abrirRoteiro, marcaDeSalvo, type OpcoesDoRoteiroAberto } from '../dados/roteiroAberto';
 import type { Pessoa, Roteiro } from '../modelo/tipos';
+import { useAoMudar } from './aoVivo';
 import { useEditorDoRoteiro, type OpcoesDoEditor } from './editorDoRoteiro';
 import { useSalaAoVivo } from './salaAoVivo';
 
@@ -25,18 +26,22 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
   montar: NonNullable<OpcoesDoRoteiroAberto['montar']>;
   /** a gravação falhou */
   aoFalhar: (e: Error) => void;
+  /** o texto daqui não é mais o do roteiro (uma versão nova, ou foi apagado): lê de novo */
+  aoTrocar: () => void;
   /** o editor: as extensões e os eventos da tela */
   editor: Omit<OpcoesDoEditor, 'inicial' | 'sala' | 'pessoa'>;
 }
 
-export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, editor: opcoesDoEditor }: Opcoes) {
-  const [sala] = useState(() => (comSala ? abrirSala(inicial.id) : null));
+export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, aoTrocar, editor: opcoesDoEditor }: Opcoes) {
+  const [sala] = useState(() => (comSala ? abrirSala(inicial.id, inicial.troca, inicial.atualizadoEm) : null));
   const montarRef = useRef(montar);
   montarRef.current = montar;
   const aoFalharRef = useRef(aoFalhar);
   aoFalharRef.current = aoFalhar;
+  const aoTrocarRef = useRef(aoTrocar);
+  aoTrocarRef.current = aoTrocar;
   const [nucleo] = useState(() =>
-    abrirRoteiro({ inicial, sala, salaGrava, gravacao: armazenamento, escreve, espera, montar: (b, m) => montarRef.current(b, m), aoFalhar: (e) => aoFalharRef.current(e) }),
+    abrirRoteiro({ inicial, sala, salaGrava, gravacao: armazenamento, escreve, espera, montar: (b, m) => montarRef.current(b, m), aoFalhar: (e) => aoFalharRef.current(e), aoTrocar: () => aoTrocarRef.current() }),
   );
   const estado = useSyncExternalStore(nucleo.ouvir, nucleo.ler);
 
@@ -63,6 +68,18 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve,
   useEffect(() => {
     if (liberado) nucleo.liberar();
   }, [nucleo, liberado]);
+
+  useEffect(() => {
+    if (!sala) return;
+    const aoEncerrar = () => {
+      editor?.setEditable(false, false);
+      nucleo.largar();
+    };
+    sala.provedor.on('closed', aoEncerrar);
+    return () => sala.provedor.off('closed', aoEncerrar);
+  }, [nucleo, sala, editor]);
+  // sem a sala, quem só lê sabe pelo aviso ao vivo
+  useAoMudar(inicial.semSala ? { roteiros: inicial.id } : null, () => aoTrocarRef.current());
 
   // ao sair (fechar a aba, voltar à lista) com algo por gravar, grava de uma vez
   useEffect(() => {

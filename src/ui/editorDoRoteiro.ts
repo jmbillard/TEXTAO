@@ -40,9 +40,12 @@ export interface OpcoesDoEditor extends Pick<Partial<EditorOptions>, 'editorProp
   dicasNoCard: boolean;
   /** a imagem do roteiro se seleciona e se arrasta (a folha de escrita, #460) */
   moverImagens?: boolean;
+  /** a tela que lê o editor redesenha inteira a cada transação (padrão do tiptap). A folha de escrita desliga: cada
+      peça dela escuta o editor por conta própria */
+  redesenharACadaTransacao?: boolean;
 }
 
-export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel, autofocus = false, dicasNoCard: comDicas, moverImagens, ...eventos }: OpcoesDoEditor) {
+export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel, autofocus = false, dicasNoCard: comDicas, moverImagens, redesenharACadaTransacao = true, ...eventos }: OpcoesDoEditor) {
   const dicasNoCard = useDicasNoCard(inicial.id, comDicas);
   const dicasNoCardRef = useRef(dicasNoCard);
   dicasNoCardRef.current = dicasNoCard;
@@ -64,6 +67,7 @@ export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel,
     content: sala ? undefined : inicial.doc,
     editable: editavel && !sala,
     autofocus: sala ? false : autofocus,
+    shouldRerenderOnTransaction: redesenharACadaTransacao,
     ...eventos,
   });
   useEffect(() => {

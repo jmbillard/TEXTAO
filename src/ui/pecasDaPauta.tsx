@@ -50,6 +50,15 @@ export function RetratoDaPauta({ nome, noAr = false }: { nome: string; noAr?: bo
   );
 }
 
+/** O número no título de uma coluna do Montar ("Para distribuir", "Sem escala", "Ausentes"): a bolinha neutra. */
+export function ContaDaColuna({ n }: { n: number }) {
+  return (
+    <span className="coluna-n">
+      <span className="algarismos">{n}</span>
+    </span>
+  );
+}
+
 /** O "agora" da Pauta, que anda a cada minuto (o anel de quem está no ar, #287). */
 export function useAgoraDoMinuto(): number {
   const [agora, setAgora] = useState(() => Date.now());
@@ -548,8 +557,10 @@ function ContaDoResumo({ n, um, varios }: { n: number; um: string; varios: strin
   const el = useRef<HTMLSpanElement>(null);
   useEsmaeceAoMudar(el, n);
   return (
-    <span ref={el} className={n ? 'pauta-resumo-conta falta' : 'pauta-resumo-conta'}>
-      <NumeroQueConta valor={n} um={um} varios={varios} />
+    <span ref={el} className={`pauta-resumo-conta ${n ? 'falta' : ''}`}>
+      <span className="lugar-do-maior a-esquerda" data-maior={`99 ${varios}`}>
+        <NumeroQueConta valor={n} um={um} varios={varios} />
+      </span>
     </span>
   );
 }

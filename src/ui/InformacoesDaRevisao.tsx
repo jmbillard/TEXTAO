@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type CardSemProducao, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import type { EstadoDasArtes } from '../dados/artesDoCard';
@@ -63,15 +63,17 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     if (l?.card) artesDosCards.de(l.card.id).receber(l);
     setDoServidor(l);
   };
-  /** a leitura que começa: o "ainda vale?" das Artes do card (sem card ainda, vale) */
-  const leitura = () => (cardAgora.current ? artesDosCards.de(cardAgora.current).leitura() : () => true);
+  // ao vivo (#344): a Produção do roteiro (ou o roteiro) mudou no servidor: as peças da lateral leem de novo, por cima
+  const [aoVivo, setAoVivo] = useState(0);
+  const relerDepois = useCallback(() => setAoVivo((n) => n + 1), []);
+  /** a leitura que começa: o "ainda vale?" das Artes do card (sem card ainda, vale). A que uma marcação daqui passou à
+      frente se lê de novo depois, senão o que outra pessoa mudou nesse meio-tempo não aparecia */
+  const leitura = () => (cardAgora.current ? artesDosCards.de(cardAgora.current).leitura(relerDepois) : () => true);
   const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
   const comServidor = armazenamento.tipo === 'servidor' && ler;
-  // ao vivo (#344): a Produção do roteiro (ou o roteiro) mudou no servidor: as peças da lateral leem de novo, por cima
-  const [aoVivo, setAoVivo] = useState(0);
   const idDaLida = doServidor?.producao?.id ?? null;
-  useAoMudar(comServidor ? { roteiros: roteiro, ...(idDaLida ? { producoes: idDaLida } : {}) } : null, () => setAoVivo((n) => n + 1));
+  useAoMudar(comServidor ? { roteiros: roteiro, ...(idDaLida ? { producoes: idDaLida } : {}) } : null, relerDepois);
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;

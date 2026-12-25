@@ -11,7 +11,6 @@ import { atalho, ehMac, plural, trocarComTransicao } from './util';
 import './areas.css';
 import { AbaDaLista, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
-import { ouvirMudancas } from '../dados/eventos';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { abaDeEntrada, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, mostraAClaquete, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
@@ -19,6 +18,7 @@ import { Vagas } from './vagas';
 import { useTelaDeCelular } from './faixa';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { fraseDoLendo, useComecoDeFora, type ComecoLido } from './ComecarDeFora';
+import { useAoMudar } from './aoVivo';
 
 /* "Meus roteiros" do Redator e do Editor (#101): a lista simples, por dia, dos roteiros guardados no PROMeiro em que a
    pessoa é o redator (ou o editor), pelo nome do cadastro ligado ao e-mail dela. Cada roteiro mostra o seu estado no
@@ -290,6 +290,9 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     // sem guardar, a lista troca do mesmo jeito; volta à de antes só na próxima visita
     lembrarExibicao(area, e).catch(() => {});
   };
+  // ao vivo (#344): um roteiro ou uma Produção mudou no servidor
+  const reler = useRef<() => unknown>(() => {});
+  useAoMudar({ roteiros: true, producoes: true }, () => reler.current(), { aoVoltar: true, aoFocar: true });
   useEffect(() => {
     let vivo = true;
     setMeusLidos(null);
@@ -318,17 +321,11 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       if (document.visibilityState === 'visible') void ler(false);
     };
     const t = setInterval(deNovo, LER_ANDAMENTO_MS);
-    document.addEventListener('visibilitychange', deNovo);
-    window.addEventListener('focus', deNovo);
-    // ao vivo (#344): um roteiro ou uma Produção mudou no servidor
-    const pararMudancas = ouvirMudancas({ roteiros: true, producoes: true }, deNovo);
+    reler.current = () => ler(false);
     return () => {
       vivo = false;
       pararComentarios();
-      pararMudancas();
       clearInterval(t);
-      document.removeEventListener('visibilitychange', deNovo);
-      window.removeEventListener('focus', deNovo);
     };
   }, [area, de, deDosTodos, comEscrita]);
 

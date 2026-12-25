@@ -4,7 +4,9 @@
    riscada. */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Lapide, Leitura } from '../dados/armazenamento';
+import { BotaoDeCopiar } from './CaminhosDaArte';
 import { Icone } from './icones';
+import { Vagas } from './vagas';
 import { diaEMes, lembrarVariante, partesDaClaquete, textoDoVoltar, varianteDaVez, type Variante } from './linkQuebrado';
 import { SetaCurvaEm } from './setaCurva';
 import { useEstiloVisual } from './EstiloVisual';
@@ -38,6 +40,30 @@ interface Props {
   abrir?: (id: string) => void;
   /** No erro de rede: lê de novo. */
   tentar?: () => void;
+}
+
+const nomeDoApagado = (claquete: string) => (claquete ? <em>{claquete}</em> : 'Este roteiro');
+const FoiApagado = ({ claquete, por, em }: Lapide) => (
+  <>
+    {nomeDoApagado(claquete)} foi apagado por {por} em {diaEMes(em)}.
+  </>
+);
+
+/** O roteiro foi apagado com a folha aberta: o texto continua nela, só para ler, com o botão de copiar.
+ *  @param texto o texto de agora, para copiar */
+export function FaixaDoApagado({ lapide, texto }: { lapide?: Lapide; texto: string }) {
+  return (
+    <Vagas itens={lapide ? [lapide] : []} chave={(l) => l.em}>
+      {(l) => (
+        <div className="faixa-leitura" role="status">
+          <span>
+            <FoiApagado {...l} /> O texto fica aqui até você sair.
+          </span>
+          <BotaoDeCopiar texto={texto} rotulo="Copiar texto" />
+        </div>
+      )}
+    </Vagas>
+  );
 }
 
 /** O desenho de cada caso sem lápide. */
@@ -89,13 +115,10 @@ export function LinkQuebrado({ caso, voltar, destino, buscar, abrir, tentar }: P
     const { nome } = partesDaClaquete(lapide.claquete);
     const nova = !!lapide.substituto && !!abrir;
     cena = <Claquete caso={nova ? 'nova' : 'lapide'} lapide={lapide} />;
-    const claquete = lapide.claquete ? <em>{lapide.claquete}</em> : 'Este roteiro';
     titulo = nova ? (
-      <>{claquete} tem uma versão nova.</>
+      <>{nomeDoApagado(lapide.claquete)} tem uma versão nova.</>
     ) : (
-      <>
-        {claquete} foi apagado por {lapide.por} em {diaEMes(lapide.em)}.
-      </>
+      <FoiApagado {...lapide} />
     );
     acoes = nova ? (
       <>
