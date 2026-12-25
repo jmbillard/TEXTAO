@@ -89,7 +89,7 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
-import { RetratoDaPauta } from '../pecasDaPauta';
+import { ContaDaColuna, RetratoDaPauta } from '../pecasDaPauta';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
 import { LinkQuebrado } from '../LinkQuebrado';
@@ -2033,6 +2033,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
     ],
   },
+  ContaDaColuna: { grupo: 'listas', variacoes: [v('no título da coluna', () => <h2 className="coluna-rotulo">Sem escala <ContaDaColuna n={12} /></h2>)] },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
   Vagas: {
     grupo: 'comportamento',
