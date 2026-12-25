@@ -2102,7 +2102,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return q.daPautaPorId.all(JSON.stringify([...ids])).map((l) => comAAtracaoNaPauta(comoNaPauta(l, hoje), null));
   }
 
-  /** A linha do banco como a pauta mostra (`naTela`), e o que a atração dela lê. */
+  /** A linha do banco como a pauta mostra (`naTela`), e o que a atração dela lê. O resultado fica guardado (`guardada`):
+      só pode depender da linha, do dia (`hoje`) e do que `criarLeituraGuardada` recebe (as praças, os códigos de versão
+      e o vocabulário). Nada de outra configuração, de arquivo nem da hora: a tela ficaria com o dado velho, e o teste
+      dos gatilhos só vê o que sai do banco. */
   function comoNaPauta(l, hoje) {
     const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
     // as artes de cada versão (#407): a arte que diz a versão ("…HOJE" é a H), pronta ou não

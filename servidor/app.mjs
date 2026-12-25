@@ -1466,10 +1466,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /** Cada Produção com as versões lidas do roteiro dela, para o código das versões (#152). */
   function comAsVersoesLidas(ps) {
-    return ps.map((p) => {
-      const { lidas } = claquetes.roteiroDaProducao(p.id);
-      return lidas.length ? { ...p, versoesLidas: lidas } : p;
-    });
+    const lidas = claquetes.lidasDasProducoes(ps.map((p) => p.id));
+    return ps.map((p) => (lidas.has(p.id) ? { ...p, versoesLidas: lidas.get(p.id) } : p));
   }
   /** As claquetes para escolher com a grafia da planilha da edição (#334), de onde também saem as versões, e só com o
       que a tela usa. */

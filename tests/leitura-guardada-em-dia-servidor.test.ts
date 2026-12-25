@@ -305,6 +305,54 @@ describe('a leitura guardada depois de cada caminho que muda a Produção', () =
     expect(vistas.size).toBe(2);
   });
 
+  /* Nos três seguintes, o esperado vai escrito: a leitura nova passa pelo mesmo código, e o erro sairia igual nela. */
+  it('o corte é no instante pedido, não no dia dele: a que entrou às 9h fica fora de quem pede desde as 10h', async () => {
+    const { db, guardada } = await subir();
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrada_em, criada_em, atualizada_em) VALUES ('das9', 'Festa 3/12 RJ', 'RJ', 'entrada', '[]', '2026-11-30T09:00:00.000Z', 'x', 'x')").run();
+    const vem = (desde: string) => guardada.naPauta(desde).some((p) => p.id === 'das9');
+    expect(vem('2026-11-30T10:00:00.000Z')).toBe(false);
+    expect(vem('2026-11-30T08:00:00.000Z')).toBe(true);
+    expect(vem('2026-11-30T10:00:00.000Z')).toBe(false);
+  });
+
+  it('a entrega que passa dos 180 dias no meio do dia sai do prazo sugerido', async () => {
+    const { db, guardada } = await subir();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, criada_em, atualizada_em) VALUES (?, 'Festa RJ', 'RJ', 'entregue', '[]', ?, ?, 'x', 'x')");
+    // três entregues 10 dias antes de ir ao ar, que fazem 180 dias às 16h (UTC) de 24/12, e três entregues 2 dias antes
+    for (const n of [1, 2, 3]) {
+      inserir.run(`velha${n}`, '2026-06-27T16:00:00.000Z', '2026-07-07');
+      inserir.run(`nova${n}`, '2026-12-01T16:00:00.000Z', '2026-12-03');
+    }
+    const prazo = () => guardada.sugerirPrazo({ praca: 'RJ', artes: null, exibe: '2027-03-19' });
+    vi.setSystemTime(new Date('2026-12-24T15:00:00Z'));
+    expect(prazo()).toBe('2027-03-09T21:00:00.000Z');
+    vi.setSystemTime(new Date('2026-12-24T17:00:00Z'));
+    expect(prazo()).toBe('2027-03-17T21:00:00.000Z');
+  });
+
+  it('o dia que vira no servidor (UTC) antes de virar em São Paulo muda o ano da claquete no histórico do prazo', async () => {
+    const { db, guardada } = await subir();
+    const fuso = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // sem a entrada, o ano de 25/6 sai do relógio: 2026 até 24/12, 2027 a partir de 25/12. A entrega adiante no tempo é
+      // o único dado em que a troca do ano mexe na folga (de não contar para 15 dias)
+      const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, criada_em, atualizada_em) VALUES (?, 'Arraial 25/6 RJ', 'RJ', 'entregue', '[]', '2027-06-10T15:00:00.000Z', 'x', 'x')");
+      for (const id of ['v1', 'v2', 'v3']) inserir.run(id);
+      db.exec("DELETE FROM producoes WHERE id LIKE 'antiga%'");
+      const prazo = () => guardada.sugerirPrazo({ praca: 'RJ', artes: null, exibe: '2027-12-01' });
+      vi.setSystemTime(new Date('2026-12-24T23:30:00Z'));
+      expect(prazo()).toBeNull();
+      vi.setSystemTime(new Date('2026-12-25T00:30:00Z'));
+      expect(prazo()).toBe('2027-11-16T21:00:00.000Z');
+    } finally {
+      if (fuso === undefined) delete process.env.TZ;
+      else process.env.TZ = fuso;
+    }
+  });
+
   it('a hora que passa: a virada do dia, a entrega que sai da janela do prazo e a entrada que sai dos 120 dias', async () => {
     const { db, emDia, guardada, novela } = await subir();
     const agora = Date.now();
