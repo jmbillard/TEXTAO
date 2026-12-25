@@ -1237,6 +1237,11 @@ describe('o envio grava a claquete no padrão (#118)', () => {
       ['Festa na Praça 19/11 SP', 'Festa na Praça 19/11 SP'],
       ['Festa na Praça 19/11 (REPERC)', 'Festa na Praça 19/11(REPERC)'],
       ['ELIANA (REPERC) 29-11', 'ELIANA(REPERC)29/11'],
+      // a letra da chamada, a do nome do arquivo
+      ['Festa na Praça 19-11 B', 'Festa na Praça 19/11 B'],
+      ['Festa na Praça 19-11 D', 'Festa na Praça 19/11 D'],
+      ['Festa na Praça 19/11-2 D', 'Festa na Praça 19/11-2 D'],
+      ['Festa na Praça 19/11 D V2', 'Festa na Praça 19/11 D V2'],
     ]) {
       const { buscar, pedidos } = falsos();
       const t = criarTrello(ENV, { buscar, consultar: banco().consultar });
@@ -1251,6 +1256,22 @@ describe('o envio grava a claquete no padrão (#118)', () => {
     const { buscar } = falsos();
     expect(await criarTrello(ENV, { buscar, consultar: hoje('Festa na Praça 19/11 (DIA)') }).enviar({ meta: { ...meta, claquete: 'Festa na Praça 19/11(D)' }, artes: [], original })).toMatchObject({ duplicado: true });
     expect(await criarTrello(ENV, { buscar, consultar: hoje('Festa na Praça 19/11(M)') }).enviar({ meta: { ...meta, claquete: 'Festa na Praça 19/11 (Mês)' }, artes: [], original })).toMatchObject({ duplicado: true });
+  });
+
+  it.each([
+    ['B', ['Festa na Praça 19/11 B']],
+    // antes o PROMeiro gravava a quarta como "(D)": a versão nova acha a mesma Produção
+    ['D', ['Festa na Praça 19/11 D', 'Festa na Praça 19/11(D)', 'Festa na Praça 19/11 (D)']],
+  ])('a versão nova da chamada %s acha a Produção dela, e não a de outra chamada', async (letra, gravadas) => {
+    const chegou = `Festa na Praça 19/11 ${letra}`;
+    const linha = (claquete: string, dia: number) => ({ registro: `r${dia}`, card_ID: claquete, claquete, key: chaveN8n(claquete), status: '[]', data_entrada: new Date(`2026-11-${dia}T13:00:00Z`), artes_quantidade: 1 });
+    const outras = ['Festa na Praça 19/11', 'Festa na Praça 19/11 C', 'Festa na Praça 19/11(AH)'].map((c, i) => linha(c, 19 - i));
+    for (const gravada of gravadas) expect((await criarTrello(ENV, { consultar: async () => [...outras, linha(gravada, 10)] }).naProducao(chegou))?.card).toBe(gravada);
+    expect(await criarTrello(ENV, { consultar: async () => outras }).naProducao(chegou)).toBeNull();
+    const { buscar, pedidos } = falsos();
+    const hoje = async (sql: string, params: unknown[] = []) => (sql.includes('"producao"') ? [{ claquete: gravadas.at(-1) }] : banco().consultar(sql, params));
+    expect(await criarTrello(ENV, { buscar, consultar: hoje }).enviar({ meta: { ...meta, claquete: chegou }, artes: [], original })).toMatchObject({ duplicado: true });
+    expect(pedidos.filter((p) => p.metodo !== 'GET')).toEqual([]);
   });
 
   it('a prioridade ALTA vem da lista escrita com qualquer grafia do código', async () => {

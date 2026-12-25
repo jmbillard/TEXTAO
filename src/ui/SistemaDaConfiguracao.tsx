@@ -1,20 +1,20 @@
 import { ehDemonstracao } from '../dados/demonstracao';
 import { RecomecarADemo } from './RecomecarADemo';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { conectoresLidos } from '../modelo/conectores';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
-import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
-import type { AvisoDoTrelloNoSistema, ContagemDasProducoes, CopiaDosCadastros } from '../dados/armazenamento';
+import { CargaDasProducoes, resumoDaCarga, temCorpoDaCarga, useCargaDasProducoes } from './CargaDasProducoes';
+import type { AvisoDoTrelloNoSistema, CopiaDosCadastros } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone, LogoDoTrello } from './icones';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { Ajuda, CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -64,79 +64,77 @@ const ajudaDasConexoes = ({ trello, teable }: { trello: boolean; teable: boolean
     .join(' ');
 const COMO_A_TABELA: Record<string, string> = { variavel: 'pelo id do Portainer', lembrado: 'pelo id (renomeada no Teable)', nome: 'achada pelo nome' };
 
-export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; aberta: boolean; alternar: () => void; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
+export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
   const achadas = conexoes.tabelas.filter((t) => t.id).length;
   // #436: só o conector configurado tem linha, resumo e ajuda; sem nenhum, a seção nem aparece (`secoesDoSistema`)
   const tem = conectoresLidos(conexoes.conectores);
   const resumo = [tem.trello && (conexoes.quadro ? `Trello: ${conexoes.quadro.nome || 'quadro sem nome'}` : 'Trello: sem quadro'), tem.teable && (conexoes.base ? `Teable: ${conexoes.base.nome || conexoes.base.id}` : 'Teable: sem base')].filter(Boolean).join(' · ');
   return (
-    <section className="cfg-secao cfg-conexoes" aria-labelledby="cfg-conexoes" data-secao="conexoes">
-      <header className="cfg-secao-topo">
-        <h2 id="cfg-conexoes">Conexões</h2>
-        <Ajuda nome="Conexões" texto={ajudaDasConexoes(tem)} />
-        <span className={`cfg-estado ${conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}`}>{resumo}</span>
-        <span className="espaco" />
-        <button type="button" className="cfg-ver-tudo" aria-expanded={aberta} onClick={alternar}>
-          {aberta ? 'esconder' : 'abrir'} <Icone nome="baixo" tam={13} style={{ transform: aberta ? 'rotate(180deg)' : undefined }} />
-        </button>
-      </header>
-      {aberta && (
-        <div className="cfg-secao-corpo">
-          {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
-          {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
-          {tem.trello && (
-            <div className="cfg-con-l">
-              <span className="cfg-con-ico" aria-hidden>
-                <LogoDoTrello tam={15} />
-              </span>
-              <span className="cfg-con-texto">
-                <b>Quadro do Trello</b>
-                <small>{conexoes.quadro ? `${conexoes.quadro.nome || conexoes.quadro.id}${conexoes.quadro.de === 'lista' ? ' · achado pela lista de uma praça' : ''}` : (conexoes.erroDoQuadro ?? 'não sei qual é o quadro')}</small>
-              </span>
-              {podeMudar && (
-                <button type="button" className="botao" disabled={!!conexoes.trelloForaDoAr} onClick={() => trocar('quadro')}>
-                  Trocar…
-                </button>
-              )}
-            </div>
-          )}
-          {tem.teable && (
-            <div className="cfg-con-l">
-              <span className="cfg-con-ico" aria-hidden>
-                <Icone nome="arquivo" tam={15} />
-              </span>
-              <span className="cfg-con-texto">
-                <b>Base do Teable</b>
-                <small>
-                  {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
-                  {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
-                </small>
-              </span>
-              {podeMudar && (
-                <button type="button" className="botao" disabled={!!conexoes.foraDoAr || !!conexoes.semTeable} onClick={() => trocar('base')}>
-                  Trocar…
-                </button>
-              )}
-            </div>
-          )}
-          {conexoes.tabelas.length > 0 && (
-            <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
-              {conexoes.tabelas.map((t) => {
-                const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
-                const aviso = conexoes.avisos.some((a) => a.tabela === t.nome);
-                return (
-                  <div className={`cfg-tudo-l ${aviso ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
-                    <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>
-                    <span className="cfg-tudo-valor">{t.id ? <code>{t.pg || t.nomeLido}</code> : <em>{t.problema === 'dobro' ? 'em dobro' : doMapa?.opcional ? 'não há (não é usada)' : 'não achada'}</em>}</span>
-                    <span className="cfg-tudo-como">{t.id ? COMO_A_TABELA[t.como] : ''}</span>
-                  </div>
-                );
-              })}
-            </div>
+    <SecaoDaConfiguracao
+      id="cfg-conexoes"
+      className="cfg-conexoes"
+      icone="elo"
+      titulo="Conexões"
+      ajuda={ajudaDasConexoes(tem)}
+      cor={conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}
+      resumo={resumo}
+    >
+      {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
+      {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
+      {tem.trello && (
+        <div className="cfg-con-l">
+          <span className="cfg-con-ico" aria-hidden>
+            <LogoDoTrello tam={15} />
+          </span>
+          <span className="cfg-con-texto">
+            <b>Quadro do Trello</b>
+            <small>{conexoes.quadro ? `${conexoes.quadro.nome || conexoes.quadro.id}${conexoes.quadro.de === 'lista' ? ' · achado pela lista de uma praça' : ''}` : (conexoes.erroDoQuadro ?? 'não sei qual é o quadro')}</small>
+          </span>
+          {podeMudar && (
+            <button type="button" className="botao" disabled={!!conexoes.trelloForaDoAr} onClick={() => trocar('quadro')}>
+              Trocar…
+            </button>
           )}
         </div>
       )}
-    </section>
+      {tem.teable && (
+        <div className="cfg-con-l">
+          <span className="cfg-con-ico" aria-hidden>
+            <Icone nome="arquivo" tam={15} />
+          </span>
+          <span className="cfg-con-texto">
+            <b>Base do Teable</b>
+            <small>
+              {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
+              {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+            </small>
+          </span>
+          {podeMudar && (
+            <button type="button" className="botao" disabled={!!conexoes.foraDoAr || !!conexoes.semTeable} onClick={() => trocar('base')}>
+              Trocar…
+            </button>
+          )}
+        </div>
+      )}
+      {conexoes.tabelas.length > 0 && (
+        <div className="cfg-parte">
+          <h3>Tabelas da base</h3>
+          <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
+            {conexoes.tabelas.map((t) => {
+              const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
+              const aviso = conexoes.avisos.some((a) => a.tabela === t.nome);
+              return (
+                <div className={`cfg-tudo-l ${aviso ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
+                  <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>
+                  <span className="cfg-tudo-valor">{t.id ? <code>{t.pg || t.nomeLido}</code> : <em>{t.problema === 'dobro' ? 'em dobro' : doMapa?.opcional ? 'não há (não é usada)' : 'não achada'}</em>}</span>
+                  <span className="cfg-tudo-como">{t.id ? COMO_A_TABELA[t.como] : ''}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -377,16 +375,15 @@ function AndamentoCurto({ abrir }: { abrir: () => void }) {
 
 /** A carga das Produções (#375): começar do zero pelo Teable, só com o PROMeiro vazio. */
 function ProducoesCurto({ podeMudar }: { podeMudar: boolean }) {
-  const [estado, setEstado] = useState<{ c: ContagemDasProducoes | null; falha: string }>({ c: null, falha: '' });
-  const mudou = useCallback((c: ContagemDasProducoes | null, falha: string) => setEstado((e) => ({ c: c ?? e.c, falha })), []);
+  const carga = useCargaDasProducoes();
   return (
     <SecaoDaConfiguracao id="cfg-producoes" icone="producao"
       titulo="Carga das Produções"
       ajuda="A carga lê a produção da arte inteira do Teable e faz uma Produção por linha. Serve só para começar do zero: com Produções guardadas, quem as mantém em dia é o aviso do Trello, e a carga não roda."
-      cor={estado.c && !estado.c.ligado ? 'falta' : 'ok'}
-      resumo={resumoDaCarga(estado.c, estado.falha)}
+      cor={carga.contagem && !carga.contagem.ligado ? 'falta' : 'ok'}
+      resumo={resumoDaCarga(carga.contagem, carga.falha)}
     >
-      <CargaDasProducoes mudou={mudou} podeMudar={podeMudar} />
+      {temCorpoDaCarga(carga, podeMudar) && <CargaDasProducoes carga={carga} podeMudar={podeMudar} />}
     </SecaoDaConfiguracao>
   );
 }
@@ -470,7 +467,6 @@ function DemonstracaoCurta() {
     do topo e a bolinha da coluna) quando algo está errado. */
 export function PaginaDoSistema({ e, resumo, celular, historico, portainer, andamento }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; historico: () => void; portainer: () => void; andamento: () => void }) {
   const [verTudoBanco, setVerTudoBanco] = useState(false);
-  const [conexoesAbertas, setConexoesAbertas] = useState(true);
   const [busca, setBusca] = useBuscaDaTela();
   const { secoes } = e;
   const ve = (...t: string[]) => casaComABusca(busca, ...t);
@@ -502,7 +498,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
       ) : (
         <div className="cfg-grade">
           {vistas.demo && <DemonstracaoCurta />}
-          {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} aberta={conexoesAbertas} alternar={() => setConexoesAbertas((v) => !v)} podeMudar={!celular} trocar={e.setTrocando} />}
+          {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} podeMudar={!celular} trocar={e.setTrocando} />}
           {vistas.banco && secoes.banco && (
             <SecaoDaConfiguracao
               id="cfg-banco"
@@ -513,7 +509,8 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
               resumo={resumoDoBanco(secoes.banco).texto}
               extra={<VerTudo aberto={verTudoBanco} alternar={() => setVerTudoBanco((v) => !v)} />}
             >
-                <EstadoDoBanco banco={secoes.banco} />
+                {/* sem backup, nada a dizer aqui: a cabeça fica sem corpo */}
+                {secoes.banco.backup && <EstadoDoBanco banco={secoes.banco} />}
                 {verTudoBanco && <TamanhosDoBancoNaTela />}
             </SecaoDaConfiguracao>
           )}

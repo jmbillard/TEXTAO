@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CargaDasProducoes } from '../src/ui/CargaDasProducoes';
+import { CargaDasProducoes, temCorpoDaCarga, useCargaDasProducoes } from '../src/ui/CargaDasProducoes';
 import type { ContagemDasProducoes } from '../src/dados/armazenamento';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,8 +23,11 @@ afterEach(() => {
 });
 
 const contagem = (total: number, extra: Partial<ContagemDasProducoes> = {}): ContagemDasProducoes => ({ ligado: true, carregando: false, total, podeRecarregar: total === 0, ultimaCarga: null, ...extra });
-const montar = async (ler: () => Promise<ContagemDasProducoes>, recarregar: () => Promise<{ linhas: number; novas: number }>) => {
-  await act(async () => raiz.render(createElement(CargaDasProducoes, { ler, recarregar })));
+type Ler = () => Promise<ContagemDasProducoes>;
+type Recarregar = () => Promise<{ linhas: number; novas: number }>;
+const Secao = ({ ler, recarregar, podeMudar }: { ler: Ler; recarregar: Recarregar; podeMudar?: boolean }) => createElement(CargaDasProducoes, { carga: useCargaDasProducoes(ler, recarregar), podeMudar });
+const montar = async (ler: Ler, recarregar: Recarregar) => {
+  await act(async () => raiz.render(createElement(Secao, { ler, recarregar })));
 };
 const botao = () => caixa.querySelector<HTMLButtonElement>('button')!;
 const texto = () => caixa.textContent ?? '';
@@ -65,9 +68,18 @@ describe('a carga das Produções na Configuração (#375)', () => {
   });
 
   it('no celular, só consulta: sem o botão, com o porquê', async () => {
-    await act(async () => raiz.render(createElement(CargaDasProducoes, { ler: () => Promise.resolve(contagem(5)), recarregar: vi.fn(), podeMudar: false })));
+    await act(async () => raiz.render(createElement(Secao, { ler: () => Promise.resolve(contagem(5)), recarregar: vi.fn(), podeMudar: false })));
     expect(caixa.querySelector('button')).toBeNull();
     expect(caixa.querySelector('[role="note"]')).not.toBeNull();
+  });
+
+  it('no celular, vazio e pronto para carregar: nada a dizer no corpo da seção', () => {
+    expect(temCorpoDaCarga({ contagem: null, falha: '' }, false)).toBe(false);
+    expect(temCorpoDaCarga({ contagem: contagem(0), falha: '' }, false)).toBe(false);
+    expect(temCorpoDaCarga({ contagem: contagem(0), falha: '' }, true)).toBe(true);
+    expect(temCorpoDaCarga({ contagem: contagem(5), falha: '' }, false)).toBe(true);
+    expect(temCorpoDaCarga({ contagem: contagem(0, { ligado: false }), falha: '' }, false)).toBe(true);
+    expect(temCorpoDaCarga({ contagem: null, falha: 'fora do ar' }, false)).toBe(true);
   });
 
   it('sem a produção da arte do Teable, não há o que carregar', async () => {
