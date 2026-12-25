@@ -1722,7 +1722,7 @@ async function buscaNaAgenda(navegador, url, conferir) {
     conferir((await p.locator('.secao-trello .card-semana-etapa.entregue .bolinha-estado.entregue').count()) >= 1, rotulo('o entregue leva a bolinha de estado'));
     const cards = p.locator('.secao-trello .card-semana');
     const antes = await cards.count();
-    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().replace(/^RIO /, '').split(/\s+/)[0]; // o "RIO" da praça é só do nome na tela
+    const alvo = (await p.locator('.secao-trello .card-semana[data-card="agdhoje1"] .card-semana-claquete').innerText()).trim().replace(/^RIO /, '').split(/\s+/)[0]; // sem o "RIO" da praça, que todos os do Rio têm
     await p.keyboard.press('/');
     await p.keyboard.type(alvo, { delay: 20 });
     await p.waitForTimeout(700);

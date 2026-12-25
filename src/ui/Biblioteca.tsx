@@ -42,7 +42,7 @@ import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao'
 import { Icone, LogoDoTrello } from './icones';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
-import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
+import { bateNaAgenda, bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
@@ -1154,7 +1154,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // a fila é a revisão dos roteiros: os filmes da grade não entram (os cards deles ficam no Trello e no FilmeBOT)
   const { proximos, exibidos } = agruparPorDia(visiveis.filter((r) => !noTrello(r)));
   // os enviados vão para a seção No Trello: a busca vale para eles, os filtros de revisão não
-  const enviados = agenda.lista.filter(achado);
+  const enviados = agenda.lista.filter((r) => achado(r) || bateNaAgenda(busca, r, agenda.andamento[r.id]));
   proximoParaRevisar.current = proximoDaFila(visiveis, { email: eu }, noRoteiro)?.id ?? null;
   const porId = new Map(todos.map((r) => [r.id, r]));
   // toda tela de lista ou agenda tem a lupa, no lugar de todas: a da barra do topo (#209). Ela busca na

@@ -29,6 +29,9 @@ export function nomeComAPraca(nome: string, sigla: string, pracas: readonly Prac
   return praca ? claqueteDaPraca(nome, praca) : nome;
 }
 
+/** O nome inteiro como o card da Agenda o escreve, para a busca: com a praça, o código das versões e o selo. */
+export const nomeInteiroNaAgenda = (nome: string, praca: string, codigo: string, selo: string): string => [nomeComAPraca(nome, praca), codigo, selo].filter(Boolean).join(' ');
+
 /** O nome no card da Agenda em duas partes: a cabeça, que pode ser encurtada, e o fim, que fica sempre à vista (da
     data em diante; sem data, o código ou a letra do fim). */
 export function partesDoNome(nome: string): { cabeca: string; fim: string } {
