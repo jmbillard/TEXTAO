@@ -922,7 +922,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           )}
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} etapa={c.etapa} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
-            <Dobra dobrada={!verArtes} className="prod-leve-artes">
+            <Dobra soAberta dobrada={!verArtes} className="prod-leve-artes">
               {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas
                   dos designers de cada arte, como no card aberto para quem só vê (sem o balão) */}
               <ListaDasArtes n={lista.length} fogo={false}>

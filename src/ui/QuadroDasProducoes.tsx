@@ -811,7 +811,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   recolhida={fechado}
                   alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
                 />
-                <Dobra dobrada={fechado}>
+                <Dobra soAberta={!s.cards.some((c) => c.id === p.revelar)} dobrada={fechado}>
                   {cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
               </div>
@@ -889,7 +889,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             />
           </span>
         </h3>
-        <Dobra dobrada={fechada} className="quadro-coluna-corpo">
+        <Dobra soAberta={!col.cards.some((c) => c.id === p.revelar)} dobrada={fechada} className="quadro-coluna-corpo">
           <div className="quadro-coluna-dentro">{corpo ?? (nColunas > 0 && <Vazio pequeno className="quadro-nada">{marcadas ? 'nada nesta atração' : 'nada aqui'}</Vazio>)}</div>
         </Dobra>
         {sobre?.k === k && <MarcaDoAlvo k={k} estado={'recusa' in sobre.resultado ? 'recusa' : aceita ? 'aceita' : 'nada'} abrir={() => setRecolhidas((r) => ({ ...r, [k]: false }))} />}
