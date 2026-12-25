@@ -206,6 +206,13 @@ async function noCelular(navegador, url) {
   await ctx.close();
 }
 
+/** A lista mostra só as primeiras: abre as outras, se houver. */
+async function mostrarTodas(p) {
+  await p.locator('.pauta-para-escalar .coluna-claquete').first().waitFor();
+  const todas = p.locator('.pauta-para-escalar .coluna-todas[aria-expanded="false"]');
+  if (await todas.count()) await todas.click();
+}
+
 /** Uma Produção com o roteiro dela dizendo as versões (o que dá o código), direto no SQLite; sem a Produção, ela nasce. */
 function comRoteiro(db, claquete, codigos) {
   const agora = new Date().toISOString();
@@ -475,6 +482,7 @@ async function outraPessoa(navegador, url, api, db) {
   const paraEscalar = p.locator('.pauta-para-escalar');
   const aEscalar = (nome) => paraEscalar.locator('.coluna-claquete', { hasText: nome });
   const porComORui = (nome) => escolherNoBalao(aEscalar(nome).locator('.mover-menu'), { label: 'Rui Teixeira' });
+  await mostrarTodas(p);
   await aEscalar(VENTO).waitFor();
   const velha = porta();
   const segurada = porta();
@@ -576,6 +584,7 @@ async function comOServidorLento(navegador, url, api, db) {
   const paraEscalar = p.locator('.pauta-para-escalar');
   const naLista = (nome) => paraEscalar.locator('.coluna-claquete', { hasText: nome });
   const porComORui = (nome) => escolherNoBalao(naLista(nome).locator('.mover-menu'), { label: 'Rui Teixeira' });
+  await mostrarTodas(p);
   await naLista(BAZAR).waitFor();
   await porComORui(CIRCO);
   await p.waitForTimeout(500);
@@ -612,6 +621,7 @@ async function comOServidorLento(navegador, url, api, db) {
 
   // a que não gravou volta também ao "para escalar"
   await p.goto(`${url}#/pauta/dia/${hoje}`);
+  await mostrarTodas(p);
   await naLista(FEIRA).waitFor();
   const falhouNaPauta = gravou('/api/pauta/escalar');
   await porComORui(FEIRA);

@@ -13,7 +13,6 @@
 @container (min-width: 480px) { .pauta-equipes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* na menor janela de computador, o recuo menor deixa o nome e o horário inteiros nas duas */
 @container (min-width: 480px) and (max-width: 560px) { .pauta-equipes { --recuo: 12px; } }
-@container pauta-equipe (max-width: 270px) { .pauta-turno-editor-topo { gap: 6px; } }
 @container (min-width: 600px) { .pauta-equipes { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
 .pauta-equipe-vazia { padding: 2px calc(var(--recuo) + 1px); line-height: 19px; }
 /* à mesma distância do nome que a primeira claquete */
@@ -56,6 +55,7 @@
 /* só o nome que sozinho passa da coluna termina em reticências */
 .pauta-turno-editor-topo .cu-pessoa { min-width: 0; }
 .pauta-turno-editor-topo .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container pauta-equipe (max-width: 270px) { .pauta-turno-editor-topo { gap: 6px; } }
 .pauta-horario { display: inline-flex; flex: none; align-items: center; gap: 6px; font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
 .pauta-horario svg { flex: none; color: var(--tinta3); }
 .pauta-horario.sem { color: var(--tinta3); }

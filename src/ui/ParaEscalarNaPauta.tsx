@@ -193,6 +193,8 @@ interface Props {
   children: ReactNode;
 }
 
+const diaSemEditor = (d: string, hoje: string) => `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.`;
+
 export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, achou, pronta, children }: Props) {
   const { vistas, comDia, erro, aviso, levar, caixinha, claquetes, tirarOAviso } = escalar;
   useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
@@ -218,7 +220,7 @@ export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, ac
     (_, embaixo) => {
       const d = embaixo?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
       if (!d) return '';
-      if (!editoresDe(d).length) return `${diaCurto(d)} ${d < hoje ? 'passou sem' : 'ainda não tem'} editor na pauta.`;
+      if (!editoresDe(d).length) return diaSemEditor(d, hoje);
       return embaixo?.closest('[data-equipe="design"]') ? 'A claquete vai para um editor: solte na coluna Edição.' : 'A claquete vai para um editor: solte em cima dele.';
     },
   );
@@ -230,12 +232,13 @@ export function ParaEscalarNaPauta({ dia, hoje, lidas, escalar, busca, abrir, ac
     if (lugar?.tipo === 'editor' && lugar.dia) daAcao.current.soltar(c.chave, lugar.dia, lugar.id);
   }, []);
   const destinos = useCallback((c: ClaqueteDaLista) => editoresDe(c.linha?.dia ?? dia), [editoresDe, dia]);
+  const semDestino = useCallback((c: ClaqueteDaLista) => diaSemEditor(c.linha?.dia ?? dia, hoje), [dia, hoje]);
   return (
     <>
       {pronta && (lista.length > 0 || !!erro || !!aviso) && (
         <BuscaNoMontar.Provider value={semAcento(busca.trim())}>
           <div className="pauta-para-escalar">
-            <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={dia < hoje ? 'Este dia passou sem editor na pauta.' : 'Este dia ainda não tem editor na pauta.'} porEm={porEm} abrir={abrir} achou={achou} iniciar={iniciar} arrastado={arrastado} />
+            <ListaParaEscalar claquetes={lista} erro={erro} destinos={destinos} semDestino={semDestino} porEm={porEm} abrir={abrir} achou={achou} iniciar={iniciar} arrastado={arrastado} />
             {aviso && (
               <p className="pauta-para-escalar-aviso" role="status">
                 {aviso}

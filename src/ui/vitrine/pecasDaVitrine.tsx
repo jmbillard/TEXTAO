@@ -2073,7 +2073,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   ListaParaEscalar: {
     grupo: 'listas',
     variacoes: [
-      v('quem monta a pauta', () => <ListaParaEscalar claquetes={PARA_ESCALAR} erro="" destinos={() => [{ valor: 'v', grupo: 'Manhã', rotulo: 'Ana Exemplo' }]} semDestino="" porEm={nada} abrir={nada} achou={nada} iniciar={() => nada} arrastado={null} />, { largo: true }),
+      v('quem monta a pauta', () => <ListaParaEscalar claquetes={PARA_ESCALAR} erro="" destinos={() => [{ valor: 'v', grupo: 'Manhã', rotulo: 'Ana Exemplo' }]} semDestino={() => ''} porEm={nada} abrir={nada} achou={nada} iniciar={() => nada} arrastado={null} />, { largo: true }),
     ],
   },
   PainelDeApoio: {

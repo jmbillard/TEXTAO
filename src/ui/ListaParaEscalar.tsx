@@ -92,8 +92,8 @@ interface PropsDaLista {
   erro: string;
   /** os editores que podem receber a claquete: os do dia dela ou os do dia aberto */
   destinos: (c: ClaqueteDaLista) => readonly Destino[];
-  /** o que o "Pôr em…" diz quando não há a quem dar */
-  semDestino: string;
+  /** o que o "Pôr em…" da claquete diz quando não há a quem dar */
+  semDestino: (c: ClaqueteDaLista) => string;
   porEm: (c: ClaqueteDaLista, valor: string) => void;
   abrir: AbrirClaquete;
   /** quantas batem com a busca, para a conta dos achados */
@@ -146,7 +146,7 @@ export const ListaParaEscalar = memo(function ListaParaEscalar({ claquetes, erro
                     icone={<Icone nome="mover" tam={17} traco={1.8} />}
                     rotulo={`Pôr ${claquete} em…`}
                     opcoes={destinos(c).map((d) => ({ id: d.valor, nome: d.rotulo, nota: d.grupo }))}
-                    semOpcoes={semDestino}
+                    semOpcoes={semDestino(c)}
                     escolher={(v) => porEm(c, v)}
                     largura={300}
                   />
