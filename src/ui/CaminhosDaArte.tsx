@@ -92,21 +92,6 @@ function UmCaminho({ tipo, caminho, sistema, ordem }: { tipo: 'saida' | 'projeto
   );
 }
 
-/** A troca EDIT RJ / EDIT SP do exemplo das bases (a pastilha desliza). */
-function TrocaDaPraca({ praca, trocar }: { praca: string; trocar: (praca: 'RJ' | 'SP') => void }) {
-  const pasta = pastaDaEdicao(praca);
-  return (
-    <div className="segmento cda-sistema bde-praca" role="radiogroup" aria-label="A pasta da edição" data-sistema={pasta === 'EDIT SP' ? 'mac' : 'win'}>
-      <span className="cda-pastilha" aria-hidden="true" />
-      {(['RJ', 'SP'] as const).map((p) => (
-        <button key={p} type="button" role="radio" aria-checked={pastaDaEdicao(p) === pasta} onClick={() => trocar(p)}>
-          EDIT {p}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
  * As bases da edição (#220): a pasta por onde a edição manda as bases para o design, pela regra
  * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP; a claquete sem o código das versões), com o
@@ -114,10 +99,9 @@ function TrocaDaPraca({ praca, trocar }: { praca: string; trocar: (praca: 'RJ' |
  * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. Com
  * `exemplo`, na página Atrações da Configuração (no card aberto e na ficha da atração, as bases vão nos Caminhos).
  * @param categoria sem ela, a do cadastro da atração (o vocabulário)
- * @param trocarPraca a troca EDIT RJ / EDIT SP do exemplo
  * @param exemplo a claquete é de exemplo: o rótulo diz
  */
-export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca, exemplo = false }: { praca: string; atracao: string; claquete: string; categoria?: string; trocarPraca?: (praca: 'RJ' | 'SP') => void; exemplo?: boolean }) {
+export function BasesDaEdicao({ praca, atracao, claquete, categoria, exemplo = false }: { praca: string; atracao: string; claquete: string; categoria?: string; exemplo?: boolean }) {
   const sistema = SISTEMA_DE_QUEM_VE;
   const b = baseDaEdicao({ praca, atracao, claquete, categoria: categoria ?? categoriaDaAtracao(atracao) });
   const pasta = pastaDaEdicao(praca);
@@ -126,7 +110,6 @@ export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca
     <section className="bases-da-edicao" aria-label="Bases da edição">
       <div className="cda-cabeca">
         <span className="cda-titulo">Bases da edição</span>
-        {trocarPraca && <TrocaDaPraca praca={praca} trocar={trocarPraca} />}
       </div>
       <div className="cda-caminho cda-base" data-caminho="base" data-completa={b.completa || undefined}>
         <div className="cda-cabeca-do-caminho">
