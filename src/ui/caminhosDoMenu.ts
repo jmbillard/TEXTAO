@@ -15,18 +15,16 @@ export interface CaminhoDoMenu {
 }
 
 /** Os caminhos do menu do perfil, na ordem: o Tour desta tela (#436, quando a tela tem tour), os Filmes (na barra do
-    Redator e do Editor), as Preferências (toda pessoa), a Configuração (quando a pessoa vê alguma página que pede
-    permissão) e a Vitrine (#445, só o administrador e o desenvolvimento). Com novidade nas Pessoas (#77), a
+    Redator e do Editor), a Configuração (quando a pessoa vê alguma página que pede permissão) ou, para quem não vê
+    nenhuma, as Preferências (as duas abrem a mesma tela: nunca vão as duas linhas), e a Vitrine (#445, só o administrador e o desenvolvimento). Com novidade nas Pessoas (#77), a
     Configuração leva a bolinha e abre a página Pessoas; sem ela, a primeira página. */
 export function caminhosDoMenu({ tour, filmes, configuracao, paginas, novidade, vitrine }: { tour?: () => void; filmes?: () => void; configuracao: (pagina?: IdDaPagina) => void; paginas: readonly Pick<PaginaDaConfiguracao, 'permissoes'>[]; novidade: number; vitrine: boolean }): CaminhoDoMenu[] {
   const caminhos: CaminhoDoMenu[] = [];
   // #436: o "Tour desta tela" também aqui, o mesmo do "?" (que não aparece no celular)
   if (tour) caminhos.push({ nome: 'Tour desta tela', icone: 'etapas', ir: tour, tour: 'desta-tela' });
   if (filmes) caminhos.push({ nome: 'Filmes', icone: 'filme', ir: filmes });
-  caminhos.push({ nome: 'Preferências', icone: 'pessoa', ir: () => configuracao('preferencias') });
-  if (paginas.some(pedePermissao)) {
-    caminhos.push(novidade ? { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao('pessoas'), ponto: 'há novidade nas Pessoas' } : { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao() });
-  }
+  if (!paginas.some(pedePermissao)) caminhos.push({ nome: 'Preferências', icone: 'pessoa', ir: () => configuracao('preferencias') });
+  else caminhos.push(novidade ? { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao('pessoas'), ponto: 'há novidade nas Pessoas' } : { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao() });
   if (vitrine) caminhos.push({ nome: 'Vitrine', icone: 'paginas', href: hashDaVitrine() });
   return caminhos;
 }

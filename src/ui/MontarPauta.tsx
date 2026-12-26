@@ -7,7 +7,7 @@ import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semAsClaqu
 import { demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala, type TurnoDaEscala } from '../modelo/escala';
 import { juntarODia } from '../modelo/juntarODia';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { chaveNoDia, cruzarComAProducao, diaEmSaoPaulo, diaVizinho, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
+import { chaveNoDia, cruzarComAProducao, diaDaPautaAgora, diaVizinho, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
 import { chaveSemPraca, pracasRegistradas } from '../modelo/pracas';
 import type { DeOndeRepetir } from '../modelo/repetir';
 import type { Pessoa } from '../modelo/tipos';
@@ -103,7 +103,7 @@ const GRAVAR_DEPOIS_MS = 600;
 type BaseDoDia = { dia: string; posicoes: PosicaoDaEscala[]; recado: string; versao: number };
 
 export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props) {
-  const [hoje] = useState(() => diaEmSaoPaulo());
+  const [hoje] = useState(() => diaDaPautaAgora());
   const dia = pedido || diaVizinho(hoje, 1);
   // o que a pessoa pode aqui (#373): a pauta, a escala ou as duas
   const [pode] = useState(noMontar);

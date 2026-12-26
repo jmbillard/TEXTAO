@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
 import { prenderOTab } from './prenderOTab';
+import { useComBalaoNoToque } from './BalaoDeEscolha';
 import { semMovimento } from './util';
 import './cardAberto.css';
 
@@ -33,6 +34,7 @@ export const useTelaCheiaDoCardAberto = () => useContext(TelaCheiaDoCardAberto);
     (no computador, o card vai para a esquerda; no tablet e no celular, o painel cobre o card). */
 const LadoDoCardAberto = createContext<{ camada: HTMLElement | null; mostrar: (sim: boolean) => void }>({ camada: null, mostrar: () => undefined });
 export const useLadoDoCardAberto = () => useContext(LadoDoCardAberto);
+export const useDentroDoCardAberto = () => useContext(LadoDoCardAberto).camada !== null;
 
 /** O X do canto, que fecha o card aberto (com a volta ao card). */
 export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
@@ -72,6 +74,8 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   /** o que a troca de tela cheia mede antes de mudar: o painel e a conversa ao lado */
   const antesDaTroca = useRef<Array<[HTMLElement, DOMRect]> | null>(null);
   const fechando = useRef(false);
+  // com um balão aberto, o clique no véu é só dele
+  const comBalao = useComBalaoNoToque();
   // o card de onde ele veio pode ter sido redesenhado (a releitura): vale o que está na página na hora
   const deOnde = useRef(origem);
   deOnde.current = origem;
@@ -197,7 +201,7 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
       <LadoDoCardAberto.Provider value={lado}>
       <TelaCheiaDoCardAberto.Provider value={telaCheia}>
       <div className={`card-aberto-camada${comLado ? ' com-lado' : ''}${cheia ? ' tela-cheia' : ''}`} ref={setCamada} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
-        <div className="card-aberto-veu" ref={veu} onClick={pedirParaFechar} />
+        <div className="card-aberto-veu" ref={veu} onClick={() => !comBalao.current && pedirParaFechar()} />
         <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel}>
           <div className="card-aberto-rolar">{children}</div>
         </section>

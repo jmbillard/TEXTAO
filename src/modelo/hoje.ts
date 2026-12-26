@@ -285,16 +285,17 @@ const somarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:
  * bloco da pessoa (`fora`: os Meus cards de quem também é designer) não entra; a posição sem card (apagado, arquivado)
  * também não. Sem o editor ligado, nada.
  */
-export function pautaDoEditor({ posicoes, cards, editor, hoje, fora = new Set() }: { posicoes: readonly PosicaoDoEditor[]; cards: readonly CardDaProducao[]; editor: string | null; hoje: string; fora?: ReadonlySet<string> }): PautaDoEditor {
+export function pautaDoEditor({ posicoes, cards, editor, hoje, diaDaPauta = hoje, fora = new Set() }: { posicoes: readonly PosicaoDoEditor[]; cards: readonly CardDaProducao[]; editor: string | null; hoje: string; /** o dia das posições (vira às 6h); o dia em que vai ao ar segue o `hoje` do calendário */ diaDaPauta?: string; fora?: ReadonlySet<string> }): PautaDoEditor {
   if (!editor) return { hoje: [], proximos: [], turno: null };
   const dele = (nome: string | undefined) => !!nome && nomeComparavel(nome) === nomeComparavel(editor);
   const ate = somarDias(hoje, DIAS_DOS_PROXIMOS);
+  const ateNaPauta = somarDias(diaDaPauta, DIAS_DOS_PROXIMOS);
   const porId = new Map(cards.map((c) => [c.id, c]));
-  const minhas = posicoes.filter((p) => dele(p.editor) && p.dia >= hoje && p.dia <= ate && porId.has(p.producao) && !fora.has(p.producao));
+  const minhas = posicoes.filter((p) => dele(p.editor) && p.dia >= diaDaPauta && p.dia <= ateNaPauta && porId.has(p.producao) && !fora.has(p.producao));
   const noHoje = new Map<string, CardDaProducao>();
-  for (const p of minhas) if (p.dia === hoje && !noHoje.has(p.producao)) noHoje.set(p.producao, porId.get(p.producao)!);
+  for (const p of minhas) if (p.dia === diaDaPauta && !noHoje.has(p.producao)) noHoje.set(p.producao, porId.get(p.producao)!);
   const proximos = new Map<string, ProximoDoEditor>();
-  for (const p of minhas) if (p.dia > hoje && !noHoje.has(p.producao) && !proximos.has(p.producao)) proximos.set(p.producao, { card: porId.get(p.producao)!, dia: p.dia, de: 'pauta' });
+  for (const p of minhas) if (p.dia > diaDaPauta && !noHoje.has(p.producao) && !proximos.has(p.producao)) proximos.set(p.producao, { card: porId.get(p.producao)!, dia: p.dia, de: 'pauta' });
   const gravadas: CardDaProducao[] = [];
   for (const c of cards) {
     if (!dele(c.editor) || fora.has(c.id) || noHoje.has(c.id) || proximos.has(c.id)) continue;
@@ -308,7 +309,7 @@ export function pautaDoEditor({ posicoes, cards, editor, hoje, fora = new Set() 
   return {
     hoje: [...noHoje.values(), ...peloPrazo(gravadas)].map((card) => ({ card })),
     proximos: ordem.map((p, i) => ({ p, i })).sort((a, b) => a.p.dia.localeCompare(b.p.dia) || a.i - b.i).map(({ p }) => p),
-    turno: minhas.find((p) => p.dia === hoje && p.turno)?.turno ?? null,
+    turno: minhas.find((p) => p.dia === diaDaPauta && p.turno)?.turno ?? null,
   };
 }
 
@@ -653,9 +654,9 @@ export interface EdicaoDoDia {
  * de hoje sem editor (a posição sem ninguém), uma vez cada; a que tem editor noutra posição não sobrou. A posição sem
  * card (apagado, arquivado) não conta.
  */
-export function edicaoDoDia({ posicoes, cards, hoje, agora = Date.now(), ondeMora = new Map() }: { posicoes: readonly { producao: string; dia: string; editor: string }[]; cards: readonly CardDaProducao[]; hoje: string; agora?: number; ondeMora?: ReadonlyMap<string, OndeMora> }): EdicaoDoDia {
+export function edicaoDoDia({ posicoes, cards, hoje, diaDaPauta = hoje, agora = Date.now(), ondeMora = new Map() }: { posicoes: readonly { producao: string; dia: string; editor: string }[]; cards: readonly CardDaProducao[]; hoje: string; diaDaPauta?: string; agora?: number; ondeMora?: ReadonlyMap<string, OndeMora> }): EdicaoDoDia {
   const porId = new Map(cards.map((c) => [c.id, c]));
-  const deHoje = posicoes.filter((p) => p.dia === hoje && porId.has(p.producao));
+  const deHoje = posicoes.filter((p) => p.dia === diaDaPauta && porId.has(p.producao));
   const editorDe = new Map<string, string>();
   for (const p of deHoje) if (p.editor.trim() && !editorDe.has(p.producao)) editorDe.set(p.producao, p.editor.trim());
   const ids = [...new Set([...deHoje.map((p) => p.producao), ...cards.filter((c) => c.exibe === hoje).map((c) => c.id)])];

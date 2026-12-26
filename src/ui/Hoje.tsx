@@ -13,7 +13,7 @@ import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
-import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
@@ -603,10 +603,12 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOBlocoPendencias || temONoAr || temOAprovar;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
+  // o que é da pauta segue o dia dela, que vira às 6h; a data do alto, os prazos e a exibição, o calendário
+  const [hojeDaPauta, setHojeDaPauta] = useState(() => diaDaPautaAgora());
   // o Para escalar (#585), de quem monta a pauta, só na demonstração: o "para escalar" da Pauta, o "Pôr em…" e o que
   // espera publicar
   const comOEscalar = doTrabalho.includes('escalar') && ehDemonstracao();
-  const paraEscalar = useParaEscalarNoHoje(hoje, comOEscalar);
+  const paraEscalar = useParaEscalarNoHoje(hojeDaPauta, comOEscalar);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
   // #297: o card apagado no card aberto sai na hora (e das contagens), antes da releitura
@@ -663,6 +665,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           setMudou(new Set(d.mudou ?? []));
           setErro('');
           setHoje(hojeEmSaoPaulo());
+          setHojeDaPauta(diaDaPautaAgora());
           porCima.forEach((c) => porNaTela.current(c));
         },
         // na releitura, o erro não apaga os blocos que já estão à vista
@@ -972,7 +975,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             <span className="pauta-producao" data-etapa={c.etapa}>
               <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[c.etapa]}</span>
             </span>
-            {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hoje)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
+            {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hojeDaPauta)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
           </>
         ),
         antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} caminhosDeRede={lido.caminhosDeRede} />,
@@ -1057,7 +1060,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const recado = pauta?.recado ?? [];
       return (
         <Vagas key={id} itens={recado.length ? [id] : []} chave={(k) => k}>
-          {() => <RecadoDoDia linhas={recado} dia={hoje} hoje={hoje} assinado />}
+          {() => <RecadoDoDia linhas={recado} dia={hojeDaPauta} hoje={hojeDaPauta} assinado />}
         </Vagas>
       );
     }
@@ -1117,9 +1120,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     ) : (
                       <ResumoNoHoje
                         id={`rascunho-${l.dia}`}
-                        titulo={`No rascunho de ${diaEscrito(l.dia, hoje)}`}
+                        titulo={`No rascunho de ${diaEscrito(l.dia, hojeDaPauta)}`}
                         estado="escrevendo"
-                        botao={montar && <IrAoAtalho rotulo="Publicar" descricao={`Publicar a pauta de ${diaEscrito(l.dia, hoje)} no Montar a pauta`} ir={() => montar(l.dia)} />}
+                        botao={montar && <IrAoAtalho rotulo="Publicar" descricao={`Publicar a pauta de ${diaEscrito(l.dia, hojeDaPauta)} no Montar a pauta`} ir={() => montar(l.dia)} />}
                       >
                         <span className="hoje-resumo-n">
                           <NumeroQueConta valor={l.claquetes.length} um="esperando publicar" varios="esperando publicar" />
@@ -1163,7 +1166,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     id="sobrou"
                     titulo="Sobrou · sem editor"
                     estado="falta"
-                    botao={montar && <IrAoAtalho rotulo="Distribuir" descricao="Distribuir o que sobrou no Montar a pauta de hoje" ir={() => montar(hoje)} />}
+                    botao={montar && <IrAoAtalho rotulo="Distribuir" descricao="Distribuir o que sobrou no Montar a pauta de hoje" ir={() => montar(hojeDaPauta)} />}
                   >
                     <span className="hoje-resumo-n">
                       <NumeroQueConta valor={sobrou.length} um="hoje" varios="hoje" />

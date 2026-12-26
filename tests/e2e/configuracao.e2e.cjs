@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { areaDeToque, movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { areaDeToque, movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -326,7 +326,7 @@ async function noComputador(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, depois das Preferências
+  // o item no menu do perfil
   await p.locator('.perfil-botao').click();
   const item = p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' });
   await item.waitFor();
@@ -1228,12 +1228,13 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, 'o Tema sem título');
     assert.equal(await painel.locator('.perfil-link small').count(), 0, 'os caminhos sem descrição');
     assert.equal(await painel.getByText(/conta da empresa|fora das áreas|correção de grafia/i).count(), 0, 'sem a frase da conta, o "Fora das áreas" e a Correção de grafia');
-    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Preferências', 'Configuração', 'Vitrine']);
+    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
-    await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
+    await irAsPreferencias(p);
     await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
-    assert.equal(new URL(p.url()).hash, '#/configuracao/preferencias');
+    // a "Configuração" do menu abre na primeira página, sem o nome dela no endereço
+    assert.equal(new URL(p.url()).hash, '#/configuracao');
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
     assert.equal((await p.locator('.cfg-cabeca .cfg-so-admin').textContent()).trim(), 'cada pessoa, as suas');
     assert.deepEqual(await p.locator('.cfg .cfg-secao').evaluateAll((ss) => ss.map((s) => s.dataset.secao)), ['aparencia', 'na-tela', 'cor-e-cursor']);
@@ -1332,7 +1333,7 @@ async function semSerAdministrador(navegador, url) {
   assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
+  assert.deepEqual((await textos(p.locator('.perfil-painel .perfil-link'))).filter((t) => /Preferências|Configuração/.test(t)), ['Configuração']);
   assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403);
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -1341,7 +1342,7 @@ async function semSerAdministrador(navegador, url) {
 
 /** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
 const casoFalso = (id, titulo, praca) => ({ id, titulo, praca, cards: [1, 2].map((n) => ({ card: `c0ffee${id}${n}`.padEnd(24, '0'), producao: `p-${id}-${n}`, codigo: `${id}${n}`, claquete: titulo, entrada: new Date(Date.now() - (5 - n) * 86_400_000).toISOString(), etapa: 'entrada', designers: [], roteiro: null, artes: [], url: 'https://trello.com/c/falso' })) });
-const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], resolvidos: [] }, desligadas: [] };
+const PENDENCIAS_FALSAS = { itens: { atracoes: [], producoes: [], duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], manutencao: [], resolvidos: [] }, desligadas: [], categorias: [], atracoes: [], caminhos: [], pessoas: [] };
 
 /** A contagem da porta, de mentira, que responde depois de `espera` ms (a bolinha que chega depois). */
 const contagemFalsa = (total, espera = 0) => (r) => setTimeout(() => r.fulfill({ json: { total } }).catch(() => {}), espera);
@@ -1371,9 +1372,68 @@ async function portaDasPendencias(navegador, url, tema) {
     await semRolagemDeLado(p, `porta das Pendências ${aparelho} ${nome}`);
     assert.deepEqual(await rolagemNosCantos(p), [], `porta das Pendências ${aparelho} ${nome}: a barra fora dos cantos`);
     await capturar(p, `95-porta-das-pendencias-${aparelho}-${nome}`);
+    if (aparelho === 'computador') await p.locator('.cfg-coluna-recolher').click();
+    await p.evaluate(() => void (window.__coluna = document.querySelector('.cfg-coluna')));
     await porta.click();
     await p.waitForFunction(() => location.hash === '#/pendencias');
+    await p.locator('.pd-abas [role="tab"]', { hasText: 'Duplicadas' }).click();
     await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+    assert.deepEqual(await textos(p.locator('h1')), ['Pendências'], `${aparelho}: um título só`);
+    if (aparelho === 'computador') {
+      // a coluna é a mesma, recolhida como estava, com as Pendências marcadas
+      const coluna = () => p.evaluate(() => ({ mesma: window.__coluna === document.querySelector('.cfg-coluna'), recolhida: !!window.__coluna.dataset.recolhida, aberta: document.querySelector('.cfg-pag[aria-current="page"]')?.dataset.pagina }));
+      assert.deepEqual(await coluna(), { mesma: true, recolhida: true, aberta: 'pendencias' });
+      await capturar(p, `95-pendencias-com-a-coluna-recolhida-${nome}`);
+      await p.locator('.cfg-coluna-recolher').click();
+      await capturar(p, `95-pendencias-com-a-coluna-${nome}`);
+      await p.locator('.cfg-pag[data-pagina="preferencias"]').click();
+      await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
+      assert.deepEqual(await coluna(), { mesma: true, recolhida: false, aberta: 'preferencias' });
+      // o que não foi salvo é descartado ao ir para as Pendências, como ao sair da tela
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      const pausa = p.getByLabel('Pausa entre páginas, em segundos');
+      const salva = await pausa.inputValue();
+      await pausa.fill('7');
+      await p.locator('.cfg-barra').waitFor();
+      await porta.click();
+      await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+      assert.equal(await p.locator('.cfg-barra').count(), 0, 'sem a barra de salvar nas Pendências');
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      assert.equal(await pausa.inputValue(), salva, 'o rascunho foi descartado');
+      assert.equal(await p.locator('.cfg-barra').count(), 0);
+      // o que se digita ao voltar, antes de a releitura chegar, fica; o que não foi mexido recebe o que chegou
+      await porta.click();
+      await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+      let soltar;
+      const presa = new Promise((ok) => (soltar = ok));
+      await p.route('**/api/configuracao', async (r) => {
+        if (r.request().method() !== 'GET') return r.fallback();
+        const resposta = await r.fetch();
+        const json = await resposta.json();
+        json.filmes.proposta.esperaMs = json.filmes.salvo.esperaMs = '9000';
+        await presa;
+        await r.fulfill({ response: resposta, json });
+      });
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      await pausa.fill('7');
+      const chegou = p.waitForResponse((r) => r.url().endsWith('/api/configuracao'));
+      soltar();
+      await chegou;
+      const espera = p.getByLabel('Espera por página, em segundos');
+      await p.waitForFunction((el) => el.value === '9', await espera.elementHandle(), { timeout: 5000 });
+      assert.equal(await pausa.inputValue(), '7', 'o digitado fica');
+      await p.locator('.cfg-barra').waitFor();
+      await p.unroute('**/api/configuracao');
+      // quem chega pelo endereço de uma aba também tem a coluna
+      await p.goto(`${url}#/pendencias/manutencao`);
+      await p.locator('.pd-abas [aria-selected="true"]', { hasText: 'Manutenção' }).waitFor();
+      assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'pendencias');
+    } else {
+      assert.equal(await p.locator('.cfg-coluna').count(), 0, 'no celular, sem a coluna ao lado');
+      await p.locator('.cfg-voltar').click();
+      await p.locator('.cfg-pag[data-pagina="pendencias"]').waitFor();
+      assert.equal(new URL(p.url()).hash, '#/configuracao');
+    }
     assert.deepEqual(erros, [], `porta ${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }

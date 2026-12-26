@@ -60,6 +60,7 @@
     "medir:telas": "node scripts/medir-telas.cjs",
     "catalogo:capturas": "node scripts/catalogo-capturas.cjs",
     "e2e:menus-sem-sombra": "node tests/e2e/menus-sem-sombra.e2e.cjs",
+    "e2e:menu-do-topo": "node tests/e2e/menu-do-topo.e2e.cjs",
     "e2e:abas-do-topo": "node tests/e2e/abas-do-topo.e2e.cjs",
     "e2e:sugestoes-fundo": "node tests/e2e/sugestoes-fundo.e2e.cjs",
     "e2e:teclado": "node tests/e2e/teclado.e2e.cjs",

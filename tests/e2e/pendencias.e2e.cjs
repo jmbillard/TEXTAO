@@ -84,8 +84,8 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
 
   // o topo: o título, a praça e a aba Duplicadas com o número; a fila do caso que espera há mais tempo; nada aberto
   assert.equal(await texto(p.locator('.pd-titulo h1')), 'Pendências');
-  // #634: um `h1` só, no tamanho e na margem das outras páginas, e o "?" com os atalhos
-  assert.deepEqual(await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, Math.round(h.getBoundingClientRect().left), getComputedStyle(h).fontSize])), [['Pendências', celular ? 16 : 32, celular ? '34px' : '42px']], `${nome}: o título da página`);
+  // #634: um `h1` só, no tamanho e na margem das páginas da Configuração (ao lado da coluna), e o "?" com os atalhos
+  assert.deepEqual(await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, Math.round(h.getBoundingClientRect().left), getComputedStyle(h).fontSize])), [['Pendências', celular ? 16 : 348, celular ? '34px' : '42px']], `${nome}: o título da página`);
   if (!celular) {
     await p.getByRole('button', { name: 'Atalhos do teclado' }).click();
     await p.getByRole('dialog', { name: 'Atalhos: Pendências' }).waitFor();

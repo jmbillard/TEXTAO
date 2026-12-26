@@ -21,8 +21,8 @@ verbetes **Configuração**, **Preferências** e **Preferências da pessoa** do 
 ## Menu do perfil
 
 - [x] De cima para baixo: o nome e o e-mail, com o "Sair" na mesma linha, à direita; os papéis; o Tema, sem título;
-  o "Tour desta tela"; os Filmes, na barra do Redator e do Editor, como antes; as linhas Preferências, Configuração
-  e Vitrine, sem descrição.
+  o "Tour desta tela"; os Filmes, na barra do Redator e do Editor, como antes; as linhas Configuração (ou, para quem
+  não vê outra página, Preferências; nunca as duas) e Vitrine, sem descrição.
 - [x] Com a bolinha de novidade nas Pessoas, a linha Configuração abre a página Pessoas; sem ela, a primeira página.
 - [x] Saem do menu: a frase da conta da empresa, o título "Fora das áreas", a Correção de grafia, a Textura, o
   Estilo, o código das versões, os enfeites, a cor e o cursor.

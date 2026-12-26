@@ -11,9 +11,9 @@ import { TituloDaPagina } from './TituloDaPagina';
    até ficar só com os ícones e as bolinhas; a escolha é lembrada por pessoa (as preferências, `configuracao.recolhida`).
    No celular, é a lista das páginas (a página `#/configuracao`), uma linha por página com a seta; a página aberta
    volta a ela pelo "‹ Configuração". No alto, as Preferências, que toda pessoa vê, e logo abaixo a porta das Pendências
-   (#595), só de quem as vê: o mesmo item, com a bolinha de quantos itens há, que leva à tela em vez de abrir uma página. */
+   (#595), só de quem as vê: o mesmo item, com a bolinha de quantos itens há, marcado com as Pendências abertas ao lado. */
 
-/** A porta das Pendências na coluna: quantos itens há (0, sem bolinha) e o caminho até a tela. */
+/** A porta das Pendências na coluna: quantos itens há (0, sem bolinha) e o caminho até elas. */
 export interface PortaDasPendencias {
   n: number;
   ir: () => void;
@@ -34,7 +34,7 @@ type BolinhaDaLinha = { cor: ResumoDaPagina['cor']; n: number } | { cor: 'falta'
 
 const useColunaRecolhida = () => useSyncExternalStore(assinarPreferencias, colunaDaConfiguracaoRecolhida, colunaDaConfiguracaoRecolhida);
 
-export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular, pendencias }: { paginas: PaginaDaConfiguracao[]; aberta: IdDaPagina; resumos: Record<IdDaPagina, ResumoDaPagina>; irPara: (p: IdDaPagina) => void; celular: boolean; pendencias?: PortaDasPendencias }) {
+export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular, pendencias }: { paginas: PaginaDaConfiguracao[]; aberta: IdDaPagina | 'pendencias'; resumos: Record<IdDaPagina, ResumoDaPagina>; irPara: (p: IdDaPagina) => void; celular: boolean; pendencias?: PortaDasPendencias }) {
   const lembrada = useColunaRecolhida();
   const recolhida = lembrada && !celular;
   const linha = ({ id, nome, icone, href, escolhida, ir, destaque, bolinha }: { id: IdDaPagina | 'pendencias'; nome: string; icone: NomeIcone; href: string; escolhida: boolean; ir: () => void; destaque: string; bolinha: BolinhaDaLinha | null }) => (
@@ -78,7 +78,7 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
     return linha({ id: p.id, nome: p.nome, icone: p.icone, href: `#/configuracao/${p.id}`, escolhida: p.id === aberta, ir: () => irPara(p.id), destaque: r.destaque, bolinha: atencao ? bolinha : null });
   };
   const noLugar = (lugar: 'topo' | 'meio' | 'pe') => paginas.filter((p) => (p.lugar ?? 'meio') === lugar);
-  const porta = pendencias && linha({ id: 'pendencias', nome: 'Pendências', icone: 'atencao', href: '#/pendencias', escolhida: false, ir: pendencias.ir, destaque: plural(pendencias.n, 'item', 'itens'), bolinha: pendencias.n > 0 ? { cor: 'tem', n: pendencias.n } : null });
+  const porta = pendencias && linha({ id: 'pendencias', nome: 'Pendências', icone: 'atencao', href: '#/pendencias', escolhida: aberta === 'pendencias', ir: pendencias.ir, destaque: plural(pendencias.n, 'item', 'itens'), bolinha: pendencias.n > 0 ? { cor: 'tem', n: pendencias.n } : null });
   return (
     <nav className="cfg-coluna" aria-label="Páginas da Configuração" data-recolhida={recolhida || undefined}>
       <div className="cfg-coluna-topo">

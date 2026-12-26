@@ -389,6 +389,14 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
    Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
 .barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo); }
+/* a barra presa no alto: com um menu dela aberto ou a busca em uso, em toda tela, e quando volta na Configuração (#232).
+   O fundo (o da faixa do tema, se houver) vai até as bordas da janela pela `border-image`, que não recorta o menu que
+   sai da barra */
+.barra-topo:has([aria-haspopup][aria-expanded='true'], .busca.lupa:focus-within), .configuracao[data-topo]:not([data-topo='no-lugar']) > .barra-topo {
+  position: sticky; top: 0; border-image: var(--fundo-da-barra-presa, var(--faixa-do-topo, linear-gradient(var(--mesa) 0 0))) fill 0 / / 0 max(0px, (100vw - var(--largura-quadro)) / 2);
+}
+/* em uso, ela fica acima do conteúdo e não sai */
+.barra-topo:has([aria-haspopup][aria-expanded='true'], .busca.lupa:focus-within) { z-index: var(--camada-topo); transform: none; }
 /* o logo não é o título da tela (#634): o `h1` é o da página. O corpo e o peso continuam os de antes. */
 .bib-marca { font-size: 2em; font-weight: 700; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -26,6 +26,7 @@ const SAIDA = '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA DAS NOVE';
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
+  vi.useRealTimers();
   await parar?.();
   parar = null;
 });
@@ -455,6 +456,19 @@ describe('a pauta do Editor no Hoje (#272)', () => {
     expect(h.pauta.hoje.map((i) => i.card.claquete)).toContain(`Circo Verde ${dm(HOJE)} AH`);
   });
 
+  // o dia da pauta vira às 6h: nestas horas de amanhã, a pauta ainda é a de hoje até as 5h59
+  it.each([['02:00', true], ['05:59', true], ['06:00', false], ['12:00', false]])('às %s de amanhã, a Minha pauta, o turno, o recado e os próximos seguem o dia da pauta', async (hora, aindaHoje) => {
+    const { db, teo } = await doEditor();
+    darPapel(db, 'teo@empresa.com', 'editor');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(sp(mais(1), hora)));
+    const { pauta } = (await (await teo('/api/inicio')).json()) as { pauta: Pauta };
+    expect(pauta.hoje.map((i) => i.card.claquete)).toEqual(aindaHoje ? [NA_PAUTA, OS_DOIS, SO_GRAVADO] : expect.arrayContaining([AMANHA]));
+    expect(pauta.proximos.map((i) => [i.card.claquete, i.dia])).toEqual(aindaHoje ? [[AMANHA, mais(1)]] : []);
+    expect(pauta.recado.map((l) => l.texto)).toEqual(aindaHoje ? ['Reunião de pauta às 17h'] : []);
+    expect(pauta.turno).toEqual({ inicio: '14:00', fim: '22:00' });
+  });
+
   it('quem não edita não recebe a pauta', async () => {
     const { db, teo } = await doEditor();
     darPapel(db, 'teo@empresa.com', 'redator');
@@ -779,6 +793,19 @@ describe('os blocos do Produtor da edição no Hoje (#275)', () => {
     expect((await bia(`/api/montar-pauta?dia=${mais(1)}`, { method: 'PUT', body: JSON.stringify({ posicoes: rascunho }) })).status).toBe(200);
     const h = (await (await bia('/api/inicio')).json()) as Edicao;
     expect(h.amanha).toMatchObject({ claquetes: 1, semEditor: 1, semProducao: [SEM_PRODUCAO] });
+  });
+
+  it.each([['02:00', 1], ['05:59', 1], ['06:00', 2], ['12:00', 2]])('às %s de amanhã, o Hoje na edição, o Amanhã e o Montar sem dia seguem o dia da pauta', async (hora, amanhaDaPauta) => {
+    const { bia } = await doProdutor();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(sp(mais(1), hora)));
+    const h = (await (await bia('/api/inicio')).json()) as Edicao;
+    expect(h.amanha.dia).toBe(mais(amanhaDaPauta));
+    expect(h.edicao.sobrou.map((s) => s.claquete)).toEqual(amanhaDaPauta === 1 ? [SOBROU] : []);
+    for (const rota of ['montar-pauta', 'montar-pauta/claquetes', 'montar-pauta/foto', 'montar-pauta/ausencias']) {
+      const lido = (await (await bia(`/api/${rota}`)).json()) as { dia: string };
+      expect([rota, lido.dia]).toEqual([rota, mais(amanhaDaPauta)]);
+    }
   });
 
   it('o Editor, que não monta a pauta, não recebe os blocos da coordenação da edição', async () => {

@@ -31,14 +31,14 @@ export interface Contagem {
 
 /** Conta até `alvo` sempre que ele muda, partindo do valor que estava à vista (uma contagem interrompida continua de
     onde estava), em `duracao(de, para)` ms. Na primeira vez, e com o movimento reduzido, só troca. */
-export function useContagem(alvo: number, duracao: (de: number, para: number) => number): Contagem {
+export function useContagem(alvo: number, duracao: (de: number, para: number) => number, naContagem = valorNaContagem): Contagem {
   const [c, setC] = useState<Contagem>({ de: alvo, para: alvo, p: 1 });
   const agora = useRef(c);
   agora.current = c;
   useEffect(() => {
     const atual = agora.current;
     if (atual.para === alvo && atual.p >= 1) return;
-    const de = valorNaContagem(atual.de, atual.para, atual.p);
+    const de = naContagem(atual.de, atual.para, atual.p);
     if (de === alvo || semMovimento() || typeof Animation === 'undefined') {
       setC({ de: alvo, para: alvo, p: 1 });
       return;
@@ -326,8 +326,10 @@ const MAIOR_PERIODO = '30 mar – 30 mar';
     contagem já começa (parada no instante zero): os meses começam a apagar antes de o relógio andar, e os dias só
     contam depois que eles somem. No computador, os números dos dias contam por ela também, junto com o período. */
 export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number): Contagem {
-  const contagem = useContagem(k, (de, para) => duracaoDoPeriodo(eixo, de, para));
-  return contagem.para === k ? contagem : { de: valorNaContagem(contagem.de, contagem.para, contagem.p), para: k, p: 0 };
+  // a troca no meio da contagem parte do dia à vista, que, enquanto os meses apagam, ainda é o da partida
+  const aVista = (de: number, para: number, p: number) => posicaoNaContagem(eixo, de, para, p);
+  const contagem = useContagem(k, (de, para) => duracaoDoPeriodo(eixo, de, para), aVista);
+  return contagem.para === k ? contagem : { de: aVista(contagem.de, contagem.para, contagem.p), para: k, p: 0 };
 }
 
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante

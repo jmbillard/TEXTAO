@@ -11,11 +11,11 @@
 /* o título e, ao lado, a praça: acima das abas, vale para todas */
 .pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 58px; padding: 14px 0 12px; }
 
-/* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela. As camadas
-   de dentro da tela (a barra presa, a vaga com o balão aberto) ficam na camada da tela, e a do topo, logo acima: as
-   duas abaixo do card aberto, que se abre por cima de tudo (o véu e o X cobrem também a barra do topo) */
+/* as camadas de dentro da tela (a barra presa, a vaga com o balão aberto) ficam na camada da tela, abaixo dos menus da
+   barra do topo e do card aberto, que se abre por cima de tudo */
 .pd-tela { position: relative; isolation: isolate; }
-.pendencias > .barra-topo { position: relative; z-index: 1; }
+/* na casca da Configuração, ao lado da coluna: a margem e a largura são as da casca */
+.cfg-casca .pd-tela { max-width: none; padding-inline: 0; }
 /* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto */
 .pd-barra { position: sticky; top: 0; z-index: var(--camada-barra-presa); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pd-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
@@ -102,18 +102,21 @@
 .pd-pe { position: sticky; bottom: 0; z-index: 15; height: var(--pd-pe); background: var(--mesa); transition: height var(--medio) var(--suave); }
 @media (prefers-reduced-motion: reduce) { .pd-pe, .pd-painel, .pd-linha-nome > svg, .pd-producao.marcavel, .pd-producao > .marcar-circulo, .pd-producao > .marcar-circulo > span { transition: none; } }
 
+/* com a coluna da Configuração ao lado, a lista estreita antes: os seletores das Produções descem para baixo do nome */
+@media (max-width: 960px) {
+  .pd-producao { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
+  .pd-producao-seletores { flex-wrap: wrap; }
+  .pd-producao-coluna { width: auto; }
+  .pd-producao-coluna:empty { display: none; }
+}
 @media (max-width: 700px) {
   .pd-linha { padding: 12px 14px; }
-  .pd-producao { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
   /* no celular a coluna fica sempre guardada (abrir a coluna quebraria linha e desceria a lista): o alvo do círculo
      tem 44 px, e ele só aparece e recebe o toque com alguma marcada */
   .pd-producao.marcavel, .pd-producao.marcavel[data-selecionando] { padding-left: 44px; }
   .pd-producao > .marcar-circulo, .pd-producao[data-selecionando] > .marcar-circulo { left: 0; bottom: auto; width: 44px; min-height: 50px; }
   .pd-producao > .marcar-circulo > span { width: 18px; height: 18px; }
   .pd-producao:not([data-selecionando]) > .marcar-circulo { pointer-events: none; }
-  .pd-producao-seletores { flex-wrap: wrap; }
-  .pd-producao-coluna { width: auto; }
-  .pd-producao-coluna:empty { display: none; }
   .pd-seletor { padding-left: 8px; }
 }
 /* o toque: alvos de 44 px; as abas numa linha só, que rola de lado sem barra */
@@ -131,4 +134,4 @@
   .pd-pilulas > * { flex: none; }
 }
 
-@media (max-width: 600px) { .pd-titulo { padding-top: 10px; } }
+@media (max-width: 600px) { .pd-titulo { padding-top: 4px; } }
