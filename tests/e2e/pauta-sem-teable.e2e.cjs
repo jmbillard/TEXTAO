@@ -118,15 +118,6 @@ async function noComputador(navegador, url, api) {
   await semRolagemDeLado(p, 'computador');
   await capturar(p, 'pauta-sem-teable-escuro');
 
-  // a lupa do topo filtra o "para escalar"
-  await p.keyboard.press('/');
-  await p.keyboard.type('festa');
-  await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 1);
-  assert.deepEqual(await textos(lista.locator('.coluna-claquete .mono')), [FESTA], 'a busca: só a Festa');
-  await capturar(p, 'pauta-sem-teable-busca-escuro', false);
-  await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
-  await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 2);
-
   // solto onde não pode, com a animação da volta ligada: o aviso diz por quê, e o cartão volta
   const fechado = p.locator('.sanfona-fechado').last();
   await p.waitForTimeout(900);
@@ -139,6 +130,15 @@ async function noComputador(navegador, url, api) {
   assert.match(await p.locator('.avisos .aviso').innerText({ timeout: 2000 }), /editor|escalado/i, 'o porquê da recusa');
   await p.waitForTimeout(600);
   assert.equal(await lista.locator('.coluna-claquete').count(), 2, 'o Show continua no "para escalar"');
+
+  // a lupa do topo filtra o "para escalar"
+  await p.keyboard.press('/');
+  await p.keyboard.type('festa');
+  await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 1);
+  assert.deepEqual(await textos(lista.locator('.coluna-claquete .mono')), [FESTA], 'a busca: só a Festa');
+  await capturar(p, 'pauta-sem-teable-busca-escuro', false);
+  await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
+  await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 2);
 
   // arrastar o Show para o bloco da Elis: o bloco recebe tingido, e o Show entra na pauta publicada
   const cartao = lista.locator('.coluna-claquete', { hasText: SHOW });
