@@ -206,7 +206,7 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
 /** O recriar que espera a confirmação: o passo e o registro. */
 type RecriarDoPasso = { passo: PassoResolvido; item: ItemDoPasso & { confirma: NonNullable<ItemDoPasso['confirma']> } };
 
-export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; aba?: IdDaLista; mudarAba: (aba: IdDaLista) => void }) {
+export function Pendencias({ aba: pedida, mudarAba }: { aba?: IdDaLista; mudarAba: (aba: IdDaLista) => void }) {
   const [entrada, setEntrada] = useState<EntradaDasPendencias | null>(null);
   const [falha, setFalha] = useState('');
   const [busca, setBusca] = useBuscaDaTela();
@@ -542,10 +542,9 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   );
 
   return (
-    <div className="pagina pendencias">
-      {topo}
+    <>
       <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Pendências" dica="Buscar claquete ou código do card" />
-      <main className="pd-tela" ref={raiz}>
+      <main className="pd-tela pendencias" ref={raiz}>
         <div className="pd-titulo">
           <TituloDaPagina>Pendências</TituloDaPagina>
           <EscolhaNoBalao
@@ -602,6 +601,6 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
         <div className="pd-pe" aria-hidden="true" />
       </main>
-    </div>
+    </>
   );
 }

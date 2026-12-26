@@ -455,6 +455,8 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: calc(var(--largura-leitura) + 236px + 32px); margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
 .cfg-casca:has(.cfg-coluna[data-recolhida]) { grid-template-columns: 52px minmax(0, 1fr); }
 .cfg-casca > .cfg { max-width: none; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
+/* as Pendências no lugar da página */
+.cfg-pendencias { min-width: 0; }
 /* o título da página no lugar do das outras telas (#634): o topo dele a 90 px, e o "Configuração" da coluna na linha
    de base dele, longe dos enfeites do logo */
 @media (min-width: 601px) { .cfg-casca > .cfg { padding-top: 6px; } }
@@ -558,7 +560,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-pag { height: 52px; gap: 14px; padding: 0 6px 0 12px; font-size: 16px; color: var(--tinta); }
   .cfg-pag:active { background: var(--neutro); }
   .cfg-pag-seta { display: grid; place-items: center; flex: none; width: 24px; color: var(--tinta3); }
-  .cfg-casca > .cfg { padding-top: 8px; }
+  .cfg-casca > .cfg, .cfg-pendencias { padding-top: 8px; }
   .cfg-voltar { min-height: 44px; margin-left: -2px; }
   .cfg-resumo { font-size: 14.5px; }
   .cfg-grupo-sessoes, .cfg-ilhas-tipo { grid-template-columns: minmax(0, 1fr); }

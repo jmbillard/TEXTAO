@@ -732,7 +732,7 @@ No singular e sempre de um roteiro. Não confundir com as **Pendências**, a tel
 _Evitar_: Pendências (é a tela)
 
 **Pendências** (a tela):
-A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados, em cinco
+A tela do Administrador (#593, #594), em `#/pendencias`, aberta ao lado da coluna da Configuração, que junta o que espera alguém resolver nos dados, em cinco
 abas: **Atrações** (as do cadastro sem key ou sem categoria, #600), **Produções** (sem atração ou sem redator, #597,
 #598), **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os que a tela antiga ignorou; o endereço
 antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello, o apagar que parou,

@@ -1342,7 +1342,7 @@ async function semSerAdministrador(navegador, url) {
 
 /** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
 const casoFalso = (id, titulo, praca) => ({ id, titulo, praca, cards: [1, 2].map((n) => ({ card: `c0ffee${id}${n}`.padEnd(24, '0'), producao: `p-${id}-${n}`, codigo: `${id}${n}`, claquete: titulo, entrada: new Date(Date.now() - (5 - n) * 86_400_000).toISOString(), etapa: 'entrada', designers: [], roteiro: null, artes: [], url: 'https://trello.com/c/falso' })) });
-const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], resolvidos: [] }, desligadas: [] };
+const PENDENCIAS_FALSAS = { itens: { atracoes: [], producoes: [], duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], manutencao: [], resolvidos: [] }, desligadas: [], categorias: [], atracoes: [], caminhos: [], pessoas: [] };
 
 /** A contagem da porta, de mentira, que responde depois de `espera` ms (a bolinha que chega depois). */
 const contagemFalsa = (total, espera = 0) => (r) => setTimeout(() => r.fulfill({ json: { total } }).catch(() => {}), espera);
@@ -1372,9 +1372,45 @@ async function portaDasPendencias(navegador, url, tema) {
     await semRolagemDeLado(p, `porta das Pendências ${aparelho} ${nome}`);
     assert.deepEqual(await rolagemNosCantos(p), [], `porta das Pendências ${aparelho} ${nome}: a barra fora dos cantos`);
     await capturar(p, `95-porta-das-pendencias-${aparelho}-${nome}`);
+    if (aparelho === 'computador') await p.locator('.cfg-coluna-recolher').click();
+    await p.evaluate(() => void (window.__coluna = document.querySelector('.cfg-coluna')));
     await porta.click();
     await p.waitForFunction(() => location.hash === '#/pendencias');
+    await p.locator('.pd-abas [role="tab"]', { hasText: 'Duplicadas' }).click();
     await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+    assert.deepEqual(await textos(p.locator('h1')), ['Pendências'], `${aparelho}: um título só`);
+    if (aparelho === 'computador') {
+      // a coluna é a mesma, recolhida como estava, com as Pendências marcadas
+      const coluna = () => p.evaluate(() => ({ mesma: window.__coluna === document.querySelector('.cfg-coluna'), recolhida: !!window.__coluna.dataset.recolhida, aberta: document.querySelector('.cfg-pag[aria-current="page"]')?.dataset.pagina }));
+      assert.deepEqual(await coluna(), { mesma: true, recolhida: true, aberta: 'pendencias' });
+      await capturar(p, `95-pendencias-com-a-coluna-recolhida-${nome}`);
+      await p.locator('.cfg-coluna-recolher').click();
+      await capturar(p, `95-pendencias-com-a-coluna-${nome}`);
+      await p.locator('.cfg-pag[data-pagina="preferencias"]').click();
+      await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
+      assert.deepEqual(await coluna(), { mesma: true, recolhida: false, aberta: 'preferencias' });
+      // o que não foi salvo é descartado ao ir para as Pendências, como ao sair da tela
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      const pausa = p.getByLabel('Pausa entre páginas, em segundos');
+      const salva = await pausa.inputValue();
+      await pausa.fill('7');
+      await p.locator('.cfg-barra').waitFor();
+      await porta.click();
+      await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+      assert.equal(await p.locator('.cfg-barra').count(), 0, 'sem a barra de salvar nas Pendências');
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      assert.equal(await pausa.inputValue(), salva, 'o rascunho foi descartado');
+      assert.equal(await p.locator('.cfg-barra').count(), 0);
+      // quem chega pelo endereço de uma aba também tem a coluna
+      await p.goto(`${url}#/pendencias/manutencao`);
+      await p.locator('.pd-abas [aria-selected="true"]', { hasText: 'Manutenção' }).waitFor();
+      assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'pendencias');
+    } else {
+      assert.equal(await p.locator('.cfg-coluna').count(), 0, 'no celular, sem a coluna ao lado');
+      await p.locator('.cfg-voltar').click();
+      await p.locator('.cfg-pag[data-pagina="pendencias"]').waitFor();
+      assert.equal(new URL(p.url()).hash, '#/configuracao');
+    }
     assert.deepEqual(erros, [], `porta ${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }

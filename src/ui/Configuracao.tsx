@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
 import { haCorrecaoDeGrafia, ignorarNomeNovo, instanciaDasPaginas, permissoesDaConfiguracao, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { contarPendencias } from '../dados/pendencias';
+import { useRelerQuandoMudar } from './apagarDoCard';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
@@ -34,7 +35,9 @@ import './configuracao.css';
    12/12/2026), Filmes, Trello e praças, Teams (#388) e, no pé, o Sistema, que só chama atenção quando algo está errado.
    O que pede atenção vai na bolinha da coluna e na seção que cuida dele; a contagem, na `Conta` de cada seção. O que
    muda fica num rascunho até "Conferir e salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
-   coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
+   coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. As Pendências (#/pendencias) abrem
+   aqui, no lugar da página, com a coluna à vista: a tela continua montada, e os rascunhos são descartados na entrada,
+   como ao sair dela. */
 
 interface Props {
   /** a página pedida no endereço (#/configuracao/edicao; o antigo #/configuracao/pauta leva à Edição, #368); sem ela, a primeira que a pessoa vê. O Andamento (#242,
@@ -55,31 +58,33 @@ interface Props {
   topo?: ReactNode;
   /** abre o Banco de atrações, a aba da Agenda da Fila onde mora o cadastro das atrações */
   abrirOBanco: () => void;
-  /** abre a tela Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
+  /** abre as Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
   pendencias?: () => void;
+  /** as Pendências abertas (#/pendencias), no lugar da página */
+  nasPendencias?: ReactNode;
   /** o e-mail de quem está usando, dono da cor nas Preferências (sem ele, a cor não aparece) */
   email: string;
 }
 
 /** Quantos itens as Pendências têm (#595), para a bolinha da porta; 0 enquanto conta ou se a contagem falha (a porta
-    fica, sem bolinha). */
-function useQuantasPendencias(le: boolean): number {
+    fica, sem bolinha). Conta de novo ao entrar nelas, ao sair e quando algo muda. */
+function useQuantasPendencias(le: boolean, abertas: boolean): number {
   const [n, setN] = useState(0);
-  useEffect(() => {
+  const pedido = useRef(0);
+  const contar = useCallback(() => {
     if (!le) return;
-    let viva = true;
+    const meu = ++pedido.current;
     contarPendencias().then(
-      (total) => viva && setN(total),
+      (total) => meu === pedido.current && setN(total),
       () => {},
     );
-    return () => {
-      viva = false;
-    };
   }, [le]);
+  useEffect(contar, [contar, abertas]);
+  useRelerQuandoMudar(contar);
   return n;
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias, email }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias, nasPendencias, email }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   // sem servidor, nenhuma: só as Preferências
@@ -94,15 +99,16 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const doSistema = (pagina === 'historico' || (pagina === 'portainer' && !ehDemonstracao())) && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && haCorrecaoDeGrafia();
+  const emPendencias = !!nasPendencias;
   // no celular, #/configuracao é a lista das páginas
-  const naLista = celular && !pagina;
+  const naLista = celular && !pagina && !emPendencias;
   const aberta = noAndamento || doSistema ? 'sistema' : paginaQueAbre(naGrafia ? 'edicao' : pagina, permissoes, instancia);
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
   // os Padeiros (#603): lidos por quem vê a página, para a bolinha da coluna
   const padeiros = usePadeiros(paginas.some((p) => p.id === 'padeiros'));
-  const nPendencias = useQuantasPendencias(!!pendencias);
+  const nPendencias = useQuantasPendencias(!!pendencias, emPendencias);
   // os endereços do Teams (#388): lidos à parte, por quem vê a página
   const teams = useWebhooksDoTeams(paginas.some((p) => p.id === 'teams'));
   // o endereço do cartão da pauta salvo agora na página Teams vale na Edição na hora (a linha de estado e a coluna),
@@ -133,12 +139,29 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
     edicao: nNomes ? { ...base.edicao, n: base.edicao.n + nNomes, cor: base.edicao.cor === 'falta' ? 'falta' : 'tem', destaque: [base.edicao.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.edicao,
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
+  // entrar nas Pendências descarta o que não foi salvo (como sair da tela); voltar delas lê de novo o que elas mudam
+  const estavaEmPendencias = useRef(emPendencias);
+  useLayoutEffect(() => {
+    if (emPendencias) {
+      e.descartar();
+      e.setConferencia(null);
+      ilhas.abrir(null);
+    } else if (estavaEmPendencias.current) {
+      e.carregar();
+      void atracoes.carregar();
+      void atracoes.carregarSem();
+    }
+    estavaEmPendencias.current = emPendencias;
+    // só na entrada e na saída: as funções do estado mudam a cada desenho
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emPendencias]);
+
   // a barra do topo que volta (#232): rolando para cima, ela reaparece presa no alto, deslizando
   const topoDaPagina = useTopoQueVolta();
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
-  const principal = useRef<HTMLElement>(null);
-  const vista = noAndamento ? 'andamento' : doSistema ? doSistema : naGrafia ? 'grafia' : aberta;
+  const principal = useRef<HTMLDivElement & HTMLElement>(null);
+  const vista = emPendencias ? 'pendencias' : noAndamento ? 'andamento' : doSistema ? doSistema : naGrafia ? 'grafia' : aberta;
   const paginaAntes = useRef(vista);
   useLayoutEffect(() => {
     if (paginaAntes.current === vista) return;
@@ -149,16 +172,22 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
     return () => a.cancel();
   }, [vista]);
 
+  const voltarALista = <BotaoDeVoltar className="cfg-voltar" rotulo="Configuração" voltar={() => (window.location.hash = '#/configuracao')} />;
+
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={topoDaPagina.estado} data-topo-anima={topoDaPagina.anima || undefined}>
+    // nas Pendências, a barra do topo rola com a página: elas têm a barra delas presa no alto
+    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={emPendencias ? undefined : topoDaPagina.estado} data-topo-anima={(!emPendencias && topoDaPagina.anima) || undefined}>
       {topo}
       <div className="cfg-casca">
-        {(!celular || naLista) && <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />}
-        {!naLista && (
+        {(!celular || naLista) && <ColunaDaConfiguracao paginas={paginas} aberta={emPendencias ? 'pendencias' : aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />}
+        {emPendencias ? (
+          <div className="cfg-pendencias" ref={principal}>
+            {celular && voltarALista}
+            {nasPendencias}
+          </div>
+        ) : !naLista && (
         <main className="cfg" data-pagina={vista} ref={principal}>
-          {celular && (
-            <BotaoDeVoltar className="cfg-voltar" rotulo="Configuração" voltar={() => (window.location.hash = '#/configuracao')} />
-          )}
+          {celular && voltarALista}
           {noAndamento ? (
             <PaginaDoAndamento />
           ) : doSistema === 'historico' ? (
@@ -196,7 +225,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
         )}
       </div>
 
-      {((e.podeMudar && e.nMudancas > 0) || (e.podeMudarTurnos && e.semTrello > 0)) && !e.conferencia && (
+      {!emPendencias && ((e.podeMudar && e.nMudancas > 0) || (e.podeMudarTurnos && e.semTrello > 0)) && !e.conferencia && (
         <div className="cfg-barra" role="region" aria-label="Mudanças">
           <span className="cfg-barra-n">{plural(e.nMudancas, 'mudança', 'mudanças')}</span>
           <button type="button" className="cfg-barra-descartar" onClick={e.descartar}>
