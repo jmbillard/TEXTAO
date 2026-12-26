@@ -1886,7 +1886,7 @@ async function todasAsProducoes(navegador, url, db, conferir) {
         const nomeDe = (i) => vistos.find((v) => v.id === `agdprod0x${i}`)?.texto;
         if (nome === 'computador') {
           const inteiros = [0, 1, 2, 3, 4].map(nomeDe);
-          conferir(JSON.stringify(inteiros) === JSON.stringify([`Feira ${dm} (AH)`, `Feira ${dm} SP (AH)`, `Feira Letra ${dm} SP D`, `RIO Feira Dupla ${dm} (AH)`, `RIO Dobro ${dm} (AH)`]), rotulo(`o nome com a praça, a letra e o código uma vez só (${inteiros.join(' | ')})`));
+          conferir(JSON.stringify(inteiros) === JSON.stringify([`Feira ${dm} (AH)`, `Feira ${dm} SP (AH)`, `Feira Letra ${dm} SP D`, `RIO Feira Dupla ${dm} RJ (AH)`, `RIO Dobro ${dm} (AH)`]), rotulo(`o nome com a praça, a letra e o código uma vez só (${inteiros.join(' | ')})`));
           conferir(nomeDe(5).startsWith(`RIO ${dm} Especial`) && nomeDe(5).endsWith('…'), rotulo(`o que começa pela data encurta só no fim ("${nomeDe(5)}")`));
           conferir(nomeDe(6).startsWith(`RIO Festa ${dm} com `) && nomeDe(6).endsWith('… (AH)'), rotulo(`o texto depois da data encurta antes do código ("${nomeDe(6)}")`));
         }
