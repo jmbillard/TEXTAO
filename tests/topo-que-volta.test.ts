@@ -35,4 +35,10 @@ describe('o estado da barra do topo pela rolagem', () => {
     // a pessoa rolando para cima a partir do fim: volta
     expect(estadoDoTopo({ y: 305, estado: 'escondido' }, 260, ALTURA, false)).toBe('voltou');
   });
+
+  it('com um menu aberto ou a busca em uso, não some: rolando para baixo, continua à vista', () => {
+    expect(estadoDoTopo({ y: 0, estado: 'no-lugar' }, 40, ALTURA, false, true)).toBe('voltou');
+    expect(estadoDoTopo({ y: 300, estado: 'voltou' }, 500, ALTURA, false, true)).toBe('voltou');
+    expect(estadoDoTopo({ y: 300, estado: 'voltou' }, 0, ALTURA, false, true)).toBe('no-lugar');
+  });
 });
