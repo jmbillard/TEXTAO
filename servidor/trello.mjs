@@ -981,9 +981,9 @@ export function criarTrello(env, deps = {}) {
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, separar(linha?.artes_existentes)), checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes }, anexos }, avisos);
     // a opção do redator e do editor só como o Teable guarda (sem criar nem procurar opção no Trello)
     const [redator, editor, atracao] = await Promise.all([
-      tentar('achar o redator', () => opcaoGuardada(t.redatores, 'redator', linha?.redator, c.campos.redator)),
-      tentar('achar o editor', () => opcaoGuardada(t.editores, 'editor', linha?.editor, c.campos.editor)),
-      tentar('achar a atração', () => acharAtracao(claquete, linha?.atracao || '', { deLa: true })),
+      tentar('achar o redator', () => opcaoGuardada(t.redatores, 'redator', lerLista(linha?.redator)[0], c.campos.redator)),
+      tentar('achar o editor', () => opcaoGuardada(t.editores, 'editor', lerLista(linha?.editor)[0], c.campos.editor)),
+      tentar('achar a atração', () => acharAtracao(claquete, lerLista(linha?.atracao)[0] ?? '', { deLa: true })),
     ]);
     const nivel = [1, 2, 3].includes(Number(linha?.complexidade)) ? Number(linha.complexidade) : 0;
     const opcaoDaComplexidade = nivel && c.campos.complexidade ? c.complexidades[nivel - 1] : '';
@@ -1070,6 +1070,8 @@ export function criarTrello(env, deps = {}) {
 
   /** As colunas da produção da arte que o envio grava: o card recriado (#68) as leva da cópia. */
   const COLUNAS_DO_ENVIO = ['claquete', 'artes_quantidade', 'artes', 'artes_existentes', 'redator', 'data_entrada', 'texto', 'atracao', 'editor', 'key', 'praca', 'prioridade', 'workflow', 'urgencia', 'complexidade', 'uso_IA'];
+  /** As que o Postgres do Teable pode ter como vínculo ({ id, title }): o envio as grava pelo nome. */
+  const VINCULOS_DO_ENVIO = ['atracao', 'redator', 'editor'];
 
   /**
    * A linha da produção da arte do card recriado (#68), pelo caminho do envio (a API do Teable), com as colunas que o
@@ -1081,7 +1083,7 @@ export function criarTrello(env, deps = {}) {
     if (!c.teable.url || !c.teable.token || !c.teable.producao) return { registro: null, criada: false };
     const ja = (await producaoDosCards([card]))?.[0];
     if (ja) return { registro: ja.registro, criada: false };
-    const campos = Object.fromEntries(COLUNAS_DO_ENVIO.filter((k) => linha?.[k] !== null && linha?.[k] !== undefined && linha?.[k] !== '').map((k) => [k, linha[k]]));
+    const campos = Object.fromEntries(COLUNAS_DO_ENVIO.filter((k) => linha?.[k] !== null && linha?.[k] !== undefined && linha?.[k] !== '').map((k) => [k, VINCULOS_DO_ENVIO.includes(k) ? lerLista(linha[k]).join(', ') : linha[k]]));
     let filme = linha?.filme;
     try {
       if (typeof filme === 'string') filme = JSON.parse(filme);

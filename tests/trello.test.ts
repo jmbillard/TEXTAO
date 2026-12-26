@@ -1567,4 +1567,18 @@ describe('a atração do card é achada pela ficha do cadastro, não pelo nome q
     await c.t.recriarCard({ linha: { claquete: 'X 19/11 SP', atracao: 'Marina', artes: 'HOJE' }, praca: 'SP' });
     expect(c.pastas()).toEqual(['P:\\marina', 'S:\\marina']);
   });
+
+  it.each([
+    ['o objeto', { id: 'recA', title: 'Marina' }],
+    ['a lista', [{ id: 'recA', title: 'Marina' }]],
+    ['o texto JSON', '{"id":"recA","title":"Marina"}'],
+    ['o nome', 'Marina'],
+  ])('o card recriado de uma linha com a atração em vínculo (%s) acha as pastas, e a linha nova leva o nome', async (_, atracao) => {
+    const c = comAtracoes([recA], []);
+    const linha = { claquete: 'X 19/11 SP', atracao, redator: { id: 'recR', title: 'Lia Prado' }, artes: 'HOJE' };
+    await c.t.recriarCard({ linha, praca: 'SP' });
+    expect(c.pastas()).toEqual(['P:\\marina', 'S:\\marina']);
+    await c.t.linhaDoCardRecriado(linha, 'cardNovo');
+    expect(c.noTeable()).toMatchObject({ atracao: 'Marina', redator: 'Lia Prado', card_ID: 'cardNovo' });
+  });
 });
