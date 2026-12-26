@@ -14,7 +14,7 @@ import type { Pessoa } from '../modelo/tipos';
 import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { semAcento } from '../modelo/vocabularios';
 import { useAcoesFixas } from './acoesFixas';
-import { useAoMudar } from './aoVivo';
+import { useAoMudar, useRelerComARede } from './aoVivo';
 import { NomeDaClaquete } from './Apelido';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { AusenciasDoDia } from './AusenciasDaPauta';
@@ -323,6 +323,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // uma releitura por vez; a versão que chegar no meio dela pede outra no fim
   const relendo = useRef(false);
   const relerDeNovo = useRef(false);
+  const [semLer, setSemLer] = useState(false);
   /** A sala avisou uma versão nova: o que falta gravar vai antes (a gravação já volta com o dia juntado); senão, lê. */
   const versaoNova = useCallback(
     async (versao: number) => {
@@ -342,15 +343,19 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
             chegou(await lerRascunhoDoDia(b.dia));
           }
         } while (relerDeNovo.current);
+        // a gravação que falhou deixa a mudança pendente, e o dia por ler
+        setSemLer(!!pendente.current);
         setReleitura((n) => n + 1);
       } catch {
-        // sem rede agora: a próxima gravação ou o próximo aviso da sala acertam
+        // sem rede agora: a volta da rede, a próxima gravação ou o próximo aviso da sala acertam
+        setSemLer(true);
       } finally {
         relendo.current = false;
       }
     },
     [chegou, gravarAgora],
   );
+  useRelerComARede(semLer, () => versaoNova(Infinity));
   const { outros, estarEm } = useSalaDoDia(dados?.dia ?? null, pessoa, (v) => void versaoNova(v));
   // ao sair da tela (ou fechar a aba), o que falta vai na hora
   useEffect(() => {
