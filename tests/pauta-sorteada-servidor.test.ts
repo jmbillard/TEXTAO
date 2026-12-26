@@ -135,18 +135,17 @@ async function conferir(manda: Manda, semente: number) {
   expect(await tela(), 'publicar de novo').toEqual(doisDias);
   expect(s.publicadas().slice(-publicadas.length).sort(), 'publicar de novo').toEqual(publicadas.sort());
   expect(JSON.stringify(s.registros), 'publicar de novo mexe no Teable').toBe(noTeable);
-  if (manda === 'virada') semSobra(fora, montar, antes.flat().flatMap((p) => p.demandas.map((x) => x.texto)), s.registros, temCard);
+  if (manda === 'virada') semSobra(fora, montar, s.registros, temCard);
 }
 
-/** Na virada, a linha de fora sai do Teable quando a publicação tem a mesma claquete, e só então. */
-function semSobra(fora: Escrita[], montar: Escrita[], publicadas: string[], registros: { id: string; fields: { claquete?: unknown } }[], temCard: (l: Escrita) => boolean) {
+/** Na virada, com a pauta de fora já vista: publicado o dia, dela só fica no Teable a linha sem card que ninguém
+    publicou. */
+function semSobra(fora: Escrita[], montar: Escrita[], registros: { id: string }[], temCard: (l: Escrita) => boolean) {
   const ficou = new Set(registros.map((r) => r.id));
-  const semCodigo = (t: string) => t.replace(/( \([A-Z]+\)| - D| B V2)$/, '');
-  fora.forEach((l, i) => {
-    const doDia = montar.filter((m) => m.dia === l.dia && m.base === l.base);
-    if (!ficou.has(`rec${i}`)) expect(doDia, `${l.texto} saiu do Teable sem ninguém no lugar`).not.toEqual([]);
-    else if (l.praca !== 'PRACAS' && temCard(l)) expect(doDia.some((m) => semCodigo(m.texto) === semCodigo(l.texto)) && publicadas.some((t) => semCodigo(t) === semCodigo(l.texto)), `${l.texto} sobrou no Teable`).toBe(false);
-  });
+  const texto = (ls: Escrita[]) => ls.map((l) => `${l.dia} ${l.texto}`);
+  const chave = ({ dia, base, praca, texto: t }: Escrita) => [dia, base, praca === 'REDE' ? '' : praca, / RJ\b/.test(t)].join('|');
+  const publicadas = new Set(montar.map(chave));
+  expect(texto(fora.filter((_, i) => ficou.has(`rec${i}`))), 'o que ficou no Teable').toEqual(texto(fora.filter((l) => !temCard(l) && !publicadas.has(chave(l)))));
 }
 
 describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('pautas sorteadas: %s', (manda) => {

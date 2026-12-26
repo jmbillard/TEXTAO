@@ -1473,13 +1473,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!lido?.ligado) throw new Error('não li os editores do cadastro');
       return lido.editores;
     },
-    // o que publicar pode apagar do dia no Teable (#199, ADR 0008): só as claquetes que a publicação põe no lugar delas;
-    // a tarefa, a claquete que ela não tem, a info e o aviso que já estão lá ficam
-    idsDoDia: async (dia, publicada, { nossos, jaGravado }) => {
+    // o que publicar pode apagar do dia no Teable (#199, ADR 0008): só as claquetes que a publicação põe no lugar delas
+    // e as que quem monta a pauta viu e tirou; a tarefa, a claquete sem card, a info e o aviso que já estão lá ficam
+    idsDoDia: async (dia, publicada, { nossos, jaGravado, mostradas }) => {
       const lido = await pauta.dia(dia);
       if (lido.origem !== 'banco') return null;
       const { chaveDe, porPraca: separar } = claquetesDosDias(dia);
-      return asSubstituidas(lido.linhas.filter((l) => l.id && !nossos.has(l.id)), publicada, chaveDe, separar, { soIguais: jaGravado }).map((l) => l.id);
+      const deFora = lido.linhas.filter((l) => l.id && !nossos.has(l.id));
+      const substituidas = new Set(asSubstituidas(deFora, publicada, chaveDe, separar, { soIguais: jaGravado }));
+      return deFora.filter((l) => substituidas.has(l) || mostradas.has(l.id)).map((l) => l.id);
     },
   });
   /**
@@ -1520,6 +1522,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claquetes: claquetesParaATela(paraEscalar(ps, hoje, semPracaDaPauta, { comDia, pracas })),
       comDia: soAsQueCasam(cruzadas.filter((l) => !l.editor)).linhas.filter((l) => l.tipo === 'claquete'),
     };
+  }
+  /** Com a virada ligada, guarda as claquetes do Teable que quem monta a pauta vê: as que têm card, nos dias em que ele ainda
+      manda. No dia que o PROMeiro já gravou, a do Teable não aparece. */
+  function lembrarAsMostradas(doTeable) {
+    if (!pautaNoTeable.ligada() || !doTeable.length) return;
+    const dias = doTeable.map((l) => l.dia).sort();
+    const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
+    const { porPraca: separar } = claquetesDosDias(dias[0]);
+    pautaNoTeable.mostrou(cruzarNosDias(doTeable, dias).filter((l) => l.id && !gravados.has(l.dia) && (temLugarNaPauta(l) || separar(l.texto, l.dia).length)));
   }
   /** Os dias publicados, com a marca dos que valem por cima do Teable: os que ele já recebeu ou, sem ele (#424), todos. */
   function comAsQueValem(publicadas) {
@@ -4928,6 +4939,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let escolhida;
     // lida antes: do pedido inteiro até gravar, nada espera
     const emVolta = req.method === 'GET' ? undefined : await emVoltaDoRascunho(dia);
+    // abrir o dia para montar conta como ver o que o Teable tem nele: a linha que chegar depois não sai ao publicar
+    if (req.method === 'GET' && pautaNoTeable.ligada()) await pauta.dia(dia).then((lido) => lembrarAsMostradas(lido.linhas), () => {});
     try {
       if (req.method === 'PUT') {
         const corpo = (await lerCorpo(req)) ?? {};
@@ -8353,6 +8366,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const dias = ehDia ? [doTeable.dia] : doTeable.dias;
       // sem o Teable (#424), o PROMeiro manda: o dia publicado vale inteiro, por cima do que a carga inicial trouxe
       const publicadas = comAsQueValem(escala.publicadas(dias[0], dias.at(-1)));
+      if (pode(eu, 'pauta')) lembrarAsMostradas(doTeable.linhas);
       const dosDias = claquetesDosDias(dias[0]);
       const juntas = juntarPorPraca(doTeable.linhas, publicadas, dosDias);
       const s = { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };

@@ -7,8 +7,11 @@
    - pauta_no_teable, no SQLite: o vínculo de cada item publicado (a demanda, o aviso, o recado) com o registro do
      Teable, e os campos como foram gravados. Republicar só mexe no que mudou: cria o item novo, muda o que mudou (o
      alterado_em vai junto, só nele), apaga o que saiu. O registro que alguém apagou no Teable é criado de novo.
-   - O dia é do PROMeiro: as linhas que o n8n gravou da planilha antes da virada e que a publicação substitui são
-     apagadas, lidas do Postgres do Teable antes de gravar. Sem o Postgres, ficam, e isso é dito no erro.
+   - O dia é do PROMeiro: das linhas que o n8n gravou da planilha, lidas do Postgres do Teable antes de gravar, são
+     apagadas a que a publicação substitui e a que o PROMeiro mostrou a quem monta a pauta e não foi publicada (a pessoa a
+     tirou do dia). A que ele nunca mostrou fica: a que chegou depois, ou que não casa com card nenhum. Sem o Postgres,
+     ficam todas, e isso é dito no erro.
+   - pauta_no_teable_mostradas: as linhas do Teable que quem monta a pauta já viu, até o dia ser gravado.
    - pauta_no_teable_dias: o dia gravado (quando, e o erro, se não deu). O dia que está aqui é o que vale pelo PROMeiro
      na Pauta (juntarAPublicada, `vale`). Com o Teable fora do ar, a publicação fica no PROMeiro e o erro é guardado:
      publicar de novo termina o que faltou, sem duplicar (cada registro criado entra no vínculo na hora).
@@ -29,8 +32,8 @@ const POR_POST = 100;
  * @param o.env () => o env dos módulos de agora (a chave, o endereço, o token e a tabela descoberta na base)
  * @param o.buscar fetch (o Teable de verdade ou um falso)
  * @param o.editores async () => os editores do cadastro ({ id, nome, keys })
- * @param o.idsDoDia async (dia, publicada, { nossos, jaGravado }) => os ids dos registros que o dia tem no Teable e a publicação
- *   substitui (do Postgres), menos os que o PROMeiro já gravou (`nossos`), ou null sem ele;
+ * @param o.idsDoDia async (dia, publicada, { nossos, jaGravado, mostradas }) => os ids dos registros que o dia tem no Teable e a publicação
+ *   substitui, ou que estão entre as `mostradas` (do Postgres), menos os que o PROMeiro já gravou (`nossos`), ou null sem ele;
  *   `jaGravado`, o dia já foi gravado inteiro antes
  */
 export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, idsDoDia = async () => null }) {
@@ -48,6 +51,11 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       em TEXT,
       erro TEXT
     );
+    CREATE TABLE IF NOT EXISTS pauta_no_teable_mostradas (
+      dia TEXT NOT NULL,
+      registro TEXT NOT NULL,
+      PRIMARY KEY (dia, registro)
+    );
   `);
   const q = {
     vinculos: db.prepare('SELECT item, registro, campos FROM pauta_no_teable WHERE dia = ?'),
@@ -56,6 +64,9 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     dia: db.prepare('SELECT em, erro FROM pauta_no_teable_dias WHERE dia = ?'),
     dias: db.prepare('SELECT dia FROM pauta_no_teable_dias WHERE dia >= ? AND dia <= ?'),
     anotar: db.prepare('INSERT INTO pauta_no_teable_dias (dia, em, erro) VALUES (?, ?, ?) ON CONFLICT (dia) DO UPDATE SET em = COALESCE(excluded.em, pauta_no_teable_dias.em), erro = excluded.erro'),
+    mostrar: db.prepare('INSERT INTO pauta_no_teable_mostradas (dia, registro) VALUES (?, ?) ON CONFLICT (dia, registro) DO NOTHING'),
+    mostradas: db.prepare('SELECT registro FROM pauta_no_teable_mostradas WHERE dia = ?'),
+    esquecerMostradas: db.prepare('DELETE FROM pauta_no_teable_mostradas WHERE dia = ?'),
     esquecer: db.prepare('DELETE FROM pauta_no_teable_dias WHERE dia = ?'),
   };
 
@@ -99,7 +110,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     // o que o dia tem e a publicação substitui, lido antes de gravar: depois, as linhas novas ficariam com os cards das
     // antigas, e as antigas pareceriam sem Produção
     const antes = q.dia.get(dia);
-    const saem = publicada ? await idsDoDia(dia, publicada, { nossos: new Set([...vinculos.values()].map((v) => v.registro)), jaGravado: !!antes?.em && !antes.erro }).catch(() => null) : null;
+    const saem = publicada ? await idsDoDia(dia, publicada, { nossos: new Set([...vinculos.values()].map((v) => v.registro)), jaGravado: !!antes?.em && !antes.erro, mostradas: new Set(q.mostradas.all(dia).map((m) => m.registro)) }).catch(() => null) : null;
     const novos = [];
     for (const { item, campos } of desejados) {
       const v = vinculos.get(item);
@@ -136,6 +147,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     if (!saem) return 'não li o Postgres do Teable: as linhas do dia que não são do PROMeiro ficaram lá';
     const nossos = new Set(q.vinculos.all(dia).map((v) => v.registro));
     for (const id of saem) if (!nossos.has(id)) await pedir('DELETE', `${caminho}/${encodeURIComponent(id)}`);
+    q.esquecerMostradas.run(dia);
     return null;
   }
 
@@ -157,6 +169,18 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
 
   return {
     ligada: () => viradaLigada(env()),
+    /** Quem monta a pauta viu estas linhas do Teable ({ dia, id }): publicar o dia sem elas as tira de lá. */
+    mostrou(linhas) {
+      if (!linhas.length) return;
+      db.exec('BEGIN');
+      try {
+        for (const { dia, id } of linhas) q.mostrar.run(dia, id);
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
     /** A tabela da pauta foi achada na base (sem ela, ligar a chave é recusado). */
     temTabela: () => !!doTeable().tabela,
     estado,

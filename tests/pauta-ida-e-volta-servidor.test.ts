@@ -125,8 +125,7 @@ describe('com o Teable mandando no dia já publicado', () => {
 describe('na virada', () => {
   const noTeable = (s: Awaited<ReturnType<typeof subir>>) => s.registros.map((r) => r.fields.claquete).sort();
 
-  it('a linha que ganhou o "SP" ao publicar sai do Teable, e a que a publicação não tem fica', async () => {
-    const outra = F.replace('Azul', 'Verde');
+  it('a linha que ganhou o "SP" ao publicar sai do Teable, e a que ninguém viu no PROMeiro fica', async () => {
     const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Rui Teixeira', `${F} (AH)`], [D1, 'Gil Moura', outra]] });
     await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} (AH)`])] as Dia['posicoes'] });
     await s.publicar(D1);
@@ -135,7 +134,60 @@ describe('na virada', () => {
     expect(noTeable(s)).toEqual([`${F} SP (AH)`, outra].sort());
   });
 
-  it('na dúvida, não apaga: a "Feira" que o Teable tinha com a "Feira SP" fica quando só a de SP é publicada', async () => {
+  const outra = F.replace('Azul', 'Verde');
+  const semCard = F.replace('Azul', 'Roxa');
+  const doRui = (textos: string[]) => ({ posicoes: [posicao('a', 'Rui Teixeira', textos)] as Dia['posicoes'] });
+
+  it('a claquete que a pessoa tirou do dia sai do Teable ao publicar: a do PROMeiro e a que veio do n8n e ela viu', async () => {
+    const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Gil Moura', outra], [D1, 'Gil Moura', semCard]] });
+    await s.gravar(D1, doRui([`${F} SP`, outra]));
+    await s.montar(D1);
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP`, outra, semCard].sort());
+    await s.gravar(D1, doRui([`${F} SP`]));
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP`, semCard].sort());
+  });
+
+  it.each(['o Montar', 'a Pauta do dia', 'a semana'])('a que veio do n8n, vista abrindo %s, sai na primeira publicação sem ela; a sem card fica', async (onde) => {
+    const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Gil Moura', outra], [D1, 'Gil Moura', semCard], [D1, 'Gil Moura', 'COMUNICAÇÃO']] });
+    await (onde === 'o Montar' ? s.montar(D1) : onde === 'a semana' ? s.semanaDe(D1) : s.doDia(D1));
+    await s.gravar(D1, doRui([`${F} SP`]));
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP`, semCard, 'COMUNICAÇÃO'].sort());
+  });
+
+  it('a que a pessoa levou para outro dia sai do primeiro, publicados os dois, venha do PROMeiro ou do n8n', async () => {
+    const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Rui Teixeira', outra]] });
+    const noDia = () => s.registros.map((r) => `${String(r.fields.data).slice(0, 10)} ${r.fields.claquete}`).sort();
+    await s.gravar(D1, doRui([`${F} SP`]));
+    await s.gravar(D2, { posicoes: [posicao('b', 'Elis Furtado', [])] as Dia['posicoes'] });
+    await s.doDia(D1);
+    await s.pedir('/api/pauta/escalar', { claquete: outra, dia: D2, editor: 'Elis Furtado', de: { dia: D1, editor: 'Rui Teixeira' } });
+    for (const dia of [D1, D2]) await s.publicar(dia);
+    expect(noDia()).toEqual([`${D1} ${F} SP`, `${D2} ${outra}`]);
+    await s.pedir('/api/pauta/escalar', { claquete: `${F} SP`, dia: D2, editor: 'Elis Furtado', de: { dia: D1, editor: 'Rui Teixeira' } });
+    for (const dia of [D1, D2]) await s.publicar(dia);
+    expect(noDia()).toEqual([`${D2} ${F} SP`, `${D2} ${outra}`].sort());
+  });
+
+  it('a linha nova do n8n, que chegou depois de a pessoa abrir o dia, fica: ela não a tirou', async () => {
+    const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Rui Teixeira', `${F} SP`]] });
+    const chega = (id: string) => s.registros.push({ ...structuredClone(modelo), id, fields: { ...structuredClone(modelo.fields), claquete: outra } });
+    const modelo = structuredClone(s.registros[0]);
+    await s.gravar(D1, doRui([`${F} SP`]));
+    await s.montar(D1);
+    chega('recNova1');
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP`, outra].sort());
+    // com o dia já gravado, a Pauta e o Montar não a mostram: abrir de novo não conta como ver
+    await s.montar(D1);
+    await s.doDia(D1);
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP`, outra].sort());
+  });
+
+  it('na dúvida, não apaga: a "Feira" que o Teable tinha com a "Feira SP", e ninguém viu, fica quando só a de SP é publicada', async () => {
     const s = await subir({ manda: 'virada', cards: { SP: F }, pauta: [[D1, 'Rui Teixeira', F], [D1, 'Elis Furtado', `${F} SP`]] });
     await s.gravar(D1, { posicoes: [posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });
     for (let i = 0; i < 2; i++) {

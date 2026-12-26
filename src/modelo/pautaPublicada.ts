@@ -15,7 +15,7 @@
    continua como antes. */
 import { horarioEntendido, lerHorario, type PosicaoDaEscala } from './escala.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
-import type { DemandaSeparada, PorPraca } from './pautaPorPraca.ts';
+import { dizTodas, type DemandaSeparada, type PorPraca } from './pautaPorPraca.ts';
 import { diaVizinho, lerVersoesConhecidas, linhaDaPauta, type LinhaDaPauta } from './pauta.ts';
 
 /** Um dia publicado no PROMeiro: as posições como foram publicadas. */
@@ -120,14 +120,16 @@ export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: 
  * @param o.soIguais só as escritas igual: o dia já gravado uma vez não tem mais todas as linhas que davam a dúvida
  */
 export function asSubstituidas(doDia: readonly LinhaDaPauta[], publicado: DiaPublicado, chaveDe: ChaveDaClaquete, porPraca: PorPraca, { soIguais = false }: { soIguais?: boolean } = {}): LinhaDaPauta[] {
-  const [escrita, doCard] = [mesma(chaveDe, true), mesma(chaveDe, false)];
+  const [daEscrita, doCard] = [mesma(chaveDe, true), mesma(chaveDe, false)];
+  // a "PRACAS" sem card nenhum não é a mesma que a linha sem ela
+  const escrita = (l: LinhaDaPauta) => `${daEscrita(l)}${dizTodas(l.texto) ? '|todas' : ''}`;
   const claquetes = doDia.filter((l) => l.tipo === 'claquete');
   const publicadas = new Set(linhasDoDia(publicado).filter((l) => l.tipo === 'claquete').map(escrita));
   const jaNoDia = new Set(claquetes.map(escrita));
   return claquetes.filter((l) => {
     const partes = porPraca(l.texto, l.dia);
     if (partes.length) return partes.every(({ texto }) => publicadas.has(escrita({ ...l, texto })));
-    return publicadas.has(escrita(l)) || (!soIguais && publicadas.has(doCard(l)) && !jaNoDia.has(doCard(l)));
+    return publicadas.has(escrita(l)) || (!soIguais && !dizTodas(l.texto) && publicadas.has(doCard(l)) && !jaNoDia.has(doCard(l)));
   });
 }
 

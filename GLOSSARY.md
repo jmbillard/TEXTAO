@@ -2503,7 +2503,8 @@ mesma claquete em dois dias tem o card nos dois, e publicar um dia nunca muda ou
 do que só é igual sem o "RJ" do fim.
 Ao publicar, a linha do card de SP é gravada com "SP" quando não há dúvida: nenhuma outra linha da pauta quer aquele card, em
 nenhum dia em que ele cabe, e ela não escreve outra praça ("Rede"). Na dúvida, fica gravada como está escrita, e a Pauta
-mostra o "SP" do mesmo jeito. Com a virada ligada, publicar só tira do Teable a linha que a publicada substitui.
+mostra o "SP" do mesmo jeito. Com a virada ligada, publicar tira do Teable a linha que a publicada substitui e a que
+quem monta a pauta viu no dia e tirou; a que o PROMeiro nunca mostrou fica.
 A linha **"PRACAS"** ("Feira 28/12 PRACAS") diz que aquele editor faz todas: vira uma linha por card, no mesmo dia e com o
 mesmo editor, com as infos repetidas, e nenhuma vai para o **Para escalar**. A que também está escrita à parte no dia fica
 só com a escrita à parte. Mover uma, trocar o editor dela, mudar o dia no Montar a pauta ou publicar grava cada uma com o próprio nome.
