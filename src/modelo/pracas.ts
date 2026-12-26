@@ -274,11 +274,12 @@ export function semATodas(claquete: string): string | null {
   return sem === claquete ? null : sem;
 }
 
-/** O nome, sem a letra e sem a praça escrita no fim, termina em "RJ"? O "RJ" do fim é texto, e a chave sem a praça o
+/** O nome, sem a letra e sem a praça (ou a "PRACAS") escrita no fim, termina em "RJ"? O "RJ" do fim é texto, e a chave sem a praça o
     ignora: entre dois cards da mesma chave, a linha prefere o que o escreve como ela. */
 export function terminaEmRJ(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): boolean {
   const semLetra = (t: string) => t.trim().replace(LETRA_E_VERSAO_NO_FIM, '');
-  const nome = semAPracaPadrao(semLetra(claquete), pracas);
+  const semCodigo = semLetra(claquete);
+  const nome = semAPracaPadrao(semATodas(semCodigo) ?? semCodigo, pracas);
   const daPraca = pracasDoTrello(pracas).find((p) => p.regra?.onde !== 'comeco' && reDaPracaNoFim(p)?.test(nome));
   return /\sRJ$/i.test(semLetra(daPraca ? nome.replace(reDaPracaNoFim(daPraca)!, '') : nome));
 }
