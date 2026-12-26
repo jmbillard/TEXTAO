@@ -34,10 +34,13 @@ describe('o nome com a praça na tela', () => {
     ),
     // o Rio
     ['Feira 26/12', 'RJ', 'RIO Feira 26/12'],
-    ['Feira 26/12 RJ', 'RJ', 'RIO Feira 26/12'],
-    ['Feira 26/12 RJ - D', 'RJ', 'RIO Feira 26/12 D'],
-    ['RIO Feira 26/12 RJ', 'RJ', 'RIO Feira 26/12'],
-    ['Feira 26/12 RJ (AH)', 'RJ', 'RIO Feira 26/12 (AH)'],
+    ['RIO Feira 26/12 (AH)', 'RJ', 'RIO Feira 26/12 (AH)'],
+    // o "RJ" do nome é texto: não se tira, não se lê, não se troca
+    ['Feira 26/12 RJ', 'RJ', 'RIO Feira 26/12 RJ'],
+    ['RIO Feira 26/12 RJ', 'RJ', 'RIO Feira 26/12 RJ'],
+    ['Feira 26/12 RJ (AH)', 'RJ', 'RIO Feira 26/12 RJ (AH)'],
+    ['Feira 26/12 RJ', 'G5', 'Feira 26/12 RJ'],
+    ['Feira 26/12 RJ', 'SP', 'Feira 26/12 RJ SP'],
     // o código, uma vez só
     ['Dobro 26/12 AH (AH)', 'G5', 'Dobro 26/12 (AH)'],
     ['Dobro 26/12 AH (AH)', 'SP', 'Dobro 26/12 SP (AH)'],

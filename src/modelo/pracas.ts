@@ -213,9 +213,9 @@ export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = 
 
 /**
  * A praça escrita numa linha da pauta, sem o código das versões (a sigla): a do `pracaEscritaNoNome` e também a sigla ou o
- * "também lida como" no fim ("… RJ", "… IN"), com ou sem a letra e a versão depois ("… SP - D", "… SP V1"). A IN também é
- * palavra ("Drive In", "DRIVE IN"): só vale em maiúsculas e num nome com data ou ano. null sem praça escrita ou com a
- * palavra da praça padrão ("Rede").
+ * "também lida como" no fim ("… IN"), com ou sem a letra e a versão depois ("… SP - D", "… SP V1"). A IN também é
+ * palavra ("Drive In", "DRIVE IN"): só vale em maiúsculas e num nome com data ou ano. A praça
+ * que se escreve no começo (o Rio) não se lê no fim. null sem praça escrita ou com a palavra da praça padrão ("Rede").
  */
 export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string | null {
   const padrao = pracaPadrao(pracas).sigla;
@@ -223,7 +223,7 @@ export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracas
   const doNome = (t: string) => {
     const escrita = pracaEscritaNoNome(t, pracas);
     if (escrita && escrita !== padrao) return escrita;
-    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && reDaPracaNoFim(p)?.test(t) && (p.regra?.onde !== 'campo' || /\d/.test(t)))?.sigla ?? null;
+    return pracasDoTrello(pracas).find((p) => p.sigla !== padrao && p.regra?.onde !== 'comeco' && reDaPracaNoFim(p)?.test(t) && (p.regra?.onde !== 'campo' || /\d/.test(t)))?.sigla ?? null;
   };
   const semCodigo = nome.replace(/\s*\([^()]*\)$/, '');
   for (const t of new Set([nome, nome.replace(LETRA_E_VERSAO_NO_FIM, ''), semCodigo, semCodigo.replace(LETRA_E_VERSAO_NO_FIM, '')])) {
@@ -236,25 +236,18 @@ export function pracaNaLinha(claquete: string, pracas: readonly Praca[] = pracas
 /**
  * O nome da claquete com a praça do card, o mesmo na Pauta, no Montar e na Agenda da fila: a palavra da regra no fim
  * (" SP") ou no começo ("RIO "), e a sigla no fim na praça sem palavra na regra (IN). Uma vez só: a que já a escreve,
- * também antes da letra ou da versão ("… SP - D"), fica como está, e o "RJ" do fim dá lugar ao "RIO ". A da praça padrão
- * não leva nada.
+ * também antes da letra ou da versão ("… SP - D"), fica como está. A da praça padrão não leva
+ * nada.
  * @param claquete o nome sem o código das versões (com ele, `claqueteComPraca`)
  */
 export function comAPraca(claquete: string, sigla: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const praca = pracasDoTrello(pracas).find((p) => p.sigla === sigla);
   if (!praca || praca === pracaPadrao(pracas)) return claquete;
-  const partes = (nome: string) => {
-    const fim = LETRA_E_VERSAO_NO_FIM.exec(nome)?.[0] ?? '';
-    return { base: nome.slice(0, nome.length - fim.length), fim };
-  };
-  const noFim = reDaPracaNoFim(praca) ?? /$^/;
   const palavra = praca.regra?.palavras[0];
-  if (palavra && praca.regra?.onde === 'comeco') {
-    const { base, fim } = partes(claquete.replace(noFim, ''));
-    const nome = base.replace(noFim, '');
-    return `${comecaComAPraca(nome, praca) ? '' : `${palavra} `}${semAPracaPadrao(nome, pracas)}${fim}`;
-  }
-  const { base, fim } = partes(claquete);
+  if (palavra && praca.regra?.onde === 'comeco') return comecaComAPraca(claquete, praca) ? claquete : `${palavra} ${semAPracaPadrao(claquete, pracas)}`;
+  const noFim = reDaPracaNoFim(praca) ?? /$^/;
+  const fim = LETRA_E_VERSAO_NO_FIM.exec(claquete)?.[0] ?? '';
+  const base = claquete.slice(0, claquete.length - fim.length);
   if (noFim.test(claquete) || noFim.test(base) || pracaNaLinha(claquete, pracas) === sigla) return claquete;
   const marca = palavra ?? praca.sigla;
   // depois do traço, a letra fica no fim: "… SP - D"

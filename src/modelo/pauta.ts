@@ -652,13 +652,10 @@ export function pracaDoCard(p: Pick<ProducaoNaPauta, 'claquete' | 'praca'>, prac
   return pracaNaLinha(semVersao, pracas) ?? (pracasDoTrello(pracas).some((x) => x.sigla === p.praca) ? p.praca : pracaPadrao(pracas).sigla);
 }
 
-/** O nome do card com a palavra que a regra da praça dele põe no começo ("RIO "), também quando a praça só está no nome
-    ("… RJ"); nas outras praças, como está. */
+/** O nome do card com a palavra que a regra da praça dele põe no começo ("RIO "); nas outras praças, como está. */
 function nomeDoCard(p: Pick<ProducaoNaPauta, 'claquete' | 'praca'>, pracas: readonly Praca[]): string {
-  // só o olhar rápido: a praça do card custa a leitura do nome
-  const talvez = pracas.some((x) => x.regra?.onde === 'comeco' && (x.sigla === p.praca || p.claquete.toUpperCase().includes(` ${x.sigla}`)));
-  const praca = talvez ? pracaDoCard(p, pracas) : '';
-  return pracas.some((x) => x.sigla === praca && x.regra?.onde === 'comeco') ? claqueteComPraca(p.claquete, praca, pracas) : p.claquete;
+  const praca = pracas.find((x) => x.sigla === p.praca);
+  return praca?.regra?.onde === 'comeco' ? claqueteComPraca(p.claquete, pracaDoCard(p, pracas), pracas) : p.claquete;
 }
 
 /** O nome sem o código solto que repete o do fim: "Feira 28/12 AH (AH)" diz o código duas vezes. */
@@ -674,9 +671,7 @@ export function claqueteComPraca(claquete: string, praca: string, pracas: readon
   const base = semOCodigoRepetido(semOATracejado(semVersao), versoes);
   const nome = comAPraca(base, praca, pracas);
   if (nome === base) return claquete;
-  // "Feira 28/12 AH RJ": sem o "RJ" no fim, o código solto é código
-  const lida = versoes.length ? { versoes, semVersao: nome } : lerVersoesConhecidas(nome, '');
-  return [lida.semVersao, codigoDasVersoes(lida.versoes)].filter(Boolean).join(' ');
+  return versoes.length ? `${nome} ${codigoDasVersoes(versoes)}` : nome;
 }
 
 /** O nome e o código, no padrão: o que a gravação da pauta não muda ("28/12 AH" e "28/12 (AH)"), sem a praça. */
@@ -804,11 +799,9 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     if (!c) return sem;
     // a praça padrão escrita na pauta ("Rede") sai do nome, menos quando o card a tem no nome dele ("… MG")
     const semPadrao = praca === padrao && !c.comAPadrao() ? semAPracaPadrao(escritaNaLinha, pracas) : escritaNaLinha;
-    const comPraca = comAPraca(semPadrao, praca, pracas);
-    // "Feira 28/12 AH RJ": sem o "RJ" no fim, o código solto é código
-    const { semVersao, versoes } = l.versoes.length || comPraca === semPadrao ? { semVersao: comPraca, versoes: l.versoes } : lerVersoesConhecidas(comPraca, l.dia);
+    const semVersao = comAPraca(semPadrao, praca, pracas);
     const chave = comPracaNaChave(semPraca(chaveDoArquivo(semVersao)), praca, pracas);
-    const cruzada: LinhaDaPauta = { ...l, chave, producoes: [c.p], ...(semVersao === l.semVersao ? {} : { semVersao, versoes, nome: [semVersao, codigoDasVersoes(versoes)].filter(Boolean).join(' ') }) };
+    const cruzada: LinhaDaPauta = { ...l, chave, producoes: [c.p], ...(semVersao === l.semVersao ? {} : { semVersao, nome: l.versoes.length ? `${semVersao} ${codigoDasVersoes(l.versoes)}` : semVersao }) };
     const emprestada = c.praca() !== daLinha;
     if (emprestada) emprestadas.set(cruzada, { sem, chave: sem.chave });
     querem.set(c.p.id, [...(querem.get(c.p.id) ?? []), { dia: Date.parse(l.dia), chave: emprestada ? sem.chave : '' }]);

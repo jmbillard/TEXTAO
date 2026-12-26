@@ -110,7 +110,8 @@ describe('uma claquete em duas praças são dois cards', () => {
     expect(comAPraca('Show 9/12 SP', 'SP')).toBe('Show 9/12 SP');
     expect(comAPraca('Show 9/12', 'RJ')).toBe('RIO Show 9/12');
     expect(comAPraca('RIO Show 9/12', 'RJ')).toBe('RIO Show 9/12');
-    expect(comAPraca('Show 9/12 RJ', 'RJ')).toBe('RIO Show 9/12');
+    // o "RJ" do nome é texto: fica
+    expect(comAPraca('Show 9/12 RJ', 'RJ')).toBe('RIO Show 9/12 RJ');
     expect(comAPraca('Show 9/12', 'G5')).toBe('Show 9/12');
     expect(comAPraca('Show 9/12', '')).toBe('Show 9/12');
   });

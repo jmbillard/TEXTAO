@@ -86,14 +86,13 @@ const CASOS: [string, Partial<Record<Praca, string>>, string, [string, Praca][]]
   ['a letra depois do traço', { SP: `${F} - H` }, `${F} - H`, [[`${F} SP - H`, 'SP']]],
   ['a A depois do traço', { SP: F }, `${F} - A`, [[`${F} SP`, 'SP']]],
   ['RIO', { G5: F, RJ: F }, `RIO ${F}`, [[`RIO ${F}`, 'RJ']]],
-  ['o card do Rio chamado RJ', { RJ: `${F} RJ` }, `RIO ${F}`, [[`RIO ${F}`, 'RJ']]],
-  ['o card do Rio só no nome', { '': `${F} RJ` }, `RIO ${F}`, [[`RIO ${F}`, '']]],
-  ['o card do Rio só no nome, com o código solto', { '': `${F} AH RJ` }, `${F} AH RJ`, [[`RIO ${F} (AH)`, '']]],
+  ['o "RJ" do nome do card do Rio é texto', { RJ: `${F} RJ` }, `RIO ${F} RJ`, [[`RIO ${F} RJ`, 'RJ']]],
+  ['o "RJ" do nome do card do G5 é texto', { G5: `${F} RJ`, SP: F }, `${F} RJ`, [[`${F} RJ`, 'G5']]],
+  ['o "RJ" sem a praça gravada é texto', { '': `${F} RJ` }, `${F} RJ`, [[`${F} RJ`, '']]],
   ['o card de SP só no nome', { '': `${F} SP` }, F, [[`${F} SP`, '']]],
-  ['a linha do Rio escrita RJ', { RJ: F }, `${F} RJ`, [[`RIO ${F}`, 'RJ']]],
   ['IN', { G5: F, IN: F }, `${F} IN`, [[`${F} IN`, 'IN']]],
   ['PRACAS', { G5: F, SP: F }, `${F} PRACAS`, [[F, 'G5'], [`${F} SP`, 'SP']]],
-  ['PRACAS com o código e três cards', { G5: F, SP: F, RJ: `${F} RJ` }, `${F} PRACAS (AH)`, [[`${F} (AH)`, 'G5'], [`${F} SP (AH)`, 'SP'], [`RIO ${F} (AH)`, 'RJ']]],
+  ['PRACAS com o código e três cards', { G5: F, SP: F, RJ: F }, `${F} PRACAS (AH)`, [[`${F} (AH)`, 'G5'], [`${F} SP (AH)`, 'SP'], [`RIO ${F} (AH)`, 'RJ']]],
 ];
 
 describe.each<Manda>(['PROMeiro', 'Teable'])('com o %s mandando no dia', (manda) => {
