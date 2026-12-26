@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from '../modelo/letraEVersao';
 import type { Meta } from '../modelo/tipos';
 import { plural } from './util';
@@ -13,12 +14,15 @@ export const avisoDaSubstituicao = ({ herdadas, cardHerdado }: { herdadas: numbe
  * liberada para exibição?". Sim, a chamada vira a letra seguinte, de volta ao início; não, ganha a versão seguinte na mesma
  * letra. A dica de cada botão diz em que letra e versão a nova fica. A resposta se corrige depois, no detalhe do card.
  * O segundo clique de um clique duplo e o Enter repetido não respondem: quem pergunta acabou de nascer sob o gesto.
+ * @param grupo quem chama leva o foco ao grupo (que tem o nome da pergunta), nunca a uma resposta
  * @param anterior a meta da versão anterior (dá a letra e a versão de onde a nova parte)
  */
-export function PerguntaDaLiberacao({ anterior, responder, cancelar, ocupado = false }: { anterior: Pick<Meta, 'letra' | 'versao' | 'v2De'>; responder: (liberada: boolean) => void; cancelar: () => void; ocupado?: boolean }) {
+export function PerguntaDaLiberacao({ anterior, responder, cancelar, ocupado = false, grupo }: { anterior: Pick<Meta, 'letra' | 'versao' | 'v2De'>; responder: (liberada: boolean) => void; cancelar: () => void; ocupado?: boolean; grupo?: Ref<HTMLSpanElement> }) {
   const de = letraEVersaoDoRoteiro(anterior);
   return (
     <span
+      ref={grupo}
+      tabIndex={grupo ? -1 : undefined}
       className="pergunta-liberacao"
       role="group"
       aria-label="Essa chamada já foi liberada para exibição?"

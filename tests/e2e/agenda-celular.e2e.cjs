@@ -1655,6 +1655,10 @@ async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
       await p.locator('.comparar-lado').first().waitFor();
       await p.waitForTimeout(900);
       const antes = await substituir.boundingBox();
+      // o título, o seletor e os botões, antes, com a pergunta aberta e depois de fechada
+      const lugares = () => p.evaluate(() => [...document.querySelectorAll('.comparar-cabeca h1, .comparar-vista, .comparar-decisao button')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((n) => Math.round(n * 10) / 10).join(' ')));
+      await p.mouse.move(0, 0);
+      const parados = await lugares();
       await substituir.dblclick();
       await p.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' }).waitFor();
       await p.waitForTimeout(600);
@@ -1666,6 +1670,25 @@ async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
       await p.getByRole('button', { name: 'Sim' }).dispatchEvent('click', { detail: 2 });
       await p.waitForTimeout(600);
       conferir((await situacao(`agdduplo${largura}a`)) === 200, rotulo('clique com detail 2 não responde'));
+      await p.mouse.move(0, 0);
+      const abertos = await lugares();
+      conferir(String(abertos) === String(parados), rotulo(`nada se mexe ao abrir a pergunta (${parados.filter((l, i) => l !== abertos[i]).join(' | ')} -> ${abertos.filter((l, i) => l !== parados[i]).join(' | ')})`));
+      if (largura >= 601) {
+        const linha = await p.evaluate(() => {
+          const caixa = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+          const pecas = caixa('.comparar-pergunta .pergunta-liberacao > *');
+          const cabeca = caixa('.comparar-cabeca')[0];
+          const decisao = caixa('.comparar-decisao > button');
+          return { meios: pecas.map((r) => Math.round(r.y + r.height / 2)), esquerda: Math.round(pecas[0].x - cabeca.x), direita: Math.round(decisao.at(-1).right - pecas.at(-1).right) };
+        });
+        conferir(new Set(linha.meios).size === 1, rotulo(`o texto e as três respostas numa linha (${linha.meios})`));
+        conferir(largura >= 1062 ? linha.direita === 0 : linha.esquerda === 0, rotulo(`a pergunta alinhada ${largura >= 1062 ? 'à direita dos botões' : 'à esquerda'} (${JSON.stringify(linha)})`));
+      }
+      await p.getByRole('button', { name: 'Cancelar' }).click();
+      await p.locator('.comparar-pergunta').waitFor({ state: 'detached' });
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(300);
+      conferir(String(await lugares()) === String(parados), rotulo('nem ao fechar'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
 
       // a leitura da anterior falha: nada se substitui; o "Tentar de novo" lê de novo

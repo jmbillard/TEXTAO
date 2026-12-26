@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { exportar } from '../src/modelo/exportar';
 import { join } from 'node:path';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -64,7 +65,7 @@ const botao = (nome: string) => botoes().find((b) => b.textContent === nome)!;
 const botao2 = (nome: string) => [...caixa.querySelectorAll('button')].find((b) => b.textContent === nome)!;
 /** Dois cliques, um depois do outro: o segundo encontra o botão apagado. */
 const clicarDuasVezes = async (nome: string) => {
-  const b = botao(nome);
+  const b = botao2(nome);
   await act(async () => {
     b.click();
   });
@@ -95,7 +96,7 @@ describe('os botões da decisão', () => {
     await act(async () => botao('Substituir a anterior e revisar').click());
     expect(caixa.querySelector('.pergunta-liberacao')).toBeTruthy();
     expect(servidor.substituir).not.toHaveBeenCalled();
-    await act(async () => botao('Cancelar').click());
+    await act(async () => botao2('Cancelar').click());
     expect(servidor.substituir).not.toHaveBeenCalled();
     await act(async () => botao('Substituir a anterior e revisar').click());
     await clicarDuasVezes('Sim');
@@ -124,14 +125,15 @@ describe('os botões da decisão', () => {
 });
 
 describe('nada se substitui sem resposta', () => {
-  const sim = () => botao('Sim');
+  const sim = () => botao2('Sim');
   const clique = (b: HTMLElement, detail: number) => act(async () => void b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
 
   it('a pergunta abre embaixo dos botões, que ficam no lugar e apagados, com o foco fora das respostas', async () => {
     await abrir({ daFila: true });
     await act(async () => botao('Substituir a anterior e revisar').click());
     expect(botoes().slice(0, 2).map((b) => [b.textContent, b.disabled])).toEqual([['Manter as duas e revisar', true], ['Substituir a anterior e revisar', true]]);
-    expect(document.activeElement?.classList.contains('comparar-pergunta')).toBe(true);
+    expect(document.activeElement?.getAttribute('role')).toBe('group');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Essa chamada já foi liberada para exibição?');
   });
   it('o segundo clique de um clique duplo não responde, nem o Enter repetido', async () => {
     await abrir({ daFila: true });
@@ -171,14 +173,34 @@ describe('nada se substitui sem resposta', () => {
 });
 
 describe('enquanto o card não chegou', () => {
-  it('os botões ficam apagados e sem nome à vista; a ordem já nasce certa', async () => {
+  const COMUM = ['Ignorar e voltar', 'Novo card e revisar', 'Atualizar o card e revisar'];
+  const nomes = () => botoes().map((b) => [b.textContent, b.disabled]);
+  const leituraLenta = async () => {
     let chegou!: (p: unknown) => void;
     await abrir({ daFila: false, producao: new Promise((r) => (chegou = r)) });
-    expect(botoes().map((b) => [b.disabled, b.classList.contains('primario'), !!b.querySelector('.comparar-esperando')])).toEqual([[true, false, true], [true, false, true], [true, false, true]]);
+    return chegou;
+  };
+  it('os botões mostram o nome, apagados, na ordem comum', async () => {
+    const chegou = await leituraLenta();
+    expect(nomes()).toEqual(COMUM.map((n) => [n, true]));
     await act(async () => chegou(null));
-    expect(botoes().map((b) => b.textContent)).toEqual(['Ignorar e voltar', 'Novo card e revisar', 'Atualizar o card e revisar']);
-    expect(botoes()[2].classList.contains('primario')).toBe(true);
-    expect(caixa.querySelector('.comparar-esperando')).toBeNull();
+    expect(nomes()).toEqual(COMUM.map((n) => [n, false]));
+  });
+  it('passados 3 s, valem na ordem comum e não trocam de lugar quando o texto igual chega depois', async () => {
+    vi.useFakeTimers();
+    try {
+      const chegou = await leituraLenta();
+      await act(async () => void vi.advanceTimersByTime(2999));
+      expect(botoes().every((b) => b.disabled)).toBe(true);
+      await act(async () => void vi.advanceTimersByTime(1));
+      expect(nomes()).toEqual(COMUM.map((n) => [n, false]));
+      const texto = exportar(roteiro('novo')).texto.completo;
+      await act(async () => chegou({ ...NO_TRELLO, texto, listaDeArtes: [], redator: '' }));
+      expect(nomes()).toEqual(COMUM.map((n) => [n, false]));
+      expect(botoes()[2].classList.contains('primario')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

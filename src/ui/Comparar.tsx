@@ -7,7 +7,7 @@ import { exportar, pendencias } from '../modelo/exportar';
 import type { ProducaoCompleta, Roteiro } from '../modelo/tipos';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone, LogoDoTrello } from './icones';
-import { FalhaDaLeitura } from './pecas';
+import { FalhaDaLeitura, useSaida } from './pecas';
 import { Riscado } from './Riscado';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { dataCurtaComDia } from './util';
@@ -77,7 +77,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // "Substituir a anterior" pergunta antes se a chamada já foi liberada para exibição (#166)
   const [perguntando, setPerguntando] = useState(false);
   // a pergunta leva o foco para ela (nunca para uma resposta); o Cancelar o devolve ao botão
-  const pergunta = useRef<HTMLDivElement>(null);
+  const pergunta = useRef<HTMLSpanElement>(null);
+  const saindoPergunta = useSaida(perguntando, 200);
   const substituirRef = useRef<HTMLButtonElement>(null);
   const cancelou = useRef(false);
   useEffect(() => {
@@ -176,22 +177,28 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
     }
   };
 
-  // enquanto o card não chega, a ordem dos botões ainda não se sabe: ficam apagados e sem o nome à vista
-  const esperando = !!roteiro && !daFila && producao === undefined;
-  const botoes = botoesDaDecisao({ daFila, mesmo: !!comparacao?.mesmo });
+  // enquanto o card não chega, os botões esperam na ordem comum; passados 3 s, valem nela e não trocam mais de lugar
+  const [travada, setTravada] = useState(false);
+  const esperando = !!roteiro && !daFila && producao === undefined && !travada;
+  useEffect(() => {
+    if (!esperando) return;
+    const t = setTimeout(() => setTravada(true), 3000);
+    return () => clearTimeout(t);
+  }, [esperando]);
+  const botoes = botoesDaDecisao({ daFila, mesmo: !travada && !!comparacao?.mesmo });
 
   const decidir = async (resposta: Resposta) => {
     if (daFila) return decidirNaFila(resposta);
-    if (!roteiro || !np || decidindo) return;
+    if (!roteiro || (!np && resposta !== 'outro') || decidindo) return;
     setDecidindo(true);
     const meta = { ...roteiro.meta, naProducao: undefined };
-    if (resposta === 'v2') meta.v2De = { card: np.card, url: np.url, registro: np.registro };
+    if (resposta === 'v2' && np) meta.v2De = { card: np.card, url: np.url, registro: np.registro };
     if (resposta === 'outro') meta.outroRoteiro = true;
     // v2 e card novo ficam marcados como pendência, como as outras
     meta.revisar = pendencias(exportar({ ...roteiro, meta }));
     try {
       await armazenamento.salvar({ ...roteiro, meta }, resposta === 'v2' ? 'é v2 de um card que já estava na produção' : resposta === 'outro' ? 'é outro roteiro, não o da produção' : undefined);
-      if (resposta === 'mesmo') {
+      if (resposta === 'mesmo' && np) {
         await ligarAoCardExistente(roteiro.id, np.card);
         avisar('Ignorado: ficou ligado ao card que já estava no Trello.');
         return voltar();
@@ -223,26 +230,31 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
             {daFila && <SeletorComIcones className="comparar-vista" rotulo="Ver os roteiros" opcoes={VISTAS} escolhida={vista} escolher={setVista} />}
             </div>
             <div className="comparar-decisao">
-              {botoes.map((o, i) => {
+              {botoes.map((o) => {
                 const semAnterior = o.id === 'substituir' && !anterior;
+                // sem o card, só o "Novo card" tem o que fazer
+                const semCard = !np && o.id !== 'outro';
                 return (
                   <button
-                    key={esperando ? i : o.id}
+                    key={o.id}
                     ref={o.id === 'substituir' ? substituirRef : undefined}
                     type="button"
-                    className={`botao quebra${o.principal && !esperando ? ' primario' : ''}`}
-                    title={esperando ? undefined : semAnterior && anterior === null ? 'A versão anterior já saiu da fila' : o.dica}
-                    disabled={decidindo || perguntando || esperando || (daFila ? semAnterior : !np)}
+                    className={`botao quebra${o.principal ? ' primario' : ''}`}
+                    title={semAnterior && anterior === null ? 'A versão anterior já saiu da fila' : o.dica}
+                    disabled={decidindo || perguntando || esperando || (daFila ? semAnterior : semCard)}
                     onClick={() => void decidir(o.id)}
                   >
-                    {esperando ? <span className="comparar-esperando">{o.nome}</span> : o.nome}
+                    {o.nome}
                   </button>
                 );
               })}
-              {/* embaixo dos botões, que ficam no lugar: nenhuma resposta nasce sob o ponteiro de quem clicou */}
-              {perguntando && anterior && (
-                <div ref={pergunta} className="comparar-pergunta" tabIndex={-1}>
+            </div>
+            {/* numa linha própria, embaixo dos botões: o que está em cima não sai do lugar */}
+            {(perguntando || saindoPergunta) && anterior && (
+              <div className={`comparar-pergunta${saindoPergunta ? ' saindo' : ''}`} inert={saindoPergunta}>
+                <div>
                   <PerguntaDaLiberacao
+                    grupo={pergunta}
                     anterior={anterior.meta}
                     ocupado={decidindo}
                     responder={(liberada) => void decidirNaFila('substituir', liberada)}
@@ -252,8 +264,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
                     }}
                   />
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             </div>
 
             <div className="comparar-grade">

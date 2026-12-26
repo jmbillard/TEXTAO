@@ -2406,14 +2406,17 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 
 .comparar-decisao { align-items: center; gap: 12px; }
 .comparar-decisao > .botao { height: 36px; padding: 0 18px; }
-.comparar-esperando { visibility: hidden; }
-/* a pergunta da liberação, numa linha própria embaixo dos botões, sem alargar o bloco (os botões não saem do lugar) */
-.comparar-pergunta { flex-basis: 100%; width: 0; min-width: 100%; border-radius: 8px; animation: comparar-pergunta var(--medio) var(--suave) both; }
-.comparar-pergunta .pergunta-liberacao { display: flex; }
-@keyframes comparar-pergunta { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .comparar-pergunta { animation: none; } }
-/* os botões na altura de sempre com o título, também quando a pergunta abre embaixo */
-@media (min-width: 601px) and (pointer: fine) { .comparar-cabeca > .comparar-decisao { align-self: flex-start; margin-top: 4px; } }
+/* a pergunta da liberação, numa linha própria na largura toda: o título e os botões não saem do lugar. O vão de cima
+   é o respiro dela (a margem negativa cancela o `gap` da cabeça), para abrir e fechar do zero */
+.comparar-pergunta { flex: 0 0 calc(100% + 6px); min-width: 0; margin: -12px -3px -3px; display: grid; grid-template-rows: 1fr; animation: comparar-pergunta var(--medio) var(--suave); }
+.comparar-pergunta > div { min-height: 0; overflow: hidden; }
+.comparar-pergunta .pergunta-liberacao { display: flex; padding: 12px 3px 3px; border-radius: 8px; }
+@media (min-width: 601px) { .comparar-pergunta .pergunta-liberacao { flex-wrap: nowrap; } }
+/* 1062px: daí em diante os botões ficam na linha do título, à direita, e a pergunta acompanha */
+@media (min-width: 1062px) { .comparar-pergunta .pergunta-liberacao { justify-content: flex-end; } }
+.comparar-pergunta.saindo { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--medio) var(--suave), opacity var(--rapido) var(--suave); }
+@keyframes comparar-pergunta { from { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .comparar-pergunta { animation: none; } .comparar-pergunta.saindo { transition: none; } }
 .comparar-gente { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 8px 0 0 23px; font-size: 13px; color: var(--tinta3); }
 .comparar-gente span > span { color: var(--tinta); }
 .comparar-gente .trocado { font-weight: 600; background: linear-gradient(transparent 60%, color-mix(in srgb, var(--ultra) 22%, transparent) 60%); }
