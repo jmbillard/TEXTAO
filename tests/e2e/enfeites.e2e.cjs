@@ -22,7 +22,7 @@
 // NODE_PATH=$(npm root -g) npm run e2e:enfeites
 const assert = require('node:assert/strict');
 const { montar } = require('./hoje/designer.cjs');
-const { bolasCortadas } = require('./coerencia.cjs');
+const { bolasCortadas, irAsPreferencias } = require('./coerencia.cjs');
 const { variantes, esquemasDaRodada, ESTILOS } = require('./variantes.cjs');
 
 let chromium;
@@ -42,7 +42,7 @@ const DIA_1 = '2027-01-01T10:00:00-03:00';
 /** Vai às Preferências da Configuração pelo menu do perfil e devolve o interruptor dos enfeites. */
 async function abrirPreferencias(p) {
   await p.locator('.barra-topo .perfil-botao').click();
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  await irAsPreferencias(p);
   const interruptor = p.getByRole('switch', { name: /Enfeites de Natal/ });
   await interruptor.waitFor();
   return interruptor;

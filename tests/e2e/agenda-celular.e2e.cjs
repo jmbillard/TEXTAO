@@ -20,7 +20,7 @@ const { mkdirSync, writeFileSync } = require('node:fs');
 // #317: com CAPTURAS_317=pasta, as capturas do aviso do filtro das prioridades sem prioridade à vista
 const CAPTURAS_317 = process.env.CAPTURAS_317 || '';
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, rolagemNosCantos, gestoDeLado, gestoVertical, centroDe, semCheckVerde } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, rolagemNosCantos, gestoDeLado, gestoVertical, centroDe, semCheckVerde, irAsPreferencias } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
@@ -1733,12 +1733,12 @@ async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
     à tela de antes. */
 async function mostrarOCodigo(p, ligado) {
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  const passos = await irAsPreferencias(p);
   const interruptor = p.locator('.preferencia-codigo-versoes');
   await interruptor.waitFor();
   if ((await interruptor.getAttribute('aria-checked')) !== String(ligado)) await interruptor.click();
   await p.waitForFunction((v) => document.querySelector('.preferencia-codigo-versoes')?.getAttribute('aria-checked') === v, String(ligado));
-  await p.goBack();
+  await p.evaluate((n) => history.go(-n), passos);
   await p.locator('.secao-trello').first().waitFor();
   await p.waitForTimeout(400);
 }

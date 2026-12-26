@@ -10,12 +10,12 @@ const nomes = (papel: string, extra: Partial<Parameters<typeof caminhosDoMenu>[0
   caminhosDoMenu({ configuracao: () => {}, paginas: paginasDe(papel), novidade: 0, vitrine: false, ...extra }).map((c) => c.nome);
 
 describe('os caminhos do menu do perfil', () => {
-  it('o Administrador: as Preferências, a Configuração e a Vitrine', () => {
-    expect(nomes('admin', { vitrine: true })).toEqual(['Preferências', 'Configuração', 'Vitrine']);
+  it('o Administrador: a Configuração (que abre nas Preferências) e a Vitrine', () => {
+    expect(nomes('admin', { vitrine: true })).toEqual(['Configuração', 'Vitrine']);
   });
 
-  it('o Designer vê páginas além das Preferências: a Configuração aparece', () => {
-    expect(nomes('designer')).toEqual(['Preferências', 'Configuração']);
+  it('quem vê página que pede permissão tem só a Configuração, nunca as duas linhas', () => {
+    expect(nomes('designer')).toEqual(['Configuração']);
   });
 
   it('o Convidado só vê as Preferências', () => {
@@ -24,8 +24,8 @@ describe('os caminhos do menu do perfil', () => {
     expect(caminhosDoMenu({ configuracao: () => {}, paginas: paginasQueVe([]), novidade: 0, vitrine: false }).map((c) => c.nome)).toEqual(['Preferências']);
   });
 
-  it('o Tour desta tela vem primeiro e os Filmes antes das Preferências, quando a tela os tem', () => {
-    expect(nomes('redator', { tour: () => {}, filmes: () => {} })).toEqual(['Tour desta tela', 'Filmes', 'Preferências', 'Configuração']);
+  it('o Tour desta tela vem primeiro e os Filmes antes da Configuração, quando a tela os tem', () => {
+    expect(nomes('redator', { tour: () => {}, filmes: () => {} })).toEqual(['Tour desta tela', 'Filmes', 'Configuração']);
     expect(caminhosDoMenu({ tour: () => {}, configuracao: () => {}, paginas: paginasDe('admin'), novidade: 0, vitrine: false })[0].tour).toBe('desta-tela');
   });
 

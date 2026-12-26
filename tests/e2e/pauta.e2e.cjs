@@ -30,7 +30,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
-const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, ehPedidoAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, ehPedidoAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto, semCheckVerde, semRolagemDeLado, irAsPreferencias } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -214,7 +214,7 @@ const nomesComVersoes = async (l) => (await l.locator('.pauta-nome-com-versoes')
 /** Liga ou desliga "Mostrar o código das versões" nas Preferências da Configuração, pelo menu do perfil. */
 async function mostrarOCodigo(p, ligado) {
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  await irAsPreferencias(p);
   const interruptor = p.locator('.preferencia-codigo-versoes');
   await interruptor.waitFor();
   if ((await interruptor.getAttribute('aria-checked')) !== String(ligado)) await interruptor.click();

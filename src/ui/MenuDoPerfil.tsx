@@ -16,7 +16,7 @@ import { TextoDaBolinha } from './TextoDaBolinha';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
-   Tema e os caminhos (`caminhosDoMenu`: o Tour desta tela, os Filmes, as Preferências, a Configuração e a Vitrine). As
+   Tema e os caminhos (`caminhosDoMenu`: o Tour desta tela, os Filmes, a Configuração ou as Preferências e a Vitrine). As
    outras escolhas de cada pessoa moram na Configuração › Preferências (`PaginaDasPreferencias`). */
 
 /** O miolo do menu: sem `pessoa`, o `children` (o formulário de quem ainda não se identificou) no lugar dela. Na

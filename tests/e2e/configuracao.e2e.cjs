@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { areaDeToque, movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { areaDeToque, movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -326,7 +326,7 @@ async function noComputador(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, depois das Preferências
+  // o item no menu do perfil
   await p.locator('.perfil-botao').click();
   const item = p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' });
   await item.waitFor();
@@ -1228,10 +1228,10 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, 'o Tema sem título');
     assert.equal(await painel.locator('.perfil-link small').count(), 0, 'os caminhos sem descrição');
     assert.equal(await painel.getByText(/conta da empresa|fora das áreas|correção de grafia/i).count(), 0, 'sem a frase da conta, o "Fora das áreas" e a Correção de grafia');
-    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Preferências', 'Configuração', 'Vitrine']);
+    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
-    await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
+    await irAsPreferencias(p);
     await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
     assert.equal(new URL(p.url()).hash, '#/configuracao/preferencias');
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
@@ -1332,7 +1332,7 @@ async function semSerAdministrador(navegador, url) {
   assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
+  assert.deepEqual((await textos(p.locator('.perfil-painel .perfil-link'))).filter((t) => /Preferências|Configuração/.test(t)), ['Configuração']);
   assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403);
   assert.deepEqual(erros, []);
   await ctx.close();
