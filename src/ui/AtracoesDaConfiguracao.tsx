@@ -42,6 +42,7 @@ import { pracasRegistradas, siglasDasPracas, unicaPraca } from '../modelo/pracas
 import { Dobra } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { useRelerComARede } from './aoVivo';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { useDeslize } from './movimentoDasProducoes';
 import { BasesDaEdicao, BotaoDeCopiar, CaminhosDaAtracao } from './CaminhosDaArte';
@@ -107,6 +108,7 @@ export function useAtracoes(ligada: boolean): EstadoDasAtracoes {
       ),
     [],
   );
+  useRelerComARede(ligada && !!falha, () => carregar(true));
   const carregarSem = useCallback(() => lerSemCadastro().then((r) => setSem(r.keys), () => setSem([])), []);
   const carregarTotais = useCallback(
     () =>
@@ -590,6 +592,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
               comeco={nova}
               pastas={pode.pastas}
               avisar={avisar}
+              reler={() => a.carregar(true)}
               criada={async (id, nome, keys) => {
                 setFicha(null);
                 a.setSem((l) => l?.filter((k) => !keys.includes(comoKey(k.key))) ?? l);
@@ -1287,7 +1290,7 @@ export function FichaDaAtracao({
 }
 
 /** A atração nova, no card aberto: o nome, as keys, a categoria, o acervo e os campos das pastas da área. */
-function NovaAtracao({ dados, comeco, pastas, avisar, criada }: { dados: Cadastros; comeco: { nome: string; keys: string[]; claquete?: string }; pastas: PastaDaArea[]; avisar: (t: string) => void; criada: (id: string, nome: string, keys: string[]) => Promise<void> }) {
+function NovaAtracao({ dados, comeco, pastas, avisar, reler, criada }: { dados: Cadastros; comeco: { nome: string; keys: string[]; claquete?: string }; pastas: PastaDaArea[]; avisar: (t: string) => void; reler: () => Promise<unknown>; criada: (id: string, nome: string, keys: string[]) => Promise<void> }) {
   const [atr, setAtr] = useState({ nome: comeco.nome, keys: comeco.keys, categoria: '', acervo: 'proprio' as AcervoDaAtracao, campos: {} as Record<string, string> });
   const [salvando, setSalvando] = useState(false);
   // o nome que a pessoa confirmou ser de outra atração, depois do aviso de que parece uma que já existe (#118)
@@ -1304,6 +1307,8 @@ function NovaAtracao({ dados, comeco, pastas, avisar, criada }: { dados: Cadastr
     } catch (e) {
       if ((e as { status?: number }).status === 409 && e instanceof Error && e.message.includes(' parece ')) setOutra(atr.nome);
       avisar(e instanceof Error ? e.message : 'Não consegui cadastrar.');
+      // sem resposta, pode ter gravado: a lista do servidor é que diz
+      await reler();
     }
     setSalvando(false);
   };

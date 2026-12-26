@@ -501,12 +501,16 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
       return true;
     } catch (e) {
       if (esta === ultimaDaColuna.current && base.current?.dia === dia) {
-        if (base.current.versao === antes.base?.versao) base.current = antes.base;
-        if (naTela && !pendente.current) {
+        const volta = naTela && !pendente.current;
+        // a base volta com a tela: o que o servidor gravou nesse meio não pode parecer tirado pela pessoa
+        if (volta || base.current.versao === antes.base?.versao) base.current = antes.base;
+        if (volta) {
           posicoesAgora.current = antes.posicoes;
           setPosicoes(antes.posicoes);
         }
         setDados((d) => (d?.dia === dia ? { ...d, paraDistribuir: antes.lista } : d));
+        // sem resposta, a ação pode ter gravado: o dia do servidor é que diz
+        void versaoNova(Infinity);
       }
       // a tela pode já estar em outro dia: o erro diz de qual é
       const porque = e instanceof Error ? e.message : String(e);

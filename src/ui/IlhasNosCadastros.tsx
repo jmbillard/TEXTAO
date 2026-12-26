@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { cadastrarIlha, juntarIlhas, lerIlhas, mudarIlha, removerIlha, type CadastroDasIlhas, type IlhaNova } from '../dados/armazenamento';
 import { TIPOS_DE_ILHA, emOrdem, ilhasRepetidas, rotuloDaIlha, type Ilha } from '../modelo/ilhas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { useRelerComARede } from './aoVivo';
 import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 
@@ -37,6 +38,7 @@ export function useIlhas(aberta: boolean, avisar: (t: string) => void) {
   useEffect(() => {
     if (aberta) void carregar();
   }, [aberta, carregar]);
+  useRelerComARede(aberta && !!falha, carregar);
 
   const abrir = (i: Ilha | null) => {
     setMudando(i?.id ?? null);
@@ -49,10 +51,11 @@ export function useIlhas(aberta: boolean, avisar: (t: string) => void) {
       setRecem(i.id);
       avisar(mudando ? `${rotuloDaIlha(i)} mudada.` : `${rotuloDaIlha(i)} cadastrada.`);
       abrir(null);
-      await carregar();
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e));
     } finally {
+      // também na falha: sem resposta, pode ter gravado
+      await carregar();
       setSalvando(false);
     }
   };

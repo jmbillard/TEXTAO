@@ -31,6 +31,18 @@ export function relerComAAbaAVista(ler: () => void, cadaMs: number): () => void 
   };
 }
 
+/** A lista que não deu para ler (`falhou`) é lida de novo quando a rede volta. */
+export function useRelerComARede(falhou: boolean, reler: () => unknown) {
+  const relerAgora = useRef(reler);
+  relerAgora.current = reler;
+  useEffect(() => {
+    if (!falhou) return;
+    const deNovo = () => void relerAgora.current();
+    window.addEventListener('online', deNovo);
+    return () => window.removeEventListener('online', deNovo);
+  }, [falhou]);
+}
+
 export interface OpcoesDoAoMudar {
   aoVoltar?: boolean;
   aoFocar?: boolean;

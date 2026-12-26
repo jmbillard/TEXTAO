@@ -103,6 +103,34 @@ async function noComputador(navegador, s, tema) {
   console.log(`ok: cadastros ${nome}: a aba Cadastros, designer, editor com key e redator, sem o Teable; a lupa`);
 }
 
+/** A rede cai depois de o servidor gravar: o cadastro aparece na lista sem recarregar a página, e com a rede de fora, quando ela volta. */
+async function aRespostaQueSePerdeu(navegador, s) {
+  const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas');
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Cadastros"]').click();
+  await escolher(p, 'Redatores');
+  const noServidor = (nome) => s.db.prepare("SELECT count(*) AS n FROM cadastro_registros WHERE tabela = 'redatores' AND campos LIKE ?").get(`%${nome}%`).n;
+  await p.route((u) => u.pathname === '/api/cadastros/redatores', async (r) => (await r.fetch(), await r.abort()));
+  await cadastrar(p, 'Redatores', 'Davi Lemos', '');
+  assert.equal(await p.locator(`${ABA} .cfg-cad-novo input[aria-label="Nome"]`).inputValue(), 'Davi Lemos', 'o que a pessoa digitou fica');
+  await p.locator(`${ABA} .cfg-cad-novo .botao-texto`, { hasText: 'cancelar' }).click();
+
+  // com a leitura também sem rede
+  const semLeitura = (r) => r.abort();
+  const daLista = (u) => u.pathname === '/api/cadastros';
+  await p.route(daLista, semLeitura);
+  await p.locator(`${ABA} .cfg-mais-pessoa`).click();
+  await p.locator(`${ABA} .cfg-cad-novo input[aria-label="Nome"]`).fill('Iara Nunes');
+  await p.locator(`${ABA} .cfg-cad-novo .botao.primario`).click();
+  await p.locator(`${ABA} .cfg-falha`).waitFor();
+  assert.equal(noServidor('Iara Nunes'), 1);
+  await p.unroute(daLista, semLeitura);
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.locator(`${ABA} .cfg-tp-linha b`, { hasText: 'Iara Nunes' }).waitFor();
+  assert.deepEqual(erros, [], 'a resposta que se perdeu: erros na página');
+  await ctx.close();
+  console.log('ok: a resposta do cadastrar que se perdeu: o cadastro aparece sem recarregar a página');
+}
+
 async function pegar(navegador, s, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   // uma Produção na Entrada, sem card (nada do Trello)
@@ -152,6 +180,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const tema of esquemasDaRodada()) await noComputador(navegador, s, tema);
+    await aRespostaQueSePerdeu(navegador, s);
     for (const tema of esquemasDaRodada()) await pegar(navegador, s, tema);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s, tema);
   } finally {

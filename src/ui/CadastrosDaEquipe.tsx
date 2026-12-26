@@ -17,6 +17,7 @@ import {
   type RedatorCadastro,
 } from '../dados/armazenamento';
 import { casaComOTermo } from '../modelo/correcaoDeGrafia';
+import { useRelerComARede } from './aoVivo';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
@@ -73,6 +74,7 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
       (e: Error) => setFalha(e.message || 'Não consegui ler os cadastros.'),
     );
   useEffect(() => void reler(), []);
+  useRelerComARede(!!falha, reler);
   // os membros do quadro (#432): só com o Trello conectado a coluna aparece
   const [membros, setMembros] = useState<MembroDoTrello[] | null>(null);
   useEffect(() => {
@@ -106,6 +108,8 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
       return true;
     } catch (e) {
       avisar((e as Error).message || 'Não consegui gravar.');
+      // sem resposta, pode ter gravado: a lista do servidor é que diz
+      await reler();
       return false;
     }
   };

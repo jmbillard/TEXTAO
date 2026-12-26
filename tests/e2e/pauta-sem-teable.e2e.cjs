@@ -634,6 +634,24 @@ async function comOServidorLento(navegador, url, api, db) {
   await nasProducoes(FEIRA).waitFor();
   assert.deepEqual(await gravadas(), [ARRAIAL], 'a que falhou não foi gravada');
 
+  // a que gravou e ficou sem resposta (a rede caiu) aparece em "Para distribuir", sem recarregar a página
+  falhar = false;
+  const semResposta = async (r) => (await r.fetch(), await new Promise((ok) => setTimeout(ok, 1500)), await r.abort());
+  const doEscolher = (u) => u.pathname === '/api/montar-pauta/escolher';
+  await p.route(doEscolher, semResposta);
+  const perdida = p.waitForEvent('requestfailed', (r) => doEscolher(new URL(r.url())));
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await perdida;
+  await p.waitForTimeout(1500);
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).waitFor({ timeout: 5000 });
+  await nasProducoes(FEIRA).waitFor({ state: 'detached' });
+  assert.deepEqual(await gravadas(), [ARRAIAL, FEIRA].sort(), 'a sem resposta foi gravada uma vez');
+  await p.unroute(doEscolher, semResposta);
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: /^Tirar .* de Para distribuir$/ }).click();
+  await nasProducoes(FEIRA).waitFor();
+  assert.deepEqual(await gravadas(), [ARRAIAL]);
+  falhar = true;
+
   // a que não gravou volta também ao "para escalar"
   await p.goto(`${url}#/pauta/dia/${hoje}`);
   await mostrarTodas(p);
