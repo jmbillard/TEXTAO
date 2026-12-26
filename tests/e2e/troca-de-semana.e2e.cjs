@@ -411,11 +411,13 @@ const tocar = (p, sentido) => p.evaluate((nome) => document.querySelector(`butto
 
 /** Numa janela baixa, com a página rolada, trocando pela seta, pelo teclado e pelo gesto. Com a seta à vista, nada sai do
     lugar em quadro nenhum. Com ela fora da janela, a semana nova aparece do começo, e o cabeçalho dos dias, preso no alto, não
-    anda. Nos dois casos, a semana que tem claquete mostra ao menos uma. */
+    anda. Nos dois casos, a semana que tem claquete mostra ao menos uma, ou o começo do dia aberto. */
 async function conferirOCabecalhoPreso(falhas, p, caso) {
   const era = p.viewportSize();
   await p.setViewportSize({ width: era.width, height: 600 });
-  const modos = [['a seta', (n) => p.evaluate((n) => document.querySelector(`button[aria-label="${n > 0 ? 'Próxima semana' : 'Semana anterior'}"]`).click(), n)], ['o teclado', (n) => p.keyboard.press(n > 0 ? 'ArrowRight' : 'ArrowLeft')], ['o gesto', (n) => gesto(p, 'pauta', -n)]];
+  const modos = [['a seta', (n) => p.evaluate((n) => document.querySelector(`button[aria-label="${n > 0 ? 'Próxima semana' : 'Semana anterior'}"]`).click(), n)], ['o teclado', (n) => p.keyboard.press(n > 0 ? 'ArrowRight' : 'ArrowLeft')], ['o gesto', (n) => (era.width > 700 ? gestoDeLado(p, { x: era.width / 2, y: 300 }, n) : dedoDeLado(p, { x: n > 0 ? 300 : 80, y: 300 }, { x: n > 0 ? 80 : 300, y: 300 }))]];
+  // os dois dedos do gesto também descem a página um pouco (gestoDeLado)
+  const folga = (modo) => (modo === 'o gesto' && era.width > 700 ? 10 : 1);
   for (const [modo, trocar] of modos)
     for (const setaAVista of [true, false])
       for (const n of [1, -1]) {
@@ -427,7 +429,7 @@ async function conferirOCabecalhoPreso(falhas, p, caso) {
         await p.evaluate(() => {
           const ler = () => ({ cabecalho: document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().top, seta: document.querySelector('.semana-setas').getBoundingClientRect(), y: scrollY });
           const antes = ler();
-          const m = (window.medidas = { aVista: antes.seta.bottom > 0 && antes.seta.top < innerHeight, preso: document.querySelector('.sanfona').getBoundingClientRect().top < 0, cabecalho: 0, seta: 0, rolou: 0, ligada: true });
+          const m = (window.medidas = { aVista: antes.seta.bottom > 0 && antes.seta.top < innerHeight, preso: document.querySelector('.sanfona').getBoundingClientRect().top < 0, cabecalho: 0, seta: 0, rolou: 0, ligada: true, semana: document.querySelector('.sanfona [data-coluna-dia]').dataset.colunaDia });
           const olhar = () => {
             const v = ler();
             m.cabecalho = Math.max(m.cabecalho, Math.abs(v.cabecalho - antes.cabecalho));
@@ -443,13 +445,15 @@ async function conferirOCabecalhoPreso(falhas, p, caso) {
           window.medidas.ligada = false;
           const pe = document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().bottom;
           const itens = [...document.querySelectorAll('.sanfona .pauta-item')].map((e) => e.getBoundingClientRect()).filter((r) => r.height);
-          return { ...window.medidas, topo: document.querySelector('.sanfona').getBoundingClientRect().top, vazia: itens.length > 0 && !itens.some((r) => r.bottom > pe + 10 && r.top < innerHeight - 10) };
+          const comeco = document.querySelector('.sanfona-aberto').getBoundingClientRect().top;
+          return { ...window.medidas, trocou: document.querySelector('.sanfona [data-coluna-dia]').dataset.colunaDia !== window.medidas.semana, topo: document.querySelector('.sanfona').getBoundingClientRect().top, vazia: (comeco < pe - 10 || comeco > innerHeight - 40) && !itens.some((r) => r.bottom > pe + 10 && r.top < innerHeight - 10) };
         });
         const nome = `${caso} · rolada, com ${modo} (${n}), a seta ${setaAVista ? 'à vista' : 'fora da janela'}`;
         const ruins = [];
+        if (!m.trocou) ruins.push('a semana não trocou');
         if (m.vazia) ruins.push('nenhuma claquete à vista');
-        if (m.aVista && Math.max(m.cabecalho, m.seta, m.rolou) > 1) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, a seta ${Math.round(m.seta)} e a página ${Math.round(m.rolou)}`);
-        if (!m.aVista && m.preso && (m.cabecalho > 1 || Math.abs(m.topo) > 1)) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, e a semana ficou em ${Math.round(m.topo)}`);
+        if (m.aVista && Math.max(m.cabecalho, m.seta, m.rolou) > folga(modo)) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, a seta ${Math.round(m.seta)} e a página ${Math.round(m.rolou)}`);
+        if (!m.aVista && m.preso && (m.cabecalho > 1 || Math.abs(m.topo) > folga(modo))) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, e a semana ficou em ${Math.round(m.topo)}`);
         dizer(falhas, nome, ruins);
         // quem rola para cima solta a altura que segurava a página, sem salto: a página anda só o que a pessoa rolou
         const salto = await p.evaluate(async () => {
