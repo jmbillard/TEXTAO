@@ -2549,7 +2549,7 @@ as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que
 a bolinha e o resto (**Pauta**; o **Montar a pauta** não é caminho do topo, #286: entra pelo "Montar a
 pauta →" na cabeça da Pauta, só para quem monta a pauta) (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
-edição. A Configuração (que inclui os Padeiros) e as Preferências ficam no menu do perfil, fora das áreas; as Duplicadas saíram de lá
+edição. A Configuração (que inclui os Padeiros e, na primeira página, as Preferências) fica no menu do perfil, fora das áreas; quem só tem as Preferências vê "Preferências" no lugar dela; as Duplicadas saíram de lá
 e são uma aba das **Pendências** (#604).
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)
 
@@ -2578,7 +2578,7 @@ _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 A primeira página da **Configuração**, que toda pessoa vê (até o Convidado e sem servidor): o tema, o estilo, a textura
 do papel, o código das versões, os enfeites, a cor e o cursor de quem usa. Cada escolha fica guardada num lugar: o
 tema, os enfeites e o cursor só neste navegador; a textura, o estilo e o código das versões nas **preferências da
-pessoa**; a cor no servidor, à parte (`/api/eu/cor`). O menu do perfil tem só o tema e o caminho até ela.
+pessoa**; a cor no servidor, à parte (`/api/eu/cor`). O menu do perfil tem só o tema e um caminho até ela: a **Configuração** ou, para quem não vê outra página, **Preferências**.
 _Evitar_: configurações (a Configuração é a tela; as Preferências, uma página dela)
 
 **Preferências da pessoa**:

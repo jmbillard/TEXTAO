@@ -760,3 +760,19 @@ async function folgaDaLetra(p, letra, caixa) {
   }, [png, clip.height]);
 }
 module.exports.folgaDaLetra = folgaDaLetra;
+
+/**
+ * Vai às Preferências pelo menu do perfil aberto: a linha é a "Configuração" (que abre nelas ou, no celular, na lista
+ * das páginas) ou, para quem só tem elas, "Preferências". Devolve quantos passos do histórico o voltar precisa.
+ */
+async function irAsPreferencias(p) {
+  const linha = p.locator('.perfil-painel .perfil-link', { hasText: /^\s*(Configuração|Preferências)\s*$/ });
+  await linha.click();
+  const pagina = p.locator('.cfg[data-pagina="preferencias"]');
+  const naLista = p.locator('.cfg-pag[data-pagina="preferencias"]');
+  await pagina.or(naLista).first().waitFor();
+  if (await pagina.count()) return 1;
+  await naLista.click();
+  return 2;
+}
+module.exports.irAsPreferencias = irAsPreferencias;

@@ -15,7 +15,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { semCheckVerde } = require('../coerencia.cjs');
+const { semCheckVerde, irAsPreferencias } = require('../coerencia.cjs');
 
 const { MARINA, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
@@ -73,7 +73,7 @@ async function abrirPreferencias(p, sufixo) {
   });
   assert.ok(largura.sobra <= 1, `${sufixo}: no menu, o Tema vai até a borda direita (sobram ${largura.sobra} px)`);
   assert.ok(largura.outras.every((l) => l < largura.escolhida && l <= 44), `${sufixo}: no menu, só a escolhida estica (${largura.escolhida} px; as outras ${largura.outras.join(', ')} px)`);
-  await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
+  await irAsPreferencias(p);
   await p.locator('.cfg[data-pagina="preferencias"] .escolha-tema').first().waitFor();
 }
 async function capturar(p, nome) {

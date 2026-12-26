@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -519,7 +519,7 @@ async function abrirPreferencias(p, noMenu) {
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
   if (noMenu) await noMenu();
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  await irAsPreferencias(p);
   await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
 }
 
