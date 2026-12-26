@@ -1581,7 +1581,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (max-width: 600px) { .ficha-versao .so-celular { display: inline-flex; } }
 /* "Substituir a anterior" pergunta se a chamada já foi liberada para exibição (#166): a pergunta e os três botões
    numa linha, que quebra se não couber */
-.pergunta-liberacao { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.pergunta-liberacao { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; }
 .pergunta-liberacao-texto { font-weight: 600; color: var(--tinta); }
 .ficha-versao .pergunta-liberacao-texto { flex: 1 1 100%; }
 
