@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { diaDaPautaAgora } from '../src/modelo/pauta';
 import { porProducoes } from './fixtures/producoes-falsas';
 
 const CHEFE = 'chefe@empresa.com';
@@ -208,7 +209,7 @@ describe('o "para escalar" de quem monta', () => {
     const { db, chefe } = await subir();
     porProducoes(db, [NOVELA, SHOW, GALA], { perto: hoje });
     await doisDias(chefe);
-    await montar(chefe, mais(hoje, -1), [posicao('o-1', '', [{ id: 'd-ontem', texto: GALA }])]);
+    await montar(chefe, mais(diaDaPautaAgora(), -1), [posicao('o-1', '', [{ id: 'd-ontem', texto: GALA }])]);
     const lerComDia = async () => ((await (await chefe('/api/pauta/para-escalar')).json()) as { comDia: Linha[] }).comDia.map((l) => [l.dia, l.texto]);
     expect(await lerComDia()).toEqual([[AMANHA, `${NOVELA} (AH)`], [AMANHA, SHOW]]);
     await levar(chefe, { claquete: SHOW, dia: DEPOIS, editor: 'Elis Furtado', de: SEM_EDITOR });
