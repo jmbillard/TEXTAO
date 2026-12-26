@@ -18,7 +18,8 @@ const D1 = mais(hoje, 1);
 const D2 = mais(hoje, 2);
 const daClaquete = mais(hoje, 3);
 const F = `Feira Azul ${Number(daClaquete.slice(8))}/${Number(daClaquete.slice(5, 7))}`;
-type Praca = 'G5' | 'SP' | 'RJ' | 'IN';
+/** '' é o card sem a praça gravada: vale a do nome. */
+type Praca = 'G5' | 'SP' | 'RJ' | 'IN' | '';
 type Manda = 'PROMeiro' | 'Teable';
 type NaPauta = [dia: string, editor: string, texto: string];
 type Linha = { id: string; dia: string; tipo: string; editor: string; texto: string; nome?: string; producoes?: { id: string }[]; editada?: true; etiquetas?: string[] };
@@ -86,6 +87,9 @@ const CASOS: [string, Partial<Record<Praca, string>>, string, [string, Praca][]]
   ['a A depois do traço', { SP: F }, `${F} - A`, [[`${F} SP`, 'SP']]],
   ['RIO', { G5: F, RJ: F }, `RIO ${F}`, [[`RIO ${F}`, 'RJ']]],
   ['o card do Rio chamado RJ', { RJ: `${F} RJ` }, `RIO ${F}`, [[`RIO ${F}`, 'RJ']]],
+  ['o card do Rio só no nome', { '': `${F} RJ` }, `RIO ${F}`, [[`RIO ${F}`, '']]],
+  ['o card do Rio só no nome, com o código solto', { '': `${F} AH RJ` }, `${F} AH RJ`, [[`RIO ${F} (AH)`, '']]],
+  ['o card de SP só no nome', { '': `${F} SP` }, F, [[`${F} SP`, '']]],
   ['a linha do Rio escrita RJ', { RJ: F }, `${F} RJ`, [[`RIO ${F}`, 'RJ']]],
   ['IN', { G5: F, IN: F }, `${F} IN`, [[`${F} IN`, 'IN']]],
   ['PRACAS', { G5: F, SP: F }, `${F} PRACAS`, [[F, 'G5'], [`${F} SP`, 'SP']]],

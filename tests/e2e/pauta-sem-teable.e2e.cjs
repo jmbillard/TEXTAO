@@ -292,7 +292,7 @@ async function codigoDasVersoes(navegador, url, db) {
   await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `${FESTA} (AH)` }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: SHOW }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: `${SHOW} (H)` }).waitFor();
-  await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `${SOLTA_NO_DIA} RJ (AH)` }).waitFor();
+  await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `RIO ${SOLTA_NO_DIA} (AH)` }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: `${SOLTA} (AH)` }).waitFor();
   await capturar(p, 'codigo-hoje-ligado');
   assert.deepEqual(erros, [], 'sem erro na página');
