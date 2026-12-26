@@ -2,7 +2,9 @@
 /* A Pauta com a praça, ida e volta: ler, gravar o Montar sem mexer em nada, publicar e ler de novo dá a mesma pauta, sem
    linha que some, dobra ou troca de praça. Cada caso roda com o PROMeiro mandando no dia (a pauta veio da carga inicial),
    com o Teable mandando e com a virada ligada, e em cada um com o dia publicado e sem publicar. Nomes fictícios. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { diaDaPautaAgora, type LinhaDaPauta } from '../src/modelo/pauta';
+import { semEditorPorDia } from '../src/modelo/diaDaPauta';
 import { D1, D2, F, mais, posicao, subir, type Dia, type Manda, type Praca } from './fixtures/pauta-de-mentira';
 
 /** Os casos: os cards, como a pauta escreve, e o que a Pauta mostra ([nome, praça do card]). */
@@ -131,6 +133,28 @@ describe('com o Teable mandando no dia já publicado', () => {
     await s.publicar(D1);
     await s.pedir('/api/pauta/escalar', { claquete: F, dia: D1, editor: 'Elis Furtado', de: { dia: D1, editor: '' } });
     expect(s.ler(await s.doDia(D1))).toEqual([[D1, 'Elis Furtado', F, 'G5']]);
+  });
+});
+
+describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('de madrugada, com o %s mandando: a tela e o servidor têm o mesmo "hoje"', (manda) => {
+  afterEach(() => void vi.useRealTimers());
+
+  it.each([['02:00', D1], ['05:59', D1], ['06:00', D2]])('às %s, cada claquete sem editor aparece num lugar só: no dia que passou ou no Para escalar', async (hora, hojeDaPauta) => {
+    const s = await subir({ manda, cards: { G5: F, SP: F }, pauta: [[D1, '', F], [D2, '', `${F} SP`]] });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${D2}T${hora}:00-03:00`));
+    const hoje = diaDaPautaAgora();
+    expect(hoje).toBe(hojeDaPauta);
+    // a tela: o que falta de hoje em diante vai na lista de cima; o dia que passou mostra o dele
+    const noParaEscalar = async () => semEditorPorDia((await s.pedir<{ comDia: LinhaDaPauta[] }>('/api/pauta/para-escalar')).comDia, hoje, hoje).map((l) => l.dia);
+    const noDiaQuePassou = async () => (await Promise.all([D1, D2].map((d) => s.doDia(d)))).flat().filter((l) => l.tipo === 'claquete' && !l.editor && l.dia < hoje).map((l) => l.dia);
+    expect([await noParaEscalar(), await noDiaQuePassou()]).toEqual(hojeDaPauta === D1 ? [[D1, D2], []] : [[D2], [D1]]);
+    // "Pôr em…" no dia da pauta vale na mesma hora
+    await s.gravar(hoje, { posicoes: [posicao('b', 'Elis Furtado', [])] as Dia['posicoes'] });
+    const claquete = hoje === D1 ? F : `${F} SP`;
+    await s.pedir('/api/pauta/escalar', { claquete, dia: hoje, editor: 'Elis Furtado', de: { dia: hoje, editor: '' } });
+    expect(await noParaEscalar()).not.toContain(hoje);
+    expect((await s.doDia(hoje)).map((l) => l.editor)).toEqual(['Elis Furtado']);
   });
 });
 

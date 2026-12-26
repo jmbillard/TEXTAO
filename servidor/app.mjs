@@ -20,7 +20,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, comOCardDeOutraPraca, cruzarComAProducao, diasDoCard, lerVersoesConhecidas, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, resumoDaProducao, segundaDaSemana, soAsQueCasam, temLugarNaPauta } from '../src/modelo/pauta.ts';
+import { chaveNoDia, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, comOCardDeOutraPraca, cruzarComAProducao, diaDaPautaAgora, diasDoCard, lerVersoesConhecidas, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, producoesComDia, recusaDaPreferenciaDaPauta, resumoDaPauta, resumoDaProducao, segundaDaSemana, soAsQueCasam, temLugarNaPauta } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -1489,7 +1489,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * dia. Tem dia a que casa com uma linha da pauta perto de hoje: o rascunho e o "Para distribuir" do Montar, os dias
    * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele).
    */
-  /** `comDia`: as claquetes que têm dia, de hoje em diante, e ainda estão sem editor, como as linhas da Pauta de quem a
+  /** `comDia`: as claquetes que têm dia, do dia da pauta em diante, e ainda estão sem editor, como as linhas da Pauta de quem a
       monta. */
   async function claquetesParaEscalar() {
     const hoje = diaEmSaoPaulo();
@@ -1512,7 +1512,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
     }
     const comDia = producoesComDia(cruzarComAProducao(linhas, producoesPerto(primeiro), semPracaDaPauta, pracas));
-    const daqui = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(hoje)) / 86_400_000) + 1 }, (_, i) => diaVizinho(hoje, i));
+    // as que já têm dia, do dia da pauta em diante, o mesmo "hoje" da tela: ele vira às 6h, e não à meia-noite
+    const daPauta = diaDaPautaAgora();
+    const daqui = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(daPauta)) / 86_400_000) + 1 }, (_, i) => diaVizinho(daPauta, i));
     const adiante = new Set(daqui);
     const valem = comAsQueValem(diasPublicados);
     const juntas = juntarPorPraca(deFora, valem, dosDias);
