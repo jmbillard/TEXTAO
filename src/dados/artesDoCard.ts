@@ -139,6 +139,10 @@ export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [], ed
 const proximoFogo = (f: ArteDoCard['fogo']): ArteDoCard['fogo'] => (f === 3 ? 1 : ((f + 1) as 2 | 3));
 const proximaIa = (a: ArteDoCard): ArteDoCard => ({ ...a, ia: proximoUsoDeIa(a.ia ?? 0) });
 const nova = (nome: string): ArteDoCard => ({ nome, itens: [nome], feita: false, fogo: 1 });
+/** O nome que o pedido tira do card, ou null. */
+const nomeQueSai = (p: PedidoDasArtes): string | null => (p.tipo === 'arte' && p.acao === 'apagar' ? p.arte : p.tipo === 'renomear' ? p.antes : p.tipo === 'apontar' ? (p.desfazendo ? p.duvida.texto : p.arte) : null);
+/** O nome que o pedido inclui no card, ou null. */
+const nomeQueEntra = (p: PedidoDasArtes): string | null => (p.tipo === 'alteracao' ? comOPrefixo(p.texto) : p.tipo === 'arte' && p.acao === 'incluir' ? p.arte : null);
 /** A arte com a pessoa posta ou tirada (#541); a que fica sem ninguém fica sem a lista. */
 const comDesigner = (a: ArteDoCard, designer: string, entra: boolean): ArteDoCard => {
   const designers = entra ? porNaArte(a.designers ?? [], designer) : tirarDaArte(a.designers ?? [], designer);
@@ -153,6 +157,8 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   // a fila do card: a vez do último pedido e quantos estão a caminho
   let ultimo = 0;
   let aCaminho = 0;
+  // os pedidos a caminho que tiram uma arte do nome dela (apagar, renomear, apontar): incluir a mesma espera por eles
+  const saindo = new Set<{ chaves: readonly string[]; acabou: Promise<void> }>();
   const porReler = new Set<() => void>();
   const relerSeParou = () => {
     if (aCaminho) return;
@@ -192,12 +198,31 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
   };
 
+  const chavesDe = (a: ArteDoCard) => [a.nome, ...a.itens].map(chaveDeArte);
+  /** Guarda que o pedido tira a arte `nome` do card, até ele acabar; devolve o "acabou". */
+  const tirando = (nome: string, l: Lista) => {
+    let acabar = () => {};
+    const acabou = new Promise<void>((ok) => (acabar = ok));
+    const a = l.artes.find((x) => x.nome === nome);
+    const esta = { chaves: a ? chavesDe(a) : [chaveDeArte(nome)], acabou };
+    saindo.add(esta);
+    return () => {
+      saindo.delete(esta);
+      acabar();
+    };
+  };
+
   /** Uma mudança: na hora, o pedido na fila e a resposta (ou a recusa, que volta a lista ao que era). */
   const agir = async (oQue: string, pedido: PedidoDasArtes, naHora?: (l: Lista) => Lista): Promise<Resultado & { resposta?: RespostaDasArtes; /** a arte incluída já está no card, e a lista é a dele */ jaExiste?: boolean }> => {
     const antes = lista();
     const vez = entrar();
+    const tira = nomeQueSai(pedido);
+    const saiu = tira === null ? null : tirando(tira, antes);
     if (naHora) tomar(naHora(antes));
     try {
+      const inclui = nomeQueEntra(pedido);
+      const espera = inclui === null ? [] : [...saindo].filter((s) => s.chaves.includes(chaveDeArte(inclui)));
+      if (espera.length) await Promise.all(espera.map((s) => s.acabou));
       const r = await adaptador.pedir(pedido);
       chegou(r, vez.ultimo());
       return { ok: true, aviso: r.aviso ?? '', resposta: r };
@@ -208,6 +233,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       else tomar(antes);
       return { ok: false, jaExiste, aviso: `Não ${oQue}: ${e instanceof Error && e.message ? e.message : SEM_RESPOSTA}` };
     } finally {
+      saiu?.();
       vez.sair();
     }
   };
@@ -217,7 +243,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       perdeu, ou outra pessoa a pôs) vale como incluída. */
   const porNoCard = async (oQue: string, pedido: PedidoDasArtes, nome: string): Promise<Resultado> => {
     const k = chaveDeArte(nome);
-    const jaVia = lista().artes.some((a) => [a.nome, ...a.itens].some((x) => chaveDeArte(x) === k));
+    const jaVia = lista().artes.some((a) => chavesDe(a).includes(k));
     const r = await agir(oQue, pedido, comArtes((l) => [...l, nova(nome)]));
     return r.jaExiste && !jaVia ? NADA : so(r);
   };
