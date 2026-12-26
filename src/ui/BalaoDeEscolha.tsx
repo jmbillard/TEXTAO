@@ -457,6 +457,55 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
   );
 }
 
+/** O valor fora das opções, escrito num campo embaixo delas (a hora do prazo): sem a lupa e sem ganhar o foco ao abrir
+    (no celular, o teclado não sobe sozinho). Quem o usa confere o texto: o inválido não muda nada. */
+export interface CampoLivre {
+  rotulo: string;
+  placeholder: string;
+  inputMode?: 'numeric';
+  maxLength?: number;
+  usar: (texto: string) => void;
+}
+
+/** O campo do `CampoLivre`: o Enter e a saída do campo (o Tab, o clique fora) usam o escrito; o Esc o descarta. */
+function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
+  const [texto, setTexto] = useState('');
+  const pendente = useRef('');
+  const usar = useRef(campo.usar);
+  usar.current = campo.usar;
+  const escrever = (t: string) => {
+    pendente.current = t;
+    setTexto(t);
+  };
+  const aplicar = () => {
+    const t = pendente.current;
+    if (!t) return;
+    escrever('');
+    usar.current(t);
+  };
+  // o clique fora pode tirar o balão da tela antes de o campo perder o foco: o escrito vale na saída
+  useEffect(() => () => void (pendente.current && usar.current(pendente.current)), []);
+  return (
+    <label className="cfg-escolher-busca cfg-escolher-campo">
+      <input
+        inputMode={campo.inputMode}
+        maxLength={campo.maxLength}
+        value={texto}
+        placeholder={campo.placeholder}
+        aria-label={campo.rotulo}
+        onChange={(e) => escrever(e.target.value)}
+        onBlur={aplicar}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') pendente.current = '';
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          aplicar();
+        }}
+      />
+    </label>
+  );
+}
+
 /**
  * A escolha de uma opção no lugar do `<select>` do navegador (#264): a pílula com o valor e a setinha (a mesma do papel
  * da pessoa nas Pessoas) que abre o `BalaoDeEscolha`, preso a ela, com as opções; escolher fecha o balão. A busca só
@@ -475,10 +524,11 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
  * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
  * @param margem o seletor da caixa em volta de onde a lista não sai pela esquerda (o grupo da coluna, o turno)
+ * @param campo o campo do valor livre embaixo das opções (`CampoLivre`)
  * @param pelaEsquerda a lista abre alinhada pela esquerda da pílula (a pílula à esquerda da página, o Estilo nas
  *   Preferências), quando cabe; sem ele, ou sem espaço à direita, pela direita
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular, pelaEsquerda, margem }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean; pelaEsquerda?: boolean; margem?: string }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular, pelaEsquerda, margem, campo }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean; pelaEsquerda?: boolean; margem?: string; campo?: CampoLivre }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -574,6 +624,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
             return o && { id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: false };
           })}
           noPeNoCelular={noPeNoCelular}
+          pe={campo && <CampoDoValorLivre campo={campo} />}
           pelaEsquerda={pelaEsquerda}
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}

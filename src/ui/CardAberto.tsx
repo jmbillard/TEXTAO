@@ -132,8 +132,9 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
     const tecla = (e: KeyboardEvent) => {
       // o Tab fica preso no card aberto (#266, o aria-modal): nem a página de trás, nem fora dele
       if (e.key === 'Tab' && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey) return tabNoCard(e);
-      // um menu ou um campo aberto dentro do painel trata o Esc antes
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // um menu ou um campo aberto dentro do painel trata o Esc antes; com um balão aberto (no corpo da página), o Esc é
+      // dele: um por vez
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.cfg-escolher')) return;
       e.preventDefault();
       pedirParaFechar();
     };

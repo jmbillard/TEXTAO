@@ -5,6 +5,7 @@ import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
 import { exportar, pendencias } from '../modelo/exportar';
 import type { ProducaoCompleta, Roteiro } from '../modelo/tipos';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone, LogoDoTrello } from './icones';
 import { Riscado } from './Riscado';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
@@ -26,15 +27,25 @@ interface Props {
    roteiro é a versão nova de outro que ainda está na fila, a versão anterior. */
 type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
 type Opcao = { id: Resposta; nome: string; dica: string };
-const OPCOES_PRODUCAO: Opcao[] = [
-  { id: 'v2', nome: 'Atualizar o card', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' },
-  { id: 'outro', nome: 'Novo card', dica: 'Ao mandar, vira um card novo' },
-  { id: 'mesmo', nome: 'Ignorar', dica: 'Não manda nada: liga ao card que já existe e volta para a fila' },
-];
+const ATUALIZAR: Opcao = { id: 'v2', nome: 'Atualizar o card e revisar', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' };
+const NOVO: Opcao = { id: 'outro', nome: 'Novo card e revisar', dica: 'Ao mandar, vira um card novo' };
+const IGNORAR: Opcao = { id: 'mesmo', nome: 'Ignorar e voltar', dica: 'Não manda nada: liga ao card que já existe e volta para a fila' };
 const OPCOES_FILA: Opcao[] = [
-  { id: 'manter', nome: 'Manter as duas', dica: 'As duas versões ficam na fila' },
-  { id: 'substituir', nome: 'Substituir a anterior', dica: 'Fica a nova, com os tipos de arte, o editor e as marcas da anterior' },
+  { id: 'manter', nome: 'Manter as duas e revisar', dica: 'As duas versões ficam na fila' },
+  { id: 'substituir', nome: 'Substituir a anterior e revisar', dica: 'Fica a nova, com os tipos de arte, o editor e as marcas da anterior' },
 ];
+
+/**
+ * Os botões da decisão, na ordem da tela: cada um já executa. Na versão nova da fila nenhum é o principal (a
+ * substituição apaga a anterior, B-S2 da auditoria de 22/12/2026). Com o que já está na produção da arte, o principal
+ * vai por último: atualizar o card, ou ignorar quando os dois são iguais.
+ * @param mesmo o texto e as artes iguais dos dois lados
+ */
+export function botoesDaDecisao({ daFila, mesmo }: { daFila: boolean; mesmo: boolean }): (Opcao & { principal?: true })[] {
+  if (daFila) return OPCOES_FILA;
+  const [primeiro, segundo, principal] = mesmo ? [NOVO, ATUALIZAR, IGNORAR] : [IGNORAR, NOVO, ATUALIZAR];
+  return [primeiro, segundo, { ...principal, principal: true }];
+}
 
 /** O que a comparação precisa do lado de lá, venha da produção da arte ou da versão anterior. */
 type LadoDeLa = { texto: string; artes: string[]; redator?: string };
@@ -43,19 +54,10 @@ const ladoDoRoteiro = (r: Roteiro): LadoDeLa => {
   return { texto: s.texto.completo, artes: s.artes.map((a) => a.texto), redator: r.meta.redator };
 };
 
-/**
- * A escolha que vale e o que o botão diz (B-S2, a auditoria de 22/12/2026). Na versão nova da fila, nada vem marcado: a
- * decisão que apaga a anterior não chega escolhida, e o botão fica apagado até a pessoa escolher, dizendo o que vai
- * fazer ("Substituir e revisar"). Com o que já está na produção da arte, sem escolha vale atualizar o card, ou ignorar
- * quando os dois são iguais.
- * @param escolha o que a pessoa escolheu (null antes do primeiro toque)
- * @param mesmo o texto e as artes iguais dos dois lados
- */
-export function decisaoDaComparacao({ daFila, escolha, mesmo }: { daFila: boolean; escolha: Resposta | null; mesmo: boolean }): { opcao: Resposta | null; rotulo: string } {
-  const opcao = escolha ?? (daFila ? null : mesmo ? 'mesmo' : 'v2');
-  const rotulo = opcao === 'mesmo' ? 'Voltar para a fila' : opcao === 'substituir' ? 'Substituir e revisar' : opcao === 'manter' ? 'Manter as duas e revisar' : 'Revisar';
-  return { opcao, rotulo };
-}
+const VISTAS = [
+  { id: 'texto' as const, nome: 'Diferenças', icone: <Icone nome="corrido" tam={14} traco={2} /> },
+  { id: 'original' as const, nome: 'Originais', icone: <Icone nome="arquivo" tam={14} traco={2} /> },
+];
 
 const diaDe = (iso: string | null) => (iso ? dataCurtaComDia(new Date(iso).toLocaleDateString('sv', { timeZone: 'America/Sao_Paulo' })) : '');
 
@@ -69,7 +71,6 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   const [producao, setProducao] = useState<ProducaoCompleta | null | undefined>(undefined);
   const [anterior, setAnterior] = useState<Roteiro | null | undefined>(undefined);
   const [decidindo, setDecidindo] = useState(false);
-  const [escolha, setEscolha] = useState<Resposta | null>(null);
   // "Substituir a anterior" pergunta antes se a chamada já foi liberada para exibição (#166)
   const [perguntando, setPerguntando] = useState(false);
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
@@ -134,9 +135,6 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // o card que o roteiro aponta (guardado na chegada) vale mesmo se o Teable não responder agora
   const np = producao ?? roteiro?.meta.naProducao ?? null;
 
-  const opcoes = daFila ? OPCOES_FILA : OPCOES_PRODUCAO;
-  const { opcao, rotulo } = decisaoDaComparacao({ daFila, escolha, mesmo: !!comparacao?.mesmo });
-
   // versão nova da fila: as duas saídas do aviso da ficha, e depois a revisão da que ficou
   const decidirNaFila = async (resposta: Resposta, liberada?: boolean) => {
     if (!roteiro || decidindo) return;
@@ -200,28 +198,25 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
             <div className="comparar-cabeca">
             <div>
             <h1>{daFila ? 'Versão nova do roteiro' : 'É o mesmo roteiro?'}</h1>
-            {daFila && (
-              <div className="segmento comparar-vista" role="radiogroup" aria-label="Ver os roteiros">
-                <button role="radio" aria-checked={vista === 'texto'} onClick={() => setVista('texto')}>Diferenças</button>
-                <button role="radio" aria-checked={vista === 'original'} onClick={() => setVista('original')}>Originais</button>
-              </div>
-            )}
+            {daFila && <SeletorComIcones className="comparar-vista" rotulo="Ver os roteiros" opcoes={VISTAS} escolhida={vista} escolher={setVista} />}
             </div>
             <div className="comparar-decisao">
-              {/* o seletor muda o que o botão faz: a revisão segue como se a claquete não fosse repetida */}
-              <div className="segmento" role="radiogroup" aria-label={daFila ? 'O que fazer com a versão anterior' : 'O que fazer com o card'}>
-                {opcoes.map((o) => (
-                  <button key={o.id} role="radio" aria-checked={opcao === o.id} title={o.dica} onClick={() => (setEscolha(o.id), setPerguntando(false))}>
-                    {o.nome}
-                  </button>
-                ))}
-              </div>
               {perguntando && anterior ? (
                 <PerguntaDaLiberacao anterior={anterior.meta} ocupado={decidindo} responder={(liberada) => void decidirNaFila('substituir', liberada)} cancelar={() => setPerguntando(false)} />
               ) : (
-                <button className="botao primario" disabled={decidindo || !opcao || (!daFila && !np)} title={opcao ? undefined : 'Escolha antes o que fazer com a versão anterior'} onClick={() => opcao && void decidir(opcao)}>
-                  {rotulo}
-                </button>
+                botoesDaDecisao({ daFila, mesmo: !!comparacao?.mesmo }).map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`botao quebra${o.principal ? ' primario' : ''}`}
+                    title={o.dica}
+                    // sem a anterior lida, substituir passaria sem a pergunta da liberação (#166)
+                    disabled={decidindo || (daFila ? o.id === 'substituir' && anterior === undefined : !np)}
+                    onClick={() => void decidir(o.id)}
+                  >
+                    {o.nome}
+                  </button>
+                ))
               )}
             </div>
             </div>

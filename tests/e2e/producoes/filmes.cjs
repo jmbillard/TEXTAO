@@ -161,7 +161,7 @@ async function asFotosDo282(navegador, url, db, app) {
           await botao.scrollIntoViewIfNeeded();
           await botao.click();
           const painel = p.getByRole('dialog');
-          await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+          await painel.locator('.pedido-pracas-lugar, .pedido-avulso .cu-praca').first().waitFor();
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
           await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`SUPERCINE ${dm(3)}`);
           await p.waitForLoadState('networkidle');

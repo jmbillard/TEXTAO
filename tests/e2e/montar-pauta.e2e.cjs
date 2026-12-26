@@ -92,7 +92,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 /** O dia aberto da Pauta da edição (#378: a sanfona da semana; no computador, a coluna larga; no celular, o único dia). */
 const DIA_ABERTO = '.pauta-sanfona :is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
-const { escolherNoBalao, letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
+const { escolherNoBalao, letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm, semCheckVerde, semRolagemDeLado, opcoesDoBalao } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -877,7 +877,7 @@ async function ausencias(navegador, url, api) {
     await painel.getByRole('button', { name: 'Marcar ausência' }).click();
     await dialogo.waitFor();
     await dialogo.getByLabel('Quem').fill(editor);
-    await dialogo.getByRole('radio', { name: tipo }).click();
+    await escolherNoBalao(dialogo.locator('.aus-tipos'), { label: tipo });
   };
 
   // as férias da Elis: o diálogo diz quantos dias e onde ela está na escala, antes de marcar
@@ -1869,7 +1869,19 @@ async function asMedidasDaRevisao(navegador, url, api) {
   await p.getByRole('button', { name: '+ marcar ausência' }).click();
   const dialogo = p.getByRole('dialog', { name: 'Marcar ausência' });
   await dialogo.getByLabel('Quem').fill('Gil Moura');
-  await dialogo.getByRole('radio', { name: 'Folga' }).click();
+  // o tipo na escolha, com o balão por cima do véu do diálogo; o Esc fecha só o balão
+  const tipo = dialogo.locator('.aus-tipos');
+  assert.deepEqual(await opcoesDoBalao(tipo), ['Férias', 'Folga', 'DM', 'Licença']);
+  assert.equal(await dialogo.count(), 1);
+  await p.waitForTimeout(300);
+  await tipo.locator('.escolha-no-balao').click();
+  const opcaoDm = p.locator('.escolha-no-balao-lista li button[data-valor="dm"]');
+  await opcaoDm.waitFor();
+  assert.ok(await opcaoDm.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'o balão do tipo por cima do véu');
+  await p.keyboard.press('Escape');
+  await opcaoDm.waitFor({ state: 'detached' });
+  await p.waitForTimeout(300);
+  await escolherNoBalao(tipo, { label: 'Folga' });
   let segurar = true;
   let leituras = 0;
   await ctx.route((u) => u.pathname === '/api/montar-pauta', async (r) => {

@@ -2242,10 +2242,9 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* o card de onde o card aberto cresceu: a borda do hover enquanto ele está aberto */
 .card-semana.com-ficha { border-color: var(--regua-forte); }
 /* o card aberto da agenda: o card resumido (#241, CardResumido.tsx e cardResumido.css) */
-/* a resposta da liberação para exibição, corrigida no card aberto (#166): a pergunta e o Não/Sim, pequenos */
+/* a resposta da liberação para exibição, corrigida no card aberto (#166): o interruptor, pequeno */
 .card-semana-liberacao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 12px; color: var(--tinta3); }
-.card-semana-liberacao .segmento { padding: 2px; border-radius: 9px; }
-.card-semana-liberacao .segmento button { height: 24px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+@media (max-width: 600px), (pointer: coarse) { .card-semana-liberacao .interruptor { min-height: 44px; } }
 /* a Linha do tempo da Produção (#89), discreta, embaixo das pessoas: as frases em ordem, separadas por "·" (o do começo
    de cada linha fica escondido, como na outra data do pé); chega abrindo a vaga, depois que o card abriu */
 .tempo-da-producao { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.34s var(--suave), opacity 0.24s 0.06s var(--suave); }
@@ -2405,7 +2404,6 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-cabeca h1 { margin: 0; }
 
 .comparar-decisao { align-items: center; gap: 12px; }
-.comparar-decisao .segmento button { font-size: 13px; gap: 6px; padding: 0 12px; }
 .comparar-decisao > .botao { height: 36px; padding: 0 18px; }
 .comparar-gente { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 8px 0 0 23px; font-size: 13px; color: var(--tinta3); }
 .comparar-gente span > span { color: var(--tinta); }
@@ -2426,6 +2424,12 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-folha-texto { position: relative; padding: 56px 32px 32px; min-height: 240px; background: var(--folha); border-radius: 4px; box-shadow: var(--sombra-folha); }
 .comparar-cabeca > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
 .comparar-vista button { font-size: 13px; padding: 0 12px; }
+@media (max-width: 600px), (pointer: coarse) { .comparar-vista button { justify-content: center; min-width: 44px; min-height: 44px; } }
+/* no celular, os botões da decisão empilhados, na mesma largura */
+@media (max-width: 600px) {
+  .comparar-decisao { flex-direction: column; align-items: stretch; width: 100%; }
+  .comparar-decisao > .botao { min-height: 44px; text-align: center; }
+}
 
 /* a comparação por cima da fila (B-S3, a auditoria de 22/12/2026): o véu é o fundo do tema, opaco e sem desfoque; a
    fila fica lá atrás, montada, e some no esmaecer da abertura */

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { armazenamento, mudarPrazoDaProducao, pode, souEu, type RespostaDoCardAberto } from '../dados/armazenamento';
-import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
+import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDoBalao } from './BalaoDeEscolha';
 import type { Desfazivel } from './desfazer';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { HORAS_DO_PRAZO, HORA_PADRAO, atrasou, diaComASemana, diaEHoraDoPrazo, diaEscrito, diasDoBalao, ehHora, ehPlantao, ehPrazo, hojeEmSaoPaulo, horaCurta, horaDigitada, mesPorExtenso, mesVizinho, prazoDe, prazoEscrito, semanasDoMes } from '../modelo/prazo';
@@ -99,7 +99,6 @@ const CALENDARIO = 'calendario';
 export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null }: { c: CardDaProducao; ancora: DOMRect; hoje: string; definir: (prazo: string | null) => void; fechar: () => void; /** o prazo sugerido (#293), no topo da lista */ sugestao?: string | null }) {
   const atual = c.prazo && ehPrazo(c.prazo) ? diaEHoraDoPrazo(c.prazo) : null;
   const [hora, setHora] = useState(atual?.hora ?? HORA_PADRAO);
-  const [livre, setLivre] = useState(hora);
   const dias = diasDoBalao(hoje);
   // o calendário (#293): aberto de começo no mês do prazo que passou dos dias da lista; pela "outra data", no mês do
   // último dia da lista
@@ -115,7 +114,6 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
   const mudarHora = (h: string) => {
     if (!ehHora(h)) return;
     setHora(h);
-    setLivre(h);
     if (atual && atual.hora !== h) definir(prazoDe(atual.dia, h));
   };
   const escolherDia = (dia: string) => {
@@ -146,40 +144,24 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
       antes={
         <>
           <div className="prazo-horas">
-            <span className="segmento" role="radiogroup" aria-label="Hora">
-              {HORAS_DO_PRAZO.map((h) => (
-                <button key={h} type="button" role="radio" aria-checked={hora === h} onClick={() => mudarHora(h)}>
-                  {horaCurta(h)}
-                </button>
-              ))}
-            </span>
-            {/* a outra hora, em 24h no padrão do app ("15:00"): um campo de texto, sem o seletor do navegador, que segue o
-                idioma do sistema ("03:00 PM") */}
-            <input
-              type="text"
-              className="prazo-outra-hora"
-              inputMode="numeric"
-              maxLength={5}
-              value={livre}
-              placeholder="15:00"
-              aria-label="Outra hora (24h)"
-              onChange={(e) => {
-                setLivre(e.target.value);
-                // sem prazo ainda, a hora só vale para o dia que vier; com prazo, muda ao sair do campo (ou no Enter)
-                const h = horaDigitada(e.target.value);
-                if (!atual && h) setHora(h);
+            <EscolhaNoBalao
+              rotulo="Hora"
+              valor={hora}
+              opcoes={[...new Set([...HORAS_DO_PRAZO, hora])].sort().map((h) => ({ id: h, nome: horaCurta(h), icone: 'relogio' as const }))}
+              escolher={mudarHora}
+              campo={{
+                rotulo: 'Outra hora',
+                placeholder: 'Outra hora, ex.: 15h30',
+                inputMode: 'numeric',
+                maxLength: 5,
+                usar: (texto) => {
+                  const h = horaDigitada(texto);
+                  if (h) mudarHora(h);
+                },
               }}
-              onBlur={() => {
-                const h = horaDigitada(livre);
-                if (h) mudarHora(h);
-                else setLivre(hora);
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter') return;
-                const h = horaDigitada(livre);
-                if (h) mudarHora(h);
-                else setLivre(hora);
-              }}
+              largura={220}
+              pelaEsquerda
+              alvoDeToque
             />
           </div>
           {mes && <CalendarioDoPrazo mes={mes} hoje={hoje} atual={atual?.dia ?? null} mudarMes={setMes} escolher={escolherDia} voltar={() => setMes(null)} />}

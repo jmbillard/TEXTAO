@@ -1570,10 +1570,11 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await card.locator('.card-semana-abrir').tap();
     await p.waitForTimeout(900);
     conferir((await pastilha()) === 'B', rotulo(`o card aberto diz a letra, sem a V1 (${await pastilha()})`));
-    const liberacao = ficha.getByRole('radiogroup', { name: 'A versão anterior já tinha sido liberada para exibição?' });
-    conferir((await liberacao.getByRole('radio', { name: 'Sim' }).getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece marcada'));
+    const liberacao = ficha.getByRole('switch', { name: 'A versão anterior já foi liberada para exibição' });
+    conferir((await liberacao.getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece ligada'));
+    conferir((await liberacao.evaluate((e) => e.dataset.dica ?? e.title)) === 'Um ajuste depois de liberada: a letra seguinte, de volta ao início' && (await liberacao.boundingBox()).height >= 44, rotulo('o interruptor diz o que vale na dica e tem 44 px de toque'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-letra-b.png` });
-    await liberacao.getByRole('radio', { name: 'Não' }).tap();
+    await liberacao.tap();
     await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .selo-da-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
     await p.waitForTimeout(300);
     conferir((await nome()) === `RIO ${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
@@ -1591,7 +1592,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
   } finally {
     await ctx.close();
   }
-  // no computador, a pergunta fica na comparação: "Substituir a anterior" e o Revisar perguntam; o "Não" dá a V2
+  // no computador, a pergunta fica na comparação: o "Substituir a anterior e revisar" pergunta; o "Não" dá a V2
   const rotuloPc = (t) => `letra e versão do roteiro, computador: ${t}`;
   const outra = `CHAMADA_VERSAO_${d.getDate()}/${d.getMonth() + 1}`;
   await por(api, 'agdversaoa', meta(outra, isoLocal(d), 'RJ'), 1);
@@ -1604,16 +1605,16 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await dialogo.waitFor({ state: 'visible', timeout: 5000 });
     // B-S2 (a auditoria de 22/12/2026): nada vem escolhido, e o botão fica apagado até a escolha
     const decisao = dialogo.locator('.comparar-decisao');
-    conferir((await decisao.locator('[role=radio][aria-checked=true]').count()) === 0, rotuloPc('a comparação abre sem escolha'));
-    conferir(await decisao.locator('.botao.primario').isDisabled(), rotuloPc('o botão fica apagado até a escolha'));
+    conferir((await decisao.locator('[role=radio]').count()) === 0 && (await decisao.locator('.botao.primario').count()) === 0, rotuloPc('na versão nova, dois botões e nenhum principal'));
     // B-S3: o véu é o fundo do tema, opaco e sem desfoque na fila de trás
     const veu = await pc.p.evaluate(() => ({ fundo: getComputedStyle(document.querySelector('.comparar.lightbox')).backgroundColor, filtro: getComputedStyle(document.querySelector('.pagina[inert]')).filter }));
     conferir(!/rgba\(.*,\s*0?\.\d+\)|transparent/.test(veu.fundo) && veu.filtro === 'none', rotuloPc(`o véu é opaco e a fila de trás não leva desfoque (${JSON.stringify(veu)})`));
-    await decisao.getByRole('radio', { name: 'Substituir a anterior' }).click();
-    await decisao.getByRole('button', { name: 'Substituir e revisar' }).click();
+    await decisao.getByRole('button', { name: 'Substituir a anterior e revisar' }).click();
+    // nada se perde antes da resposta: as duas continuam na fila
+    conferir((await lerMeta('agdversaon'))?.substitui === 'agdversaoa', rotuloPc('antes da resposta, nada é substituído'));
     const pergunta = dialogo.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' });
     await pergunta.waitFor({ state: 'visible', timeout: 5000 });
-    conferir(true, rotuloPc('o "Substituir e revisar" pergunta se a chamada já foi liberada'));
+    conferir(true, rotuloPc('o "Substituir a anterior e revisar" pergunta se a chamada já foi liberada'));
     if (CAPTURAS) await dialogo.locator('.comparar-cabeca').screenshot({ path: `${CAPTURAS}/comparar-pergunta-liberacao.png` });
     await pergunta.getByRole('button', { name: 'Não' }).click();
     let m = null;

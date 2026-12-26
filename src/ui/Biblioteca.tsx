@@ -46,7 +46,7 @@ import { bateNaAgenda, bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCa
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
-import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio, Interruptor } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
@@ -403,15 +403,13 @@ const ETAPA_NO_CARD: Record<NonNullable<EtapaDoCard>, string> = { produzindo: 'p
 function CorrigirLiberacao({ liberada, mudar }: { liberada: boolean; mudar: (liberada: boolean) => void }) {
   return (
     <div className="card-semana-liberacao">
-      <span>Já tinha sido liberada para exibição?</span>
-      <div className="segmento" role="radiogroup" aria-label="A versão anterior já tinha sido liberada para exibição?">
-        <button type="button" role="radio" aria-checked={!liberada} title="Um ajuste antes de liberar: a versão seguinte, na mesma letra" onClick={() => liberada && mudar(false)}>
-          Não
-        </button>
-        <button type="button" role="radio" aria-checked={liberada} title="Um ajuste depois de liberada: a letra seguinte, de volta ao início" onClick={() => !liberada && mudar(true)}>
-          Sim
-        </button>
-      </div>
+      <Interruptor
+        ligado={liberada}
+        mudar={mudar}
+        dica={liberada ? 'Um ajuste depois de liberada: a letra seguinte, de volta ao início' : 'Um ajuste antes de liberar: a versão seguinte, na mesma letra'}
+      >
+        A versão anterior já foi liberada para exibição
+      </Interruptor>
     </div>
   );
 }
