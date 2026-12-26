@@ -4842,7 +4842,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a foto da planilha (#133) só se lê: quem monta a pauta ou a Escala da edição (#373)
     if (!oQuePodeNoMontar(eu.permissoes).entra) return json(res, 403, { erro: 'Só quem monta a pauta ou a Escala da edição (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
-    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
+    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaDaPautaAgora(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
     const foto = fotosDaEdicao.doDia(dia);
     if (!foto) return json(res, 200, { dia, foto: null, daFoto: null, diferencas: null });
@@ -4886,7 +4886,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (req.method !== (ehCasam ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
     if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
-    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
+    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaDaPautaAgora(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
     if (ehCasam) {
       const { textos } = (await lerCorpo(req, 256 * 1024, 'Pedido')) ?? {};
@@ -4936,7 +4936,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const recusaDaAcao = recusaDaAcaoNoMontar(eu.permissoes, acao);
     if (recusaDaAcao) return json(res, 403, { erro: recusaDaAcao });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
-    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
+    const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaDaPautaAgora(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
     const editores = (await areas.nomesDosCadastros(cadastros)).editor.sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const turnos = turnosDaConfiguracao(configuracao.valores());
@@ -5284,19 +5284,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * @param fora os cards que já estão nos outros blocos da pessoa
    */
   async function pautaDoEditorNoHoje(editor, fora, atracaoDaClaquete) {
+    // as posições, o recado e a ilha pelo dia da pauta (vira às 6h); o dia em que vai ao ar, pelo calendário
     const hoje = diaEmSaoPaulo(Date.now());
-    const dias = Array.from({ length: DIAS_DOS_PROXIMOS + 1 }, (_, i) => diaVizinho(hoje, i));
+    const hojeDaPauta = diaDaPautaAgora();
+    const dias = Array.from({ length: DIAS_DOS_PROXIMOS + 1 }, (_, i) => diaVizinho(hojeDaPauta, i));
     const { linhas: lidas, erro } = await pautaJuntaNosDias(dias);
     const posicoes = (await posicoesDaPauta(lidas, dias)).filter((p) => ehDaPessoa(p.editor, editor));
     // as Produções do nome dele (as da tela, com as entregues da última semana) e as da pauta, cada uma uma vez
     const gravadas = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(gravadas.map((c) => c.id));
     const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
-    const r = pautaDoEditor({ posicoes, cards: comAsVersoesDeTodos([...gravadas, ...daPauta]), editor, hoje, fora });
-    const gravados = pautaNoTeable.gravados(hoje, hoje);
-    const publicadas = escala.publicadas(hoje, hoje).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
-    const ilha = naEscala((await escalaDaPauta([hoje], publicadas).catch(() => ({ escala: [] }))).escala, hoje, editor)?.ilha ?? '';
-    return { editor, hoje: r.hoje, proximos: r.proximos, turno: r.turno, ilha, recado: recadoDoDia(lidas, hoje), ...(erro ? { erro } : {}) };
+    const r = pautaDoEditor({ posicoes, cards: comAsVersoesDeTodos([...gravadas, ...daPauta]), editor, hoje, diaDaPauta: hojeDaPauta, fora });
+    const gravados = pautaNoTeable.gravados(hojeDaPauta, hojeDaPauta);
+    const publicadas = escala.publicadas(hojeDaPauta, hojeDaPauta).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
+    const ilha = naEscala((await escalaDaPauta([hojeDaPauta], publicadas).catch(() => ({ escala: [] }))).escala, hojeDaPauta, editor)?.ilha ?? '';
+    return { editor, hoje: r.hoje, proximos: r.proximos, turno: r.turno, ilha, recado: recadoDoDia(lidas, hojeDaPauta), ...(erro ? { erro } : {}) };
   }
 
   /**
@@ -5346,13 +5348,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
-    const amanha = diaVizinho(hoje, 1);
-    const { linhas: lidas, erro } = await pautaJuntaNosDias([hoje]);
-    const posicoes = await posicoesDaPauta(lidas, [hoje]);
+    const hojeDaPauta = diaDaPautaAgora();
+    const amanha = diaVizinho(hojeDaPauta, 1);
+    const { linhas: lidas, erro } = await pautaJuntaNosDias([hojeDaPauta]);
+    const posicoes = await posicoesDaPauta(lidas, [hojeDaPauta]);
     const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(naTela.map((c) => c.id));
     const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
-    const edicao = edicaoDoDia({ posicoes, cards: comAsVersoesDeTodos([...naTela, ...daPauta]), hoje, ondeMora });
+    const edicao = edicaoDoDia({ posicoes, cards: comAsVersoesDeTodos([...naTela, ...daPauta]), hoje, diaDaPauta: hojeDaPauta, ondeMora });
     // amanhã: o rascunho do Montar e o que fica de fora (as claquetes sem Produção)
     const lido = escala.lerDia(amanha);
     const paraDistribuir = distribuicao.paraDistribuir(amanha);
@@ -5857,7 +5860,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const recusaDaAcao = leitura ? null : recusaDaAcaoNoMontar(eu.permissoes, acao);
     if (recusaDaAcao) return json(res, 403, { erro: recusaDaAcao });
     const busca = new URL(req.url, 'http://x').searchParams;
-    const dia = diaOuHoje(busca.get('dia') ?? '', '') || diaVizinho(diaEmSaoPaulo(), 1);
+    const dia = diaOuHoje(busca.get('dia') ?? '', '') || diaVizinho(diaDaPautaAgora(), 1);
     try {
       if (acao === 'ausencias/onde') return json(res, 200, { escalada: ausencias.onde(busca.get('editor'), busca.get('de'), busca.get('ate')) });
       if (acao === 'ausencias/historico') return json(res, 200, { historico: ausencias.historico(busca.get('editor')) });
