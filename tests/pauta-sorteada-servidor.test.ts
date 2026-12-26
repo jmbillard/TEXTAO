@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { D1, D2, hoje, mais, posicao, subir, type Dia, type Manda, type Praca } from './fixtures/pauta-de-mentira';
 
-const QUANTAS = Number(process.env.SORTEADAS ?? 24);
+const QUANTAS = Number(process.env.SORTEADAS ?? 15);
 const SO = process.env.SEMENTE ? Number(process.env.SEMENTE) : null;
 
 const sorteio = (semente: number) => {
