@@ -127,6 +127,19 @@ async function noComputador(navegador, url, api) {
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 2);
 
+  // solto onde não pode, com a animação da volta ligada: o aviso diz por quê, e o cartão volta
+  const fechado = p.locator('.sanfona-fechado').last();
+  await p.waitForTimeout(900);
+  const pegou = await lista.locator('.coluna-claquete', { hasText: SHOW }).boundingBox();
+  const longe = await fechado.boundingBox();
+  await p.mouse.move(pegou.x + 60, pegou.y + pegou.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(longe.x + longe.width / 2, longe.y + 40, { steps: 12 });
+  await p.mouse.up();
+  assert.match(await p.locator('.avisos .aviso').innerText({ timeout: 2000 }), /editor|escalado/i, 'o porquê da recusa');
+  await p.waitForTimeout(600);
+  assert.equal(await lista.locator('.coluna-claquete').count(), 2, 'o Show continua no "para escalar"');
+
   // arrastar o Show para o bloco da Elis: o bloco recebe tingido, e o Show entra na pauta publicada
   const cartao = lista.locator('.coluna-claquete', { hasText: SHOW });
   const alvo = p.locator('.pauta-dia-aberto .pauta-turno-editor[data-editor="Elis Furtado"]');

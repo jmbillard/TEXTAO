@@ -136,6 +136,8 @@
 @media (prefers-reduced-motion: reduce) { .pauta-reaparicao { animation: none; } }
 
 /* ---------- os dias: só a página rola, com o seletor ou os cabeçalhos presos no alto ---------- */
+/* a altura que segura a página rolada na troca de semana (useAlturaNaTrocaDeSemana) */
+.pauta-corpo .sanfona { min-height: var(--sanfona-segura, 0); }
 /* ao trocar de dia, quem leva a página ao lugar é o useDiaDoComeco, em toda largura: a âncora do navegador brigaria com ele */
 .pauta-corpo { overflow-anchor: none; }
 /* solto, o seletor não precisa do fundo da mesa em volta */

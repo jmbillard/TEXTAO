@@ -148,8 +148,10 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         setTimeout(() => window.removeEventListener('click', engolir, { capture: true }), 0);
         if (soltou && lugar) return regras.current.soltar(item, lugar.lugar);
         if (!regras.current.recusa || !naMao) return;
+        // antes de o cartão começar a voltar: daí em diante, é ele que está embaixo do ponteiro
+        const embaixo = document.elementFromPoint(ultimo.x, ultimo.y);
         voltarAoLugar(origem, naMao);
-        if (soltou) setRecusado(regras.current.recusa(item, document.elementFromPoint(ultimo.x, ultimo.y)));
+        if (soltou) setRecusado(regras.current.recusa(item, embaixo));
       };
       const solto = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(true);
       const cancelado = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(false);
