@@ -991,9 +991,11 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
   const grupos = new Map<string, ProducaoNaPauta[]>();
   for (const p of producoes) {
     if (!perto(p)) continue;
-    const semAPraca = semPraca(chaveDaClaqueteNoPadrao(manutPorExtenso(p.claquete)));
-    if (!semAPraca) continue;
-    const chave = comPracaNaChave(semAPraca, pracaDoCard(p, pracas), pracas);
+    const base = chaveDaBase(chaveDaClaqueteNoPadrao(manutPorExtenso(p.claquete)), semPraca);
+    if (!base) continue;
+    // o "RJ" do fim do nome é texto: "Feira 28/12" e "Feira 28/12 RJ" são dois cards. Os parênteses o separam da praça
+    const comRJ = terminaEmRJ(lerVersoesConhecidas(p.claquete, '').semVersao, pracas) ? ' (RJ)' : '';
+    const chave = comPracaNaChave(base + comRJ, pracaDoCard(p, pracas), pracas);
     grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
   }
   const lista: ClaqueteParaEscolher[] = [];

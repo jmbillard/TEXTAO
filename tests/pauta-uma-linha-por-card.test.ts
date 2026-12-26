@@ -87,6 +87,18 @@ describe('o que falta escalar', () => {
     expect(escolhas([G5, SP_SEM_NOME], ['Feira 28/12 (AH)'])).toEqual([['Feira 28/12 SP', 'sp']]);
     expect(escolhas([G5, SP_SEM_NOME], ['Feira 28/12 SP'])).toEqual([['Feira 28/12', 'g5']]);
   });
+  it.each(['G5', 'SP', 'RJ'])('dois cards da %s cujos nomes só diferem no "RJ" são dois, e o que não está no dia continua na lista', (praca) => {
+    const cards = [card('sem', 'Feira 28/12 (AH)', praca), card('com', 'Feira 28/12 RJ (AH)', praca)];
+    expect(escolhas(cards, []).map(([, ids]) => ids).sort()).toEqual(['com', 'sem']);
+    const escrita = (c: ProducaoNaPauta) => claqueteComPraca(c.claquete, praca, PRACAS_DE_FABRICA);
+    expect(escolhas(cards, [escrita(cards[0])])).toEqual([[escrita(cards[1]), 'com']]);
+    expect(escolhas(cards, [escrita(cards[1])])).toEqual([[escrita(cards[0]), 'sem']]);
+  });
+  it('o "RJ" do nome de um card do G5 não o junta ao card do Rio', () => {
+    const escolhidas = claquetesParaEscolher([card('g5', 'Feira 28/12 RJ', 'G5'), card('rio', 'Feira 28/12', 'RJ')], DIA, semPraca, { pracas: PRACAS_DE_FABRICA });
+    expect(new Set(escolhidas.map((c) => c.chave)).size).toBe(2);
+    expect(escolhidas.map((c) => c.claquete).sort()).toEqual(['Feira 28/12 RJ', 'RIO Feira 28/12']);
+  });
   it('a chave do dia separa as praças e junta as grafias do mesmo card', () => {
     const chave = chaveNoDia([G5, SP], DIA, semPraca, PRACAS_DE_FABRICA);
     expect(chave('Feira 28/12 (AH)')).toBe(chave('Feira 28/12 REDE'));

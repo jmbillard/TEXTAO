@@ -23,7 +23,7 @@ describe('para escalar (#424)', () => {
     );
     expect(lista.map((c) => [c.chave, c.pracas, c.producoes])).toEqual([
       ['SHOW DA TARDE 3 12', [], ['p3']],
-      ['NOVELA SOL 4 12 RJ', ['RJ'], ['p2']],
+      ['NOVELA SOL 4 12 (RJ) RJ', ['RJ'], ['p2']],
       ['NOVELA SOL 4 12 SP', ['SP'], ['p1']],
     ]);
   });
