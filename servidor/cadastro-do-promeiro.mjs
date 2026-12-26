@@ -116,6 +116,9 @@ export function criarArmazemDosCadastros(db) {
   let vez = Promise.resolve();
 
   return {
+    /** Os registros com o "criar" a caminho do Teable: id → o que fazer lá com o que foi apagado aqui nesse meio (null
+        enquanto ninguém o apaga). */
+    criando: new Map(),
     /** Os registros da tabela, na ordem em que entraram: [{ id, f, copiado, noTeable, criadoEm, mudadoEm }]. */
     registros(tabela) {
       exigirTabela(tabela);
@@ -407,6 +410,23 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
     });
   }
 
+  /** Cria no Teable um registro daqui. O que mudou aqui enquanto o "criar" estava a caminho entra na fila: os campos que
+      ficaram diferentes ou, no que foi apagado, a saída de lá. */
+  async function criarLa(tid, { tabela, id }, campos) {
+    armazem.criando.set(id, null);
+    try {
+      const la = await copia.criar(tid, paraOTeable(campos));
+      const agora = armazem.um(tabela, id)?.f;
+      if (!agora) return void armazem.enfileirar({ tabela, id, op: 'apagar', ...armazem.criando.get(id), noTeable: la });
+      armazem.ligar(tabela, id, la);
+      const mudados = Object.keys({ ...campos, ...agora }).filter((k) => JSON.stringify(campos[k]) !== JSON.stringify(agora[k]));
+      if (mudados.length) armazem.enfileirar({ tabela, id, op: 'mudar', noTeable: la, campos: Object.fromEntries(mudados.map((k) => [k, agora[k] ?? null])) });
+    } finally {
+      armazem.criando.delete(id);
+    }
+    await trazerCalculados(tabela, id, campos);
+  }
+
   /** Manda ao Teable um item da fila, com os campos dados. */
   async function enviar(e, campos) {
     const tid = noTeable(e.tabela);
@@ -415,9 +435,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
     if (e.op === 'criar') {
       const rec = armazem.um(e.tabela, e.id);
       if (!rec || rec.noTeable) return;
-      armazem.ligar(e.tabela, e.id, await copia.criar(tid, paraOTeable(campos)));
-      await trazerCalculados(e.tabela, e.id, campos);
-      return;
+      return criarLa(tid, e, campos);
     }
     const no = e.noTeable || armazem.um(e.tabela, e.id)?.noTeable;
     if (!no) return;
@@ -582,7 +600,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
         return { feito, campos, depois: junto?.() };
       });
       depois?.();
-      // o que ainda espera o "criar" na fila vai inteiro com ele
+      // o que ainda espera o "criar" na fila vai inteiro com ele; com o "criar" a caminho, a mudança vai quando ele chega
       if (noTeable(tabela) && feito.noTeable) await copiar({ tabela, id, op: 'mudar', noTeable: feito.noTeable, campos });
       return feito;
     },
@@ -591,7 +609,9 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
       const antes = armazem.um(tabela, id);
       armazem.apagar(tabela, id);
       armazem.tirarDaFilaDe(tabela, id);
-      if (noTeable(tabela) && antes?.noTeable) await copiar(naCopia ? { tabela, id, op: 'mudar', noTeable: antes.noTeable, campos: naCopia } : { tabela, id, op: 'apagar', noTeable: antes.noTeable });
+      const la = naCopia ? { op: 'mudar', campos: naCopia } : { op: 'apagar' };
+      if (armazem.criando.has(id)) armazem.criando.set(id, la);
+      if (noTeable(tabela) && antes?.noTeable) await copiar({ tabela, id, ...la, noTeable: antes.noTeable });
     },
     reenviar: () => reenviar(),
     estadoDaFila,

@@ -289,6 +289,71 @@ describe('a fila de reenvio da cópia', () => {
   });
 });
 
+describe('mexer num cadastro com o "criar" dele a caminho do Teable', () => {
+  /** Cadastra com o Teable fora e deixa o "criar" do reenvio sem resposta: o Teable já gravou, e o PROMeiro ainda não sabe. */
+  async function comOCriarACaminho(tipo: 'editores' | 'designers', nome: string) {
+    const linhas = vazias();
+    const falso = teableFalso(NOMES, { registros: linhas, campos: CAMPOS }) as unknown as { estado: { fora: boolean }; abrirPg: unknown } & ((u: string, i?: RequestInit) => Promise<unknown>);
+    let gravou = () => {};
+    let responder = () => {};
+    let segurar = false;
+    const teable = Object.assign(
+      async (u: string, i?: RequestInit) => {
+        const r = await falso(u, i);
+        if (segurar && i?.method === 'POST') {
+          segurar = false;
+          await new Promise<void>((ok) => ((responder = ok), gravou()));
+        }
+        return r;
+      },
+      { abrirPg: falso.abrirPg },
+    );
+    const s = await subir({ teable: teable as never, env: ENV });
+    await s.lista();
+    falso.estado.fora = true;
+    const r = await s.chefe(`/api/cadastros/${tipo}`, { nome });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const id = (await s.lista())[tipo][0][tipo === 'designers' ? 'registro' : 'id'] as string;
+    falso.estado.fora = false;
+    segurar = true;
+    const noTeable = new Promise<void>((ok) => (gravou = ok));
+    const reenvio = s.app.reenviarOsCadastros();
+    await noTeable;
+    /** A resposta do "criar" chega, e o próximo ciclo da fila roda. */
+    const chegar = async () => {
+      responder();
+      await reenvio;
+      return s.app.reenviarOsCadastros();
+    };
+    return { ...s, linhas, id, chegar };
+  }
+
+  it('a mudança chega ao Teable', async () => {
+    const { chefe, lista, linhas, id, chegar } = await comOCriarACaminho('editores', 'Edu Teixeira');
+    expect((await chefe(`/api/cadastros/editores/${id}`, { email: 'edu@exemplo.com' }, 'PATCH')).status).toBe(200);
+    expect(linhas.editores.map((l) => l.fields.email)).toEqual([undefined]);
+    expect(await chegar()).toMatchObject({ pendentes: 0 });
+    expect(linhas.editores.map((l) => l.fields)).toEqual([expect.objectContaining({ editor: 'Edu Teixeira', email: 'edu@exemplo.com' })]);
+    expect((await lista()).editores).toEqual([expect.objectContaining({ id, email: 'edu@exemplo.com' })]);
+  });
+
+  it('o apagado sai do Teable', async () => {
+    const { chefe, lista, linhas, id, chegar } = await comOCriarACaminho('editores', 'Edu Teixeira');
+    expect((await chefe(`/api/cadastros/editores/${id}`, undefined, 'DELETE')).status).toBe(200);
+    expect(linhas.editores).toHaveLength(1);
+    expect(await chegar()).toMatchObject({ pendentes: 0 });
+    expect(linhas.editores).toEqual([]);
+    expect((await lista()).editores).toEqual([]);
+  });
+
+  it('o designer apagado fica inativo lá', async () => {
+    const { chefe, linhas, id, chegar } = await comOCriarACaminho('designers', 'Nina Inventada');
+    expect((await chefe(`/api/cadastros/designers/${id}`, undefined, 'DELETE')).status).toBe(200);
+    expect(await chegar()).toMatchObject({ pendentes: 0 });
+    expect(linhas.designers.map((l) => l.fields)).toEqual([expect.objectContaining({ designer: 'Nina Inventada', status: 'inativo' })]);
+  });
+});
+
 describe('o item que o Teable recusa não segura a fila', () => {
   const UNICOS = { atracoes: ['atracao'], KEY_atracoes: ['key'], redatores: ['redator'], designers: ['designer'] };
   type Falso = { estado: { fora: boolean; pedidos: string[]; falhar: null | ((m: string, c: string, corpo: unknown) => boolean | number) } };
