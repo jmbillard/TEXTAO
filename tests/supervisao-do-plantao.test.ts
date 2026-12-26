@@ -106,12 +106,14 @@ describe('o pedido (#384)', () => {
     expect(rodizioDoPedido({ ordem: [], inicio: null }, daArte)).toEqual({ rodizio: { ordem: [], inicio: null } });
     expect(rodizioDoPedido({ ordem: ['rui@empresa.com'], inicio: '2026-12-05' }, daArte)).toEqual({ erro: 'Só quem é da arte supervisiona o plantão.' });
     expect(rodizioDoPedido({ ordem: [ANA], inicio: '2026-02-30' }, daArte)).toEqual({ erro: 'O início do rodízio é um dia (AAAA-MM-DD).' });
+    expect(rodizioDoPedido({ ordem: [ANA], inicio: '2026-02-32' }, daArte)).toEqual({ erro: 'O início do rodízio é um dia (AAAA-MM-DD).' });
     expect(rodizioDoPedido({ ordem: 'ana' }, daArte)).toEqual({ erro: 'A ordem do rodízio é uma lista de pessoas.' });
   });
 
   it('a troca: o dia vira a chave (o sábado do fim de semana) e a pessoa é uma das marcadas', () => {
     expect(trocaDoPedido({ dia: '2026-12-13', email: 'Bia@empresa.com' }, rodizio.ordem)).toEqual({ troca: { dia: '2026-12-12', email: BIA } });
     expect(trocaDoPedido({ dia: '2026-12-25', email: BIA }, rodizio.ordem)).toEqual({ troca: { dia: '2026-12-25', email: BIA } });
+    expect(trocaDoPedido({ dia: '2026-13-01', email: BIA }, rodizio.ordem)).toEqual({ erro: 'Falta o dia (AAAA-MM-DD).' });
     expect(trocaDoPedido({ dia: '2026-12-25', email: 'rui@empresa.com' }, rodizio.ordem)).toEqual({ erro: 'Só quem está marcado para supervisionar o plantão.' });
     expect(trocaDoPedido({ dia: 'amanhã', email: BIA }, rodizio.ordem)).toEqual({ erro: 'Falta o dia (AAAA-MM-DD).' });
   });

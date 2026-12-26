@@ -6,6 +6,7 @@
    servidor e no navegador (só sintaxe que o Node apaga). */
 import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala } from './escala.ts';
 import { basesDe } from './papeis.ts';
+import { ehDia } from './prazo.ts';
 import { ehFimDeSemana, supervisaoNoDia, type SupervisaoDoPlantao } from './supervisaoDoPlantao.ts';
 
 export type TipoDeExcecaoDaArte = 'folga' | 'ferias' | 'troca' | 'plantao';
@@ -66,8 +67,6 @@ export type NoDiaDaArte =
 const minusculo = (email: string) => String(email ?? '').trim().toLowerCase();
 const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaDaSemana = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
-const ehDia = (d: unknown): d is string => typeof d === 'string' && DIA_ISO.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 
 /** O turno trabalhado no dia: o começo no dia e o fim no mesmo dia ou, quando vira o dia, no seguinte. */
 function noTurno(id: string, dia: string, turnos: readonly TurnoDaEscala[]) {

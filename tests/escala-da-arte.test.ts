@@ -115,6 +115,8 @@ describe('o padrão e a exceção do pedido (#224)', () => {
   it('recusa o que não serve', () => {
     expect(excecaoDoPedido({ tipo: 'dm', de: '2026-12-01' }, turnos)).toEqual({ erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' });
     expect(excecaoDoPedido({ tipo: 'folga', de: '2026-02-30' }, turnos)).toEqual({ erro: 'Falta o dia.' });
+    for (const de of ['2026-02-32', '2026-13-01']) expect(excecaoDoPedido({ tipo: 'folga', de }, turnos)).toEqual({ erro: 'Falta o dia.' });
+    expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-01-20', ate: '2026-02-32' }, turnos)).toEqual({ erro: 'O "até" é o último dia de férias, a partir do "de".' });
     expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-01' }, turnos)).toEqual({ erro: 'O "até" é o último dia de férias, a partir do "de".' });
     expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-01-01', ate: '2027-06-01' }, turnos)).toEqual({ erro: 'Férias longas demais (até 366 dias).' });
     expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02' }, turnos)).toEqual({ erro: 'A troca e o plantão dizem o turno.' });

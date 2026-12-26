@@ -5,6 +5,8 @@
    de semana). O rodízio continua depois da exceção, sem se deslocar: a exceção só troca aquele fim de semana. As regras
    sem rede, as mesmas no servidor e no navegador (só sintaxe que o Node apaga). */
 
+import { ehDia } from './prazo.ts';
+
 /** O rodízio: as pessoas marcadas, na ordem (pelo e-mail), e o dia de início (AAAA-MM-DD; null, sem rodízio). */
 export interface RodizioDaSupervisao {
   ordem: readonly string[];
@@ -31,8 +33,6 @@ const minusculo = (email: unknown) => String(email ?? '').trim().toLowerCase();
 const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaDaSemana = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 const entre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000);
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
-const ehDia = (d: unknown): d is string => typeof d === 'string' && DIA_ISO.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 
 /** O dia é do fim de semana (o sábado ou o domingo). */
 export const ehFimDeSemana = (dia: string) => [0, 6].includes(diaDaSemana(dia));
