@@ -110,7 +110,7 @@ const TELAS = {
   },
   'topo-e-perfil': {
     fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'EscolhaDoTema', 'Atalhos', 'MenuDoPerfil', 'caminhosDoMenu', 'larguraDaBarra'),
-    baterias: ['recuo-da-barra', 'busca-no-topo', 'escrita', 'temas'],
+    baterias: ['recuo-da-barra', 'busca-no-topo', 'menu-do-topo', 'escrita', 'temas'],
   },
   enfeites: {
     fontes: ui('Enfeites', 'regrasDosEnfeites'),

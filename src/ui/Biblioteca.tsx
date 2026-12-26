@@ -104,7 +104,7 @@ interface Props {
   banco?: { claquete?: string } & Partial<AtracaoNova>;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
-  /** A Configuração (sem página, a primeira; com ela, a pedida): as Preferências e a Configuração do menu do perfil. */
+  /** A Configuração (sem página, a primeira; com ela, a pedida): a Configuração (ou as Preferências) do menu do perfil. */
   configuracao: (pagina?: IdDaPagina) => void;
   /** Abre a Pauta (#94): no topo, para qualquer pessoa logada. */
   pauta?: () => void;

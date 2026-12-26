@@ -13,7 +13,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, semCheckVerde } = require('../coerencia.cjs');
+const { letraAMao, textosInclinados, semCheckVerde, irAsPreferencias } = require('../coerencia.cjs');
 
 const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
@@ -54,11 +54,11 @@ const lisa = (f) => f.imagem === 'none';
 /** A Configuração › Preferências, pelo menu do perfil, onde mora a textura; `voltarAFolha` volta ao roteiro. */
 async function abrirPreferencias(p) {
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  p.passosDoVoltar = await irAsPreferencias(p);
   await p.locator('.cfg[data-pagina="preferencias"] .escolha-textura').waitFor();
 }
 async function voltarAFolha(p) {
-  await p.goBack();
+  await p.evaluate((n) => history.go(-n), p.passosDoVoltar);
   await liberada(p);
 }
 /** O Interruptor da textura: "Com" ligado, "Sem" desligado. */

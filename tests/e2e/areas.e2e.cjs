@@ -569,13 +569,13 @@ async function administradora(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
-  // o menu do perfil: as áreas, administrador e os caminhos, sem o título "Fora das áreas" e sem descrição: as
-  // Preferências e a Configuração (as Duplicadas saíram do menu, #604: são uma aba das Pendências)
+  // o menu do perfil: as áreas, administrador e os caminhos, sem o título "Fora das áreas" e sem descrição: a
+  // Configuração, sem as Preferências ao lado (as Duplicadas saíram do menu, #604: são uma aba das Pendências)
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
   assert.equal(await p.locator('.perfil-painel', { hasText: /fora das áreas/i }).count(), 0, 'sem o "Fora das áreas"');
   const links = (await p.locator('.perfil-painel .perfil-link').allInnerTexts()).map((t) => t.trim());
-  assert.deepEqual(links.filter((l) => l !== 'Tour desta tela'), ['Preferências', 'Configuração', 'Vitrine'], `os caminhos: ${links.join(' | ')}`);
+  assert.deepEqual(links.filter((l) => l !== 'Tour desta tela'), ['Configuração', 'Vitrine'], `os caminhos: ${links.join(' | ')}`);
   // nem na navegação
   assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
@@ -586,7 +586,7 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: as Preferências e a Configuração no menu do perfil; os caminhos do topo levam à Pauta');
+  console.log('ok: a Configuração no menu do perfil, sem as Preferências ao lado; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {
