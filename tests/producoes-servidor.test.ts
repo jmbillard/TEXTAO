@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -47,6 +47,7 @@ let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
   await parar?.();
   parar = null;
+  vi.useRealTimers();
 });
 
 async function comServidor({ db = abrirBanco(':memory:'), registros = { ARTE_producao: producaoDaArte(), exibicoes: exibicoes() } as Registros, env = ENV as Record<string, string>, nomes = NOMES as Record<string, string>, trello = undefined as unknown } = {}) {
@@ -248,6 +249,8 @@ describe('a releitura da produção da arte: os eventos nascem do Teable', () =>
   });
 
   it('a próxima releitura pede desde a modificação mais nova lida (menos 2 minutos), guardada no SQLite; o Roteiro ligado fica', async () => {
+    // o relógio fica em 27/11: passados 30 dias, a janela da releitura valeria no lugar da marca
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-27T12:00:00.000Z') });
     const db = abrirBanco(':memory:');
     roteiroEnviado(db, 'roteiro-show-1', card(1), '2026-11-20');
     const { app, teable, registros, chefe } = await comServidor({ db });
