@@ -148,7 +148,22 @@ function semSobra(fora: Escrita[], montar: Escrita[], registros: { id: string }[
   expect(texto(fora.filter((_, i) => ficou.has(`rec${i}`))), 'o que ficou no Teable').toEqual(texto(fora.filter((l) => !temCard(l) && !publicadas.has(chave(l)))));
 }
 
+/** O dia montado igual ao que a pauta de fora já tinha: publicar não muda nada na tela. */
+async function publicarIgual(manda: Manda, semente: number) {
+  const { cards, fora } = sortear(semente);
+  if (SO !== null) console.error(JSON.stringify({ cards, fora: fora.map((l) => [l.dia, l.editor, l.texto]) }));
+  const s = await subir({ manda, cards, pauta: fora.map((l) => [l.dia, l.editor, l.texto]) });
+  const tela = async () => [s.ler(await s.doDia(D1)), s.ler(await s.doDia(D2))];
+  const antes = await tela();
+  for (const d of [D1, D2]) await s.gravar(d, { posicoes: fora.filter((l) => l.dia === d).map((l, i) => posicao(`${d === D1 ? 'a' : 'b'}${i}`, l.editor, [l.texto])) as Dia['posicoes'] });
+  for (const d of [D1, D2, D1]) {
+    await s.publicar(d);
+    expect(await tela(), `publicar ${d}`).toEqual(antes);
+  }
+}
+
 describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('pautas sorteadas: %s', (manda) => {
   const sementes = SO === null ? Array.from({ length: QUANTAS }, (_, i) => i + 1) : [SO];
   it.each(sementes)('a de semente %i', (semente) => conferir(manda, semente));
+  it.each(sementes)('a de semente %i, montada como já estava', (semente) => publicarIgual(manda, semente));
 });

@@ -22,33 +22,49 @@ const ROLAGEM_MS = 1500;
 
 const ALTURA_SEGURA = '--sanfona-segura';
 
-/** Quanto a sanfona precisa ter de altura para a página não ficar mais curta que o ponto até onde a pessoa rolou. O que
-    está em volta dela não conta com o calço do `LugarGuardado`, que é absoluto e não entra na altura do `html`. */
-function alturaQueSegura(sanfona: HTMLElement): number {
+/** Quanto a sanfona precisa ter de altura para a página chegar até esta rolagem. O que está em volta dela não conta com o
+    calço do `LugarGuardado`, que é absoluto e não entra na altura do `html`. */
+function alturaQueSegura(sanfona: HTMLElement, rolagem: number): number {
   const pagina = document.documentElement;
-  return window.scrollY > 0 ? window.scrollY + pagina.clientHeight - (pagina.offsetHeight - sanfona.offsetHeight) : 0;
+  return rolagem > 0 ? Math.max(0, rolagem + pagina.clientHeight - (pagina.offsetHeight - sanfona.offsetHeight)) : 0;
 }
 
-/** Na troca de semana, a página rolada fica na altura em que estava, mesmo com a semana nova mais curta: a rolagem não
-    muda, e a seta não sai de debaixo do mouse. Quem rola para cima solta o que já saiu da janela, sem salto. */
+/** Com a seta da semana à vista, a rolagem não muda. Com ela fora da janela, a página volta ao alto da semana, para a semana
+    mais curta não ficar acima da janela. */
+function rolagemNaTroca(corpo: HTMLElement, sanfona: HTMLElement): number {
+  const seta = corpo.querySelector('.semana-setas')?.getBoundingClientRect();
+  const aVista = !!seta && seta.bottom > 0 && seta.top < document.documentElement.clientHeight;
+  return aVista ? window.scrollY : window.scrollY + Math.min(0, sanfona.getBoundingClientRect().top);
+}
+
+/** Na troca de semana, a página fica com a altura de que a rolagem precisa, mesmo com a semana nova mais curta: a seta não sai
+    de debaixo do mouse, e o cabeçalho preso não sai do lugar. Quem rola para cima solta o que já saiu da janela, sem
+    salto. */
 function useAlturaNaTrocaDeSemana(semana: RefObject<HTMLDivElement | null>, segunda: string) {
   const era = useRef(segunda);
+  const alvo = useRef<number | null>(null);
   const sanfona = () => semana.current?.querySelector<HTMLElement>(SANFONA) ?? null;
   // antes de o React mexer na tela, com a semana de antes ainda nela
   if (era.current !== segunda) {
     era.current = segunda;
     const el = sanfona();
-    const altura = el ? alturaQueSegura(el) : 0;
-    semana.current?.style.setProperty(ALTURA_SEGURA, `${Math.max(0, altura)}px`);
+    if (el && semana.current) {
+      alvo.current = rolagemNaTroca(semana.current, el);
+      semana.current.style.setProperty(ALTURA_SEGURA, `${alturaQueSegura(el, alvo.current)}px`);
+    }
   }
+  useLayoutEffect(() => {
+    if (alvo.current !== null && Math.abs(alvo.current - window.scrollY) >= 1) window.scrollTo({ top: alvo.current, behavior: 'instant' });
+    alvo.current = null;
+  }, [segunda]);
   useEffect(() => {
     const soltar = () => {
       const corpo = semana.current;
       const segura = parseFloat(corpo?.style.getPropertyValue(ALTURA_SEGURA) ?? '') || 0;
       const el = sanfona();
       if (!corpo || !el || !segura) return;
-      const precisa = alturaQueSegura(el);
-      if (precisa < segura) corpo.style.setProperty(ALTURA_SEGURA, `${Math.max(0, precisa)}px`);
+      const precisa = alturaQueSegura(el, window.scrollY);
+      if (precisa < segura) corpo.style.setProperty(ALTURA_SEGURA, `${precisa}px`);
     };
     window.addEventListener('scroll', soltar, { passive: true });
     return () => window.removeEventListener('scroll', soltar);
@@ -57,8 +73,8 @@ function useAlturaNaTrocaDeSemana(semana: RefObject<HTMLDivElement | null>, segu
 
 /** Outro dia aberto com a página rolada: ela volta ao alto da semana, para o dia novo aparecer do começo. No tablet e no
     celular, o dia curto encolheria a página de uma vez: a altura fica segura até a rolagem acabar. No computador, quem
-    segura é a sanfona, que anima a altura. Na troca de semana (`segunda`), a rolagem não muda
-    (`useAlturaNaTrocaDeSemana`). */
+    segura é a sanfona, que anima a altura. Na troca de semana (`segunda`), quem cuida da
+    rolagem é o `useAlturaNaTrocaDeSemana`. */
 export function useDiaDoComeco(semana: RefObject<HTMLDivElement | null>, aberto: string, segunda: string, computador: boolean) {
   useAlturaNaTrocaDeSemana(semana, segunda);
   const era = useRef(aberto);

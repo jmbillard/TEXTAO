@@ -114,7 +114,7 @@ As capturas citadas ficam na branch `claude/pauta-nova-capturas`, o protótipo �
 - [x] A espiada com a página rolada abre logo embaixo do cabeçalho preso, e a página rola até o fim do painel. Prova: conferido por script.
 - [x] Rolar com o mouse parado não fecha o painel. Quando ele fecha, a página volta deslizando. Prova: conferido por script, quadro a quadro.
 - [x] O dia escolhido com a página rolada aparece do começo, com a página deslizando, no computador, no tablet e no celular. Prova: conferido por script a 1440, 1024 e 390 px.
-- [x] Na troca de semana, a rolagem não muda: a seta fica embaixo do mouse, também quando a semana nova é mais curta. A altura que segurava a página sai quando a pessoa rola para cima, sem salto. Prova: `e2e:troca-de-semana`, quadro a quadro.
+- [x] Na troca de semana, com a seta à vista, a rolagem não muda e a seta fica embaixo do mouse, também quando a semana nova é mais curta. Com a seta fora da janela, a semana nova aparece do começo, com o cabeçalho dos dias parado. A altura que segurava a página sai quando a pessoa rola para cima, sem salto. Prova: `e2e:troca-de-semana`, quadro a quadro, com a seta, o teclado e o gesto.
 - [x] A claquete solta onde não pode volta para a lista com o aviso do porquê. Prova: `e2e:pauta-sem-teable`, com a animação ligada.
 - [x] Na borda da janela, o arrasto rola a página, e a claquete cai em quem está embaixo do mouse. Prova: conferido por script.
 - [x] O foco do teclado nunca fica embaixo do cabeçalho preso. Prova: conferido por script, com 110 passos de Tab e Shift+Tab.

@@ -94,6 +94,18 @@ describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('com o %s mandando no dia
     expect((await s.doDia(D1)).filter((l) => l.tipo === 'claquete').map((l) => l.editor).sort()).toEqual(['Elis Furtado', 'Elis Furtado', 'Rui Teixeira']);
   });
 
+  it.each([['a "REDE" e a sem praça', `${F} REDE`], ['a mesma escrita duas vezes', F]])('%s no mesmo dia, só com o card de SP: publicar não renomeia, não dobra e não muda nenhuma', async (_, doRui) => {
+    const s = await subir({ manda, cards: { SP: F }, pauta: [[D1, 'Rui Teixeira', doRui], [D1, 'Elis Furtado', F]] });
+    const antes = s.ler(await s.doDia(D1));
+    expect(antes).toEqual([[D1, 'Elis Furtado', `${F} SP`, 'SP'], [D1, 'Rui Teixeira', `${F} SP`, 'SP']]);
+    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [doRui]), posicao('b', 'Elis Furtado', [F])] as Dia['posicoes'] });
+    for (let i = 0; i < 2; i++) {
+      await s.publicar(D1);
+      expect(s.publicadas().slice(-2)).toEqual([doRui, F]);
+      expect(s.ler(await s.doDia(D1))).toEqual(antes);
+    }
+  });
+
   it('o card de SP com "RJ" no nome, publicado com o "SP" depois, continua na Pauta', async () => {
     const s = await subir({ manda, cards: [['SP', `${F} RJ`], ['SP', F]], pauta: [] });
     await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} RJ SP`]), posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });

@@ -409,44 +409,62 @@ function pulouNaJanela(quadros) {
 /** O toque sem o Playwright rolar a página até o botão. */
 const tocar = (p, sentido) => p.evaluate((nome) => document.querySelector(`button[aria-label="${nome}"]`).click(), sentido > 0 ? 'Próxima semana' : 'Semana anterior');
 
-/** Numa janela baixa, com a semana rolada até o fim: o cabeçalho dos dias, preso no alto, não sai do lugar em quadro nenhum
-    da troca, também para a semana curta. */
+/** Numa janela baixa, com a página rolada, trocando pela seta, pelo teclado e pelo gesto. Com a seta à vista, nada sai do
+    lugar em quadro nenhum. Com ela fora da janela, a semana nova aparece do começo, e o cabeçalho dos dias, preso no alto, não
+    anda. Nos dois casos, a semana que tem claquete mostra ao menos uma. */
 async function conferirOCabecalhoPreso(falhas, p, caso) {
   const era = p.viewportSize();
-  await p.setViewportSize({ width: era.width, height: 420 });
-  for (const sentido of [1, -1]) {
-    await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    await p.waitForTimeout(150);
-    const nome = sentido > 0 ? 'Próxima semana' : 'Semana anterior';
-    const { andou, seta, rolou } = await p.evaluate(async (nome) => {
-      const doCabecalho = () => document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().top;
-      const botao = () => document.querySelector(`button[aria-label="${nome}"]`);
-      const antes = { cabecalho: doCabecalho(), seta: botao().getBoundingClientRect().top, y: scrollY };
-      botao().click();
-      const maior = { andou: 0, seta: 0, rolou: 0 };
-      for (const ate = performance.now() + 1800; performance.now() < ate; ) {
-        await new Promise((ok) => requestAnimationFrame(ok));
-        maior.andou = Math.max(maior.andou, Math.abs(doCabecalho() - antes.cabecalho));
-        maior.seta = Math.max(maior.seta, Math.abs(botao().getBoundingClientRect().top - antes.seta));
-        maior.rolou = Math.max(maior.rolou, Math.abs(scrollY - antes.y));
+  await p.setViewportSize({ width: era.width, height: 600 });
+  const modos = [['a seta', (n) => p.evaluate((n) => document.querySelector(`button[aria-label="${n > 0 ? 'Próxima semana' : 'Semana anterior'}"]`).click(), n)], ['o teclado', (n) => p.keyboard.press(n > 0 ? 'ArrowRight' : 'ArrowLeft')], ['o gesto', (n) => gesto(p, 'pauta', -n)]];
+  for (const [modo, trocar] of modos)
+    for (const setaAVista of [true, false])
+      for (const n of [1, -1]) {
+        await p.evaluate((aVista) => {
+          scrollTo(0, 0);
+          scrollTo(0, aVista ? document.querySelector('.semana-setas').getBoundingClientRect().top - 12 : document.documentElement.scrollHeight);
+        }, setaAVista);
+        await p.waitForTimeout(150);
+        await p.evaluate(() => {
+          const ler = () => ({ cabecalho: document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().top, seta: document.querySelector('.semana-setas').getBoundingClientRect(), y: scrollY });
+          const antes = ler();
+          const m = (window.medidas = { aVista: antes.seta.bottom > 0 && antes.seta.top < innerHeight, preso: document.querySelector('.sanfona').getBoundingClientRect().top < 0, cabecalho: 0, seta: 0, rolou: 0, ligada: true });
+          const olhar = () => {
+            const v = ler();
+            m.cabecalho = Math.max(m.cabecalho, Math.abs(v.cabecalho - antes.cabecalho));
+            m.seta = Math.max(m.seta, Math.abs(v.seta.top - antes.seta.top));
+            m.rolou = Math.max(m.rolou, Math.abs(v.y - antes.y));
+            if (m.ligada) requestAnimationFrame(olhar);
+          };
+          requestAnimationFrame(olhar);
+        });
+        await trocar(n);
+        await p.waitForTimeout(1500);
+        const m = await p.evaluate(() => {
+          window.medidas.ligada = false;
+          const pe = document.querySelector('.sanfona-cab-preso, .sanfona-seletor, .sanfona-tablet > .sanfona-celula').getBoundingClientRect().bottom;
+          const itens = [...document.querySelectorAll('.sanfona .pauta-item')].map((e) => e.getBoundingClientRect()).filter((r) => r.height);
+          return { ...window.medidas, topo: document.querySelector('.sanfona').getBoundingClientRect().top, vazia: itens.length > 0 && !itens.some((r) => r.bottom > pe + 10 && r.top < innerHeight - 10) };
+        });
+        const nome = `${caso} · rolada, com ${modo} (${n}), a seta ${setaAVista ? 'à vista' : 'fora da janela'}`;
+        const ruins = [];
+        if (m.vazia) ruins.push('nenhuma claquete à vista');
+        if (m.aVista && Math.max(m.cabecalho, m.seta, m.rolou) > 1) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, a seta ${Math.round(m.seta)} e a página ${Math.round(m.rolou)}`);
+        if (!m.aVista && m.preso && (m.cabecalho > 1 || Math.abs(m.topo) > 1)) ruins.push(`o cabeçalho andou ${Math.round(m.cabecalho)} px, e a semana ficou em ${Math.round(m.topo)}`);
+        dizer(falhas, nome, ruins);
+        // quem rola para cima solta a altura que segurava a página, sem salto: a página anda só o que a pessoa rolou
+        const salto = await p.evaluate(async () => {
+          let maior = 0;
+          while (scrollY > 0) {
+            const [y, topo] = [scrollY, document.querySelector('.sanfona').getBoundingClientRect().top];
+            const passo = Math.min(120, y);
+            scrollBy({ top: -passo, behavior: 'instant' });
+            for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
+            maior = Math.max(maior, Math.abs(y - passo - scrollY), Math.abs(document.querySelector('.sanfona').getBoundingClientRect().top - topo - passo));
+          }
+          return maior;
+        });
+        dizer(falhas, `${nome}, rolando para cima`, [...(salto > 1 ? [`a página saltou ${Math.round(salto)} px`] : []), ...(await brancoQueFicou(p))]);
       }
-      return maior;
-    }, nome);
-    dizer(falhas, `${caso} · janela baixa, rolada no fim, ${nome.toLowerCase()}`, Math.max(andou, seta, rolou) > 1 ? [`o cabeçalho andou ${Math.round(andou)} px, a seta ${Math.round(seta)} e a página ${Math.round(rolou)}`] : []);
-    // quem rola para cima solta a altura que segurava a página, sem salto: a página anda só o que a pessoa rolou
-    const salto = await p.evaluate(async () => {
-      let maior = 0;
-      while (scrollY > 0) {
-        const [y, topo] = [scrollY, document.querySelector('.sanfona').getBoundingClientRect().top];
-        const passo = Math.min(120, y);
-        scrollBy({ top: -passo, behavior: 'instant' });
-        for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
-        maior = Math.max(maior, Math.abs(y - passo - scrollY), Math.abs(document.querySelector('.sanfona').getBoundingClientRect().top - topo - passo));
-      }
-      return maior;
-    });
-    dizer(falhas, `${caso} · rolando para cima depois de ${nome.toLowerCase()}`, [...(salto > 1 ? [`a página saltou ${Math.round(salto)} px`] : []), ...(await brancoQueFicou(p))]);
-  }
   await p.setViewportSize(era);
   await p.evaluate(() => scrollTo(0, 0));
 }

@@ -1619,19 +1619,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * O nome de cada um destes textos, os do dia inteiro, com a praça do card dele ("Feira 28/12" → "Feira 28/12 SP"), só
    * dos que mudam. A linha com o card de outra praça só ganha o nome quando é, sem dúvida, a dona dele: ela não escreve
-   * outra praça ("Rede"), e nenhuma outra linha da pauta quer o card, no dia ou nos outros em que ele cabe.
+   * outra praça ("Rede"), e nenhuma outra linha da pauta quer o card, no dia (nem a que escreve igual) ou nos outros em que
+   * ele cabe.
    * @param emVolta a de `emVoltaDe`; null ou undefined, a pauta em volta não foi lida: na dúvida, fica como está escrita
    */
   function nomesComAPraca(textos, dia, emVolta) {
     const unicos = [...new Set(textos)];
     const cruzadas = cruzadasNoDia(unicos, dia);
     const chaveDe = chaveNaPauta(dia);
+    const vezes = new Map();
+    for (const t of textos) vezes.set(t, (vezes.get(t) ?? 0) + 1);
     const cardDe = (l) => l?.producoes?.[0]?.id ?? l?.cardDeOutra;
     const semDuvida = (l) => {
       const card = cardDe(l);
       const quer = (o) => cardDe(o) === card || (o.tipo === 'claquete' && chaveDe(o.texto) === chaveDe(l.texto));
-      const outra = (o) => o && quer(o) && (o.dia !== dia || chaveDe(o.texto, true) !== chaveDe(l.texto, true));
-      return !!emVolta && semAPracaPadrao(lerVersoesConhecidas(l.texto, dia).semVersao, pracas) === lerVersoesConhecidas(l.texto, dia).semVersao && ![...cruzadas, ...emVolta].some(outra);
+      if (cruzadas.reduce((n, o) => n + (o && quer(o) ? vezes.get(o.texto) ?? 1 : 0), 0) > 1) return false;
+      const outra = (o) => quer(o) && (o.dia !== dia || chaveDe(o.texto, true) !== chaveDe(l.texto, true));
+      return !!emVolta && semAPracaPadrao(lerVersoesConhecidas(l.texto, dia).semVersao, pracas) === lerVersoesConhecidas(l.texto, dia).semVersao && !emVolta.some(outra);
     };
     const vale = (l) => l?.nome && pracaNaLinha(l.semVersao, pracas) && (!comOCardDeOutraPraca(l, pracas) || semDuvida(l));
     return new Map(cruzadas.flatMap((l, i) => (vale(l) && l.nome !== unicos[i] ? [[unicos[i], l.nome]] : [])));
