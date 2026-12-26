@@ -430,7 +430,7 @@ export function listasComPendencias(entrada: EntradaDasPendencias): ListaComPend
 }
 
 /** Quantos itens as portas contam: a soma das listas com o que resolver (a bolinha da Configuração). */
-export const quantasPendencias = (listas: readonly ListaComPendencias[]) => listas.reduce((soma, l) => soma + l.total, 0);
+export const quantasPendencias = (listas: readonly { total: number }[]) => listas.reduce((soma, l) => soma + l.total, 0);
 
 /** Quem vê as Pendências e as portas delas (#594, #595), a mesma regra no servidor e no navegador: só o Administrador
     agindo como ele mesmo (no "ver como", o papel visto não vê) e ninguém na demonstração, que não tem as listas (#583:

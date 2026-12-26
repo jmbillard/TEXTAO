@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { desfazerOJuntar, lerProducaoAberta, type PedidoDoJuntar, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, juntarPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
@@ -6,7 +6,7 @@ import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasA
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
+import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, quantasPendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
 import { apagarOCard, sairComCaixinha, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta } from './AtracaoComFalta';
@@ -206,7 +206,7 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
 /** O recriar que espera a confirmação: o passo e o registro. */
 type RecriarDoPasso = { passo: PassoResolvido; item: ItemDoPasso & { confirma: NonNullable<ItemDoPasso['confirma']> } };
 
-export function Pendencias({ aba: pedida, mudarAba }: { aba?: IdDaLista; mudarAba: (aba: IdDaLista) => void }) {
+export function Pendencias({ aba: pedida, mudarAba, contou }: { aba?: IdDaLista; mudarAba: (aba: IdDaLista) => void; contou: (total: number) => void }) {
   const [entrada, setEntrada] = useState<EntradaDasPendencias | null>(null);
   const [falha, setFalha] = useState('');
   const [busca, setBusca] = useBuscaDaTela();
@@ -247,6 +247,11 @@ export function Pendencias({ aba: pedida, mudarAba }: { aba?: IdDaLista; mudarAb
 
   const p = pendencias(entrada ?? NADA, { praca, busca, apagadas, resolvidas: passo.saindo, filtro });
   const abas = [...p.listas, p.resolvidos];
+  // a bolinha da coluna conta junto com as abas, em todas as praças
+  const total = entrada && quantasPendencias(pendencias(entrada, { apagadas, resolvidas: passo.saindo }).listas);
+  useLayoutEffect(() => {
+    if (total !== null) contou(total);
+  }, [total, contou]);
   const aba = abaInicial(p.listas, pedida);
   const lista = abas.find((l) => l.id === aba)!;
 

@@ -389,6 +389,10 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
    Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
 .barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 var(--margem-do-logo); }
+/* a barra é `sticky` com o alto acima da janela: parada, rola com a página como se não fosse; ao deixar de estar em uso
+   com a página rolada, sai deslizando, e o fundo e a camada saem só depois */
+.barra-topo { position: sticky; top: -76px; z-index: 1; transition: top var(--medio) var(--suave), z-index 0s var(--medio), border-image 0s var(--medio) allow-discrete; }
+@media (prefers-reduced-motion: reduce) { .barra-topo { transition: none; } }
 /* a barra presa no alto: com um menu dela aberto ou a busca em uso, em toda tela, e quando volta na Configuração (#232).
    O fundo (o da faixa do tema, se houver) vai até as bordas da janela pela `border-image`, que não recorta o menu que
    sai da barra */
@@ -396,7 +400,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
   position: sticky; top: 0; border-image: var(--fundo-da-barra-presa, var(--faixa-do-topo, linear-gradient(var(--mesa) 0 0))) fill 0 / / 0 max(0px, (100vw - var(--largura-quadro)) / 2);
 }
 /* em uso, ela fica acima do conteúdo e não sai */
-.barra-topo:has([aria-haspopup][aria-expanded='true'], .busca.lupa:focus-within) { z-index: var(--camada-topo); transform: none; }
+.barra-topo:has([aria-haspopup][aria-expanded='true'], .busca.lupa:focus-within) { z-index: var(--camada-topo); transform: none; transition: none; }
 /* o logo não é o título da tela (#634): o `h1` é o da página. O corpo e o peso continuam os de antes. */
 .bib-marca { font-size: 2em; font-weight: 700; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
@@ -3354,7 +3358,7 @@ html.com-cursor-meu { min-height: 100%; }
   .pagina * { -webkit-tap-highlight-color: transparent; }
 
   /* ---- o topo: o logo (menor), quem está online (só o avatar), a lupa (#209) e o usuário ---- */
-  .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
+  .barra-topo { height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
   .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }

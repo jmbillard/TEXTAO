@@ -60,15 +60,16 @@ interface Props {
   abrirOBanco: () => void;
   /** abre as Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
   pendencias?: () => void;
-  /** as Pendências abertas (#/pendencias), no lugar da página */
-  nasPendencias?: ReactNode;
+  /** as Pendências abertas (#/pendencias), no lugar da página; elas dizem a `contou` quantos itens têm */
+  nasPendencias?: (contou: (n: number) => void) => ReactNode;
   /** o e-mail de quem está usando, dono da cor nas Preferências (sem ele, a cor não aparece) */
   email: string;
 }
 
 /** Quantos itens as Pendências têm (#595), para a bolinha da porta; 0 enquanto conta ou se a contagem falha (a porta
-    fica, sem bolinha). Conta de novo ao entrar nelas, ao sair e quando algo muda. */
-function useQuantasPendencias(le: boolean, abertas: boolean): number {
+    fica, sem bolinha). Conta de novo ao entrar nelas, ao sair e quando algo muda; com elas abertas, a tela diz o número
+    (`contou`). */
+function useQuantasPendencias(le: boolean, abertas: boolean) {
   const [n, setN] = useState(0);
   const pedido = useRef(0);
   const contar = useCallback(() => {
@@ -81,7 +82,12 @@ function useQuantasPendencias(le: boolean, abertas: boolean): number {
   }, [le]);
   useEffect(contar, [contar, abertas]);
   useRelerQuandoMudar(contar);
-  return n;
+  // o que a tela diz vale sobre a contagem que ainda está no caminho
+  const contou = useCallback((total: number) => {
+    pedido.current++;
+    setN(total);
+  }, []);
+  return [n, contou] as const;
 }
 
 export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias, nasPendencias, email }: Props) {
@@ -108,7 +114,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
   // os Padeiros (#603): lidos por quem vê a página, para a bolinha da coluna
   const padeiros = usePadeiros(paginas.some((p) => p.id === 'padeiros'));
-  const nPendencias = useQuantasPendencias(!!pendencias, emPendencias);
+  const [nPendencias, contouAsPendencias] = useQuantasPendencias(!!pendencias, emPendencias);
   // os endereços do Teams (#388): lidos à parte, por quem vê a página
   const teams = useWebhooksDoTeams(paginas.some((p) => p.id === 'teams'));
   // o endereço do cartão da pauta salvo agora na página Teams vale na Edição na hora (a linha de estado e a coluna),
@@ -180,10 +186,10 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
       {topo}
       <div className="cfg-casca">
         {(!celular || naLista) && <ColunaDaConfiguracao paginas={paginas} aberta={emPendencias ? 'pendencias' : aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />}
-        {emPendencias ? (
+        {nasPendencias ? (
           <div className="cfg-pendencias" ref={principal}>
             {celular && voltarALista}
-            {nasPendencias}
+            {nasPendencias(contouAsPendencias)}
           </div>
         ) : !naLista && (
         <main className="cfg" data-pagina={vista} ref={principal}>

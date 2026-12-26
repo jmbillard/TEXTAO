@@ -1401,6 +1401,29 @@ async function portaDasPendencias(navegador, url, tema) {
       await p.locator('.cfg-pag[data-pagina="filmes"]').click();
       assert.equal(await pausa.inputValue(), salva, 'o rascunho foi descartado');
       assert.equal(await p.locator('.cfg-barra').count(), 0);
+      // o que se digita ao voltar, antes de a releitura chegar, fica; o que não foi mexido recebe o que chegou
+      await porta.click();
+      await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+      let soltar;
+      const presa = new Promise((ok) => (soltar = ok));
+      await p.route('**/api/configuracao', async (r) => {
+        if (r.request().method() !== 'GET') return r.fallback();
+        const resposta = await r.fetch();
+        const json = await resposta.json();
+        json.filmes.proposta.esperaMs = json.filmes.salvo.esperaMs = '9000';
+        await presa;
+        await r.fulfill({ response: resposta, json });
+      });
+      await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+      await pausa.fill('7');
+      const chegou = p.waitForResponse((r) => r.url().endsWith('/api/configuracao'));
+      soltar();
+      await chegou;
+      const espera = p.getByLabel('Espera por página, em segundos');
+      await p.waitForFunction((el) => el.value === '9', await espera.elementHandle(), { timeout: 5000 });
+      assert.equal(await pausa.inputValue(), '7', 'o digitado fica');
+      await p.locator('.cfg-barra').waitFor();
+      await p.unroute('**/api/configuracao');
       // quem chega pelo endereço de uma aba também tem a coluna
       await p.goto(`${url}#/pendencias/manutencao`);
       await p.locator('.pd-abas [aria-selected="true"]', { hasText: 'Manutenção' }).waitFor();

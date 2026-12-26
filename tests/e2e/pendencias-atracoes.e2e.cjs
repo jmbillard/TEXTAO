@@ -123,6 +123,20 @@ async function naTela(navegador, servidor, aparelho, tema) {
   const aba = p.locator('.pd-abas [role="tab"]').first();
   assert.equal(await aba.getAttribute('aria-selected'), 'true');
   assert.equal(await texto(aba), 'Atrações 4');
+  // no computador, a bolinha da coluna da Configuração anda junto com as abas
+  const naColuna = () => p.evaluate(() => Number(document.querySelector('.cfg-pag[data-pagina="pendencias"]')?.textContent.replace(/\D/g, '')));
+  const colunaCom = async (quando) => {
+    if (aparelho !== 'computador') return;
+    // a coluna é a soma dos números das abas (fora os Resolvidos, a última)
+    const ler = () => ({
+      coluna: Number(document.querySelector('.cfg-pag[data-pagina="pendencias"]').textContent.replace(/\D/g, '')),
+      abas: [...document.querySelectorAll('.pd-abas [role="tab"]')].slice(0, -1).reduce((n, a) => n + Number(a.textContent.replace(/\D/g, '')), 0),
+    });
+    await p.waitForFunction(`(() => { const v = (${ler})(); return v.coluna === v.abas; })()`, null, { timeout: 5000 }).catch(() => {});
+    const { coluna, abas } = await p.evaluate(ler);
+    assert.equal(coluna, abas, `${nome}: a coluna ${quando}`);
+  };
+  await colunaCom('ao abrir');
   assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [ARENA, MORRO, SERTAO, PRAIA]);
   assert.equal(await falta(ARENA, 'keys').locator('.key').count() > 0, true, 'a key do palpite já no campo');
   assert.equal(await texto(cartao(PRAIA).locator('.pd-categoria')), 'SHOWS', 'a categoria ao lado do nome');
@@ -170,9 +184,11 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await capturar(p, `${nome}-4-seletor`);
   await seletor.getByRole('option', { name: 'SHOWS', exact: true }).click();
   await contar(3);
+  await colunaCom('ao resolver uma atração');
   assert.match(await texto(caixinha), new RegExp(`${ARENA}: categoria SHOWS`));
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await contar(4);
+  await colunaCom('no Desfazer');
   await falta(ARENA, 'categoria').waitFor();
   assert.equal((await cadastro()).find((a) => a.nome === ARENA).categoria, '', 'o desfazer voltou sem categoria');
   await p.getByRole('button', { name: `Escolher a categoria de ${ARENA}` }).click();

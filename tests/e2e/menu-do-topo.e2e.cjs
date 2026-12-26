@@ -93,7 +93,33 @@ const esticar = (p) => p.evaluate(() => document.querySelector('.pagina').insert
           await p.mouse.click(6, p.viewportSize().height - 60);
           await p.locator(menu).waitFor({ state: 'detached' });
           // aberto com a página já rolada: só a Configuração traz a barra de volta
-          if (tela !== 'configuracao') continue;
+          // fora da Configuração, fechado com a página rolada, a barra sai deslizando (e de uma vez com o movimento reduzido)
+          if (tela !== 'configuracao') {
+            if (nome !== 'perfil') continue;
+            for (const reducedMotion of ['no-preference', 'reduce']) {
+              await p.emulateMedia({ reducedMotion });
+              await p.evaluate(() => window.scrollTo(0, 500));
+              await p.evaluate(() => window.scrollTo(0, 0));
+              await p.locator(botao).click();
+              await p.locator(menu).waitFor();
+              await roda(p, 500);
+              const topos = await p.evaluate(async () => {
+                const barra = document.querySelector('.barra-topo');
+                const lidos = [];
+                document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                for (let i = 0; i < 30; i++) {
+                  await new Promise((ok) => requestAnimationFrame(ok));
+                  lidos.push(Math.round(barra.getBoundingClientRect().top));
+                }
+                return lidos;
+              });
+              const noMeio = topos.some((t) => t < -2 && t > -55);
+              if (noMeio !== (reducedMotion === 'no-preference')) achados.push(`${largura} ${tela}, ao fechar (${reducedMotion}): ${[...new Set(topos)]}`);
+              assert.ok(topos.at(-1) <= -59, `${largura} ${tela}: fechada, a barra sai (${topos.at(-1)})`);
+            }
+            await p.emulateMedia({ reducedMotion: 'no-preference' });
+            continue;
+          }
           await roda(p, 400);
           await roda(p, -200);
           await p.locator(botao).click();

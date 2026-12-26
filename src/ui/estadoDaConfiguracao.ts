@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { conferirConfiguracao, lerConfiguracao, lerPessoas, mudarPessoas, salvarConfiguracao, temConector, type AcaoNasPessoas, type MudancasDaConfiguracao, type PessoasDaConfiguracao, type SecoesDaConfiguracao, type SecoesDaPauta } from '../dados/armazenamento';
 import { desfazerAMao, estadoDasPracas, oQueMuda, pracasNovas, type ConferenciaDasPracas, type LigacoesDasPracas } from '../modelo/ligarPeloNome';
 import { desfazerAMaoDoCard, estadoDoCard, ligarAMaoNoCard, oQueMudaNoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
@@ -10,6 +10,7 @@ import { comANova, type Escolha, type EscolhaNoCard, type Nova } from './TrelloE
 import type { EscolhaNosFilmes } from './FilmesDaConfiguracao';
 import { mudancasNosTurnos } from './PautaEEscalaDaConfiguracao';
 import { podeMudarASecao, veASecao, veSecoesDaPauta } from '../modelo/paginasDaConfiguracao';
+import { manterOMexido } from '../modelo/manterOMexido';
 import { codigosArrumados, oQueMudaNosCodigos, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 
 /* O estado da Configuração (#218): o que o servidor mandou e os rascunhos de cada seção, que as páginas mostram e a
@@ -57,25 +58,32 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   const fecharEscolha = useCallback(() => setEscolha(null), []);
   const fecharEscolhaCard = useCallback(() => setEscolhaCard(null), []);
   const fecharEscolhaFilmes = useCallback(() => setEscolhaFilmes(null), []);
-  /** As seções como o servidor mandou: os rascunhos voltam à proposta. Só a Pauta e escala, para quem tem só a pauta. */
-  const receber = useCallback((s: SecoesDaConfiguracao | SecoesDaPauta) => {
+  /** o último que o servidor mandou: a base para saber o que a pessoa mexeu */
+  const recebido = useRef<SecoesDaConfiguracao | SecoesDaPauta | null>(null);
+  /** As seções como o servidor mandou: os rascunhos voltam à proposta, ou, com `manter` (a releitura), seguem com o que
+      a pessoa mexeu. Só a Pauta e escala, para quem tem só a pauta. */
+  const receber = useCallback((s: SecoesDaConfiguracao | SecoesDaPauta, manter = false) => {
+    const antes = manter ? recebido.current : null;
+    recebido.current = s;
+    const novo = <T,>(base: T | undefined, chegou: T) => (rascunho: T | null) => (base !== undefined && rascunho !== null ? manterOMexido(base, rascunho, chegou) : chegou);
     setDaPauta({ turnos: s.turnos, turnosDaArte: s.turnosDaArte, turnosDePlantao: s.turnosDePlantao, teams: s.teams, versoes: s.versoes });
-    setRascunhoTurnos(s.turnos.salvo);
-    setRascunhoDaArte(s.turnosDaArte.salvo);
-    setRascunhoDePlantao(s.turnosDePlantao.salvo);
-    setRascunhoTeams(s.teams.horarios);
-    setRascunhoVersoes(s.versoes.salvo);
+    setRascunhoTurnos(novo(antes?.turnos.salvo, s.turnos.salvo));
+    setRascunhoDaArte(novo(antes?.turnosDaArte.salvo, s.turnosDaArte.salvo));
+    setRascunhoDePlantao(novo(antes?.turnosDePlantao.salvo, s.turnosDePlantao.salvo));
+    setRascunhoTeams(novo(antes?.teams.horarios, s.teams.horarios));
+    setRascunhoVersoes(novo(antes?.versoes.salvo, s.versoes.salvo));
     if (!('pracas' in s)) return;
+    const completas = antes && 'pracas' in antes ? antes : null;
     setSecoes(s);
-    setRascunho(s.pracas.proposta);
-    setRascunhoCard(s.card.proposta);
-    setRascunhoFilmes(s.filmes.proposta);
+    setRascunho(novo(completas?.pracas.proposta, s.pracas.proposta));
+    setRascunhoCard(novo(completas?.card.proposta, s.card.proposta));
+    setRascunhoFilmes(novo(completas?.filmes.proposta, s.filmes.proposta));
   }, []);
   const carregar = useCallback(() => {
     if (!admin && !pauta) return;
     setFalha('');
     lerConfiguracao()
-      .then(receber)
+      .then((s) => receber(s, true))
       .catch((e) => setFalha(e instanceof Error ? e.message : String(e)));
   }, [receber, admin, pauta]);
   useEffect(carregar, [carregar]);
