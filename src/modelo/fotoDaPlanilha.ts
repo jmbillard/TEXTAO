@@ -8,6 +8,7 @@ import { aplicarOColado, lerOColado, type ContextoDoColado } from './colarDaPlan
 import { demandaNoPadrao, type IdDoTurno, type PosicaoDaEscala } from './escala.ts';
 import { salaPeloId, type Ilha } from './ilhas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { ehDia } from './prazo.ts';
 
 /** O formato do pacote que o n8n manda (o campo `formato`); outro número é recusado. */
 export const FORMATO_DA_FOTO = 1;
@@ -72,7 +73,7 @@ const dois = (n: number) => String(n).padStart(2, '0');
 /** A data AAAA-MM-DD, se ela existe no calendário. */
 const dataQueExiste = (a: number, m: number, d: number) => {
   const iso = `${a}-${dois(m)}-${dois(d)}`;
-  return m >= 1 && m <= 12 && d >= 1 && new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso ? iso : null;
+  return ehDia(iso) ? iso : null;
 };
 
 /** O dia da aba: a primeira dd/mm/aaaa de verdade nas 6 primeiras linhas; sem ela, a pista do n8n (se for data). */
