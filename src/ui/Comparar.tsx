@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
 import { Atalhos } from './Atalhos';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
@@ -7,6 +7,7 @@ import { exportar, pendencias } from '../modelo/exportar';
 import type { ProducaoCompleta, Roteiro } from '../modelo/tipos';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone, LogoDoTrello } from './icones';
+import { FalhaDaLeitura } from './pecas';
 import { Riscado } from './Riscado';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { dataCurtaComDia } from './util';
@@ -69,10 +70,21 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   const [falha, setFalha] = useState<CasoQuebrado | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [producao, setProducao] = useState<ProducaoCompleta | null | undefined>(undefined);
+  // null: a anterior não existe mais; `falhaDaAnterior`: não deu para ler (nos dois casos, nada se substitui)
   const [anterior, setAnterior] = useState<Roteiro | null | undefined>(undefined);
+  const [falhaDaAnterior, setFalhaDaAnterior] = useState(false);
   const [decidindo, setDecidindo] = useState(false);
   // "Substituir a anterior" pergunta antes se a chamada já foi liberada para exibição (#166)
   const [perguntando, setPerguntando] = useState(false);
+  // a pergunta leva o foco para ela (nunca para uma resposta); o Cancelar o devolve ao botão
+  const pergunta = useRef<HTMLDivElement>(null);
+  const substituirRef = useRef<HTMLButtonElement>(null);
+  const cancelou = useRef(false);
+  useEffect(() => {
+    if (perguntando) pergunta.current?.focus({ preventScroll: true });
+    else if (cancelou.current) substituirRef.current?.focus({ preventScroll: true });
+    cancelou.current = false;
+  }, [perguntando]);
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
 
@@ -97,8 +109,13 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
       setFalha(l.estado === 'ok' ? null : casoDaLeitura(l));
       setRoteiro(r ?? null);
       if (r?.meta.substitui) {
-        const a = roteiroDa(await armazenamento.ler(r.meta.substitui));
-        if (vivo) setAnterior(a ?? null);
+        setAnterior(undefined);
+        setFalhaDaAnterior(false);
+        const a = await armazenamento.ler(r.meta.substitui);
+        if (!vivo) return;
+        if (a.estado === 'ok') setAnterior(a.roteiro);
+        else if (a.estado === 'nao-existe' || a.estado === 'apagado') setAnterior(null);
+        else setFalhaDaAnterior(true);
         return;
       }
       const p = r ? await consultarProducao(r.meta.claquete) : null;
@@ -138,8 +155,9 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // versão nova da fila: as duas saídas do aviso da ficha, e depois a revisão da que ficou
   const decidirNaFila = async (resposta: Resposta, liberada?: boolean) => {
     if (!roteiro || decidindo) return;
-    // com a anterior ainda na fila, a resposta da liberação vem antes (#166)
-    if (resposta === 'substituir' && liberada === undefined && anterior) return setPerguntando(true);
+    // a resposta da liberação vem antes (#166): sem a anterior lida, nada se substitui
+    if (resposta === 'substituir' && !anterior) return;
+    if (resposta === 'substituir' && liberada === undefined) return setPerguntando(true);
     setDecidindo(true);
     try {
       if (resposta === 'substituir') {
@@ -157,6 +175,10 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
       setDecidindo(false);
     }
   };
+
+  // enquanto o card não chega, a ordem dos botões ainda não se sabe: ficam apagados e sem o nome à vista
+  const esperando = !!roteiro && !daFila && producao === undefined;
+  const botoes = botoesDaDecisao({ daFila, mesmo: !!comparacao?.mesmo });
 
   const decidir = async (resposta: Resposta) => {
     if (daFila) return decidirNaFila(resposta);
@@ -201,22 +223,35 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
             {daFila && <SeletorComIcones className="comparar-vista" rotulo="Ver os roteiros" opcoes={VISTAS} escolhida={vista} escolher={setVista} />}
             </div>
             <div className="comparar-decisao">
-              {perguntando && anterior ? (
-                <PerguntaDaLiberacao anterior={anterior.meta} ocupado={decidindo} responder={(liberada) => void decidirNaFila('substituir', liberada)} cancelar={() => setPerguntando(false)} />
-              ) : (
-                botoesDaDecisao({ daFila, mesmo: !!comparacao?.mesmo }).map((o) => (
+              {botoes.map((o, i) => {
+                const semAnterior = o.id === 'substituir' && !anterior;
+                return (
                   <button
-                    key={o.id}
+                    key={esperando ? i : o.id}
+                    ref={o.id === 'substituir' ? substituirRef : undefined}
                     type="button"
-                    className={`botao quebra${o.principal ? ' primario' : ''}`}
-                    title={o.dica}
-                    // sem a anterior lida, substituir passaria sem a pergunta da liberação (#166)
-                    disabled={decidindo || (daFila ? o.id === 'substituir' && anterior === undefined : !np)}
+                    className={`botao quebra${o.principal && !esperando ? ' primario' : ''}`}
+                    title={esperando ? undefined : semAnterior && anterior === null ? 'A versão anterior já saiu da fila' : o.dica}
+                    disabled={decidindo || perguntando || esperando || (daFila ? semAnterior : !np)}
                     onClick={() => void decidir(o.id)}
                   >
-                    {o.nome}
+                    {esperando ? <span className="comparar-esperando">{o.nome}</span> : o.nome}
                   </button>
-                ))
+                );
+              })}
+              {/* embaixo dos botões, que ficam no lugar: nenhuma resposta nasce sob o ponteiro de quem clicou */}
+              {perguntando && anterior && (
+                <div ref={pergunta} className="comparar-pergunta" tabIndex={-1}>
+                  <PerguntaDaLiberacao
+                    anterior={anterior.meta}
+                    ocupado={decidindo}
+                    responder={(liberada) => void decidirNaFila('substituir', liberada)}
+                    cancelar={() => {
+                      cancelou.current = true;
+                      setPerguntando(false);
+                    }}
+                  />
+                </div>
               )}
             </div>
             </div>
@@ -234,7 +269,13 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
                   rotulo="versão anterior"
                   gente={anterior && <Gente redator={anterior.meta.redator} />}
                   artes={comparacao?.artes.antigas}
-                  folha={anterior && (vista === 'texto' && comparacao ? <FolhaComDiferencas pedacos={comparacao.folhas.anterior} rotulo="Versão anterior" anotacao="anterior" /> : <FolhaDoRoteiro r={anterior} pdf={pdfAntigo} rotulo="Versão anterior" anotacao="anterior" />)}
+                  folha={
+                    falhaDaAnterior ? (
+                      <FalhaDaLeitura tentar={() => setTentativa((n) => n + 1)}>Não consegui ler a versão anterior.</FalhaDaLeitura>
+                    ) : (
+                      anterior && (vista === 'texto' && comparacao ? <FolhaComDiferencas pedacos={comparacao.folhas.anterior} rotulo="Versão anterior" anotacao="anterior" /> : <FolhaDoRoteiro r={anterior} pdf={pdfAntigo} rotulo="Versão anterior" anotacao="anterior" />)
+                    )
+                  }
                 />
               ) : (
               <Lado
@@ -292,7 +333,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
           ) : (
             <span>
               {daFila
-                ? anterior === undefined ? 'abrindo a versão anterior…' : 'a versão anterior já saiu da fila'
+                ? falhaDaAnterior ? 'não consegui ler a versão anterior' : anterior === undefined ? 'abrindo a versão anterior…' : 'a versão anterior já saiu da fila'
                 : producao === undefined ? 'buscando o que já está na produção da arte…' : 'não consegui ler o que está na produção da arte'}
             </span>
           )}

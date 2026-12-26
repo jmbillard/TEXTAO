@@ -37,7 +37,8 @@
 .cr-pessoas:has(> .cr-roteiro) .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cr-roteiro { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .cr-roteiro .cu-ver-roteiro { gap: 7px; margin-left: 0; }
-.cr .card-semana-liberacao { margin-top: 4px; padding: 12px 0 0; border-top: 1px solid var(--regua); }
+/* os 10 px de baixo: a faixa do papel acima do pé fixo (#267) não cobre o interruptor */
+.cr .card-semana-liberacao { margin-top: 4px; padding: 12px 0 10px; border-top: 1px solid var(--regua); }
 
 /* o completo sem Produção: as pessoas na ficha, uma linha por papel */
 .cr-completo .cu-ficha dd { display: flex; align-items: center; min-height: 32px; margin: 0; }

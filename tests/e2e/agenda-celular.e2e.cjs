@@ -1603,7 +1603,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await ficha.getByRole('button', { name: 'Revisar' }).click();
     const dialogo = pc.p.getByRole('dialog', { name: 'Comparar com a versão anterior da fila' });
     await dialogo.waitFor({ state: 'visible', timeout: 5000 });
-    // B-S2 (a auditoria de 22/12/2026): nada vem escolhido, e o botão fica apagado até a escolha
+    // B-S2 (a auditoria de 22/12/2026): os dois botões contornados; substituir pergunta antes
     const decisao = dialogo.locator('.comparar-decisao');
     conferir((await decisao.locator('[role=radio]').count()) === 0 && (await decisao.locator('.botao.primario').count()) === 0, rotuloPc('na versão nova, dois botões e nenhum principal'));
     // B-S3: o véu é o fundo do tema, opaco e sem desfoque na fila de trás
@@ -1626,6 +1626,83 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     conferir(pc.erros.length === 0, rotuloPc(`nenhum erro na página${pc.erros.length ? `: ${pc.erros.join(' | ')}` : ''}`));
   } finally {
     await pc.ctx.close();
+  }
+  await semRespostaNoMesmoToque(navegador, url, api, conferir);
+}
+
+/**
+ * O clique duplo de verdade em "Substituir a anterior e revisar" não responde a pergunta que ele abre, em nenhuma largura;
+ * sem a anterior lida, o botão fica apagado, com o "Tentar de novo"; e a linha da liberação do card aberto pela agenda
+ * fica inteira à vista, sem o pé por cima.
+ */
+async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
+  const d = diaMais(0);
+  const par = async (k) => {
+    const claquete = `CHAMADA_DUPLO_${k}_${d.getDate()}/${d.getMonth() + 1}`;
+    await por(api, `agdduplo${k}a`, meta(claquete, isoLocal(d), 'RJ'), 1);
+    await por(api, `agdduplo${k}n`, meta(claquete, isoLocal(d), 'RJ', { substitui: `agdduplo${k}a` }), 1);
+  };
+  await por(api, 'agdcorte', meta(`CHAMADA_CORTE_${d.getDate()}/${d.getMonth() + 1}`, isoLocal(d), 'RJ', { letra: 'B', versao: 1, substituiu: { letra: 'A', versao: 1, liberada: true } }), 1);
+  await fetch(`${api}/roteiros/agdcorte/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdcorte' } }) });
+  const situacao = async (id) => (await fetch(`${api}/roteiros/${id}`, { headers: cabecalhos })).status;
+  for (const [largura, altura, toque] of [[1440, 900, false], [820, 1100, true], [390, 844, true]]) {
+    const rotulo = (t) => `decisão no Comparar, ${largura}px: ${t}`;
+    await par(largura);
+    const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: largura, height: altura }, hasTouch: toque, isMobile: largura < 600 });
+    try {
+      await p.goto(new URL(`#/comparar/agdduplo${largura}n`, url).href);
+      const substituir = p.getByRole('button', { name: 'Substituir a anterior e revisar' });
+      await p.locator('.comparar-lado').first().waitFor();
+      await p.waitForTimeout(900);
+      const antes = await substituir.boundingBox();
+      await substituir.dblclick();
+      await p.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' }).waitFor();
+      await p.waitForTimeout(600);
+      const embaixo = await p.evaluate((r) => [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest('.pergunta-liberacao button')?.textContent)).filter(Boolean), antes);
+      conferir(embaixo.length === 0, rotulo(`nenhuma resposta nasce onde estava o botão (${embaixo.join(',')})`));
+      conferir((await p.evaluate(() => document.activeElement?.textContent?.trim())) !== 'Sim', rotulo('o foco não vai sozinho para o "Sim"'));
+      conferir((await situacao(`agdduplo${largura}a`)) === 200, rotulo('o clique duplo não apaga a anterior'));
+      // o segundo toque do mesmo clique duplo, caindo numa resposta, também não vale
+      await p.getByRole('button', { name: 'Sim' }).dispatchEvent('click', { detail: 2 });
+      await p.waitForTimeout(600);
+      conferir((await situacao(`agdduplo${largura}a`)) === 200, rotulo('clique com detail 2 não responde'));
+      conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
+
+      // a leitura da anterior falha: nada se substitui; o "Tentar de novo" lê de novo
+      await par(`f${largura}`);
+      const rota = (u) => u.pathname === `/api/roteiros/agdduplof${largura}a`;
+      await ctx.route(rota, (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 500, json: { erro: 'x' } }) : r.continue()));
+      await p.goto(new URL(`#/comparar/agdduplof${largura}n`, url).href);
+      await p.getByText('Não consegui ler a versão anterior.').waitFor({ timeout: 8000 }).catch(() => {});
+      conferir(await substituir.isDisabled(), rotulo('sem ler a anterior, o "Substituir" fica apagado'));
+      await ctx.unroute(rota);
+      await p.getByRole('button', { name: 'Tentar de novo' }).click({ timeout: 3000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      conferir(!(await substituir.isDisabled()) && (await p.getByText('Não consegui ler a versão anterior.').count()) === 0, rotulo('o "Tentar de novo" lê, e o botão volta'));
+
+      // a linha da liberação no card aberto pela agenda, inteira: nada por cima dela
+      await p.goto(url);
+      await p.waitForSelector('.secao-trello .sanfona');
+      await levarAteAAgenda(p);
+      const card = p.locator('.secao-trello [data-card="agdcorte"]').first();
+      await card.waitFor({ state: 'visible', timeout: 5000 });
+      await card.scrollIntoViewIfNeeded();
+      await card.locator('.card-semana-abrir').click();
+      const interruptor = p.locator('.card-aberto .card-semana-liberacao .interruptor');
+      await interruptor.waitFor();
+      await p.waitForTimeout(1500);
+      const coberto = await interruptor.evaluate((e) => {
+        e.scrollIntoView({ block: 'nearest' });
+        const r = e.getBoundingClientRect();
+        // a faixa do pé não recebe o clique (pointer-events: none): mede pela caixa dela
+        const pe = e.closest('.card-aberto').querySelector('.cu-pe');
+        const topoDaFaixa = pe.getBoundingClientRect().top - parseFloat(getComputedStyle(pe, '::before').height);
+        return Math.round(r.bottom - topoDaFaixa);
+      });
+      conferir(coberto <= 0, rotulo(`o pé não cobre a linha da liberação (${coberto}px por cima)`));
+    } finally {
+      await ctx.close();
+    }
   }
 }
 

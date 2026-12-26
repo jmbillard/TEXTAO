@@ -2353,6 +2353,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 @media (max-width: 860px) { .comparar-grade { grid-template-columns: minmax(0, 1fr); } }
 .comparar-lado { position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 26px 22px 22px; box-shadow: var(--sombra-folha); min-width: 0; }
 .comparar-lado:first-child { background: color-mix(in srgb, var(--papel) 55%, var(--mesa)); }
+.comparar-lado > .falha-da-leitura { align-self: start; }
 .comparar-rotulo { position: absolute; top: -13px; left: 16px; padding: 0 6px; background: var(--mesa); font: 500 15px/1 var(--sans); color: var(--tinta3); }
 .comparar-titulo { margin-bottom: 14px; }
 .comparar-titulo .card-existente.novo svg { color: var(--ultra); }
@@ -2405,6 +2406,14 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 
 .comparar-decisao { align-items: center; gap: 12px; }
 .comparar-decisao > .botao { height: 36px; padding: 0 18px; }
+.comparar-esperando { visibility: hidden; }
+/* a pergunta da liberação, numa linha própria embaixo dos botões, sem alargar o bloco (os botões não saem do lugar) */
+.comparar-pergunta { flex-basis: 100%; width: 0; min-width: 100%; border-radius: 8px; animation: comparar-pergunta var(--medio) var(--suave) both; }
+.comparar-pergunta .pergunta-liberacao { display: flex; }
+@keyframes comparar-pergunta { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .comparar-pergunta { animation: none; } }
+/* os botões na altura de sempre com o título, também quando a pergunta abre embaixo */
+@media (min-width: 601px) and (pointer: fine) { .comparar-cabeca > .comparar-decisao { align-self: flex-start; margin-top: 4px; } }
 .comparar-gente { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 8px 0 0 23px; font-size: 13px; color: var(--tinta3); }
 .comparar-gente span > span { color: var(--tinta); }
 .comparar-gente .trocado { font-weight: 600; background: linear-gradient(transparent 60%, color-mix(in srgb, var(--ultra) 22%, transparent) 60%); }

@@ -133,6 +133,15 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
     // de novo, às 18h (a hora de sempre), no card aberto; recarregar mantém
     await painel.locator('.cu-linha-prazo').getByRole('button', { name: 'sem prazo' }).click();
+    await abrirAHora();
+    await outra.fill('1915');
+    const semPrazo = await balao.locator('li button').nth(1).boundingBox();
+    await p.mouse.click(semPrazo.x + semPrazo.width - 14, semPrazo.y + semPrazo.height / 2);
+    await balao.waitFor({ state: 'detached' });
+    await festa.locator('.prod-prazo', { hasText: '· 19h15' }).waitFor({ timeout: 5000 });
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
+    await painel.locator('.cu-linha-prazo').getByRole('button', { name: 'sem prazo' }).click();
     await balao.locator('li button').nth(1).click();
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     await fecharOCard();
@@ -152,6 +161,24 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await balao.waitFor({ state: 'detached' });
     await festa.locator('.prod-prazo', { hasText: '· 17h15' }).waitFor();
     await festa.locator('button.prod-prazo').click();
+    // o escrito e um dia, apertando e soltando sem intervalo: o dia leva a hora escrita
+    await abrirAHora();
+    await outra.fill('1915');
+    const terceiro = balao.locator('li button').nth(3);
+    const comAHora = `${await nomeDoDia(terceiro)} · 19h15`;
+    const caixaDoDia = await terceiro.boundingBox();
+    await p.mouse.click(caixaDoDia.x + caixaDoDia.width - 14, caixaDoDia.y + caixaDoDia.height / 2);
+    await balao.waitFor({ state: 'detached' });
+    await p.waitForTimeout(1200);
+    await festa.locator('.prod-prazo', { hasText: `prazo ${comAHora}` }).waitFor({ timeout: 5000 });
+    await festa.locator('button.prod-prazo').click();
+    // o escrito e, em seguida, uma opção: vale a opção, e a lista não muda no meio do toque
+    await abrirAHora();
+    await outra.fill('1015');
+    await daHora.locator('li button[data-valor="18:00"]').click({ delay: 120 });
+    await daHora.waitFor({ state: 'detached' });
+    assert.equal(await valorDoBalao(hora), '18h');
+    await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     // com prazo, o balão tem "Tirar o prazo"; sem ele, o card não mostra prazo
     await balao.getByRole('button', { name: 'Tirar o prazo' }).click();
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });

@@ -467,7 +467,8 @@ export interface CampoLivre {
   usar: (texto: string) => void;
 }
 
-/** O campo do `CampoLivre`: o Enter e a saída do campo (o Tab, o clique fora) usam o escrito; o Esc o descarta. */
+/** O campo do `CampoLivre`: o Enter e a saída do campo (o Tab, o clique fora) usam o escrito; o Esc e o toque numa das
+    opções o descartam. */
 function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
   const [texto, setTexto] = useState('');
   const pendente = useRef('');
@@ -484,10 +485,19 @@ function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
     usar.current(t);
   };
   // o clique fora pode tirar o balão da tela antes de o campo perder o foco: o escrito vale na saída
-  useEffect(() => () => void (pendente.current && usar.current(pendente.current)), []);
+  useLayoutEffect(() => () => void (pendente.current && usar.current(pendente.current)), []);
+  // o toque numa opção vence o escrito, que sai antes de o campo perder o foco: usado ali, ele mudaria a lista no meio
+  // do toque
+  const entrada = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const toque = (e: PointerEvent) => entrada.current?.closest('.cfg-escolher')?.querySelector('ul')?.contains(e.target as Node) && escrever('');
+    window.addEventListener('pointerdown', toque, true);
+    return () => window.removeEventListener('pointerdown', toque, true);
+  }, []);
   return (
     <label className="cfg-escolher-busca cfg-escolher-campo">
       <input
+        ref={entrada}
         inputMode={campo.inputMode}
         maxLength={campo.maxLength}
         value={texto}

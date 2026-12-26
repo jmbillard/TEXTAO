@@ -27,7 +27,7 @@ vi.mock('../src/ui/Atalhos', () => ({ Atalhos: () => null }));
 const roteiro = (id: string, meta: Partial<Meta> = {}): Roteiro => ({
   id, meta: { ...metaVazia(), claquete: 'FESTA 6/12', ...meta }, doc: { type: 'doc', content: [] }, revisao: 1, criadoEm: '2026-12-01T12:00:00Z', atualizadoEm: '2026-12-01T12:00:00Z',
 });
-const NO_TRELLO = { claquete: 'FESTA 6/12', card: 'cardficticio', url: 'https://trello.invalid/c/x', registro: 'r', status: [], entrada: null };
+const NO_TRELLO = { claquete: 'FESTA 6/12', card: 'cardficticio', url: 'https://trello.invalid/c/x', registro: 'r', status: [], entrada: null, artes: 0 };
 
 let raiz: Root;
 let caixa: HTMLElement;
@@ -51,13 +51,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function abrir({ daFila, texto = 'outro texto' }: { daFila: boolean; texto?: string }) {
-  servidor.ler.mockImplementation((id: string) => Promise.resolve({ estado: 'ok', roteiro: id === 'novo' ? roteiro('novo', daFila ? { substitui: 'antigo' } : {}) : roteiro('antigo') }));
-  servidor.consultar.mockResolvedValue({ ...NO_TRELLO, texto, listaDeArtes: [], redator: '' });
+async function abrir({ daFila, texto = 'outro texto', anterior, producao }: { daFila: boolean; texto?: string; anterior?: object; producao?: Promise<unknown> }) {
+  // o card que o roteiro aponta (guardado na chegada), para os botões sem a leitura
+  const meta: Partial<Meta> = daFila ? { substitui: 'antigo' } : producao ? { naProducao: NO_TRELLO } : {};
+  servidor.ler.mockImplementation((id: string) => Promise.resolve(id === 'novo' ? { estado: 'ok', roteiro: roteiro('novo', meta) } : (anterior ?? { estado: 'ok', roteiro: roteiro('antigo') })));
+  servidor.consultar.mockReturnValue(producao ?? Promise.resolve({ ...NO_TRELLO, texto, listaDeArtes: [], redator: '' }));
   await act(async () => raiz.render(createElement(Comparar, { id: 'novo', voltar, revisar, avisar })));
 }
 const botoes = () => [...caixa.querySelectorAll<HTMLButtonElement>('.comparar-decisao button')];
 const botao = (nome: string) => botoes().find((b) => b.textContent === nome)!;
+/** Um botão da tela toda (o "Tentar de novo" fica fora da decisão). */
+const botao2 = (nome: string) => [...caixa.querySelectorAll('button')].find((b) => b.textContent === nome)!;
 /** Dois cliques, um depois do outro: o segundo encontra o botão apagado. */
 const clicarDuasVezes = async (nome: string) => {
   const b = botao(nome);
@@ -116,6 +120,65 @@ describe('os botões da decisão', () => {
     expect(servidor.ligar.mock.calls).toEqual([['novo', 'cardficticio']]);
     expect(voltar).toHaveBeenCalledTimes(1);
     expect(revisar).not.toHaveBeenCalled();
+  });
+});
+
+describe('nada se substitui sem resposta', () => {
+  const sim = () => botao('Sim');
+  const clique = (b: HTMLElement, detail: number) => act(async () => void b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
+
+  it('a pergunta abre embaixo dos botões, que ficam no lugar e apagados, com o foco fora das respostas', async () => {
+    await abrir({ daFila: true });
+    await act(async () => botao('Substituir a anterior e revisar').click());
+    expect(botoes().slice(0, 2).map((b) => [b.textContent, b.disabled])).toEqual([['Manter as duas e revisar', true], ['Substituir a anterior e revisar', true]]);
+    expect(document.activeElement?.classList.contains('comparar-pergunta')).toBe(true);
+  });
+  it('o segundo clique de um clique duplo não responde, nem o Enter repetido', async () => {
+    await abrir({ daFila: true });
+    await act(async () => botao('Substituir a anterior e revisar').click());
+    await clique(sim(), 2);
+    expect(servidor.substituir).not.toHaveBeenCalled();
+    const repetido = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    act(() => void sim().dispatchEvent(repetido));
+    expect(repetido.defaultPrevented).toBe(true);
+    await clique(sim(), 1);
+    expect(servidor.substituir.mock.calls).toEqual([['novo', true]]);
+  });
+
+  const semAnterior = async (leitura: object) => {
+    await abrir({ daFila: true, anterior: leitura });
+    return botao('Substituir a anterior e revisar');
+  };
+  it('a anterior que não existe mais: o botão fica apagado, com o motivo na dica', async () => {
+    for (const estado of ['nao-existe', 'apagado']) {
+      const b = await semAnterior({ estado });
+      expect([b.disabled, b.title]).toEqual([true, 'A versão anterior já saiu da fila']);
+      expect(caixa.textContent).not.toContain('Tentar de novo');
+    }
+  });
+  it('a leitura que falhou: o botão fica apagado, e o Tentar de novo lê de novo', async () => {
+    for (const leitura of [{ estado: 'erro', mensagem: 'x' }, { estado: 'sem-permissao' }]) {
+      act(() => raiz.unmount());
+      raiz = createRoot(caixa);
+      const b = await semAnterior(leitura);
+      expect(b.disabled).toBe(true);
+      expect(caixa.textContent).toContain('Não consegui ler a versão anterior.');
+      servidor.ler.mockImplementation((id: string) => Promise.resolve({ estado: 'ok', roteiro: id === 'novo' ? roteiro('novo', { substitui: 'antigo' }) : roteiro('antigo') }));
+      await act(async () => botao2('Tentar de novo').click());
+      expect(botao('Substituir a anterior e revisar').disabled).toBe(false);
+    }
+  });
+});
+
+describe('enquanto o card não chegou', () => {
+  it('os botões ficam apagados e sem nome à vista; a ordem já nasce certa', async () => {
+    let chegou!: (p: unknown) => void;
+    await abrir({ daFila: false, producao: new Promise((r) => (chegou = r)) });
+    expect(botoes().map((b) => [b.disabled, b.classList.contains('primario'), !!b.querySelector('.comparar-esperando')])).toEqual([[true, false, true], [true, false, true], [true, false, true]]);
+    await act(async () => chegou(null));
+    expect(botoes().map((b) => b.textContent)).toEqual(['Ignorar e voltar', 'Novo card e revisar', 'Atualizar o card e revisar']);
+    expect(botoes()[2].classList.contains('primario')).toBe(true);
+    expect(caixa.querySelector('.comparar-esperando')).toBeNull();
   });
 });
 

@@ -216,6 +216,13 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
       clearTimeout(t);
     };
   }, [form.editor, form.de, ate, valido]);
+  // o clique no véu fecha; com o balão do tipo aberto, só o balão (ele some no apertar: aqui se olha antes)
+  const comBalao = useRef(false);
+  useEffect(() => {
+    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher'));
+    window.addEventListener('pointerdown', toque, true);
+    return () => window.removeEventListener('pointerdown', toque, true);
+  }, []);
   // Esc fecha; com o balão do tipo aberto, o Esc é só dele (na captura, esta escuta olha antes de ele sumir)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.cfg-escolher') && fechar();
@@ -229,7 +236,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   const quem = primeiroNome(form.editor) || 'A pessoa';
   const tipo = (t: TipoDeAusencia) => mudar({ ...form, tipo: t, ate: temPeriodo(t) ? (form.ate < form.de ? form.de : form.ate) : form.de });
   return (
-    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && fechar()}>
+    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && !comBalao.current && fechar()}>
       <div className="aus-dlg" role="dialog" aria-modal="true" aria-label="Marcar ausência">
         <div className="aus-dlg-topo">
           <h2>Marcar ausência</h2>

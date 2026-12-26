@@ -99,6 +99,8 @@ const CALENDARIO = 'calendario';
 export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null }: { c: CardDaProducao; ancora: DOMRect; hoje: string; definir: (prazo: string | null) => void; fechar: () => void; /** o prazo sugerido (#293), no topo da lista */ sugestao?: string | null }) {
   const atual = c.prazo && ehPrazo(c.prazo) ? diaEHoraDoPrazo(c.prazo) : null;
   const [hora, setHora] = useState(atual?.hora ?? HORA_PADRAO);
+  // a hora escrita vale já no clique que fecha o campo dela, antes de a tela redesenhar
+  const horaDeAgora = useRef(hora);
   const dias = diasDoBalao(hoje);
   // o calendário (#293): aberto de começo no mês do prazo que passou dos dias da lista; pela "outra data", no mês do
   // último dia da lista
@@ -113,11 +115,12 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
   ];
   const mudarHora = (h: string) => {
     if (!ehHora(h)) return;
+    horaDeAgora.current = h;
     setHora(h);
     if (atual && atual.hora !== h) definir(prazoDe(atual.dia, h));
   };
   const escolherDia = (dia: string) => {
-    definir(prazoDe(dia, hora));
+    definir(prazoDe(dia, horaDeAgora.current));
     fechar();
   };
   return (

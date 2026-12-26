@@ -1880,7 +1880,14 @@ async function asMedidasDaRevisao(navegador, url, api) {
   assert.ok(await opcaoDm.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'o balão do tipo por cima do véu');
   await p.keyboard.press('Escape');
   await opcaoDm.waitFor({ state: 'detached' });
+  // o clique no véu com o balão aberto fecha só o balão
   await p.waitForTimeout(300);
+  await tipo.locator('.escolha-no-balao').click();
+  await opcaoDm.waitFor();
+  await p.mouse.click(5, 5);
+  await opcaoDm.waitFor({ state: 'detached' });
+  await p.waitForTimeout(300);
+  assert.equal(await dialogo.count(), 1, 'o clique no véu fecha só o balão');
   await escolherNoBalao(tipo, { label: 'Folga' });
   let segurar = true;
   let leituras = 0;
