@@ -73,6 +73,6 @@ export async function subir({ manda, cards, pauta }: { manda: Manda; cards: Part
   const gravar = (dia: string, d: Pick<Dia, 'posicoes'> & { recado?: string }) => pedir<Dia>(`/api/montar-pauta?dia=${dia}`, { posicoes: d.posicoes, recado: d.recado ?? '' }, 'PUT');
   const publicar = (dia: string) => pedir<Dia>(`/api/montar-pauta/publicar?dia=${dia}`, {});
   const publicadas = () => (db.prepare('SELECT dia, posicoes FROM escala_publicacoes WHERE desfeita_em IS NULL').all() as { dia: string; posicoes: string }[]).flatMap((p) => (JSON.parse(p.posicoes) as Dia['posicoes']).flatMap((x) => x.demandas.map((d) => d.texto)));
-  return { db, pedir, ler, doDia, semanaDe, montar, gravar, publicar, publicadas, registros };
+  return { db, ids: [...id.keys()], pedir, ler, doDia, semanaDe, montar, gravar, publicar, publicadas, registros };
 }
 export const posicao = (id: string, editor: string, textos: string[]) => ({ id, turno: 'manha', editor, horario: '6h às 15h', demandas: textos.map((texto, i) => ({ id: `${id}-d${i}`, texto })) });

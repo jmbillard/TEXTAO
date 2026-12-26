@@ -2,10 +2,11 @@
 /* A Pauta com pautas sorteadas, sempre as mesmas (a semente é fixa): as praças, a "PRACAS", a "REDE", os códigos, as letras,
    o "RJ" que é só texto e a mesma claquete em dois dias, com e sem card, nos três modos. O que vale em todas: nenhuma linha
    escrita some; o dia e a semana mostram o mesmo; gravar sem mexer não muda nada; publicar um dia, e depois outro, não
-   muda o que se via; publicar de novo não muda nada; e, na virada, a tabela do Teable fica sem sobra.
+   muda o que se via; publicar de novo não muda nada; na virada, a tabela do Teable fica sem sobra; e, onde o PROMeiro
+   manda, o card sem dia está no "para escalar".
    Para rodar mais: SORTEADAS=300 npx vitest run tests/pauta-sorteada-servidor.test.ts (e SEMENTE=, para uma só). */
 import { describe, expect, it } from 'vitest';
-import { D1, D2, hoje, mais, posicao, subir, type Dia, type Manda, type Praca } from './fixtures/pauta-de-mentira';
+import { D1, D2, hoje, mais, posicao, subir, type Dia, type Linha, type Manda, type Praca } from './fixtures/pauta-de-mentira';
 
 const QUANTAS = Number(process.env.SORTEADAS ?? 15);
 const SO = process.env.SEMENTE ? Number(process.env.SEMENTE) : null;
@@ -117,6 +118,8 @@ async function conferir(manda: Manda, semente: number) {
   ninguemSome(doisDias, montar, manda === 'Teable' ? fora : []);
   if (manda === 'Teable') ninguemSome(doisDias, fora);
 
+  if (manda === 'PROMeiro') await nenhumCardSome(s, cards);
+
   // o nome só ganha a praça sem dúvida: nunca na "REDE", nunca quando outra linha da mesma claquete está na pauta
   const todas = [...montar, ...fora];
   const publicadas = s.publicadas();
@@ -136,6 +139,17 @@ async function conferir(manda: Manda, semente: number) {
   expect(s.publicadas().slice(-publicadas.length).sort(), 'publicar de novo').toEqual(publicadas.sort());
   expect(JSON.stringify(s.registros), 'publicar de novo mexe no Teable').toBe(noTeable);
   if (manda === 'virada') semSobra(fora, montar, s.registros, temCard);
+}
+
+/** O card que não está em dia nenhum aparece no "para escalar", a não ser que outro da mesma claquete e praça já esteja num dia. */
+async function nenhumCardSome(s: Awaited<ReturnType<typeof subir>>, cards: Pauta['cards']) {
+  const nosDias = new Set([...(await s.doDia(D1)), ...(await s.doDia(D2))].flatMap((l: Linha) => (l.producoes ?? []).map((p) => p.id)));
+  const { claquetes } = await s.pedir<{ claquetes: { producoes: string[] }[] }>('/api/pauta/para-escalar');
+  const paraEscalar = new Set(claquetes.flatMap((c) => c.producoes));
+  const claquete = (i: number) => [cards[i][0] || 'SP', BASES.find((b) => cards[i][1].startsWith(b)), / RJ\b/.test(cards[i][1])].join('|');
+  const comDia = new Set(cards.flatMap((_, i) => (nosDias.has(s.ids[i]) ? [claquete(i)] : [])));
+  const sumiram = cards.filter((_, i) => !comDia.has(claquete(i)) && !paraEscalar.has(s.ids[i]));
+  expect(sumiram, 'cards fora da Pauta e do "para escalar"').toEqual([]);
 }
 
 /** Na virada, com a pauta de fora já vista: publicado o dia, dela só fica no Teable a linha sem card que ninguém
