@@ -15,6 +15,7 @@
    continua como antes. */
 import { horarioEntendido, lerHorario, type PosicaoDaEscala } from './escala.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import type { DemandaSeparada, PorPraca } from './pautaPorPraca.ts';
 import { diaVizinho, lerVersoesConhecidas, linhaDaPauta, type LinhaDaPauta } from './pauta.ts';
 
 /** Um dia publicado no PROMeiro: as posições como foram publicadas. */
@@ -65,19 +66,36 @@ export function registrosDoDia({ dia, posicoes, recado = '' }: DiaPublicado): Re
   return recado.trim() ? [...daPosicao, { item: `recado:${dia}`, claquete: recado.trim(), editor: '', data, expediente_inicio: null, expediente_fim: null, anotacao: true }] : daPosicao;
 }
 
+/** Os ids das demandas que saíram da separação de uma "PRACAS" (`separarPosicoes`). */
+const dePracas = (posicoes: DiaPublicado['posicoes']) => new Set(posicoes.flatMap((p) => p.demandas.filter((d: DemandaSeparada) => d.deTodas).map((d) => d.id)));
+
 /** As linhas da pauta de um dia publicado, como a Pauta lê do Teable (o id diz que vieram do PROMeiro). */
 function linhasDoDia(publicado: DiaPublicado): LinhaDaPauta[] {
+  const daPracas = dePracas(publicado.posicoes);
   return registrosDoDia(publicado).flatMap(({ item, ...r }) => {
     const l = linhaDaPauta({ id: `promeiro:${item}`, ...r });
-    return l ? [l] : [];
+    return l ? [daPracas.has(item) ? { ...l, dePracas: true as const } : l] : [];
   });
 }
 
-/** A chave da claquete no dia (`chaveNoDia`): a do card dela, com a praça. */
-type ChaveDaClaquete = (texto: string, dia: string) => string;
+/** A chave da claquete no dia (`chaveNoDia`): a do card dela ou, com `escrita`, a do que está escrito, com a praça. */
+type ChaveDaClaquete = (texto: string, dia: string, escrita?: boolean) => string;
 
 /** O que faz duas linhas do mesmo dia serem a mesma coisa na pauta. */
-const mesma = (chaveDe: ChaveDaClaquete) => (l: LinhaDaPauta) => (l.tipo === 'claquete' ? `${l.dia}|claquete|${chaveDe(l.texto, l.dia)}` : `${l.dia}|${l.tipo === 'aviso' ? 'aviso' : 'tarefa'}|${nomeComparavel(l.editor)}|${nomeComparavel(l.texto)}`);
+const mesma = (chaveDe: ChaveDaClaquete, escrita: boolean) => (l: LinhaDaPauta) => (l.tipo === 'claquete' ? `${l.dia}|claquete|${chaveDe(l.texto, l.dia, escrita)}` : `${l.dia}|${l.tipo === 'aviso' ? 'aviso' : 'tarefa'}|${nomeComparavel(l.editor)}|${nomeComparavel(l.texto)}`);
+
+/**
+ * As linhas de `novas` que não estão em `ja`: nem escritas igual, nem com o nome que a gravação lhes deu (a "Feira 28/12"
+ * que o PROMeiro publicou como "Feira 28/12 SP"). A linha de `ja` que já tem a dela, escrita igual, não vale por outra:
+ * "Feira 28/12" e "Feira 28/12 SP" no mesmo dia são duas.
+ */
+function asQueFaltam(novas: readonly LinhaDaPauta[], ja: readonly LinhaDaPauta[], chaveDe: ChaveDaClaquete): LinhaDaPauta[] {
+  const [escrita, doCard] = [mesma(chaveDe, true), mesma(chaveDe, false)];
+  const escritas = new Set(ja.map(escrita));
+  const comPar = new Set(novas.map(escrita).filter((c) => escritas.has(c)));
+  const semPar = new Set(ja.filter((l) => !comPar.has(escrita(l)) && escrita(l) !== doCard(l)).map(doCard));
+  return novas.filter((l) => !escritas.has(escrita(l)) && !semPar.has(escrita(l)));
+}
 
 /**
  * As linhas do Teable mais as dos dias publicados no PROMeiro, na ordem dos dias. No dia que vale (#134: o PROMeiro o
@@ -89,12 +107,28 @@ export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: 
   if (!publicadas.length) return [...doTeable];
   const valem = new Set(publicadas.filter((p) => p.vale).map((p) => p.dia));
   const teable = doTeable.filter((l) => !valem.has(l.dia));
-  const aMesma = mesma(chaveDe);
-  const ja = new Set(publicadas.length > valem.size ? teable.map(aMesma) : []);
   // só contra o Teable: o que o próprio dia publicado repete fica como foi publicado
-  const novas = publicadas.flatMap((p) => (p.vale ? linhasDoDia(p) : linhasDoDia(p).filter((l) => !ja.has(aMesma(l)))));
+  const novas = publicadas.flatMap((p) => (p.vale ? linhasDoDia(p) : asQueFaltam(linhasDoDia(p), teable.filter((l) => l.dia === p.dia), chaveDe)));
   // a ordenação é estável: dentro do dia, a ordem de antes
   return [...teable, ...novas].sort((a, b) => a.dia.localeCompare(b.dia));
+}
+
+/**
+ * As linhas do dia que a publicação substitui: a mesma claquete, escrita igual ou com o nome que a gravação lhe deu, e a
+ * "PRACAS" com todas as claquetes dela publicadas. A que a publicação não tem fica de fora, como a que deixa dúvida: a
+ * "Feira 28/12", quando o dia já tinha também a "Feira 28/12 SP".
+ * @param o.soIguais só as escritas igual: o dia já gravado uma vez não tem mais todas as linhas que davam a dúvida
+ */
+export function asSubstituidas(doDia: readonly LinhaDaPauta[], publicado: DiaPublicado, chaveDe: ChaveDaClaquete, porPraca: PorPraca, { soIguais = false }: { soIguais?: boolean } = {}): LinhaDaPauta[] {
+  const [escrita, doCard] = [mesma(chaveDe, true), mesma(chaveDe, false)];
+  const claquetes = doDia.filter((l) => l.tipo === 'claquete');
+  const publicadas = new Set(linhasDoDia(publicado).filter((l) => l.tipo === 'claquete').map(escrita));
+  const jaNoDia = new Set(claquetes.map(escrita));
+  return claquetes.filter((l) => {
+    const partes = porPraca(l.texto, l.dia);
+    if (partes.length) return partes.every(({ texto }) => publicadas.has(escrita({ ...l, texto })));
+    return publicadas.has(escrita(l)) || (!soIguais && publicadas.has(doCard(l)) && !jaNoDia.has(doCard(l)));
+  });
 }
 
 /** O rascunho de um dia, para a Pauta de quem monta: as posições, o "Para distribuir" e a publicação que vale. */
@@ -151,9 +185,9 @@ export function comORascunho(linhas: readonly LinhaDaPauta[], dias: readonly Ras
   const ficam = linhas.filter((l) => !saiu(l));
   const novas = dias.flatMap((d) => linhasDoRascunho(d, m));
   // a do Teable que já está no dia não aparece de novo como sem editor
-  const aMesma = mesma(m.chaveDe);
-  const ja = new Set(ficam.filter((l) => l.tipo === 'claquete').map(aMesma));
-  return [...ficam, ...novas.filter((l) => l.editor || l.tipo !== 'claquete' || !ja.has(aMesma(l)))].sort((a, b) => a.dia.localeCompare(b.dia));
+  const semEditor = novas.filter((l) => !l.editor && l.tipo === 'claquete');
+  const faltam = new Set(asQueFaltam(semEditor, ficam.filter((l) => l.tipo === 'claquete'), m.chaveDe));
+  return [...ficam, ...novas.filter((l) => l.editor || l.tipo !== 'claquete' || faltam.has(l))].sort((a, b) => a.dia.localeCompare(b.dia));
 }
 
 /** O que o rascunho de um dia acrescenta à pauta: as linhas, com o editor e o horário da posição do rascunho. */
@@ -164,11 +198,12 @@ function linhasDoRascunho({ dia, posicoes, paraDistribuir, publicada }: Rascunho
   const naLista: PosicaoDaEscala = { id: 'lista', turno: '', editor: '', ilha: '', horario: '', demandas: [...paraDistribuir], avisos: [] };
   const aparece = (d: { id: string }, p: PosicaoDaEscala) => mudou(d.id, p.editor) && (!!publicada || !p.editor.trim() || ehLevada(d.id));
   const vistas = [...posicoes, naLista].map((p) => ({ ...p, demandas: p.demandas.filter((d) => aparece(d, p)), avisos: [] })).filter((p) => p.demandas.length);
+  const daPracas = dePracas(vistas);
   return registrosDoDia({ dia, posicoes: vistas }).flatMap(({ item, ...r }) => {
     const l = linhaDaPauta({ id: `rascunho:${item}`, ...r });
     const antiga = jaTeveDia(item);
     // a info que só está no rascunho fica no Montar; a da claquete que mudou de lugar vai com ela
     if (!l || l.tipo === 'aviso' || (l.tipo === 'info' && !antiga)) return [];
-    return [{ ...l, noRascunho: true as const, ...(antiga ? { jaTeveDia: true as const } : {}) }];
+    return [{ ...l, noRascunho: true as const, ...(daPracas.has(item) ? { dePracas: true as const } : {}), ...(antiga ? { jaTeveDia: true as const } : {}) }];
   });
 }

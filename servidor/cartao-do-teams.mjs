@@ -39,6 +39,8 @@ function quando(instante) {
  * a ilha e o horário, as claquetes que entraram (ou vieram de outro editor) e os avisos novos; depois as claquetes e
  * os avisos que saíram, as posições que saíram e o recado do dia.
  * A ilha é comparada pela sala (#165): a AVID 46 e a ILHA 46 repetidas, ou a juntada e a que ficou, não são mudança.
+ * A claquete com `nome` (o da tela, com a praça do card) é a mesma pelo texto ou por ele: a que só ganhou o "SP" no fim ao
+ * publicar de novo não mudou.
  * @param antes, depois { posicoes, recado }; turnos e ilhas para os nomes; juntadas (o id que saiu → o que ficou)
  */
 export function oQueMudouNaPauta(antes, depois, { turnos = [], ilhas = [], juntadas = {} } = {}) {
@@ -50,15 +52,18 @@ export function oQueMudouNaPauta(antes, depois, { turnos = [], ilhas = [], junta
   };
   const quem = (p) => limpo(p.editor) || `sem editor (${nomeDoTurno(p.turno)})`;
   const chave = (t) => nomeComparavel(t);
+  const peloTexto = (x) => chave(x.texto);
+  const peloNome = (x) => chave(x.nome ?? x.texto);
   /** Os itens de `de` que não estão em `em` (contando as repetições), pelo texto comparável. */
   const menos = (de, em) => {
-    const restam = (em ?? []).map((x) => chave(x.texto));
-    return de.filter((x) => {
-      const i = restam.indexOf(chave(x.texto));
-      if (i < 0) return true;
-      restam.splice(i, 1);
-      return false;
-    });
+    const restam = [...(em ?? [])];
+    const sobram = (itens, ler) =>
+      itens.filter((x) => {
+        const i = restam.findIndex((r) => ler(r) === ler(x));
+        if (i >= 0) restam.splice(i, 1);
+        return i < 0;
+      });
+    return sobram(sobram(de, peloTexto), peloNome);
   };
   // cada posição nova com a de antes: o mesmo id ou, senão, o mesmo editor
   const par = new Map();
@@ -68,12 +73,13 @@ export function oQueMudouNaPauta(antes, depois, { turnos = [], ilhas = [], junta
   }
   const comPar = new Set(par.values());
   const deDepois = new Map([...par].map(([p, a]) => [a, p]));
-  const entrou = depois.posicoes.flatMap((p) => menos(p.demandas, par.get(p)?.demandas).map((d) => ({ p, texto: d.texto })));
-  const saiu = antes.posicoes.flatMap((a) => menos(a.demandas, deDepois.get(a)?.demandas).map((d) => ({ a, texto: d.texto })));
+  const entrou = depois.posicoes.flatMap((p) => menos(p.demandas, par.get(p)?.demandas).map((d) => ({ p, texto: d.texto, nome: d.nome })));
+  const saiu = antes.posicoes.flatMap((a) => menos(a.demandas, deDepois.get(a)?.demandas).map((d) => ({ a, texto: d.texto, nome: d.nome })));
   // a claquete que saiu de um e entrou em outro: uma linha só ("X: de → para")
   const veioDe = new Map();
   for (const e of entrou) {
-    const i = saiu.findIndex((s) => chave(s.texto) === chave(e.texto));
+    const igual = saiu.findIndex((s) => peloTexto(s) === peloTexto(e));
+    const i = igual < 0 ? saiu.findIndex((s) => peloNome(s) === peloNome(e)) : igual;
     if (i >= 0) veioDe.set(e, saiu.splice(i, 1)[0]);
   }
   const linhas = [];
@@ -179,10 +185,11 @@ export function cartaoDaPauta({ dia, posicoes, recado = '', turnos = [], ilhas =
  * @param valores () => a configuração de agora (os horários, os turnos e o PROMEIRO_URL)
  * @param endereco () => o endereço do cartão da pauta, salvo na Configuração › Teams (#388); '' sem
  * @param enviar (url, init) o fetch do Teams (os testes trocam pelo falso); relogio () => o instante de agora
+ * @param comoNaTela (dia, posicoes) => as posições como a Pauta as mostra agora, com o `nome` de cada claquete
  * @returns conferir() manda o que chegou na hora (nunca lança); republicado(dia) manda a "pauta alterada" (nunca
  *   lança); emDia() espera os envios em curso; secao() o que a Configuração mostra
  */
-export function criarCartaoDoTeams({ db, escala, ilhas, valores, endereco: doCartao = () => '', enviar = fetch, relogio = () => new Date() }) {
+export function criarCartaoDoTeams({ db, escala, ilhas, valores, endereco: doCartao = () => '', enviar = fetch, relogio = () => new Date(), comoNaTela = (_dia, posicoes) => posicoes }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS teams_envios (
       id TEXT PRIMARY KEY,
@@ -273,7 +280,8 @@ export function criarCartaoDoTeams({ db, escala, ilhas, valores, endereco: doCar
       const pauta = publicada(dia);
       if (!mandada || !pauta) return;
       const env = valores();
-      const mudancas = oQueMudouNaPauta(JSON.parse(mandada.pauta), pauta, { turnos: turnosDoDia(turnosDaConfiguracao(env), pauta.posicoes), ilhas: ilhas.todas(), juntadas: ilhas.juntadas() });
+      const naTela = (p) => ({ ...p, posicoes: comoNaTela(dia, p.posicoes) });
+      const mudancas = oQueMudouNaPauta(naTela(JSON.parse(mandada.pauta)), naTela(pauta), { turnos: turnosDoDia(turnosDaConfiguracao(env), pauta.posicoes), ilhas: ilhas.todas(), juntadas: ilhas.juntadas() });
       if (!mudancas.length) return;
       const id = randomUUID();
       q.anotar.run(id, null, dia, 'alterada', relogio().toISOString(), instantaneo(pauta));

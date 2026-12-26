@@ -4,7 +4,7 @@
    módulo serve ao navegador e ao servidor. */
 import type { DemandaDaEscala, PosicaoDaEscala } from './escala.ts';
 import { claqueteComPraca, codigoDasVersoes, cruzarComAProducao, lerVersoesConhecidas, linhaDaPauta, pracaDoCard, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from './pauta.ts';
-import { MARCA_TODAS, pracasDoTrello, type Praca } from './pracas.ts';
+import { MARCA_TODAS, pracasDoTrello, semATodas, type Praca } from './pracas.ts';
 
 /** Uma das claquetes de uma linha "PRACAS"; `sufixo`, o que o id dela leva ('' na primeira, que fica com o da linha). */
 export interface ClaqueteDaPraca {
@@ -13,10 +13,8 @@ export interface ClaqueteDaPraca {
 }
 /** (texto, dia) => as claquetes de uma linha "PRACAS"; [] nas outras. */
 export type PorPraca = (texto: string, dia: string) => ClaqueteDaPraca[];
-/** (texto, dia) => a chave da claquete no dia (chaveNoDia). */
-type ChaveDaClaquete = (texto: string, dia: string) => string;
-
-const TODAS_NO_FIM = new RegExp(`\\s+${MARCA_TODAS}$`, 'i');
+/** (texto, dia, escrita) => a chave da claquete no dia (chaveNoDia). */
+type ChaveDaClaquete = (texto: string, dia: string, escrita?: boolean) => string;
 
 /** O texto pode ser de uma "PRACAS"? Só o olhar rápido, antes de ler as Produções. */
 export const dizTodas = (texto: string) => texto.toUpperCase().includes(MARCA_TODAS);
@@ -25,8 +23,9 @@ export const dizTodas = (texto: string) => texto.toUpperCase().includes(MARCA_TO
     tem card. */
 export function claquetesPorPraca(texto: string, dia: string, producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string, pracas: readonly Praca[]): ClaqueteDaPraca[] {
   const { versoes, semVersao } = lerVersoesConhecidas(texto, dia);
-  if (!TODAS_NO_FIM.test(semVersao)) return [];
-  const base = [semVersao.replace(TODAS_NO_FIM, ''), codigoDasVersoes(versoes)].filter(Boolean).join(' ');
+  const semTodas = semATodas(semVersao);
+  if (semTodas === null) return [];
+  const base = [semTodas, codigoDasVersoes(versoes)].filter(Boolean).join(' ');
   return pracasDoTrello(pracas)
     .flatMap(({ sigla }) => {
       const daPraca = claqueteComPraca(base, sigla, pracas);
@@ -57,7 +56,7 @@ export function separarPosicoes(posicoes: readonly PosicaoDaEscala[], dia: strin
   const doDia = posicoes.flatMap((p) => p.demandas);
   const todas = new Map(doDia.map((d) => [d.id, porPraca(d.texto, dia)] as const).filter(([, partes]) => partes.length));
   if (!todas.size) return posicoes as PosicaoSeparada[];
-  const chave = (texto: string) => chaveDe(texto, dia);
+  const chave = (texto: string) => chaveDe(texto, dia, true);
   const aParte = new Map(doDia.filter((d) => !todas.has(d.id) && !ehInfo(d.texto)).map((d) => [chave(d.texto), d.id]));
   const daLista = new Set(naLista.filter((t) => !porPraca(t, dia).length).map(chave));
   // as infos da "PRACAS" que saiu, pelo id da claquete à parte
@@ -124,7 +123,7 @@ export function juntarDeNovo(posicoes: readonly PosicaoDaEscala[], dia: string, 
 export function separarLinhas(linhas: readonly LinhaDaPauta[], porPraca: PorPraca, chaveDe: ChaveDaClaquete, outras: readonly { dia: string; texto: string }[] = []): LinhaDaPauta[] {
   const todas = new Map(linhas.flatMap((l) => (l.tipo === 'claquete' ? [[l, porPraca(l.texto, l.dia)] as const] : [])).filter(([, partes]) => partes.length));
   if (!todas.size) return [...linhas];
-  const naChave = (dia: string, texto: string) => `${dia}|${chaveDe(texto, dia)}`;
+  const naChave = (dia: string, texto: string) => `${dia}|${chaveDe(texto, dia, true)}`;
   const dias = new Set([...todas.keys()].map((l) => l.dia));
   const aParte = new Set([...linhas.filter((l) => l.tipo === 'claquete' && !todas.has(l)), ...outras].filter((l) => dias.has(l.dia) && !porPraca(l.texto, l.dia).length).map((l) => naChave(l.dia, l.texto)));
   const naLinha = new Map(linhas.flatMap((l) => (l.tipo === 'claquete' && !todas.has(l) && dias.has(l.dia) ? [[naChave(l.dia, l.texto), l] as const] : [])));
@@ -151,7 +150,7 @@ export function separarLinhas(linhas: readonly LinhaDaPauta[], porPraca: PorPrac
     }
     const infos = infosDepois(l);
     const ficam = partes.filter((p) => !aParte.has(naChave(l.dia, p.texto)));
-    for (const { texto, sufixo } of ficam) saida.push({ ...l, id: `${l.id}${sufixo}`, texto, ...lerVersoesConhecidas(texto, l.dia) }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
+    for (const { texto, sufixo } of ficam) saida.push({ ...l, id: `${l.id}${sufixo}`, texto, ...lerVersoesConhecidas(texto, l.dia), dePracas: true as const }, ...infos.map((x) => ({ ...x, id: `${x.id}${sufixo}` })));
     if (ficam.length || !infos.length) continue;
     const donas = partes.flatMap(({ texto, sufixo }) => {
       const dona = naLinha.get(naChave(l.dia, texto));

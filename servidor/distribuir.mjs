@@ -35,7 +35,7 @@ const umId = (v, oQue) => {
 /**
  * @param db o SQLite do PROMeiro, com as tabelas da escala e das ausências já criadas
  * @param escala o rascunho do dia (criarEscala): lerDia e gravarDia
- * @param chaveNoDia (dia) => (texto) => a chave da claquete no dia (src/modelo/pauta.ts, chaveNoDia)
+ * @param chaveNoDia (dia) => (texto, escrita) => a chave da claquete no dia (src/modelo/pauta.ts, chaveNoDia)
  * @param porPraca (texto, dia) => as claquetes de uma "PRACAS", uma por card (src/modelo/pautaPorPraca.ts)
  * @param gravarSeparadas (dia, posicoes, por) grava o dia em que uma "PRACAS" virou uma claquete por card, ou voltou a ser
  *   uma: não é mexer nas claquetes, e não passa pela conferência das praças da pessoa
@@ -60,11 +60,12 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
     const gravada = q.lista.all(dia).map((l) => ({ l, partes: porPraca(l.texto, dia) }));
     if (!gravada.some((x) => x.partes.length)) return gravada.map((x) => x.l);
     const chaveDe = chaveNoDia(dia);
-    const ja = new Set([...gravada.filter((x) => !x.partes.length).map((x) => x.l.texto), ...separadas(dia, posicoesDe(dia)).flatMap((p) => p.demandas.map((d) => d.texto))].map(chaveDe));
+    const escrita = (texto) => chaveDe(texto, true);
+    const ja = new Set([...gravada.filter((x) => !x.partes.length).map((x) => x.l.texto), ...separadas(dia, posicoesDe(dia)).flatMap((p) => p.demandas.map((d) => d.texto))].map(escrita));
     return gravada.flatMap(({ l, partes }) => {
       if (!partes.length) return [l];
-      const ficam = partes.filter(({ texto }) => !ja.has(chaveDe(texto)));
-      for (const { texto } of ficam) ja.add(chaveDe(texto));
+      const ficam = partes.filter(({ texto }) => !ja.has(escrita(texto)));
+      for (const { texto } of ficam) ja.add(escrita(texto));
       return ficam.map(({ texto, sufixo }) => ({ ...l, id: `${l.id}${sufixo}`, texto, deTodas: l }));
     });
   };
@@ -160,13 +161,14 @@ export function criarDistribuicao(db, escala, chaveNoDia, porPraca = () => [], g
      */
     mudarDeLugar(claquete, de, para, { foraDoRascunho = false }, por) {
       const texto = demandaNoPadrao(claquete, de.dia);
-      const mesmaEm = (dia) => {
+      const mesmaEm = (dia, escrita) => {
         const chaveDe = chaveNoDia(dia);
-        const chave = chaveDe(texto);
-        return (d) => !!chave && chaveDe(d.texto) === chave;
+        const chave = chaveDe(texto, escrita);
+        return (d) => !!chave && chaveDe(d.texto, escrita) === chave;
       };
-      const mesma = mesmaEm(de.dia);
-      const mesmaNoDestino = mesmaEm(para.dia);
+      const mesma = mesmaEm(de.dia, false);
+      // no mesmo dia, a "Feira 28/12" e a "Feira 28/12 SP" são duas, também quando só há o card de SP
+      const mesmaNoDestino = mesmaEm(para.dia, para.dia === de.dia);
       const gravadas = posicoesDe(de.dia);
       const naPauta = separadas(de.dia, gravadas);
       const comEla = naPauta.filter((p) => p.demandas.some(mesma));

@@ -1,7 +1,7 @@
 /* Cada card na própria linha da Pauta: a claquete com card do G5 e card de SP são duas linhas, e o nome segue a regra da
    praça (SP termina em "SP", o G5 não leva nada). Nomes fictícios. */
 import { describe, expect, it } from 'vitest';
-import { chaveNoDia, claqueteComPraca, claquetesParaEscolher, cruzarComAProducao, linhaDaPauta, producoesComDia, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { chaveNoDia, claqueteComPraca, claquetesParaEscolher, cruzarComAProducao, linhaDaPauta, producoesComDia, soAsQueCasam, type ProducaoNaPauta } from '../src/modelo/pauta';
 import { comORascunho, juntarAPublicada } from '../src/modelo/pautaPublicada';
 import { claquetesPorPraca, juntarDeNovo, separarLinhas, separarPosicoes } from '../src/modelo/pautaPorPraca';
 import { PRACAS_DE_FABRICA, chaveSemPraca } from '../src/modelo/pracas';
@@ -26,13 +26,23 @@ describe('a linha da pauta é de um card só', () => {
     for (const sp of [SP, SP_SEM_NOME]) expect(cruzar(['Feira 28/12 (AH)', 'Feira 28/12 REDE'], [sp])).toEqual([['Feira 28/12 SP (AH)', 'sp'], ['Feira 28/12 SP', 'sp']]);
   });
   it('só com o card do G5, a linha "SP" continua ligada a ele, como está escrita', () => expect(cruzar(['Feira 28/12 SP'], [G5])).toEqual([['Feira 28/12 SP', 'g5']]));
-  it('o mesmo card nunca fica em duas claquetes: a da praça dele, em qualquer dia da leitura, tira a emprestada', () => {
+  it('no dia, o mesmo card nunca fica em duas claquetes: a da praça dele o tira da emprestada, que fica como está escrita', () => {
     expect(cruzar(['Feira 28/12 SP', 'Feira 28/12 (AH)'], [G5])).toEqual([['Feira 28/12 SP', ''], ['Feira 28/12 (AH)', 'g5']]);
     expect(cruzar(['Feira 28/12', 'Feira 28/12 SP'], [SP])).toEqual([['Feira 28/12', ''], ['Feira 28/12 SP', 'sp']]);
-    const [deSp] = cruzarComAProducao([linha('Feira 28/12 SP', 'a', DIA), linha('Feira 28/12', 'b', '2026-12-24')], [G5], semPraca, PRACAS_DE_FABRICA);
-    expect(deSp.producoes).toEqual([]);
+    const [semCard] = cruzarComAProducao([linha('Feira 28/12', 'a', DIA), linha('Feira 28/12 SP', 'b', DIA)], [SP], semPraca, PRACAS_DE_FABRICA);
+    expect([semCard.nome, semCard.cardDeOutra, soAsQueCasam([semCard]).linhas]).toEqual([undefined, 'sp', [semCard]]);
+    // a linha de outro dia não conta: a mesma claquete em dois dias é o mesmo card
+    expect(cruzarComAProducao([linha('Feira 28/12', 'a', DIA), linha('Feira 28/12 SP', 'b', '2026-12-24')], [SP], semPraca, PRACAS_DE_FABRICA).map((l) => [l.nome ?? l.texto, l.producoes?.[0]?.id])).toEqual([['Feira 28/12 SP', 'sp'], ['Feira 28/12 SP', 'sp']]);
     // duas emprestadas: só uma fica com ele
     expect(cruzar(['Feira 28/12 SP', 'Feira 28/12 IN'], [G5]).filter(([, id]) => id)).toHaveLength(1);
+  });
+  it('o card de nome igual ao da linha ganha do que só é igual sem o "RJ" do fim', () => {
+    const [semRJ, comRJ] = [card('sem', 'Feira 28/12', 'SP'), card('com', 'Feira 28/12 RJ', 'SP')];
+    for (const cards of [[semRJ, comRJ], [comRJ, semRJ]]) expect(cruzar(['Feira 28/12 RJ SP', 'Feira 28/12 SP'], cards).map(([, id]) => id)).toEqual(['com', 'sem']);
+    expect(cruzar(['Feira 28/12 RJ'], [card('g5', 'Feira 28/12', 'G5'), comRJ])).toEqual([['Feira 28/12 RJ SP', 'com']]);
+    // sem outro, vale o que só difere nele
+    expect(cruzar(['Feira 28/12 RJ SP'], [semRJ])).toEqual([['Feira 28/12 RJ SP', 'sem']]);
+    expect(cruzar(['Feira 28/12 SP'], [comRJ])).toEqual([['Feira 28/12 SP', 'com']]);
   });
   it('o card do G5 que leva outra palavra dele no nome a mantém', () => expect(cruzar(['Feira 28/12 MG'], [card('mg', 'Feira 28/12 MG', 'G5')])).toEqual([['Feira 28/12 MG', 'mg']]));
   it('o Rio leva o "RIO" na frente, também quando o card não o traz', () => {

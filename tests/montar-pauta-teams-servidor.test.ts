@@ -11,10 +11,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { porProducoes } from './fixtures/producoes-falsas';
 
 const SEXTA = '2026-11-27';
 const SABADO = '2026-11-28';
 const SEGUNDA = '2026-11-30';
+const QUARTA = '2026-12-02';
 const CHEFE = 'chefe@empresa.com';
 const BIA = 'bia.coord@empresa.com';
 const TEAMS = 'https://teams.falso.exemplo/fluxo/pauta?sig=falsa';
@@ -262,6 +264,29 @@ describe('montar a pauta: o cartão do Teams (#135)', () => {
     expect((await publicar(terca)).status).toBe(200);
     await app.cartaoEmDia();
     expect(teams.pedidos).toHaveLength(8);
+  });
+
+  it('a "PRACAS" que se separou e a linha que ganhou o "SP" ao publicar de novo não são mudança; a de verdade é', async () => {
+    const [feira, outra] = ['Feira Azul 3/12', 'Sol Novo 3/12'];
+    porProducoes(db, [feira], { perto: QUARTA, praca: 'G5' });
+    porProducoes(db, [feira, outra], { perto: QUARTA, praca: 'SP' });
+    const antes = [posicao('q1', 'manha', 'Rui Teixeira', '', '6h às 15h', [`${feira} PRACAS`]), posicao('q2', 'tarde', 'Elis Furtado', '', '14h às 22h53', [outra])];
+    await gravar(QUARTA, antes);
+    await publicar(QUARTA);
+    // o que foi ao Teams quando a publicação ainda guardava a linha como estava escrita
+    db.prepare("INSERT INTO teams_envios (id, chave, dia, tipo, estado, em, pauta) VALUES ('de-antes', 'de-antes', ?, 'pauta', 'enviado', ?, ?)").run(QUARTA, '2026-12-01T10:00:00.000Z', JSON.stringify({ posicoes: antes, recado: '' }));
+    const eram = teams.pedidos.length;
+    await publicar(QUARTA);
+    await app.cartaoEmDia();
+    expect(teams.pedidos).toHaveLength(eram);
+    // outra pessoa entra com a "SP": só ela é novidade
+    const lido = (await (await bia(`/api/montar-pauta?dia=${QUARTA}`)).json()) as { posicoes: { demandas: { id: string; texto: string }[] }[] };
+    lido.posicoes[1].demandas.push({ id: 'q2-d9', texto: `${feira} (AH)` });
+    await gravar(QUARTA, lido.posicoes);
+    await publicar(QUARTA);
+    await app.cartaoEmDia();
+    expect(teams.pedidos).toHaveLength(eram + 1);
+    expect(textos(cartao(teams.pedidos.pop()!)).slice(3, 6)).toEqual(['O que mudou', `+ Elis Furtado: ${feira} (AH)`, 'MANHÃ']);
   });
 
   it('os horários salvos na Configuração valem na hora', async () => {

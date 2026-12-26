@@ -97,6 +97,15 @@ As capturas citadas ficam na branch `claude/pauta-nova-capturas`, o protótipo �
 - [x] Com uma claquete na mão, a espiada funciona igual, e o painel recebe a claquete. Prova: captura `painel-recebe`.
 - [x] O clique fixa o dia. A claquete clicada no painel abre o card e deixa aquele dia aberto. Prova: conferido por script.
 
+## A linha e o card
+
+- [x] A linha escrita por alguém nunca some por causa de outra: se o card é de outra linha do dia, ela aparece como está escrita, sem card. Prova: `tests/pauta-sorteada-servidor.test.ts`, com 300 pautas sorteadas em cada modo (carga inicial, Teable e virada).
+- [x] Publicar um dia não muda o que se via nos outros, e publicar de novo não muda nada. O dia e a semana mostram o mesmo. Prova: o mesmo teste.
+- [x] O nome só ganha a praça na gravação quando a linha é, sem dúvida, a dona do card. Prova: o mesmo teste e `tests/pauta-ida-e-volta-servidor.test.ts`, com 1, 20, 21, 22 e 28 dias entre as duas linhas, nos dois sentidos.
+- [x] Com o dia já publicado e o Teable mandando, dar editor à claquete que estava sem editor a tira da vaga. Prova: `tests/pauta-ida-e-volta-servidor.test.ts`.
+- [x] A marca de editada e as etiquetas de uma "PRACAS" só valem nas linhas que saíram dela. Prova: o mesmo teste.
+- [x] O cartão do Teams não anuncia como mudança a "PRACAS" que se separou nem a linha que ganhou o "SP". Prova: `tests/montar-pauta-teams-servidor.test.ts`.
+
 ## Rolagem
 
 - [x] Só a página rola: o dia aberto, os fechados e o painel da espiada têm a altura inteira do conteúdo, em toda largura. Prova: `e2e:pauta` (`SO=sanfona`): nenhum bloco de dentro rola, no computador, no tablet e no celular.
@@ -105,6 +114,8 @@ As capturas citadas ficam na branch `claude/pauta-nova-capturas`, o protótipo �
 - [x] A espiada com a página rolada abre logo embaixo do cabeçalho preso, e a página rola até o fim do painel. Prova: conferido por script.
 - [x] Rolar com o mouse parado não fecha o painel. Quando ele fecha, a página volta deslizando. Prova: conferido por script, quadro a quadro.
 - [x] O dia escolhido com a página rolada aparece do começo, com a página deslizando, no computador, no tablet e no celular. Prova: conferido por script a 1440, 1024 e 390 px.
+- [x] Na troca de semana, a rolagem não muda: a seta fica embaixo do mouse, também quando a semana nova é mais curta. A altura que segurava a página sai quando a pessoa rola para cima, sem salto. Prova: `e2e:troca-de-semana`, quadro a quadro.
+- [x] A claquete solta onde não pode volta para a lista com o aviso do porquê. Prova: `e2e:pauta-sem-teable`, com a animação ligada.
 - [x] Na borda da janela, o arrasto rola a página, e a claquete cai em quem está embaixo do mouse. Prova: conferido por script.
 - [x] O foco do teclado nunca fica embaixo do cabeçalho preso. Prova: conferido por script, com 110 passos de Tab e Shift+Tab.
 

@@ -1,78 +1,9 @@
 // @vitest-environment node
 /* A Pauta com a praça, ida e volta: ler, gravar o Montar sem mexer em nada, publicar e ler de novo dá a mesma pauta, sem
-   linha que some, dobra ou troca de praça. Cada caso roda com o PROMeiro mandando no dia (a pauta veio da carga inicial) e
-   com o Teable mandando, e em cada um com o dia publicado e sem publicar. Nomes fictícios. */
-import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
-// @ts-expect-error módulo JS sem tipos
-import { abrirBanco, criarApp } from '../servidor/app.mjs';
-// @ts-expect-error módulo JS sem tipos
-import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
-import { linhaDaPauta } from '../src/modelo/pauta';
-import { porProducoes } from './fixtures/producoes-falsas';
-
-const CHEFE = 'chefe@empresa.com';
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-const mais = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const D1 = mais(hoje, 1);
-const D2 = mais(hoje, 2);
-const daClaquete = mais(hoje, 3);
-const F = `Feira Azul ${Number(daClaquete.slice(8))}/${Number(daClaquete.slice(5, 7))}`;
-/** '' é o card sem a praça gravada: vale a do nome. */
-type Praca = 'G5' | 'SP' | 'RJ' | 'IN' | '';
-type Manda = 'PROMeiro' | 'Teable';
-type NaPauta = [dia: string, editor: string, texto: string];
-type Linha = { id: string; dia: string; tipo: string; editor: string; texto: string; nome?: string; producoes?: { id: string }[]; editada?: true; etiquetas?: string[] };
-type Dia = { posicoes: { id: string; editor: string; demandas: { id: string; texto: string }[] }[]; paraDistribuir: { id: string; texto: string }[]; recado: string };
-
-let parar: (() => Promise<void>) | null = null;
-afterEach(async () => {
-  await parar?.();
-  parar = null;
-});
-
-/** Sobe o PROMeiro com os cards ({ praça: nome }) e a pauta de fora. */
-async function subir({ manda, cards, pauta }: { manda: Manda; cards: Partial<Record<Praca, string>>; pauta: NaPauta[] }) {
-  const db = abrirBanco(':memory:');
-  const linhas = pauta.map(([dia, editor, claquete], i) => ({ id: `rec${i}`, dia, editor, claquete }));
-  const semRede = async (url: string) => {
-    throw new Error(`sem rede nos testes: ${url}`);
-  };
-  const instante = (dia: string, h: string) => new Date(`${dia}T${h}:00-03:00`).toISOString();
-  const registros = linhas.map(({ id, dia, editor, claquete }) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor: { id: `e${id}`, title: editor }, data: instante(dia, '00:00'), expediente_inicio: instante(dia, '06:00'), expediente_fim: instante(dia, '15:00'), anotacao: null, alterado_em: instante(hoje, '08:00') } }));
-  const teable = manda === 'Teable' ? teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: registros } }) : null;
-  const env = { CADASTRO_ADMINS: CHEFE, ...(teable ? { ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' } : {}) };
-  const app = criarApp({ db, env, buscarNoTeable: teable ?? semRede, ...(teable ? { abrirPg: teable.abrirPg } : {}), buscarNoTeams: semRede });
-  await app.tabelasProntas;
-  if (!teable) {
-    const guardar = db.prepare('INSERT INTO pauta_carga (dia, ordem, linha) VALUES (?, ?, ?)');
-    linhas.forEach(({ id, dia, editor, claquete }, i) => guardar.run(dia, i, JSON.stringify(linhaDaPauta({ id, claquete, editor, data: dia, expediente_inicio: instante(dia, '06:00'), expediente_fim: instante(dia, '15:00') }))));
-  }
-  const servidor = createServer(app);
-  await new Promise<void>((ok) => servidor.listen(0, ok));
-  parar = async () => {
-    await app.fechar();
-    await new Promise<void>((ok) => servidor.close(() => ok()));
-  };
-  const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
-  const pedir = async <T,>(caminho: string, corpo?: unknown, method = corpo ? 'POST' : 'GET'): Promise<T> => {
-    const r = await fetch(base + caminho, { method, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
-    const lido = await r.json();
-    if (!r.ok) throw new Error(`${r.status} ${caminho}: ${JSON.stringify(lido)}`);
-    return lido as T;
-  };
-  const id = new Map(Object.entries(cards).map(([praca, nome]) => [porProducoes(db, [nome], { perto: hoje, praca })[0], praca]));
-  /** As claquetes da Pauta: [dia, editor, nome na tela, a praça do card]. */
-  const ler = (ls: Linha[]) => ls.filter((l) => l.tipo === 'claquete').map((l) => [l.dia, l.editor, l.nome ?? l.texto, (l.producoes ?? []).map((p) => id.get(p.id)).join()]).sort((a, b) => a.join().localeCompare(b.join()));
-  const doDia = async (dia: string) => (await pedir<{ linhas: Linha[] }>(`/api/pauta/dia?dia=${dia}`)).linhas;
-  const semanaDe = async (dia: string) => (await pedir<{ linhas: Linha[] }>(`/api/pauta/semana?inicio=${dia}`)).linhas;
-  const montar = (dia: string) => pedir<Dia>(`/api/montar-pauta?dia=${dia}`);
-  const gravar = (dia: string, d: Pick<Dia, 'posicoes'> & { recado?: string }) => pedir<Dia>(`/api/montar-pauta?dia=${dia}`, { posicoes: d.posicoes, recado: d.recado ?? '' }, 'PUT');
-  const publicar = (dia: string) => pedir<Dia>(`/api/montar-pauta/publicar?dia=${dia}`, {});
-  const publicadas = () => (db.prepare('SELECT dia, posicoes FROM escala_publicacoes WHERE desfeita_em IS NULL').all() as { dia: string; posicoes: string }[]).flatMap((p) => (JSON.parse(p.posicoes) as Dia['posicoes']).flatMap((x) => x.demandas.map((d) => d.texto)));
-  return { db, pedir, ler, doDia, semanaDe, montar, gravar, publicar, publicadas };
-}
-const posicao = (id: string, editor: string, textos: string[]) => ({ id, turno: 'manha', editor, horario: '6h às 15h', demandas: textos.map((texto, i) => ({ id: `${id}-d${i}`, texto })) });
+   linha que some, dobra ou troca de praça. Cada caso roda com o PROMeiro mandando no dia (a pauta veio da carga inicial),
+   com o Teable mandando e com a virada ligada, e em cada um com o dia publicado e sem publicar. Nomes fictícios. */
+import { describe, expect, it } from 'vitest';
+import { D1, D2, F, mais, posicao, subir, type Dia, type Manda, type Praca } from './fixtures/pauta-de-mentira';
 
 /** Os casos: os cards, como a pauta escreve, e o que a Pauta mostra ([nome, praça do card]). */
 const CASOS: [string, Partial<Record<Praca, string>>, string, [string, Praca][]][] = [
@@ -95,7 +26,7 @@ const CASOS: [string, Partial<Record<Praca, string>>, string, [string, Praca][]]
   ['PRACAS com o código e três cards', { G5: F, SP: F, RJ: F }, `${F} PRACAS (AH)`, [[`${F} (AH)`, 'G5'], [`${F} SP (AH)`, 'SP'], [`RIO ${F} (AH)`, 'RJ']]],
 ];
 
-describe.each<Manda>(['PROMeiro', 'Teable'])('com o %s mandando no dia', (manda) => {
+describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('com o %s mandando no dia', (manda) => {
   const naTela = (dia: string, editor: string, esperado: [string, Praca][]) => esperado.map(([nome, praca]) => [dia, editor, nome, praca]).sort((a, b) => a.join().localeCompare(b.join()));
 
   it.each(CASOS)('%s: a pauta que veio de fora, sem publicar', async (_, cards, texto, esperado) => {
@@ -122,22 +53,52 @@ describe.each<Manda>(['PROMeiro', 'Teable'])('com o %s mandando no dia', (manda)
     expect(s.ler(await s.doDia(D1))).toEqual(certo);
   });
 
-  it('o card de SP escrito num dia e a linha sem praça no outro: ler o dia, ler a semana e publicar dão o mesmo', async () => {
-    const s = await subir({ manda, cards: { SP: F }, pauta: [[D2, 'Elis Furtado', `${F} SP`]] });
-    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [F])] as Dia['posicoes'] });
-    await s.publicar(D1);
+  it.each([1, 20, 21, 22, 28].flatMap((n) => [[n, 'depois'], [n, 'antes']] as const))('o card de SP escrito %i dias %s da linha sem praça: as duas ficam, e o nome só ganha a praça sem dúvida', async (n, quando) => {
+    const [semPraca, outro] = quando === 'depois' ? [D1, mais(D1, n)] : [mais(D1, n), D1];
+    const s = await subir({ manda, cards: { SP: F }, pauta: [[outro, 'Elis Furtado', `${F} SP`]] });
+    await s.gravar(semPraca, { posicoes: [posicao('a', 'Rui Teixeira', [F])] as Dia['posicoes'] });
+    const daElis = [[outro, 'Elis Furtado', `${F} SP`, 'SP']];
+    expect(s.ler(await s.doDia(outro))).toEqual(daElis);
+    await s.publicar(semPraca);
     expect(s.publicadas()).toEqual([F]);
-    const semana = [...(await s.semanaDe(D1)), ...(await s.semanaDe(D2))];
-    expect(new Set(s.ler(semana).map((l) => l.join()))).toEqual(new Set([[D2, 'Elis Furtado', `${F} SP`, 'SP'].join()]));
-    expect([s.ler(await s.doDia(D1)), s.ler(await s.doDia(D2))]).toEqual([[], [[D2, 'Elis Furtado', `${F} SP`, 'SP']]]);
+    const daSemana = async (dia: string) => s.ler((await s.semanaDe(dia)).filter((l) => l.dia === dia));
+    for (const ler of [async (dia: string) => s.ler(await s.doDia(dia)), daSemana]) expect([await ler(semPraca), await ler(outro)]).toEqual([[[semPraca, 'Rui Teixeira', `${F} SP`, 'SP']], daElis]);
   });
 
-  it('a linha sem praça de outro dia só no rascunho: publicar não a troca pela do card de SP', async () => {
+  it('a mesma claquete sem praça em dois dias: publicar um e depois o outro não tira nenhuma, nem a manda para o Para escalar', async () => {
     const s = await subir({ manda, cards: { SP: F }, pauta: [] });
-    await s.gravar(D2, { posicoes: [posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });
     await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [F])] as Dia['posicoes'] });
+    await s.gravar(D2, { posicoes: [posicao('b', 'Elis Furtado', [F])] as Dia['posicoes'] });
+    const doRui = [[D1, 'Rui Teixeira', `${F} SP`, 'SP']];
     await s.publicar(D1);
-    expect(s.publicadas()).toEqual([F]);
+    expect(s.ler(await s.doDia(D1))).toEqual(doRui);
+    await s.publicar(D2);
+    expect([s.ler(await s.doDia(D1)), s.ler(await s.doDia(D2))]).toEqual([doRui, [[D2, 'Elis Furtado', `${F} SP`, 'SP']]]);
+    expect((await s.pedir<{ claquetes: unknown[] }>('/api/pauta/para-escalar')).claquetes).toEqual([]);
+  });
+
+  it('a "Feira" e a "Feira SP" no mesmo dia, só com o card de SP: a sem praça fica como está escrita, sem o card', async () => {
+    const s = await subir({ manda, cards: { SP: F }, pauta: [] });
+    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [F]), posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });
+    await s.publicar(D1);
+    expect(s.publicadas()).toEqual([F, `${F} SP`]);
+    expect(s.ler(await s.doDia(D1))).toEqual([[D1, 'Elis Furtado', `${F} SP`, 'SP'], [D1, 'Rui Teixeira', F, '']]);
+  });
+
+  it('a linha "REDE" não ganha a praça de outro card, também com uma "PRACAS" no dia', async () => {
+    const s = await subir({ manda, cards: { SP: F, RJ: F }, pauta: [] });
+    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} REDE`]), posicao('b', 'Elis Furtado', [`${F} PRACAS`])] as Dia['posicoes'] });
+    await s.gravar(D1, await s.montar(D1));
+    await s.publicar(D1);
+    expect(s.publicadas().sort()).toEqual([`${F} REDE`, `${F} SP`, `RIO ${F}`]);
+    expect((await s.doDia(D1)).filter((l) => l.tipo === 'claquete').map((l) => l.editor).sort()).toEqual(['Elis Furtado', 'Elis Furtado', 'Rui Teixeira']);
+  });
+
+  it('o card de SP com "RJ" no nome, publicado com o "SP" depois, continua na Pauta', async () => {
+    const s = await subir({ manda, cards: [['SP', `${F} RJ`], ['SP', F]], pauta: [] });
+    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} RJ SP`]), posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });
+    await s.publicar(D1);
+    expect(s.ler(await s.doDia(D1))).toEqual([[D1, 'Elis Furtado', `${F} SP`, 'SP'], [D1, 'Rui Teixeira', `${F} RJ SP`, 'SP']]);
   });
 
   it('dar editor no mesmo dia não dobra a linha, e o desfazer a devolve', async () => {
@@ -151,16 +112,50 @@ describe.each<Manda>(['PROMeiro', 'Teable'])('com o %s mandando no dia', (manda)
   });
 });
 
+describe('com o Teable mandando no dia já publicado', () => {
+  it('dar editor à claquete que está sem editor no Teable e na publicação a tira da vaga', async () => {
+    const s = await subir({ manda: 'Teable', cards: { G5: F }, pauta: [[D1, '', F]] });
+    await s.gravar(D1, { posicoes: [posicao('a', '', [F]), posicao('b', 'Elis Furtado', [])] as Dia['posicoes'] });
+    await s.publicar(D1);
+    await s.pedir('/api/pauta/escalar', { claquete: F, dia: D1, editor: 'Elis Furtado', de: { dia: D1, editor: '' } });
+    expect(s.ler(await s.doDia(D1))).toEqual([[D1, 'Elis Furtado', F, 'G5']]);
+  });
+});
+
+describe('na virada', () => {
+  const noTeable = (s: Awaited<ReturnType<typeof subir>>) => s.registros.map((r) => r.fields.claquete).sort();
+
+  it('a linha que ganhou o "SP" ao publicar sai do Teable, e a que a publicação não tem fica', async () => {
+    const outra = F.replace('Azul', 'Verde');
+    const s = await subir({ manda: 'virada', cards: [['SP', F], ['G5', outra]], pauta: [[D1, 'Rui Teixeira', `${F} (AH)`], [D1, 'Gil Moura', outra]] });
+    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} (AH)`])] as Dia['posicoes'] });
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP (AH)`, outra].sort());
+    await s.publicar(D1);
+    expect(noTeable(s)).toEqual([`${F} SP (AH)`, outra].sort());
+  });
+
+  it('na dúvida, não apaga: a "Feira" que o Teable tinha com a "Feira SP" fica quando só a de SP é publicada', async () => {
+    const s = await subir({ manda: 'virada', cards: { SP: F }, pauta: [[D1, 'Rui Teixeira', F], [D1, 'Elis Furtado', `${F} SP`]] });
+    await s.gravar(D1, { posicoes: [posicao('b', 'Elis Furtado', [`${F} SP`])] as Dia['posicoes'] });
+    for (let i = 0; i < 2; i++) {
+      await s.publicar(D1);
+      expect(noTeable(s)).toEqual([F, `${F} SP`]);
+    }
+  });
+});
+
 describe('a marca de editada e as etiquetas', () => {
   const marcadas = async (s: Awaited<ReturnType<typeof subir>>) => (await s.doDia(D1)).filter((l) => l.tipo === 'claquete').map((l) => [l.nome ?? l.texto, !!l.editada, (l.etiquetas ?? []).length] as const).sort((a, b) => a[0].length - b[0].length);
-  /** Um dia publicado antes de o servidor separar, com a marca e a etiqueta no nome de antes. */
-  async function publicadoAntes(cards: Partial<Record<Praca, string>>, texto: string) {
+  /** Um dia publicado antes de o servidor separar, com a marca e a etiqueta no nome de antes; `daElis`, o que ela tinha. */
+  async function publicadoAntes(cards: Partial<Record<Praca, string>>, texto: string, daElis: string[] = []) {
     const s = await subir({ manda: 'PROMeiro', cards, pauta: [] });
-    await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [texto])] as Dia['posicoes'] });
+    const posicoes = [posicao('a', 'Rui Teixeira', [texto]), ...(daElis.length ? [posicao('b', 'Elis Furtado', daElis)] : [])];
+    await s.gravar(D1, { posicoes: posicoes as Dia['posicoes'] });
     await s.publicar(D1);
-    s.db.prepare('UPDATE escala_publicacoes SET posicoes = ?').run(JSON.stringify([{ ...posicao('a', 'Rui Teixeira', [texto]), ilha: '', avisos: [] }]));
-    s.db.prepare("DELETE FROM escala_demandas WHERE id <> 'a-d0'").run();
-    s.db.prepare('UPDATE escala_demandas SET texto = ?').run(texto);
+    s.db.prepare('UPDATE escala_publicacoes SET posicoes = ?').run(JSON.stringify(posicoes.map((p) => ({ ...p, ilha: '', avisos: [] }))));
+    s.db.prepare("DELETE FROM escala_demandas WHERE id NOT IN ('a-d0', 'b-d0')").run();
+    s.db.prepare("UPDATE escala_demandas SET texto = ? WHERE id = 'a-d0'").run(texto);
     s.db.prepare("INSERT INTO editadas (dia, claquete, estado, por_email, em) VALUES (?, ?, 'editada', 'x', 'x')").run(D1, texto.toUpperCase());
     s.db.prepare("INSERT INTO etiquetas_da_edicao (dia, claquete, etiqueta, por_email, em) VALUES (?, ?, 'aprovado', 'x', 'x')").run(D1, texto.toUpperCase());
     return s;
@@ -173,6 +168,26 @@ describe('a marca de editada e as etiquetas', () => {
     expect(await marcadas(s)).toEqual([[F, true, 1], [`${F} SP`, false, 1]]);
     await s.publicar(D1);
     expect(await marcadas(s)).toEqual([[F, true, 1], [`${F} SP`, false, 1]]);
+  });
+
+  it('a da "PRACAS" não passa à "SP" escrita à parte, lendo, desmarcando e publicando', async () => {
+    const s = await publicadoAntes({ G5: F, SP: F }, `${F} PRACAS`, [`${F} SP`]);
+    const certo = [[F, true, 1], [`${F} SP`, false, 0]];
+    expect(await marcadas(s)).toEqual(certo);
+    await s.pedir('/api/pauta/editada', { dia: D1, claquete: `${F} SP`, estado: 'entrada' });
+    expect(await marcadas(s)).toEqual(certo);
+    await s.publicar(D1);
+    expect(await marcadas(s)).toEqual(certo);
+    await s.pedir('/api/pauta/editada', { dia: D1, claquete: F, estado: 'entrada' });
+    expect(await marcadas(s)).toEqual([[F, false, 1], [`${F} SP`, false, 0]]);
+  });
+
+  it('a da "Feira" sem card não passa à "Feira SP" do mesmo dia', async () => {
+    const s = await publicadoAntes({ SP: F }, F, [`${F} SP`]);
+    const certo = [[F, true, 1], [`${F} SP`, false, 0]];
+    expect(await marcadas(s)).toEqual(certo);
+    await s.publicar(D1);
+    expect(await marcadas(s)).toEqual(certo);
   });
 
   it('só com o card de SP, gravar o recado no Montar e publicar não perdem as da linha sem praça', async () => {

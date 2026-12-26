@@ -254,10 +254,33 @@ export function comAPraca(claquete: string, sigla: string, pracas: readonly Prac
   return /^\s+[-–]/.test(fim) ? `${semAPracaPadrao(base, pracas)} ${marca}${fim}` : `${semAPracaPadrao(claquete, pracas)} ${marca}`;
 }
 
+/** Troca o que `re` acha no fim do nome, também antes da letra e da versão ("… REDE - D"). */
+function trocarNoFim(claquete: string, re: RegExp, por: string): string {
+  if (re.test(claquete)) return claquete.replace(re, por);
+  const fim = LETRA_E_VERSAO_NO_FIM.exec(claquete)?.[0] ?? '';
+  return claquete.slice(0, claquete.length - fim.length).replace(re, por) + fim;
+}
+
 /** A claquete sem a palavra da praça padrão no fim ("Feira 28/12 REDE" → "Feira 28/12"). */
 export function semAPracaPadrao(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const re = rePadraoNoFim(pracas);
-  return re ? claquete.replace(re, '') : claquete;
+  return re ? trocarNoFim(claquete, re, '') : claquete;
+}
+
+const TODAS_NO_FIM = new RegExp(`\\s+${MARCA_TODAS}$`, 'i');
+/** A claquete sem a "PRACAS" do fim; null na que não a tem. */
+export function semATodas(claquete: string): string | null {
+  const sem = trocarNoFim(claquete, TODAS_NO_FIM, '');
+  return sem === claquete ? null : sem;
+}
+
+/** O nome, sem a letra e sem a praça escrita no fim, termina em "RJ"? O "RJ" do fim é texto, e a chave sem a praça o
+    ignora: entre dois cards da mesma chave, a linha prefere o que o escreve como ela. */
+export function terminaEmRJ(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): boolean {
+  const semLetra = (t: string) => t.trim().replace(LETRA_E_VERSAO_NO_FIM, '');
+  const nome = semAPracaPadrao(semLetra(claquete), pracas);
+  const daPraca = pracasDoTrello(pracas).find((p) => p.regra?.onde !== 'comeco' && reDaPracaNoFim(p)?.test(nome));
+  return /\sRJ$/i.test(semLetra(daPraca ? nome.replace(reDaPracaNoFim(daPraca)!, '') : nome));
 }
 
 /** A praça da pessoa, quando é uma só; com várias, ou com todas (`null`), nenhuma. */

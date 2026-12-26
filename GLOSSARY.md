@@ -2497,9 +2497,13 @@ a exata, sem a versão no fim, sem a praça; só as Produções que entraram per
 Pauta, cada uma com o dia, o editor, os designers, a etapa, as artes e a entrega dela, e conta por duas. O nome segue a
 regra da praça na Configuração: a de SP termina em "SP" ("Feira 28/12 SP (AH)"), a do Rio leva "RIO" na frente, a do G5
 não leva nada, mesmo quando o card não traz a praça no nome. A linha escrita com "SP" é do card de SP; a sem praça, ou com
-"Rede", é do card do G5. Sem o card da praça da linha, vale o que existir, mas o mesmo card nunca fica em duas claquetes: se a
-pauta também tem a linha da praça dele, até 21 dias antes ou depois, a outra fica "sem card", e publicar a deixa como está escrita. Ao publicar, a linha do card de SP é
-gravada com "SP".
+"Rede", é do card do G5. Sem o card da praça da linha, vale o que existir, mas no mesmo dia o card nunca fica em duas claquetes: se
+o dia também tem a linha da praça dele, a outra continua na Pauta como está escrita, "sem card". Só o próprio dia conta: a
+mesma claquete em dois dias tem o card nos dois, e publicar um dia nunca muda outro. O card de nome igual ao da linha ganha
+do que só é igual sem o "RJ" do fim.
+Ao publicar, a linha do card de SP é gravada com "SP" quando não há dúvida: nenhuma outra linha da pauta quer aquele card, em
+nenhum dia em que ele cabe, e ela não escreve outra praça ("Rede"). Na dúvida, fica gravada como está escrita, e a Pauta
+mostra o "SP" do mesmo jeito. Com a virada ligada, publicar só tira do Teable a linha que a publicada substitui.
 A linha **"PRACAS"** ("Feira 28/12 PRACAS") diz que aquele editor faz todas: vira uma linha por card, no mesmo dia e com o
 mesmo editor, com as infos repetidas, e nenhuma vai para o **Para escalar**. A que também está escrita à parte no dia fica
 só com a escrita à parte. Mover uma, trocar o editor dela, mudar o dia no Montar a pauta ou publicar grava cada uma com o próprio nome.
