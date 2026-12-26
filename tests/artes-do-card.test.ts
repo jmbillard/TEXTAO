@@ -50,6 +50,21 @@ describe('Artes do card', () => {
     expect(respostas).toEqual([['VINHETA', 'LETTERING']]);
   });
 
+  it('a arte (ou a alteração) que já está no card: a tela segue com a que existe', async () => {
+    const noServidor = [arte('VINHETA'), arte('LETTERING', true), arte('ALTERAÇÃO: trocar a cor')];
+    const jaEsta = () => Promise.reject(Object.assign(new Error('Essa arte já está na Produção.'), { status: 409, corpo: { aberta: aberta(noServidor) } }));
+    const artes = criarArtesDoCard({ pedir: jaEsta });
+    const incluir = { arte: () => artes.incluir('Lettering'), alteração: () => artes.incluirAlteracao('trocar a cor') };
+    for (const pedido of Object.values(incluir)) {
+      artes.receber(aberta([arte('VINHETA')]));
+      expect(await pedido()).toEqual({ ok: true, aviso: '' });
+      expect(artes.ler().artes).toEqual(noServidor);
+      // a que a pessoa já via na lista continua com o aviso
+      expect(await pedido()).toMatchObject({ ok: false, aviso: expect.stringContaining('Essa arte já está na Produção.') });
+      expect(artes.ler().artes).toEqual(noServidor);
+    }
+  });
+
   it('a recusa volta a lista ao que era e entrega o aviso pronto', async () => {
     const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA')] });
     const artes = criarArtesDoCard(servidor);

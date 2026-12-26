@@ -336,6 +336,10 @@ describe('as flags da arte única (#364)', () => {
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.feita).toBe(false);
     expect((await naArte(DORA, { arte: 'PAREDAO', acao: 'apagar' })).status).toBe(200);
     expect((await naArte(DORA, { arte: 'NOVA', acao: 'incluir' })).status).toBe(200);
+    // a que já está: a recusa leva o card de agora, para a tela seguir com ela
+    const denovo = await naArte(DORA, { arte: 'NOVA', acao: 'incluir' });
+    expect(denovo.status).toBe(409);
+    expect(((await denovo.json()) as { aberta: AbertaComMarca }).aberta.artesDoCard.map((x) => x.nome)).toContain('NOVA');
     // quem não é do card, não
     expect((await naArte(EDU, { arte: 'PRIMEIRA', acao: 'marcar' })).status).toBe(403);
   });

@@ -8330,6 +8330,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       else if (o === 'designer-da-arte') r = await cardDaProducao.designerDaArte(corpo, { ...ctx, designers: pessoas.designersAtivos() });
       else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
       else r = fogoNaTela(corpo, ctx, o === 'ia' ? 'ia' : 'fogo');
+      // a arte que já está na Produção: a recusa leva o card de agora, para a tela seguir com ela
+      if (o === 'arte' && corpo.acao === 'incluir' && r.status === 409) return json(res, 409, { ...r.corpo, aberta: await abertaNaTela(corpo.producao, eu) });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       // #347: a arte do pedido apagada, devolvida (o desfazer) ou incluída também regrava a coluna das artes e a quantidade
       // no Teable (só as do pedido: a alteração tem a lista dela e não vai à coluna)

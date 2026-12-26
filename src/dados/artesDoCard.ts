@@ -1,6 +1,7 @@
 import type { ArteDoCard, ArteEmDuvida, ProducaoAberta, RespostaDoCardAberto } from './armazenamento';
 import { comOPrefixo, ehAlteracao } from '../modelo/alteracoes';
 import { ehMexida } from '../modelo/copiaDasArtes';
+import { chaveDeArte } from '../modelo/diferencas';
 import { podeEditarOTexto, podeMexerNaArte } from '../modelo/papeis';
 import { porNaArte, tirarDaArte } from '../modelo/designerDaArte';
 import { proximoUsoDeIa } from '../modelo/usoDeIa';
@@ -185,25 +186,41 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     };
   };
 
+  /** O servidor respondeu com o card: a lista dele vale se o pedido é o último, e as telas ficam sabendo. */
+  const chegou = (r: RespostaDasArtes, daUltimo: boolean) => {
+    if (r.aberta && daUltimo) tomar({ artes: r.aberta.artesDoCard ?? [], emDuvida: r.aberta.artesEmDuvida ?? [] });
+    if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
+  };
+
   /** Uma mudança: na hora, o pedido na fila e a resposta (ou a recusa, que volta a lista ao que era). */
-  const agir = async (oQue: string, pedido: PedidoDasArtes, naHora?: (l: Lista) => Lista): Promise<Resultado & { resposta?: RespostaDasArtes }> => {
+  const agir = async (oQue: string, pedido: PedidoDasArtes, naHora?: (l: Lista) => Lista): Promise<Resultado & { resposta?: RespostaDasArtes; /** a arte incluída já está no card, e a lista é a dele */ jaExiste?: boolean }> => {
     const antes = lista();
     const vez = entrar();
     if (naHora) tomar(naHora(antes));
     try {
       const r = await adaptador.pedir(pedido);
-      const daUltimo = vez.ultimo();
-      if (r.aberta && daUltimo) tomar({ artes: r.aberta.artesDoCard ?? [], emDuvida: r.aberta.artesEmDuvida ?? [] });
-      if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
+      chegou(r, vez.ultimo());
       return { ok: true, aviso: r.aviso ?? '', resposta: r };
     } catch (e) {
-      tomar(antes);
-      return { ok: false, aviso: `Não ${oQue}: ${e instanceof Error && e.message ? e.message : SEM_RESPOSTA}` };
+      const { status, corpo } = e as { status?: number; corpo?: RespostaDasArtes | null };
+      const jaExiste = status === 409 && !!corpo?.aberta;
+      if (jaExiste) chegou(corpo, vez.ultimo());
+      else tomar(antes);
+      return { ok: false, jaExiste, aviso: `Não ${oQue}: ${e instanceof Error && e.message ? e.message : SEM_RESPOSTA}` };
     } finally {
       vez.sair();
     }
   };
   const so = ({ ok, aviso }: Resultado): Resultado => ({ ok, aviso });
+
+  /** Inclui uma arte ou uma alteração. A que já está no card e a tela não mostrava (a resposta do incluir de antes se
+      perdeu, ou outra pessoa a pôs) vale como incluída. */
+  const porNoCard = async (oQue: string, pedido: PedidoDasArtes, nome: string): Promise<Resultado> => {
+    const k = chaveDeArte(nome);
+    const jaVia = lista().artes.some((a) => [a.nome, ...a.itens].some((x) => chaveDeArte(x) === k));
+    const r = await agir(oQue, pedido, comArtes((l) => [...l, nova(nome)]));
+    return r.jaExiste && !jaVia ? NADA : so(r);
+  };
 
   const guardar = (d: DesfazerDasArtes | null) => mudar({ desfazer: d });
   /** a recusa tira o desfazer da mudança recusada (não o de uma mudança feita depois) */
@@ -310,12 +327,12 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     async incluir(nome) {
       const n = nome.trim();
       if (!n) return NADA;
-      return so(await agir('incluiu a arte', { tipo: 'arte', arte: n, acao: 'incluir' }, comArtes((l) => [...l, nova(n)])));
+      return porNoCard('incluiu a arte', { tipo: 'arte', arte: n, acao: 'incluir' }, n);
     },
     async incluirAlteracao(texto) {
       const t = texto.trim();
       if (!t) return NADA;
-      return so(await agir('incluiu a alteração', { tipo: 'alteracao', texto: t }, comArtes((l) => [...l, nova(comOPrefixo(t))])));
+      return porNoCard('incluiu a alteração', { tipo: 'alteracao', texto: t }, comOPrefixo(t));
     },
     subirFogo: (nome) => agir('mudou o fogo', { tipo: 'fogo', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? { ...x, fogo: proximoFogo(x.fogo) } : x)))).then(so),
     subirIa: (nome) => agir('mudou o uso de IA', { tipo: 'ia', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? proximaIa(x) : x)))).then(so),
