@@ -8,7 +8,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
 const { abrirTela, cardDe: cardNaTela, abrirOQueEstaRecolhido, assentou } = require('../chegar.cjs');
-const { semRolagemDeLado } = require('../coerencia.cjs');
+const { semRolagemDeLado, escolherNoBalao, valorDoBalao } = require('../coerencia.cjs');
 
 /** Os 44 px de toque, com a folga do arredondamento do subpixel (#335: a pílula media 43.99998 px, que é 44 na tela). */
 const DEDO = 44 - 0.01;
@@ -198,9 +198,13 @@ const claquetes = (p, praca, k) =>
 async function pedirNaPraca(p, praca, { escolher = true } = {}) {
   await coluna(p, praca, 'entrada').getByRole('button', { name: '+ pedido' }).click();
   const painel = p.getByRole('dialog');
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
-  const dela = painel.locator('.cu-pracas [role="radio"]').filter({ hasText: new RegExp(`^\\s*${praca}\\s*$`) });
-  if (escolher && (await dela.getAttribute('aria-checked')) !== 'true') await dela.click();
+  const dela = painel.locator('.pedido-pracas-lugar');
+  await dela.waitFor();
+  if (escolher && (await valorDoBalao(dela)) !== praca) {
+    await escolherNoBalao(dela, { label: praca });
+    // a pílula ignora o clique em até 250 ms depois de fechar o balão (#509): quem a abre de novo espera passar
+    await p.waitForTimeout(300);
+  }
   return painel;
 }
 

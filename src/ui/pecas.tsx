@@ -1202,13 +1202,14 @@ export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false, semZ
  * mesma peça do "Mostrar o código das versões" da Pauta e das permissões de cada papel na Configuração. Travado, mostra o
  * porquê (`travado`) e não muda; nunca é um check verde.
  */
-/** @param rotulo o nome para o leitor de tela, quando o texto ao lado não diz tudo (a célula da tabela dos papéis, #219) */
-export function Interruptor({ ligado, mudar, children, travado, className = '', descricao, rotulo }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode; rotulo?: string }) {
+/** @param rotulo o nome para o leitor de tela, quando o texto ao lado não diz tudo (a célula da tabela dos papéis, #219)
+    @param dica o `title` (travado, o porquê fica no lugar dela) */
+export function Interruptor({ ligado, mudar, children, travado, className = '', descricao, rotulo, dica }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode; rotulo?: string; dica?: string }) {
   // #628: com a descrição, o nome é só o texto, e ela vai por aria-describedby
   const id = useId();
   const [doNome, daDescricao] = descricao ? [`${id}-nome`, `${id}-descricao`] : [];
   return (
-    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} aria-label={rotulo} aria-labelledby={rotulo ? undefined : doNome} aria-describedby={daDescricao} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
+    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} aria-label={rotulo} aria-labelledby={rotulo ? undefined : doNome} aria-describedby={daDescricao} title={travado ?? dica} onClick={() => !travado && mudar(!ligado)}>
       <span className="interruptor-trilho" aria-hidden="true" />
       <span className="interruptor-texto">
         {descricao ? <span id={doNome}>{children}</span> : children}

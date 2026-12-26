@@ -45,7 +45,7 @@
 .enviar-pe { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; padding-top: 14px; border-top: 1px solid var(--regua); }
 .enviar-marca { margin-right: auto; font: 500 12px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }
 .enviar-recusa { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--perigo) 12%, transparent); color: var(--perigo); font-size: 13px; }
-.enviar-pe .pergunta-liberacao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; animation: enviar-entra 0.25s var(--suave) both; }
+.enviar-pe .pergunta-liberacao { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; animation: enviar-entra 0.25s var(--suave) both; }
 .enviar-pe .pergunta-liberacao-texto { margin-right: 4px; font-weight: 600; }
 
 /* ao lado da folha: o andamento da arte */

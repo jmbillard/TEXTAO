@@ -70,6 +70,8 @@
 }
 .aus-datas { display: flex; flex-wrap: wrap; gap: 10px; }
 .aus-tipos { align-self: flex-start; }
+/* o balão do tipo mora no corpo da página: por cima do véu do diálogo */
+body:has(.aus-veu) > .cfg-escolher { z-index: 90; }
 .aus-efeito { min-height: 1.5em; margin: 0; font-size: 13px; line-height: 1.5; color: var(--tinta2); }
 .aus-dlg-pe { display: flex; justify-content: flex-end; gap: 8px; }
 .aus-ja { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--regua); display: flex; flex-direction: column; gap: 6px; }

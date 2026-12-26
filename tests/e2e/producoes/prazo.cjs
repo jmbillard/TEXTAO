@@ -1,4 +1,5 @@
 // O prazo e o prazo sugerido.
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('../coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -71,8 +72,11 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
     await balao.waitFor();
     assert.equal(await balao.locator('.cfg-escolher-busca').count(), 0, 'o balão do prazo não tem a busca');
-    assert.deepEqual(await textos(balao.getByRole('radio')), ['12h', '15h', '18h', '20h']);
-    assert.equal(await balao.getByRole('radio', { checked: true }).textContent(), '18h', 'sem prazo, a hora de sempre');
+    // a hora é uma escolha só, com o campo da outra hora embaixo das opções
+    const hora = balao.locator('.prazo-horas');
+    assert.equal(await valorDoBalao(hora), '18h', 'sem prazo, a hora de sempre');
+    assert.deepEqual(await opcoesDoBalao(hora), ['12h', '15h', '18h', '20h']);
+    assert.equal(await balao.count(), 1, 'o Esc fecha só o balão da hora');
     // #293: os sete dias seguidos (com o domingo) e "outra data", o calendário do mês
     assert.equal(await balao.locator('li button').count(), 8, 'os próximos sete dias e "outra data"');
     // no sábado e no domingo, o "hoje" leva a etiqueta "plantão" (#293): o teste vale em qualquer dia da semana
@@ -81,10 +85,41 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     // #293: sem a frase de antes ("Sem prazo, o card não atrasa."); no pé, só a exibição
     assert.match(await balao.locator('.prazo-pe').textContent(), /^exibe/);
     // a outra hora em 24h, no padrão do app (nunca "06:00 PM", o seletor do navegador)
-    const outra = balao.getByRole('textbox', { name: 'Outra hora (24h)' });
-    assert.equal(await outra.inputValue(), '18:00');
-    await balao.getByRole('radio', { name: '15h' }).click();
-    assert.equal(await outra.inputValue(), '15:00');
+    const daHora = p.locator('.escolha-no-balao-lista');
+    const outra = daHora.getByRole('textbox', { name: 'Outra hora' });
+    const abrirAHora = async () => {
+      await p.waitForTimeout(300);
+      await hora.locator('.escolha-no-balao').click();
+      await outra.waitFor();
+    };
+    await abrirAHora();
+    assert.equal(await daHora.locator('.cfg-escolher-busca input').count(), 1, 'um campo só, sem a busca');
+    assert.equal(await outra.evaluate((e) => e === document.activeElement), false, 'o campo não ganha o foco sozinho');
+    // Enter: "1530" vale; a inválida volta à anterior
+    await outra.fill('1530');
+    await outra.press('Enter');
+    assert.equal(await valorDoBalao(hora), '15h30');
+    await outra.fill('99');
+    await outra.press('Enter');
+    assert.equal(await outra.inputValue(), '');
+    assert.equal(await valorDoBalao(hora), '15h30');
+    // Esc descarta e fecha só o balão da hora
+    await outra.fill('20h');
+    await outra.press('Escape');
+    await daHora.waitFor({ state: 'detached' });
+    assert.equal(await balao.count(), 1);
+    assert.equal(await valorDoBalao(hora), '15h30');
+    // o Tab e o clique fora (no título do balão do prazo) aplicam
+    await abrirAHora();
+    await outra.fill('16.45');
+    await outra.press('Tab');
+    assert.equal(await valorDoBalao(hora), '16h45');
+    await outra.fill('9h');
+    await balao.locator('.cfg-escolher-titulo').click();
+    await daHora.waitFor({ state: 'detached' });
+    assert.equal(await valorDoBalao(hora), '9h');
+    await escolherNoBalao(hora, { label: '15h' });
+    assert.equal(await valorDoBalao(hora), '15h');
     await foto(p, `09-prazo-${nome}`);
     const dia = balao.locator('li button').nth(2);
     const rotulo = `${await nomeDoDia(dia)} · 15h`;
@@ -98,6 +133,15 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
     // de novo, às 18h (a hora de sempre), no card aberto; recarregar mantém
     await painel.locator('.cu-linha-prazo').getByRole('button', { name: 'sem prazo' }).click();
+    await abrirAHora();
+    await outra.fill('1915');
+    const semPrazo = await balao.locator('li button').nth(1).boundingBox();
+    await p.mouse.click(semPrazo.x + semPrazo.width - 14, semPrazo.y + semPrazo.height / 2);
+    await balao.waitFor({ state: 'detached' });
+    await festa.locator('.prod-prazo', { hasText: '· 19h15' }).waitFor({ timeout: 5000 });
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
+    await painel.locator('.cu-linha-prazo').getByRole('button', { name: 'sem prazo' }).click();
     await balao.locator('li button').nth(1).click();
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     await fecharOCard();
@@ -106,10 +150,35 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     // a outra hora escrita ("16h30") muda o prazo que já existe, com o balão aberto
     await festa.locator('button.prod-prazo').click();
-    await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).fill('16h30');
-    await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).press('Enter');
+    await abrirAHora();
+    await outra.fill('16h30');
+    await outra.press('Enter');
     await festa.locator('.prod-prazo', { hasText: '· 16h30' }).waitFor();
-    assert.equal(await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).inputValue(), '16:30');
+    assert.equal(await valorDoBalao(hora), '16h30');
+    // o escrito e o clique fora dos dois balões: vale
+    await outra.fill('1715');
+    await p.mouse.click(5, 5);
+    await balao.waitFor({ state: 'detached' });
+    await festa.locator('.prod-prazo', { hasText: '· 17h15' }).waitFor();
+    await festa.locator('button.prod-prazo').click();
+    // o escrito e um dia, apertando e soltando sem intervalo: o dia leva a hora escrita
+    await abrirAHora();
+    await outra.fill('1915');
+    const terceiro = balao.locator('li button').nth(3);
+    const comAHora = `${await nomeDoDia(terceiro)} · 19h15`;
+    const caixaDoDia = await terceiro.boundingBox();
+    await p.mouse.click(caixaDoDia.x + caixaDoDia.width - 14, caixaDoDia.y + caixaDoDia.height / 2);
+    await balao.waitFor({ state: 'detached' });
+    await p.waitForTimeout(1200);
+    await festa.locator('.prod-prazo', { hasText: `prazo ${comAHora}` }).waitFor({ timeout: 5000 });
+    await festa.locator('button.prod-prazo').click();
+    // o escrito e, em seguida, uma opção: vale a opção, e a lista não muda no meio do toque
+    await abrirAHora();
+    await outra.fill('1015');
+    await daHora.locator('li button[data-valor="18:00"]').click({ delay: 120 });
+    await daHora.waitFor({ state: 'detached' });
+    assert.equal(await valorDoBalao(hora), '18h');
+    await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     // com prazo, o balão tem "Tirar o prazo"; sem ele, o card não mostra prazo
     await balao.getByRole('button', { name: 'Tirar o prazo' }).click();
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
@@ -291,7 +360,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
     }
     await p.waitForLoadState('networkidle');
     const painel = await pedirNaPraca(p, 'SP');
-    await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+    assert.equal(await valorDoBalao(painel.locator('.pedido-pracas-lugar')), 'SP');
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`ESTREIA DA SEMANA ${dm(6)} SP`);
     await painel.getByRole('button', { name: '+ arte' }).click();
     await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta');

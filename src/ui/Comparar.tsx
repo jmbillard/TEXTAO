@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
 import { Atalhos } from './Atalhos';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
 import { exportar, pendencias } from '../modelo/exportar';
 import type { ProducaoCompleta, Roteiro } from '../modelo/tipos';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone, LogoDoTrello } from './icones';
+import { FalhaDaLeitura, useSaida } from './pecas';
 import { Riscado } from './Riscado';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { dataCurtaComDia } from './util';
@@ -26,15 +28,25 @@ interface Props {
    roteiro é a versão nova de outro que ainda está na fila, a versão anterior. */
 type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
 type Opcao = { id: Resposta; nome: string; dica: string };
-const OPCOES_PRODUCAO: Opcao[] = [
-  { id: 'v2', nome: 'Atualizar o card', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' },
-  { id: 'outro', nome: 'Novo card', dica: 'Ao mandar, vira um card novo' },
-  { id: 'mesmo', nome: 'Ignorar', dica: 'Não manda nada: liga ao card que já existe e volta para a fila' },
-];
+const ATUALIZAR: Opcao = { id: 'v2', nome: 'Atualizar o card e revisar', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' };
+const NOVO: Opcao = { id: 'outro', nome: 'Novo card e revisar', dica: 'Ao mandar, vira um card novo' };
+const IGNORAR: Opcao = { id: 'mesmo', nome: 'Ignorar e voltar', dica: 'Não manda nada: liga ao card que já existe e volta para a fila' };
 const OPCOES_FILA: Opcao[] = [
-  { id: 'manter', nome: 'Manter as duas', dica: 'As duas versões ficam na fila' },
-  { id: 'substituir', nome: 'Substituir a anterior', dica: 'Fica a nova, com os tipos de arte, o editor e as marcas da anterior' },
+  { id: 'manter', nome: 'Manter as duas e revisar', dica: 'As duas versões ficam na fila' },
+  { id: 'substituir', nome: 'Substituir a anterior e revisar', dica: 'Fica a nova, com os tipos de arte, o editor e as marcas da anterior' },
 ];
+
+/**
+ * Os botões da decisão, na ordem da tela: cada um já executa. Na versão nova da fila nenhum é o principal (a
+ * substituição apaga a anterior, B-S2 da auditoria de 22/12/2026). Com o que já está na produção da arte, o principal
+ * vai por último: atualizar o card, ou ignorar quando os dois são iguais.
+ * @param mesmo o texto e as artes iguais dos dois lados
+ */
+export function botoesDaDecisao({ daFila, mesmo }: { daFila: boolean; mesmo: boolean }): (Opcao & { principal?: true })[] {
+  if (daFila) return OPCOES_FILA;
+  const [primeiro, segundo, principal] = mesmo ? [NOVO, ATUALIZAR, IGNORAR] : [IGNORAR, NOVO, ATUALIZAR];
+  return [primeiro, segundo, { ...principal, principal: true }];
+}
 
 /** O que a comparação precisa do lado de lá, venha da produção da arte ou da versão anterior. */
 type LadoDeLa = { texto: string; artes: string[]; redator?: string };
@@ -43,19 +55,10 @@ const ladoDoRoteiro = (r: Roteiro): LadoDeLa => {
   return { texto: s.texto.completo, artes: s.artes.map((a) => a.texto), redator: r.meta.redator };
 };
 
-/**
- * A escolha que vale e o que o botão diz (B-S2, a auditoria de 22/12/2026). Na versão nova da fila, nada vem marcado: a
- * decisão que apaga a anterior não chega escolhida, e o botão fica apagado até a pessoa escolher, dizendo o que vai
- * fazer ("Substituir e revisar"). Com o que já está na produção da arte, sem escolha vale atualizar o card, ou ignorar
- * quando os dois são iguais.
- * @param escolha o que a pessoa escolheu (null antes do primeiro toque)
- * @param mesmo o texto e as artes iguais dos dois lados
- */
-export function decisaoDaComparacao({ daFila, escolha, mesmo }: { daFila: boolean; escolha: Resposta | null; mesmo: boolean }): { opcao: Resposta | null; rotulo: string } {
-  const opcao = escolha ?? (daFila ? null : mesmo ? 'mesmo' : 'v2');
-  const rotulo = opcao === 'mesmo' ? 'Voltar para a fila' : opcao === 'substituir' ? 'Substituir e revisar' : opcao === 'manter' ? 'Manter as duas e revisar' : 'Revisar';
-  return { opcao, rotulo };
-}
+const VISTAS = [
+  { id: 'texto' as const, nome: 'Diferenças', icone: <Icone nome="corrido" tam={14} traco={2} /> },
+  { id: 'original' as const, nome: 'Originais', icone: <Icone nome="arquivo" tam={14} traco={2} /> },
+];
 
 const diaDe = (iso: string | null) => (iso ? dataCurtaComDia(new Date(iso).toLocaleDateString('sv', { timeZone: 'America/Sao_Paulo' })) : '');
 
@@ -67,11 +70,22 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   const [falha, setFalha] = useState<CasoQuebrado | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [producao, setProducao] = useState<ProducaoCompleta | null | undefined>(undefined);
+  // null: a anterior não existe mais; `falhaDaAnterior`: não deu para ler (nos dois casos, nada se substitui)
   const [anterior, setAnterior] = useState<Roteiro | null | undefined>(undefined);
+  const [falhaDaAnterior, setFalhaDaAnterior] = useState(false);
   const [decidindo, setDecidindo] = useState(false);
-  const [escolha, setEscolha] = useState<Resposta | null>(null);
   // "Substituir a anterior" pergunta antes se a chamada já foi liberada para exibição (#166)
   const [perguntando, setPerguntando] = useState(false);
+  // a pergunta leva o foco para ela (nunca para uma resposta); o Cancelar o devolve ao botão
+  const pergunta = useRef<HTMLSpanElement>(null);
+  const saindoPergunta = useSaida(perguntando, 200);
+  const substituirRef = useRef<HTMLButtonElement>(null);
+  const cancelou = useRef(false);
+  useEffect(() => {
+    if (perguntando) pergunta.current?.focus({ preventScroll: true });
+    else if (cancelou.current) substituirRef.current?.focus({ preventScroll: true });
+    cancelou.current = false;
+  }, [perguntando]);
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
 
@@ -96,8 +110,13 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
       setFalha(l.estado === 'ok' ? null : casoDaLeitura(l));
       setRoteiro(r ?? null);
       if (r?.meta.substitui) {
-        const a = roteiroDa(await armazenamento.ler(r.meta.substitui));
-        if (vivo) setAnterior(a ?? null);
+        setAnterior(undefined);
+        setFalhaDaAnterior(false);
+        const a = await armazenamento.ler(r.meta.substitui);
+        if (!vivo) return;
+        if (a.estado === 'ok') setAnterior(a.roteiro);
+        else if (a.estado === 'nao-existe' || a.estado === 'apagado') setAnterior(null);
+        else setFalhaDaAnterior(true);
         return;
       }
       const p = r ? await consultarProducao(r.meta.claquete) : null;
@@ -134,14 +153,12 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // o card que o roteiro aponta (guardado na chegada) vale mesmo se o Teable não responder agora
   const np = producao ?? roteiro?.meta.naProducao ?? null;
 
-  const opcoes = daFila ? OPCOES_FILA : OPCOES_PRODUCAO;
-  const { opcao, rotulo } = decisaoDaComparacao({ daFila, escolha, mesmo: !!comparacao?.mesmo });
-
   // versão nova da fila: as duas saídas do aviso da ficha, e depois a revisão da que ficou
   const decidirNaFila = async (resposta: Resposta, liberada?: boolean) => {
     if (!roteiro || decidindo) return;
-    // com a anterior ainda na fila, a resposta da liberação vem antes (#166)
-    if (resposta === 'substituir' && liberada === undefined && anterior) return setPerguntando(true);
+    // a resposta da liberação vem antes (#166): sem a anterior lida, nada se substitui
+    if (resposta === 'substituir' && !anterior) return;
+    if (resposta === 'substituir' && liberada === undefined) return setPerguntando(true);
     setDecidindo(true);
     try {
       if (resposta === 'substituir') {
@@ -160,18 +177,28 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
     }
   };
 
+  // enquanto o card não chega, os botões esperam na ordem comum; passados 3 s, valem nela e não trocam mais de lugar
+  const [travada, setTravada] = useState(false);
+  const esperando = !!roteiro && !daFila && producao === undefined && !travada;
+  useEffect(() => {
+    if (!esperando) return;
+    const t = setTimeout(() => setTravada(true), 3000);
+    return () => clearTimeout(t);
+  }, [esperando]);
+  const botoes = botoesDaDecisao({ daFila, mesmo: !travada && !!comparacao?.mesmo });
+
   const decidir = async (resposta: Resposta) => {
     if (daFila) return decidirNaFila(resposta);
-    if (!roteiro || !np || decidindo) return;
+    if (!roteiro || (!np && resposta !== 'outro') || decidindo) return;
     setDecidindo(true);
     const meta = { ...roteiro.meta, naProducao: undefined };
-    if (resposta === 'v2') meta.v2De = { card: np.card, url: np.url, registro: np.registro };
+    if (resposta === 'v2' && np) meta.v2De = { card: np.card, url: np.url, registro: np.registro };
     if (resposta === 'outro') meta.outroRoteiro = true;
     // v2 e card novo ficam marcados como pendência, como as outras
     meta.revisar = pendencias(exportar({ ...roteiro, meta }));
     try {
       await armazenamento.salvar({ ...roteiro, meta }, resposta === 'v2' ? 'é v2 de um card que já estava na produção' : resposta === 'outro' ? 'é outro roteiro, não o da produção' : undefined);
-      if (resposta === 'mesmo') {
+      if (resposta === 'mesmo' && np) {
         await ligarAoCardExistente(roteiro.id, np.card);
         avisar('Ignorado: ficou ligado ao card que já estava no Trello.');
         return voltar();
@@ -200,30 +227,45 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
             <div className="comparar-cabeca">
             <div>
             <h1>{daFila ? 'Versão nova do roteiro' : 'É o mesmo roteiro?'}</h1>
-            {daFila && (
-              <div className="segmento comparar-vista" role="radiogroup" aria-label="Ver os roteiros">
-                <button role="radio" aria-checked={vista === 'texto'} onClick={() => setVista('texto')}>Diferenças</button>
-                <button role="radio" aria-checked={vista === 'original'} onClick={() => setVista('original')}>Originais</button>
-              </div>
-            )}
+            {daFila && <SeletorComIcones className="comparar-vista" rotulo="Ver os roteiros" opcoes={VISTAS} escolhida={vista} escolher={setVista} />}
             </div>
             <div className="comparar-decisao">
-              {/* o seletor muda o que o botão faz: a revisão segue como se a claquete não fosse repetida */}
-              <div className="segmento" role="radiogroup" aria-label={daFila ? 'O que fazer com a versão anterior' : 'O que fazer com o card'}>
-                {opcoes.map((o) => (
-                  <button key={o.id} role="radio" aria-checked={opcao === o.id} title={o.dica} onClick={() => (setEscolha(o.id), setPerguntando(false))}>
+              {botoes.map((o) => {
+                const semAnterior = o.id === 'substituir' && !anterior;
+                // sem o card, só o "Novo card" tem o que fazer
+                const semCard = !np && o.id !== 'outro';
+                return (
+                  <button
+                    key={o.id}
+                    ref={o.id === 'substituir' ? substituirRef : undefined}
+                    type="button"
+                    className={`botao quebra${o.principal ? ' primario' : ''}`}
+                    title={semAnterior && anterior === null ? 'A versão anterior já saiu da fila' : o.dica}
+                    disabled={decidindo || perguntando || esperando || (daFila ? semAnterior : semCard)}
+                    onClick={() => void decidir(o.id)}
+                  >
                     {o.nome}
                   </button>
-                ))}
-              </div>
-              {perguntando && anterior ? (
-                <PerguntaDaLiberacao anterior={anterior.meta} ocupado={decidindo} responder={(liberada) => void decidirNaFila('substituir', liberada)} cancelar={() => setPerguntando(false)} />
-              ) : (
-                <button className="botao primario" disabled={decidindo || !opcao || (!daFila && !np)} title={opcao ? undefined : 'Escolha antes o que fazer com a versão anterior'} onClick={() => opcao && void decidir(opcao)}>
-                  {rotulo}
-                </button>
-              )}
+                );
+              })}
             </div>
+            {/* numa linha própria, embaixo dos botões: o que está em cima não sai do lugar */}
+            {(perguntando || saindoPergunta) && anterior && (
+              <div className={`comparar-pergunta${saindoPergunta ? ' saindo' : ''}`} inert={saindoPergunta}>
+                <div>
+                  <PerguntaDaLiberacao
+                    grupo={pergunta}
+                    anterior={anterior.meta}
+                    ocupado={decidindo}
+                    responder={(liberada) => void decidirNaFila('substituir', liberada)}
+                    cancelar={() => {
+                      cancelou.current = true;
+                      setPerguntando(false);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
             </div>
 
             <div className="comparar-grade">
@@ -239,7 +281,13 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
                   rotulo="versão anterior"
                   gente={anterior && <Gente redator={anterior.meta.redator} />}
                   artes={comparacao?.artes.antigas}
-                  folha={anterior && (vista === 'texto' && comparacao ? <FolhaComDiferencas pedacos={comparacao.folhas.anterior} rotulo="Versão anterior" anotacao="anterior" /> : <FolhaDoRoteiro r={anterior} pdf={pdfAntigo} rotulo="Versão anterior" anotacao="anterior" />)}
+                  folha={
+                    falhaDaAnterior ? (
+                      <FalhaDaLeitura tentar={() => setTentativa((n) => n + 1)}>Não consegui ler a versão anterior.</FalhaDaLeitura>
+                    ) : (
+                      anterior && (vista === 'texto' && comparacao ? <FolhaComDiferencas pedacos={comparacao.folhas.anterior} rotulo="Versão anterior" anotacao="anterior" /> : <FolhaDoRoteiro r={anterior} pdf={pdfAntigo} rotulo="Versão anterior" anotacao="anterior" />)
+                    )
+                  }
                 />
               ) : (
               <Lado
@@ -297,7 +345,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
           ) : (
             <span>
               {daFila
-                ? anterior === undefined ? 'abrindo a versão anterior…' : 'a versão anterior já saiu da fila'
+                ? falhaDaAnterior ? 'não consegui ler a versão anterior' : anterior === undefined ? 'abrindo a versão anterior…' : 'a versão anterior já saiu da fila'
                 : producao === undefined ? 'buscando o que já está na produção da arte…' : 'não consegui ler o que está na produção da arte'}
             </span>
           )}

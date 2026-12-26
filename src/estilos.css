@@ -1581,7 +1581,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (max-width: 600px) { .ficha-versao .so-celular { display: inline-flex; } }
 /* "Substituir a anterior" pergunta se a chamada já foi liberada para exibição (#166): a pergunta e os três botões
    numa linha, que quebra se não couber */
-.pergunta-liberacao { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.pergunta-liberacao { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; }
 .pergunta-liberacao-texto { font-weight: 600; color: var(--tinta); }
 .ficha-versao .pergunta-liberacao-texto { flex: 1 1 100%; }
 
@@ -2242,10 +2242,9 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* o card de onde o card aberto cresceu: a borda do hover enquanto ele está aberto */
 .card-semana.com-ficha { border-color: var(--regua-forte); }
 /* o card aberto da agenda: o card resumido (#241, CardResumido.tsx e cardResumido.css) */
-/* a resposta da liberação para exibição, corrigida no card aberto (#166): a pergunta e o Não/Sim, pequenos */
+/* a resposta da liberação para exibição, corrigida no card aberto (#166): o interruptor, pequeno */
 .card-semana-liberacao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 12px; color: var(--tinta3); }
-.card-semana-liberacao .segmento { padding: 2px; border-radius: 9px; }
-.card-semana-liberacao .segmento button { height: 24px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+@media (max-width: 600px), (pointer: coarse) { .card-semana-liberacao .interruptor { min-height: 44px; } }
 /* a Linha do tempo da Produção (#89), discreta, embaixo das pessoas: as frases em ordem, separadas por "·" (o do começo
    de cada linha fica escondido, como na outra data do pé); chega abrindo a vaga, depois que o card abriu */
 .tempo-da-producao { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.34s var(--suave), opacity 0.24s 0.06s var(--suave); }
@@ -2354,6 +2353,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 @media (max-width: 860px) { .comparar-grade { grid-template-columns: minmax(0, 1fr); } }
 .comparar-lado { position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 26px 22px 22px; box-shadow: var(--sombra-folha); min-width: 0; }
 .comparar-lado:first-child { background: color-mix(in srgb, var(--papel) 55%, var(--mesa)); }
+.comparar-lado > .falha-da-leitura { align-self: start; }
 .comparar-rotulo { position: absolute; top: -13px; left: 16px; padding: 0 6px; background: var(--mesa); font: 500 15px/1 var(--sans); color: var(--tinta3); }
 .comparar-titulo { margin-bottom: 14px; }
 .comparar-titulo .card-existente.novo svg { color: var(--ultra); }
@@ -2405,8 +2405,18 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-cabeca h1 { margin: 0; }
 
 .comparar-decisao { align-items: center; gap: 12px; }
-.comparar-decisao .segmento button { font-size: 13px; gap: 6px; padding: 0 12px; }
 .comparar-decisao > .botao { height: 36px; padding: 0 18px; }
+/* a pergunta da liberação, numa linha própria na largura toda: o título e os botões não saem do lugar. O vão de cima
+   é o respiro dela (a margem negativa cancela o `gap` da cabeça), para abrir e fechar do zero */
+.comparar-pergunta { flex: 0 0 calc(100% + 6px); min-width: 0; margin: -12px -3px -3px; display: grid; grid-template-rows: 1fr; animation: comparar-pergunta var(--medio) var(--suave); }
+.comparar-pergunta > div { min-height: 0; overflow: hidden; }
+.comparar-pergunta .pergunta-liberacao { display: flex; padding: 12px 3px 3px; border-radius: 8px; }
+@media (min-width: 601px) { .comparar-pergunta .pergunta-liberacao { flex-wrap: nowrap; } }
+/* 1062px: daí em diante os botões ficam na linha do título, à direita, e a pergunta acompanha */
+@media (min-width: 1062px) { .comparar-pergunta .pergunta-liberacao { justify-content: flex-end; } }
+.comparar-pergunta.saindo { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--medio) var(--suave), opacity var(--rapido) var(--suave); }
+@keyframes comparar-pergunta { from { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .comparar-pergunta { animation: none; } .comparar-pergunta.saindo { transition: none; } }
 .comparar-gente { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 8px 0 0 23px; font-size: 13px; color: var(--tinta3); }
 .comparar-gente span > span { color: var(--tinta); }
 .comparar-gente .trocado { font-weight: 600; background: linear-gradient(transparent 60%, color-mix(in srgb, var(--ultra) 22%, transparent) 60%); }
@@ -2426,6 +2436,12 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-folha-texto { position: relative; padding: 56px 32px 32px; min-height: 240px; background: var(--folha); border-radius: 4px; box-shadow: var(--sombra-folha); }
 .comparar-cabeca > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
 .comparar-vista button { font-size: 13px; padding: 0 12px; }
+@media (max-width: 600px), (pointer: coarse) { .comparar-vista button { justify-content: center; min-width: 44px; min-height: 44px; } }
+/* no celular, os botões da decisão empilhados, na mesma largura */
+@media (max-width: 600px) {
+  .comparar-decisao { flex-direction: column; align-items: stretch; width: 100%; }
+  .comparar-decisao > .botao { min-height: 44px; text-align: center; }
+}
 
 /* a comparação por cima da fila (B-S3, a auditoria de 22/12/2026): o véu é o fundo do tema, opaco e sem desfoque; a
    fila fica lá atrás, montada, e some no esmaecer da abertura */

@@ -8,6 +8,7 @@ import { dataDaClaquete } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { AnexosDoCard } from './AnexosDoCard';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
@@ -341,13 +342,16 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
           {(lido?.pracas.length ?? 0) > 1 ? (
             // o "·" da linha fica no lugar, fora do seletor: a primeira opção inteira, dentro do raio (#282)
             <span className="pedido-pracas-lugar">
-              <span className="segmento cu-pracas" role="radiogroup" aria-label="A praça do pedido">
-                {lido!.pracas.map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={p === praca} onClick={() => setPraca(p)}>
-                    {lido!.nomes?.[p] ?? p}
-                  </button>
-                ))}
-              </span>
+              <EscolhaNoBalao
+                rotulo="A praça do pedido"
+                titulo="Praça"
+                valor={praca}
+                opcoes={lido!.pracas.map((p) => ({ id: p, nome: lido!.nomes?.[p] ?? p, icone: 'pino' as const }))}
+                escolher={setPraca}
+                largura={200}
+                pelaEsquerda
+                alvoDeToque
+              />
             </span>
           ) : (
             <span className={praca ? 'cu-praca' : 'cu-praca sem'}>{(praca && lido?.nomes?.[praca]) || praca || 'sem praça'}</span>

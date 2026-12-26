@@ -3,7 +3,8 @@ import { apagarAusencia, lerAusencias, marcarAusencia, ondeEstaEscalada, tirarDo
 import { iniciais } from '../dados/cores';
 import { motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
 import type { TurnoDaEscala } from '../modelo/escala';
-import { Icone } from './icones';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
 import { BotaoDeIncluir } from './pecas';
@@ -18,6 +19,9 @@ import { Vagas } from './vagas';
    até, nas férias e na licença) e a observação, e diz antes onde a pessoa está escalada: nos rascunhos a posição vira
    vaga; num dia já publicado, a caixa oferece tirar a pessoa, e tirar manda as demandas dela para "Para distribuir" e
    deixa o dia alterado. */
+
+const ICONE_DO_TIPO: Record<TipoDeAusencia, NomeIcone> = { ferias: 'sol', folga: 'casa', dm: 'cruzMedica', licenca: 'arquivo' };
+const OPCOES_DO_TIPO = TIPOS_DE_AUSENCIA.map((t) => ({ id: t.id, nome: t.nome.charAt(0).toUpperCase() + t.nome.slice(1), icone: ICONE_DO_TIPO[t.id], dica: t.id === 'dm' ? 'Dispensa médica' : undefined }));
 
 interface Props {
   dia: string;
@@ -212,11 +216,18 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
       clearTimeout(t);
     };
   }, [form.editor, form.de, ate, valido]);
-  // Esc fecha
+  // o clique no véu fecha; com o balão do tipo aberto, só o balão (ele some no apertar: aqui se olha antes)
+  const comBalao = useRef(false);
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher'));
+    window.addEventListener('pointerdown', toque, true);
+    return () => window.removeEventListener('pointerdown', toque, true);
+  }, []);
+  // Esc fecha; com o balão do tipo aberto, o Esc é só dele (na captura, esta escuta olha antes de ele sumir)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.cfg-escolher') && fechar();
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
   }, [fechar]);
 
   const n = valido ? diasDoPeriodo(form.de, ate) : 0;
@@ -225,7 +236,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   const quem = primeiroNome(form.editor) || 'A pessoa';
   const tipo = (t: TipoDeAusencia) => mudar({ ...form, tipo: t, ate: temPeriodo(t) ? (form.ate < form.de ? form.de : form.ate) : form.de });
   return (
-    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && fechar()}>
+    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && !comBalao.current && fechar()}>
       <div className="aus-dlg" role="dialog" aria-modal="true" aria-label="Marcar ausência">
         <div className="aus-dlg-topo">
           <h2>Marcar ausência</h2>
@@ -248,12 +259,9 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
               ))}
             </datalist>
           </label>
-          <div className="segmento aus-tipos" role="radiogroup" aria-label="Tipo">
-            {TIPOS_DE_AUSENCIA.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={form.tipo === t.id} onClick={() => tipo(t.id)}>
-                {t.nome === 'DM' ? 'DM' : t.nome.charAt(0).toUpperCase() + t.nome.slice(1)}
-              </button>
-            ))}
+          <div className="aus-rot">
+            Tipo
+            <EscolhaNoBalao className="aus-tipos" rotulo="Tipo" valor={form.tipo} opcoes={OPCOES_DO_TIPO} escolher={(id) => tipo(id as TipoDeAusencia)} largura={200} pelaEsquerda alvoDeToque />
           </div>
           <div className="aus-datas">
             <label className="aus-rot">

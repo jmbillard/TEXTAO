@@ -412,6 +412,10 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 @media (max-width: 600px) { .escolha-no-balao.alvo-de-toque { height: 44px; } }
 .escolha-no-balao-lista li button .nota { margin-left: auto; }
 .escolha-no-balao-sem-opcoes { margin: 0; padding: 4px 14px 14px; font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+/* o `campo` do valor livre, embaixo das opções */
+.cfg-escolher-campo { margin-top: 6px; }
+.cfg-escolher-campo input { width: 100%; min-width: 0; }
+@media (max-width: 600px) { .cfg-escolher-campo input { height: 44px; } }
 /* as opções com ícone (o Estilo): o ícone antes do nome e a escolhida no fundo levemente tingido, sem check */
 .escolha-no-balao-lista.com-icones li button svg { flex: none; color: var(--tinta3); transition: color var(--rapido) var(--suave); }
 .escolha-no-balao-lista.com-icones li button[aria-current], .escolha-no-balao-lista.com-icones li button[aria-current]:hover:not(:disabled) { background: var(--ultra-suave); }

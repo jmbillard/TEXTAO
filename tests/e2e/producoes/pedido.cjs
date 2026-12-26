@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { botoesDescentrados } = require('../coerencia.cjs');
+const { botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('../coerencia.cjs');
 const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, chegouNaColuna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -119,7 +119,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await p.waitForLoadState('networkidle');
     await pedirNaPraca(p, 'SP');
     const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+    await painel.locator('.pedido-pracas-lugar, .pedido-avulso .cu-praca').first().waitFor();
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     await p.waitForLoadState('networkidle');
     return painel;
@@ -134,20 +134,13 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     // 1. o pedido novo: o rascunho cresce do "+ pedido" da Entrada do SP
     const painel = await pedirNaPraca(p, 'SP');
     // a praça: nas Praças a pessoa escolhe a dela (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
-    await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
-    // #282: os Filmes e os VTs depois das praças, pelo nome; e nada do seletor cortado (a primeira opção inteira, dentro
-    // do raio, dentro do card)
-    assert.deepEqual(await textos(painel.locator('.cu-pracas [role="radio"]')), ['G5', 'RJ', 'SP', 'IN', 'Filmes', 'VTs']);
+    const praca = painel.locator('.pedido-pracas-lugar');
+    await praca.waitFor();
+    assert.equal(await valorDoBalao(praca), 'SP');
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
-    const corte = await painel.locator('.cu-pracas').evaluate((seg) => {
-      const s = seg.getBoundingClientRect();
-      const linha = seg.closest('.cu-linha').getBoundingClientRect();
-      const primeira = seg.querySelector('[role="radio"]').getBoundingClientRect();
-      const recorte = getComputedStyle(seg.closest('.cu-linha')).clipPath.match(/inset\(([^)]+)\)/)?.[1].split(/\s+/).map(parseFloat) ?? [0, 0, 0, 0];
-      const visivelDesde = linha.left + (recorte[3] ?? recorte[1] ?? 0);
-      return { dentro: s.left >= visivelDesde - 0.5, primeira: primeira.left >= s.left + 1, card: s.right <= seg.closest('.card-aberto').getBoundingClientRect().right };
-    });
-    assert.deepEqual(corte, { dentro: true, primeira: true, card: true }, `o seletor das praças sem o corte na esquerda (${JSON.stringify(corte)})`);
+    // #282: os Filmes e os VTs depois das praças, pelo nome
+    assert.deepEqual(await opcoesDoBalao(praca), ['G5', 'RJ', 'SP', 'IN', 'Filmes', 'VTs']);
+    assert.equal(await p.getByRole('dialog').count(), 1, 'o Esc fecha só o balão da praça: o pedido fica');
     // a classificação: a Nova é a escolhida (a opção que não está escolhida mostra só o ícone)
     assert.equal(await painel.locator('.pedido-classificacao [data-classificacao="nova"]').getAttribute('aria-checked'), 'true');
     // falta a claquete e a arte: os dois botões travados
@@ -275,7 +268,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
     await abrirOSP(p);
     const painel = await abrirOPedido(p);
-    await painel.locator('.cu-pracas [role="radio"]', { hasText: 'G5' }).click();
+    await escolherNoBalao(painel.locator('.pedido-pracas-lugar'), { label: 'G5' });
     await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill('jogo final');
     const entregue = painel.locator('.escolha-producao-item', { hasText: 'Jogo Final' });
@@ -342,7 +335,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   const claquete = painel.getByRole('textbox', { name: 'A claquete do pedido' });
   /** O pedido como está na tela: a praça, a classificação, a atração, a claquete, as artes e os anexos. */
   const comoEsta = async () => ({
-    praca: (await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]').textContent()).trim(),
+    praca: await valorDoBalao(painel.locator('.pedido-pracas-lugar')),
     classificacao: await painel.locator('.pedido-classificacao [role="radio"][aria-checked="true"]').getAttribute('data-classificacao'),
     atracao: (await painel.locator('.pa-valor').textContent()).trim(),
     claquete: await claquete.inputValue(),
@@ -362,7 +355,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   assert.equal((await painel.locator('.pedido-classificacao [aria-checked="true"]').innerText()).trim(), 'Arte nova', 'a escolhida com o nome');
   assert.equal((await painel.locator('.pedido-classificacao [aria-checked="false"]').innerText()).trim(), '', 'a outra só no ícone');
   // o pedido: o RJ, a Alteração, a atração e a claquete
-  await painel.locator('.cu-pracas [role="radio"]', { hasText: 'RJ' }).click();
+  await escolherNoBalao(painel.locator('.pedido-pracas-lugar'), { label: 'RJ' });
   await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
   await painel.getByRole('button', { name: /Atração/ }).click();
   await painel.locator('.menu-ligar input').fill('domingo');
@@ -401,18 +394,18 @@ async function oRascunhoDoPedido(navegador, url, db) {
   await p.evaluate(() => (location.hash = '#/filmes'));
   await p.locator('.prod-pagina').waitFor({ state: 'detached' });
   await p.evaluate(() => (location.hash = '#/designer/producoes'));
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await painel.locator('.pedido-pracas-lugar').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => document.querySelectorAll('.pedido-avulso .pa-artes li').length === 3);
   assert.deepEqual(await comoEsta(), antes, 'de outra tela, o pedido volta igual');
   // recarregar: reaberto, igual
   await p.reload();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await painel.locator('.pedido-pracas-lugar').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => document.querySelectorAll('.pedido-avulso .pa-artes li').length === 3);
   assert.deepEqual(await comoEsta(), antes, 'recarregado, o pedido volta igual');
   // a claquete mudada logo antes de recarregar também fica (a saída da página guarda)
   await claquete.fill('DOMINGO SHOW RASCUNHO 2');
   await p.reload();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await painel.locator('.pedido-pracas-lugar').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   // fechado no ×: não reabre sozinho; o "+ pedido" o devolve
   await painel.getByRole('button', { name: 'Fechar o pedido' }).click();
@@ -425,7 +418,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   // gravava antes de a espera começar, e o passo esperava 30 s por uma resposta que já tinha vindo)
   const guardouAberto = p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
   await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await painel.locator('.pedido-pracas-lugar').waitFor();
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   assert.equal((await comoEsta()).praca, 'RJ', 'o "+ pedido" devolve o rascunho, com a praça dele');
   // reaberto pelo "+ pedido", volta a reabrir sozinho se a pessoa sai com ele aberto
@@ -433,13 +426,13 @@ async function oRascunhoDoPedido(navegador, url, db) {
   await p.evaluate(() => (location.hash = '#/filmes'));
   await p.locator('.prod-pagina').waitFor({ state: 'detached' });
   await p.evaluate(() => (location.hash = '#/designer/producoes'));
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await painel.locator('.pedido-pracas-lugar').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   // descartar: some; o desfazer devolve igual
   await painel.getByRole('button', { name: 'Descartar' }).click();
   await painel.waitFor({ state: 'detached' });
   await p.locator('.desfazer', { hasText: 'Descartou o pedido' }).getByRole('button', { name: 'Desfazer' }).click();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await painel.locator('.pedido-pracas-lugar').waitFor();
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   assert.deepEqual(await comoEsta(), { ...antes, claquete: 'DOMINGO SHOW RASCUNHO 2' }, 'o desfazer do descarte devolve igual');
   // criado: o anexo vai para a Produção, e o rascunho some
@@ -546,7 +539,7 @@ async function asFotosDo289(navegador, url, db) {
           await botao.scrollIntoViewIfNeeded();
           await botao.click();
           const painel = p.getByRole('dialog');
-          await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+          await painel.locator('.pedido-pracas-lugar, .pedido-avulso .cu-praca').first().waitFor();
           // o crescer do card (só as animações que acabam: o "guardando…" gira sem fim)
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
           await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`DOMINGO SHOW CHROMA ${++n}`);

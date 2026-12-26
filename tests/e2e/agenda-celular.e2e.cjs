@@ -1570,10 +1570,11 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await card.locator('.card-semana-abrir').tap();
     await p.waitForTimeout(900);
     conferir((await pastilha()) === 'B', rotulo(`o card aberto diz a letra, sem a V1 (${await pastilha()})`));
-    const liberacao = ficha.getByRole('radiogroup', { name: 'A versão anterior já tinha sido liberada para exibição?' });
-    conferir((await liberacao.getByRole('radio', { name: 'Sim' }).getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece marcada'));
+    const liberacao = ficha.getByRole('switch', { name: 'A versão anterior já foi liberada para exibição' });
+    conferir((await liberacao.getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece ligada'));
+    conferir((await liberacao.evaluate((e) => e.dataset.dica ?? e.title)) === 'Um ajuste depois de liberada: a letra seguinte, de volta ao início' && (await liberacao.boundingBox()).height >= 44, rotulo('o interruptor diz o que vale na dica e tem 44 px de toque'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-letra-b.png` });
-    await liberacao.getByRole('radio', { name: 'Não' }).tap();
+    await liberacao.tap();
     await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .selo-da-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
     await p.waitForTimeout(300);
     conferir((await nome()) === `RIO ${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
@@ -1591,7 +1592,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
   } finally {
     await ctx.close();
   }
-  // no computador, a pergunta fica na comparação: "Substituir a anterior" e o Revisar perguntam; o "Não" dá a V2
+  // no computador, a pergunta fica na comparação: o "Substituir a anterior e revisar" pergunta; o "Não" dá a V2
   const rotuloPc = (t) => `letra e versão do roteiro, computador: ${t}`;
   const outra = `CHAMADA_VERSAO_${d.getDate()}/${d.getMonth() + 1}`;
   await por(api, 'agdversaoa', meta(outra, isoLocal(d), 'RJ'), 1);
@@ -1602,18 +1603,18 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await ficha.getByRole('button', { name: 'Revisar' }).click();
     const dialogo = pc.p.getByRole('dialog', { name: 'Comparar com a versão anterior da fila' });
     await dialogo.waitFor({ state: 'visible', timeout: 5000 });
-    // B-S2 (a auditoria de 22/12/2026): nada vem escolhido, e o botão fica apagado até a escolha
+    // B-S2 (a auditoria de 22/12/2026): os dois botões contornados; substituir pergunta antes
     const decisao = dialogo.locator('.comparar-decisao');
-    conferir((await decisao.locator('[role=radio][aria-checked=true]').count()) === 0, rotuloPc('a comparação abre sem escolha'));
-    conferir(await decisao.locator('.botao.primario').isDisabled(), rotuloPc('o botão fica apagado até a escolha'));
+    conferir((await decisao.locator('[role=radio]').count()) === 0 && (await decisao.locator('.botao.primario').count()) === 0, rotuloPc('na versão nova, dois botões e nenhum principal'));
     // B-S3: o véu é o fundo do tema, opaco e sem desfoque na fila de trás
     const veu = await pc.p.evaluate(() => ({ fundo: getComputedStyle(document.querySelector('.comparar.lightbox')).backgroundColor, filtro: getComputedStyle(document.querySelector('.pagina[inert]')).filter }));
     conferir(!/rgba\(.*,\s*0?\.\d+\)|transparent/.test(veu.fundo) && veu.filtro === 'none', rotuloPc(`o véu é opaco e a fila de trás não leva desfoque (${JSON.stringify(veu)})`));
-    await decisao.getByRole('radio', { name: 'Substituir a anterior' }).click();
-    await decisao.getByRole('button', { name: 'Substituir e revisar' }).click();
+    await decisao.getByRole('button', { name: 'Substituir a anterior e revisar' }).click();
+    // nada se perde antes da resposta: as duas continuam na fila
+    conferir((await lerMeta('agdversaon'))?.substitui === 'agdversaoa', rotuloPc('antes da resposta, nada é substituído'));
     const pergunta = dialogo.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' });
     await pergunta.waitFor({ state: 'visible', timeout: 5000 });
-    conferir(true, rotuloPc('o "Substituir e revisar" pergunta se a chamada já foi liberada'));
+    conferir(true, rotuloPc('o "Substituir a anterior e revisar" pergunta se a chamada já foi liberada'));
     if (CAPTURAS) await dialogo.locator('.comparar-cabeca').screenshot({ path: `${CAPTURAS}/comparar-pergunta-liberacao.png` });
     await pergunta.getByRole('button', { name: 'Não' }).click();
     let m = null;
@@ -1625,6 +1626,106 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     conferir(pc.erros.length === 0, rotuloPc(`nenhum erro na página${pc.erros.length ? `: ${pc.erros.join(' | ')}` : ''}`));
   } finally {
     await pc.ctx.close();
+  }
+  await semRespostaNoMesmoToque(navegador, url, api, conferir);
+}
+
+/**
+ * O clique duplo de verdade em "Substituir a anterior e revisar" não responde a pergunta que ele abre, em nenhuma largura;
+ * sem a anterior lida, o botão fica apagado, com o "Tentar de novo"; e a linha da liberação do card aberto pela agenda
+ * fica inteira à vista, sem o pé por cima.
+ */
+async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
+  const d = diaMais(0);
+  const par = async (k) => {
+    const claquete = `CHAMADA_DUPLO_${k}_${d.getDate()}/${d.getMonth() + 1}`;
+    await por(api, `agdduplo${k}a`, meta(claquete, isoLocal(d), 'RJ'), 1);
+    await por(api, `agdduplo${k}n`, meta(claquete, isoLocal(d), 'RJ', { substitui: `agdduplo${k}a` }), 1);
+  };
+  await por(api, 'agdcorte', meta(`CHAMADA_CORTE_${d.getDate()}/${d.getMonth() + 1}`, isoLocal(d), 'RJ', { letra: 'B', versao: 1, substituiu: { letra: 'A', versao: 1, liberada: true } }), 1);
+  await fetch(`${api}/roteiros/agdcorte/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdcorte' } }) });
+  const situacao = async (id) => (await fetch(`${api}/roteiros/${id}`, { headers: cabecalhos })).status;
+  for (const [largura, altura, toque] of [[1440, 900, false], [820, 1100, true], [390, 844, true]]) {
+    const rotulo = (t) => `decisão no Comparar, ${largura}px: ${t}`;
+    await par(largura);
+    const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: largura, height: altura }, hasTouch: toque, isMobile: largura < 600 });
+    try {
+      await p.goto(new URL(`#/comparar/agdduplo${largura}n`, url).href);
+      const substituir = p.getByRole('button', { name: 'Substituir a anterior e revisar' });
+      await p.locator('.comparar-lado').first().waitFor();
+      await p.waitForTimeout(900);
+      const antes = await substituir.boundingBox();
+      // o título, o seletor e os botões, antes, com a pergunta aberta e depois de fechada
+      const lugares = () => p.evaluate(() => [...document.querySelectorAll('.comparar-cabeca h1, .comparar-vista, .comparar-decisao button')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((n) => Math.round(n * 10) / 10).join(' ')));
+      await p.mouse.move(0, 0);
+      const parados = await lugares();
+      await substituir.dblclick();
+      await p.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' }).waitFor();
+      await p.waitForTimeout(600);
+      const embaixo = await p.evaluate((r) => [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest('.pergunta-liberacao button')?.textContent)).filter(Boolean), antes);
+      conferir(embaixo.length === 0, rotulo(`nenhuma resposta nasce onde estava o botão (${embaixo.join(',')})`));
+      conferir((await p.evaluate(() => document.activeElement?.textContent?.trim())) !== 'Sim', rotulo('o foco não vai sozinho para o "Sim"'));
+      conferir((await situacao(`agdduplo${largura}a`)) === 200, rotulo('o clique duplo não apaga a anterior'));
+      // o segundo toque do mesmo clique duplo, caindo numa resposta, também não vale
+      await p.getByRole('button', { name: 'Sim' }).dispatchEvent('click', { detail: 2 });
+      await p.waitForTimeout(600);
+      conferir((await situacao(`agdduplo${largura}a`)) === 200, rotulo('clique com detail 2 não responde'));
+      await p.mouse.move(0, 0);
+      const abertos = await lugares();
+      conferir(String(abertos) === String(parados), rotulo(`nada se mexe ao abrir a pergunta (${parados.filter((l, i) => l !== abertos[i]).join(' | ')} -> ${abertos.filter((l, i) => l !== parados[i]).join(' | ')})`));
+      if (largura >= 601) {
+        const linha = await p.evaluate(() => {
+          const caixa = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+          const pecas = caixa('.comparar-pergunta .pergunta-liberacao > *');
+          const cabeca = caixa('.comparar-cabeca')[0];
+          const decisao = caixa('.comparar-decisao > button');
+          return { meios: pecas.map((r) => Math.round(r.y + r.height / 2)), esquerda: Math.round(pecas[0].x - cabeca.x), direita: Math.round(decisao.at(-1).right - pecas.at(-1).right) };
+        });
+        conferir(new Set(linha.meios).size === 1, rotulo(`o texto e as três respostas numa linha (${linha.meios})`));
+        conferir(largura >= 1062 ? linha.direita === 0 : linha.esquerda === 0, rotulo(`a pergunta alinhada ${largura >= 1062 ? 'à direita dos botões' : 'à esquerda'} (${JSON.stringify(linha)})`));
+      }
+      await p.getByRole('button', { name: 'Cancelar' }).click();
+      await p.locator('.comparar-pergunta').waitFor({ state: 'detached' });
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(300);
+      conferir(String(await lugares()) === String(parados), rotulo('nem ao fechar'));
+      conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
+
+      // a leitura da anterior falha: nada se substitui; o "Tentar de novo" lê de novo
+      await par(`f${largura}`);
+      const rota = (u) => u.pathname === `/api/roteiros/agdduplof${largura}a`;
+      await ctx.route(rota, (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 500, json: { erro: 'x' } }) : r.continue()));
+      await p.goto(new URL(`#/comparar/agdduplof${largura}n`, url).href);
+      await p.getByText('Não consegui ler a versão anterior.').waitFor({ timeout: 8000 }).catch(() => {});
+      conferir(await substituir.isDisabled(), rotulo('sem ler a anterior, o "Substituir" fica apagado'));
+      await ctx.unroute(rota);
+      await p.getByRole('button', { name: 'Tentar de novo' }).click({ timeout: 3000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      conferir(!(await substituir.isDisabled()) && (await p.getByText('Não consegui ler a versão anterior.').count()) === 0, rotulo('o "Tentar de novo" lê, e o botão volta'));
+
+      // a linha da liberação no card aberto pela agenda, inteira: nada por cima dela
+      await p.goto(url);
+      await p.waitForSelector('.secao-trello .sanfona');
+      await levarAteAAgenda(p);
+      const card = p.locator('.secao-trello [data-card="agdcorte"]').first();
+      await card.waitFor({ state: 'visible', timeout: 5000 });
+      await card.scrollIntoViewIfNeeded();
+      await card.locator('.card-semana-abrir').click();
+      const interruptor = p.locator('.card-aberto .card-semana-liberacao .interruptor');
+      await interruptor.waitFor();
+      await p.waitForTimeout(1500);
+      const coberto = await interruptor.evaluate((e) => {
+        e.scrollIntoView({ block: 'nearest' });
+        const r = e.getBoundingClientRect();
+        // a faixa do pé não recebe o clique (pointer-events: none): mede pela caixa dela
+        const pe = e.closest('.card-aberto').querySelector('.cu-pe');
+        const topoDaFaixa = pe.getBoundingClientRect().top - parseFloat(getComputedStyle(pe, '::before').height);
+        return Math.round(r.bottom - topoDaFaixa);
+      });
+      conferir(coberto <= 0, rotulo(`o pé não cobre a linha da liberação (${coberto}px por cima)`));
+    } finally {
+      await ctx.close();
+    }
   }
 }
 
