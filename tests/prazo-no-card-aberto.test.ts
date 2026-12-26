@@ -1,4 +1,4 @@
-/* O prazo dentro do card aberto: o Enter numa hora válida fecha a lista de horas e deixa o balão do prazo. Claquete
+/* O prazo dentro do card aberto: o Enter numa hora válida fecha a lista de horas e deixa o balão do prazo; o clique fora fecha só o que está por cima. Claquete
    fictícia. */
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -60,4 +60,16 @@ it('o Enter numa hora inválida deixa a lista aberta', () => {
   abrirAsHoras();
   outraHora('99');
   expect(baloes()).toEqual(['prazo', 'horas']);
+});
+
+it('o clique fora fecha só o que está por cima: a lista de horas, depois o balão do prazo, e só então o card', () => {
+  abrirAsHoras();
+  const veu = () => achar('.card-aberto-veu');
+  clicar(veu());
+  expect(baloes()).toEqual(['prazo']);
+  clicar(veu());
+  expect(baloes()).toEqual([]);
+  expect(fecharOCard).not.toHaveBeenCalled();
+  clicar(veu());
+  expect(fecharOCard).toHaveBeenCalledTimes(1);
 });

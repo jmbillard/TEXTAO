@@ -3,7 +3,7 @@ import { apagarAusencia, lerAusencias, marcarAusencia, ondeEstaEscalada, tirarDo
 import { iniciais } from '../dados/cores';
 import { motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
 import type { TurnoDaEscala } from '../modelo/escala';
-import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { EscolhaNoBalao, useComBalaoNoToque } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
@@ -216,13 +216,8 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
       clearTimeout(t);
     };
   }, [form.editor, form.de, ate, valido]);
-  // o clique no véu fecha; com o balão do tipo aberto, só o balão (ele some no apertar: aqui se olha antes)
-  const comBalao = useRef(false);
-  useEffect(() => {
-    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher'));
-    window.addEventListener('pointerdown', toque, true);
-    return () => window.removeEventListener('pointerdown', toque, true);
-  }, []);
+  // o clique no véu fecha; com o balão do tipo aberto, só o balão
+  const comBalao = useComBalaoNoToque();
   // Esc fecha; com o balão do tipo aberto, o Esc é só dele (na captura, esta escuta olha antes de ele sumir)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.cfg-escolher') && fechar();

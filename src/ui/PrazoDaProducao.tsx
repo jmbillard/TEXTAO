@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { armazenamento, mudarPrazoDaProducao, pode, souEu, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDoBalao } from './BalaoDeEscolha';
+import { useDentroDoCardAberto } from './CardAberto';
 import type { Desfazivel } from './desfazer';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { HORAS_DO_PRAZO, HORA_PADRAO, atrasou, diaComASemana, diaEHoraDoPrazo, diaEscrito, diasDoBalao, ehHora, ehPlantao, ehPrazo, hojeEmSaoPaulo, horaCurta, horaDigitada, mesPorExtenso, mesVizinho, prazoDe, prazoEscrito, semanasDoMes } from '../modelo/prazo';
@@ -98,6 +99,8 @@ const CALENDARIO = 'calendario';
     aberto. */
 export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null }: { c: CardDaProducao; ancora: DOMRect; hoje: string; definir: (prazo: string | null) => void; fechar: () => void; /** o prazo sugerido (#293), no topo da lista */ sugestao?: string | null }) {
   const atual = c.prazo && ehPrazo(c.prazo) ? diaEHoraDoPrazo(c.prazo) : null;
+  // no card aberto, o clique fora fecha um por vez, para não levar o card junto
+  const noCardAberto = useDentroDoCardAberto();
   const [hora, setHora] = useState(atual?.hora ?? HORA_PADRAO);
   // a hora escrita vale já no clique que fecha o campo dela, antes de a tela redesenhar
   const horaDeAgora = useRef(hora);
@@ -130,6 +133,7 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
       subtitulo={c.claquete}
       busca={false}
       emOrdem
+      umPorVez={noCardAberto}
       largura={Math.min(300, window.innerWidth - 24)}
       ancora={ancora}
       opcoes={opcoes}

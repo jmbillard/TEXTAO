@@ -19,8 +19,9 @@ import './configuracao.css';
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. Com `ancora` (o retângulo do botão que abriu), o toque nesse
     botão fecha e engole o clique que vem dele (#509): senão, o pointerdown fechava e o clique abria de novo. Vale para
     todo uso, sem cada botão precisar alternar. Com `ancoraFica` (o resumo do Mandar, P28 do teste de uso de 19/12/2026),
-    o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora). */
-export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false) {
+    o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora).
+    Com `umPorVez` (o balão do prazo no card aberto, com a lista de horas por cima), o toque fora fecha só o de cima, como o Esc. */
+export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false, umPorVez = false) {
   // o `fechar` novo a cada render não refaz a escuta: refeita, ela passaria para depois da do balão de dentro, que some
   // no Esc antes de este olhar, e o mesmo Esc fecharia os dois
   const fecharAgora = useRef(fechar);
@@ -32,6 +33,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       // o balão aberto de dentro deste (a sessão na ficha do filme, V3) não o fecha: ele veio depois, no corpo da página
       const outro = e.target instanceof Element ? e.target.closest('.cfg-escolher') : null;
       if (outro && caixa.current && caixa.current.compareDocumentPosition(outro) & Node.DOCUMENT_POSITION_FOLLOWING) return;
+      if (umPorVez && temBalaoPorCima(caixa.current)) return;
       const gatilho = ancora && e.target instanceof Element ? e.target.closest('button, [role="button"], a') : null;
       if (gatilho && ancora) {
         const r = gatilho.getBoundingClientRect();
@@ -62,7 +64,19 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       window.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('keydown', tecla);
     };
-  }, [caixa, aberto, ancora, ancoraFica]);
+  }, [caixa, aberto, ancora, ancoraFica, umPorVez]);
+}
+
+/** Havia um balão aberto quando o toque começou? Para o véu que fecha no clique fora (o diálogo, o card aberto): com um
+    balão por cima, o clique é só dele, que some no apertar, antes do clique. */
+export function useComBalaoNoToque() {
+  const comBalao = useRef(false);
+  useEffect(() => {
+    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher'));
+    window.addEventListener('pointerdown', toque, true);
+    return () => window.removeEventListener('pointerdown', toque, true);
+  }, []);
+  return comBalao;
 }
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
@@ -150,6 +164,7 @@ export function BalaoDeEscolha({
   pelaEsquerda = false,
   focoEm,
   ancoraFica = false,
+  umPorVez = false,
   sobe = false,
   margem,
 }: {
@@ -201,6 +216,8 @@ export function BalaoDeEscolha({
   noPeNoCelular?: boolean;
   /** o toque no botão que abriu não fecha o balão (`useFecharFora`) */
   ancoraFica?: boolean;
+  /** com outro balão por cima, o toque fora fecha só o de cima (`useFecharFora`) */
+  umPorVez?: boolean;
   /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
       quando cabe; sem ele, ou sem espaço à direita, pela direita */
   pelaEsquerda?: boolean;
@@ -216,7 +233,7 @@ export function BalaoDeEscolha({
   const caixa = useRef<HTMLDivElement>(null);
   // dentro de outra caixa, a pílula se mexe com ela: o retângulo de quando abriu não serve para engolir o clique (a
   // `EscolhaNoBalao` já não reabre no clique que fechou)
-  useFecharFora(caixa, true, fechar, dentro ? null : ancora, ancoraFica);
+  useFecharFora(caixa, true, fechar, dentro ? null : ancora, ancoraFica, umPorVez);
   // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar; dentro de
   // outra caixa, quem abriu é a pílula (a `EscolhaNoBalao` devolve o foco a ela)
   const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : dentro ? dentro.de : document.activeElement);
