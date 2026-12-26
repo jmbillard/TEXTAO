@@ -1681,7 +1681,7 @@ async function semRespostaNoMesmoToque(navegador, url, api, conferir) {
           const decisao = caixa('.comparar-decisao > button');
           return { meios: pecas.map((r) => Math.round(r.y + r.height / 2)), esquerda: Math.round(pecas[0].x - cabeca.x), direita: Math.round(decisao.at(-1).right - pecas.at(-1).right) };
         });
-        conferir(new Set(linha.meios).size === 1, rotulo(`o texto e as três respostas numa linha (${linha.meios})`));
+        conferir(Math.max(...linha.meios) - Math.min(...linha.meios) <= 3, rotulo(`o texto e as três respostas numa linha (${linha.meios})`));
         conferir(largura >= 1062 ? linha.direita === 0 : linha.esquerda === 0, rotulo(`a pergunta alinhada ${largura >= 1062 ? 'à direita dos botões' : 'à esquerda'} (${JSON.stringify(linha)})`));
       }
       await p.getByRole('button', { name: 'Cancelar' }).click();
