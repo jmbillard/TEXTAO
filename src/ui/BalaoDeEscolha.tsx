@@ -458,18 +458,19 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
 }
 
 /** O valor fora das opções, escrito num campo embaixo delas (a hora do prazo): sem a lupa e sem ganhar o foco ao abrir
-    (no celular, o teclado não sobe sozinho). Quem o usa confere o texto: o inválido não muda nada. */
+    (no celular, o teclado não sobe sozinho). Quem o usa confere o texto: o inválido não muda nada, e o `usar` diz se
+    valeu. */
 export interface CampoLivre {
   rotulo: string;
   placeholder: string;
   inputMode?: 'numeric';
   maxLength?: number;
-  usar: (texto: string) => void;
+  usar: (texto: string) => boolean;
 }
 
 /** O campo do `CampoLivre`: o Enter e a saída do campo (o Tab, o clique fora) usam o escrito; o Esc e o toque numa das
-    opções o descartam. */
-function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
+    opções o descartam. O Enter com um valor que vale fecha a lista. */
+function CampoDoValorLivre({ campo, fechar }: { campo: CampoLivre; fechar: () => void }) {
   const [texto, setTexto] = useState('');
   const pendente = useRef('');
   const usar = useRef(campo.usar);
@@ -480,9 +481,9 @@ function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
   };
   const aplicar = () => {
     const t = pendente.current;
-    if (!t) return;
+    if (!t) return false;
     escrever('');
-    usar.current(t);
+    return usar.current(t);
   };
   // o clique fora pode tirar o balão da tela antes de o campo perder o foco: o escrito vale na saída
   useLayoutEffect(() => () => void (pendente.current && usar.current(pendente.current)), []);
@@ -509,7 +510,7 @@ function CampoDoValorLivre({ campo }: { campo: CampoLivre }) {
           if (e.key === 'Escape') pendente.current = '';
           if (e.key !== 'Enter') return;
           e.preventDefault();
-          aplicar();
+          if (aplicar()) fechar();
         }}
       />
     </label>
@@ -637,7 +638,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
             return o && { id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: false };
           })}
           noPeNoCelular={noPeNoCelular}
-          pe={campo && <CampoDoValorLivre campo={campo} />}
+          pe={campo && <CampoDoValorLivre campo={campo} fechar={fechar} />}
           pelaEsquerda={pelaEsquerda}
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}

@@ -95,10 +95,13 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await abrirAHora();
     assert.equal(await daHora.locator('.cfg-escolher-busca input').count(), 1, 'um campo só, sem a busca');
     assert.equal(await outra.evaluate((e) => e === document.activeElement), false, 'o campo não ganha o foco sozinho');
-    // Enter: "1530" vale; a inválida volta à anterior
+    // Enter: "1530" vale e fecha a lista; a inválida volta à anterior, com a lista aberta
     await outra.fill('1530');
     await outra.press('Enter');
+    await daHora.waitFor({ state: 'detached' });
+    assert.equal(await balao.count(), 1, 'o balão do prazo fica');
     assert.equal(await valorDoBalao(hora), '15h30');
+    await abrirAHora();
     await outra.fill('99');
     await outra.press('Enter');
     assert.equal(await outra.inputValue(), '');
@@ -156,6 +159,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await festa.locator('.prod-prazo', { hasText: '· 16h30' }).waitFor();
     assert.equal(await valorDoBalao(hora), '16h30');
     // o escrito e o clique fora dos dois balões: vale
+    await abrirAHora();
     await outra.fill('1715');
     await p.mouse.click(5, 5);
     await balao.waitFor({ state: 'detached' });

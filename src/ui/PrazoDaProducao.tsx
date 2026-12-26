@@ -160,6 +160,7 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
                 usar: (texto) => {
                   const h = horaDigitada(texto);
                   if (h) mudarHora(h);
+                  return !!h;
                 },
               }}
               largura={220}
