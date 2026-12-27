@@ -272,6 +272,33 @@ async function balaoNoToque(navegador, url, id) {
   }
 }
 
+/** A campanha longa no celular: no minimapa, a data de uma semana não cobre a vizinha nem sai pela ponta. */
+async function minimapaLongo(navegador, url, id) {
+  const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13'], '#/');
+  try {
+    await p.route((u) => u.pathname === `/api/campanhas/${id}`, async (r) => {
+      const resposta = await r.fetch();
+      const json = await resposta.json();
+      const longe = (o) => {
+        if (!o || typeof o !== 'object') return;
+        if (o.claquete?.startsWith('SHOW DA VIRADA SORTEIO') && 'prazo' in o) o.prazo = as(150);
+        Object.values(o).forEach(longe);
+      };
+      longe(json);
+      await r.fulfill({ response: resposta, json });
+    });
+    await p.goto(`${url}#/campanhas/${id}`);
+    await p.locator('.gantt-mapa-sem').nth(1).waitFor();
+    await p.waitForTimeout(400);
+    const { datas, fim } = await p.locator('.gantt-mapa').evaluate((m) => ({ datas: [...m.querySelectorAll('.gantt-mapa-sem')].map((e) => e.getBoundingClientRect().toJSON()), fim: m.getBoundingClientRect().right }));
+    assert.ok(datas.every((d, i) => !i || d.left >= datas[i - 1].right), `as datas do minimapa não se cobrem (${datas.map((d) => Math.round(d.left))})`);
+    assert.ok(datas.at(-1).right <= fim, 'a última data inteira');
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** As capturas dos outros temas e do celular, cada agrupamento, com as mesmas regras de UI. */
 async function nosOutros(navegador, url, id) {
   const APARELHOS = { computador: { viewport: { width: 1440, height: 900 } }, celular: devices['iPhone 13'] };
@@ -347,6 +374,7 @@ async function principal() {
   try {
     await noComputador(navegador, s.url, campanha.id);
     await balaoNoToque(navegador, s.url, campanha.id);
+    await minimapaLongo(navegador, s.url, campanha.id);
     await nosOutros(navegador, s.url, campanha.id);
     console.log('e2e gantt da campanha: ok');
   } catch (e) {
