@@ -1085,6 +1085,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   box-shadow: 0 0 0 1px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
+.presente[hidden] { display: none; }
 .collaboration-cursor__caret { position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit; pointer-events: none; word-break: normal; }
 /* a etiqueta do cursor com nome (#435): um retângulo de cantos pequenos, colado à barra do cursor (termina onde ela
    começa, na mesma borda esquerda), na cor da pessoa; baixa, para caber entre as linhas sem cobrir as letras de cima.
@@ -1489,7 +1490,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   max-width: max-content; min-width: var(--uma); height: var(--uma); margin-right: 14px; clip-path: inset(-3px);
 }
 .na-fila-bolinhas { display: flex; flex: none; justify-content: inherit; width: calc(1px + (var(--uma) - 1px) * var(--todas)); max-width: 100%; }
-.na-fila .presente:first-child { margin-left: 0; }
+.na-fila .presente:first-child, .na-fila .presente[hidden]:first-child ~ .mais { margin-left: 0; }
 .na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); white-space: nowrap; }
 @media (max-width: 640px) { .na-fila-texto { display: none; } }
 
@@ -3105,10 +3106,12 @@ html.com-cursor-meu { min-height: 100%; }
 .previa-celular .andamento .ok { color: var(--ok); font-weight: 600; }
 .previa-celular .andamento .pede { color: var(--falta); font-weight: 600; }
 .previa-celular .some { font-size: 13px; color: var(--tinta3); }
-/* quem está vendo: a frase diz os nomes (no dedo não há dica), então as bolinhas cedem a ela. Sem lugar nem para uma
-   bolinha e a frase, a frase desce para fora do recorte */
-.previa-celular .gente { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px; height: 30px; clip-path: inset(-3px); }
-.previa-celular .gente::before { content: ''; width: 0; height: 30px; margin-right: -10px; }
+/* quem está vendo: a frase diz os nomes (no dedo não há dica), então as bolinhas cedem a ela, até uma; depois, o nome
+   encurta com reticências e o resto da frase fica */
+.previa-celular .gente { display: flex; min-width: 0; align-items: center; gap: 10px; height: 30px; }
+.quem-esta-vendo { display: flex; min-width: 0; line-height: 1.5; white-space: pre; }
+.quem-esta-vendo > * { flex: none; }
+.quem-esta-vendo > .nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .previa-celular .gente .na-fila { flex: none; margin: 0; }
 .previa-celular .gente .na-fila-bolinhas { width: auto; }
 .previa-celular .gente .presente { box-shadow: 0 0 0 1px var(--papel); }

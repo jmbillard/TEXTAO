@@ -171,7 +171,7 @@ const OITO = ['mauro.wanderley', 'wanda.matos', 'miguel.westin', 'wilma.moura', 
 const bolinhasDaFila = (p) =>
   p.evaluate(() => {
     const lapis = document.createElement('canvas').getContext('2d');
-    const bs = [...document.querySelectorAll('.barra-topo .presente')];
+    const bs = [...document.querySelectorAll('.barra-topo .presente:not([hidden])')];
     const mais = bs.find((b) => b.classList.contains('mais'));
     const frase = document.querySelector('.barra-topo .na-fila-texto');
     return {

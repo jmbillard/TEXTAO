@@ -1,5 +1,4 @@
-import { useLayoutEffect, useState, type CSSProperties } from 'react';
-import { flushSync } from 'react-dom';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { corDe, iniciais, primeiroNome } from '../dados/cores';
 import { bolinhasQueCabem, PESSOAS_NA_FILA, quemAparece } from '../modelo/bolinhasQueCabem';
 import { TextoDaBolinha } from './TextoDaBolinha';
@@ -9,6 +8,8 @@ import { TextoDaBolinha } from './TextoDaBolinha';
 export interface LugarDasBolinhas {
   espaco: (bolinhas: HTMLElement) => number;
   observar: (bolinhas: HTMLElement, medir: () => void) => () => void;
+  /** a da `bolinhasQueCabem` */
+  folga?: number;
 }
 
 /** O lugar de sempre: a caixa das bolinhas tem a largura de todas e encolhe com a linha (estilos.css, `.na-fila`). */
@@ -21,17 +22,23 @@ const NA_LINHA: LugarDasBolinhas = {
   },
 };
 
+/** A largura do texto inteiro, mesmo com o nome encurtado na tela: assim a conta não depende de quantas bolinhas aparecem. */
+function larguraDaFrase(frase: Element) {
+  const trecho = document.createRange();
+  return [...frase.children].reduce((soma, parte) => {
+    trecho.selectNodeContents(parte);
+    return soma + trecho.getBoundingClientRect().width;
+  }, 0);
+}
+
 /** Ao lado de uma frase que fica (os nomes de quem está vendo, no celular): a linha menos a frase. A caixa das bolinhas
-    só tem a largura das que aparecem, e a sobra vai para depois da frase. Sem lugar nem para uma bolinha e a frase, a
-    frase desce, e a linha é toda das bolinhas. */
+    só tem a largura das que aparecem, e a sobra vai para depois da frase. As bolinhas cedem até sobrar uma; daí em diante
+    quem encurta é o nome. */
 export const AO_LADO_DA_FRASE: LugarDasBolinhas = {
   espaco: (bolinhas) => {
     const fila = bolinhas.parentElement!;
     const linha = fila.parentElement!;
-    const frase = fila.nextElementSibling!;
-    const toda = linha.getBoundingClientRect().width;
-    const resto = toda - frase.getBoundingClientRect().width - parseFloat(getComputedStyle(linha).columnGap);
-    return resto < bolinhas.firstElementChild!.getBoundingClientRect().width ? toda : resto;
+    return linha.getBoundingClientRect().width - larguraDaFrase(fila.nextElementSibling!) - parseFloat(getComputedStyle(linha).columnGap);
   },
   observar: (bolinhas, medir) => {
     const fila = bolinhas.parentElement!;
@@ -40,48 +47,72 @@ export const AO_LADO_DA_FRASE: LugarDasBolinhas = {
     ro.observe(fila.nextElementSibling!);
     return () => ro.disconnect();
   },
+  folga: -0.5,
 };
 
 /** O tanto que uma bolinha entra na outra (o `margin-left` da `.presente`). */
 const ENTRA = 1;
 
-/** Quantas bolinhas cabem, inteiras, no lugar. A medida não depende de quantas aparecem agora: a mesma largura dá sempre
-    o mesmo número, e a troca não oscila. */
-function useBolinhas({ espaco, observar }: LugarDasBolinhas) {
-  const [cabem, setCabem] = useState(PESSOAS_NA_FILA + 1);
-  const [bolinhas, setBolinhas] = useState<HTMLElement | null>(null);
+/** Deixa à vista as bolinhas que cabem, inteiras, no lugar. A medida não depende de quantas aparecem agora: a mesma
+    largura dá sempre o mesmo número, e a troca não oscila. Mexe direto no elemento, sem passar pelo React: a troca sai
+    antes de pintar, e um `flushSync` aqui adiantaria o que o resto da tela tem a desenhar, dentro do observador. */
+function useBolinhas(pessoas: readonly unknown[], { espaco, observar, folga }: LugarDasBolinhas) {
+  const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    if (!bolinhas || typeof ResizeObserver === 'undefined') return;
-    const contar = () => {
-      const largura = bolinhas.firstElementChild ? parseFloat(getComputedStyle(bolinhas.firstElementChild).width) : 0;
-      // fora da tela (`display: none`), não há o que medir
-      return largura ? bolinhasQueCabem({ espaco: espaco(bolinhas), largura, passo: largura - ENTRA }) : PESSOAS_NA_FILA + 1;
+    const bolinhas = ref.current;
+    if (!bolinhas) return;
+    const mostrar = (cabem: number) => {
+      const { visiveis, resto } = quemAparece(pessoas, cabem);
+      const deGente = Math.min(pessoas.length, PESSOAS_NA_FILA);
+      [...bolinhas.children].forEach((b, i) => ((b as HTMLElement).hidden = i < deGente ? i >= visiveis.length : !resto || i - deGente !== visiveis.length));
+      bolinhas.parentElement!.style.setProperty('--bolinhas', String(visiveis.length + (resto ? 1 : 0)));
     };
-    setCabem(contar());
-    // antes de pintar, para nada sair do lugar nem por um quadro
-    return observar(bolinhas, () => flushSync(() => setCabem(contar())));
-  }, [bolinhas, espaco, observar]);
-  return [cabem, setBolinhas] as const;
+    mostrar(PESSOAS_NA_FILA + 1);
+    if (typeof ResizeObserver === 'undefined') return;
+    const medir = () => {
+      const largura = parseFloat(getComputedStyle(bolinhas.querySelector('.presente:not([hidden])')!).width);
+      // fora da tela (`display: none`), não há o que medir
+      if (largura) mostrar(bolinhasQueCabem({ espaco: espaco(bolinhas), largura, passo: largura - ENTRA, folga }));
+    };
+    medir();
+    return observar(bolinhas, medir);
+  }, [pessoas, espaco, observar, folga]);
+  return ref;
 }
 
 /** Quem mais está aqui: as bolinhas com as iniciais, na cor de cada um. Aparecem as que cabem inteiras, até 5, e o resto
     vai no "+N"; os nomes de todos ficam na dica. Com `texto`, a frase ao lado, que sai antes de quebrar a linha. */
 export function Presentes({ pessoas, texto, dica = 'Também nesta prévia', lugar = NA_LINHA }: { pessoas: readonly { nome: string; email: string }[]; texto?: boolean; /** o que vem antes dos nomes */ dica?: string; lugar?: LugarDasBolinhas }) {
-  const [cabem, medirBolinhas] = useBolinhas(lugar);
+  const bolinhas = useBolinhas(pessoas, lugar);
   if (!pessoas.length) return null;
-  const { visiveis, resto } = quemAparece(pessoas, cabem);
   const nomes = `${dica}: ${pessoas.map((c) => c.nome).join(', ')}`;
   return (
-    <span className="na-fila" role="group" title={nomes} aria-label={nomes} style={{ '--bolinhas': visiveis.length + (resto ? 1 : 0), '--todas': Math.min(pessoas.length, PESSOAS_NA_FILA + 1) } as CSSProperties}>
-      <span className="na-fila-bolinhas" ref={medirBolinhas}>
-        {visiveis.map((c) => (
+    <span className="na-fila" role="group" title={nomes} aria-label={nomes} style={{ '--todas': Math.min(pessoas.length, PESSOAS_NA_FILA + 1) } as CSSProperties}>
+      <span className="na-fila-bolinhas" ref={bolinhas}>
+        {pessoas.slice(0, PESSOAS_NA_FILA).map((c) => (
           <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>
             <TextoDaBolinha texto={iniciais(c.nome)} />
           </span>
         ))}
-        {resto > 0 && <span className="presente mais"><TextoDaBolinha texto={`+${resto}`} /></span>}
+        {/* um "+N" para cada tanto de bolinhas à vista (de nenhuma a todas); o `useBolinhas` mostra o da vez */}
+        {Array.from({ length: Math.min(pessoas.length, PESSOAS_NA_FILA + 1) }, (_, aVista) => (
+          <span key={`mais-${aVista}`} className="presente mais" hidden><TextoDaBolinha texto={`+${pessoas.length - aVista}`} /></span>
+        ))}
       </span>
       {texto && <span className="na-fila-texto">{pessoas.length === 1 ? `${primeiroNome(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}</span>}
+    </span>
+  );
+}
+
+/** "Mauro e mais 7 tão vendo", ao lado das bolinhas no celular: sem lugar, só o nome encurta, com reticências. */
+export function QuemEstaVendo({ pessoas }: { pessoas: readonly { nome: string }[] }) {
+  const [um, outro] = pessoas.map((p) => primeiroNome(p.nome));
+  return (
+    <span className="rubrica agora quem-esta-vendo">
+      <span className="nome">{um}</span>
+      {pessoas.length === 2 && <span> e </span>}
+      {pessoas.length === 2 && <span className="nome">{outro}</span>}
+      <span>{pessoas.length > 2 ? ` e mais ${pessoas.length - 1}` : ''} {pessoas.length === 1 ? 'tá' : 'tão'} vendo</span>
     </span>
   );
 }

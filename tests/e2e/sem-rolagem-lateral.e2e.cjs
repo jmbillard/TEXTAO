@@ -81,7 +81,7 @@ async function aBarraCabe(p, onde) {
     const e = document.activeElement;
     const c = getComputedStyle(e);
     const caixas = (s) => [...document.querySelectorAll(`.barra-topo ${s}`)].map((x) => x.getBoundingClientRect());
-    const bolinhas = caixas('.na-fila .presente');
+    const bolinhas = caixas('.na-fila .presente:not([hidden])');
     return {
       perfil: e.matches('.perfil-botao:focus-visible'),
       contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset),

@@ -1,10 +1,10 @@
 /** Quantas pessoas aparecem, no máximo, nas bolinhas de quem está junto (as outras vão no "+N"). */
 export const PESSOAS_NA_FILA = 5;
 
-/** Quantas bolinhas de `largura` px, uma a cada `passo` px, cabem em `espaco`; nunca menos de uma. O meio pixel é o
-    arredondamento das caixas. */
-export function bolinhasQueCabem({ espaco, largura, passo }: { espaco: number; largura: number; passo: number }): number {
-  return Math.max(1, Math.floor((espaco - largura + 0.5) / passo) + 1);
+/** Quantas bolinhas de `largura` px, uma a cada `passo` px, cabem em `espaco`; nunca menos de uma. A `folga` é o
+    arredondamento das caixas: negativa, na dúvida cabe uma a menos. */
+export function bolinhasQueCabem({ espaco, largura, passo, folga = 0.5 }: { espaco: number; largura: number; passo: number; folga?: number }): number {
+  return Math.max(1, Math.floor((espaco - largura + folga) / passo) + 1);
 }
 
 /** Quem aparece quando cabem `cabem` bolinhas: todos ou, se não der, os primeiros e o `resto` (o N do "+N", que ocupa

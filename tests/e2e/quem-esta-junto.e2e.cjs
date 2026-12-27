@@ -5,7 +5,7 @@
 //
 // NODE_PATH=$(npm root -g) npm run e2e:quem-esta-junto
 // CAPTURAS=pasta …      grava cada largura com cada número de pessoas
-// SO=celular,previa,escrita …   só esses lugares
+// SO=celular,previa,lista,escrita,varredura …   só esses lugares
 // SO_MEDIR=arquivo …    não confere: grava as medidas (para comparar duas versões)
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
@@ -20,6 +20,14 @@ const SO_MEDIR = process.env.SO_MEDIR || '';
 const medidas = {};
 const QUANTOS = [1, 3, 5, 8];
 const OITO = ['mauro.wanderley', 'wanda.matos', 'miguel.westin', 'wilma.moura', 'marta.weber', 'walter.melo', 'mirna.wagner', 'william.mota'].map((quem) => ({ email: `${quem}@exemplo.com`, nome: quem.replace(/\b\w/g, (l) => l.toUpperCase()).replace('.', ' ') }));
+/** Nove pessoas por jogo de nomes: a frase curta, a que fica na beirada e a que não cabe. */
+const NOMES = {
+  curtos: ['Ana', 'Bia', 'Caio', 'Davi', 'Enzo', 'Fábio', 'Gil', 'Hugo', 'Ivo'],
+  mauro: ['Mauro', 'Wanda', 'Miguel', 'Wilma', 'Marta', 'Walter', 'Mirna', 'William', 'Mônica'],
+  guilherme: ['Guilherme', 'Fernanda', 'Rodrigo', 'Beatriz', 'Leonardo', 'Patrícia', 'Vinícius', 'Gabriela', 'Henrique'],
+  fernanda: ['Fernanda', 'Guilherme', 'Rodrigo', 'Beatriz', 'Leonardo', 'Patrícia', 'Vinícius', 'Gabriela', 'Henrique'],
+  longos: ['Maximilianogenoveva', 'Bartolomeuconstantino', 'Clementina', 'Demétrio', 'Eleonora', 'Felisberto', 'Genoveva', 'Hermenegildo', 'Isabella'],
+};
 const LUGARES = {
   celular: { caixa: '.previa-celular .gente', volta: ['.previa-celular > *'], larguras: [360, 375, 390, 430, 600] },
   previa: { caixa: '.previa-cab', volta: ['.previa-cab h1', '.previa-cab .acrescentar-filme', '.previa-cab .reler-pagina', '.previa-cab .enviar-previa'], larguras: [768, 820, 859, 860, 900, 980, 990, 1024, 1030, 1040, 1100, 1280, 1440] },
@@ -50,7 +58,7 @@ const medir = (p, { caixa, volta }) =>
     const c = lugar.getBoundingClientRect();
     const fila = lugar.querySelector('.na-fila');
     const f = fila.getBoundingClientRect();
-    const bs = [...fila.querySelectorAll('.presente')];
+    const bs = [...fila.querySelectorAll('.presente:not([hidden])')];
     const mais = bs.find((b) => b.classList.contains('mais'));
     // a frase à vista: na linha das bolinhas; a que saiu desceu para fora do recorte da peça (ou da ficha)
     const dentroDoRecorte = (e) => {
@@ -79,6 +87,7 @@ const medir = (p, { caixa, volta }) =>
       // da última bolinha até a frase
       distancia: frases.length ? +(frases[0].getBoundingClientRect().left - bs.at(-1).getBoundingClientRect().right).toFixed(1) : null,
       botoes: [...lugar.querySelectorAll('.reler-pagina, .enviar-previa')].map((e) => Math.round(e.getBoundingClientRect().top - c.top)),
+      sobraDaLinha: rs.length ? +(fim - Math.max(...rs.map((r) => r.right))).toFixed(1) : 0,
       vaza: +Math.max(0, ...rs.map((r) => Math.max(r.right - fim, c.left - r.left))).toFixed(1),
       porCima: volta.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.offsetWidth && !e.contains(fila)).flatMap((e) => {
         const r = e.getBoundingClientRect();
@@ -148,6 +157,7 @@ async function fechar(navegador, s) {
 async function filmes(navegador) {
   const { s } = await subirComAPrevia();
   let n = 1;
+  let gente = OITO;
   try {
     const abrir = async (opcoes) => {
       const ctx = await navegador.newContext({ ...opcoes, reducedMotion: 'reduce', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
@@ -157,8 +167,8 @@ async function filmes(navegador) {
         const x = await r.fetch().catch(() => null);
         if (x) await r.fulfill({ response: x, json: mudar(await x.json()) }).catch(() => {});
       };
-      await ctx.route((u) => u.pathname === '/api/filmes/previas', (r) => (r.request().method() === 'GET' ? comGente(r, (l) => l.map((x) => ({ ...x, pessoas: OITO.slice(0, n) }))) : r.fallback()));
-      await ctx.route('**/api/filmes/previas/*/presenca', (r) => comGente(r, (x) => ({ ...x, pessoas: OITO.slice(0, n) })));
+      await ctx.route((u) => u.pathname === '/api/filmes/previas', (r) => (r.request().method() === 'GET' ? comGente(r, (l) => l.map((x) => ({ ...x, pessoas: gente.slice(0, n) }))) : r.fallback()));
+      await ctx.route('**/api/filmes/previas/*/presenca', (r) => comGente(r, (x) => ({ ...x, pessoas: gente.slice(0, n) })));
       return p;
     };
     const pc = await abrir({ viewport: { width: 1440, height: 900 } });
@@ -178,6 +188,34 @@ async function filmes(navegador) {
       }
       console.log(`ok   ${nome}: as iniciais inteiras, nada vaza e nada em volta sai do lugar`);
     }
+    if (SO_MEDIR || (SO && !SO.includes('varredura'))) return;
+    const errados = [];
+    for (const [jogo, nomes] of Object.entries(NOMES)) {
+      gente = nomes.map((nome, i) => ({ nome: `${nome} Moura`, email: `${jogo}.${i}@exemplo.com` }));
+      for (n = 1; n <= 9; n++) {
+        await cel.reload();
+        await espera(cel);
+        for (const largura of [360, 375, 390, 412, 430]) {
+          await naLargura(cel, largura, LUGARES.celular.caixa);
+          const m = await medir(cel, LUGARES.celular);
+          const frase = `${n === 1 ? nomes[0] : n === 2 ? `${nomes[0]} e ${nomes[1]}` : `${nomes[0]} e mais ${n - 1}`} ${n === 1 ? 'tá' : 'tão'} vendo`;
+          const cortes = await cel.evaluate(() => [...document.querySelectorAll('.previa-celular .rubrica > *')].map((e) => (e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === 'hidden' ? (getComputedStyle(e).textOverflow === 'ellipsis' ? 'reticências' : 'cortado') : '')));
+          const defeitos = [
+            m.frase !== frase && `a frase "${m.frase}"`,
+            m.vaza > 0 && `sai ${m.vaza} px do cartão`,
+            m.frase && Math.abs(m.distancia - 10) > 0.6 && `a ${m.distancia} px das bolinhas`,
+            m.pessoas + m.resto !== n && `${m.pessoas} + ${m.resto} pessoas`,
+            cortes.includes('cortado') && 'texto cortado sem reticências',
+            cortes.includes('reticências') && m.pessoas + (m.resto ? 1 : 0) > 1 && 'o nome encurtou antes de as bolinhas cederem',
+            m.resto && m.pessoas < 5 && m.sobraDaLinha >= 28.5 && `cabia mais uma bolinha (sobram ${m.sobraDaLinha} px)`,
+          ].filter(Boolean);
+          if (defeitos.length) errados.push(`${jogo}, ${n} a ${largura} px: ${defeitos.join('; ')}`);
+          if (CAPTURAS && [1, 2, 6, 8].includes(n) && [360, 390].includes(largura)) await cel.locator('.previa-celular').first().screenshot({ path: join(CAPTURAS, `varredura-${jogo}-${largura}-${n}.png`) });
+        }
+      }
+    }
+    assert.deepEqual(errados, [], 'no celular, a frase sempre à vista, dentro do cartão, a 10 px das bolinhas');
+    console.log('ok   varredura: de 1 a 9 pessoas, com nomes curtos, médios e longos, a frase sempre à vista no celular');
   } finally {
     await fechar(navegador, s);
   }
@@ -222,7 +260,7 @@ async function escrita(navegador) {
   try {
     if (!SO || SO.includes('escrita')) await escrita(navegador);
     // por último: este servidor deixa uma ronda marcada, que tropeça no banco fechado se o processo segue
-    if (!SO || SO.includes('previa') || SO.includes('celular')) await filmes(navegador);
+    if (!SO || SO.includes('previa') || SO.includes('celular') || SO.includes('lista') || SO.includes('varredura')) await filmes(navegador);
     if (SO_MEDIR) writeFileSync(SO_MEDIR, JSON.stringify(medidas));
     console.log('e2e quem está junto: ok');
   } finally {
