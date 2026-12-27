@@ -385,6 +385,16 @@ async function noCelular(navegador, url, id) {
   }
 }
 
+/** Imprimir: no papel só a folha, sem a grade da tela (a Dock e a lateral), que deixava o texto com uma letra de largura. */
+async function noPapel(navegador, url, id) {
+  const { ctx, p } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 } });
+  await p.locator('.texto-escrita > p').first().waitFor();
+  await p.emulateMedia({ media: 'print' });
+  assert.equal(await p.locator('.escrita').evaluate((e) => getComputedStyle(e).display), 'block', 'no papel, sem a grade da tela');
+  for (const fora of ['.escrita-barra', '.escrita .dock', '.escrita-lado', '.botao-atalhos']) assert.equal(await p.locator(fora).filter({ visible: true }).count(), 0, `no papel, sem ${fora}`);
+  await ctx.close();
+}
+
 async function principal() {
   const s = await subirEscrita(TABELAS);
   const navegador = await chromium.launch();
@@ -393,6 +403,8 @@ async function principal() {
     await artesAbertas(s.api, [LIA, MARINA]);
     const id = await aMarinaEscreve(navegador, s.url);
     console.log('✔ o palpite com "?", o Tab, o "/" que filtra, a locação, as fichas (copiar), o Ctrl+U, a lista das artes, o rodapé e o "?"');
+    await noPapel(navegador, s.url, id);
+    console.log('✔ no papel, só a folha');
     await aLateralParada(navegador, s.url, id);
     console.log('✔ a lateral parada: a claquete que recolhe, a duração livre, o Tempo e a régua');
     await noEscuroSemMovimento(navegador, s.url, id);

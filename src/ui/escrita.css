@@ -615,6 +615,16 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
   .texto-escrita .marca-do-elo, .texto-escrita > p[data-par], .texto-escrita .ficha-do-texto.tc-no-video-ja, .texto-escrita .tc-no-video .ficha-do-texto { transition: none; }
 }
 @media print { .sair-da-folha { display: none; } }
+/* no papel sai só a folha: as colunas da grade vêm medidas pela janela (a Dock e a lateral), e no papel deixavam a folha
+   com uma letra de largura */
+@media print {
+  .pagina-escrita .escrita { display: block; max-width: none; padding: 0; }
+  .escrita-barra, .escrita .dock, .escrita .dock-ao-lado, .escrita-lado, .escrita .minimapa-roteiro, .comecar-na-folha, .comentarios-da-folha,
+  .margem-dos-tipos, .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao { display: none !important; }
+  .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; border: 0; box-shadow: none; min-height: 0; }
+  /* o exemplo do campo vazio não vai para o papel (e saía cortado) */
+  .folha-escrita-titulo::placeholder { color: transparent; }
+}
 
 /* no celular, as colunas viram as linhas empilhadas do texto (o celular das colunas é o #198) */
 @media (max-width: 600px) {
