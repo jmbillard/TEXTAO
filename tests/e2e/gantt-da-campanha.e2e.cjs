@@ -265,6 +265,7 @@ async function balaoNoToque(navegador, url, id) {
     await p.locator('.prazo-balao li button').first().waitFor();
     const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 44));
     assert.deepEqual(baixas, [], 'as opções do balão do prazo com 44 px');
+    assert.ok(await p.locator('.prazo-balao ul').evaluate((u) => u.scrollHeight <= u.clientHeight), 'e todas à vista, sem rolar');
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();

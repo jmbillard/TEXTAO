@@ -45,6 +45,8 @@ button.prod-prazo.sugerido:hover b { color: var(--tinta); }
 @media (max-width: 600px) {
   .prazo-calendario-dia { height: 44px; }
   .prazo-calendario-topo .botao-icone, .prazo-sugerido-lugar .prazo-outro { width: 44px; height: 44px; }
+  /* as oito opções de 44 px à vista, com o "outra data" */
+  .cfg-escolher.prazo-balao ul { max-height: min(360px, var(--lista-maxima, 360px)); }
   button.prod-prazo.sugerido { min-height: 32px; }
   .prazo-sugerido-lugar .prazo-outro-texto { min-height: 32px; padding: 0 6px; }
 }
