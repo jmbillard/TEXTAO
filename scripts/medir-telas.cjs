@@ -14,6 +14,8 @@
 // para a tabela de antes e depois por tela). #497: DETALHE=1 lista, depois do toque no card, os pedidos, as tarefas longas
 // e os eventos; PERFIL=pasta grava o perfil da CPU do toque. #499: LATENCIA=ms atrasa cada leitura de rede do servidor de
 // mentira (o Teable, o Postgres dele, os cadastros e o Trello), para a medida mostrar o que espera a rede.
+// JORNADAS=1: em vez das telas, mede as jornadas (trocar de tela, digitar, arrastar…) com uma massa grande de dados
+// (scripts/medir-jornadas.cjs). RAIZ=<worktree>: mede a versão do app de lá (o dist/ e o servidor dela) com este medidor.
 const assert = require('node:assert/strict');
 const { execSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -22,7 +24,7 @@ const net = require('node:net');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const RAIZ = path.join(__dirname, '..');
+const RAIZ = path.resolve(process.env.RAIZ || path.join(__dirname, '..'));
 const DIST = path.join(RAIZ, 'dist');
 const RODADAS = Number(process.env.RODADAS || 3);
 const SO = process.env.SO ? process.env.SO.split(',') : null;
@@ -46,7 +48,7 @@ const mediana = (v) => {
   if (!o.length) return null;
   return o.length % 2 ? o[(o.length - 1) / 2] : (o[o.length / 2 - 1] + o[o.length / 2]) / 2;
 };
-const ESQ = /^(Pedaço|Tipo|No início\?|Área|Item|#|Tela|O que pesa nela)$/;
+const ESQ = /^(Pedaço|Tipo|No início\?|Área|Item|#|Tela|Medida|O que pesa nela)$/;
 const tabela = (cab, linhas) => [`| ${cab.join(' | ')} |`, `|${cab.map((c) => (ESQ.test(c) ? ' --- ' : ' ---: ')).join('|')}|`, ...linhas.map((l) => `| ${l.join(' | ')} |`)].join('\n');
 
 /* ---------------------------------------------------------------- 1. a build */
@@ -63,11 +65,11 @@ function arquivosDoDist(pasta = DIST) {
 const gz = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 
 /** Cada arquivo do dist, com o tamanho bruto e com gzip, e o que o index.html carrega logo de cara. */
-function pesoDaBuild() {
-  const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
+function pesoDaBuild(dist = DIST) {
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
   const noInicio = new Set([...html.matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g)].map((m) => m[1]));
-  const lista = arquivosDoDist().map((f) => {
-    const rel = path.relative(DIST, f).split(path.sep).join('/');
+  const lista = arquivosDoDist(dist).map((f) => {
+    const rel = path.relative(dist, f).split(path.sep).join('/');
     const buf = fs.readFileSync(f);
     const texto = /\.(js|mjs|css|html|svg|json|wasm|js\.map)$/.test(rel);
     return { rel, bruto: buf.length, gzip: texto ? gz(buf) : buf.length, noInicio: noInicio.has(rel), tipo: tipoDe(rel) };
@@ -252,18 +254,23 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const COMPRIMIVEL = /\.(html|js|mjs|css|svg|json|wasm)$/;
 
 /** Serve o dist (gzip como a produção, fallback do SPA) e repassa /api (e o WebSocket) para o servidor de mentira. */
-function servirADist(portaApi) {
+function servirADist(portaApi, { comprimirApi = false, dist = DIST } = {}) {
   const cache = new Map();
   const servidor = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api')) {
-      const up = http.request({ host: '127.0.0.1', port: portaApi, path: req.url, method: req.method, headers: req.headers }, (r) => (res.writeHead(r.statusCode, r.headers), r.pipe(res)));
+      const up = http.request({ host: '127.0.0.1', port: portaApi, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        const { 'content-length': _tamanho, ...cabecalhos } = r.headers;
+        const comprime = comprimirApi && !r.headers['content-encoding'] && /^application\/json/.test(r.headers['content-type'] ?? '') && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+        res.writeHead(r.statusCode, comprime ? { ...cabecalhos, 'content-encoding': 'gzip' } : r.headers);
+        (comprime ? r.pipe(zlib.createGzip()) : r).pipe(res);
+      });
       up.on('error', () => (res.writeHead(502), res.end()));
       return req.pipe(up);
     }
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
-    let arq = path.join(DIST, rel);
-    if (!arq.startsWith(DIST) || !fs.existsSync(arq) || fs.statSync(arq).isDirectory()) arq = path.join(DIST, 'index.html');
+    let arq = path.join(dist, rel);
+    if (!arq.startsWith(dist) || !fs.existsSync(arq) || fs.statSync(arq).isDirectory()) arq = path.join(dist, 'index.html');
     const ext = path.extname(arq);
     const aceita = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') && COMPRIMIVEL.test(arq);
     const chave = `${arq}|${aceita}`;
@@ -292,7 +299,7 @@ function servirADist(portaApi) {
 const portaDe = (api) => Number(new URL(api).port);
 
 async function montarPrincipal() {
-  const temas = require('../tests/e2e/temas.cjs');
+  const temas = require(path.join(RAIZ, 'tests', 'e2e', 'temas.cjs'));
   // #499: LATENCIA=ms atrasa cada leitura de rede do servidor de mentira (o Teable, o Postgres dele, os cadastros, o Trello)
   const s = await temas.montar({ latenciaMs: Number(process.env.LATENCIA) || 0 });
   return { s, temas };
@@ -300,7 +307,7 @@ async function montarPrincipal() {
 
 /** O banco de filmes: o mesmo Postgres falso do e2e do banco, com poucos filmes (nomes inventados). */
 async function montarFilmes() {
-  const { subir } = require('../tests/e2e/tour.e2e.cjs');
+  const { subir } = require(path.join(RAIZ, 'tests', 'e2e', 'tour.e2e.cjs'));
   const { mkdtempSync } = fs;
   const { tmpdir } = require('node:os');
   const { criarFilmes } = await import(path.join(RAIZ, 'servidor', 'filmes.mjs'));
@@ -473,9 +480,9 @@ function hoje() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const git = (c) => {
+const git = (c, cwd = RAIZ) => {
   try {
-    return execSync(`git ${c}`, { cwd: RAIZ, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return execSync(`git ${c}`, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     return '?';
   }
@@ -483,6 +490,11 @@ const git = (c) => {
 
 (async () => {
   build();
+  if (process.env.JORNADAS) {
+    const versoes = [RAIZ, process.env.COMPARAR].filter(Boolean).map((raiz) => path.resolve(raiz));
+    await require('./medir-jornadas.cjs').medirJornadas({ versoes, chromium, devices, servirADist, pesoDaBuild, mediana, tabela, ms, kb, git });
+    process.exit(0);
+  }
   const peso = pesoDaBuild();
   assert.ok(peso.principal, 'o pacote principal (assets/index-*.js) não está no dist');
   const comp = composicao(peso);
@@ -495,7 +507,7 @@ const git = (c) => {
   const servFilmes = await servirADist(portaDe(filmes.api));
   const navegador = await chromium.launch();
   const telas = [
-    { id: 'hoje', nome: 'Hoje', base: serv.url, email: LIA, hash: '#/', seletor: '.hoje-mesa', seletorTexto: '`.hoje-mesa` (a mesa do dia)' },
+    { id: 'hoje', nome: 'Hoje', base: serv.url, email: LIA, hash: '#/', seletor: '.hoje-arranjo', seletorTexto: '`.hoje-arranjo` (os grupos do Hoje)' },
     { id: 'fila', nome: 'Fila', base: serv.url, email: LIA, hash: '#/designer', seletor: '.fila-vazia', seletorTexto: '`.fila-vazia` (o convite da fila; nos dados fictícios a fila está vazia, então mede o carregamento da tela, não uma fila cheia)' },
     { id: 'pauta', nome: 'Pauta', base: serv.url, email: BRUNO, hash: '#/pauta', seletor: '.pauta-item', seletorTexto: '`.pauta-item` (o primeiro item da pauta do dia)' },
     { id: 'producoes', nome: 'Produções', base: serv.url, email: LIA, hash: '#/designer/producoes', seletor: '.prod-card', seletorTexto: '`.prod-card` (o primeiro cartão do quadro)' },

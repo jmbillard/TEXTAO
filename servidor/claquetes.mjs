@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { codigoAMao, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca, semPracaNoFim } from '../src/modelo/pracas.ts';
 import { claqueteDaLetraAnterior, nomeSemALetra } from '../src/modelo/claquete.ts';
+import { criarVersaoDoBanco } from './leitura-guardada.mjs';
 
 /** O apelido mais longo que o PROMeiro guarda. */
 export const APELIDO_MAXIMO = 200;
@@ -193,9 +194,7 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
      a cada mil Produções). Sem nenhuma escrita no banco desde o último acerto (o `total_changes()` desta conexão e o
      `data_version` das outras), o resultado seria o mesmo: não refaz. Dentro de uma transação, refaz sempre (ela pode
      voltar atrás) e esquece a marca. */
-  const marcaDoBanco = db.prepare('SELECT total_changes() AS n');
-  const versaoDoBanco = db.prepare('PRAGMA data_version');
-  const marca = () => `${marcaDoBanco.get().n}|${versaoDoBanco.get().data_version}`;
+  const marca = criarVersaoDoBanco(db);
   let acertadoEm = null;
   function acertar() {
     if (db.isTransaction) {

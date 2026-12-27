@@ -257,6 +257,29 @@ escuro) saem iguais; só os pixels da borda arredondada do pôster mudam, até 6
 
 O WebKitGTK não é um iPhone: a confirmação final é no aparelho.
 
+## O banco de atrações e o cálculo do Sem cadastro
+
+Abrir o banco pela Fila ficou mais lento na medição de `91b8f5ab` contra `c5562a8b` (295 → 440 ms no computador). O
+cálculo do Sem cadastro sempre prendeu o servidor de uma vez (uns 190 ms com a massa e a máquina carregada). Antes, a
+grade (`/api/cadastros`) já tinha saído quando ele começava. Com o gzip feito fora da linha do Node, a resposta pronta
+passou a esperar por ele: sem `accept-encoding`, os mesmos dois pedidos juntos não esperavam. Além disso, os
+`caminhosDeRede` liam as pastas de todos os filmes a cada pedido.
+
+- O Sem cadastro calcula em fatias de 4 ms (`passosDoSemCadastro`) e compara as keys por um conjunto, sem passar por
+  todas em cada claquete. O resultado é igual ao de antes nas 8 mil claquetes da massa.
+- As pastas dos cards e dos filmes e as redes ficam guardadas até a próxima escrita no banco
+  (`criarLeituraDoBancoInteiro`).
+- No Montar, as claquetes das Produções são pedidas assim que o dia chega, e não depois de a grade se desenhar.
+
+Na revisão, com a máquina quieta, a principal de antes contra o conserto (`855ef121`):
+
+| | Aparelho | Antes | Depois |
+| --- | --- | ---: | ---: |
+| Banco de atrações pela Fila, até a grade | computador | 271 ms | 184 ms |
+| Banco de atrações pela Fila, até a grade | celular | 625 ms | 537 ms |
+| Pauta → Montar | computador | 711 ms | 663 ms |
+| Pauta → Montar | celular | 1.655 ms | 1.440 ms |
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na
@@ -279,6 +302,21 @@ LATENCIA=800 SEM_BUILD=1 SO=card DETALHE=1 NODE_PATH=$(npm root -g) npm run medi
 PROMEIRO_TEMPOS=sempre
 # o perfil da CPU do toque (abre no DevTools; com `npx vite build --minify false` os nomes ficam legíveis)
 SEM_BUILD=1 SO=card RODADAS=1 PERFIL=/tmp/perfil NODE_PATH=$(npm root -g) npm run medir:telas
+
+# as jornadas (trocar de tela, abrir card, digitar, buscar, trocar de semana, arrastar) com uma massa grande de dados
+# (scripts/massa: 8.000 Produções, 16.000 linhas de pauta, 24.000 artes, 3.000 filmes, nomes inventados)
+npx vite build && JORNADAS=1 SEM_BUILD=1 RODADAS=5 NODE_PATH=$(npm root -g) npm run medir:telas
+
+# duas versões do app lado a lado, alternando A e B a cada rodada; cada worktree com o seu `npm ci`
+NODE_PATH=$(npm root -g) RODADAS=9 npm run medir:comparar -- <worktree A> <worktree B>
+# antes de confiar num "pronto" novo: a tela no pronto e no fim, em cada versão (não vale como medida)
+CAPTURAS=/tmp/capturas RODADAS=1 SO=card NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
+# o .json sai a cada rodada; JUNTAR soma medidas das mesmas versões num relatório só
+SEM_BUILD=1 JUNTAR=um.json,outro.json SAIDA=junto.md NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
+
+# a trava do peso, à mão: falha se o JS ou o CSS do início passar do teto; com TELAS=1, também os pedidos à API por tela
+npx vite build && npm run checar:peso
+NODE_PATH=$(npm root -g) TELAS=1 npm run checar:peso
 
 # só o tamanho do pacote
 ANALISAR=1 npx vite build                            # treemap em docs/medicoes/composicao/
