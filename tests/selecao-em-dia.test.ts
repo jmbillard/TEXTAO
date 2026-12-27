@@ -9,7 +9,8 @@ import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import * as sinc from 'y-protocols/sync';
 import * as Y from 'yjs';
-import { SelecaoNaSala } from '../src/editor/selecaoEmDia';
+import { yUndoPluginKey } from 'y-prosemirror';
+import { COMPOSICAO_PARADA_MS, SelecaoNaSala } from '../src/editor/selecaoEmDia';
 import { abrirSala } from '../src/dados/colaboracao';
 import { extensoesDaDescricao } from '../src/editor/descricao';
 
@@ -141,26 +142,40 @@ describe('a tecla não mexe na seleção quando não é a hora', () => {
   });
 });
 
-describe('na sala, a mudança do colega não devolve o cursor que a tecla já moveu', () => {
-  /** O editor na sala de verdade, sem conexão, com o cursor no começo, e o que o colega digita chegando como mensagem. */
-  const naSala = async () => {
-    const sala = abrirSala('sala-do-teste');
-    const e = montar([Escrita, SelecaoNaSala.configure({ sala }), Collaboration.configure({ document: sala.doc, field: 'doc' }), CollaborationCursor.configure({ provider: sala.provedor, user: { name: 'Marina', color: '#5f5b53' } })]);
-    // o editor avisa que nasceu num tempo seguinte
-    await new Promise((ok) => setTimeout(ok));
-    e.commands.setContent({ type: 'doc', content: [trecho(TEXTO)] });
-    e.commands.setTextSelection(1);
-    const colega = new Y.Doc();
-    Y.applyUpdate(colega, Y.encodeStateAsUpdate(sala.doc));
-    const colegaDigita = (texto: string) => {
-      const antes = Y.encodeStateVector(colega);
-      ((colega.getXmlFragment('doc').get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(5, texto);
-      const mensagem = cod.createEncoder();
-      sinc.writeUpdate(mensagem, Y.encodeStateAsUpdate(colega, antes));
-      sala.provedor.messageHandlers[0](cod.createEncoder(), dec.createDecoder(cod.toUint8Array(mensagem)), sala.provedor, false, 0);
-    };
-    return { e, sala, colegaDigita };
+/** O editor na sala de verdade, sem conexão, com o cursor no começo, e o que o colega digita chegando como mensagem. */
+const naSala = async () => {
+  const sala = abrirSala('sala-do-teste');
+  const e = montar([Escrita, SelecaoNaSala.configure({ sala }), Collaboration.configure({ document: sala.doc, field: 'doc' }), CollaborationCursor.configure({ provider: sala.provedor, user: { name: 'Marina', color: '#5f5b53' } })]);
+  // o editor avisa que nasceu num tempo seguinte
+  await new Promise((ok) => setTimeout(ok));
+  e.commands.setContent({ type: 'doc', content: [trecho(TEXTO)] });
+  e.commands.setTextSelection(1);
+  const colega = new Y.Doc();
+  Y.applyUpdate(colega, Y.encodeStateAsUpdate(sala.doc));
+  /** Entrega a mensagem à sala e devolve a resposta dela. */
+  const chega = (escrever: (mensagem: cod.Encoder) => void) => {
+    const mensagem = cod.createEncoder();
+    escrever(mensagem);
+    const resposta = cod.createEncoder();
+    sala.provedor.messageHandlers[0](resposta, dec.createDecoder(cod.toUint8Array(mensagem)), sala.provedor, false, 0);
+    return cod.toUint8Array(resposta);
   };
+  const colegaDigita = (texto: string, onde = 5) => {
+    const antes = Y.encodeStateVector(colega);
+    ((colega.getXmlFragment('doc').get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(onde, texto);
+    chega((m) => sinc.writeUpdate(m, Y.encodeStateAsUpdate(colega, antes)));
+  };
+  /** O cursor do colega anda para onde o da Marina está. */
+  const colegaAnda = () => {
+    const { anchor, head } = sala.provedor.awareness.getLocalState()!.cursor as { anchor: unknown; head: unknown };
+    sala.provedor.awareness.states.set(7, { user: { name: 'Bia', color: '#5f5b53' }, cursor: { anchor, head } });
+    sala.provedor.awareness.emit('change', [{ added: [7], updated: [], removed: [] }, 'teste']);
+  };
+  return { e, sala, colega, chega, colegaDigita, colegaAnda };
+};
+const cursorDoColega = (e: Editor) => e.view.dom.querySelector('.collaboration-cursor__caret');
+
+describe('na sala, a mudança do colega não devolve o cursor que a tecla já moveu', () => {
   const noNavegador = (e: Editor) => e.view.posAtDOM(getSelection()!.focusNode!, getSelection()!.focusOffset);
 
   it('o texto do colega chega entre o End e o selectionchange', async () => {
@@ -173,18 +188,122 @@ describe('na sala, a mudança do colega não devolve o cursor que a tecla já mo
   });
 
   it('o cursor do colega anda entre o End e o selectionchange', async () => {
-    const { e, sala } = await naSala();
+    const { e, colegaAnda } = await naSala();
     // o redesenho que a montagem pediu sai antes
     await new Promise((ok) => setTimeout(ok));
-    const { anchor, head } = sala.provedor.awareness.getLocalState()!.cursor as { anchor: unknown; head: unknown };
-    sala.provedor.awareness.states.set(7, { user: { name: 'Bia', color: '#5f5b53' }, cursor: { anchor, head } });
-    sala.provedor.awareness.emit('change', [{ added: [7], updated: [], removed: [] }, 'teste']);
+    colegaAnda();
     // o y-prosemirror redesenha os cursores num tempo seguinte: a tecla anda nesse meio, e o `selectionchange` não chegou
     const segurar = (ev: Event) => ev.stopImmediatePropagation();
     window.addEventListener('selectionchange', segurar, true);
     selecionarNoNavegador(e, TEXTO.length, TEXTO.length);
-    await vi.waitFor(() => expect(e.view.dom.querySelector('.collaboration-cursor__caret')).not.toBeNull());
+    await vi.waitFor(() => expect(cursorDoColega(e)).not.toBeNull());
     window.removeEventListener('selectionchange', segurar, true);
     expect([e.state.selection.head, noNavegador(e)]).toEqual([TEXTO.length + 1, TEXTO.length + 1]);
+  });
+});
+
+describe('na sala, a mudança do colega espera a composição', () => {
+  const compor = (e: Editor, tipo: 'compositionstart' | 'compositionupdate' | 'compositionend') => e.view.dom.dispatchEvent(new CompositionEvent(tipo, { bubbles: true }));
+  const vezSeguinte = () => new Promise((ok) => setTimeout(ok));
+  afterEach(() => void vi.useRealTimers());
+
+  it('o texto do colega entra depois da composição, na ordem, e o que se escreveu no meio já saiu', async () => {
+    const { e, sala, colega, colegaDigita } = await naSala();
+    const saiu = vi.fn((u: Uint8Array, origem: unknown) => origem !== sala.provedor && Y.applyUpdate(colega, u));
+    sala.doc.on('update', saiu);
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    colegaDigita('w', 7);
+    e.commands.insertContentAt(1, 'á');
+    expect(textos(e)).toEqual([`á${TEXTO}`]);
+    expect(saiu).toHaveBeenCalled();
+    compor(e, 'compositionend');
+    await vezSeguinte();
+    expect(textos(e)).toEqual([`á${TEXTO.slice(0, 5)}zzw${TEXTO.slice(5)}`]);
+    expect(sala.doc.getXmlFragment('doc').toString()).toBe(colega.getXmlFragment('doc').toString());
+  });
+
+  it('desfazer tira só o que se compôs, e o do colega fica', async () => {
+    const { e, sala, colegaDigita } = await naSala();
+    (yUndoPluginKey.getState(e.state) as { undoManager: Y.UndoManager }).undoManager.clear();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    e.commands.insertContentAt(1, 'á');
+    compor(e, 'compositionend');
+    await vezSeguinte();
+    e.commands.undo();
+    expect(textos(e)).toEqual([`${TEXTO.slice(0, 5)}zz${TEXTO.slice(5)}`]);
+    expect(sala.doc.getXmlFragment('doc').toString()).toContain('zz');
+  });
+
+  it('a composição emendada na anterior continua segurando', async () => {
+    const { e, colegaDigita } = await naSala();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    compor(e, 'compositionend');
+    compor(e, 'compositionstart');
+    await vezSeguinte();
+    expect(textos(e)).toEqual([TEXTO]);
+  });
+
+  it('a composição que não termina solta o texto do colega quando para', async () => {
+    const { e, colegaDigita } = await naSala();
+    vi.useFakeTimers();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    vi.advanceTimersByTime(COMPOSICAO_PARADA_MS - 1);
+    compor(e, 'compositionupdate');
+    vi.advanceTimersByTime(COMPOSICAO_PARADA_MS - 1);
+    expect(textos(e)).toEqual([TEXTO]);
+    vi.advanceTimersByTime(1);
+    expect(textos(e)[0]).toContain('zz');
+    colegaDigita('w');
+    expect(textos(e)[0]).toContain('w');
+  });
+
+  it('com o editor fechado no meio da composição, o texto do colega entra no documento', async () => {
+    const { e, sala, colegaDigita } = await naSala();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    e.destroy();
+    expect(sala.doc.getXmlFragment('doc').toString()).toContain('zz');
+    colegaDigita('w');
+    expect(sala.doc.getXmlFragment('doc').toString()).toContain('w');
+    await vezSeguinte();
+  });
+
+  it('a conexão que volta no meio da composição sincroniza os dois lados', async () => {
+    const { e, sala, colega, chega, colegaDigita } = await naSala();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    e.commands.insertContentAt(1, 'á');
+    const resposta = chega((m) => sinc.writeSyncStep1(m, colega));
+    sinc.readSyncMessage(dec.createDecoder(resposta.slice(1)), cod.createEncoder(), colega, 'teste');
+    expect(colega.getXmlFragment('doc').toString()).toContain('á');
+    chega((m) => sinc.writeSyncStep2(m, colega, Y.encodeStateVector(sala.doc)));
+    expect(textos(e)[0]).toContain('zz');
+    compor(e, 'compositionend');
+    await vezSeguinte();
+    expect(textos(e)).toEqual([`á${TEXTO.slice(0, 5)}zz${TEXTO.slice(5)}`]);
+  });
+
+  it('o texto que chega no meio da composição não lê a seleção do navegador', async () => {
+    const { e, sala, colega, chega } = await naSala();
+    compor(e, 'compositionstart');
+    selecionarNoNavegador(e, TEXTO.length, TEXTO.length);
+    chega((m) => sinc.writeSyncStep2(m, colega, Y.encodeStateVector(sala.doc)));
+    expect(e.state.selection.head).toBe(1);
+  });
+
+  it('o cursor do colega só anda na tela depois da composição', async () => {
+    const { e, colegaAnda } = await naSala();
+    await vezSeguinte();
+    compor(e, 'compositionstart');
+    colegaAnda();
+    await vezSeguinte();
+    expect(cursorDoColega(e)).toBeNull();
+    compor(e, 'compositionend');
+    await vezSeguinte();
+    expect(cursorDoColega(e)).not.toBeNull();
   });
 });
