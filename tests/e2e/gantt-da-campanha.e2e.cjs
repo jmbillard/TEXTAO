@@ -273,6 +273,17 @@ async function balaoNoToque(navegador, url, id) {
     const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 43.9));
     assert.deepEqual(baixas, [], 'as opções do balão do prazo com 44 px');
     assert.ok(await p.locator('.prazo-balao ul').evaluate((u) => u.scrollHeight <= u.clientHeight), 'e todas à vista, sem rolar');
+    await p.keyboard.press('Escape');
+    await p.locator('.prazo-balao').waitFor({ state: 'detached' });
+    // os menus do card: cada opção e campo com 44 px, como os balões
+    for (const [botao, itens] of [['.cu-mais-acoes', '.menu-de-contexto .menu-item'], ['[aria-label="Ligar a uma campanha"]', '.menu-ligar :is(button, input)']]) {
+      await p.locator(`.card-aberto ${botao}`).tap();
+      await p.locator(itens).first().waitFor();
+      const curtos = await p.locator(itens).evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.9));
+      assert.deepEqual(curtos, [], `${botao}: as opções do menu com 44 px`);
+      await p.keyboard.press('Escape');
+      await p.locator(itens).first().waitFor({ state: 'detached' });
+    }
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();
