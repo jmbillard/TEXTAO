@@ -88,7 +88,7 @@ const esperarTextos = async (p, esperado, oQue) => {
     assert.fail(`${oQue}: esperava ${JSON.stringify(esperado)}, está ${JSON.stringify((await trechos(p)).map((t) => t.texto))}`);
   }
 };
-/** Põe o cursor no fim do trecho n (0 é o primeiro; -1, o último). */
+/** Põe o cursor no fim do trecho n (0 é o primeiro; -1, o último) e espera o editor ler. */
 const noFimDo = async (p, n) => {
   await p.evaluate((i) => {
     const alvo = [...document.querySelectorAll('.texto-escrita > p')].at(i);
@@ -100,12 +100,16 @@ const noFimDo = async (p, n) => {
     sel.addRange(r);
     alvo.closest('.texto-escrita').focus();
   }, n);
-  // o editor lê a seleção nova no selectionchange, um instante depois
-  await p.waitForTimeout(120);
+  await p.waitForFunction((i) => {
+    const { view, state } = document.querySelector('.texto-escrita').editor;
+    const { empty, $from } = state.selection;
+    const alvo = [...document.querySelectorAll('.texto-escrita > p')].at(i);
+    return empty && $from.depth > 0 && view.nodeDOM($from.before()) === alvo && $from.parentOffset === $from.parent.content.size;
+  }, n);
 };
-/** Seleciona um pedaço do texto de um trecho (para o Ctrl+U na frase). */
-const selecionar = (p, n, pedaco) =>
-  p.evaluate(
+/** Seleciona um pedaço do texto de um trecho (para o Ctrl+U na frase) e espera o editor ler. */
+const selecionar = async (p, n, pedaco) => {
+  await p.evaluate(
     ([i, t]) => {
       const alvo = [...document.querySelectorAll('.texto-escrita > p')].at(i);
       const no = [...alvo.childNodes].find((x) => x.nodeType === 3 && x.nodeValue.includes(t)) ?? alvo.firstChild;
@@ -119,6 +123,11 @@ const selecionar = (p, n, pedaco) =>
     },
     [n, pedaco],
   );
+  await p.waitForFunction((t) => {
+    const { doc, selection } = document.querySelector('.texto-escrita').editor.state;
+    return doc.textBetween(selection.from, selection.to) === t;
+  }, pedaco);
+};
 /** Um trecho novo, com o comando do "/" (vazio: o palpite pelo texto). */
 async function trecho(p, comando, texto) {
   if (comando) {
@@ -184,8 +193,6 @@ async function principal() {
     await marina.p.keyboard.press('Enter');
     await trecho(marina.p, 'locucao', 'oito churrasqueiros. um só título.');
     await selecionar(marina.p, -1, 'oito churrasqueiros');
-    // o editor lê a seleção nova no selectionchange, um instante depois
-    await marina.p.waitForTimeout(150);
     await marina.p.keyboard.press('Control+u');
     await noFimDo(marina.p, -1);
     await marina.p.keyboard.press('Enter');
