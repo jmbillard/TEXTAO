@@ -74,6 +74,8 @@ async function semLado(p, onde) {
 /** A barra do topo na janela estreita: o contorno do foco do perfil cabe nela (#638, R635-10), e (#640) nada fica por cima
     de nada: o último caminho acaba antes das bolinhas de quem está com a fila aberta, e elas, inteiras, antes da lupa. */
 async function aBarraCabe(p, onde) {
+  // o recuo dos caminhos leva 0,5 s para chegar ao da largura nova: mede com a barra parada
+  await p.waitForFunction(() => !document.querySelector('.barra-topo').getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition));
   await p.locator('.barra-topo .perfil-botao').focus();
   await p.keyboard.press('Shift+Tab');
   await p.keyboard.press('Tab');
