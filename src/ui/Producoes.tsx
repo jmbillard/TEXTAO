@@ -407,8 +407,6 @@ export interface FormaDoCard {
   itensDoMenu?: ItemDoMenu[];
   /** quem desenha o texto do nome, que então quebra em vez de cortar (a Agenda da fila) */
   comoNome?: (nome: string) => ReactNode;
-  /** no item dos Meus cards do Hoje (#293): sem prazo, quem define vê o prazo sugerido, para aceitar com um toque */
-  sugerirPrazo?: boolean;
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
       lugar do "novo", que entra e sai pela vaga (sem a opção, a tela não tem a marca) */
   mudou?: boolean;
@@ -521,7 +519,7 @@ export function CardDaTela(props: { c: CardDaProducao; hoje: string; acoes: Acoe
   return <CardDeAntes {...props} />;
 }
 
-function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, itensDoMenu, mudou, sugerirPrazo = false, tamanho: tamanhoPedido, comoNome } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, itensDoMenu, mudou, tamanho: tamanhoPedido, comoNome } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -672,19 +670,19 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
           {/* o prazo (#222), só quando existe (#217: sem o "sem prazo" e sem a exibição, que ficam no card aberto) */}
           {/* #440: no completo, a lista das artes e, embaixo dela, o prazo (a atração fica embaixo do título) */}
           {listaNoCard && <ArtesDoCard lista={listaNoCard} rotulo={artes || 'Artes'} />}
-          {listaNoCard && (temPrazoAVista(c, sugerirPrazo) || depoisDoPrazo) && (
+          {listaNoCard && (temPrazoAVista(c) || depoisDoPrazo) && (
             <span className="prod-linha prod-linha-prazo">
               <span className="prod-quando">
-                <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={sugerirPrazo} />
+                <PrazoDoCardNaTela c={c} hoje={hoje} />
               </span>
               {depoisDoPrazo}
             </span>
           )}
-          {!listaNoCard && ((artes && !listaDeArtes) || temPrazoAVista(c, sugerirPrazo) || depoisDoPrazo) && (
+          {!listaNoCard && ((artes && !listaDeArtes) || temPrazoAVista(c) || depoisDoPrazo) && (
             <span className="prod-linha">
               {artes && !listaDeArtes && <span className="prod-artes">{artes}</span>}
               <span className="prod-quando">
-                <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={sugerirPrazo} />
+                <PrazoDoCardNaTela c={c} hoje={hoje} />
               </span>
               {depoisDoPrazo}
             </span>
@@ -813,7 +811,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   // o nome do card para o leitor de tela: "claquete · etapa · prazo"; a dica do teclado na descrição
   const nomeLido = [tituloDoFilme || (nome ? nomeESeloNaTela(nome, c.letraEVersao).nome : 'Sem claquete'), ROTULO_DA_COLUNA[c.etapa], c.etapa !== 'entregue' && c.prazo ? `prazo ${prazoEscrito(c.prazo, hoje)}` : ''].filter(Boolean).join(' · ');
   const idDaDica = useId();
-  const temPe = c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c, false);
+  const temPe = c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c);
   const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
@@ -965,10 +963,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
                   <Icone nome="semCard" tam={14} traco={1.9} />
                 </span>
               )}
-              {c.etapa !== 'entregue' && temPrazoAVista(c, false) && (
+              {temPrazoAVista(c) && (
                 <span className="prod-leve-prazo">
                   <Icone nome="calendario" tam={13} traco={1.9} />
-                  <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={false} />
+                  <PrazoDoCardNaTela c={c} hoje={hoje} />
                 </span>
               )}
             </span>
