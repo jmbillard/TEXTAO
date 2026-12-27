@@ -9,7 +9,8 @@ export const TAMANHOS = {
 };
 const T = TAMANHOS;
 
-export function gerar({ semente = 20261224, agora = Date.now() } = {}) {
+/** `entregues`: quantas Produções a mais, das antigas, passam para a última semana e entram na coluna Entregue. */
+export function gerar({ semente = 20261224, agora = Date.now(), entregues = 0 } = {}) {
   let s = semente >>> 0;
   const r = () => ((s = (s + 0x6d2b79f5) | 0), (() => { let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })());
   const int = (a, b) => a + Math.floor(r() * (b - a + 1));
@@ -66,7 +67,7 @@ export function gerar({ semente = 20261224, agora = Date.now() } = {}) {
   });
 
   /* ---------- a produção da arte ---------- */
-  const prazos = [[7, 100], [30, 500], [90, 1100], [365, 4600], [470, 1700]];
+  const prazos = [[7, 100 + entregues], [30, 500], [90, 1100], [365, 4600 - entregues], [470, 1700]];
   const idades = []; { let de = 0; for (const [ate, n] of prazos) { for (let i = 0; i < n; i++) idades.push(de + r() * (ate - de)); de = ate; } }
   idades.sort((a, b) => a - b);
   const nArtes = () => sorteio([[0, 30], [1, 11], [2, 11], [3, 11], [4, 9], [5, 6], [6, 7], [7, 3], [8, 3], [9, 2], [10, 1], [11, 1], [int(12, 18), 2]]);
@@ -78,7 +79,7 @@ export function gerar({ semente = 20261224, agora = Date.now() } = {}) {
     const praca = sorteio([['G5', 90], ['SP', 6], ['RJ', 4]]);
     const nome = doFilme ? doFilme.fields.titulo : a ? a.fields.atracao : `Institucional ${um(POS)}`;
     const claquete = `${nome} ${ddmm(exibe)}${r() < 0.2 ? ` (${um(['H', 'AH', 'p', 'DIA'])})` : ''}${praca === 'G5' ? '' : ` ${praca}`}`;
-    const naoEntregue = i % 7 === 3 && i < T.naoEntregues * 7; const arquivado = i >= T.ARTE_producao - T.arquivadas + 31 || (i < 300 && i % 10 === 9) || i === 305;
+    const naoEntregue = i % 7 === 3 && i < T.naoEntregues * 7; const arquivado = i >= T.ARTE_producao - T.arquivadas + 31 + entregues || (i < 300 && i % 10 === 9) || i === 305;
     const comDesigner = !naoEntregue ? r() < 0.6 : i % 2 === 0; const d = comDesigner ? [um(dosAtivos), ...(r() < 0.05 ? [um(dosAtivos)] : [])] : [];
     // a Lia (a designer das medidas) com demandas dela
     if (naoEntregue && i % 4 === 0) d[0] = designers[0];

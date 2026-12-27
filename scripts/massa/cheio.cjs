@@ -61,7 +61,7 @@ async function montar({ RAIZ, latenciaMs = 0, porta = 0, estaticos = null, log =
   const marca = Date.now(); const passo = (t) => log(`[massa] ${((Date.now() - marca) / 1000).toFixed(1)} s: ${t}`);
   const de = (...p) => import(pathToFileURL(join(RAIZ, ...p)));
   const { gerar } = await import(pathToFileURL(join(__dirname, 'gerar.mjs')));
-  const g = gerar(); passo('dados gerados');
+  const g = gerar({ entregues: Number(process.env.ENTREGUES) || 0 }); passo('dados gerados');
   const { TEABLE_FALSO, teableFalso } = await de('tests', 'fixtures', 'teable-falso.mjs');
   const { comTabelas } = await de('servidor', 'tabelas-do-teable.mjs');
   const { criarCadastros } = await de('servidor', 'cadastros.mjs');
@@ -145,8 +145,11 @@ async function montar({ RAIZ, latenciaMs = 0, porta = 0, estaticos = null, log =
   const ESCRITO = 'escrito-massa-0001'; await pedir(RITA, 'POST', '/roteiros-escritos', { id: ESCRITO, titulo: 'Festa Fictícia, a chamada' });
   // aquece o que o servidor de verdade já tem na memória
   for (const [e, c] of [[LIA, '/producoes/tela'], [LIA, '/roteiros'], [LIA, '/vocabulario']]) await fetch(`${api}${c}`, { headers: h(e) }).then((x) => x.arrayBuffer());
+  // o que a pessoa escolhe numa tela (a aba, a coluna recolhida) fica guardado: o medidor volta ao começo a cada rodada
+  const preferencias = db.prepare('SELECT email, chave, valor, em FROM preferencias').all();
+  const zerar = () => { db.exec('DELETE FROM preferencias'); for (const l of preferencias) db.prepare('INSERT INTO preferencias (email, chave, valor, em) VALUES (?, ?, ?, ?)').run(l.email, l.chave, l.valor, l.em); };
   passo('pronto');
-  return { url: api.replace(/api$/, ''), api, app, db, pasta, LIA, BRUNO, RITA, CHEFE, ESCRITO, campanha: campanha.id, naFila: g.roteiros.at(-1).id, enviado: g.roteiros[0].id, semFiltro, falsoGastou, consultas: falso.estado.consultas,
+  return { url: api.replace(/api$/, ''), api, app, db, pasta, LIA, BRUNO, RITA, CHEFE, ESCRITO, campanha: campanha.id, naFila: g.roteiros.at(-1).id, enviado: g.roteiros[0].id, semFiltro, falsoGastou, zerar, consultas: falso.estado.consultas,
     async descer() { globalThis.fetch = fetchDeVerdade; servidor.closeAllConnections?.(); await new Promise((ok) => servidor.close(ok)); await app.fechar?.().catch?.(() => {}); try { db.close(); } catch {} rmSync(pasta, { recursive: true, force: true }); } };
 }
 const TOURS = ['hoje', 'roteiros', 'escrita', 'fila', 'revisao', 'producoes', 'card', 'pauta', 'montar', 'filmes', 'configuracao'];
@@ -160,6 +163,6 @@ if (require.main === module) {
   montar({ RAIZ, porta: Number(process.argv[3] ?? 8899), latenciaMs: Number(process.env.LATENCIA) || 0, estaticos: existsSync(join(dist, 'index.html')) ? dist : null, log: console.log }).then((s) => {
     console.log(`PROMeiro cheio em ${s.url} (o banco: ${join(s.pasta, 'roteirista.db')}). Quem entra: o cabeçalho cf-access-authenticated-user-email ou o cookie e2e-email; sem eles, a Lia. Ctrl+C derruba.`);
     // o medidor (medir-jornadas.cjs) sobe a massa num processo à parte e pergunta a CPU
-    if (process.send) { process.on('message', (m) => { if (m === 'cpu') { const u = process.cpuUsage(); process.send({ cpu: (u.user + u.system) / 1000 - s.falsoGastou.ms }); } }); process.send({ porta: Number(new URL(s.url).port) }); }
+    if (process.send) { process.on('message', (m) => { if (m === 'zerar') { s.zerar(); process.send({ zerou: true, semFiltro: [...s.semFiltro.keys()] }); } if (m === 'cpu') { const u = process.cpuUsage(); process.send({ cpu: (u.user + u.system) / 1000 - s.falsoGastou.ms }); } }); process.send({ porta: Number(new URL(s.url).port) }); }
   }).catch((e) => { console.error(e); process.exit(1); });
 }
