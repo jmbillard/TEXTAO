@@ -23,6 +23,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { hoje, aoMeioDia } = require('./dia.cjs');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 
 let chromium;
@@ -38,7 +39,6 @@ const LIA = 'lia.moraes@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
@@ -74,8 +74,7 @@ async function abrir(navegador, url, opcoes, quem = CHEFE) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  // o relógio a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o de ontem
-  await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+  await aoMeioDia(p);
   await p.goto(`${url}#/pauta/dia/${hoje}`);
   await p.locator('.pauta-sanfona').waitFor();
   return { ctx, p, erros };

@@ -79,7 +79,7 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
     regra: db.prepare('SELECT projeto, saida FROM filmes_regra_dos_caminhos WHERE id = 1'),
     gravarRegra: db.prepare('INSERT INTO filmes_regra_dos_caminhos (id, projeto, saida, quem, em) VALUES (1, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET projeto = excluded.projeto, saida = excluded.saida, quem = excluded.quem, em = excluded.em'),
     um: db.prepare(`SELECT ${LINHA} FROM filmes_pastas WHERE filme = ?`),
-    todas: db.prepare(`SELECT ${LINHA} FROM filmes_pastas ORDER BY filme`),
+    todas: db.prepare(`SELECT ${LINHA} FROM filmes_pastas ORDER BY filme LIMIT ?`),
     inserir: db.prepare('INSERT INTO filmes_pastas (filme, titulo, ano, projeto, saida, em, projeto_a_mao, saida_a_mao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     sincronizar: db.prepare('UPDATE filmes_pastas SET titulo = ?, ano = ?, projeto = ?, saida = ?, em = ? WHERE filme = ?'),
     aMao: db.prepare('UPDATE filmes_pastas SET projeto_a_mao = ?, saida_a_mao = ?, projeto_titulo_antigo = ?, saida_titulo_antigo = ?, conferir_titulo = ? WHERE filme = ?'),
@@ -179,7 +179,7 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
     const r = regra();
     const conta = { filmes: 0, automaticos: 0, comAMao: 0, projeto: { automatico: 0, aMao: 0 }, saida: { automatico: 0, aMao: 0 } };
     emTransacao(db, () => {
-      for (const l of q.todas.all()) {
+      for (const l of q.todas.all(-1)) {
         const f = comoNoCadastro(oFilme(l, null));
         const auto = caminhosAutomaticos(f, r, agora());
         const projeto = caminhoAMao(l.projeto, auto.projeto, f, agora());
@@ -214,19 +214,19 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
       }
     },
     /** Todos os filmes gravados, com o caminho que vale pelo filme gravado: [{ filme, projeto, saida }] (o espelho
-        inteiro, #315, e o autocompletar). Só calcula. */
-    todas: () => {
+        inteiro, #315, e o autocompletar). Só calcula. @param ate quantos, no máximo (-1: sem limite) */
+    todas: (ate = -1) => {
       const r = regra();
       // os tokens do dia são o mês e o ano
       const mes = agora().toLocaleDateString('sv').slice(0, 7);
-      return q.todas.all().map((l) => ({ filme: l.filme, ...caminhosGravados(JSON.stringify([l.titulo, l.ano, l.projeto_a_mao, l.saida_a_mao, r.projeto, r.saida, mes])) }));
+      return q.todas.all(ate).map((l) => ({ filme: l.filme, ...caminhosGravados(JSON.stringify([l.titulo, l.ano, l.projeto_a_mao, l.saida_a_mao, r.projeto, r.saida, mes])) }));
     },
     /** Muda a regra: o caminho automático de todos os filmes acompanha (o à mão fica). @returns quantos mudaram */
     mudarRegra(nova, quem = null) {
       const r = lerRegraDosFilmes(nova);
       if (!r) throw new Error('A regra vai com o Projeto e o Output, em texto.');
       q.gravarRegra.run(r.projeto, r.saida, quem, agora().toISOString());
-      return acompanhar(q.todas.all().map((l) => ({ l })), r).mudadas.length;
+      return acompanhar(q.todas.all(-1).map((l) => ({ l })), r).mudadas.length;
     },
     /**
      * Os caminhos dos filmes que valem agora ({ id: CaminhosDoFilme }), pelo título e pelo ano de `doCadastro` (as

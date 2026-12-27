@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -90,9 +90,15 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
 }
 
 let parar: (() => Promise<void>) | null = null;
+// as exibições daqui são de 26/12 a 31/12: com o relógio de verdade, as que passam deixam de virar card
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-12-20T12:00:00-03:00'));
+});
 afterEach(async () => {
   await parar?.();
   parar = null;
+  vi.useRealTimers();
 });
 
 type Evento = { tipo: string; acao: string; depois: string | null };

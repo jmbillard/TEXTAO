@@ -46,6 +46,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
 const { abrirTela } = require('./chegar.cjs');
+const { hoje, aoMeioDia } = require('./dia.cjs');
 const { novoRoteiroNaEscrita, pracaDaClaquete } = require('./escrita/comum.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
@@ -82,7 +83,6 @@ const TELAS_FORA_DA_DEMO = ['filmes'];
 const ID = 'feito-na-demonstracao';
 
 const FUSO = 'America/Sao_Paulo';
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 
@@ -100,7 +100,7 @@ async function subirADemonstracao() {
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-demo-e2e-'));
   const porta = await portaLivre();
   const log = [];
-  const processo = spawn(process.execPath, ['--no-warnings', join(RAIZ, 'servidor', 'index.mjs')], {
+  const processo = spawn(process.execPath, ['--no-warnings', '--require', join(__dirname, 'meio-dia.cjs'), join(RAIZ, 'servidor', 'index.mjs')], {
     cwd: RAIZ,
     env: {
       PATH: process.env.PATH,
@@ -223,6 +223,8 @@ async function abrir(navegador, url, hash, quem, { comTour = false, ...opcoes } 
     tema: 'escuro',
     contexto: { viewport: { width: 1440, height: 1000 }, timezoneId: FUSO, locale: 'pt-BR', ...vistos, ...opcoes },
     async antes({ ctx }) {
+      // quem olha o tour fica no relógio de verdade: o tour não depende do dia da pauta
+      if (!comTour) await aoMeioDia(ctx);
       if (!quem) return;
       const r = await ctx.request.post(`${url}api/demo/entrar`, { data: { senha: SENHA, pessoa: quem } });
       assert.equal(r.status(), 200, `entrar como ${quem}`);

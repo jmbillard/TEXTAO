@@ -55,6 +55,8 @@
   .juntar-cabeca, .juntar-sem { display: none; }
   .juntar-parte { padding: 8px 0 0; }
   .juntar-valor::before { content: attr(data-coluna); font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+  /* a pessoa embaixo do nome da coluna, sem subir em cima dele */
+  .juntar-valor > .cu-pessoas { margin-top: 0; }
 }
 @media (max-width: 600px) {
   .juntar-valor > .artes.so-lista.pa-artes li.pa-arte { padding-left: 10px; }

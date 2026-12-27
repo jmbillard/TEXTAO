@@ -33,7 +33,7 @@ const TELAS = {
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
-    baterias: ['producoes', 'quadro-das-producoes', 'arrastar-para-juntar', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais'],
+    baterias: ['producoes', 'quadro-das-producoes', 'arrastar-para-juntar', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais', 'pecas-que-se-cobrem'],
   },
   card: {
     fontes: ui(
@@ -64,7 +64,7 @@ const TELAS = {
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [
-      'folha-alinhada', 'escrita', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
+      'folha-alinhada', 'escrita', 'pecas-que-se-cobrem', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
     ],
   },
   fila: {
@@ -142,7 +142,7 @@ const COMUNS = ui(
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
-const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs'];
+const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs', 'dia.cjs', 'meio-dia.cjs'];
 const PRIMEIRA_DA_AJUDA = { 'chegar.cjs': 'abrir-o-card' };
 
 /** Os arquivos que são só de uma bateria (a conferência que ela chama): mexeu neles, roda a bateria. */
