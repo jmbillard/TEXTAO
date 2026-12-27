@@ -353,6 +353,11 @@ const Rotulo = ({ x, y, children }: { x: number; y: number; children: string }) 
   </text>
 );
 
+/** O nome na lápide: menor que o resto do giz, para caber embaixo do rótulo PROD. sem encostar nele. */
+const TAM_DO_NOME = 14;
+/** Quanto o nome ocupa, por alto (a maiúscula é mais larga): o que passa da linha se aperta nela. */
+const larguraDoNome = (nome: string) => [...nome].reduce((n, c) => n + (/\p{Lu}/u.test(c) ? 0.7 : 0.55), 0) * TAM_DO_NOME;
+
 function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova' | 'fora'; lapide?: Lapide }) {
   const mao = criarMao();
   const risco = (x: number, y: number, w: number) => <Traco d={mao([[x, y], [x + w * 0.3, y - 3], [x + w * 0.6, y + 2], [x + w, y - 2]], 1.4)} cor="var(--lq-giz)" larg={2} />;
@@ -416,7 +421,7 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova' | 
     const prod = nome.length > 24 ? `${nome.slice(0, 23)}…` : nome;
     s = (
       <>
-        <Giz x={102} y={114} largura={prod.length > 16 ? 160 : undefined}>{prod}</Giz>
+        <Giz x={102} y={115} tam={TAM_DO_NOME} largura={larguraDoNome(prod) > 160 ? 160 : undefined}>{prod}</Giz>
         <Giz x={102} y={154}>{data || '—'}</Giz>
         <Giz x={196} y={154}>1</Giz>
         <text className="lq-nota" x={102} y={194} style={{ fontSize: 19 }}>
@@ -448,7 +453,7 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova' | 
       <rect x={90} y={86} width={182} height={114} rx={5} fill="var(--lq-lousa)" />
       <circle cx={96} cy={70} r={2.4} fill="var(--lq-giz)" />
       <path d="M90 120 H272 M90 160 H272 M186 120 V160" stroke={g} strokeWidth={1} />
-      <Rotulo x={100} y={100}>PROD.</Rotulo>
+      <Rotulo x={100} y={97}>PROD.</Rotulo>
       <Rotulo x={100} y={134}>{comLapide ? 'DATA' : 'CENA'}</Rotulo>
       <Rotulo x={196} y={134}>TAKE</Rotulo>
       <Rotulo x={100} y={174}>{comLapide ? 'CORTE' : 'DATA'}</Rotulo>

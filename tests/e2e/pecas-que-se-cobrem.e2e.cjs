@@ -1,18 +1,22 @@
-// Três peças que se cobriam no app (achadas na revisão das capturas do catálogo, #642) e a pílula cortada:
+// As peças que se cobriam, encostavam ou saíam tortas no app (achadas na revisão das capturas do catálogo, #642):
 // - o balão da nota sem nota, para quem só lê: o × fica ao lado do texto;
 // - o cartão Tempo da escrita, com o pino da arte junto do limite: o pino não cobre o rótulo da duração;
 // - a lista do título da folha: a linha escolhida fica dentro da caixa;
-// - a claquete da escrita: "classificação?" e "duração?" saem inteiros.
+// - a claquete da escrita: "classificação?" e "duração?" saem inteiros;
+// - as bolinhas dos designers do card, com 2 e com 5 pessoas: nenhuma cobre a vizinha, e todas cabem no card;
+// - o menu do tipo do trecho (a grade) e o menu em lista: o nome do palpite começa onde começam os dos vizinhos;
+// - a lápide do link quebrado: o nome da claquete não encosta no rótulo PROD., também quando é comprido.
 //
 // NODE_PATH=$(npm root -g) npm run e2e:pecas-que-se-cobrem            o Clássico, claro e escuro, em 1440, 1280 e 390
 // CAPTURAS=pasta …                                                    os cinco estilos, com as imagens (densidade 2)
+// SO=nota,regua,listaEPilula,bolinhas,menuDoPalpite,lapide …         só esses casos
 // SO_CAPTURAR=1 …                                                     não confere (as imagens de antes do conserto)
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { ESTILOS } = require('./variantes.cjs');
 // o servidor dos temas: já tem a designer com o cadastro, a redatora (que só lê o card) e as Produções
-const { montar, LIA, RITA } = require('./temas.cjs');
+const { montar, CHEFE, LIA, RITA } = require('./temas.cjs');
 
 let chromium;
 try {
@@ -24,9 +28,12 @@ try {
 
 const CAPTURAS = process.env.CAPTURAS || '';
 const SO_CAPTURAR = !!process.env.SO_CAPTURAR;
+const SO = process.env.SO?.split(',');
 const VOCAB = { programas: [{ nome: 'Novela do Vento', chaves: ['VENTO'], categoria: 'Novelas' }], redatores: [], editores: [], pauta: [] };
 const COM_A_REGUA = 'roteiro-da-regua';
 const VAZIO = 'roteiro-vazio';
+const EM_PALPITE = 'roteiro-em-palpite';
+const CINCO = ['Lia Moraes', 'Dora Lima', 'Wanda Matos', 'Mauro Mendes', 'Gil Costa'];
 const LARGURAS = [1440, 1280, 390];
 
 const de = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
@@ -46,6 +53,9 @@ async function semear(s) {
   const grava = s.db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em, escrito) VALUES (?, ?, 'Rita Sousa', ?, ?, ?, ?, 'sendo-escrito')");
   grava.run(COM_A_REGUA, RITA, JSON.stringify({ titulo: 'VENTO 5/12', programa: 'Novela do Vento', praca: 'SP', duracaoAlvoSeg: 30, duracaoModo: 'fechar' }), JSON.stringify(DOC), agora, agora);
   assert.equal((await fetch(`${s.api}/roteiros-escritos`, { method: 'POST', headers: de(RITA), body: JSON.stringify({ id: VAZIO }) })).status, 201);
+  grava.run(EM_PALPITE, RITA, JSON.stringify({ titulo: 'VENTO 6/12', programa: 'Novela do Vento' }), JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', attrs: { tipo: 'locucao', confirmado: false }, content: [fala('NESTE SÁBADO, A FINAL.')] }] }), agora, agora);
+  const designers = s.db.prepare('UPDATE producoes SET designers = ? WHERE claquete LIKE ?');
+  assert.equal(designers.run(JSON.stringify(CINCO), 'Novela Sinfonia%').changes, 1);
   // a Produção que a Lia está fazendo ganha uma alteração, sem nota
   const { id } = s.db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Cozinha de Vó%'").get();
   const r = await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: de(LIA), body: JSON.stringify({ producao: id, arte: 'trocar o selo', acao: 'incluir', alteracao: true }) });
@@ -169,6 +179,85 @@ async function listaEPilula(navegador, s, v, nome) {
   await ctx.close();
 }
 
+async function bolinhas(navegador, s, v, nome) {
+  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: LIA, hash: '#/designer/producoes' });
+  await p.locator('.prod-bolinhas .prod-bolinha-resto >> visible=true').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => {
+    const grupos = [...document.querySelectorAll('.prod-card .prod-bolinhas')].filter((g) => g.offsetWidth);
+    const ruins = [];
+    for (const g of grupos) {
+      const card = g.closest('.prod-card').getBoundingClientRect();
+      const caixas = [...g.querySelectorAll('.cu-bolinha')].map((b) => b.getBoundingClientRect());
+      caixas.forEach((c, i) => {
+        if (i && c.left < caixas[i - 1].right - 0.5) ruins.push(`a ${i + 1}ª embaixo da ${i}ª: ${g.closest('.prod-card').textContent.slice(0, 30)}`);
+        if (c.right > card.right + 0.5 || c.left < card.left - 0.5) ruins.push(`a ${i + 1}ª fora do card`);
+      });
+    }
+    return { ruins, mais: Math.max(0, ...grupos.map((g) => g.querySelectorAll('.cu-bolinha').length)) };
+  });
+  await capturar(p.locator('.prod-card:has(.prod-bolinhas .cu-bolinha + .cu-bolinha) >> visible=true').first(), `bolinhas-${nome}`);
+  assert.ok(r.mais >= 2, `${nome}: há card com mais de uma bolinha (${r.mais})`);
+  confere(!r.ruins.length, `${nome}: ${r.ruins.join('; ')}`);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+/** Onde o nome começa em cada item, a partir da borda dele; só os itens de linha, da mesma lista ou da mesma grade. */
+const comecos = (lista) =>
+  lista.evaluate((l) =>
+    [...l.querySelectorAll('.menu-item')].filter((i) => i.offsetWidth && i.querySelector('.menu-ico, svg')).map((i) => ({ palpite: i.classList.contains('palpite'), x: Math.round((i.querySelector('.menu-texto').getBoundingClientRect().left - i.getBoundingClientRect().left) * 10) / 10 })),
+  );
+
+async function menuDoPalpite(navegador, s, v, nome) {
+  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: RITA, hash: `#/roteiros/${EM_PALPITE}` });
+  const trecho = p.locator('.texto-escrita > p').first();
+  await trecho.waitFor({ timeout: 30000 });
+  await p.waitForTimeout(900);
+  await trecho.evaluate((e) => {
+    const b = e.getBoundingClientRect();
+    e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 30, clientY: b.top + b.height / 2 }));
+  });
+  const grade = p.locator('.menu-da-folha .menu-grade');
+  await grade.waitFor({ timeout: 10000 });
+  await p.waitForTimeout(300);
+  const naGrade = await comecos(grade);
+  await capturar(p.locator('.menu-da-folha'), `menu-${nome}`);
+  await ctx.close();
+  const daVitrine = await abrir(navegador, s, { ...v, email: CHEFE, hash: '#/vitrine/MenuDeContexto' });
+  const lista = daVitrine.p.locator('#peca-MenuDeContexto .menu-de-contexto:has(.palpite)');
+  await lista.waitFor({ timeout: 30000 });
+  await daVitrine.p.waitForTimeout(500);
+  const naLista = await comecos(lista);
+  await daVitrine.ctx.close();
+  for (const [onde, itens] of [['na grade', naGrade], ['na lista', naLista]]) {
+    assert.equal(itens.filter((i) => i.palpite).length, 1, `${nome}: um palpite ${onde}`);
+    confere(new Set(itens.map((i) => i.x)).size === 1, `${nome}: os nomes ${onde} começam em lugares diferentes: ${JSON.stringify(itens)}`);
+  }
+  assert.deepEqual(erros, []);
+}
+
+async function lapide(navegador, s, v, nome) {
+  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: CHEFE, hash: '#/vitrine/LinkQuebrado' });
+  const cenas = p.locator('#peca-LinkQuebrado .lq-cena:has(.lq-nota[x="102"])');
+  await cenas.first().waitFor({ timeout: 30000 });
+  await p.waitForTimeout(500);
+  const vaos = await cenas.evaluateAll((l) =>
+    l.map((c) => {
+      const giz = c.querySelector('.lq-giz');
+      const caixa = giz.getBBox();
+      // a letra maiúscula ocupa uns 73% do corpo, acima da linha de base
+      const topo = Number(giz.getAttribute('y')) - parseFloat(getComputedStyle(giz).fontSize) * 0.8;
+      return { vao: topo - Number(c.querySelector('.lq-rotulo').getAttribute('y')), passa: caixa.x + caixa.width > 268 };
+    }),
+  );
+  await capturar(cenas.last(), `lapide-${nome}`);
+  assert.equal(vaos.length, 2, `${nome}: a lápide curta e a comprida`);
+  confere(vaos.every((x) => x.vao >= 4 && !x.passa), `${nome}: o nome encosta no PROD. ou passa da claquete: ${JSON.stringify(vaos)}`);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
 (async () => {
   const s = await montar();
   await semear(s);
@@ -181,17 +270,18 @@ async function listaEPilula(navegador, s, v, nome) {
         for (const largura of LARGURAS) {
           const v = { estilo, modo, largura };
           const nome = `${largura}-${estilo}-${modo}`;
-          for (const caso of [nota, regua, listaEPilula]) {
+          for (const caso of [nota, regua, listaEPilula, bolinhas, menuDoPalpite, lapide].filter((c) => !SO || SO.includes(c.name))) {
             try {
               await caso(navegador, s, v, nome);
             } catch (e) {
-              falhas.push(e.message.split('\n')[0]);
+              falhas.push(`${caso.name}: ${e.message.split('\n')[0]}`);
+              console.log(`✘ ${falhas.at(-1)}`);
             }
           }
           console.log(`… ${nome}`);
         }
     assert.deepEqual(falhas, []);
-    console.log('✔ o × ao lado de "sem nota", o rótulo da duração livre do pino, a lista dentro da caixa e as pílulas da claquete inteiras');
+    console.log('✔ o × ao lado de "sem nota", o rótulo da duração livre do pino, a lista dentro da caixa, as pílulas da claquete inteiras, as bolinhas lado a lado, o palpite alinhado e a lápide sem encostar');
   } catch (e) {
     falhou = true;
     console.error(e);

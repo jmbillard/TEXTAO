@@ -162,9 +162,6 @@
 .vitrine-palco .pagina { min-height: 0; padding: 0; }
 .vitrine-ficha-larga .ficha-filme-campo:first-child { flex: 1 1 auto; }
 .vitrine-menu { position: relative; width: 100%; min-height: 130px; }
-/* a Lista das Produções ocupa a janela inteira no app: aqui, na largura dela, reduzida para caber (como a barra da fileira) */
-.vitrine-janela { width: 1040px; max-width: none; zoom: 0.66; }
-.vitrine-palco > .vitrine-janela { max-width: none; }
 /* #643: na folha a lista tem 300 px no mínimo; na variação estreita, a largura do palco */
 .vitrine-palco .lista-da-claquete.em-linha { min-width: 0; max-width: 100%; }
 /* #643: com o índice ao lado, o palco é estreito numa janela larga: as Produções das Pendências no arranjo do celular */
@@ -172,6 +169,9 @@
   .vitrine-palco .pd-producao { grid-template-columns: minmax(0, 1fr); }
   .vitrine-palco .pd-producao-seletores { flex-wrap: wrap; }
 }
+/* a Lista das Produções ocupa a janela inteira no app: aqui, na largura em que as colunas cabem, um pouco reduzida */
+.vitrine-janela { width: 860px; max-width: none; zoom: 0.82; }
+.vitrine-palco > .vitrine-janela { max-width: none; }
 /* o caminho em linhas ocupa a largura do cartão da Configuração; solto no palco, encolhia e quebrava as palavras */
 .vitrine-caminho { width: 520px; max-width: 100%; }
 /* o balão em linha, no palco do celular: o pé quebra a linha antes de partir o "Cancelar" */

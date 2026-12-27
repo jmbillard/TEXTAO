@@ -26,6 +26,7 @@ import {
 } from '../filmes/sequencia';
 import { anotacao, AvisoDoPreparo, estadoDoCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
 import { CriacaoDosCards } from './CriacaoDosCards';
+import { CapaDoBanco } from './GradeDoBanco';
 import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BotaoDeIncluir } from './pecas';
@@ -564,12 +565,7 @@ function CardDoFilme({
         <div className={`cc-opcoes ${pergunta}`} role="group" aria-label={nota ?? 'A pergunta'}>
           {opcoes.map((o, k) => (
             <button key={k} disabled={respondendo || !!soVeAPrevia()} title={soVeAPrevia()} onClick={() => void responda(o.m)}>
-              {o.poster !== undefined &&
-                (o.poster ? (
-                  <img src={posterDoFilme(o.poster)} alt="" onError={(e) => e.currentTarget.classList.add('sem')} />
-                ) : (
-                  <span className="sem" />
-                ))}
+              {o.poster !== undefined && <CapaDoBanco imagem={o.poster && posterDoFilme(o.poster)} icone="filme" proporcao="poster" />}
               <span>{o.rotulo}</span>
               {o.ano !== undefined && <small>{o.ano ?? '—'}</small>}
               {o.nota && <small>({o.nota})</small>}

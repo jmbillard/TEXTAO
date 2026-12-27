@@ -70,6 +70,23 @@ describe('a prova de que a checagem pega (#642)', () => {
     expect(await hashDe(`${CSS} .caixa { color: #fffefb; }`)).toBe(await hashDe(`${CSS} .caixa { color: #FFFEFB; }`));
   });
 
+  it('acusa a regra de filho direto, de vizinho e de `:has`, que casam pelo lugar', async () => {
+    const antes = await hashDe(CSS);
+    for (const seletor of ['.vitrine-peca > .caixa', 'article>p', '.vitrine-grupo > * > .caixa', '.vitrine-peca:has(> .caixa) p']) expect(await hashDe(`${CSS} ${seletor} { padding: 2px; }`), seletor).not.toBe(antes);
+    for (const seletor of ['.vitrine-grupo > .caixa', '.fora + .caixa', 'section > p']) expect(await hashDe(`${CSS} ${seletor} { padding: 2px; }`), seletor).toBe(antes);
+  });
+
+  it('deixa passar a regra repetida e o mesmo valor escrito de outro jeito', async () => {
+    const com = (regra: string, antes = '') => hashDe(`${antes} ${CSS} ${regra}`);
+    const caixa = '.caixa { color: #ffffff; opacity: 0.5; transition: none; font-family: Inter, serif; }';
+    expect(await com(`${caixa} .caixa { color: #ffffff; }`)).toBe(await com(caixa));
+    expect(await com(`* { margin: 0; } ${caixa} * { margin: 0; }`)).toBe(await com(`* { margin: 0; } ${caixa}`));
+    expect(await com('.caixa{color:#FFF;opacity:.5;font-family:Inter,serif}')).toBe(await com(caixa));
+    expect(await com(`${caixa} .caixa { color: #fffffe; }`)).not.toBe(await com(caixa));
+    // a repetida que volta a valer por cima de outra muda a imagem
+    expect(await com('.caixa { margin: 1px; } .caixa { margin: 2px; } .caixa { margin: 1px; }')).not.toBe(await com('.caixa { margin: 1px; } .caixa { margin: 2px; }'));
+  });
+
   it('da animação, só o último quadro que ela segura', async () => {
     const com = (fim: string, enchimento = 'both', duracao = '1s') => hashDe(`${CSS} .caixa { animation: entra ${duracao} ${enchimento}; } @keyframes entra { from { opacity: 0; } to { opacity: ${fim}; } }`);
     const antes = await com('1');

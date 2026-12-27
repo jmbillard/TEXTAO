@@ -124,10 +124,27 @@ export interface Folha {
   quadros: Map<string, string[]>;
 }
 
-/** As declarações que aparecem numa imagem parada; as cores em hexadecimal, em minúsculas (maiúscula não muda a cor). */
+/** O mesmo valor escrito de outro jeito não muda a imagem: a cor em minúsculas e por extenso (`#FFF` e `#ffffff`), o zero
+    antes do ponto (`.5` e `0.5`) e o espaço depois da vírgula. O texto entre aspas fica como está. */
+const mesmoValor = (d: string) =>
+  d
+    .split(/("[^"]*"|'[^']*')/)
+    .map((p, i) =>
+      i % 2
+        ? p
+        : p
+            .replace(/\s+/g, ' ')
+            .replace(/\s*,\s*/g, ', ')
+            .replace(/(^|[^\w.])\.(\d)/g, '$10.$2')
+            .replace(/#[0-9a-f]{3,8}\b/gi, (cor) => (cor.length < 6 ? cor.replace(/[0-9a-f]/gi, '$&$&') : cor).toLowerCase()),
+    )
+    .join('')
+    .replace(/^([\w-]+)\s*:\s*/, '$1: ');
+
+/** As declarações que aparecem numa imagem parada. */
 const declaracoesDe = (corpo: string) =>
   partes(corpo, ';')
-    .map((d) => d.replace(/\s+/g, ' ').replace(/#[0-9a-f]{3,8}\b/gi, (cor) => cor.toLowerCase()))
+    .map(mesmoValor)
     .filter((d) => !NAO_APARECE.test(d));
 
 const ultimoQuadro = (corpo: string) => blocos(corpo).flatMap((q) => (partes(q.cabeca, ',').some((p) => p === 'to' || p === '100%') ? declaracoesDe(q.corpo) : []));
@@ -155,7 +172,7 @@ export function lerFolha(css: string[] = arquivosNaOrdem().map((f) => readFileSy
           const semTema = completo.replace(/:not\(\[data-(theme|estilo)[^\]]*\]\)/g, '').replace(/\[data-theme=[^\]]*\]/g, '');
           if (SO_NO_GESTO.test(semTema.replace(/:not\([^()]*\)/g, ''))) continue;
           const pseudo = (semTema.match(PSEUDO) ?? []).join('');
-          const seletor = semTema.replace(PSEUDO, '').replace(/(^|[\s>+~])(?=$|[\s>+~])/g, '$1*').trim() || '*';
+          const seletor = semTema.replace(PSEUDO, '').trim().replace(/\s*([>+~])\s*/g, '$1').replace(/(^|[\s>+~])(?=$|[\s>+~])/g, '$1*') || '*';
           regras.push({ seletor, pseudo, condicao: `${condicao}${tema}`.trim(), declaracoes, peso: peso(completo), ordem, reduzido });
         }
       }

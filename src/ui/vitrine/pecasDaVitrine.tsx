@@ -1540,7 +1540,12 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('ver como', () => (
         <ComValor<{ id: string; nome: string; permissoes: [] } | null> inicial={null}>
-          {(p, m) => <SeletorDeArea papeis={[{ id: 'designer', nome: 'Designer', permissoes: [] }, { id: 'redator', nome: 'Redator', permissoes: [] }]} atual={p} trocar={(x) => m(x as never)} />}
+          {(p, m) => (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+              <Marca />
+              <SeletorDeArea papeis={[{ id: 'designer', nome: 'Designer', permissoes: [] }, { id: 'redator', nome: 'Redator', permissoes: [] }]} atual={p} trocar={(x) => m(x as never)} />
+            </div>
+          )}
         </ComValor>
       )),
     ],
@@ -1824,6 +1829,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('o servidor fora do ar', () => <LinkQuebrado caso={{ tipo: 'erro' }} voltar={nada} destino="Fila" tentar={nada} />, { largo: true }),
       v('a aba Filmes desligada', () => <LinkQuebrado caso={{ tipo: 'desligada', mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.' }} voltar={nada} destino="Prévias" />, { largo: true }),
       v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
+      v('apagado, com o nome comprido na lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'FESTA(ORQUESTRA NO CORETO)06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
     ],
   },
   FaixaDoApagado: {
@@ -2040,16 +2046,18 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     variacoes: [
       v('sobe do pé', () => (
-        <ComValor inicial={false}>
+        <ComValor<boolean> inicial>
           {(a, m) => (
-            <div style={{ position: 'relative', height: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-              <p style={{ margin: 0, padding: 16 }}>O corpo do card fica onde está.</p>
-              <CaixaQueSobe aberta={a} fechar={() => m(false)} controle="vitrine-sobe">
-                <div style={{ overflowY: 'auto', padding: 16 }}>
-                  <LinhaDoTempoDoCard id="vitrine-sobe-tempo" naCaixa itens={ITENS_DO_TEMPO} aberta={a} alternar={() => m(!a)} pessoa={pessoaDe} />
-                </div>
-              </CaixaQueSobe>
-              <button type="button" id="vitrine-sobe" className="botao-texto" aria-expanded={a} onClick={() => m(!a)} style={{ alignSelf: 'flex-start', margin: 12 }}>
+            <div style={{ width: '100%', maxWidth: 520 }}>
+              <div style={{ position: 'relative', height: 340 }}>
+                <p style={{ margin: 0, padding: 16 }}>O corpo do card fica onde está.</p>
+                <CaixaQueSobe aberta={a} fechar={() => m(false)} controle="vitrine-sobe">
+                  <div style={{ overflowY: 'auto', padding: 16 }}>
+                    <LinhaDoTempoDoCard id="vitrine-sobe-tempo" naCaixa itens={ITENS_DO_TEMPO} aberta={a} alternar={() => m(!a)} pessoa={pessoaDe} />
+                  </div>
+                </CaixaQueSobe>
+              </div>
+              <button type="button" id="vitrine-sobe" className="botao-texto" aria-expanded={a} onClick={() => m(!a)} style={{ margin: 12 }}>
                 Linha do tempo
               </button>
             </div>

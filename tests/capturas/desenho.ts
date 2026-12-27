@@ -42,6 +42,23 @@ function matchMediaDe(reduzido: boolean) {
 /** O que muda com a ordem da montagem: os ids que o React e as peças geram. */
 const semVariaveisDaRodada = (t: string) => t.replace(/(«|:|_)r[0-9a-z]*(»|:|_)/g, '#').replace(/blob:[^\s"')]+/g, 'blob:');
 
+/** As propriedades que uma mexe na outra (`font` muda o `line-height`), pelo começo do nome. */
+const JUNTAS: Record<string, string> = { line: 'font', top: 'inset', right: 'inset', bottom: 'inset', left: 'inset', row: 'grid', column: 'grid', gap: 'grid', align: 'place', justify: 'place' };
+const familia = (d: string) => {
+  const nome = /\{(--[\w-]+|-?[a-z]+)[^{]*$/.exec(d)?.[1] ?? 'all';
+  return JUNTAS[nome] ?? nome;
+};
+
+/** Tira a declaração repetida, que não muda a imagem. Fica a que volta a valer por cima de outra da mesma família. */
+function semRepetidas(estilo: string[]): string[] {
+  const saida: string[] = [];
+  for (const d of estilo) {
+    const antes = saida.lastIndexOf(d);
+    if (antes < 0 || saida.slice(antes + 1).some((o) => familia(o) === familia(d) || familia(o) === 'all')) saida.push(d);
+  }
+  return saida;
+}
+
 export function desenhista(folha: Folha = lerFolha()) {
   const indice = indexar(folha.regras);
   const usados = (texto: string) => [...texto.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
@@ -81,7 +98,7 @@ export function desenhista(folha: Folha = lerFolha()) {
         .sort();
       atributos.forEach((a) => usados(a).forEach((u) => pedidos.add(u)));
       const valor = e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement ? `valor=${e.value}` : '';
-      linhas.push(`${fundo} ${e.localName} ${atributos.join(' ')} ${valor} ${estilo.join('')}`);
+      linhas.push(`${fundo} ${e.localName} ${atributos.join(' ')} ${valor} ${semRepetidas(estilo).join('')}`);
       let texto = '';
       const soltar = () => {
         if (texto) linhas.push(`${fundo + 1} "${texto}`);
@@ -98,7 +115,7 @@ export function desenhista(folha: Folha = lerFolha()) {
     };
     andar(document.documentElement, 0);
     for (const t of pedidos) for (const d of tokens.get(t) ?? []) usados(d).forEach((u) => pedidos.add(u));
-    const definidos = [...pedidos].sort().map((t) => `${t} ${[...new Set(tokens.get(t))].join('')}`);
+    const definidos = [...pedidos].sort().map((t) => `${t} ${semRepetidas(tokens.get(t) ?? []).join('')}`);
     return semVariaveisDaRodada([...linhas, ...definidos].join('\n'));
   }
 
