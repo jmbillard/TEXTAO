@@ -77,12 +77,22 @@ describe('o dia de referência é o do próprio registro', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2027-08-10T12:00:00-03:00'));
   });
-  it('a Produção de dezembro lida em agosto continua em dezembro do ano dela, e a grade também', async () => {
-    expect(diaNoAr(null, 'Festa 26/12', '2026-12-20T12:00:00.000Z')).toBe('2026-12-26');
-    const pedidos: string[] = [];
-    const producoes = { uma: () => ({ claquete: 'Festa 26/12', atracao: 'Festa', entradaEm: null, criadaEm: '2026-12-20T12:00:00.000Z' }) };
-    await criarFilmeDoAnexo({ producoes, trello: () => ({ exibicoesDoDia: async (dia: string) => (pedidos.push(dia), null) }) }).pelaGrade('p1');
-    expect(pedidos).toEqual(['2026-12-26']);
+  it('a Produção de dezembro lida em agosto continua em dezembro do ano dela', () => expect(diaNoAr(null, 'Festa 26/12', '2026-12-20T12:00:00.000Z')).toBe('2026-12-26'));
+  it('o filme da grade conta o ano de hoje, e a exibição gravada no mesmo dia vale antes', async () => {
+    const diaPedido = async (hoje: string, claquete: string, exibicaoEm: string | null = null) => {
+      const pedidos: string[] = [];
+      const producoes = { uma: () => ({ claquete, atracao: 'Festa', entradaEm: '2026-06-20T12:00:00.000Z', criadaEm: '2026-06-20T12:00:00.000Z', exibicaoEm }) };
+      const trello = () => ({ exibicoesDoDia: async (dia: string) => (pedidos.push(dia), null) });
+      await criarFilmeDoAnexo({ producoes, trello }).pelaGrade('p1', new Date(`${hoje}T12:00:00-03:00`));
+      return pedidos.join();
+    };
+    // a Produção entrou em junho: o ano não sai dela
+    expect(await diaPedido('2026-12-28', 'Festa 2/1')).toBe('2027-01-02');
+    expect(await diaPedido('2027-01-01', 'Festa 26/12')).toBe('2026-12-26');
+    // às 23h de 26/12/2026 em Brasília, já é dia 27 em UTC
+    expect(await diaPedido('2027-08-10', 'Festa 26/12', '2026-12-27T02:00:00.000Z')).toBe('2026-12-26');
+    // o card mudou de dia: a gravada é do dia velho
+    expect(await diaPedido('2026-12-28', 'Festa 2/1', '2026-12-26')).toBe('2027-01-02');
   });
   it('mexer no título sem trocar o dia não troca o ano da exibição gravada; o dia novo segue a regra', () => {
     expect(exibicaoDoTitulo('FESTA(PROLOGO) 26/12', new Date(), '2026-12-26')).toEqual({ dataExibicao: '2026-12-26' });

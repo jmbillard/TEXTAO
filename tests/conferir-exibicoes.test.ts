@@ -24,12 +24,18 @@ it('aponta a exibição a mais de 9 meses da criação, na Produção ou no Rote
   nova.run('sem-data', 'Festa SP', null, null, '2026-01-02T12:00:00.000Z');
   const tudo = () => JSON.stringify([db.prepare('SELECT * FROM producoes ORDER BY id').all(), db.prepare('SELECT * FROM roteiros').all()]);
   const antes = tudo();
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', 'servidor/conferir-exibicoes.mjs'], { env: { ...process.env, DADOS: pasta }, encoding: 'utf8' });
-  expect(r.stdout.trim().split('\n')).toEqual([
+  const rodar = () => spawnSync(process.execPath, ['--experimental-strip-types', 'servidor/conferir-exibicoes.mjs'], { env: { ...process.env, DADOS: pasta }, encoding: 'utf8' }).stdout;
+  const r = rodar();
+  expect(r.trim().split('\n')).toEqual([
     'do-roteiro  Festa 2/1 SP  criada em 2025-12-28, exibição em 2025-01-02 (-360 dias, gravada: Roteiro)',
     'errada  Festa 26/12 SP  criada em 2026-01-02, exibição em 2026-12-26 (358 dias, gravada: Produção)',
     '2 com a exibição a mais de 9 meses da criação. Nada foi mudado.',
   ]);
   expect(tudo()).toBe(antes);
+
+  // o banco de antes da coluna `apagada`: a mesma lista, e a coluna não é criada
+  db.exec('ALTER TABLE producoes DROP COLUMN apagada');
+  expect(rodar()).toBe(r);
+  expect(db.prepare("SELECT 1 FROM pragma_table_info('producoes') WHERE name = 'apagada'").get()).toBeUndefined();
   db.close();
 });

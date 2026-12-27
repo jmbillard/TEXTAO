@@ -15,10 +15,12 @@ const diaDe = (gravado) => (/^\d{4}-\d{2}-\d{2}$/.test(gravado ?? '') ? gravado 
  * @returns [{ id, claquete, criada, exibicao, dias (negativos: antes da criação), de ('Produção' | 'Roteiro') }]
  */
 export function exibicoesLonge(db) {
+  // o banco de antes do apagar não tem a coluna, e aqui nada se migra
+  const temApagada = !!db.prepare("SELECT 1 FROM pragma_table_info('producoes') WHERE name = 'apagada'").get();
   return db
     .prepare(
       `SELECT p.id, p.claquete, p.criada_em, p.exibicao_em, CASE WHEN json_valid(r.meta) THEN json_extract(r.meta, '$.dataExibicao') END AS do_roteiro
-       FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id WHERE p.apagada IS NULL ORDER BY p.criada_em, p.id`,
+       FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id ${temApagada ? 'WHERE p.apagada IS NULL' : ''} ORDER BY p.criada_em, p.id`,
     )
     .all()
     .flatMap((l) => {
