@@ -280,6 +280,21 @@ PROMEIRO_TEMPOS=sempre
 # o perfil da CPU do toque (abre no DevTools; com `npx vite build --minify false` os nomes ficam legíveis)
 SEM_BUILD=1 SO=card RODADAS=1 PERFIL=/tmp/perfil NODE_PATH=$(npm root -g) npm run medir:telas
 
+# as jornadas (trocar de tela, abrir card, digitar, buscar, trocar de semana, arrastar) com uma massa grande de dados
+# (scripts/massa: 8.000 Produções, 16.000 linhas de pauta, 24.000 artes, 3.000 filmes, nomes inventados)
+npx vite build && JORNADAS=1 SEM_BUILD=1 RODADAS=5 NODE_PATH=$(npm root -g) npm run medir:telas
+
+# duas versões do app lado a lado, alternando A e B a cada rodada; cada worktree com o seu `npm ci`
+NODE_PATH=$(npm root -g) RODADAS=9 npm run medir:comparar -- <worktree A> <worktree B>
+# antes de confiar num "pronto" novo: a tela no pronto e no fim, em cada versão (não vale como medida)
+CAPTURAS=/tmp/capturas RODADAS=1 SO=card NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
+# o .json sai a cada rodada; JUNTAR soma medidas das mesmas versões num relatório só
+SEM_BUILD=1 JUNTAR=um.json,outro.json SAIDA=junto.md NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
+
+# a trava do peso, à mão: falha se o JS ou o CSS do início passar do teto; com TELAS=1, também os pedidos à API por tela
+npx vite build && npm run checar:peso
+NODE_PATH=$(npm root -g) TELAS=1 npm run checar:peso
+
 # só o tamanho do pacote
 ANALISAR=1 npx vite build                            # treemap em docs/medicoes/composicao/
 

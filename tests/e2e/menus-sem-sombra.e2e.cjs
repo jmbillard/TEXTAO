@@ -22,6 +22,8 @@ try {
 
 const ITENS = '.menu-de-contexto :is([role=menuitem], [role=menuitemradio], .menu-item), [role=listbox] [role=option], [role=menu] [role=menuitem], .menu .menu-item';
 
+const inerte = (alvo) => alvo.evaluate((e) => !!e.closest('[inert]'));
+
 /** Os itens que o menu aberto mostra, com o `box-shadow` de cada um no hover e no foco; vazio é o certo. */
 async function comSombra(p) {
   const itens = p.locator(ITENS);
@@ -29,7 +31,8 @@ async function comSombra(p) {
   const achados = [];
   for (let i = 0; i < n; i++) {
     const it = itens.nth(i);
-    if (!(await it.isVisible())) continue;
+    // o menu parado da Vitrine (`inert`) não recebe o ponteiro: esperar por ele levava 30 s por item
+    if (!(await it.isVisible()) || (await inerte(it))) continue;
     for (const estado of ['parado', 'hover', 'foco']) {
       if (estado === 'hover') await it.hover({ trial: false }).catch(() => {});
       if (estado === 'foco') {
@@ -59,7 +62,7 @@ async function comSombra(p) {
       const quantos = await gatilhos.count();
       for (let i = 0; i < quantos; i++) {
         const g = gatilhos.nth(i);
-        if (!(await g.isVisible())) continue;
+        if (!(await g.isVisible()) || (await inerte(g))) continue;
         await g.scrollIntoViewIfNeeded();
         await g.click({ timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(250);

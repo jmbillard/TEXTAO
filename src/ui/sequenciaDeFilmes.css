@@ -19,8 +19,7 @@
 .cc-opcoes button:active { border-color: var(--ultra); transform: scale(0.98); }
 .cc-opcoes button:disabled { opacity: 0.55; }
 .cc-opcoes button small { color: var(--tinta2); font-weight: 500; font-variant-numeric: tabular-nums; }
-.cc-opcoes img, .cc-opcoes .sem { display: block; width: 36px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; background: var(--neutro); }
-.cc-opcoes img.sem { visibility: hidden; }
+.cc-opcoes .capa-do-banco { width: 36px; border-radius: 5px; }
 .cc-opcoes.ano-diferente button, .cc-opcoes.nao-achado button { font: 600 16px var(--sans); font-variant-numeric: tabular-nums; }
 .cc-opcoes.sessao { flex-direction: column; }
 .cc-opcoes.sessao button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 8px; padding: 10px 14px; text-align: left; font: 600 14px var(--sans); font-variant-numeric: tabular-nums; }

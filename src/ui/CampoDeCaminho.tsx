@@ -24,6 +24,16 @@ import './campoDeCaminho.css';
    começo do caminho preenchido); o foco que a tela passa sozinha (`focarPelaTela`, depois de gravar) não abre nada
    (#601). */
 
+/** A altura do campo em linhas. O sufixo pode quebrar para uma linha que o texto sozinho não tem: com ele, a altura é a do
+    espelho. */
+function ajustarComOSufixo(e: HTMLElement, espelho: HTMLElement | null) {
+  ajustarAltura(e);
+  if (!espelho) return;
+  const c = getComputedStyle(e);
+  const precisa = espelho.offsetHeight + parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + e.offsetHeight - e.clientHeight;
+  if (precisa > e.offsetHeight) e.style.height = `${precisa}px`;
+}
+
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
   e.style.height = 'auto';
@@ -90,16 +100,7 @@ export function CampoDeCaminho({
       cursorDepois.current = null;
     }
     if (espelho.current) espelho.current.style.transform = `translateX(${-e.scrollLeft}px)`;
-    if (emLinhas) {
-      ajustarAltura(e);
-      // o sufixo pode quebrar para uma linha que o texto sozinho não tem: a altura é a do espelho, com ele
-      const texto = espelho.current;
-      if (sufixo && texto) {
-        const c = getComputedStyle(e);
-        const precisa = texto.offsetHeight + parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + e.offsetHeight - e.clientHeight;
-        if (precisa > e.offsetHeight) e.style.height = `${precisa}px`;
-      }
-    }
+    if (emLinhas) ajustarComOSufixo(e, sufixo ? espelho.current : null);
   });
   // a largura que muda (a tela que gira, o painel que abre) muda a quebra: a altura acompanha
   useLayoutEffect(() => {
@@ -109,11 +110,11 @@ export function CampoDeCaminho({
     const o = new ResizeObserver(() => {
       if (e.offsetWidth === largura) return;
       largura = e.offsetWidth;
-      ajustarAltura(e);
+      ajustarComOSufixo(e, sufixo ? espelho.current : null);
     });
     o.observe(e);
     return () => o.disconnect();
-  }, [emLinhas]);
+  }, [emLinhas, sufixo]);
   const rolou = () => {
     if (espelho.current && entrada.current) espelho.current.style.transform = `translateX(${-entrada.current.scrollLeft}px)`;
   };

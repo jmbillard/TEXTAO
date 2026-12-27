@@ -897,6 +897,8 @@ interface ListaNoBalao {
   sugeridos?: readonly SugestaoRedator[];
   escolher: (v: string) => void;
   fechar: () => void;
+  /** na Vitrine: a lista no lugar em que é posta, sem puxar a página para si (como o `emLinha` da `ListaDaClaquete`) */
+  emLinha?: boolean;
 }
 
 /** A lista no próprio campo (o nome livre da claquete): o campo de texto é a busca, e a lista abre embaixo dele. */
@@ -928,7 +930,7 @@ export function ListaDeNomes(props: ListaNoBalao | ListaNoCampo) {
   return props.campo ? <NomesNoCampo {...props} /> : <NomesNoBalao {...props} />;
 }
 
-function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolher, fechar }: ListaNoBalao) {
+function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolher, fechar, emLinha = false }: ListaNoBalao) {
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
   const lista = useRef<HTMLUListElement>(null);
@@ -939,8 +941,9 @@ function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolh
   const itens = [...doTopo.map((s) => s.nome), ...filtradas, ...(livre ? [livre] : [])];
   useEffect(() => setMarcado(0), [busca]);
   useEffect(() => {
-    lista.current?.querySelector<HTMLElement>(`[data-i="${marcado}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [marcado]);
+    // o marcado inteiro na tela: a lista passa da lateral, e a página acompanha as setas. No lugar (a Vitrine), não puxa a página
+    if (!emLinha) lista.current?.querySelector<HTMLElement>(`[data-i="${marcado}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [marcado, emLinha]);
   const item = (o: string, i: number, por?: string) => (
     <li
       key={o + i}
