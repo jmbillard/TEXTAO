@@ -15,6 +15,7 @@ import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import { caminhosVazios } from '../modelo/caminhosDoCard';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
+import { SemEventos } from './LinhaDoTempoDoCard';
 import type { CardDaSemana, EtapaDoCard } from './fila';
 import './cardUniversal.css';
 import './cardResumido.css';
@@ -274,7 +275,7 @@ function CompletoSemProducao(props: Props & { pessoas: readonly PessoaDoCard[]; 
             )}
           </Secao>
           <Secao id="tempo" titulo="Linha do tempo" resumo="o card no Trello" aberta={!fechadas.has('tempo')} alternar={alternar('tempo')}>
-            <LinhaDoTempoDoCard card={r.trello?.card} vazio={<Vazio pequeno>nada ainda</Vazio>} />
+            <LinhaDoTempoDoCard card={r.trello?.card} vazio={<SemEventos />} />
           </Secao>
         </div>
         <div className="cu-lado">

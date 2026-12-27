@@ -445,7 +445,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       // (#371: no celular, a linha do tempo é a seção do card aberto, fechada, com o último evento)
-      assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
+      assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o lugar vazio do card)`);
       // só o redator com a bolinha, na claquete (o editor e o designer não entram na revisão); o balão dele tem a troca
       // (o palpite e a lista)
       assert.equal(await p.locator('.claquete .cu-pessoa').count(), 1, `${onde}: só o redator com a bolinha`);

@@ -6,7 +6,7 @@ import type { ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { quandoEscrito } from '../modelo/prazo';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { BolinhaDeEstado } from './pecas';
 import { Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Secao } from './ProducaoAberta';
 import { useTelaDeCelular } from './faixa';
@@ -183,6 +183,9 @@ function GrupoDoTempo({ g, atual, aberto, alternar, pessoa, ultimo }: { g: Grupo
   );
 }
 
+/** Sem evento, o lugar fica sem texto, e só o leitor de tela ouve que não há. */
+export const SemEventos = () => <span className="lt-leitor">nenhum evento</span>;
+
 /**
  * A linha do tempo inteira, na `Secao` do card que recolhe: aberta, a conta e o agrupamento no rótulo, a faixa de quem
  * mexeu e os grupos; recolhida, só a última ação. #408: o rótulo sem o total (cada grupo tem a conta dele).
@@ -204,7 +207,7 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
   const grupos = gruposDaLinhaDoTempo(itens, { por, filtro: filtroValido });
   const atual = gruposDaLinhaDoTempo(itens, { por })[0]?.id;
   const ultimo = itens[0];
-  const resumo = ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda';
+  const resumo = ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : <SemEventos />;
   const seletor = (
     <span className="lt-extra">
       {/* #408: sem o número solto do total (cada grupo já tem a conta dele) */}
@@ -247,7 +250,7 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
           <>
           <div className="lt-topo">{fechar}</div>
           <div className="lt-rola">
-            <Vazio pequeno>nada ainda</Vazio>
+            <SemEventos />
           </div>
           </>
         )}
@@ -261,7 +264,7 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
           {osGrupos}
         </div>
       ) : (
-        <Vazio pequeno>nada ainda</Vazio>
+        <SemEventos />
       )}
     </Secao>
   );
@@ -310,7 +313,7 @@ export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string;
       </h3>
       {/* #465: aberta, a última ação fica no lugar, invisível: o pé não muda de altura e a caixa sobe do mesmo ponto */}
       <button type="button" className={`cu-resumo${aberta ? ' cu-resumo-guardado' : ''}`} tabIndex={-1} aria-hidden={aberta || undefined} onClick={alternar}>
-        {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda'}
+        {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : <SemEventos />}
       </button>
     </div>
   );
