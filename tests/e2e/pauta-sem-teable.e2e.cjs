@@ -690,6 +690,39 @@ async function comOServidorLento(navegador, url, api, db) {
   await p.waitForTimeout(1500);
   assert.deepEqual(gravacoes, ['Recado sem rede de novo'], 'gravado uma vez');
   assert.equal((await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).recado, 'Recado sem rede de novo');
+
+  // sem rede, sair do dia e voltar: o aviso em português, que sai quando ela volta e o texto é gravado
+  const noDia = (d) => p.evaluate((x) => (location.hash = `#/pauta/montar/${x}`), d);
+  const voltarARede = async () => (await p.unroute(doDia, semRede), await p.evaluate(() => window.dispatchEvent(new Event('online'))));
+  const escreverNoRecado = async (antes, mais) => {
+    await p.getByText(antes, { exact: true }).click();
+    await p.keyboard.press('End');
+    await p.keyboard.type(mais);
+    await p.getByRole('button', { name: 'tentar de novo' }).waitFor();
+  };
+  const oRecado = async () => (await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).recado;
+  const outroDia = mais(dia, 1);
+  await p.route(doDia, semRede);
+  await escreverNoRecado('Recado sem rede de novo', ' e fora');
+  await noDia(outroDia);
+  await p.locator('.pauta-falha').waitFor();
+  await noDia(dia);
+  await p.locator('.montar-erro', { hasText: /^Sem conexão\. Tente de novo quando a internet voltar\.$/ }).waitFor();
+  assert.doesNotMatch(await p.locator('body').innerText(), /failed to fetch/i);
+  await voltarARede();
+  await p.waitForFunction(() => !document.querySelector('.montar-erro'), null, { timeout: 5000 });
+  assert.equal(await oRecado(), 'Recado sem rede de novo e fora');
+
+  // trocar de dia sem rede: na volta, o de antes é gravado e o novo abre sozinho
+  await p.route(doDia, semRede);
+  await escreverNoRecado('Recado sem rede de novo e fora', ' outra vez');
+  await noDia(outroDia);
+  await p.locator('.pauta-falha').waitFor();
+  await voltarARede();
+  await p.locator('.pauta-falha').waitFor({ state: 'detached', timeout: 5000 });
+  await p.locator('.montar-dia').waitFor();
+  assert.equal(await p.locator('.montar-erro').count(), 0);
+  assert.equal(await oRecado(), 'Recado sem rede de novo e fora outra vez');
   falhar = true;
 
   // a que não gravou volta também ao "para escalar"
