@@ -11,7 +11,8 @@ import {
   type PassoNoNavegador,
 } from '../filmes/andamento';
 import { AgendaDeFilmes, LeituraDosFilmes } from './AgendaDeFilmes';
-import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
+import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
+import { Presentes } from './Presentes';
 import { relerComAAbaAVista } from './aoVivo';
 import { Icone } from './icones';
 import { TituloDaPagina } from './TituloDaPagina';

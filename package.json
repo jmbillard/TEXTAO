@@ -105,6 +105,7 @@
     "start": "node servidor/index.mjs",
     "corrigir-datas": "node --experimental-strip-types servidor/corrigir-datas.mjs",
     "prototipo": "node scripts/prototipo.mjs",
+    "e2e:quem-esta-junto": "node tests/e2e/quem-esta-junto.e2e.cjs",
     "e2e:pecas-que-se-cobrem": "node tests/e2e/pecas-que-se-cobrem.e2e.cjs",
     "e2e:prototipo": "node tests/e2e/prototipo-exemplo.e2e.cjs",
     "lint": "oxlint"

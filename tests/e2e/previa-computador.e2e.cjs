@@ -623,8 +623,8 @@ async function capturar(p, nome) {
   await p.emulateMedia({ colorScheme: 'light' });
 }
 
-async function principal() {
-  if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+/** O servidor com a leitura, o Trello e o Teable falsos (também para o `quem-esta-junto`). */
+async function subirComAPrevia() {
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-previa-pc-'));
   const { criarFilmes } = await import(join(RAIZ, 'servidor', 'filmes.mjs'));
   const { teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
@@ -635,19 +635,31 @@ async function principal() {
     teable: teableFalso(NO_POSTGRES, { base: 'bse_teste' }),
     filmes: (env, deps) => criarFilmes(env, { ...deps, pasta, buscar: leitura, consultar }),
   });
+  return { s, trello };
+}
+
+/** Sobe a prévia fictícia pela tela dos Filmes e espera a leitura da primeira página. */
+async function subirOPdf(p, url) {
+  const pdf = await pdfDaPrevia();
+  await p.goto(`${url}#/filmes`);
+  await p.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
+  await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
+  await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
+  await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
+  return pdf;
+}
+
+async function principal() {
+  if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+  const { s, trello } = await subirComAPrevia();
   const navegador = await chromium.launch();
   try {
     const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
     const p = await ctx.newPage();
     const erros = [];
     p.on('pageerror', (e) => erros.push(e.message));
-    const pdf = await pdfDaPrevia();
-    await p.goto(`${s.url}#/filmes`);
-    await p.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
-    await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
-    await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
-    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
+    const pdf = await subirOPdf(p, s.url);
     // A7: em 1440 x 900, a fileira de cima abre inteira à vista acima da barra, também ao recarregar
     await fileiraAVista(p, 'ao abrir');
     await p.reload();
@@ -1046,3 +1058,4 @@ if (require.main === module)
       process.exit(1);
     },
   );
+module.exports = { subirComAPrevia, subirOPdf, LIA };

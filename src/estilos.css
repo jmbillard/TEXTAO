@@ -448,6 +448,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .demo-recomecou p { margin: 0; font: 400 15px/1.5 var(--sans); color: var(--tinta2); text-wrap: pretty; overflow-wrap: anywhere; }
 .demo-recomecou .demo-recomecar-botoes { margin-top: 6px; justify-content: flex-end; }
 .barra-topo .na-fila { margin-right: 6px; }
+.barra-topo .na-fila-bolinhas { width: auto; }
 /* a entrada da Pauta (#94), ao lado do logo; no celular, só o ícone */
 /* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
 .biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
@@ -976,17 +977,16 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* a lupa e o perfil ficam no mesmo lugar em toda tela. Quando o nome do caminho aberto ou quem está com a fila aberta
    não cabem, primeiro some a frase dos colegas (os nomes vão na dica); depois os caminhos fechados estreitam, até 24 px
    (o `MENOR_CAMINHO` do SeletorDeArea.tsx); por fim, aparecem só as bolinhas que cabem inteiras, e o resto vai no "+N"
-   (o `useBolinhasDoTopo`). Quando cabe, nada muda */
+   (o `LUGAR_NA_BARRA_DO_TOPO`). Quando cabe, nada muda */
 @media (min-width: 601px) {
   .barra-topo > .caminhos-do-topo:not([data-nomes='todos']) { flex-shrink: 1; min-width: 0; }
   .barra-topo .caminhos-do-topo > a { transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
   .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a { flex-shrink: 0; min-width: 24px; }
   .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; justify-content: center; }
   .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
-  /* a base é a largura das bolinhas; a sobra vai primeiro para a frase, que só fica na linha inteira: sem lugar, ela
-     desce para a linha de baixo, fora do recorte (que deixa 3 px para o contorno das bolinhas). Vale também com todos os
-     nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
-  .barra-topo .na-fila { --largura-das-bolinhas: calc(1px + 27px * var(--bolinhas)); flex: 1000000 0 var(--largura-das-bolinhas); min-width: var(--largura-das-bolinhas); max-width: max-content; flex-wrap: wrap; place-content: flex-start flex-end; row-gap: 6px; height: 28px; clip-path: inset(-3px); }
+  /* aqui a base é a largura das bolinhas à vista (`--bolinhas`), e quem cede são os caminhos; a sobra vai primeiro para a
+     frase. Vale também com todos os nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
+  .barra-topo .na-fila { --largura-das-bolinhas: calc(1px + (var(--uma) - 1px) * var(--bolinhas)); flex: 1000000 0 var(--largura-das-bolinhas); min-width: var(--largura-das-bolinhas); justify-content: flex-end; }
 }
 @media (min-width: 761px) { .barra-topo .na-fila-texto { display: grid; grid-template-columns: minmax(0, max-content); overflow: hidden; white-space: nowrap; } }
 /* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
@@ -1474,11 +1474,17 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .ficha.nova, .ficha.nova.montada .some, .contagem.desenhar path { animation: none; }
 }
 
-/* quem mais está com a fila aberta */
-.na-fila { display: flex; align-items: center; margin-right: 14px; }
-.na-fila-bolinhas { display: flex; flex: none; }
+/* quem mais está junto (a peça `Presentes`: a Fila, a prévia, a folha de escrita). A caixa das bolinhas pede a largura
+   de todas (`--todas`) e aceita uma só: a linha em volta nunca quebra por causa dela, e o `Presentes` mostra as que
+   cabem. A frase só fica na linha inteira: sem lugar, desce para a de baixo, fora do recorte (que deixa 3 px para o
+   contorno das bolinhas). O espaço que sobra fica à esquerda, e as bolinhas encostam no vizinho da direita */
+.na-fila {
+  --uma: round(var(--bolinha, 28px), var(--pixel-da-tela)); display: flex; flex: 1000000 1 var(--uma); flex-wrap: wrap; align-items: center; justify-content: flex-end; align-content: flex-start; row-gap: 6px;
+  max-width: max-content; min-width: var(--uma); height: var(--uma); margin-right: 14px; clip-path: inset(-3px);
+}
+.na-fila-bolinhas { display: flex; flex: none; justify-content: inherit; width: calc(1px + (var(--uma) - 1px) * var(--todas)); max-width: 100%; }
 .na-fila .presente:first-child { margin-left: 0; }
-.na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); }
+.na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); white-space: nowrap; }
 @media (max-width: 640px) { .na-fila-texto { display: none; } }
 
 /* ponteiros dos colegas */
@@ -3093,8 +3099,11 @@ html.com-cursor-meu { min-height: 100%; }
 .previa-celular .andamento .ok { color: var(--ok); font-weight: 600; }
 .previa-celular .andamento .pede { color: var(--falta); font-weight: 600; }
 .previa-celular .some { font-size: 13px; color: var(--tinta3); }
-.previa-celular .gente { display: flex; align-items: center; gap: 10px; min-height: 30px; }
-.previa-celular .gente .na-fila { margin: 0; }
+/* quem está vendo: a frase diz os nomes (no dedo não há dica), então as bolinhas cedem a ela. Sem lugar nem para uma
+   bolinha e a frase, a frase desce para fora do recorte */
+.previa-celular .gente { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px; height: 30px; clip-path: inset(-3px); }
+.previa-celular .gente::before { content: ''; width: 0; height: 30px; margin-right: -10px; }
+.previa-celular .gente .na-fila { margin: 0; justify-content: flex-start; }
 .previa-celular .gente .presente { box-shadow: 0 0 0 1px var(--papel); }
 .previa-celular .gente .rubrica { margin: 0; }
 .subida-estado { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
@@ -3374,8 +3383,7 @@ html.com-cursor-meu { min-height: 100%; }
   .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
-  .barra-topo .na-fila { --lugar-das-bolinhas: 80px; flex: none; margin: 0 4px; max-width: var(--lugar-das-bolinhas); overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
-  .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
+  .barra-topo .na-fila { --lugar-das-bolinhas: 80px; --bolinha: 30px; --letra: 11px; flex: none; margin: 0 4px; max-width: var(--lugar-das-bolinhas); overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }

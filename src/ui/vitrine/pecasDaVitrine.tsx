@@ -70,7 +70,7 @@ import { MenuDoPerfil } from '../MenuDoPerfil';
 import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
-import { Presentes } from '../Filmes';
+import { Presentes } from '../Presentes';
 import { ResumoDosCards } from '../ResumoDosCards';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';

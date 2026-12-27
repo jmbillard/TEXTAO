@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { armazenamento, listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
-import { bolinhasQueCabem, PESSOAS_NA_FILA } from '../modelo/bolinhasQueCabem';
 import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { TODAS, type Permissao } from '../modelo/papeis';
 import type { PapelParaVer } from '../modelo/verComo';
@@ -15,6 +13,7 @@ import { relerComAAbaAVista } from './aoVivo';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { haQuantoTempo } from './util';
 import { Icone, type NomeIcone } from './icones';
+import type { LugarDasBolinhas } from './Presentes';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { adiantarTela, telaDoCaminho } from './telasSobDemanda';
 import './areas.css';
@@ -253,47 +252,44 @@ function menorLarguraDosCaminhos(nav: Element) {
 const MENOR_CAMINHO = 24;
 
 /**
- * Quantas bolinhas de quem está com a fila aberta cabem na barra do topo, inteiras, com os caminhos fechados já na menor
- * largura. A conta não olha quantas aparecem agora nem se os nomes dos caminhos estão à vista: a mesma largura de tela dá
- * sempre o mesmo número, e a troca não oscila. No celular, o lugar é fixo (`--lugar-das-bolinhas`), porque os caminhos
- * rolam. Recebe o elemento das bolinhas, já com uma dentro.
+ * O lugar das bolinhas de quem está com a fila aberta: o que sobra na barra do topo com os caminhos fechados já na menor
+ * largura. A conta não olha se os nomes dos caminhos estão à vista. No celular, o lugar é fixo (`--lugar-das-bolinhas`),
+ * porque os caminhos rolam.
  */
-export function useBolinhasDoTopo() {
-  const [cabem, setCabem] = useState(PESSOAS_NA_FILA + 1);
-  const [bolinhas, setBolinhas] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const fila = bolinhas?.parentElement;
-    const barra = fila?.parentElement;
-    const nav = barra?.querySelector('.caminhos-do-topo');
-    if (!bolinhas || !fila || !barra || !nav || typeof ResizeObserver === 'undefined') return;
-    const contar = () => {
-      const uma = bolinhas.firstElementChild;
-      if (!uma) return PESSOAS_NA_FILA + 1;
-      const largura = parseFloat(getComputedStyle(uma).width);
-      const fixo = parseFloat(getComputedStyle(fila).getPropertyValue('--lugar-das-bolinhas'));
-      const espaco = fixo || espacoDosCaminhos(barra, nav, (e) => comMargens(e) - (e === fila ? e.getBoundingClientRect().width : 0)) - menorLarguraDosCaminhos(nav);
-      return bolinhasQueCabem({ espaco, largura, passo: largura - ENTRA });
-    };
-    setCabem(contar());
-    // antes de pintar: com uma bolinha a mais por um quadro, a lupa e o perfil sairiam do lugar
-    const medir = () => flushSync(() => setCabem(contar()));
+export const LUGAR_NA_BARRA_DO_TOPO: LugarDasBolinhas = {
+  espaco: (bolinhas) => {
+    const fila = bolinhas.parentElement!;
+    const barra = fila.parentElement!;
+    const nav = barra.querySelector('.caminhos-do-topo')!;
+    const fixo = parseFloat(getComputedStyle(fila).getPropertyValue('--lugar-das-bolinhas'));
+    return fixo || espacoDosCaminhos(barra, nav, (e) => comMargens(e) - (e === fila ? e.getBoundingClientRect().width : 0)) - menorLarguraDosCaminhos(nav);
+  },
+  observar: (bolinhas, medir) => {
+    const barra = bolinhas.parentElement!.parentElement!;
+    const nav = barra.querySelector('.caminhos-do-topo')!;
     const ro = new ResizeObserver(medir);
-    for (const e of [barra, ...barra.children, ...nav.querySelectorAll('.caminho-texto')]) ro.observe(e);
-    // os caminhos de outro papel e o fim do movimento da barra: o recuo dos caminhos anda, e com o movimento reduzido o
-    // vão da barra também muda um quadro depois, sem mudar o tamanho de ninguém
-    const mo = new MutationObserver(medir);
-    mo.observe(nav, { childList: true });
+    const observar = () => {
+      ro.disconnect();
+      for (const e of [barra, ...barra.children, ...nav.querySelectorAll('.caminho-texto')]) ro.observe(e);
+    };
+    observar();
+    // os caminhos de outro papel e o nome que entra ou troca depois: com os caminhos já na menor largura, o nome cresce
+    // sem mudar o tamanho de mais ninguém
+    const mo = new MutationObserver(() => {
+      observar();
+      medir();
+    });
+    mo.observe(nav, { childList: true, subtree: true });
+    // o fim do movimento da barra: o recuo dos caminhos anda, e com o movimento reduzido o vão da barra também muda um
+    // quadro depois, sem mudar o tamanho de ninguém
     barra.addEventListener('transitionend', medir);
     return () => {
       ro.disconnect();
       mo.disconnect();
       barra.removeEventListener('transitionend', medir);
     };
-  }, [bolinhas]);
-  return [cabem, setBolinhas] as const;
-}
-/** O tanto que uma bolinha entra na outra (o `margin-left` da `.presente`). */
-const ENTRA = 1;
+  },
+};
 
 /**
  * Todos os nomes ou só o do aberto (#305), pela medida real da barra do topo (o ResizeObserver; a regra em

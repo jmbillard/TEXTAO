@@ -24,7 +24,8 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, estadoDoCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, estadoDoCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { Presentes } from './Presentes';
 import { CriacaoDosCards } from './CriacaoDosCards';
 import { CapaDoBanco } from './GradeDoBanco';
 import { Icone } from './icones';

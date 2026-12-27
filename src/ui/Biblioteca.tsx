@@ -1,12 +1,12 @@
 import { TituloDaPagina } from './TituloDaPagina';
 import { Perfil } from './MenuDoPerfil';
 import type { IdDaPagina } from '../modelo/paginasDaConfiguracao';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, mandarParaTrello, minhasPaginasDaConfiguracao, pode, roteiroDa, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, versaoNova } from '../dados/armazenamento';
-import { corDe, iniciais, nomesCurtos as nomes, primeiroNome as primeiro, registrarCores } from '../dados/cores';
+import { corDe, nomesCurtos as nomes, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, pendenciasGuardadas, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
@@ -43,11 +43,10 @@ import { Icone, LogoDoTrello } from './icones';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { bateNaAgenda, bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
-import { CaminhosDoTopo, useBolinhasDoTopo } from './SeletorDeArea';
+import { CaminhosDoTopo, LUGAR_NA_BARRA_DO_TOPO } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio, Interruptor } from './pecas';
-import { quemAparece } from '../modelo/bolinhasQueCabem';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
@@ -60,7 +59,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
-import { TextoDaBolinha } from './TextoDaBolinha';
+import { Presentes } from './Presentes';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
     #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
@@ -911,9 +910,6 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // fila ao vivo: o que os colegas sobem aparece aqui na hora, com a mesma animação
   const [deOutros, setDeOutros] = useState<string[]>([]);
   const [colegas, setColegas] = useState<{ nome: string; email: string }[]>([]);
-  // as bolinhas que cabem na barra do topo, inteiras; o resto vai no "+N"
-  const [cabem, medirBolinhas] = useBolinhasDoTopo();
-  const naBarra = quemAparece(colegas, cabem);
   const [noRoteiro, setNoRoteiro] = useState<Record<string, { nome: string; email: string }[]>>({});
   // R: abre o próximo roteiro que pede revisão, que ninguém revisou e que ninguém está vendo (o primeiro da fila, na
   // ordem da tela: proximoParaRevisar)
@@ -1236,8 +1232,6 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     </form>
   );
 
-  const naFilaAgora = `Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`;
-
   return (
     <div className="pagina" inert={aoFundo || undefined} aria-hidden={aoFundo || undefined}>
       <header className="barra-topo">
@@ -1246,17 +1240,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta (#94) */}
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
-        {colegas.length > 0 && (
-          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora} style={{ '--bolinhas': naBarra.visiveis.length + (naBarra.resto ? 1 : 0) } as CSSProperties}>
-            <span className="na-fila-bolinhas" ref={medirBolinhas}>
-              {naBarra.visiveis.map((c) => (
-                <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
-              ))}
-              {naBarra.resto > 0 && <span className="presente mais"><TextoDaBolinha texto={`+${naBarra.resto}`} /></span>}
-            </span>
-            <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
-          </div>
-        )}
+        <Presentes pessoas={colegas} texto dica="Também com a fila aberta" lugar={LUGAR_NA_BARRA_DO_TOPO} />
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
         <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={configuracao} />

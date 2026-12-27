@@ -1,4 +1,4 @@
-/** Quantas pessoas aparecem, no máximo, nas bolinhas de quem está com a fila aberta (as outras vão no "+N"). */
+/** Quantas pessoas aparecem, no máximo, nas bolinhas de quem está junto (as outras vão no "+N"). */
 export const PESSOAS_NA_FILA = 5;
 
 /** Quantas bolinhas de `largura` px, uma a cada `passo` px, cabem em `espaco`; nunca menos de uma. O meio pixel é o

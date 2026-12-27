@@ -59,7 +59,7 @@ const TELAS = [
   { nome: 'campanha', hash: null, pronta: '.camp-cabeca', busca: 'teaser' },
   { nome: 'roteiros', hash: '#/roteiros', pronta: '.fila-topo', busca: 'nada' },
   // a agenda de filmes (#182) e o banco de filmes: sem nenhum filme a tela não tem busca (`vazia`) e guarda o lugar da lupa
-  { nome: 'filmes', hash: '#/filmes', pronta: '.filmes-inicio, .agenda-filmes, .filmes-dias', vazia: true },
+  { nome: 'filmes', hash: '#/filmes', pronta: '.filmes-inicio, .agenda-filmes, .filmes-dias, .agenda-filmes-falha', vazia: true },
   // as áreas do Redator e do Editor (#238): a lupa também, no mesmo lugar
   { nome: 'redator', hash: '#/redator', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
   { nome: 'editor', hash: '#/editor', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
@@ -290,6 +290,20 @@ async function barraCheia(navegador, url, api) {
         });
         assert.ok(trocas <= 2, `${estilo}, a fila com ${quantos}, a 1440 px: os nomes dos caminhos e as bolinhas assentam (${trocas} trocas)`);
       }
+      // o nome do caminho aberto que troca de elemento depois da montagem e só então cresce: a conta das bolinhas o segue
+      await naLargura(p, 768);
+      const antes = (await bolinhasDaFila(p)).pessoas;
+      await p.evaluate(async () => {
+        const nome = document.querySelector('.barra-topo a.aberto .caminho-texto');
+        const outro = nome.cloneNode(true);
+        nome.replaceWith(outro);
+        await new Promise((ok) => setTimeout(ok, 200));
+        document.createTreeWalker(outro, NodeFilter.SHOW_TEXT).nextNode().data += ' da semana';
+      });
+      await naLargura(p, 768);
+      const [passa, depois] = [await p.evaluate(() => document.querySelector('.caminhos-do-topo > a:last-child').getBoundingClientRect().right - document.querySelector('.barra-topo .na-fila').getBoundingClientRect().left), (await bolinhasDaFila(p)).pessoas];
+      assert.ok(depois < antes, `${estilo} 768: com o nome maior, cabem menos bolinhas (${antes} e ${depois})`);
+      assert.ok(passa <= 0.5, `${estilo} 768: os caminhos não passam por cima das bolinhas quando o nome cresce (${passa})`);
       const fora = Object.entries(lugares).flatMap(([largura, [[tela0, lupa0, perfil0], ...outras]]) =>
         outras.filter(([, lupa, perfil]) => Math.abs(lupa - lupa0) > 0.5 || Math.abs(perfil - perfil0) > 0.5).map(([tela, lupa, perfil]) => `${largura}, ${tela}: a lupa em ${lupa} e o perfil em ${perfil}, e não em ${lupa0} e ${perfil0} (${tela0})`),
       );

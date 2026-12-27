@@ -13,6 +13,8 @@
 .escrita-visivel.publico { background: var(--ultra-suave); color: var(--ultra-tinta); }
 /* quem mais está no roteiro (#191): a peça `Presentes` da prévia, antes de quem vê */
 .escrita-presentes { display: inline-flex; }
+/* com alguém, quem ocupa a linha é a própria peça, que cresce e encolhe com ela */
+.escrita-presentes:has(.na-fila) { display: contents; }
 .escrita-presentes .na-fila { margin-right: 2px; }
 /* os cursores dos colegas na folha: o nome chega de leve */
 .folha-escrita .collaboration-cursor__label { animation: surgir 0.25s var(--suave) both; }
