@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -84,6 +84,7 @@ function trelloFalso() {
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
+  vi.useRealTimers();
   await parar?.();
   parar = null;
 });
@@ -441,6 +442,9 @@ describe('o card aberto da tela de produções (#160)', () => {
   });
 
   it('o prazo sugerido (#293): a proposta pela exibição vem à parte, não é prazo nem vai ao Trello; aceitar é definir o prazo, e ele vai ao due', async () => {
+    // antes da exibição da claquete (20/12): depois dela, o card não tem sugestão
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T12:00:00-03:00'));
     const { db, pedir, novela, daClaquete, escritas } = await preparado();
     darPapel(db, 'ana@empresa.com', 'produtor');
     // sem histórico, nada de sugestão

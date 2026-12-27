@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -366,6 +366,11 @@ describe('a pauta do Editor no Hoje (#272)', () => {
   const mais = (n: number) => new Date(Date.parse(`${HOJE}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
   const dm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
   const sp = (dia: string, h: string) => new Date(`${dia}T${h}:00-03:00`).toISOString();
+  // as posições seguem o dia da pauta, que vira às 6h: ao meio-dia, ele é o do calendário
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(sp(HOJE, '12:00')));
+  });
   const NA_PAUTA = `Cozinha de Vó ${dm(HOJE)} SP`;
   const OS_DOIS = `Show da Tarde ${dm(HOJE)} SP`;
   const SO_GRAVADO = `Jogo Final ${dm(HOJE)} SP`;
@@ -697,6 +702,11 @@ describe('os blocos do Produtor da edição no Hoje (#275)', () => {
   const mais = (n: number) => new Date(Date.parse(`${HOJE}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
   const dm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
   const sp = (dia: string, h: string) => new Date(`${dia}T${h}:00-03:00`).toISOString();
+  // as posições seguem o dia da pauta, que vira às 6h: ao meio-dia, ele é o do calendário
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(sp(HOJE, '12:00')));
+  });
   const DO_TEO = `Cozinha de Vó ${dm(HOJE)} SP`;
   const DO_RUI = `Show da Tarde ${dm(HOJE)} SP`;
   const SOBROU = `Viagem Sonora ${dm(HOJE)} SP`;

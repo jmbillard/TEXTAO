@@ -257,6 +257,29 @@ escuro) saem iguais; só os pixels da borda arredondada do pôster mudam, até 6
 
 O WebKitGTK não é um iPhone: a confirmação final é no aparelho.
 
+## O banco de atrações e o cálculo do Sem cadastro
+
+Abrir o banco pela Fila ficou mais lento na medição de `91b8f5ab` contra `c5562a8b` (295 → 440 ms no computador). O
+cálculo do Sem cadastro sempre prendeu o servidor de uma vez (uns 190 ms com a massa e a máquina carregada). Antes, a
+grade (`/api/cadastros`) já tinha saído quando ele começava. Com o gzip feito fora da linha do Node, a resposta pronta
+passou a esperar por ele: sem `accept-encoding`, os mesmos dois pedidos juntos não esperavam. Além disso, os
+`caminhosDeRede` liam as pastas de todos os filmes a cada pedido.
+
+- O Sem cadastro calcula em fatias de 4 ms (`passosDoSemCadastro`) e compara as keys por um conjunto, sem passar por
+  todas em cada claquete. O resultado é igual ao de antes nas 8 mil claquetes da massa.
+- As pastas dos cards e dos filmes e as redes ficam guardadas até a próxima escrita no banco
+  (`criarLeituraDoBancoInteiro`).
+- No Montar, as claquetes das Produções são pedidas assim que o dia chega, e não depois de a grade se desenhar.
+
+Na revisão, com a máquina quieta, a principal de antes contra o conserto (`855ef121`):
+
+| | Aparelho | Antes | Depois |
+| --- | --- | ---: | ---: |
+| Banco de atrações pela Fila, até a grade | computador | 271 ms | 184 ms |
+| Banco de atrações pela Fila, até a grade | celular | 625 ms | 537 ms |
+| Pauta → Montar | computador | 711 ms | 663 ms |
+| Pauta → Montar | celular | 1.655 ms | 1.440 ms |
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na

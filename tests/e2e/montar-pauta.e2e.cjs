@@ -90,6 +90,7 @@ const { esquemasDaRodada } = require('./variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { hoje, aoMeioDia } = require('./dia.cjs');
 /** O dia aberto da Pauta (#378: a sanfona da semana; no computador, a coluna larga; no celular, o único dia). */
 const DIA_ABERTO = '.pauta-sanfona :is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
 const { escolherNoBalao, letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm, semCheckVerde, semRolagemDeLado, opcoesDoBalao } = require('./coerencia.cjs');
@@ -110,7 +111,6 @@ const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
 /* ---------- as datas, sempre em São Paulo ---------- */
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const amanha = mais(hoje, 1);
 const segunda = mais(amanha, -((new Date(`${amanha}T12:00:00Z`).getUTCDay() + 6) % 7));
@@ -153,6 +153,7 @@ async function abrir(navegador, url, email, hash, opcoes = {}) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
+  await aoMeioDia(p);
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }

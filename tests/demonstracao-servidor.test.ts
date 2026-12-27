@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import WebSocket from 'ws';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
@@ -213,6 +213,10 @@ describe('os dados de partida da demonstração (#428)', () => {
     const rui = como(inst, 'rui.bastos@exemplo.com');
     const caio = como(inst, 'caio.tavares@exemplo.com');
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    // o hoje do editor segue o dia da pauta, que vira às 6h: ao meio-dia, ele é o do calendário
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date(`${hoje}T12:00:00-03:00`));
     // a data da claquete anda com o dia da semeadura
     const claquete = ((await paula('/api/pauta/para-escalar')).corpo.claquetes as { claquete: string }[]).map((c) => c.claquete).find((c) => c.startsWith('PRIMEIRA PAGINA'))!;
     const naPautaDoRui = async () => ((await rui('/api/inicio')).corpo.pauta.hoje as { card: { claquete: string } }[]).map((i) => i.card.claquete);

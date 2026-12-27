@@ -169,6 +169,23 @@ export function keysQueAbrem(t: TrechoComparavel, atracoes: readonly AtracaoComK
   return abrem;
 }
 
+/** O texto começa por uma das keys (inteiro, ou até um espaço)? */
+export function abrePorUmaKey(texto: string, keys: ReadonlySet<string>): boolean {
+  for (let i = texto.indexOf(' '); i > 0; i = texto.indexOf(' ', i + 1)) if (keys.has(texto.slice(0, i))) return true;
+  return keys.has(texto);
+}
+
+/** A cabeça da claquete diz alguma atração? O mesmo que o `naCabeca` da `atracaoPelaEstrutura`, sem dizer qual: para
+    perguntar de milhares de claquetes sem passar por todas as keys em cada uma. */
+export function reconhecedorDaCabeca(atracoes: readonly AtracaoComKeys[], pracas: readonly Praca[] = pracasRegistradas()): (claquete: string) => boolean {
+  const lista = comparaveis(atracoes);
+  const keys = new Set(lista.flatMap((a) => a.chaves));
+  return (claquete) => {
+    const t = cabecaComparavel(claquete, pracas);
+    return !!t.n && (t.comecos.some((c) => abrePorUmaKey(c, keys)) || peloNomeNoTrecho(t, lista) !== null);
+  };
+}
+
 /** A atração do nome mais longo (8 letras ou mais) escrito no trecho, ou null. */
 export const nomeNoTrecho = (t: TrechoComparavel, atracoes: readonly AtracaoComKeys[]) => (t.n ? peloNomeNoTrecho(t, comparaveis(atracoes)) : null);
 

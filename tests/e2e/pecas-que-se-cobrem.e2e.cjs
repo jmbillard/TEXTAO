@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { ESTILOS } = require('./variantes.cjs');
+const { hoje } = require('./dia.cjs');
 // o servidor dos temas: já tem a designer com o cadastro, a redatora (que só lê o card) e as Produções
 const { montar, CHEFE, LIA, RITA } = require('./temas.cjs');
 
@@ -103,8 +104,7 @@ const caixa = (e) => {
 
 async function nota(navegador, s, v, nome) {
   // a redatora não escreve nota: ela chega ao card pela Pauta
-  // o dia do calendário no endereço: de madrugada, a Pauta sem dia ainda abre na véspera
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // o dia do calendário no endereço: de madrugada, a Pauta sem dia ainda abre na véspera (dia.cjs)
   const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: RITA, hash: `#/pauta/dia/${hoje}` });
   const claquete = p.getByText(/Cozinha de Vó/).filter({ visible: true }).first();
   await claquete.waitFor({ timeout: 20000 });
