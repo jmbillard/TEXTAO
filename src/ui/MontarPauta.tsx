@@ -355,7 +355,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     },
     [chegou, gravarAgora],
   );
-  useRelerComARede(semLer, () => versaoNova(Infinity));
+  useRelerComARede(semLer || !!erroAoGravar, () => versaoNova(Infinity));
   const { outros, estarEm } = useSalaDoDia(dados?.dia ?? null, pessoa, (v) => void versaoNova(v));
   // ao sair da tela (ou fechar a aba), o que falta vai na hora
   useEffect(() => {
