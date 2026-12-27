@@ -751,11 +751,12 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-cab-ficha .cu-par dt > svg { display: block; color: var(--tinta3); }
   .cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cu-corpo-do-card { display: block; padding: 0; }
-  .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 24px; transition: padding-top var(--dura) var(--suave); }
+  .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 30px; scroll-padding-block: 6px 30px; transition: padding-top var(--dura) var(--suave); }
   .cu-rola > .cu-secao[data-secao='texto'], .cu-rola > .cu-secao:first-child { border-top: 0; padding-top: 0; }
   .card-aberto .cu:has(> .cu-area) > .cu-pe { gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
-  /* #267: no celular a rolagem vai até o pé, e a faixa do papel volta a cobrir a régua que passa logo acima dele (o
-     `padding-bottom` de 24 px da .cu-rola deixa o fim do card fora da faixa) */
+  /* #267: no celular a rolagem vai até o pé, e a faixa do papel volta a cobrir a régua que passa logo acima dele. Os
+     30 px do `padding-bottom` e do `scroll-padding-bottom` da .cu-rola são os 24 da faixa mais 6 do anel do foco: o fim
+     do card e o botão focado pelo Tab ficam fora dela (os 6 de cima são o anel no Shift+Tab) */
   .card-aberto .cu:has(> .cu-area) > .cu-pe { position: relative; bottom: auto; z-index: 3; }
   .card-aberto .cu:has(> .cu-area) > .cu-pe::before { content: ''; bottom: calc(100% + 1px); }
   .cu-rotulo.cu-pe-tempo { flex: 1 1 100%; }
