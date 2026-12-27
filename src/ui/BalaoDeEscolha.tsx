@@ -166,6 +166,7 @@ export function BalaoDeEscolha({
   ancoraFica = false,
   umPorVez = false,
   sobe = false,
+  naTela = false,
   margem,
 }: {
   titulo: string;
@@ -226,6 +227,9 @@ export function BalaoDeEscolha({
   focoEm?: string;
   /** o balão que não cabe embaixo do botão abre para cima dele e, se não couber dos dois lados, a lista rola */
   sobe?: boolean;
+  /** o balão que nunca sai da tela: embaixo do botão; sem lugar, em cima dele; sem lugar nos dois, por cima do botão,
+      com a lista rolando e esmaecida no pé quando nem a tela inteira dá */
+  naTela?: boolean;
   /** com o `sobe`: a caixa em volta do botão de onde o balão não sai pela esquerda (o grupo, o turno) */
   margem?: HTMLElement | null;
 }) {
@@ -363,6 +367,38 @@ export function BalaoDeEscolha({
     const lista = c.querySelector<HTMLElement>('ul:not([hidden])');
     setPreso({ sobe: paraCima, lista: lista ? Math.max(LISTA_MINIMA, cabe - (c.offsetHeight - lista.offsetHeight)) : cabe });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const c = caixa.current;
+    if (!naTela || !c) return;
+    const lista = c.querySelector('ul')!;
+    const haMais = () => lista.toggleAttribute('data-mais-depois', lista.scrollTop < lista.scrollHeight - lista.clientHeight - 1);
+    const ajustar = () => {
+      const rolado = lista.scrollTop;
+      ['--lista-maxima', 'max-height', 'overflow-y'].forEach((q) => c.style.removeProperty(q));
+      const cabe = window.innerHeight - 2 * FOLGA_DO_BALAO;
+      const sobra = c.offsetHeight - cabe;
+      if (sobra > 0 && lista.offsetHeight) c.style.setProperty('--lista-maxima', `${Math.max(LISTA_MINIMA, lista.offsetHeight - sobra)}px`);
+      // sem a lista (o calendário do prazo), rola o balão
+      else if (sobra > 0) Object.assign(c.style, { maxHeight: `${cabe}px`, overflowY: 'auto' });
+      const altura = c.offsetHeight;
+      const embaixo = ancora.bottom + 6;
+      const emCima = ancora.top - 6 - altura;
+      const topo = embaixo + altura <= window.innerHeight - FOLGA_DO_BALAO ? embaixo : emCima >= FOLGA_DO_BALAO ? emCima : Math.max(FOLGA_DO_BALAO, window.innerHeight - FOLGA_DO_BALAO - altura);
+      c.style.top = `${topo + window.scrollY}px`;
+      lista.scrollTop = rolado;
+      haMais();
+    };
+    ajustar();
+    lista.addEventListener('scroll', haMais, { passive: true });
+    window.addEventListener('resize', ajustar);
+    const olho = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(ajustar);
+    olho?.observe(c);
+    return () => {
+      lista.removeEventListener('scroll', haMais);
+      window.removeEventListener('resize', ajustar);
+      olho?.disconnect();
+    };
+  }, [naTela]); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
   // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe

@@ -226,6 +226,54 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
   console.log('ok: o prazo da Produção (#222): só quem define clica; o balão com as horas e os dias; na hora, com o desfazer; fica ao recarregar; tirar; o atrasou só do prazo; a exibição à parte; o due no Trello com a hora; a outra hora em 24h; no celular, cabe');
 }
 
+/** As telas de toque do balão do prazo: nas quatro primeiras ele cabe inteiro; na última, baixa, a lista rola. */
+const TELAS_DO_BALAO = [[390, 844], [390, 660], [360, 640], [601, 900], [820, 1180], [844, 390]];
+
+/** O balão do prazo, com a sugestão (9 opções) e sem ela (8, com o "Tirar o prazo"): dentro da tela, cada opção com 44 px
+    e todas à vista; sem altura, a lista rola até a última e o pé dela esmaece enquanto há mais. O prazo volta à sugestão. */
+async function oBalaoNaTela(p, painel, sugerido) {
+  const antes = p.viewportSize();
+  const conferir = async (quantas, abrir) => {
+    for (const [width, height] of TELAS_DO_BALAO) {
+      const onde = `${width}x${height}, ${quantas} opções`;
+      await p.setViewportSize({ width, height });
+      await abrir().tap();
+      const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
+      await balao.waitFor();
+      await p.waitForTimeout(300);
+      const medir = () =>
+        balao.evaluate((b) => {
+          const lista = b.querySelector('ul');
+          const [caixa, l, ultima] = [b, lista, lista.querySelector('li:last-child button')].map((e) => e.getBoundingClientRect());
+          return { topo: caixa.top, pe: caixa.bottom, janela: innerHeight, opcoes: [...lista.querySelectorAll('button')].map((e) => Math.round(e.getBoundingClientRect().height)), rola: lista.scrollHeight > lista.clientHeight + 1, haMais: lista.hasAttribute('data-mais-depois'), ultimaAVista: ultima.bottom <= l.bottom + 1 };
+        });
+      const m = await medir();
+      assert.equal(m.opcoes.length, quantas, onde);
+      assert.ok(m.topo >= 0 && m.pe <= m.janela, `${onde}: o balão cabe na tela (${m.topo} a ${m.pe} de ${m.janela})`);
+      assert.ok(m.opcoes.every((h) => h >= 44), `${onde}: cada opção com 44 px (${m.opcoes})`);
+      assert.equal(m.rola, height < 500, `${onde}: só a tela baixa rola a lista`);
+      assert.equal(m.haMais, m.rola, `${onde}: o sinal de que há mais`);
+      if (m.rola) {
+        await balao.locator('ul').evaluate((u) => (u.scrollTop = u.scrollHeight));
+        await p.waitForTimeout(100);
+        const fim = await medir();
+        assert.ok(fim.ultimaAVista && !fim.haMais, `${onde}: a última opção se alcança`);
+      } else assert.ok(m.ultimaAVista, `${onde}: tudo à vista`);
+      await p.keyboard.press('Escape');
+      await balao.waitFor({ state: 'detached' });
+    }
+  };
+  await conferir(9, () => painel.getByRole('button', { name: 'outro dia' }));
+  await p.setViewportSize(antes);
+  await sugerido.tap();
+  const definido = painel.locator('.cu-linha button.prod-prazo.definir');
+  await definido.waitFor();
+  await conferir(8, () => definido);
+  await p.setViewportSize(antes);
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).tap();
+  await sugerido.waitFor();
+}
+
 /**
  * #293, o prazo sugerido pela exibição: com três entregues do SP (2 dias antes de ir ao ar) no histórico, o card aberto
  * da Festa (sem prazo) mostra, no lugar do "definir o prazo", a proposta tracejada (a dica "Sugerido pela exibição");
@@ -342,6 +390,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
           // a sugestão sozinha não vai ao Trello
           assert.deepEqual(chamadasAoTrello.filter((c) => !c.startsWith('GET') && c.includes('due=')), [], `${nome}: a sugestão não vai ao Trello`);
         }
+        if (funcao === 'designer' && celular && tema === 'light') await oBalaoNaTela(p, painel, sugerido);
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
         await ctx.close();
       }
