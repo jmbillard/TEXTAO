@@ -465,6 +465,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-bolinhas { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; --vaga-gap: 2px; }
 .pa-bolinhas .cu-bolinha { --bolinha: 24px; --letra: 10px; }
 .pa-bolinhas .pa-bolinha-resto, :root[data-theme='dark'] .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); }
+/* o ícone de pessoas, da arte sem ninguém: em linha, sentava na base do texto, acima do centro */
+.pa-bolinhas .vaga-dentro > svg { display: block; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 /* #339: fora da pílula, a bolinha marca (o botão) e o texto edita (o botão do texto, que vira o campo ali mesmo) */
 .pa-artes button.b { border: 0; margin: 0; cursor: pointer; }

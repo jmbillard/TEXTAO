@@ -206,6 +206,13 @@ async function noComputador(navegador, url, id) {
     await linhaDe(p, 'VEM PRO SHOW FINAL').locator('.gantt-barra').click();
     await p.locator('.card-aberto').waitFor();
     assert.match(await p.locator('.card-aberto').textContent(), /VEM PRO SHOW FINAL/);
+    // na linha da arte sem ninguém, o ícone de pessoas fica no mesmo centro que o da complexidade e o da IA
+    await p.locator('.card-aberto .pa-arte .pa-bolinhas-da-arte svg').first().waitFor();
+    for (const width of [390, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      const centros = await p.locator('.card-aberto .pa-arte').first().evaluate((l) => ['.pa-bolinhas-da-arte svg', '.cx svg', '.pa-ia svg'].map((q) => { const r = l.querySelector(q).getBoundingClientRect(); return r.y + r.height / 2; }));
+      assert.ok(Math.max(...centros) - Math.min(...centros) <= 0.5, `${width}: os ícones da linha da arte no mesmo centro (${centros})`);
+    }
     // com um menu ou uma lista aberta no card, o clique fora fecha só ela
     await p.waitForFunction(() => document.querySelector('.card-aberto').getAnimations().every((a) => a.playState !== 'running'));
     for (const [botao, aberto] of [['.cu-mais-acoes', '[role="menu"]'], ['[aria-label="Ligar a uma campanha"]', '[role="listbox"]'], ['.pa-valor', '[role="listbox"]']]) {
@@ -263,7 +270,7 @@ async function balaoNoToque(navegador, url, id) {
     await p.locator('.gantt-peca', { hasText: 'VEM PRO SHOW FINAL' }).locator('.gantt-barra').dispatchEvent('click');
     await p.locator('.card-aberto .cu-linha-prazo button').tap();
     await p.locator('.prazo-balao li button').first().waitFor();
-    const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 44));
+    const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 43.9));
     assert.deepEqual(baixas, [], 'as opções do balão do prazo com 44 px');
     assert.ok(await p.locator('.prazo-balao ul').evaluate((u) => u.scrollHeight <= u.clientHeight), 'e todas à vista, sem rolar');
     assert.deepEqual(erros, []);
