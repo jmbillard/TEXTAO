@@ -288,7 +288,7 @@ async function oBalaoNaTela(p, painel, sugerido) {
  * "amanhã"; sem a frase de antes. "outra data" troca a lista pelo calendário do mês, com as setas: um dia do mês que vem
  * vira o prazo (e o desfazer volta à sugestão). Um toque na sugestão aceita: vira o prazo, com a caixinha do desfazer, e
  * o due do card no Trello recebe o mesmo. As duas visões (o Produtor do design e o Produtor da edição), no computador e
- * no celular, claro e escuro; o Pedido avulso (a exibição da claquete escrita) e os Meus cards do Hoje, pela mesma peça.
+ * no celular, claro e escuro; o Pedido avulso (a exibição da claquete escrita) e o card aberto pelas Demandas do Hoje.
  */
 async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   const PASTA = process.env.CAPTURAS_293 || CAPTURAS;
@@ -438,23 +438,28 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
     db.prepare('DELETE FROM rascunhos_do_pedido').run();
   }
 
-  // os Meus cards do Hoje (as Demandas desde o #561, 48e30bf2): a Lia na Festa, a sugestão no item, pela mesma peça
+  // as Demandas do Hoje (#561, 48e30bf2) são o card leve das Produções (#520, 3c384f2f), que só mostra o prazo que
+  // existe: a sugestão fica no card aberto, e o prazo aceito ali aparece no card
   db.prepare("UPDATE producoes SET designers = '[\"Lia Moraes\"]', etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
   for (const [tela, opcoes] of TELAS)
     for (const tema of esquemasDaRodada()) {
       const n = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const tocar = (l) => (tela === 'celular' ? l.tap() : l.click());
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/');
       const item = p.locator('[data-bloco="meus"] .prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) });
       await item.waitFor();
-      const sugerido = item.locator('button.prod-prazo.sugerido');
-      await sugerido.waitFor({ timeout: 10000 }).catch(() => assert.fail(`defeito do app (${n}): nas Demandas do Hoje, o card sem prazo não mostra o prazo sugerido (#293; o card leve do #561 não passa o sugerirPrazo)`));
+      assert.equal(await item.locator('.prod-prazo').count(), 0, `${n}: sem prazo, o card das Demandas não mostra prazo nem sugestão`);
       await item.scrollIntoViewIfNeeded();
-      await foto(p, `hoje-${n}-sugestao`);
+      await foto(p, `hoje-${n}-sem-prazo`);
       await semRolagemDeLado(p, `o Hoje ${n}`);
+      await tocar(item.locator('.prod-claquete'));
+      const sugerido = p.locator('.card-aberto button.prod-prazo.sugerido');
+      await sugerido.waitFor();
+      await foto(p, `hoje-${n}-sugestao-no-card`);
       if (tela === 'computador' && tema === 'light') {
         const texto = (await sugerido.locator('b').textContent()).trim();
         await sugerido.click();
-        await item.locator('.prod-prazo.definir', { hasText: `prazo ${texto}` }).waitFor();
+        await item.locator('.prod-prazo', { hasText: texto }).waitFor();
         await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
         await sugerido.waitFor();
       }
@@ -464,7 +469,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   db.prepare("UPDATE producoes SET designers = '[]', etapa = 'entrada', prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%'").run();
   db.prepare("DELETE FROM producoes WHERE id LIKE 'historico-293-%'").run();
   db.prepare('UPDATE usuarios SET papel = ? WHERE email = ?').run(papelDaLia, LIA);
-  console.log('ok: o prazo sugerido (#293): a proposta tracejada no card aberto (as duas visões), no pedido e no Hoje; o balão com a sugestão no topo, o domingo, o plantão e o calendário do mês; aceitar vai ao due do Trello; o desfazer volta à sugestão');
+  console.log('ok: o prazo sugerido (#293): a proposta tracejada no card aberto (as duas visões, também o aberto pelo Hoje) e no pedido; o balão com a sugestão no topo, o domingo, o plantão e o calendário do mês; aceitar vai ao due do Trello; o desfazer volta à sugestão');
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
