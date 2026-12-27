@@ -143,6 +143,8 @@ async function semMovimento(nav, s) {
 async function noComputador(nav, s, tema) {
   const nome = `computador-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 1440, tema });
+  // o texto do roteiro chega depois do card: espera por ele antes de olhar
+  await painel.locator('.cu-texto-col .texto').first().waitFor({ timeout: 15000 }).catch(() => {});
   assert.ok(await painel.locator('.cu-texto-col .texto').first().isVisible(), `${nome}: o Roteiro aberto, o texto à esquerda`);
   assert.equal(await painel.locator('.cu-area').evaluate((e) => e.classList.contains('encolhida')), false, `${nome}: a cabeça abre inteira, como antes`);
   assert.equal(await painel.locator('.cu-area .cu-rola').count(), 0, `${nome}: duas colunas, sem a rolagem única do celular`);
