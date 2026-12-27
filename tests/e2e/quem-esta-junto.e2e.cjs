@@ -5,7 +5,7 @@
 //
 // NODE_PATH=$(npm root -g) npm run e2e:quem-esta-junto
 // CAPTURAS=pasta …      grava cada largura com cada número de pessoas
-// SO=celular,previa,lista,escrita,varredura …   só esses lugares
+// SO=celular,previa,lista,escrita,parada,varredura …   só esses lugares
 // SO_MEDIR=arquivo …    não confere: grava as medidas (para comparar duas versões)
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
@@ -146,6 +146,26 @@ async function conferirAVolta(p, nome, n) {
   }
 }
 
+/** Anota toda bolinha que surge e tudo o que muda no elemento da peça. */
+const vigiar = (p) =>
+  p.evaluate(() => {
+    window.__mexeu = [];
+    window.__olho?.disconnect();
+    window.__olho = new MutationObserver((ms) => ms.forEach((m) => window.__mexeu.push(`${m.type} ${m.attributeName ?? ''} ${m.target.textContent}`)));
+    window.__olho.observe(document.querySelector('.na-fila'), { subtree: true, childList: true, attributes: true, characterData: true });
+    if (!window.__ouve) document.addEventListener('animationstart', (e) => e.target.matches('.presente') && window.__mexeu.push(`surgiu ${e.target.textContent}`), true);
+    window.__ouve = true;
+  });
+
+/** Com a tela parada, duas leituras seguidas da mesma lista não mexem em nada. */
+async function parada(p, leitura, onde) {
+  await p.waitForTimeout(800);
+  await vigiar(p);
+  for (let i = 0; i < 2; i++) await p.waitForResponse((r) => leitura.test(new URL(r.url()).pathname), { timeout: 60000 });
+  await p.waitForTimeout(500);
+  assert.deepEqual(await p.evaluate(() => window.__mexeu), [], `${onde}: a lista igual não mexe nas bolinhas`);
+}
+
 /** Fecha as páginas e só depois o servidor: a sala ainda anota quem saiu. */
 async function fechar(navegador, s) {
   for (const ctx of navegador.contexts()) await ctx.close();
@@ -160,7 +180,7 @@ async function filmes(navegador) {
   let gente = OITO;
   try {
     const abrir = async (opcoes) => {
-      const ctx = await navegador.newContext({ ...opcoes, reducedMotion: 'reduce', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      const ctx = await navegador.newContext({ reducedMotion: 'reduce', ...opcoes, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
       const p = await ctx.newPage();
       const comGente = async (r, mudar) => {
         // o pedido que ficou no meio quando a página fecha
@@ -187,6 +207,47 @@ async function filmes(navegador) {
         await conferirAVolta(p, nome, n);
       }
       console.log(`ok   ${nome}: as iniciais inteiras, nada vaza e nada em volta sai do lugar`);
+    }
+    if (!SO_MEDIR && (!SO || SO.includes('parada'))) {
+      const comMovimento = { reducedMotion: 'no-preference' };
+      const c = await abrir({ ...comMovimento, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const d = await abrir({ ...comMovimento, viewport: { width: 860, height: 900 } });
+      const erros = [];
+      for (const p of [c, d]) p.on('pageerror', (e) => erros.push(e.message));
+      gente = OITO;
+      n = 1;
+      await c.goto(`${s.url}#/filmes`);
+      await espera(c);
+      await d.goto(`${s.url}#/filmes`);
+      await d.locator('.ficha-previa').first().click();
+      for (n of [3, 8])
+        for (const [onde, p, leitura] of [['no celular', c, /\/api\/filmes\/previas$/], ['na prévia a 860 px', d, /\/presenca$/]]) {
+          await espera(p);
+          await parada(p, leitura, `${onde}, com ${n}`);
+        }
+      const aVista = async (p) => (await medir(p, LUGARES.previa)).resto;
+      assert.ok((await aVista(d)) > 3, 'na prévia a 860 px com 8, nem todas cabem');
+      // quem entra de verdade surge; as que já estavam ficam quietas
+      n = 2;
+      await espera(c);
+      await c.waitForTimeout(500);
+      await vigiar(c);
+      n = 3;
+      await espera(c);
+      await c.waitForTimeout(500);
+      assert.deepEqual((await c.evaluate(() => window.__mexeu)).filter((x) => x.startsWith('surgiu')), ['surgiu MW'], 'a terceira pessoa surge, e só ela');
+      // de 8 para 2 onde só cabe o "+N"
+      gente = NOMES.longos.map((nome, i) => ({ nome: `${nome} Moura`, email: `longos.${i}@exemplo.com` }));
+      await c.setViewportSize({ width: 360, height: 844 });
+      for (n of [8, 2, 8, 1]) {
+        await espera(c);
+        await naLargura(c, 360, LUGARES.celular.caixa);
+        const m = await medir(c, LUGARES.celular);
+        assert.deepEqual([m.pessoas, m.resto], n === 1 ? [1, 0] : [0, n], `com nomes longos a 360 px, de 8 para 2 e de volta: ${n} pessoas`);
+      }
+      assert.deepEqual(erros, [], 'sem erro na página');
+      console.log('ok   parada: a leitura que não muda ninguém não mexe nas bolinhas, e quem entra surge');
+      gente = OITO;
     }
     if (SO_MEDIR || (SO && !SO.includes('varredura'))) return;
     const errados = [];
@@ -260,7 +321,7 @@ async function escrita(navegador) {
   try {
     if (!SO || SO.includes('escrita')) await escrita(navegador);
     // por último: este servidor deixa uma ronda marcada, que tropeça no banco fechado se o processo segue
-    if (!SO || SO.includes('previa') || SO.includes('celular') || SO.includes('lista') || SO.includes('varredura')) await filmes(navegador);
+    if (!SO || SO.includes('previa') || SO.includes('celular') || SO.includes('lista') || SO.includes('parada') || SO.includes('varredura')) await filmes(navegador);
     if (SO_MEDIR) writeFileSync(SO_MEDIR, JSON.stringify(medidas));
     console.log('e2e quem está junto: ok');
   } finally {

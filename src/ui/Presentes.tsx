@@ -61,17 +61,26 @@ function useBolinhas(pessoas: readonly unknown[], { espaco, observar, folga }: L
   useLayoutEffect(() => {
     const bolinhas = ref.current;
     if (!bolinhas) return;
+    // só mexe no que muda: esconder e mostrar de novo a mesma bolinha recomeçaria a entrada dela
     const mostrar = (cabem: number) => {
       const { visiveis, resto } = quemAparece(pessoas, cabem);
       const deGente = Math.min(pessoas.length, PESSOAS_NA_FILA);
-      [...bolinhas.children].forEach((b, i) => ((b as HTMLElement).hidden = i < deGente ? i >= visiveis.length : !resto || i - deGente !== visiveis.length));
-      bolinhas.parentElement!.style.setProperty('--bolinhas', String(visiveis.length + (resto ? 1 : 0)));
+      const haviaMais = !!bolinhas.querySelector('.mais:not([hidden])');
+      ([...bolinhas.children] as HTMLElement[]).forEach((b, i) => {
+        const some = i < deGente ? i >= visiveis.length : !resto || i - deGente !== visiveis.length;
+        if (b.hidden === some) return;
+        // o "+4" que vira "+5" troca de número no lugar, sem entrar de novo
+        if (!some && i >= deGente) b.style.animation = haviaMais ? 'none' : '';
+        b.hidden = some;
+      });
+      const fila = bolinhas.parentElement!;
+      const quantas = String(visiveis.length + (resto ? 1 : 0));
+      if (fila.style.getPropertyValue('--bolinhas') !== quantas) fila.style.setProperty('--bolinhas', quantas);
     };
-    mostrar(PESSOAS_NA_FILA + 1);
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') return mostrar(PESSOAS_NA_FILA + 1);
     const medir = () => {
-      const largura = parseFloat(getComputedStyle(bolinhas.querySelector('.presente:not([hidden])')!).width);
-      // fora da tela (`display: none`), não há o que medir
+      // a primeira está sempre no elemento, e a largura dela vale mesmo escondida
+      const largura = parseFloat(getComputedStyle(bolinhas.firstElementChild!).width);
       if (largura) mostrar(bolinhasQueCabem({ espaco: espaco(bolinhas), largura, passo: largura - ENTRA, folga }));
     };
     medir();
