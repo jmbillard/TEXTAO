@@ -175,8 +175,8 @@ const bolinhasDaFila = (p) =>
     const mais = bs.find((b) => b.classList.contains('mais'));
     const frase = document.querySelector('.barra-topo .na-fila-texto');
     return {
-      // da última bolinha até a frase; sem lugar, a frase some (largura zero)
-      distancia: bs.length && frase?.getBoundingClientRect().width > 1 ? frase.getBoundingClientRect().left - bs.at(-1).getBoundingClientRect().right : null,
+      // da última bolinha até a frase; sem lugar, a frase some ou desce para fora do recorte
+      distancia: bs.length && frase?.getBoundingClientRect().width > 1 && frase.getBoundingClientRect().top < frase.parentElement.getBoundingClientRect().bottom ? frase.getBoundingClientRect().left - bs.at(-1).getBoundingClientRect().right : null,
       larguras: bs.map((b) => b.getBoundingClientRect().width),
       pessoas: bs.length - (mais ? 1 : 0),
       resto: mais ? Number(mais.textContent) : 0,
