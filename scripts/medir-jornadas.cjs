@@ -82,7 +82,7 @@ const JORNADAS = [
   { id: 'montar', nome: 'Pauta → Montar', de: 'chefe', chegar: ['#/pauta', '.pauta-cabeca'], acao: ir('#/pauta/montar'), sinal: '.montar-turno .montar-celula', pronto: ['.montar-turno .montar-celula', '.coluna-producoes .coluna-producao'] },
 ];
 
-/** O que nenhuma das versões comparadas tem: entra no relatório como "não se compara". */
+/** O que nem `91b8f5ab` nem `c5562a8b` têm: entra no relatório como "não se compara". Quando existir, vira jornada. */
 const NAO_EXISTE = ['Agenda da Fila, arrastar um card até outro dia (computador): os cards da Agenda não se arrastam em nenhuma das duas versões'];
 
 /** O primeiro card com artes (a contagem "0 de 3" nele): sem nenhuma, a lista das artes nunca aparece. */

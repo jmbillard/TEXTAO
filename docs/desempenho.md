@@ -286,6 +286,10 @@ npx vite build && JORNADAS=1 SEM_BUILD=1 RODADAS=5 NODE_PATH=$(npm root -g) npm 
 
 # duas versões do app lado a lado, alternando A e B a cada rodada; cada worktree com o seu `npm ci`
 NODE_PATH=$(npm root -g) RODADAS=9 npm run medir:comparar -- <worktree A> <worktree B>
+# antes de confiar num "pronto" novo: a tela no pronto e no fim, em cada versão (não vale como medida)
+CAPTURAS=/tmp/capturas RODADAS=1 SO=card NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
+# o .json sai a cada rodada; JUNTAR soma medidas das mesmas versões num relatório só
+SEM_BUILD=1 JUNTAR=um.json,outro.json SAIDA=junto.md NODE_PATH=$(npm root -g) npm run medir:comparar -- <worktree A> <worktree B>
 
 # a trava do peso, à mão: falha se o JS ou o CSS do início passar do teto; com TELAS=1, também os pedidos à API por tela
 npx vite build && npm run checar:peso
