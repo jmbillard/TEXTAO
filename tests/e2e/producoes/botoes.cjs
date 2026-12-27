@@ -319,7 +319,10 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   console.log('ok: celular: a mudança pelo "+" e a caixinha de desfazer com 44px');
 }
 
-async function recolherEAbrir(navegador, url, chamadasAoTrello) {
+async function recolherEAbrir(navegador, url, chamadasAoTrello, api) {
+  // a escolha de cada coluna fica guardada por pessoa (4b59e91a): os passos de antes abrem a Entregue da Lia
+  const guardou = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.colunasRecolhidas': {} }) });
+  assert.equal(guardou.status, 200, 'as colunas como começam');
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   chamadasAoTrello.splice(0);
@@ -356,11 +359,16 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await assentou(p);
   assert.equal(await novela.getAttribute('data-etapa'), 'entrada', 'solto no lugar, o card fica na Entrada');
   assert.deepEqual(chamadasAoTrello, [], 'recolher e abrir não vão ao Trello');
-  // não fica guardado: recarregada, cada coluna como começa
+  // 4b59e91a: o que a pessoa recolhe fica guardado; a coluna aberta de passagem, pelo arrasto, não
+  await entradaG5.locator('.quadro-coluna-nome').click();
+  await assentou(p);
   await p.reload();
   await p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"]').waitFor();
   await assentou(p);
+  assert.equal(await entradaG5.getAttribute('data-recolhida'), 'true', 'recarregada, a Entrada continua recolhida');
   assert.equal(await coluna(p, 'G5', 'entregue').getAttribute('data-recolhida'), 'true', 'recarregada, a Entregue recolhida de novo');
+  await entradaG5.locator('.quadro-coluna-nome').click();
+  await assentou(p);
   // no celular, o nome da coluna no tamanho do dedo
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.quadro-coluna').first().waitFor();
@@ -373,7 +381,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await capturar(cel.p, '14-producoes-celular-recolhidos');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
-  console.log('ok: recolher a coluna (#520): o clique no nome recolhe e mostra, a contagem fica, o card arrastado por cima abre, recarregada volta como começa; no celular, o toque');
+  console.log('ok: recolher a coluna (#520): o clique no nome recolhe e mostra, a contagem fica, o card arrastado por cima abre, recarregada, o que a pessoa recolheu continua; no celular, o toque');
 
   // abrir a Produção (#160: o card aberto no centro): a linha do tempo (fechada, num link), as artes e o link do card
   await novela.locator('.prod-atracao, .prod-claquete-texto').first().click();
@@ -459,7 +467,10 @@ async function artesFeitas(navegador, url, db) {
   const show = cardDe(p, 'Show da Noite');
   await show.waitFor();
   assert.equal(await artesDoCard(show), '1 de 3 artes');
-  const borda = await show.evaluate((el) => [el, el.querySelector('.prod-artes, .prod-lista-artes, .prod-leve-artes .pa-artes')].map((x) => getComputedStyle(x).borderLeftWidth));
+  // a lista das artes só é montada quando a barra abre (9741ec22)
+  await show.locator('.barra-das-artes').click();
+  await show.locator('.prod-leve-artes .pa-artes').waitFor();
+  const borda = await show.evaluate((el) => [el, el.querySelector('.barra-das-artes'), el.querySelector('.prod-leve-artes .pa-artes')].map((x) => getComputedStyle(x).borderLeftWidth));
   assert.ok(borda.every((w) => parseFloat(w) <= 1), `sem faixa na borda esquerda (${borda.join(', ')})`);
   await capturar(p, '17-producoes-artes-feitas');
   assert.deepEqual(erros, []);
@@ -471,7 +482,7 @@ async function artesFeitas(navegador, url, db) {
 const passos = [
   ['osBotoes', (c) => osBotoes(c.navegador, c.url, c.chamadasAoTrello)],
   ['arrastarEDesfazer', (c) => arrastarEDesfazer(c.navegador, c.url, c.chamadasAoTrello, c.trelloFalso)],
-  ['recolherEAbrir', (c) => recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello)],
+  ['recolherEAbrir', (c) => recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello, c.api)],
   ['artesFeitas', (c) => artesFeitas(c.navegador, c.url, c.db)],
 ];
 

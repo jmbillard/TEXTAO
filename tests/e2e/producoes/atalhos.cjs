@@ -19,7 +19,7 @@ module.exports = {
   recolher: async (c, F) => {
     await F.osBotoes(c.navegador, c.url, c.chamadasAoTrello);
     await F.arrastarEDesfazer(c.navegador, c.url, c.chamadasAoTrello, c.trelloFalso);
-    await F.recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello);
+    await F.recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello, c.api);
   },
   // os botões da etapa e o arrastar (o Entregar e o card em 2º na saída do Trello, #348)
   botoes: async (c, F) => {
