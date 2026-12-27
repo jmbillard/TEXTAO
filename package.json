@@ -58,6 +58,8 @@
     "e2e:temas": "node tests/e2e/temas.cjs",
     "e2e:vitrine-fiel": "node tests/e2e/vitrine-fiel.e2e.cjs",
     "medir:telas": "node scripts/medir-telas.cjs",
+    "medir:comparar": "node scripts/medir-comparar.cjs",
+    "checar:peso": "node scripts/checar-peso.cjs",
     "catalogo:capturas": "node scripts/catalogo-capturas.cjs",
     "e2e:menus-sem-sombra": "node tests/e2e/menus-sem-sombra.e2e.cjs",
     "e2e:menu-do-topo": "node tests/e2e/menu-do-topo.e2e.cjs",
