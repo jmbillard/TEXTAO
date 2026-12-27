@@ -392,7 +392,8 @@ function naOrdemPedida(artes, ordem) {
   return out;
 }
 
-/** As renomeadas (#255): { chave do item original: o nome de agora }; {} sem nenhuma ou ilegível. */
+/** As renomeadas (#255): { chave do item original: o nome de agora }; {} sem nenhuma ou ilegível. O nome vazio é o da
+    apagada que deu o nome a outra arte (renomearNaProducao): fica fora da coluna. */
 function renomeadasDa(l) {
   try {
     const r = JSON.parse(l?.artes_renomeadas ?? '{}');
@@ -406,7 +407,9 @@ function renomeadasDa(l) {
     ou no texto do roteiro). */
 export function artesDaColuna(l) {
   const r = renomeadasDa(l);
-  return lista(l.artes).map((a) => (typeof r[chaveDeArte(a)] === 'string' ? r[chaveDeArte(a)] : a));
+  return lista(l.artes)
+    .map((a) => (typeof r[chaveDeArte(a)] === 'string' ? r[chaveDeArte(a)] : a))
+    .filter(Boolean);
 }
 
 /** A lista guardada em JSON com o item (sem repetir pelo nome comparável) ou sem ele. */
@@ -1020,37 +1023,61 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   /**
    * Renomeia uma arte da Produção (#255): a incluída no card muda na lista dela; a da produção da arte ganha o nome
    * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). A marca e o vínculo
-   * com o roteiro (#487) vão junto.
+   * com o roteiro (#487) vão junto. O nome de uma apagada passa a ser desta arte: a apagada sai da coluna, com as marcas,
+   * o vínculo e os designers dela, e só volta a contar como apagada quando esta deixa o nome (o desfazer).
    */
   function renomearNaProducao(id, de, para, em) {
     const a = q.daProducao.get(id);
     if (!a || !chaveDeArte(String(de ?? '')) || !chaveDeArte(String(para ?? ''))) return;
     const k = chaveDeArte(String(de));
+    const kp = chaveDeArte(String(para));
     const novas = lista(a.artes_novas);
     const renomeadas = renomeadasDa(a);
+    const comONome = (chave) => lista(a.artes).filter((x) => chaveDeArte(renomeadas[chaveDeArte(x)] ?? x) === chave);
+    let apagadas = lista(a.artes_apagadas);
+    const eraDeApagada = k !== kp && apagadas.some((x) => chaveDeArte(x) === kp);
+    if (eraDeApagada) {
+      apagadas = apagadas.filter((x) => chaveDeArte(x) !== kp);
+      for (const x of comONome(kp)) renomeadas[chaveDeArte(x)] = '';
+    }
     const naIncluida = novas.findIndex((x) => chaveDeArte(x) === k);
     if (naIncluida >= 0) novas[naIncluida] = String(para);
     else {
-      const original = lista(a.artes).find((x) => chaveDeArte(typeof renomeadas[chaveDeArte(x)] === 'string' ? renomeadas[chaveDeArte(x)] : x) === k);
+      const [original] = comONome(k);
       if (!original) return;
       // de volta ao nome original: sai das renomeadas
       if (chaveDeArte(original) === chaveDeArte(String(para)) && original.trim() === String(para).trim()) delete renomeadas[chaveDeArte(original)];
       else renomeadas[chaveDeArte(original)] = String(para);
     }
-    const marcadas = lista(a.artes_marcadas).map((x) => (chaveDeArte(x) === k ? String(para) : x));
+    if (k !== kp && renomeadas[k] === '') {
+      delete renomeadas[k];
+      apagadas.push(String(lista(a.artes).find((x) => chaveDeArte(x) === k) ?? de));
+    }
+    const marcadas = lista(a.artes_marcadas)
+      .filter((x) => !eraDeApagada || chaveDeArte(x) !== kp)
+      .map((x) => (chaveDeArte(x) === k ? String(para) : x));
     q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), JSON.stringify(marcadas), em, id);
+    q.mudarArtesDoCard.run(JSON.stringify(novas), JSON.stringify(apagadas), em, id);
+    if (eraDeApagada) {
+      const l = q.doId.get(id);
+      for (const marca of Object.keys(MARCAS_DA_ARTE)) {
+        const { [kp]: daApagada, ...resto } = marcasDaLinha(l, marca);
+        if (daApagada) gravarMarcas(id, marca, resto);
+      }
+    }
     // #487: o vínculo com o roteiro (o nome de origem) acompanha o item: a cópia muda, o roteiro não
-    const kp = chaveDeArte(String(para));
     const o = origensGuardadas(q.doId.get(id));
-    if (o && typeof o[k] === 'string' && k !== kp) {
-      o[kp] = o[k];
+    if (o && k !== kp && (typeof o[k] === 'string' || (eraDeApagada && typeof o[kp] === 'string'))) {
+      if (typeof o[k] === 'string') o[kp] = o[k];
+      else delete o[kp];
       delete o[k];
       q.mudarOrigens.run(JSON.stringify(o), id);
     }
     // #541: os designers da arte também
     const d = designersDasArtesDaLinha(q.doId.get(id));
-    if (d[k] && k !== kp) {
-      d[kp] = d[k];
+    if (k !== kp && (d[k] || (eraDeApagada && d[kp]))) {
+      if (d[k]) d[kp] = d[k];
+      else delete d[kp];
       delete d[k];
       q.mudarDesignersDasArtes.run(JSON.stringify(d), em, id);
     }

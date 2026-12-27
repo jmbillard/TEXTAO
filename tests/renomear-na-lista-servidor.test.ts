@@ -414,4 +414,54 @@ describe('a lista muda a cópia do card (#339; #487: nada volta ao roteiro)', ()
     const roteiro = ((await aberta()) as unknown as { roteiro: { artesDoTexto?: unknown } }).roteiro;
     expect(roteiro.artesDoTexto).toEqual({ noTexto: 2, aProduzir: 0, jaExistem: [{ texto: 'HOJE', deOnde: 'acervo', origem: { claquete: 'BBB 01/12 RJ' } }], naoProduzir: ['PAREDAO'] });
   });
+
+  describe('o nome de uma arte apagada', () => {
+    const nomes = async (aberta: () => Promise<Aberta>) => (await aberta()).artesDoCard.map((a) => a.nome);
+
+    it('renomear na lista: a arte fica no card, no Trello e no Teable; o desfazer devolve o nome', async () => {
+      const { chefe, producao, aberta, naArte, trello, teable } = await preparado({ artes: ['VINHETA', 'HOJE', 'DOMINGO'], semRoteiro: true, primeira: '' });
+      await aberta();
+      await naArte({ arte: 'HOJE', acao: 'marcar' });
+      await naArte({ arte: 'HOJE', acao: 'apagar' });
+      const { aberta: a } = await renomear(chefe, producao, { arte: 'VINHETA', nome: 'HOJE' });
+      expect(a.artesDoCard.map((x) => [x.nome, x.feita])).toEqual([['HOJE', false], ['DOMINGO', false]]);
+      expect(trello.itens.map((i) => i.name)).toEqual(['HOJE', 'DOMINGO']);
+      expect(teable.fields).toMatchObject({ artes: 'HOJE | DOMINGO', artes_quantidade: 2 });
+      await renomear(chefe, producao, { arte: 'HOJE', nome: 'VINHETA', desfazer: true });
+      expect(await nomes(aberta)).toEqual(['VINHETA', 'DOMINGO']);
+      expect(teable.fields).toMatchObject({ artes: 'VINHETA | DOMINGO', artes_quantidade: 2 });
+    });
+
+    it('a incluída no card e a alteração também', async () => {
+      const { chefe, producao, aberta, naArte } = await preparado({ artes: ['HOJE', 'DOMINGO'], semRoteiro: true, primeira: '' });
+      await aberta();
+      await naArte({ arte: 'HOJE', acao: 'apagar' });
+      await naArte({ arte: 'VINHETA', acao: 'incluir' });
+      await renomear(chefe, producao, { arte: 'VINHETA', nome: 'HOJE' });
+      await naArte({ arte: 'trocar a cor', acao: 'incluir', alteracao: true });
+      await naArte({ arte: 'trocar o selo', acao: 'incluir', alteracao: true });
+      await naArte({ arte: 'ALTERAÇÃO: trocar a cor', acao: 'apagar' });
+      await renomear(chefe, producao, { arte: 'ALTERAÇÃO: trocar o selo', nome: 'ALTERAÇÃO: trocar a cor' });
+      expect((await nomes(aberta)).sort()).toEqual(['ALTERAÇÃO: trocar a cor', 'DOMINGO', 'HOJE']);
+    });
+
+    it('a arte de vários tipos leva todos os itens', async () => {
+      const { chefe, producao, aberta, naArte, trello } = await preparado({ artes: ['HOJE (RDP)', 'HOJE (CRT)', 'VINHETA (RDP)', 'VINHETA (CRT)'], semRoteiro: true, primeira: '' });
+      await aberta();
+      await naArte({ arte: 'HOJE', acao: 'apagar' });
+      await renomear(chefe, producao, { arte: 'VINHETA', nome: 'HOJE' });
+      const [hoje, ...resto] = (await aberta()).artesDoCard as { nome: string; itens?: string[] }[];
+      expect(hoje).toMatchObject({ nome: 'HOJE', itens: ['HOJE (RDP)', 'HOJE (CRT)'] });
+      expect(resto).toEqual([]);
+      expect(trello.itens.map((i) => i.name)).toEqual(['HOJE (RDP)', 'HOJE (CRT)']);
+    });
+
+    it('incluir de novo a apagada também vale', async () => {
+      const { aberta, naArte } = await preparado({ artes: ['VINHETA', 'HOJE'], semRoteiro: true, primeira: '' });
+      await aberta();
+      await naArte({ arte: 'HOJE', acao: 'apagar' });
+      await naArte({ arte: 'HOJE', acao: 'incluir' });
+      expect(await nomes(aberta)).toEqual(['VINHETA', 'HOJE']);
+    });
+  });
 });
