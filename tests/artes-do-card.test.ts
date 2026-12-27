@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adaptadorEmMemoria, criarArtesDoCard, quemPodeNasArtes, registroDasArtes } from '../src/dados/artesDoCard';
 import type { ArteDoCard, ProducaoAberta } from '../src/dados/armazenamento';
 
@@ -395,6 +395,70 @@ describe('Artes do card', () => {
     await dois;
     // o adaptador em memória não devolve o card da tela: só a resposta do último chega
     expect(recebidas).toEqual([['GC', 'VINHETA']]);
+  });
+});
+
+describe('vários pedidos seguidos na mesma arte', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  type Artes = ReturnType<typeof criarArtesDoCard>;
+
+  /** Um servidor como o de verdade: confere a arte quando o pedido chega e grava depois (o Trello). */
+  function servidorDeVerdade(inicial: ArteDoCard[], demora = 40) {
+    const memoria = adaptadorEmMemoria({ artes: inicial });
+    const chegaram: string[] = [];
+    const recusa = (status: number, corpo = {}) => Object.assign(new Error(`recusado: ${status}`), { status, corpo });
+    const tem = (nome: string) => memoria.ler().artes.some((a) => [a.nome, ...a.itens].includes(nome));
+    const agora = () => aberta([...memoria.ler().artes]);
+    const pedir: typeof memoria.pedir = async (p) => {
+      await esperar(demora);
+      chegaram.push(p.tipo === 'arte' ? `${p.acao} ${p.arte}` : p.tipo === 'renomear' ? `renomear ${p.antes} ${p.depois}` : p.tipo);
+      if (p.tipo === 'arte' && p.acao === 'incluir' && tem(p.arte)) throw recusa(409, { aberta: agora() });
+      if (p.tipo === 'arte' && (p.acao === 'voltar' ? tem(p.arte) : p.acao !== 'incluir' && !tem(p.arte))) throw recusa(404);
+      if (p.tipo === 'renomear' && (!tem(p.antes) || tem(p.depois))) throw recusa(tem(p.antes) ? 409 : 404);
+      const antes = memoria.ler().artes;
+      await esperar(demora);
+      if (p.tipo === 'arte' && p.acao === 'apagar' && !tem(p.arte) && antes.length) throw recusa(502);
+      const r = await memoria.pedir(p);
+      const resposta = { ...r, aberta: agora() };
+      await esperar(demora);
+      return resposta;
+    };
+    return { pedir, memoria, chegaram };
+  }
+  async function preparar(inicial: ArteDoCard[]) {
+    const servidor = servidorDeVerdade(inicial);
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta(inicial));
+    const conferir = async (pedidos: Promise<unknown>[]) => {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await Promise.all(pedidos);
+      expect(artes.ler().artes).toEqual(servidor.memoria.ler().artes);
+    };
+    return { servidor, artes, conferir };
+  }
+  const TRES = () => [arte('VINHETA'), arte('GC'), arte('LETTERING')];
+
+  it.each<[string, (a: Artes) => Promise<unknown>, string[], string[]]>([
+    ['apagar', (a) => a.apagar('GC'), ['apagar GC', 'incluir GC', 'apagar GC'], ['VINHETA', 'LETTERING']],
+    ['marcar', (a) => a.marcar('GC'), ['apagar GC', 'incluir GC', 'marcar GC'], ['VINHETA', 'LETTERING', 'GC ✓']],
+    ['renomear', (a) => a.renomear('GC', 'TARJA'), ['apagar GC', 'incluir GC', 'renomear GC TARJA'], ['VINHETA', 'LETTERING', 'TARJA']],
+  ])('apagar, incluir e %s antes de o primeiro responder: cada um na vez dele', async (_, depois, pedidos, fim) => {
+    const { servidor, artes, conferir } = await preparar(TRES());
+    const todos = [artes.apagar('GC'), artes.incluir('GC'), depois(artes)];
+    expect(nomes(artes.ler().artes)).toEqual(fim);
+    await conferir(todos);
+    expect(servidor.chegaram).toEqual(pedidos);
+    expect(nomes(artes.ler().artes)).toEqual(fim);
+  });
+
+  it('as artes diferentes seguem juntas', async () => {
+    const { servidor, artes, conferir } = await preparar(TRES());
+    const todos = [artes.apagar('GC'), artes.incluir('GC'), artes.marcar('VINHETA')];
+    await vi.advanceTimersByTimeAsync(45);
+    expect(servidor.chegaram).toEqual(['apagar GC', 'marcar VINHETA']);
+    await conferir(todos);
   });
 });
 

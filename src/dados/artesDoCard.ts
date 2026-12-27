@@ -8,9 +8,9 @@ import { proximoUsoDeIa } from '../modelo/usoDeIa';
 
 /* As Artes do card (#479, a spec #478): o núcleo da Mudança de arte no navegador, sem React. As telas que mostram as
    artes de um card (o card aberto, a lateral da revisão e o Hoje) só pedem e desenham: o núcleo muda a lista na
-   hora, põe o pedido na fila do card (o último pedido vence, #289), aceita a Produção que o servidor devolve quando é a
-   do último pedido, volta a lista ao que era na recusa (com o aviso pronto, num formato só), guarda o desfazer da última
-   mudança desfazível e responde quem pode mexer e quem pode mudar.
+   hora, põe o pedido na fila do card (o último pedido vence, #289; os da mesma arte vão um depois do outro), aceita a
+   Produção que o servidor devolve quando é a do último pedido, tira da lista a mudança recusada (com o aviso pronto, num
+   formato só), guarda o desfazer da última mudança desfazível e responde quem pode mexer e quem pode mudar.
 
    O servidor fica atrás de um adaptador: o HTTP (`artesDoCardNoServidor.ts`, as funções do armazenamento) e o em
    memória daqui (os testes, o tour e o modo sem servidor). */
@@ -139,10 +139,21 @@ export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [], ed
 const proximoFogo = (f: ArteDoCard['fogo']): ArteDoCard['fogo'] => (f === 3 ? 1 : ((f + 1) as 2 | 3));
 const proximaIa = (a: ArteDoCard): ArteDoCard => ({ ...a, ia: proximoUsoDeIa(a.ia ?? 0) });
 const nova = (nome: string): ArteDoCard => ({ nome, itens: [nome], feita: false, fogo: 1 });
-/** O nome que o pedido tira do card, ou null. */
-const nomeQueSai = (p: PedidoDasArtes): string | null => (p.tipo === 'arte' && p.acao === 'apagar' ? p.arte : p.tipo === 'renomear' ? p.antes : p.tipo === 'apontar' ? (p.desfazendo ? p.duvida.texto : p.arte) : null);
-/** O nome que o pedido inclui no card, ou null. */
-const nomeQueEntra = (p: PedidoDasArtes): string | null => (p.tipo === 'alteracao' ? comOPrefixo(p.texto) : p.tipo === 'arte' && p.acao === 'incluir' ? p.arte : null);
+const chavesDe = (a: ArteDoCard) => [a.nome, ...a.itens].map(chaveDeArte);
+const temArte = (l: readonly ArteDoCard[], nome: string) => l.some((a) => chavesDe(a).includes(chaveDeArte(nome)));
+/** Os nomes de arte de que o pedido trata: o de antes e o de depois. */
+function nomesDoPedido(p: PedidoDasArtes): string[] {
+  switch (p.tipo) {
+    case 'renomear':
+      return [p.antes, p.depois];
+    case 'apontar':
+      return [p.arte, p.duvida.texto];
+    case 'alteracao':
+      return [comOPrefixo(p.texto)];
+    default:
+      return [p.arte];
+  }
+}
 /** A arte com a pessoa posta ou tirada (#541); a que fica sem ninguém fica sem a lista. */
 const comDesigner = (a: ArteDoCard, designer: string, entra: boolean): ArteDoCard => {
   const designers = entra ? porNaArte(a.designers ?? [], designer) : tirarDaArte(a.designers ?? [], designer);
@@ -157,8 +168,10 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   // a fila do card: a vez do último pedido e quantos estão a caminho
   let ultimo = 0;
   let aCaminho = 0;
-  // os pedidos a caminho que tiram uma arte do nome dela (apagar, renomear, apontar): incluir a mesma espera por eles
-  const saindo = new Set<{ chaves: readonly string[]; acabou: Promise<void> }>();
+  // a tela é o que o servidor disse por último mais os pedidos sem resposta, na ordem: o que falha sai, e o resto fica
+  let doServidor: Lista | null = null;
+  // (o `naHora` pode passar por cima do que o servidor já fez: fazê-lo de novo não muda nada)
+  const pendentes = new Set<{ chaves: readonly string[]; naHora: (l: Lista) => Lista; acabou: Promise<void> }>();
   const porReler = new Set<() => void>();
   const relerSeParou = () => {
     if (aCaminho) return;
@@ -174,7 +187,11 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   };
   const lista = (): Lista => ({ artes: estado.artes ?? [], emDuvida: estado.emDuvida ?? [] });
   const comArtes = (f: (l: readonly ArteDoCard[]) => ArteDoCard[]) => (l: Lista): Lista => ({ ...l, artes: f(l.artes) });
-  const tomar = (l: Lista) => mudar({ artes: l.artes, emDuvida: l.emDuvida });
+  const base = (): Lista => doServidor ?? { artes: [], emDuvida: [] };
+  const mostrar = () => {
+    if (!doServidor && !pendentes.size) return mudar({ artes: null, emDuvida: null });
+    mudar([...pendentes].reduce((l, p) => p.naHora(l), base()));
+  };
 
   const entrar = (): PedidoNaFila & { vez: number } => {
     const vez = ++ultimo;
@@ -192,48 +209,57 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     };
   };
 
-  /** O servidor respondeu com o card: a lista dele vale se o pedido é o último, e as telas ficam sabendo. */
-  const chegou = (r: RespostaDasArtes, daUltimo: boolean) => {
-    if (r.aberta && daUltimo) tomar({ artes: r.aberta.artesDoCard ?? [], emDuvida: r.aberta.artesEmDuvida ?? [] });
-    if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
-  };
-
-  const chavesDe = (a: ArteDoCard) => [a.nome, ...a.itens].map(chaveDeArte);
-  /** Guarda que o pedido tira a arte `nome` do card, até ele acabar; devolve o "acabou". */
-  const tirando = (nome: string, l: Lista) => {
-    let acabar = () => {};
-    const acabou = new Promise<void>((ok) => (acabar = ok));
-    const a = l.artes.find((x) => x.nome === nome);
-    const esta = { chaves: a ? chavesDe(a) : [chaveDeArte(nome)], acabou };
-    saindo.add(esta);
+  const leitura = (relerDepois?: () => void) => {
+    const vez = ultimo;
     return () => {
-      saindo.delete(esta);
-      acabar();
+      const vale = vez === ultimo && !aCaminho;
+      if (!vale && relerDepois) {
+        porReler.add(relerDepois);
+        relerSeParou();
+      }
+      return vale;
     };
   };
-
-  /** Uma mudança: na hora, o pedido na fila e a resposta (ou a recusa, que volta a lista ao que era). */
-  const agir = async (oQue: string, pedido: PedidoDasArtes, naHora?: (l: Lista) => Lista): Promise<Resultado & { resposta?: RespostaDasArtes; /** a arte incluída já está no card, e a lista é a dele */ jaExiste?: boolean }> => {
-    const antes = lista();
+  const receber = (l: Pick<ProducaoAberta, 'artesDoCard' | 'artesEmDuvida'>) => {
+    doServidor = { artes: l.artesDoCard ?? [], emDuvida: l.artesEmDuvida ?? [] };
+    adaptador.leu?.(doServidor);
+    mostrar();
+  };
+  /** Uma mudança: na hora na tela, e o pedido, depois dos que já mexem na mesma arte (os das outras seguem juntos). A
+      recusa tira só ela da tela. `jaExiste`: a arte incluída já está no card, e a lista é a dele. */
+  const agir = async (oQue: string, pedido: PedidoDasArtes, naHora: (l: Lista) => Lista): Promise<Resultado & { jaExiste?: boolean }> => {
+    const nomes = nomesDoPedido(pedido);
+    const chaves = [...nomes.map(chaveDeArte), ...lista().artes.filter((a) => nomes.includes(a.nome)).flatMap(chavesDe)];
+    const antes = [...pendentes].filter((p) => p.chaves.some((k) => chaves.includes(k))).map((p) => p.acabou);
+    let acabar = () => {};
+    const este = { chaves, naHora, acabou: new Promise<void>((ok) => (acabar = ok)) };
     const vez = entrar();
-    const tira = nomeQueSai(pedido);
-    const saiu = tira === null ? null : tirando(tira, antes);
-    if (naHora) tomar(naHora(antes));
+    pendentes.add(este);
+    mostrar();
+    /** O servidor respondeu: a lista dele vale se o pedido é o último, e as telas ficam sabendo. */
+    const chegou = (r: RespostaDasArtes) => {
+      const daUltimo = vez.ultimo();
+      pendentes.delete(este);
+      doServidor = r.aberta && daUltimo ? { artes: r.aberta.artesDoCard ?? [], emDuvida: r.aberta.artesEmDuvida ?? [] } : naHora(base());
+      mostrar();
+      if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
+    };
     try {
-      const inclui = nomeQueEntra(pedido);
-      const espera = inclui === null ? [] : [...saindo].filter((s) => s.chaves.includes(chaveDeArte(inclui)));
-      if (espera.length) await Promise.all(espera.map((s) => s.acabou));
+      if (antes.length) await Promise.all(antes);
       const r = await adaptador.pedir(pedido);
-      chegou(r, vez.ultimo());
-      return { ok: true, aviso: r.aviso ?? '', resposta: r };
+      chegou(r);
+      return { ok: true, aviso: r.aviso ?? '' };
     } catch (e) {
       const { status, corpo } = e as { status?: number; corpo?: RespostaDasArtes | null };
       const jaExiste = status === 409 && !!corpo?.aberta;
-      if (jaExiste) chegou(corpo, vez.ultimo());
-      else tomar(antes);
+      if (jaExiste) chegou(corpo);
+      else {
+        pendentes.delete(este);
+        mostrar();
+      }
       return { ok: false, jaExiste, aviso: `Não ${oQue}: ${e instanceof Error && e.message ? e.message : SEM_RESPOSTA}` };
     } finally {
-      saiu?.();
+      acabar();
       vez.sair();
     }
   };
@@ -242,9 +268,8 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   /** Inclui uma arte ou uma alteração. A que já está no card e a tela não mostrava (a resposta do incluir de antes se
       perdeu, ou outra pessoa a pôs) vale como incluída. */
   const porNoCard = async (oQue: string, pedido: PedidoDasArtes, nome: string): Promise<Resultado> => {
-    const k = chaveDeArte(nome);
-    const jaVia = lista().artes.some((a) => chavesDe(a).includes(k));
-    const r = await agir(oQue, pedido, comArtes((l) => [...l, nova(nome)]));
+    const jaVia = temArte(lista().artes, nome);
+    const r = await agir(oQue, pedido, comArtes((l) => (temArte(l, nome) ? [...l] : [...l, nova(nome)])));
     return r.jaExiste && !jaVia ? NADA : so(r);
   };
 
@@ -266,7 +291,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     if (desfazendo) guardar(null);
     else guardar((d = { tipo: 'renomeou', antes, depois, vez: agora() }));
     // o nome de origem fica com a arte (ADR 0014): é ele que diz se a cópia do card está mexida
-    const r = await agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', { tipo: 'renomear', antes, depois, desfazendo }, comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))));
+    const r = await agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', { tipo: 'renomear', antes, depois, desfazendo }, comArtes((l) => l.map((x) => (x.nome === antes && !l.some((o) => o !== x && chavesDe(o).includes(chaveDeArte(depois))) ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))));
     if (d && !r.ok) esquecerSe(d);
     return so(r);
   };
@@ -277,7 +302,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     else guardar((d = { tipo: 'apontou', duvida, arte, vez: agora() }));
     const naHora = (l: Lista): Lista =>
       desfazendo
-        ? { emDuvida: [...l.emDuvida, duvida], artes: l.artes.map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
+        ? { emDuvida: [...l.emDuvida.filter((x) => x.texto !== duvida.texto), duvida], artes: l.artes.map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
         : { emDuvida: l.emDuvida.filter((x) => x.texto !== duvida.texto), artes: l.artes.map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
     const r = await agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', { tipo: 'apontar', duvida, arte, desfazendo }, naHora);
     if (d && !r.ok) esquecerSe(d);
@@ -287,7 +312,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   const devolver = (d: Extract<DesfazerDasArtes, { tipo: 'apagou' }>) => {
     largarApagada();
     guardar(null);
-    return agir('devolveu a arte', { tipo: 'arte', arte: d.arte.nome, acao: 'voltar' }, comArtes((l) => [...l.slice(0, d.lugar), d.arte, ...l.slice(d.lugar)])).then(so);
+    return agir('devolveu a arte', { tipo: 'arte', arte: d.arte.nome, acao: 'voltar' }, comArtes((l) => (temArte(l, d.arte.nome) ? [...l] : [...l.slice(0, d.lugar), d.arte, ...l.slice(d.lugar)]))).then(so);
   };
 
   return {
@@ -300,26 +325,12 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       respostas.add(f);
       return () => void respostas.delete(f);
     },
-    receber(l) {
-      const lida = { artes: l.artesDoCard ?? [], emDuvida: l.artesEmDuvida ?? [] };
-      adaptador.leu?.(lida);
-      tomar(lida);
-    },
+    receber,
     entrar: () => {
       const { ultimo: u, sair } = entrar();
       return { ultimo: u, sair };
     },
-    leitura(relerDepois) {
-      const vez = ultimo;
-      return () => {
-        const vale = vez === ultimo && !aCaminho;
-        if (!vale && relerDepois) {
-          porReler.add(relerDepois);
-          relerSeParou();
-        }
-        return vale;
-      };
-    },
+    leitura,
 
     marcar: (nome) => marcarComo(nome, !feitaAgora(nome)),
     marcarComDesfazer(nome) {
@@ -360,8 +371,16 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       if (!t) return NADA;
       return porNoCard('incluiu a alteração', { tipo: 'alteracao', texto: t }, comOPrefixo(t));
     },
-    subirFogo: (nome) => agir('mudou o fogo', { tipo: 'fogo', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? { ...x, fogo: proximoFogo(x.fogo) } : x)))).then(so),
-    subirIa: (nome) => agir('mudou o uso de IA', { tipo: 'ia', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? proximaIa(x) : x)))).then(so),
+    subirFogo(nome) {
+      const a = lista().artes.find((x) => x.nome === nome);
+      const fogo = a && proximoFogo(a.fogo);
+      return agir('mudou o fogo', { tipo: 'fogo', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome && fogo ? { ...x, fogo } : x)))).then(so);
+    },
+    subirIa(nome) {
+      const a = lista().artes.find((x) => x.nome === nome);
+      const ia = proximoUsoDeIa(a?.ia ?? 0);
+      return agir('mudou o uso de IA', { tipo: 'ia', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? { ...x, ia } : x)))).then(so);
+    },
     designerDaArte: (nome, designer, entra) =>
       agir(entra ? `pôs ${designer} na arte` : `tirou ${designer} da arte`, { tipo: 'designer', arte: nome, designer, entra }, comArtes((l) => l.map((x) => (x.nome === nome ? comDesigner(x, designer, entra) : x)))).then(so),
     async desfazer() {
