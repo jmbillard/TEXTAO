@@ -128,7 +128,7 @@ async function conferirPeca(p, sufixo) {
     const secao = b.closest('.cfg-secao').getBoundingClientRect();
     return { alturaDoTema: Math.round(t.height), alturaDaPilula: Math.round(e.height), aoLado: e.left >= t.right && e.top < t.bottom && e.bottom > t.top, embaixo: e.top >= t.bottom, icone: Boolean(b.querySelector('svg')), nome: b.querySelector('.escolha-no-balao-valor')?.textContent.trim(), rotulo: b.getAttribute('aria-label'), vaza: e.right > secao.right + 1 || b.scrollWidth > b.clientWidth + 1 };
   });
-  assert.equal(lugar.rotulo, 'Estilo', `${sufixo}: a pílula do Estilo tem o nome para o leitor de tela`);
+  assert.match(lugar.rotulo, /^Estilo: /, `${sufixo}: a pílula do Estilo tem o nome para o leitor de tela`);
   assert.ok(lugar.icone, `${sufixo}: a pílula do Estilo com o ícone`);
   assert.ok(lugar.aoLado || (sufixo.startsWith('celular') && lugar.embaixo), `${sufixo}: o Estilo ao lado do Tema (${JSON.stringify(lugar)})`);
   assert.equal(lugar.vaza, false, `${sufixo}: a pílula do Estilo cabe na seção`);

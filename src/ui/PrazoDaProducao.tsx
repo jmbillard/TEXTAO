@@ -134,6 +134,7 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar, sugestao = null
       busca={false}
       emOrdem
       umPorVez={noCardAberto}
+      naTela
       largura={Math.min(300, window.innerWidth - 24)}
       ancora={ancora}
       opcoes={opcoes}

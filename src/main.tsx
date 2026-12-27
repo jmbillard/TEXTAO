@@ -21,12 +21,14 @@ import { Dica } from './ui/Dica';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
 import { ligarEstiloVisual } from './ui/EstiloVisual';
 import { guardarOLugarDaBarra } from './ui/larguraDaBarra';
+import { ligarPapelNoClaro } from './ui/tema';
 
 // a textura do papel (#262) segue a preferência da pessoa desde a chegada do servidor
 ligarTexturaDoPapel();
 // o tema visual (#265) também
 ligarEstiloVisual();
 guardarOLugarDaBarra();
+ligarPapelNoClaro();
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>

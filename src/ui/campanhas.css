@@ -97,6 +97,7 @@
 
 /* ---------- o nome do campo (criar e renomear) ---------- */
 .camp-nome-campo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; min-width: 0; animation: chegar-campo 0.22s var(--suave) both; }
+.camp-nome-botoes { display: contents; }
 .camp-nome-campo input {
   flex: 1 1 260px; min-width: 0; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ultra); background: var(--cartao);
   color: var(--tinta); font: 400 26px/1 var(--serifa); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 16%, transparent);
@@ -158,6 +159,7 @@
   .camp-cabeca-acoes:has(> .curto) { flex-basis: 100%; min-width: 0; }
   /* onde o exemplo não cabe com os dois botões, eles descem */
   .camp-nome-campo.curto { flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .camp-nome-campo.curto .camp-nome-botoes { display: flex; gap: 6px; margin-left: auto; }
   .camp-nome-campo.curto input, .camp-nome-campo.curto .botao { height: 44px; }
   .camp-nome-campo.curto input { width: 178px; min-width: 178px; font-size: 16px; }
   .camp-nome-campo.curto .botao { padding-inline: 12px; }
