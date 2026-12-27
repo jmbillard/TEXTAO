@@ -349,9 +349,12 @@ function useNomesDoTopo() {
     });
     mo.observe(barra, { childList: true });
     mo.observe(nav, { childList: true });
-    void document.fonts?.ready.then(medir);
+    // a letra pode chegar com a tela já trocada: a barra que saiu mede 0 px e não pode gravar em `nomesAntes`
+    let vivo = true;
+    void document.fonts?.ready.then(() => vivo && medirJa());
     window.addEventListener('resize', medirJa);
     return () => {
+      vivo = false;
       cancelAnimationFrame(q);
       nav.removeAttribute('data-sem-transicao');
       ro.disconnect();

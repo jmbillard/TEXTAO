@@ -247,6 +247,33 @@ async function conferirOsColegas(b, s) {
   for (const c of [ctx, ...colegas]) await c.close();
 }
 
+/**
+ * A letra que só chega depois da troca de tela: a barra que saiu já não mede. Desmontada, ela media 0 px de espaço e
+ * guardava "só o aberto", e a barra à vista, com lugar para todos, perdia os nomes. A 1212 px os nomes cabem sem folga
+ * para voltar (a histerese).
+ */
+async function conferirALetraAtrasada(b, s) {
+  const { ctx, p, erros } = await abrirContexto(b, s, CHEFE, { modo: 'claro' });
+  let soltar;
+  const presa = new Promise((ok) => (soltar = ok));
+  await ctx.route(/\.woff2/, async (r) => {
+    await presa;
+    await r.continue();
+  });
+  await p.setViewportSize({ width: 1212, height: 900 });
+  await p.goto(`${s.url}#/`, { waitUntil: 'domcontentloaded' });
+  const nav = p.locator('.barra-topo nav.caminhos-do-topo');
+  await p.locator('.barra-topo nav.caminhos-do-topo[data-nomes="todos"]').waitFor({ timeout: 20000 });
+  await nav.locator('.topo-pauta').click();
+  await p.locator('.barra-topo nav.caminhos-do-topo > a.topo-pauta.aberto').waitFor({ timeout: 20000 });
+  assert.equal(await p.evaluate(() => document.fonts.status), 'loading', 'a letra ainda não chegou na troca de tela');
+  soltar();
+  await p.evaluate(() => document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))));
+  assert.equal(await nav.getAttribute('data-nomes'), 'todos', 'a letra que chega depois da troca de tela: os nomes ficam');
+  assert.deepEqual(erros, [], 'a letra atrasada: sem erro na página');
+  await ctx.close();
+}
+
 async function abrirContexto(b, s, email, { modo, celular = false, reducedMotion = 'no-preference' }) {
   const ctx = await b.newContext({
     reducedMotion,
@@ -385,6 +412,8 @@ async function capturarATroca(b, s) {
     }
     await conferirOsColegas(b, s);
     console.log('  ✓ com o movimento reduzido e com os colegas abrindo a Fila, o mesmo');
+    await conferirALetraAtrasada(b, s);
+    console.log('  ✓ a letra que chega depois da troca de tela não tira os nomes');
     console.log(`e2e abas do topo: ok (${conferidas} telas conferidas)`);
   } catch (e) {
     falhou = true;
