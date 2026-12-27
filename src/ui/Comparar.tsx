@@ -93,9 +93,10 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
     if (!c) return;
     const [titulo, decisao] = c.children as unknown as HTMLElement[];
     const medir = () => c.toggleAttribute('data-botoes-ao-lado', decisao.offsetTop < titulo.offsetTop + titulo.offsetHeight);
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
     const olho = new ResizeObserver(medir);
     [c, titulo, decisao].forEach((e) => olho.observe(e));
-    medir();
     return () => olho.disconnect();
   }, [!!roteiro]); // eslint-disable-line react-hooks/exhaustive-deps
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
