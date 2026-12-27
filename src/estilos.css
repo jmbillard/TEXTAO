@@ -3109,7 +3109,8 @@ html.com-cursor-meu { min-height: 100%; }
    bolinha e a frase, a frase desce para fora do recorte */
 .previa-celular .gente { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px; height: 30px; clip-path: inset(-3px); }
 .previa-celular .gente::before { content: ''; width: 0; height: 30px; margin-right: -10px; }
-.previa-celular .gente .na-fila { margin: 0; justify-content: flex-start; }
+.previa-celular .gente .na-fila { flex: none; margin: 0; }
+.previa-celular .gente .na-fila-bolinhas { width: auto; }
 .previa-celular .gente .presente { box-shadow: 0 0 0 1px var(--papel); }
 .previa-celular .gente .rubrica { margin: 0; }
 .subida-estado { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
@@ -3174,7 +3175,7 @@ html.com-cursor-meu { min-height: 100%; }
 @media (max-width: 1023px) { .previa-cab { column-gap: 16px; } }
 /* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
 .previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.previa-cab .enviar-previa { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; }
+.previa-cab .enviar-previa { display: inline-flex; align-items: center; gap: 7px; }
 
 .previa { padding-bottom: 96px; }
 /* os cards de uma fileira dividem a mesma célula da grade, cada um com a margem da coluna do pôster dele: a fileira
@@ -3274,10 +3275,9 @@ html.com-cursor-meu { min-height: 100%; }
 .ficha-previa-gente .presente { box-shadow: 0 0 0 1px var(--cartao); }
 .ficha-previa-gente .rubrica { margin: 0; }
 .previa-cab .na-fila { margin: 0 0 0 auto; }
-.previa-cab .na-fila + .enviar-previa { margin-left: 0; }
-/* "Ler de novo" da página lida, ao lado do Enviar (empurra os dois para a direita, como o Enviar sozinho) */
-.previa-cab .reler-pagina { margin-left: auto; }
-.previa-cab .na-fila + .reler-pagina, .previa-cab .reler-pagina + .enviar-previa { margin-left: 0; }
+/* o "Ler página de novo" e o "Criar cards" andam juntos: cabem os dois na linha ou descem os dois */
+.previa-cab-botoes { display: flex; flex: none; column-gap: inherit; margin-left: auto; }
+.previa-cab .na-fila + .previa-cab-botoes { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) {
   .cartao-filme.ocupado .cf-grifo { animation: none; background-size: 100% 100%; }
 }

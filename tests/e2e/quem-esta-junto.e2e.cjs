@@ -22,7 +22,8 @@ const QUANTOS = [1, 3, 5, 8];
 const OITO = ['mauro.wanderley', 'wanda.matos', 'miguel.westin', 'wilma.moura', 'marta.weber', 'walter.melo', 'mirna.wagner', 'william.mota'].map((quem) => ({ email: `${quem}@exemplo.com`, nome: quem.replace(/\b\w/g, (l) => l.toUpperCase()).replace('.', ' ') }));
 const LUGARES = {
   celular: { caixa: '.previa-celular .gente', volta: ['.previa-celular > *'], larguras: [360, 375, 390, 430, 600] },
-  previa: { caixa: '.previa-cab', volta: ['.previa-cab h1', '.previa-cab .acrescentar-filme', '.previa-cab .reler-pagina', '.previa-cab .enviar-previa'], larguras: [768, 900, 980, 990, 1024, 1030, 1040, 1100, 1280, 1440] },
+  previa: { caixa: '.previa-cab', volta: ['.previa-cab h1', '.previa-cab .acrescentar-filme', '.previa-cab .reler-pagina', '.previa-cab .enviar-previa'], larguras: [768, 820, 859, 860, 900, 980, 990, 1024, 1030, 1040, 1100, 1280, 1440] },
+  lista: { caixa: '.ficha-previa-gente', volta: [], larguras: [768, 1024, 1440] },
   escrita: { caixa: '.escrita-barra', volta: ['.escrita-barra > :not(.espaco, .escrita-presentes, .na-fila)'], larguras: [360, 375, 390, 430, 601, 641, 768, 900, 1001, 1100, 1280, 1440] },
 };
 
@@ -75,6 +76,9 @@ const medir = (p, { caixa, volta }) =>
       }),
       frase: frases.map((e) => e.textContent).join(' '),
       linhasDaFrase: frases.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight) || 1)),
+      // da última bolinha até a frase
+      distancia: frases.length ? +(frases[0].getBoundingClientRect().left - bs.at(-1).getBoundingClientRect().right).toFixed(1) : null,
+      botoes: [...lugar.querySelectorAll('.reler-pagina, .enviar-previa')].map((e) => Math.round(e.getBoundingClientRect().top - c.top)),
       vaza: +Math.max(0, ...rs.map((r) => Math.max(r.right - fim, c.left - r.left))).toFixed(1),
       porCima: volta.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.offsetWidth && !e.contains(fila)).flatMap((e) => {
         const r = e.getBoundingClientRect();
@@ -112,8 +116,24 @@ async function conferir(p, nome, n, sozinha) {
     assert.ok(m.linhasDaFrase.every((l) => l === 1), `${onde}: a frase numa linha só`);
     assert.ok(m.rola <= 0, `${onde}: nada rola de lado (${m.rola})`);
     if (nome !== 'celular') assert.ok(m.sobra < 1 || m.frase, `${onde}: as bolinhas encostam no fim da caixa (${m.sobra})`);
+    if (m.frase) assert.ok(Math.abs(m.distancia - 10) <= 0.6, `${onde}: a frase a 10 px da última bolinha (${m.distancia})`);
+    if (nome === 'previa') {
+      assert.equal(new Set(m.botoes).size, 1, `${onde}: "Ler página de novo" e "Criar cards" na mesma linha (${m.botoes})`);
+      if (largura >= 860) assert.ok(m.altura < 50, `${onde}: tudo numa linha (${m.altura})`);
+    }
     if (n === 1) sozinha[largura] = m;
     else assert.deepEqual([m.volta, m.altura], [sozinha[largura].volta, sozinha[largura].altura], `${onde}: o que está em volta fica no lugar`);
+  }
+}
+
+/** A volta, da larga para a estreita: a mesma largura dá a mesma conta, venha de onde vier. */
+async function conferirAVolta(p, nome, n) {
+  if (SO_MEDIR) return;
+  for (const largura of [...LUGARES[nome].larguras].reverse()) {
+    await naLargura(p, largura, LUGARES[nome].caixa);
+    const m = await medir(p, LUGARES[nome]);
+    const ida = medidas[nome][`${largura}/${n}`];
+    assert.deepEqual([m.pessoas, m.frase, m.distancia], [ida.pessoas, ida.frase, ida.distancia], `${nome} a ${largura} px com ${n}: a conta da volta é a da ida`);
   }
 }
 
@@ -143,16 +163,18 @@ async function filmes(navegador) {
     };
     const pc = await abrir({ viewport: { width: 1440, height: 900 } });
     await subirOPdf(pc, s.url);
-    const espera = (p) => p.waitForFunction((n) => (document.querySelector('.previa-cab .na-fila, .previa-celular .na-fila')?.outerHTML.match(/(?:title|data-dica)="([^"]*)"/)?.[1].split(', ').length ?? 0) === n, n, { timeout: 30000 });
+    const espera = (p) => p.waitForFunction((n) => (document.querySelector('.previa-cab .na-fila, .ficha-previa-gente .na-fila, .previa-celular .na-fila')?.outerHTML.match(/(?:title|data-dica)="([^"]*)"/)?.[1].split(', ').length ?? 0) === n, n, { timeout: 30000 });
     const cel = await abrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await cel.goto(`${s.url}#/filmes`);
-    for (const [nome, p] of [['previa', pc], ['celular', cel]]) {
+    for (const [nome, p] of [['previa', pc], ['lista', pc], ['celular', cel]]) {
       if (SO && !SO.includes(nome)) continue;
+      if (nome === 'lista') await pc.goto(`${s.url}#/filmes`);
       const sozinha = {};
       for (n of QUANTOS) {
         await p.setViewportSize({ width: nome === 'celular' ? 390 : 1440, height: 900 });
         await espera(p);
         await conferir(p, nome, n, sozinha);
+        await conferirAVolta(p, nome, n);
       }
       console.log(`ok   ${nome}: as iniciais inteiras, nada vaza e nada em volta sai do lugar`);
     }
@@ -187,6 +209,7 @@ async function escrita(navegador) {
       for (; dentro < n; dentro++) await abrir(OITO[dentro].email, 390);
       await p.waitForFunction((n) => (document.querySelector('.escrita-presentes .na-fila')?.outerHTML.match(/(?:title|data-dica)="([^"]*)"/)?.[1].split(', ').length ?? 0) === n, n, { timeout: 40000 });
       await conferir(p, 'escrita', n, sozinha);
+      await conferirAVolta(p, 'escrita', n);
     }
     console.log('ok   escrita: as iniciais inteiras, nada vaza e nada em volta sai do lugar');
   } finally {

@@ -12,7 +12,7 @@ import {
 } from '../filmes/andamento';
 import { AgendaDeFilmes, LeituraDosFilmes } from './AgendaDeFilmes';
 import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
-import { Presentes } from './Presentes';
+import { AO_LADO_DA_FRASE, Presentes } from './Presentes';
 import { relerComAAbaAVista } from './aoVivo';
 import { Icone } from './icones';
 import { TituloDaPagina } from './TituloDaPagina';
@@ -183,7 +183,7 @@ function FichaDaPrevia({
 }) {
   const gente = !!p.pessoas?.length && (
     <span className="gente" style={{ '--cor': corDe(p.pessoas[0].email) } as React.CSSProperties}>
-      <Presentes pessoas={p.pessoas} />
+      <Presentes pessoas={p.pessoas} lugar={AO_LADO_DA_FRASE} />
       <span className="rubrica agora">{taoVendo(p.pessoas)}</span>
     </span>
   );

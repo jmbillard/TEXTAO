@@ -21,6 +21,27 @@ const NA_LINHA: LugarDasBolinhas = {
   },
 };
 
+/** Ao lado de uma frase que fica (os nomes de quem está vendo, no celular): a linha menos a frase. A caixa das bolinhas
+    só tem a largura das que aparecem, e a sobra vai para depois da frase. Sem lugar nem para uma bolinha e a frase, a
+    frase desce, e a linha é toda das bolinhas. */
+export const AO_LADO_DA_FRASE: LugarDasBolinhas = {
+  espaco: (bolinhas) => {
+    const fila = bolinhas.parentElement!;
+    const linha = fila.parentElement!;
+    const frase = fila.nextElementSibling!;
+    const toda = linha.getBoundingClientRect().width;
+    const resto = toda - frase.getBoundingClientRect().width - parseFloat(getComputedStyle(linha).columnGap);
+    return resto < bolinhas.firstElementChild!.getBoundingClientRect().width ? toda : resto;
+  },
+  observar: (bolinhas, medir) => {
+    const fila = bolinhas.parentElement!;
+    const ro = new ResizeObserver(medir);
+    ro.observe(fila.parentElement!);
+    ro.observe(fila.nextElementSibling!);
+    return () => ro.disconnect();
+  },
+};
+
 /** O tanto que uma bolinha entra na outra (o `margin-left` da `.presente`). */
 const ENTRA = 1;
 

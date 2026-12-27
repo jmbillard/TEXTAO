@@ -173,7 +173,10 @@ const bolinhasDaFila = (p) =>
     const lapis = document.createElement('canvas').getContext('2d');
     const bs = [...document.querySelectorAll('.barra-topo .presente')];
     const mais = bs.find((b) => b.classList.contains('mais'));
+    const frase = document.querySelector('.barra-topo .na-fila-texto');
     return {
+      // da última bolinha até a frase; sem lugar, a frase some (largura zero)
+      distancia: bs.length && frase?.getBoundingClientRect().width > 1 ? frase.getBoundingClientRect().left - bs.at(-1).getBoundingClientRect().right : null,
       larguras: bs.map((b) => b.getBoundingClientRect().width),
       pessoas: bs.length - (mais ? 1 : 0),
       resto: mais ? Number(mais.textContent) : 0,
@@ -195,6 +198,7 @@ async function confereAsBolinhas(p, onde, quantos) {
   assert.ok(b.larguras.every((l) => l >= 28), `${onde}: as bolinhas inteiras (${b.larguras})`);
   assert.deepEqual(b.folgas.filter((x) => x.folga < 1), [], `${onde}: iniciais com menos de 1 px até a bolinha vizinha`);
   assert.ok(b.folgas.every((x) => /^[MW]{2}$/.test(x.letras)), `${onde}: o teste usa as iniciais largas (${b.folgas.map((x) => x.letras)})`);
+  assert.ok(b.distancia === null || Math.abs(b.distancia - 10) <= 0.6, `${onde}: a frase a 10 px da última bolinha (${b.distancia})`);
   return b.pessoas;
 }
 

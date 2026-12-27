@@ -765,29 +765,31 @@ function PreviaAberta({
         )}
         <Presentes pessoas={pessoas} texto />
         {preparo && <AvisoDoPreparo preparo={preparo} preparar={() => void preparar()} />}
-        <button
-          className="botao reler-pagina"
-          disabled={!!soVe || !!naoRele || p.filmes.some((f) => f.envio?.estado === "enviando")}
-          title={soVe ?? naoRele ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
-          onClick={() => void relerEsta()}
-        >
-          Ler página de novo
-        </button>
-        <button
-          ref={criarCards}
-          className="botao primario enviar-previa"
-          disabled={!!soVe || !envioLigado || !algumPronto || mandando || algumEnviando}
-          title={
-            soVe ??
-            (!envioLigado
-              ? envioDesligado(previa.envio)
-              : undefined)
-          }
-          aria-expanded={!!resumo}
-          onClick={(e) => setResumo(resumo ? null : e.currentTarget.getBoundingClientRect())}
-        >
-          {mandando || algumEnviando ? CRIAR_CARDS.fazendo : CRIAR_CARDS.botao}
-        </button>
+        <span className="previa-cab-botoes">
+          <button
+            className="botao reler-pagina"
+            disabled={!!soVe || !!naoRele || p.filmes.some((f) => f.envio?.estado === "enviando")}
+            title={soVe ?? naoRele ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
+            onClick={() => void relerEsta()}
+          >
+            Ler página de novo
+          </button>
+          <button
+            ref={criarCards}
+            className="botao primario enviar-previa"
+            disabled={!!soVe || !envioLigado || !algumPronto || mandando || algumEnviando}
+            title={
+              soVe ??
+              (!envioLigado
+                ? envioDesligado(previa.envio)
+                : undefined)
+            }
+            aria-expanded={!!resumo}
+            onClick={(e) => setResumo(resumo ? null : e.currentTarget.getBoundingClientRect())}
+          >
+            {mandando || algumEnviando ? CRIAR_CARDS.fazendo : CRIAR_CARDS.botao}
+          </button>
+        </span>
         {resumo && (
           <BalaoDeEscolha
             titulo={CRIAR_CARDS.botao}
