@@ -234,28 +234,18 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
       })}
     </div>
   );
+  // sem evento, o pé não abre (`TempoNoPe`): não há caixa a desenhar
   if (naCaixa)
-    return (
+    return itens.length ? (
       <div className="lt lt-na-caixa" data-agrupar={por} id={`cu-corpo-${id}`} aria-labelledby={`cu-rotulo-${id}`} role="region">
-        {itens.length ? (
-          <>
-            <div className="lt-topo">
-              <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
-              {seletor}
-              {fechar}
-            </div>
-            <div className="lt-rola">{osGrupos}</div>
-          </>
-        ) : (
-          <>
-          <div className="lt-topo">{fechar}</div>
-          <div className="lt-rola">
-            <SemEventos />
-          </div>
-          </>
-        )}
+        <div className="lt-topo">
+          <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
+          {seletor}
+          {fechar}
+        </div>
+        <div className="lt-rola">{osGrupos}</div>
       </div>
-    );
+    ) : null;
   return (
     <Secao id={id} titulo="Linha do tempo" resumo={resumo} aberta={aberta} alternar={alternar} extra={aberta ? <span className="lt-topo-do-rotulo">{itens.length > 0 && seletor}{fechar}</span> : undefined}>
       {itens.length ? (
@@ -274,7 +264,7 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
  * A linha do tempo no pé do card aberto (#441): o rótulo, que abre e fecha a caixa dela, e, recolhida, a última ação ao
  * lado (quem, quando e o que, como na lista). Quando o que fez não cabe numa linha ao lado (e sempre no celular), fica só
  * a bolinha da pessoa e o que fez, numa linha, cortado no fim com reticências e inteiro no title: a única exceção à regra
- * de nada cortar, só aqui.
+ * de nada cortar, só aqui. Sem evento, só o rótulo: nada a abrir.
  */
 export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string; itens: readonly ItemDoTempoComAcoes[]; aberta: boolean; alternar: () => void; pessoa: (nome: string) => PessoaDoCard }) {
   const caixa = useRef<HTMLDivElement>(null);
@@ -302,6 +292,18 @@ export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string;
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [celular, aberta, ultimo]);
+  if (!ultimo)
+    return (
+      <div className="cu-rotulo cu-pe-tempo" ref={caixa}>
+        <h3>
+          <span className="lt-sem-abrir">
+            <Icone nome="historico" tam={15} traco={1.8} />
+            Linha do tempo
+          </span>
+        </h3>
+        <SemEventos />
+      </div>
+    );
   return (
     <div className={`cu-rotulo cu-pe-tempo${compacta ? ' compacta' : ''}`} ref={caixa}>
       <h3>
@@ -313,7 +315,7 @@ export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string;
       </h3>
       {/* #465: aberta, a última ação fica no lugar, invisível: o pé não muda de altura e a caixa sobe do mesmo ponto */}
       <button type="button" className={`cu-resumo${aberta ? ' cu-resumo-guardado' : ''}`} tabIndex={-1} aria-hidden={aberta || undefined} onClick={alternar}>
-        {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : <SemEventos />}
+        <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo />
       </button>
     </div>
   );
