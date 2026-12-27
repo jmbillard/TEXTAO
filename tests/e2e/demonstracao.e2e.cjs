@@ -82,7 +82,8 @@ const TELAS_FORA_DA_DEMO = ['filmes'];
 const ID = 'feito-na-demonstracao';
 
 const FUSO = 'America/Sao_Paulo';
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
+// o dia da Pauta vira às 6h, como no app (`diaDaPautaAgora`): de madrugada, hoje ainda é o dia anterior
+const hoje = new Date(Date.now() - 6 * 3_600_000).toLocaleDateString('en-CA', { timeZone: FUSO });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 
