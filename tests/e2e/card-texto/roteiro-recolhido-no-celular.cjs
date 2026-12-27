@@ -76,6 +76,22 @@ const designInteiro = (painel) =>
 const dobra = (painel) => painel.locator('.cu-secao[data-secao="texto"] .cu-dobra');
 const altura = (painel) => dobra(painel).evaluate((e) => e.getBoundingClientRect().height);
 
+/** Toca no rótulo e devolve a altura da dobra do Roteiro em cada quadro dos 600 ms seguintes. */
+async function alturaNoMeio(p, rotulo) {
+  await p.evaluate(() => {
+    const e = document.querySelector('[role="dialog"] .cu-secao[data-secao="texto"] .cu-dobra');
+    window.__alturas = [];
+    const passo = () => {
+      window.__alturas.push(Math.round(e.getBoundingClientRect().height));
+      window.__quadro = requestAnimationFrame(passo);
+    };
+    passo();
+  });
+  await rotulo.tap();
+  await p.waitForTimeout(600);
+  return p.evaluate(() => (cancelAnimationFrame(window.__quadro), [...new Set(window.__alturas)]));
+}
+
 async function noCelular(nav, s, tema) {
   const nome = `celular-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 390, tema });
@@ -88,18 +104,15 @@ async function noCelular(nav, s, tema) {
   assert.equal(d.rolou, 0, `${nome}: sem rolar`);
   // um toque abre: a dobra cresce passando por alturas no meio do caminho
   const rotulo = secao.locator('.cu-rotulo h3 button');
-  await rotulo.tap();
-  await p.waitForTimeout(60);
-  const meio = await altura(painel);
+  // as alturas de cada quadro: numa máquina cheia, uma medida só, "60 ms depois", já chega com a animação acabada
+  const meio = await alturaNoMeio(p, rotulo);
   await assentar(p);
   const aberta = await altura(painel);
   assert.ok(aberta > 100, `${nome}: o Roteiro abre com um toque (${aberta})`);
-  assert.ok(meio < aberta - 4, `${nome}: o abrir anima (${meio} < ${aberta})`);
+  assert.ok(meio.some((h) => h < aberta - 4 && h > 4), `${nome}: o abrir anima (${meio.join(' ')} até ${aberta})`);
   await capturar(p, `celular-aberto-${tema}`);
-  await rotulo.tap();
-  await p.waitForTimeout(60);
-  const meioFechando = await altura(painel);
-  assert.ok(meioFechando > 4 && meioFechando < aberta - 4, `${nome}: o recolher anima (${meioFechando})`);
+  const meioFechando = await alturaNoMeio(p, rotulo);
+  assert.ok(meioFechando.some((h) => h > 4 && h < aberta - 4), `${nome}: o recolher anima (${meioFechando.join(' ')})`);
   await assentar(p);
   assert.ok(await secao.evaluate((e) => e.classList.contains('fechada')), `${nome}: recolhe no segundo toque`);
   assert.ok((await designInteiro(painel)).ultima <= d.limite, `${nome}: o Design volta acima do rodapé`);
@@ -130,6 +143,8 @@ async function semMovimento(nav, s) {
 async function noComputador(nav, s, tema) {
   const nome = `computador-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 1440, tema });
+  // o texto do roteiro chega depois do card: espera por ele antes de olhar
+  await painel.locator('.cu-texto-col .texto').first().waitFor({ timeout: 15000 }).catch(() => {});
   assert.ok(await painel.locator('.cu-texto-col .texto').first().isVisible(), `${nome}: o Roteiro aberto, o texto à esquerda`);
   assert.equal(await painel.locator('.cu-area').evaluate((e) => e.classList.contains('encolhida')), false, `${nome}: a cabeça abre inteira, como antes`);
   assert.equal(await painel.locator('.cu-area .cu-rola').count(), 0, `${nome}: duas colunas, sem a rolagem única do celular`);

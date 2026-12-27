@@ -1231,10 +1231,12 @@ async function preferencias(navegador, url, tema) {
     assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
-    await irAsPreferencias(p);
+    // com novidade nas Pessoas, a "Configuração" do menu abre nelas (02e14816), e as Preferências ficam a um clique
+    const novidade = await painel.getByRole('img', { name: 'há novidade nas Pessoas' }).count();
+    assert.equal(await irAsPreferencias(p), novidade ? 2 : 1, 'os cliques até as Preferências');
     await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
-    // a "Configuração" do menu abre na primeira página, sem o nome dela no endereço
-    assert.equal(new URL(p.url()).hash, '#/configuracao');
+    // sem novidade, a "Configuração" do menu abre na primeira página, sem o nome dela no endereço
+    assert.equal(new URL(p.url()).hash, novidade ? '#/configuracao/preferencias' : '#/configuracao');
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
     assert.equal((await p.locator('.cfg-cabeca .cfg-so-admin').textContent()).trim(), 'cada pessoa, as suas');
     assert.deepEqual(await p.locator('.cfg .cfg-secao').evaluateAll((ss) => ss.map((s) => s.dataset.secao)), ['aparencia', 'na-tela', 'cor-e-cursor']);
@@ -2174,13 +2176,23 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     const { fora, rolaDeLado } = await foraDaCabeca(p);
     await capturar(p, `64-papeis-cabeca-${nome}`, false);
     assert.deepEqual(fora, [], `a cabeça dos papéis em ${nome}`);
-    // na tela larga, os 10 papéis (#431: o Coordenador e o Diretor de promo; #438: o Coordenador de design) cabem na
-    // caixa sem rolar: o nome e o seletor da base quebram em duas linhas dentro da coluna, sem cortar
-    if (largura >= 1600) assert.equal(rolaDeLado, false, `${nome}: a tabela cabe na caixa`);
+    // com a coluna da permissão em 190 px (F14, 4776513d), os 10 papéis rolam dentro da caixa em qualquer largura: a
+    // borda direita esmaece enquanto há o que rolar e fica nítida no fim
+    assert.equal(rolaDeLado, true, `${nome}: a tabela rola dentro da caixa`);
+    const esmaecer = () =>
+      p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate(async (r) => {
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const c = getComputedStyle(r);
+        return { px: c.getPropertyValue('--cfg-esmaece').trim(), mascara: (c.maskImage || c.webkitMaskImage).startsWith('linear-gradient') };
+      });
+    assert.deepEqual(await esmaecer(), { px: '48px', mascara: true }, `${nome}: a borda direita esmaece`);
+    await p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate((r) => (r.scrollLeft = r.scrollWidth));
+    assert.equal((await esmaecer()).px, '0px', `${nome}: no fim da rolagem, a borda fica nítida`);
+    await p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate((r) => (r.scrollLeft = 0));
     await semRolagemDeLado(p, `a cabeça dos papéis em ${nome}`);
     assert.deepEqual(erros, [], `a cabeça dos papéis em ${nome}: erros na página`);
     await ctx.close();
-    console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado${rolaDeLado ? ', a rolagem de lado dentro do raio, com a coluna das permissões parada' : ', a tabela cabe na caixa'}`);
+    console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado, a rolagem de lado dentro do raio, esmaecendo, com a coluna das permissões parada`);
   }
   await lembrarOEstilo(api, 'classico');
 }

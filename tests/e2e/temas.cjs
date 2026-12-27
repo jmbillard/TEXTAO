@@ -28,6 +28,7 @@ const { subir } = require('./tour.e2e.cjs');
 const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
+const { orquestrar } = require('./orquestrador.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -1010,7 +1011,7 @@ module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTE
  * As partes da rodada (#554), com `PARTE=raio,hoje`: `topo` (o menu do topo nas larguras e no celular), `telas` (as telas
  * principais, o perfil e a escolha lembrada), `raio` (o raio e o risco de cada estilo, o `raio-e-risco.cjs`) e `hoje`
  * (o Hoje de cada papel nas 10 combinações, o `hoje/estilos.cjs`; `hoje-editor`, `hoje-escala`… só um papel). Sem
- * `PARTE`, rodam as três primeiras e, no modo visual (`E2E_MODO=visual` ou `CAPTURAS`), também o `hoje`. O antigo
+ * `PARTE`, rodam as três primeiras e, no modo visual (`E2E_MODO=visual` ou `CAPTURAS`), também o `hoje`, cada uma num processo. O antigo
  * `SO_TOPO=1` é `PARTE=topo`.
  */
 function partesPedidas() {
@@ -1030,6 +1031,12 @@ function partesPedidas() {
 }
 
 if (require.main === module) (async () => {
+  // sem PARTE, cada parte roda num processo (dois ao mesmo tempo): numa volta só, passava dos 10 minutos
+  if (!process.env.PARTE && !SO_TOPO) {
+    const nomes = ['topo', 'telas', 'raio', ...(visual() ? ['hoje'] : [])];
+    const { ruins } = await orquestrar(nomes.map((nome) => ({ nome, comando: process.execPath, args: [__filename], env: { PARTE: nome } })), { limite: 2, rotulo: 'parte' });
+    process.exit(ruins.length ? 1 : 0);
+  }
   const partes = partesPedidas();
   const { raioERisco } = require('./raio-e-risco.cjs');
   const volta = ['topo', 'telas', 'raio'].some(partes.volta);

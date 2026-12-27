@@ -83,7 +83,8 @@ async function principal() {
     // #638: o "?" no mesmo canto de sempre, por cima do véu opaco do Comparar (#633), e não escondido atrás dele
     const noCanto = await p.locator('.botao-atalhos').evaluate((b) => {
       const r = b.getBoundingClientRect();
-      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+      // o "?" mora num span dentro do botão (91a56175): vale o que está no botão
+      return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     });
     assert.ok(noCanto, 'o "?" do Comparar fica por cima do véu');
     // e dentro do diálogo, para o Tab e o leitor de tela (o aria-modal esconde o que fica fora)

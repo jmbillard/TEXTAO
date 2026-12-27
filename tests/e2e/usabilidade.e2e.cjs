@@ -119,6 +119,57 @@ const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
 const meusCards = (p) => p.locator(FILTROS, { hasText: 'meus cards' }).or(p.locator(`${FILTROS}[aria-label="meus cards"]`));
 const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
 
+/**
+ * #267: a régua de uma seção que rola não aparece logo acima da linha do pé (a menos de 24 px), em nenhum ponto da
+ * rolagem: ou quem rola acaba antes, ou a faixa do papel do pé a cobre.
+ */
+async function umaLinhaAcimaDoPe(p, modal, onde) {
+  assert.ok(await modal.locator('.cu-pe button.entregar').isVisible(), `${onde}: o Entregar à vista no pé`);
+  const achados = await p.evaluate(async () => {
+    const card = document.querySelector('section.card-aberto');
+    // a faixa do pé não pega o clique (pointer-events: none): só para a conta, ela passa a pegar
+    const teste = document.createElement('style');
+    teste.textContent = '.card-aberto .cu-pe::before { pointer-events: auto !important; }';
+    document.head.append(teste);
+    const rolam = [...card.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+    const vistas = new Set();
+    const quadro = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    for (const r of rolam) {
+      for (let y = 0; y <= r.scrollHeight - r.clientHeight + 5; y += 6) {
+        r.scrollTop = y;
+        await quadro();
+        const pe = card.querySelector('.cu-pe').getBoundingClientRect().top;
+        for (const sec of r.querySelectorAll('.cu-secao')) {
+          if (parseFloat(getComputedStyle(sec).borderTopWidth) === 0) continue;
+          const c = sec.getBoundingClientRect();
+          if (c.top <= pe - 24 || c.top >= pe || c.top >= r.getBoundingClientRect().bottom - 0.5) continue;
+          if (!document.elementFromPoint(c.left + c.width / 2, c.top + 0.5)?.closest('.cu-pe')) vistas.add(`${sec.dataset.secao} a ${Math.round(pe - c.top)} px`);
+        }
+      }
+      r.scrollTop = 0;
+    }
+    // a linha do próprio pé fica à vista (a faixa não a cobre)
+    const rodape = card.querySelector('.cu-pe');
+    const f = rodape.getBoundingClientRect();
+    teste.textContent = '.card-aberto .cu-pe::before { pointer-events: auto !important; }';
+    document.head.append(teste);
+    const linha = document.elementFromPoint(f.left + f.width / 2, f.top + 0.5) === rodape && parseFloat(getComputedStyle(rodape).borderTopWidth) > 0;
+    const faixa = getComputedStyle(rodape, '::before');
+    const coberta = faixa.content !== 'none' && parseFloat(faixa.bottom) < rodape.clientHeight + 0.5;
+    teste.remove();
+    return { rolam: rolam.length, vistas: [...vistas], linha: linha && !coberta };
+  });
+  assert.ok(achados.rolam > 0, `${onde}: o card tem o que rolar`);
+  if (process.env.CAPTURAS) {
+    // a meio caminho, para olhar
+    await p.evaluate(() => { for (const e of document.querySelectorAll('section.card-aberto :is(.cu-rola, .cu-lado-rola)')) e.scrollTop = (e.scrollHeight - e.clientHeight) / 2; });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, `pe-do-card-${onde}.png`) });
+  }
+  assert.deepEqual(achados.vistas, [], `${onde}: uma linha só acima do pé`);
+  assert.ok(achados.linha, `${onde}: a linha do pé à vista`);
+}
+
 (async () => {
   const { chromium } = require('playwright');
   const s = await montar();
@@ -314,34 +365,19 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await modal.locator('.cu-pe button.entregar').waitFor();
       assert.equal(await modal.getByRole('button', { name: 'Entregar assim mesmo' }).count(), 0, 'o Entregar não pede confirmação (#382)');
       if (process.env.CAPTURAS) await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, 'entregar-celular.png') });
-      {
-        for (const [nome, quanto] of [['meio', 0.5], ['fim', 1]]) {
-          await p.evaluate((q) => { const r = [...document.querySelectorAll('section.card-aberto *')].find((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (r) r.scrollTop = (r.scrollHeight - r.clientHeight) * q; }, quanto);
-          await p.waitForTimeout(300);
-          if (process.env.CAPTURAS) await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, `entregar-celular-${nome}.png`) });
-          // a régua de uma seção que rola por baixo não aparece logo acima da linha do pé: fica uma linha só
-          const duas = await p.evaluate(() => {
-            const pe = document.querySelector('section.card-aberto .cu-pe').getBoundingClientRect().top;
-            return [...document.querySelectorAll('section.card-aberto .cu-secao')].map((e) => e.getBoundingClientRect().top).filter((t) => t > pe - 24 && t < pe).map((t) => Math.round(pe - t));
-          });
-          const visivel = await p.evaluate(() => {
-            const pe = document.querySelector('section.card-aberto .cu-pe').getBoundingClientRect().top;
-            const sec = [...document.querySelectorAll('section.card-aberto .cu-secao')].find((e) => { const t = e.getBoundingClientRect().top; return t > pe - 24 && t < pe; });
-            if (!sec) return null;
-            const t = sec.getBoundingClientRect().top + 0.5;
-            // a faixa do pé não pega o clique (pointer-events: none): só para a conta, ela passa a pegar
-            const teste = document.createElement('style');
-            teste.textContent = '.card-aberto .cu-pe::before { pointer-events: auto !important; }';
-            document.head.append(teste);
-            const quem = document.elementFromPoint(200, t);
-            teste.remove();
-            return quem?.closest('.cu-pe') ? 'coberta' : `à vista (${quem?.className})`;
-          });
-          assert.ok(await modal.locator('.cu-pe button.entregar').isVisible(), `${nome}: o Entregar à vista no pé`);
-          assert.ok(visivel === null || visivel === 'coberta', `${nome}: uma linha só acima do pé (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
-        }
-      }
-      ok('3. no celular, uma linha só acima do pé com o Entregar, com o card rolado no meio e no fim');
+      await umaLinhaAcimaDoPe(p, modal, 'celular');
+      ok('3. no celular, uma linha só acima do pé com o Entregar, em todo ponto da rolagem');
+      await ctx.close();
+    }
+    {
+      // no computador, o mesmo card: as duas colunas acabam acima do pé, sem a régua de uma seção logo acima dele
+      const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
+      await p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).locator('.prod-claquete, b, strong').first().click();
+      const modal = p.locator('section.card-aberto');
+      await modal.locator('.cu-pe button.entregar').waitFor();
+      await p.waitForTimeout(500);
+      await umaLinhaAcimaDoPe(p, modal, 'computador');
+      ok('3. no computador, uma linha só acima do pé, em todo ponto da rolagem');
       await ctx.close();
     }
 

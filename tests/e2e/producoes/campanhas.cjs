@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde } = require('../coerencia.cjs');
-const { COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { abrirACabeca, COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #178: as campanhas ---------- */
@@ -106,6 +106,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     await capturar(p, `44-campanha-celular-${nome}`);
     await festa.locator('.prod-atracao, .prod-claquete-texto').first().tap();
     const painel = p.getByRole('dialog');
+    await abrirACabeca(p, painel);
     await painel.locator('.campanhas-do-card .campanha').first().waitFor();
     await assentou(p);
     await semRolagemDeLado(p, `card aberto no celular ${nome}`);
@@ -203,6 +204,7 @@ async function oBalaoDaCampanha(navegador, url, db, api) {
         await tocar(festa);
         const painel = p.getByRole('dialog');
         await painel.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
+        if (celular) await abrirACabeca(p, painel);
         const mais = painel.getByRole('button', { name: 'Ligar a uma campanha' });
         await mais.waitFor();
         await parar(p);

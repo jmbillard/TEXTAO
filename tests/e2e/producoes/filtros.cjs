@@ -33,6 +33,10 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   assert.equal(await p.locator('.desfazer').count(), 0);
   assert.deepEqual(semAsLeituras(chamadasAoTrello), []);
   await lupa.press('Escape');
+  // 31fa6326 (#628): o Esc recolhe a busca e o foco fica nela, onde o espaço a reabre; para o espaço ser do card, a
+  // pessoa sai da lupa
+  assert.ok(await lupa.evaluate((e) => e === document.activeElement), 'depois do Esc, o foco fica na lupa');
+  await lupa.blur();
 
   // #520: o espaço com o mouse sobre o card abre a Produção, sem mudar a etapa nem ir ao Trello; o Esc fecha
   await novela.locator('.prod-atracao, .prod-claquete-texto').first().hover();

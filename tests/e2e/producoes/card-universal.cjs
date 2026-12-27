@@ -1,7 +1,7 @@
 // O card aberto universal: anexos, descrição, roteiro, atração e prazo (#233).
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos, umCalendarioSoNaLinhaDoPrazo } = require('./comum.cjs');
+const { abrirACabeca, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos, umCalendarioSoNaLinhaDoPrazo } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** A mudança a caminho: o botão desligado ou, sem os botões (#402), o card ocupado. */
@@ -358,6 +358,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
           await festa.scrollIntoViewIfNeeded();
           await tocar(festa);
+          if (celular) await abrirACabeca(p, p.getByRole('dialog'));
         };
         await abrirAFesta();
         const painel = p.getByRole('dialog');

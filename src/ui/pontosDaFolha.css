@@ -4,13 +4,14 @@
    inteiro de passos. O `gradeDosPontos.ts` mede a fase (--pontos-x0 e --pontos-y0: o começo do texto e o alto da
    primeira linha), então cada linha de texto fica no meio entre duas fileiras de pontos (19/12/2026: é nos pontos que
    caem as divisões) e cada coluna num ponto. Nas páginas A4, o
-   papel e os pontos vão para cada página, com a fase medida dentro dela. A vista Folha (o documento) fica sem pontos. */
+   papel e os pontos vão para cada página, com a fase medida dentro dela. A vista Folha (o documento) fica sem pontos, e o
+   Original da revisão também: ali não há folha atrás da página do Word (#306). */
 
 .folha-escrita, .pagina.editor .folha { --entrelinha: 30px; }
 .folha-escrita { --margem-dos-tipos: calc(3 * var(--entrelinha)); position: relative; }
 
 /* o papel com os pontos: a folha comprida ou cada página */
-:is(.folha-escrita:not(.modo-folha):not(.em-a4), .pagina.editor .folha:not(.em-a4), .folha-escrita.em-a4:not(.modo-folha) .folha-a4, .pagina.editor .folha.em-a4 .folha-a4) {
+:is(.folha-escrita:not(.modo-folha):not(.em-a4), .pagina.editor .folha:not(.em-a4):not(.no-original), .folha-escrita.em-a4:not(.modo-folha) .folha-a4, .pagina.editor .folha.em-a4 .folha-a4) {
   background-color: var(--papel);
   background-image: var(--folha-pontos);
   background-size: var(--entrelinha) var(--entrelinha);

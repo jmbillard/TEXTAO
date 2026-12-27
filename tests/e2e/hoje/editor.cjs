@@ -47,7 +47,9 @@ const CHEFE = 'chefe.ficticia@exemplo.com';
 const TEO = 'teo.barreto@exemplo.com';
 const RITA = 'rita.campos@exemplo.com';
 
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const { hoje, aoMeioDia } = require('../dia.cjs');
+// o servidor do teste roda neste processo: de madrugada, o dia da pauta dele também é o de hoje
+require('../meio-dia.cjs');
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
@@ -126,6 +128,8 @@ async function abrir(b, s, email, { celular = false, modo = 'claro', largura = c
   const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
+  // o dia da pauta vira às 6h: de madrugada, o que o teste publicou para hoje ainda não é o dia que o Hoje mostra
+  await aoMeioDia(ctx);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));

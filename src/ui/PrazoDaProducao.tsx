@@ -282,16 +282,15 @@ function useTrocou(valor: string) {
  * prazo": um toque aceita; o calendário ao lado abre o balão, com a sugestão no topo.
  * @param definir o definir da tela; sem ele (ou sem a permissão), só se mostra
  * @param convidar sem prazo, quem define vê a sugestão ou "definir o prazo" (o cabeçalho do card aberto universal, #233)
- * @param sugerir sem prazo, quem define vê só a sugestão, sem o "definir o prazo" (o item dos Meus cards do Hoje, #293)
  * @param naFicha a linha PRAZO da ficha do card aberto (#441): o calendário no lugar da palavra "prazo", sempre à vista
  *   (também na Entregue), e "sem prazo" quando falta (para quem define, o botão que abre o balão); com a sugestão, o botão
  *   do balão é o texto "outro dia", nunca um segundo calendário
  */
-export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = false, livre = false, naFicha = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; sugerir?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean; naFicha?: boolean }) {
+export function PrazoDoCard({ c, hoje, definir, convidar = false, livre = false, naFicha = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean; naFicha?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const trocou = useTrocou(c.prazo ?? '');
   const podeMudar = !!definir && (livre || podeDefinirPrazo(c));
-  const sugestao = !c.prazo && podeMudar && (convidar || sugerir) && c.prazoSugerido && ehPrazo(c.prazoSugerido) ? c.prazoSugerido : null;
+  const sugestao = !c.prazo && podeMudar && convidar && c.prazoSugerido && ehPrazo(c.prazoSugerido) ? c.prazoSugerido : null;
   // com `convidar` (o card aberto universal, #233), quem define vê "definir o prazo" quando ainda não há
   if (!naFicha && (c.etapa === 'entregue' || (!c.prazo && !sugestao && !(convidar && podeMudar)))) return null;
   const balao = ancora && definir && <BalaoDoPrazo c={c} ancora={ancora} hoje={hoje} sugestao={sugestao} definir={(p) => definir(c, p)} fechar={() => setAncora(null)} />;
@@ -355,14 +354,12 @@ export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = fals
 }
 
 /** O prazo do card da tela de Produções e da página da campanha: o definir vem da tela (PrazoNaTela). */
-export function PrazoDoCardNaTela({ c, hoje, sugerir = false }: { c: CardDaProducao; hoje: string; sugerir?: boolean }) {
-  return <PrazoDoCard c={c} hoje={hoje} definir={useContext(PrazoNaTela)} sugerir={sugerir} />;
+export function PrazoDoCardNaTela({ c, hoje }: { c: CardDaProducao; hoje: string }) {
+  return <PrazoDoCard c={c} hoje={hoje} definir={useContext(PrazoNaTela)} />;
 }
 
-/** O card mostra o prazo dele (#293: ou a sugestão, com `sugerir`) para quem usa? A mesma conta do `PrazoDoCard`, para a
-    tela não abrir a linha vazia. */
-export function temPrazoAVista(c: CardDaProducao, sugerir: boolean) {
-  if (c.etapa === 'entregue') return false;
-  return !!c.prazo || (sugerir && !!c.prazoSugerido && podeDefinirPrazo(c));
+/** O card mostra o prazo dele? A mesma conta do `PrazoDoCard`, para a tela não abrir a linha vazia. */
+export function temPrazoAVista(c: CardDaProducao) {
+  return c.etapa !== 'entregue' && !!c.prazo;
 }
 

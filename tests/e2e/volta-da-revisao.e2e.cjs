@@ -137,12 +137,13 @@ const olharAVolta = (p, alvo, claquete) =>
     [alvo, claquete],
   );
 
-/** A rolagem da tela no card: a da página, a da grade do quadro (para o lado) e onde o card está na janela. */
+/** A rolagem da tela no card: a da página, a da grade do quadro (para baixo e para o lado) e onde o card está na janela. */
 const rolagensDe = (p, alvo) =>
   p.evaluate((alvo) => {
     const card = document.querySelector(`.prod-card[data-producao="${CSS.escape(alvo)}"]`);
     const r = card?.getBoundingClientRect();
-    return { pagina: Math.round(scrollY), grade: Math.round(document.querySelector('.quadro-grade')?.scrollLeft ?? 0), x: Math.round(r?.left ?? -1), y: Math.round(r?.top ?? -1) };
+    const grade = document.querySelector('.quadro-grade');
+    return { pagina: Math.round(scrollY), baixo: Math.round(grade?.scrollTop ?? 0), grade: Math.round(grade?.scrollLeft ?? 0), x: Math.round(r?.left ?? -1), y: Math.round(r?.top ?? -1) };
   }, alvo);
 
 /** O card está desenhado (não dentro de coluna ou subgrupo recolhido) e dentro da janela. */
@@ -180,9 +181,10 @@ async function aVolta(nav, s, { alvo, antiga, muda }) {
   console.log(`as Produções na tela, da primeira vez: ${Date.now() - t0} ms`);
   // a tela rolada até o card (o do meio da praça) e o card aberto
   await cardDe(p, { claquete: claqueteDe(ALVO) }).first().scrollIntoViewIfNeeded();
-  await p.evaluate(() => window.scrollBy(0, 120));
+  // a página não rola: quem rola é a grade do quadro (2a37027f, #629)
+  await p.evaluate(() => document.querySelector('.quadro-grade').scrollBy(0, 120));
   const rolagem = await rolagensDe(p, alvo);
-  assert.ok(rolagem.pagina > 300, `a página rolada até o card (${rolagem.pagina} px)`);
+  assert.ok(rolagem.baixo > 300, `o quadro rolado até o card (${rolagem.baixo} px)`);
   await abrirCard(p, { claquete: claqueteDe(ALVO) });
   const dialogo = p.getByRole('dialog');
   const revisao = dialogo.getByRole('link', { name: 'abrir a revisão' }).first();
@@ -208,11 +210,11 @@ async function aVolta(nav, s, { alvo, antiga, muda }) {
   assert.ok(visto.card !== null && visto.card < SEGURAR_MS, `o card na tela antes da releitura (${visto.card} ms)`);
   assert.ok(visto.aberto !== null && visto.aberto < SEGURAR_MS, `o mesmo card aberto antes da releitura (${visto.aberto} ms)`);
   assert.equal(lidas, antes, 'antes de a releitura chegar');
-  // a rolagem como estava: a da página e a da grade do quadro; o card no mesmo lugar da tela (uns poucos px de folga:
+  // a rolagem como estava: a da página (parada) e a da grade do quadro; o card no mesmo lugar da tela (uns poucos px de folga:
   // a altura dos cards de cima acaba de assentar)
   const depois = await rolagensDe(p, alvo);
   const perto = (a, b, folga) => Math.abs(a - b) <= folga;
-  assert.ok(perto(depois.pagina, rolagem.pagina, 12) && perto(depois.grade, rolagem.grade, 2) && perto(depois.x, rolagem.x, 2) && perto(depois.y, rolagem.y, 12), `a rolagem como estava: antes ${JSON.stringify(rolagem)}, depois ${JSON.stringify(depois)}`);
+  assert.ok(perto(depois.pagina, rolagem.pagina, 12) && perto(depois.baixo, rolagem.baixo, 12) && perto(depois.grade, rolagem.grade, 2) && perto(depois.x, rolagem.x, 2) && perto(depois.y, rolagem.y, 12), `a rolagem como estava: antes ${JSON.stringify(rolagem)}, depois ${JSON.stringify(depois)}`);
 
   // 3. a releitura chega em segundo plano: a mudança aparece, sem o "Lendo" e sem fechar o card
   await p.waitForFunction(() => document.querySelector('.prod-lendo') === null, null, { timeout: 1000 });

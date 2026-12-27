@@ -659,8 +659,9 @@ button.cu-titulo:hover { background: var(--neutro); }
    cima (--recuo), na mesma curva: o que está à vista fica parado. O fim do texto, da linha do tempo aberta e o corte da
    coluna das seções ficam na mesma altura ---------- */
 /* #459: a cabeça anda com o gesto (src/ui/cabecaDoCard.ts): o topo do corpo é a altura dela agora (`--hc`), e as áreas
-   que rolam não têm âncora de rolagem (o calço em cima muda sem o navegador mexer na rolagem) */
-.cu-corpo-do-card { position: absolute; left: 0; right: 0; bottom: 0; top: var(--hc, var(--h1)); display: flex; gap: 32px; padding: 0 0 14px 28px; }
+   que rolam não têm âncora de rolagem (o calço em cima muda sem o navegador mexer na rolagem). #267: as colunas acabam
+   24 px acima do pé, para a régua de uma seção que rola não virar uma segunda linha logo acima dele */
+.cu-corpo-do-card { position: absolute; left: 0; right: 0; bottom: 0; top: var(--hc, var(--h1)); display: flex; gap: 32px; padding: 0 0 24px 28px; }
 .cu-area.encolhida > .cu-corpo-do-card { top: var(--hc, var(--h2)); }
 :is(.cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto-rolar) { overflow-anchor: none; }
 .cu-texto-col { flex: 1.05 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 16px; }
@@ -671,7 +672,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-texto-col > .cu-descricao-destaque > .cu-descricao { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .cu-texto-col .cu-texto-rolar { padding-top: calc(4px + var(--recuo, 0px)); transition: padding-top var(--dura) var(--suave); }
 /* a coluna das seções: a barra de rolagem fica no vão dela, fora do recuo onde moram o fogo, a IA e a lixeirinha */
-.cu-lado-rola { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: calc(16px + var(--recuo, 0px)) 26px 18px; margin-left: -26px; transition: padding-top var(--dura) var(--suave); }
+.cu-lado-rola { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: calc(16px + var(--recuo, 0px)) 26px 8px; margin-left: -26px; transition: padding-top var(--dura) var(--suave); }
 .cu-lado-rola > .cu-descricao-destaque:first-child { margin-top: 0; }
 .cu-lado-rola > section.cu-secao:first-of-type, .cu-lado-rola > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
 .cu-lado-rola > .cu-descricao-destaque + .cu-secao { border-top: 0; padding-top: 4px; }
@@ -750,9 +751,14 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-cab-ficha .cu-par dt > svg { display: block; color: var(--tinta3); }
   .cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cu-corpo-do-card { display: block; padding: 0; }
-  .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 24px; transition: padding-top var(--dura) var(--suave); }
+  .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 30px; scroll-padding-block: 6px 30px; transition: padding-top var(--dura) var(--suave); }
   .cu-rola > .cu-secao[data-secao='texto'], .cu-rola > .cu-secao:first-child { border-top: 0; padding-top: 0; }
   .card-aberto .cu:has(> .cu-area) > .cu-pe { gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  /* #267: no celular a rolagem vai até o pé, e a faixa do papel volta a cobrir a régua que passa logo acima dele. Os
+     30 px do `padding-bottom` e do `scroll-padding-bottom` da .cu-rola são os 24 da faixa mais 6 do anel do foco: o fim
+     do card e o botão focado pelo Tab ficam fora dela (os 6 de cima são o anel no Shift+Tab) */
+  .card-aberto .cu:has(> .cu-area) > .cu-pe { position: relative; bottom: auto; z-index: 3; }
+  .card-aberto .cu:has(> .cu-area) > .cu-pe::before { content: ''; bottom: calc(100% + 1px); }
   .cu-rotulo.cu-pe-tempo { flex: 1 1 100%; }
   .cu-pe-acoes { width: 100%; justify-content: flex-end; }
   .cu-pe-acoes .botao { height: 44px; flex: 1 1 auto; padding: 0 14px; white-space: nowrap; }

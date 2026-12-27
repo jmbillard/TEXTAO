@@ -280,7 +280,8 @@ async function exibir(p, id) {
 /** A troca não diz "lembrado" (#231): a escolha fica guardada em silêncio (o tempo do pedido ao servidor). */
 async function semLembrado(p) {
   assert.equal(await p.locator('.exibir-lembrado').count(), 0, 'sem o "lembrado"');
-  assert.ok(!(await p.locator('.lista-meus-topo').innerText()).toLowerCase().includes('lembrado'), 'sem o "lembrado"');
+  // no celular, a exibição mora na linha do título e a `.lista-meus-topo` pode nem existir (64af1b8d, #626): a área toda
+  assert.ok(!(await p.locator('.meus-roteiros').innerText()).toLowerCase().includes('lembrado'), 'sem o "lembrado"');
   await p.waitForTimeout(400);
 }
 const coluna = (p, nome) => p.locator('.coluna-meus', { has: p.locator('h4', { hasText: nome }) });
