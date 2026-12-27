@@ -939,7 +939,13 @@ function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolh
   const itens = [...doTopo.map((s) => s.nome), ...filtradas, ...(livre ? [livre] : [])];
   useEffect(() => setMarcado(0), [busca]);
   useEffect(() => {
-    lista.current?.querySelector<HTMLElement>(`[data-i="${marcado}"]`)?.scrollIntoView({ block: 'nearest' });
+    // rola só a lista: o scrollIntoView rolaria também o card e a página atrás (#281)
+    const l = lista.current;
+    const m = l?.querySelector<HTMLElement>(`[data-i="${marcado}"]`);
+    if (!l || !m) return;
+    const [daLista, doItem] = [l.getBoundingClientRect(), m.getBoundingClientRect()];
+    if (doItem.top < daLista.top) l.scrollTop -= daLista.top - doItem.top;
+    else if (doItem.bottom > daLista.bottom) l.scrollTop += doItem.bottom - daLista.bottom;
   }, [marcado]);
   const item = (o: string, i: number, por?: string) => (
     <li
