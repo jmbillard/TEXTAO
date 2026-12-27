@@ -61,6 +61,7 @@ export function BolinhasDaArte({ arte, designers, pessoaDe, voce = null, escolha
           emOrdem
           busca={false}
           largura={300}
+          naTela
           ancora={escolha.ancora}
           opcoes={opcoesDaArte(escolha.doCard, escolha.ativos, voce)}
           candidatos={[]}

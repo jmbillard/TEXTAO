@@ -46,7 +46,8 @@
 .folha-escrita-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 6px; }
 .folha-escrita-topo .escrita-ver { position: absolute; top: -14px; right: 0; margin: 0; }
 .folha-escrita-sobre { min-height: 24px; margin: 0; padding-right: 150px; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
-.folha-escrita-titulo {
+/* o `.titulo-no-papel` é o mesmo título na impressão: a letra mora nas regras dos dois */
+.folha-escrita-titulo, .titulo-no-papel {
   display: block; width: 100%; resize: none; overflow: hidden; border: 0; padding: 0; margin: 0; background: none; outline: 0;
   font: 400 40px/1.15 var(--serifa); color: var(--tinta); caret-color: var(--ultra);
   animation: entrar-suave 0.4s 0.08s var(--suave) both;
@@ -107,7 +108,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 }
 /* #460: nas colunas, as margens do protótipo: a da esquerda (a dos tipos) maior, a da direita curta, e o título no recuo
    dele (o vídeo e o áudio meio a meio: `pontosDaFolha.css`) */
-@media (min-width: 601px) {
+@media screen and (min-width: 601px) {
   .folha-escrita:has(.texto-escrita[data-visao='colunas']):not(.modo-folha) { padding-left: 76px; padding-right: 24px; }
   .folha-escrita:has(.texto-escrita[data-visao='colunas']):not(.modo-folha) .folha-escrita-cabeca { padding-left: 20px; }
 }
@@ -151,7 +152,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .folha-escrita { --margem-dos-tipos: 0px; border-left: 0; border-right: 0; border-radius: 0; padding: 26px 18px 60px; min-height: 60vh; }
   /* a folha vai de ponta a ponta: o contorno do foco no progresso fica por dentro, sem sair da tela */
   button.progresso-da-claquete:focus-visible { outline-offset: -2px; }
-  .folha-escrita-titulo { font-size: 30px; }
+  .folha-escrita-titulo, .titulo-no-papel { font-size: 30px; }
   .folha-escrita .texto-escrita p { font-size: 16.5px; }
 }
 
@@ -556,7 +557,7 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
 .folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
 .folha-escrita.modo-folha :is(.folha-escrita-sobre, .escrita-ver, .margem-dos-tipos, .cabeca-das-colunas) { display: none; }
-.folha-escrita.modo-folha .folha-escrita-titulo { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); }
+.folha-escrita.modo-folha :is(.folha-escrita-titulo, .titulo-no-papel) { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); }
 .folha-escrita.modo-folha .folha-escrita-corpo { padding-left: 0; }
 
 /* o texto: Arial 11, cada tipo com a cara do .docx (a mesma de `gerarDocx` com `folha`) */
@@ -622,13 +623,22 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
 @media print {
   .pagina-escrita .escrita { display: block; max-width: none; padding: 0; }
   .escrita-barra, .escrita .dock, .escrita .dock-ao-lado, .escrita-lado, .escrita .minimapa-roteiro, .comecar-na-folha, .comentarios-da-folha,
-  .margem-dos-tipos, .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao, .pagina-escrita .decup-faixa,
+  .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao, .pagina-escrita .decup-faixa,
   .pagina-escrita .decup[data-faixa]:not(:has(> :not(.decup-faixa))) { display: none !important; }
-  .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; border: 0; box-shadow: none; min-height: 0; }
-  /* o exemplo do campo vazio não vai para o papel (e saía cortado) */
-  .folha-escrita-titulo::placeholder { color: transparent; }
+  /* a margem da visão Folha, igual dos dois lados em todas as visões; a última coluna encosta nela */
+  .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; margin: 0; padding-inline: 88px; border: 0; box-shadow: none; min-height: 0; }
+  .pagina-escrita .escrita .folha-escrita .texto-escrita[data-visao='colunas'] > p:not([data-coluna='video']) { padding-right: 0; }
+  /* escondidos sem sair da árvore: com `display: none` a entrada deles recomeçava ao fechar a impressão */
+  .margem-dos-tipos, .margem-dos-tipos * { visibility: hidden !important; }
+  /* o campo guarda a altura medida na tela e cortava o título: no papel vai o texto, em quantas linhas precisar */
+  .folha-escrita textarea.folha-escrita-titulo { position: absolute; visibility: hidden; }
+  /* o que é só da tela: o aviso dos palpites e o exemplo do trecho vazio */
+  .pagina-escrita .linha-dos-palpites-vaga { display: none !important; }
+  .pagina-escrita .texto-escrita > p:has(> br:only-child)::before { content: none !important; }
   /* a margem é medida na tela: no papel, o rótulo do tipo vai em cima do trecho, que fica na largura toda */
-  .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
+  /* o rótulo nunca fica sozinho no pé da página (o `break-after` dele não vale nas Colunas) */
+  .pagina-escrita .texto-escrita > p[data-tipo] { break-inside: avoid; }
+  .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; break-after: avoid; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
   .pagina-escrita .texto-escrita > p[data-tipo][data-confirmado='false'] { --palpite: '?'; }
   .pagina-escrita .texto-escrita > p[data-tipo='locucao']:not(:has(> br:only-child))::before { content: 'LOC' var(--palpite, ''); }
   .pagina-escrita .texto-escrita > p[data-tipo='arte']:not(:has(> br:only-child))::before { content: 'ARTE' var(--palpite, ''); }

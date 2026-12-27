@@ -1880,6 +1880,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
 
       <div className="mesa">
         <div className={`area${colunas ? ' larga' : ''}`} ref={area}>
+          <p className="titulo-no-papel" aria-hidden="true">{meta.titulo}</p>
           {/* no celular, uma página só: a claquete e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
@@ -2060,14 +2061,16 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
       </div>
 
       {/* anexo que só aparece na impressão / PDF */}
-      <section className="so-impressao">
-        <h2>Lista de artes</h2>
-        <table>
-          <thead><tr><th>Nº</th><th>Tipo</th><th>Texto</th><th>Observação</th></tr></thead>
-          <tbody>{unicas.map((a) => <tr key={a.id}><td>{a.ordem}</td><td>{a.subtipo ? a.subtipoNome : ''}</td><td>{a.texto}</td><td>{a.observacao}</td></tr>)}</tbody>
-        </table>
-        {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
-      </section>
+      {(unicas.length > 0 || saida.comentarios.length > 0) && (
+        <section className="so-impressao">
+          <h2>Lista de artes</h2>
+          <table>
+            <thead><tr><th>Nº</th><th>Tipo</th><th>Texto</th><th>Observação</th></tr></thead>
+            <tbody>{unicas.map((a) => <tr key={a.id}><td>{a.ordem}</td><td>{a.subtipo ? a.subtipoNome : ''}</td><td>{a.texto}</td><td>{a.observacao}</td></tr>)}</tbody>
+          </table>
+          {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
+        </section>
+      )}
 
       {editor && !larga && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrechoDoTexto} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}

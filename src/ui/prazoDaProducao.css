@@ -52,7 +52,6 @@ button.prod-prazo.sugerido:hover b { color: var(--tinta); }
 @media (max-width: 600px), (pointer: coarse) {
   .cfg-escolher.prazo-balao ul { max-height: var(--lista-maxima, none); }
 }
-.cfg-escolher.prazo-balao ul[data-mais-depois] { -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent); mask-image: linear-gradient(black calc(100% - 32px), transparent); }
 @media (prefers-reduced-motion: reduce) {
   .prod-prazo.trocou b { animation: none; }
 }

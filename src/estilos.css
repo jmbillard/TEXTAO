@@ -870,12 +870,18 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .trilha > span:first-child, .trilha-sep { display: none; }
 }
 
-.so-impressao { display: none; }
+.so-impressao, p.titulo-no-papel { display: none; }
 @media print {
+  /* o título do roteiro, na escrita e na revisão: a letra é a da `.folha-escrita-titulo`, por visão */
+  p.titulo-no-papel { display: block; overflow-wrap: anywhere; }
+  .area > .titulo-no-papel { margin-bottom: 26px; }
   :root { --mesa: #fff; --papel: #fff; }
   /* a troca para as cores do claro (`ligarPapelNoClaro`) vale já na impressão, sem sair no meio do caminho */
   *, *::before, *::after { transition: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos { display: none !important; }
+  /* o que só existe no papel começa a animação de entrada na hora de imprimir e saía transparente. Desligar a animação
+     faria a tela piscar ao fechar a impressão */
+  .so-impressao, .so-impressao *, p.titulo-no-papel { opacity: 1 !important; transform: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }
