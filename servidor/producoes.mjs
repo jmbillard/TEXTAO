@@ -2377,8 +2377,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       dias, com a entrega, a exibição (a mesma do card, `diaNoAr`), a praça, a complexidade e as artes. */
   function historicoDoPrazo() {
     const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
-    // sem a entrada nem a criação, o ano da claquete sai do dia do relógio do servidor (diaNoAr), que pode virar em outra hora
-    const lido = guardada.ler(`historicoDoPrazo|${hojeEmSaoPaulo()}|${new Date().toDateString()}`, () =>
+    const lido = guardada.ler(`historicoDoPrazo|${hojeEmSaoPaulo()}`, () =>
       q.historicoDoPrazo.all(desde).flatMap((l) => {
         const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em);
         return exibe ? [{ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), entregaEm: l.entrega_em, exibe }] : [];
