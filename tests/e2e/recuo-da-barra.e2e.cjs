@@ -79,8 +79,7 @@ async function principal() {
           const andou = Object.keys(com.lados).filter((k) => sem.lados[k] && com.lados[k].some((x, i) => Math.abs(x - sem.lados[k][i]) > 0.5));
           conferir(!andou.length, `${tela} ${largura}: com barra (${com.barra}) e sem (${sem.barra}), nada anda de lado${andou.length ? `: ${andou.slice(0, 3).map((k) => `${k} ${com.lados[k]} → ${sem.lados[k]}`).join('; ')}` : ''}`);
           conferir(com.deLado <= 0 && sem.deLado <= 0, `${tela} ${largura}: nada rola de lado (${com.deLado}, ${sem.deLado})`);
-          // a 601 px, os caminhos do topo enchem a barra, e o nome do escolhido empurra a lupa
-          for (const v of vistas) if (largura > 601 && v.lupa !== null) lupas.set(largura, [...(lupas.get(largura) ?? []), [tela, v.lupa]]);
+          for (const v of vistas) if (v.lupa !== null) lupas.set(largura, [...(lupas.get(largura) ?? []), [tela, v.lupa]]);
         }
       }
       for (const [largura, vistas] of lupas) {

@@ -180,6 +180,8 @@ dentro de um campo nem do texto que se escreve, então não colide com o "/" do 
 
 - toda área tem a lupa (#238): a Designer, o Redator e o Editor (a lista de roteiros da área busca pela mesma `BuscaDaTela`);
 - a tela sem busca (a fila vazia, a folha de escrita) não mostra a lupa, mas a `LupaDoTopo` guarda o lugar dela;
+- quando a barra enche (acima de 600 px), quem cede é o resto: some a frase dos colegas da Fila, depois os caminhos
+  fechados estreitam e as bolinhas se sobrepõem mais;
 - na folha de escrita e na revisão, não há lupa: a busca do texto é a do navegador, e buscar a lista de roteiros ali
   tiraria a pessoa da folha. A folha de escrita guarda o lugar (a barra é a mesma); a revisão tem a barra dela;
 - as telas que não tinham a barra do topo (os Cadastros, a Configuração e o Montar a pauta) passam a ter a mesma barra

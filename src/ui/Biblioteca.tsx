@@ -1,7 +1,7 @@
 import { TituloDaPagina } from './TituloDaPagina';
 import { Perfil } from './MenuDoPerfil';
 import type { IdDaPagina } from '../modelo/paginasDaConfiguracao';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
@@ -1243,11 +1243,13 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
         {colegas.length > 0 && (
-          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora}>
-            {colegas.slice(0, 5).map((c) => (
-              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
-            ))}
-            {colegas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${colegas.length - 5}`} /></span>}
+          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora} style={{ '--bolinhas': Math.min(colegas.length, 6) } as CSSProperties}>
+            <span className="na-fila-bolinhas">
+              {colegas.slice(0, 5).map((c) => (
+                <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
+              ))}
+              {colegas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${colegas.length - 5}`} /></span>}
+            </span>
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}

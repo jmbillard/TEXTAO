@@ -967,6 +967,24 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
+/* a lupa e o perfil ficam no mesmo lugar em toda tela. Quando o nome do caminho aberto ou quem está com a fila aberta
+   não cabem, primeiro some a frase dos colegas (os nomes vão na dica); depois os caminhos fechados estreitam, até 24 px,
+   e as bolinhas, inteiras, se sobrepõem mais. Quando cabe, nada muda */
+@media (min-width: 601px) {
+  .barra-topo > .caminhos-do-topo:not([data-nomes='todos']) { flex-shrink: 1; min-width: 0; }
+  .barra-topo .caminhos-do-topo > a { transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a { flex-shrink: 0; min-width: 24px; }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; justify-content: center; }
+  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
+  /* a base é a largura das bolinhas; a sobra vai primeiro para a frase, que só fica na linha inteira: sem lugar, ela
+     desce para a linha de baixo, fora do recorte (que deixa 3 px para o contorno das bolinhas). Vale também com todos os
+     nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
+  .barra-topo .na-fila { --largura-das-bolinhas: calc(6px + 22px * var(--bolinhas)); flex: 1000000 3 var(--largura-das-bolinhas); max-width: max-content; flex-wrap: wrap; place-content: flex-start flex-end; row-gap: 6px; height: 28px; clip-path: inset(-3px); }
+  .barra-topo .caminhos-do-topo[data-nomes='todos'] ~ .na-fila { min-width: var(--largura-das-bolinhas); }
+  .barra-topo .na-fila-bolinhas { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); }
+  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+}
+@media (min-width: 761px) { .barra-topo .na-fila-texto { display: grid; grid-template-columns: minmax(0, max-content); overflow: hidden; white-space: nowrap; } }
 /* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
    até 680 (o logo diminui) e 2 px até 620 (cada caminho fechado perde 2 px de largura). #639: o "Ver como" fica a 4 px do
    logo com qualquer vão, e o botão dele aperta os lados. A dica que passa da borda não alarga a página (o clip corta só
@@ -976,18 +994,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  /* #640: quando nem assim o perfil cabe (a demonstração, os sete caminhos, os colegas na fila), a barra usa primeiro
-     24 px do recuo da direita (o `::after`) e depois os caminhos fechados estreitam, até 24 px. A largura deles vem do
-     recuo de cada lado, que anda junto com o nome ao abrir e fechar */
-  .barra-topo::after { content: ''; flex: 1000000 1 0; max-width: 24px; margin-left: calc(-24px - var(--vao-da-barra)); }
-  .barra-topo > .caminhos-do-topo { flex-shrink: 1; min-width: 0; }
-  .barra-topo .caminhos-do-topo > a { min-width: 24px; padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
-  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
-  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
-  /* quem está com a fila aberta fica só nas bolinhas (os nomes vão na dica), inteiras: com muitos colegas, elas se
-     sobrepõem mais, junto com os caminhos que estreitam. A dica comprida de um caminho quebra em duas linhas */
-  .barra-topo .na-fila { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); flex: 0 3 auto; }
-  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+  /* a largura dos caminhos fechados vem do recuo de cada lado, que anda junto com o nome ao abrir e fechar */
+  .barra-topo .caminhos-do-topo > a { padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
+  /* quem está com a fila aberta fica só nas bolinhas. A dica comprida de um caminho quebra em duas linhas */
   .barra-topo .na-fila-texto { display: none; }
   .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
@@ -1461,6 +1471,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* quem mais está com a fila aberta */
 .na-fila { display: flex; align-items: center; margin-right: 14px; }
+.na-fila-bolinhas { display: contents; }
 .na-fila .presente { margin-left: -6px; box-shadow: 0 0 0 2px var(--mesa); }
 .na-fila .presente:first-child { margin-left: 0; }
 .na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); }

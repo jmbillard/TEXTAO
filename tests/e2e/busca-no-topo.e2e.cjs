@@ -7,6 +7,8 @@
 // baterias não chamam o `lugarDaLupa`. A tela sem busca (a fila vazia, os Filmes sem nenhum filme) não mostra a lupa,
 // mas guarda o lugar dela. Em cada tela, o "/" abre a lupa do topo, o texto
 // chega à tela (o resultado aparece nela, como antes) e o Esc limpa. No celular, a lupa aberta cobre a barra.
+// Nas larguras em que a barra enche (601 a 640 px, 761 a 809 px, 1001 px), no Clássico e no Retrô, a lupa e o perfil
+// também não saem do lugar, nem com colegas na Fila, e os caminhos fechados estreitam sem passar por cima de nada.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:busca-no-topo
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2), com a lupa fechada e aberta.
@@ -160,6 +162,74 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
   return lugares;
 }
 
+/** A barra cheia: o x da lupa e do perfil em cada tela, nas larguras em que os caminhos e os colegas mal cabem. */
+async function barraCheia(navegador, url, api) {
+  const colegas = [];
+  try {
+    for (const estilo of ['classico', 'retro']) {
+      const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ 'tema.estilo': estilo }) });
+      assert.ok(r.ok, `o estilo ${estilo} guardado: ${r.status}`);
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce' });
+      const lugares = {};
+      const medir = async (tela) => {
+        for (const largura of [601, 620, 621, 640, 761, 768, 791, 809, 1001]) {
+          await p.setViewportSize({ width: largura, height: 800 });
+          await p.waitForTimeout(250);
+          // mais uns quadros: na máquina cheia, a troca dos nomes ainda pode estar na metade
+          const m = await p.evaluate(async () => {
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+            const caixa = (s) => document.querySelector(`.barra-topo ${s}`)?.getBoundingClientRect();
+            return { lupa: caixa('.lupa-do-topo').left, perfil: caixa('.perfil').right, caminhos: caixa('.caminhos-do-topo > a:last-child').right, colegas: caixa('.na-fila')?.left, nome: caixa('a.aberto .caminho-nome > span')?.width - caixa('a.aberto .caminho-texto')?.width, bolinhas: [...document.querySelectorAll('.barra-topo .presente')].map((e) => e.getBoundingClientRect().width), sobra: document.documentElement.scrollWidth - innerWidth };
+          });
+          const onde = `${estilo} ${largura}, ${tela}`;
+          assert.ok(m.caminhos <= (m.colegas ?? m.lupa) + 0.5, `${onde}: os caminhos acabam em ${m.caminhos}, por cima do que vem depois (${m.colegas ?? m.lupa})`);
+          assert.ok(!(m.nome < -0.5), `${onde}: o nome do caminho aberto inteiro (faltam ${-m.nome} px)`);
+          assert.ok(m.bolinhas.every((l) => l >= 28), `${onde}: as bolinhas inteiras (${m.bolinhas})`);
+          assert.ok(m.sobra <= 0, `${onde}: nada rola de lado (${m.sobra})`);
+          (lugares[largura] ??= []).push([tela, m.lupa, m.perfil]);
+        }
+        await p.setViewportSize({ width: 1440, height: 800 });
+      };
+      for (const nome of ['producoes', 'campanhas', 'pauta', 'configuracao-pessoas', 'fila']) {
+        const t = TELAS.find((x) => x.nome === nome);
+        await p.goto(`${url}${t.hash}`);
+        await p.locator(t.pronta).first().waitFor();
+        await medir(nome);
+      }
+      for (const quantos of colegas.length ? [5] : [1, 3, 5]) {
+        while (colegas.length < quantos) {
+          const email = `colega${colegas.length}@exemplo.com`;
+          const c = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
+          await c.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
+          await (await c.newPage()).goto(`${url}#/designer`);
+          colegas.push(c);
+        }
+        await p.waitForFunction((n) => document.querySelectorAll('.barra-topo .na-fila .presente').length === n, quantos);
+        await medir(`fila com ${quantos}`);
+        // com os colegas na barra, a medida dos nomes assenta: não fica trocando entre todos e só o do aberto
+        const trocas = await p.evaluate(async () => {
+          let n = 0;
+          const mo = new MutationObserver((l) => (n += l.length));
+          mo.observe(document.querySelector('.caminhos-do-topo'), { attributeFilter: ['data-nomes'] });
+          await new Promise((ok) => setTimeout(ok, 800));
+          mo.disconnect();
+          return n;
+        });
+        assert.ok(trocas <= 2, `${estilo}, a fila com ${quantos}, a 1440 px: os nomes dos caminhos assentam (${trocas} trocas)`);
+      }
+      const fora = Object.entries(lugares).flatMap(([largura, [[tela0, lupa0, perfil0], ...outras]]) =>
+        outras.filter(([, lupa, perfil]) => Math.abs(lupa - lupa0) > 0.5 || Math.abs(perfil - perfil0) > 0.5).map(([tela, lupa, perfil]) => `${largura}, ${tela}: a lupa em ${lupa} e o perfil em ${perfil}, e não em ${lupa0} e ${perfil0} (${tela0})`),
+      );
+      assert.deepEqual(fora, [], `${estilo}, a barra cheia: a lupa e o perfil no mesmo lugar em toda tela`);
+      assert.deepEqual(erros, [], `${estilo}, a barra cheia: nenhum erro na página`);
+      console.log(`ok   ${estilo}, a barra cheia: a lupa e o perfil no mesmo lugar em toda tela, com até 5 colegas na Fila`);
+      await ctx.close();
+    }
+  } finally {
+    for (const c of colegas) await c.close();
+  }
+}
+
 /** A busca chega à tela: o resultado aparece nela, como antes (aqui, os achados das Produções). */
 async function oResultadoNaTela(navegador, url) {
   const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } });
@@ -242,6 +312,7 @@ async function principal() {
     assert.deepEqual(foraDoLugar({ fila: noComputador.fila, vazia: vazioNoComputador, agenda: agendaNoComputador }), [], 'computador: a fila vazia guarda o lugar da lupa');
     assert.deepEqual(foraDoLugar({ fila: noCelular.fila, vazia: vazioNoCelular, agenda: agendaNoCelular }), [], 'celular: a fila vazia guarda o lugar da lupa');
     await oResultadoNaTela(navegador, s.url);
+    await barraCheia(navegador, s.url, s.api);
     console.log('e2e busca no topo: ok');
   } catch (e) {
     falhou = true;
