@@ -103,7 +103,9 @@ const caixa = (e) => {
 
 async function nota(navegador, s, v, nome) {
   // a redatora não escreve nota: ela chega ao card pela Pauta
-  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: RITA, hash: '#/pauta' });
+  // o dia do calendário no endereço: de madrugada, a Pauta sem dia ainda abre na véspera
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: RITA, hash: `#/pauta/dia/${hoje}` });
   const claquete = p.getByText(/Cozinha de Vó/).filter({ visible: true }).first();
   await claquete.waitFor({ timeout: 20000 });
   await claquete.click();
