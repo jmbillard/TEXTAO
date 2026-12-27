@@ -164,18 +164,9 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
    nome, como as abas dos Cadastros (a cor, o peso e o rabisco embaixo). Só a largura do aberto muda, pela coluna da
    grade que vai de 0fr a 1fr com a curva --suave; o logo fica à esquerda e o perfil depois do espaço, então nada empurra
    os dois. Sem separador entre eles (#335); o aviso de filme para revisar é a bolinha laranja no ícone. */
-/* quando não cabem na barra, encolhem e rolam de lado dentro dela: a lupa e o perfil não saem do lugar. Só então o nav
-   recorta (as dicas descem para fora dele) e as pontas esmaecem (#313), marcadas pelo useRolagemDoTopo */
-.caminhos-do-topo { display: inline-flex; align-items: center; gap: 2px; flex: 999 1 0; min-width: 0; max-width: max-content; margin-left: 8px; --esmaecer: 20px; --esmaecer-antes: 0px; --esmaecer-depois: 0px; }
-.caminhos-do-topo[data-mais-antes] { --esmaecer-antes: var(--esmaecer); }
-.caminhos-do-topo[data-mais-depois] { --esmaecer-depois: var(--esmaecer); }
-.caminhos-do-topo:is([data-mais-antes], [data-mais-depois]) {
-  overflow-x: auto; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
-}
+.caminhos-do-topo { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: 8px; }
 .caminhos-do-topo > a {
-  flex: none; position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 9.5px; border-radius: 10px;
+  position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 9.5px; border-radius: 10px;
   color: var(--tinta3); font: 500 14px var(--sans); text-decoration: none; white-space: nowrap; transition: color 0.25s var(--suave), background-color var(--medio) var(--suave);
 }
 .caminhos-do-topo > a:hover { background: var(--neutro); color: var(--tinta); }
@@ -266,7 +257,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
      (#313): de ícone a ícone, 36 px, e cabem mais telas antes de rolar (o padding do nav devolve os 4 px das pontas).
      O fundo tingido do aberto (e o do hover e o contorno do foco) fica no ícone, justo, com 6 px de folga em volta,
      dentro do quadrado do toque; o raio é o do estilo (o Retrô, sem raio). Com muitos, eles rolam de lado na barra */
-  .caminhos-do-topo { margin: 0; gap: 0; padding: 0 4px; }
+  .caminhos-do-topo { margin: 0; gap: 0; padding: 0 4px; --esmaecer: 20px; --esmaecer-antes: 0px; --esmaecer-depois: 0px; }
   .caminhos-do-topo > a { flex: none; width: 44px; height: 44px; margin: 0 -4px; padding: 0; justify-content: center; border-radius: 0; }
   .caminhos-do-topo > a, .caminhos-do-topo > a:hover, .caminhos-do-topo > a.aberto { background: none; }
   .caminhos-do-topo > a:focus-visible { outline: 0; }
@@ -279,6 +270,14 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .caminhos-do-topo .caminho-conta.no-icone { top: -1px; left: calc(100% - 10px); }
   .caminhos-do-topo > a.aberto .caminho-conta.no-icone { opacity: 1; }
   .caminhos-do-topo .caminho-nome { display: none; }
+  /* as pontas da rolagem (#313): a que tem mais para rolar esmaece até sumir na borda, e nenhum ícone aparece cortado
+     em seco (useRolagemDoTopo marca as pontas e mantém a tela aberta fora do esmaecido) */
+  .caminhos-do-topo[data-mais-antes] { --esmaecer-antes: var(--esmaecer); }
+  .caminhos-do-topo[data-mais-depois] { --esmaecer-depois: var(--esmaecer); }
+  .caminhos-do-topo:is([data-mais-antes], [data-mais-depois]) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
+  }
   /* #269: só os caminhos que o papel usa (e o da tela), para o topo caber sem rolar de lado */
   .caminhos-do-topo > .fora-do-celular { display: none; }
   /* a dica do nome só no foco pelo teclado (o nome vai no aria-label): parada, ela não alarga a fila dos caminhos */

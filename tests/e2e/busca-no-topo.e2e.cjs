@@ -238,8 +238,6 @@ async function principal() {
     const noComputador = await ronda(navegador, s.url, campanha.id, computador, 'computador');
     const noCelular = await ronda(navegador, s.url, campanha.id, celular, 'celular');
     await ronda(navegador, s.url, campanha.id, { viewport: { width: 834, height: 1194 }, hasTouch: true, colorScheme: 'dark' }, 'tablet');
-    // a janela apertada (601 a 640 px): os caminhos não cabem com o nome e rolam de lado, sem empurrar a lupa
-    await ronda(navegador, s.url, campanha.id, { viewport: { width: 601, height: 900 }, colorScheme: 'light' }, 'apertado');
     // a tela sem busca guarda o mesmo lugar
     assert.deepEqual(foraDoLugar({ fila: noComputador.fila, vazia: vazioNoComputador, agenda: agendaNoComputador }), [], 'computador: a fila vazia guarda o lugar da lupa');
     assert.deepEqual(foraDoLugar({ fila: noCelular.fila, vazia: vazioNoCelular, agenda: agendaNoCelular }), [], 'celular: a fila vazia guarda o lugar da lupa');

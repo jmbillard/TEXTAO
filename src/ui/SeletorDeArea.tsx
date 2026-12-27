@@ -248,7 +248,7 @@ function useNomesDoTopo() {
       const disponivel = barra.clientWidth - (parseFloat(cb.paddingLeft) || 0) - (parseFloat(cb.paddingRight) || 0) - outros - vaos - (comMargens(nav) - nav.getBoundingClientRect().width);
       const soma = (sel: string) => [...nav.querySelectorAll(sel)].reduce((s, e) => s + e.getBoundingClientRect().width, 0);
       // arredondada para cima, +1 pelo arredondamento das caixas
-      const comTodos = Math.ceil(Math.max(nav.getBoundingClientRect().width, nav.scrollWidth) - soma('.caminho-nome') + soma('.caminho-texto')) + 1;
+      const comTodos = Math.ceil(nav.getBoundingClientRect().width - soma('.caminho-nome') + soma('.caminho-texto')) + 1;
       setNomes((atual) => (nomesAntes = nomesDoTopo({ disponivel, comTodos, atual })));
     };
     // a tela nova (#307) começa com os nomes da de antes e mede antes de pintar: se ela troca de todos para só o do
@@ -308,10 +308,7 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
       if (fundo && nav.scrollWidth > nav.clientWidth + 1) {
         const folga = parseFloat(getComputedStyle(nav).getPropertyValue('--esmaecer')) || ESMAECER;
         const n = nav.getBoundingClientRect();
-        const icone = fundo.getBoundingClientRect();
-        // com o nome à vista (acima de 600 px), ele também fica fora do esmaecido
-        const nome = nav.querySelector('a[aria-current] .caminho-texto')?.getBoundingClientRect();
-        const f = new DOMRect(icone.left, icone.top, Math.max(icone.right, nome?.right ?? 0) - icone.left, icone.height);
+        const f = fundo.getBoundingClientRect();
         // fora da vista (ou dentro do esmaecido de uma ponta): rola até ela ficar no meio do menu
         if (f.left < n.left + folga - 0.5 || f.right > n.right - folga + 0.5) nav.scrollLeft += Math.round(f.left + f.width / 2 - (n.left + n.width / 2));
       }
@@ -326,8 +323,6 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
     });
     ro?.observe(nav);
     nav.addEventListener('scroll', marcar, { passive: true });
-    // o nome que abre ou fecha muda o que rola sem mudar a largura do menu
-    nav.addEventListener('transitionend', mostrar);
     window.addEventListener('resize', mostrar);
     let vivo = true;
     void document.fonts?.ready.then(() => vivo && mostrar());
@@ -335,7 +330,6 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
       vivo = false;
       ro?.disconnect();
       nav.removeEventListener('scroll', marcar);
-      nav.removeEventListener('transitionend', mostrar);
       window.removeEventListener('resize', mostrar);
     };
   }, [nav, atual]);
