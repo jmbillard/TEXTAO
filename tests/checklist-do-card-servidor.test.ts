@@ -519,6 +519,25 @@ describe('a arte que recebe o nome de uma apagada', () => {
     expect(producoes.designersDasArtes(id)).toEqual({ HOJE: ['Ana'] });
   });
 
+  it.each([['em duas leituras', true], ['numa leitura só', false]])('o item apagado e recriado no Trello é a mesma arte, com as marcas dela (%s)', async (_qual, lerNoMeio) => {
+    const { checklist, id, estado, producoes, andar } = montado(iniciais(), TRES);
+    await checklist.sincronizar(id);
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro', quando: '2026-11-29T09:00:00.000Z', vinculos: TRES.map((a) => ({ card: a, origem: a })) }, { textoVisto: TRES });
+    producoes.gravarMarcasDasArtes(id, 'fogo', { HOJE: 2 });
+    producoes.doPROMeiro(id, [{ tipo: 'designer-da-arte', campo: 'HOJE', antes: null, depois: 'Ana' }], { email: 'ana@empresa.com', nome: 'Ana' });
+    estado.itens = estado.itens.filter((i) => i.nome !== 'HOJE');
+    andar('2026-11-29T10:05:00.000Z');
+    if (lerNoMeio) await checklist.sincronizar(id);
+    estado.itens.push({ id: 'i9', nome: 'HOJE', feito: false });
+    andar('2026-11-29T10:10:00.000Z');
+    await checklist.sincronizar(id);
+    expect(producoes.uma(id).artes).toContain('HOJE');
+    expect(producoes.designersDasArtes(id)).toEqual({ HOJE: ['Ana'] });
+    expect(producoes.origensDasArtes(id)).toMatchObject({ HOJE: 'HOJE' });
+    const { fogos, aParte } = producoes.naJanela(id);
+    expect([fogos, aParte]).toEqual([{ HOJE: 2 }, {}]);
+  });
+
   it('a que ficou com o nome também se apaga, volta e muda de nome de novo', async () => {
     const { artes, naLista } = await semHoje();
     naLista({ renomear: [{ antes: 'VINHETA', depois: 'HOJE' }] });

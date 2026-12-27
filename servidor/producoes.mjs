@@ -1121,17 +1121,19 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     const gravar = () =>
       q.levarAsMarcas.run(JSON.stringify(e.marcadas), e.origens && JSON.stringify(e.origens), JSON.stringify(e.designers), JSON.stringify(e.apagadas), JSON.stringify(renomeadas), JSON.stringify({ aParte: e.aParte, guardadas: e.guardadas }), id);
     gravar();
+    const eram = { ...e.origens };
     vincularDepois();
     if (semNiveis) return;
     l = q.doId.get(id);
     e.origens = origensGuardadas(l);
     const casas = { ...casasDasMarcas(l), aParte: e.aParte };
-    if (l.roteiro_id && e.origens && passo.vincularAoTexto({ ...e, casas, visto: lista(l.texto_visto) })) gravar();
+    const doVinculo = l.roteiro_id && e.origens ? passo.vinculos({ ...e, casas }, { eram, visto: lista(l.texto_visto) }) : {};
+    gravar();
     const textos = l.roteiro_id ? lista(l.texto_visto).flatMap((t) => [chaveDeArte(t), chaveDeArte(semOTipo(t))]) : [];
     const vinculadas = [...Object.values(e.origens ?? {}), ...Object.values(e.guardadas).flatMap((pilha) => pilha.flatMap((x) => x.itens.map((i) => i.origem ?? '')))];
     const niveis = passo.niveis({ artes, origens: origensDasArtes(id) ?? {}, vinculadas, casas, doTexto, textos });
     gravar();
-    for (const marca of Object.keys(niveis)) guardarNiveis(l, marca, niveis[marca], casas);
+    for (const marca of Object.keys(niveis)) guardarNiveis(l, marca, { ...doVinculo[marca], ...niveis[marca] }, casas);
   }
   /** Os níveis ({ chave: nível, ou null para tirar }) no Roteiro ligado; sem ele, na Produção. */
   function guardarNiveis(l, marca, niveis, casas) {
@@ -1475,6 +1477,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       comAsMarcas(
         id,
         () => {
+          // o vínculo que muda sem mudança nas artes também mexe nas marcas
+          if (vinculo.length || sairam.length) seguirAsArtes(id);
           for (const ev of evs) {
             anotar(ev.tipo, ev.antes, ev.depois);
             mudarAProducao(id, { ...ev, quando: hora }, em, []);

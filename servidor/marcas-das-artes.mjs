@@ -199,32 +199,52 @@ export function acompanhar(antes) {
     },
 
     /**
-     * O item novo com o nome de uma arte do texto do roteiro que o card não tem é ela: ganha o vínculo. A apagada que
-     * tinha esse vínculo com outro nome fica com o fogo e o uso de IA que mostrava.
-     * @param e { artes, apagadas, origens, guardadas (mudam aqui), casas, visto (os itens do texto na última leitura) }
-     * @returns ganhou algum vínculo?
+     * O vínculo que muda, sem a arte mudar de nome. O item novo com o nome de uma arte do texto do roteiro que o card não
+     * tem é ela, e ganha o vínculo. A arte que passa a ser a do texto leva os níveis dela para o Roteiro; a que perde o
+     * vínculo com um nome diferente do dela, ou cujo nome (o dela ou o de origem) passa a ser de outra, fica com os que
+     * mostrava a parte.
+     * @param e { artes, apagadas, origens, guardadas (mudam aqui), casas (`aParte` muda) }
+     * @param o.eram o vínculo de antes, por chave
+     * @param o.visto os itens do texto na última leitura
+     * @returns { fogo, ia }: o que gravar no Roteiro, por chave
      */
-    vincularAoTexto({ artes, apagadas, origens, guardadas, casas, visto }) {
-      const novos = artes.flatMap((a) => {
-        const chave = k(a);
-        const noTexto = veioDe.get(chave) === null && origens[chave] === undefined ? visto.find((v) => k(v) === chave) : undefined;
-        return noTexto === undefined || artes.some((x) => k(origens[k(x)] ?? '') === chave) ? [] : [{ chave, noTexto }];
-      });
-      const tomados = new Set(novos.map((n) => n.chave));
-      /** Os níveis que a apagada mostrava, quando o vínculo dela é um dos tomados; senão, o que ela já tinha a parte. */
-      const comOsNiveis = (nome, itens, aParte) => {
-        if (!itens.some((i) => tomados.has(k(i.origem ?? '')))) return aParte;
-        const origem = origemDaArte(itens.map((i) => i.nome), Object.fromEntries(itens.map((i) => [i.nome, i.origem])));
-        const dela = { ...casas, aParte: aParte ? { [k(nome)]: aParte } : {} };
-        return Object.fromEntries(MARCAS.map((m) => [m, nivelDaArte(dela, m, nome, origem)]));
-      };
-      for (const g of artesAgrupadas(apagadas)) {
-        const niveis = comOsNiveis(g.nome, g.itens.map((nome) => ({ nome, origem: origens[k(nome)] })), casas.aParte[k(g.nome)]);
-        if (niveis) casas.aParte[k(g.nome)] = niveis;
+    vinculos({ artes, apagadas, origens, guardadas, casas }, { eram, visto }) {
+      const novo = (chave) => veioDe.get(chave) === null;
+      for (const chave of artes.map(k).filter((c) => novo(c) && origens[c] === undefined)) {
+        const noTexto = visto.find((v) => k(v) === chave);
+        if (noTexto !== undefined && !artes.some((x) => k(origens[k(x)] ?? '') === chave)) origens[chave] = noTexto;
       }
-      for (const [chave, pilha] of Object.entries(guardadas)) for (const x of pilha) x.aParte = comOsNiveis(chave, x.itens.map((i) => ({ ...i, nome: i.nome ?? i.chave })), x.aParte);
-      for (const { chave, noTexto } of novos) origens[chave] = noTexto;
-      return novos.length > 0;
+      const tomados = new Set(artes.map(k).filter((c) => k(origens[c] ?? '') === c && k(eram[c] ?? '') !== c));
+      const gravar = Object.fromEntries(MARCAS.map((m) => [m, {}]));
+      const comOrigem = (itens, mapa) => origemDaArte(itens, Object.fromEntries(itens.map((i) => [i, mapa[k(i)]])));
+      const mostrados = (nome, origem, aParte) => Object.fromEntries(MARCAS.map((m) => [m, nivelDaArte({ ...casas, aParte: aParte ? { [k(nome)]: aParte } : {} }, m, nome, origem)]));
+      const deOutroNome = (nome, origem) => origem !== undefined && k(origem) !== k(nome);
+      const trocou = new Set(mudancas.map((m) => m.chave));
+      const aParte = {};
+      for (const g of [...artesAgrupadas(artes).filter((x) => !trocou.has(k(x.nome))), ...artesAgrupadas(apagadas)]) {
+        const chave = k(g.nome);
+        const era = comOrigem(g.itens, eram);
+        const niveis = mostrados(g.nome, era, casas.aParte[chave]);
+        if (g.itens.some((i) => tomados.has(k(i)))) {
+          if (!casas.aParte[chave] && !deOutroNome(g.nome, era)) continue;
+          aParte[chave] = undefined;
+          for (const m of MARCAS) gravar[m][chave] = NIVEIS[m].marcada(niveis[m]) ? niveis[m] : null;
+        } else if (deOutroNome(g.nome, era) && (comOrigem(g.itens, origens) !== era || g.itens.some((i) => tomados.has(k(eram[k(i)] ?? ''))))) {
+          // a parte, o nome deixa de ser lido: os níveis que ele guardava desta arte saem dele
+          if (!casas.aParte[chave]) for (const m of MARCAS) if (guardado(casas, m, chave) !== null) gravar[m][chave] = null;
+          aParte[chave] = niveis;
+        }
+      }
+      for (const [chave, pilha] of Object.entries(guardadas))
+        for (const x of pilha) {
+          const era = origemDaArte(x.itens.map((i) => i.nome ?? i.chave), Object.fromEntries(x.itens.map((i) => [i.nome ?? i.chave, i.origem])));
+          if (tomados.has(chave) || x.itens.some((i) => tomados.has(k(i.origem ?? '')) || tomados.has(i.chave))) x.aParte = mostrados(chave, era, x.aParte);
+        }
+      for (const [chave, niveis] of Object.entries(aParte)) {
+        if (niveis) casas.aParte[chave] = niveis;
+        else delete casas.aParte[chave];
+      }
+      return gravar;
     },
 
     /**
@@ -253,13 +273,13 @@ export function acompanhar(antes) {
         const origem = origemDaArte(itens, origens);
         const temMarca = MARCAS.some((m) => naCasa(m, chave) !== null);
         if (!de) {
-          const deOutraArte = daCopia.has(chave) || (ocupada(chave) && (temMarca || doRoteiro.has(chave)));
-          if (deOutraArte && !doTexto && origem === undefined) casas.aParte[chave] = Object.fromEntries(MARCAS.map((m) => [m, NIVEIS[m].semMarca]));
+          // o nível que o Roteiro (ou a Produção) já tem para o nome vale para ela, a não ser que seja o de outra arte
+          if (daCopia.has(chave) && !doTexto && origem === undefined) casas.aParte[chave] = Object.fromEntries(MARCAS.map((m) => [m, NIVEIS[m].semMarca]));
           continue;
         }
         const quer = mostrava.get(k(de.nome));
         const doProprio = origem !== undefined && k(origem) === chave;
-        const deOutra = doProprio ? doTexto && ocupada(chave) : doRoteiro.has(chave) || temMarca;
+        const deOutra = doProprio ? doTexto && ocupada(chave) : doRoteiro.has(chave) || temMarca || ocupada(chave);
         if (deOutra) casas.aParte[chave] = {};
         for (const m of MARCAS) {
           const { marcada, semMarca } = NIVEIS[m];
