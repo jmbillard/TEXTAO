@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adaptadorEmMemoria, criarArtesDoCard, quemPodeNasArtes, registroDasArtes } from '../src/dados/artesDoCard';
 import type { ArteDoCard, ProducaoAberta } from '../src/dados/armazenamento';
 
@@ -144,7 +144,7 @@ describe('Artes do card', () => {
     servidor.segurar();
     const indo = artes.subirIa('GC');
     expect(artes.ler().artes?.[0].ia).toBe(1);
-    expect(servidor.pedidos).toEqual([{ tipo: 'ia', arte: 'GC' }]);
+    expect(servidor.pedidos).toEqual([{ tipo: 'ia', arte: 'GC', nivel: 1 }]);
     await servidor.soltar();
     await indo;
     for (const n of [2, 3, 4]) {
@@ -395,6 +395,133 @@ describe('Artes do card', () => {
     await dois;
     // o adaptador em memória não devolve o card da tela: só a resposta do último chega
     expect(recebidas).toEqual([['GC', 'VINHETA']]);
+  });
+});
+
+describe('vários pedidos seguidos na mesma arte', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  type Falha = 'antes de gravar' | 'depois de gravar' | 'recusa' | 'pendurado';
+  type Artes = ReturnType<typeof criarArtesDoCard>;
+
+  /** Um servidor como o de verdade: confere a arte quando o pedido chega e grava depois (o Trello), com a demora de cada um. */
+  function servidorDeVerdade(inicial: ArteDoCard[], { demora = () => 40, falha = () => null }: { demora?: () => number; falha?: () => Falha | null } = {}) {
+    const memoria = adaptadorEmMemoria({ artes: inicial });
+    const chegaram: string[] = [];
+    const recusa = (status: number, corpo = {}) => Object.assign(new Error(`recusado: ${status}`), { status, corpo });
+    const tem = (nome: string) => memoria.ler().artes.some((a) => [a.nome, ...a.itens].includes(nome));
+    const agora = () => aberta([...memoria.ler().artes]);
+    const pedir: typeof memoria.pedir = async (p) => {
+      const como = falha();
+      await esperar(demora());
+      chegaram.push(p.tipo === 'arte' ? `${p.acao} ${p.arte}` : p.tipo === 'renomear' ? `renomear ${p.antes} ${p.depois}` : p.tipo);
+      if (como === 'pendurado') return new Promise(() => {});
+      if (como === 'antes de gravar') throw new TypeError('Failed to fetch');
+      if (como === 'recusa') throw recusa(502);
+      if (p.tipo === 'arte' && p.acao === 'incluir' && tem(p.arte)) throw recusa(409, { aberta: agora() });
+      if (p.tipo === 'arte' && (p.acao === 'voltar' ? tem(p.arte) : p.acao !== 'incluir' && !tem(p.arte))) throw recusa(404);
+      if (p.tipo === 'renomear' && (!tem(p.antes) || tem(p.depois))) throw recusa(tem(p.antes) ? 409 : 404);
+      const antes = memoria.ler().artes;
+      await esperar(demora());
+      if (p.tipo === 'arte' && p.acao === 'apagar' && !tem(p.arte) && antes.length) throw recusa(502);
+      const r = await memoria.pedir(p);
+      const resposta = { ...r, aberta: agora() };
+      await esperar(demora());
+      if (como === 'depois de gravar') throw new TypeError('Failed to fetch');
+      return resposta;
+    };
+    return { pedir, reler: async () => (await esperar(5), agora()), memoria, chegaram };
+  }
+  async function preparar(inicial: ArteDoCard[], opcoes: Parameters<typeof servidorDeVerdade>[1] = {}) {
+    const servidor = servidorDeVerdade(inicial, opcoes);
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta(inicial));
+    const conferir = async (pedidos: Promise<unknown>[], passos = '') => {
+      let acabou = false;
+      void Promise.all(pedidos).then(() => (acabou = true));
+      await vi.advanceTimersByTimeAsync(1_200_000);
+      expect(acabou, `preso: ${passos}`).toBe(true);
+      expect(artes.ler().artes, passos).toEqual(servidor.memoria.ler().artes);
+    };
+    return { servidor, artes, conferir };
+  }
+  const TRES = () => [arte('VINHETA'), arte('GC'), arte('LETTERING')];
+
+  it.each<[string, (a: Artes) => Promise<unknown>, string[], string[]]>([
+    ['apagar', (a) => a.apagar('GC'), ['apagar GC', 'incluir GC', 'apagar GC'], ['VINHETA', 'LETTERING']],
+    ['marcar', (a) => a.marcar('GC'), ['apagar GC', 'incluir GC', 'marcar GC'], ['VINHETA', 'LETTERING', 'GC ✓']],
+    ['renomear', (a) => a.renomear('GC', 'TARJA'), ['apagar GC', 'incluir GC', 'renomear GC TARJA'], ['VINHETA', 'LETTERING', 'TARJA']],
+    ['desfazer', (a) => a.desfazer(), ['apagar GC', 'incluir GC'], ['VINHETA', 'LETTERING', 'GC']],
+  ])('apagar, incluir e %s antes de o primeiro responder: cada um na vez dele', async (_, depois, pedidos, fim) => {
+    const { servidor, artes, conferir } = await preparar(TRES());
+    const todos = [artes.apagar('GC'), artes.incluir('GC'), depois(artes)];
+    expect(nomes(artes.ler().artes)).toEqual(fim);
+    await conferir(todos);
+    expect(servidor.chegaram).toEqual(pedidos);
+    expect(nomes(artes.ler().artes)).toEqual(fim);
+  });
+
+  it('as artes diferentes seguem juntas', async () => {
+    const { servidor, artes, conferir } = await preparar(TRES());
+    const todos = [artes.apagar('GC'), artes.incluir('GC'), artes.marcar('VINHETA')];
+    await vi.advanceTimersByTimeAsync(45);
+    expect(servidor.chegaram).toEqual(['apagar GC', 'marcar VINHETA']);
+    await conferir(todos);
+  });
+
+  it('sem rede, apagar e incluir falham os dois, e a arte continua na tela', async () => {
+    const { artes, conferir } = await preparar(TRES(), { falha: () => 'antes de gravar' });
+    const todos = [artes.apagar('GC'), artes.incluir('GC')];
+    await conferir(todos);
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA', 'GC', 'LETTERING']);
+  });
+
+  it('o pedido pendurado falha no prazo, e o seguinte da mesma arte vai', async () => {
+    const falhas: Falha[] = ['pendurado'];
+    const { servidor, artes, conferir } = await preparar(TRES(), { falha: () => falhas.shift() ?? null });
+    const apagando = artes.apagar('GC');
+    const marcando = artes.marcar('GC');
+    const incluindo = artes.incluir('GC');
+    await conferir([apagando, marcando, incluindo]);
+    expect(await apagando).toEqual({ ok: false, aviso: 'Não apagou a arte: o servidor não respondeu.' });
+    expect(servidor.chegaram[0]).toBe('apagar GC');
+    expect(servidor.chegaram).toHaveLength(3);
+  });
+
+  it.each(Array.from({ length: Number(process.env.SORTEADAS ?? 60) }, (_, i) => i + 1))('a sequência sorteada %i termina com a tela igual ao servidor', async (semente) => {
+    let a = semente * 0x9e3779b1;
+    const numero = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const um = <T,>(de: readonly T[]) => de[Math.floor(numero() * de.length)];
+    const { artes, conferir } = await preparar(TRES(), {
+      demora: () => Math.floor(numero() * 60),
+      falha: () => (numero() < 0.25 ? um(['antes de gravar', 'depois de gravar', 'recusa', 'pendurado'] as const) : null),
+    });
+    const passos: string[] = [];
+    const pedidos: Promise<unknown>[] = [];
+    for (let i = 0; i < 8; i++) {
+      const [nome, outro] = [um(['GC', 'GC', 'VINHETA', 'TARJA']), um(['TARJA', 'CARTELA'])];
+      const acoes: Record<string, () => Promise<unknown>> = {
+        apagar: () => artes.apagar(nome),
+        incluir: () => artes.incluir(nome),
+        marcar: () => artes.marcar(nome),
+        renomear: () => artes.renomear(nome, outro),
+        fogo: () => artes.subirFogo(nome),
+        desfazer: () => artes.desfazer(),
+      };
+      const acao = um(Object.keys(acoes));
+      passos.push(`${acao} ${nome}${acao === 'renomear' ? ` ${outro}` : ''}`);
+      pedidos.push(acoes[acao]());
+      const vistas = nomes(artes.ler().artes).map((n) => n.replace(' ✓', ''));
+      expect(new Set(vistas).size, `${passos.join(' > ')}: ${vistas}`).toBe(vistas.length);
+      await vi.advanceTimersByTimeAsync(um([0, 0, 5, 50]));
+    }
+    await conferir(pedidos, passos.join(' > '));
   });
 });
 

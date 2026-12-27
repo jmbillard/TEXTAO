@@ -7,6 +7,7 @@ import { faltaNaFicha, fichaVazia, type CamposDaFicha } from '../filmes/ficha';
 import { EXPLICA_SEM_DATA, campoDaPergunta, explicaONaoAchado, opcoesDaPergunta } from '../filmes/perguntas';
 import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { posterDoFilme, type FilmeLido, type MudancaNoFilme } from '../dados/armazenamento';
+import { CapaDoBanco } from './GradeDoBanco';
 import './fichaDoFilmeNaPrevia.css';
 
 /** Uma correção da ficha: um campo por vez, gravado ao sair do campo (ou na escolha). */
@@ -74,7 +75,7 @@ export function PerguntaDoFilme({ filme, responder, soVe }: { filme: FilmeLido; 
         {opcoes.map((o, k) => (
           <button key={k} type="button" onClick={() => escolher.current(k)} disabled={!!soVe} title={soVe}>
             <i>{k + 1}</i>
-            {o.poster !== undefined && (o.poster ? <img src={o.poster} alt="" onError={(e) => e.currentTarget.classList.add('sem')} /> : <span className="sem" />)}
+            {o.poster !== undefined && <CapaDoBanco imagem={o.poster} icone="filme" proporcao="poster" />}
             <span>{o.rotulo}</span>
             {o.ano !== undefined && <small>{o.ano ?? '—'}</small>}
             {o.nota && <small>({o.nota})</small>}

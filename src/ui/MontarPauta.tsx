@@ -278,6 +278,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     let vivo = true;
     const vale = () => vivo && diaPedido.current === dia;
     setFalha('');
+    setFalhaDaReleitura('');
     void gravarAgora()
       .then(async () => {
         // o que não gravou é do dia de antes: a tela não passa para o novo por cima dele
@@ -310,7 +311,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         if (!vale()) return;
         const porque = e instanceof Error ? e.message : String(e);
         // o dia já está na tela: a releitura que falhou não o tira de lá
-        if (base.current?.dia === dia) return setErroDaColuna(porque);
+        if (base.current?.dia === dia) return setFalhaDaReleitura(porque);
         setFalha(porque);
       });
     return () => {
@@ -324,6 +325,8 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const relendo = useRef(false);
   const relerDeNovo = useRef(false);
   const [semLer, setSemLer] = useState(false);
+  // o dia da tela que não deu para ler de novo ao abrir (sai na próxima leitura que chegar)
+  const [falhaDaReleitura, setFalhaDaReleitura] = useState('');
   /** A sala avisou uma versão nova: o que falta gravar vai antes (a gravação já volta com o dia juntado); senão, lê. */
   const versaoNova = useCallback(
     async (versao: number) => {
@@ -345,6 +348,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         } while (relerDeNovo.current);
         // a gravação que falhou deixa a mudança pendente, e o dia por ler
         setSemLer(!!pendente.current);
+        setFalhaDaReleitura('');
         setReleitura((n) => n + 1);
       } catch {
         // sem rede agora: a volta da rede, a próxima gravação ou o próximo aviso da sala acertam
@@ -355,7 +359,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     },
     [chegou, gravarAgora],
   );
-  useRelerComARede(semLer, () => versaoNova(Infinity));
+  useRelerComARede(semLer || !!erroAoGravar || !!falhaDaReleitura || !!falha, () => void (falha ? carregar() : versaoNova(Infinity)));
   const { outros, estarEm } = useSalaDoDia(dados?.dia ?? null, pessoa, (v) => void versaoNova(v));
   // ao sair da tela (ou fechar a aba), o que falta vai na hora
   useEffect(() => {
@@ -1011,9 +1015,9 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                     </p>
                   )}
                   {colando && <ColarDaPlanilha dados={atual} posicoes={posicoes} jaFora={foraNoDia ?? []} novoId={novoId} fechar={() => setColando(false)} aplicar={aplicarOColado} />}
-                  {erroDaColuna && (
+                  {(erroDaColuna || falhaDaReleitura) && (
                     <p className="montar-erro" role="alert">
-                      {erroDaColuna}
+                      {erroDaColuna || falhaDaReleitura}
                     </p>
                   )}
                   {repetido && (

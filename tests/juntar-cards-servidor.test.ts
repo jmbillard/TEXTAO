@@ -613,6 +613,18 @@ describe('juntar cards com as escolhas (#608)', () => {
     igualAoDeAntes(tudo(), antes);
   });
 
+  it('a arte renomeada na lista com o nome de uma apagada do destino fica no card; o desfazer devolve tudo', async () => {
+    const { juntarCom, desfazer, artes, b, c, tudo, trello, post, ana } = await cheio();
+    expect((await post(ana, '/api/producoes/arte', { producao: c, arte: 'GC', acao: 'apagar' })).status).toBe(200);
+    const antes = tudo();
+    const r = await juntarCom(b, c, {}, { VINHETA: 'GC' });
+    expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+    expect(await artes(c)).toEqual(['GC:true', 'CHROMA:true', 'ALTERAÇÃO: trocar a cor:false', 'LETTERING:false', 'ALTERAÇÃO: trocar a fonte:false']);
+    expect(trello.itensDe(card(53)).filter((i: string) => i.startsWith('GC'))).toEqual(['GC:complete']);
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
   it('o Trello ou o Teable que recusa em qualquer passo não muda nada', async () => {
     const { juntarCom, b, c, tudo, trello, teable, retomar } = await cheio();
     const antes = tudo();

@@ -2,6 +2,7 @@
    sobe com DEMO=1 (o `demo` do /api/eu); sem isso, nada daqui aparece. A entrada é a senha da demonstração e, depois,
    a escolha de uma das pessoas fictícias; o recomeçar (só do administrador) volta aos dados de partida. */
 
+import { buscar } from './buscar';
 import { usarNomesNeutros } from '../modelo/tipos';
 import ROTEIRO from './roteiroDaDemonstracao.json';
 
@@ -60,7 +61,7 @@ export const ehDemonstracao = () => estado !== null;
 export const demonstracao = () => estado;
 
 async function pedir<T>(caminho: string, corpo: object = {}): Promise<T> {
-  const r = await fetch(caminho, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const r = await buscar(caminho, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
   const d = (await r.json().catch(() => ({}))) as T & { erro?: string };
   if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.');
   return d;

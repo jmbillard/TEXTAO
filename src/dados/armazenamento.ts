@@ -15,6 +15,7 @@ import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { ADMIN, TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { dadoAdiantado, largarOsAdiantados } from './adiantado';
+import { buscar, semORuidoDaRede } from './buscar';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -263,13 +264,13 @@ export async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> 
     const dado = await dadoAdiantado<T>(caminho, cabecalhos);
     if (dado !== undefined) return dado;
   } else if (init.method && init.method !== 'GET') largarOsAdiantados();
-  const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init?.headers } });
+  const r = await buscar(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init?.headers } });
   if (!r.ok) {
     const erro = (await r.json().catch(() => null)) as { erro?: string } | null;
     // o corpo vai junto: a recusa que parou no meio traz o passo do que já gravou
     throw Object.assign(new Error(erro?.erro ?? `O servidor não respondeu (${r.status}${r.status === 524 ? ', demorou demais' : ''}).`), { status: r.status, corpo: erro });
   }
-  return (await r.json()) as T;
+  return semORuidoDaRede(r.json() as Promise<T>);
 }
 
 const ehLapide = (x: unknown): x is Lapide => {
@@ -300,7 +301,7 @@ export function abaDoEditor(): string {
 export async function lerDoServidor(id: string, abreAFolha = false): Promise<Leitura> {
   let r: Response;
   try {
-    r = await fetch(`/api/roteiros/${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(abreAFolha ? { 'x-aba-do-editor': abaDoEditor() } : {}), ...cabecalhos } });
+    r = await buscar(`/api/roteiros/${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(abreAFolha ? { 'x-aba-do-editor': abaDoEditor() } : {}), ...cabecalhos } });
   } catch (e) {
     return { estado: 'erro', mensagem: e instanceof Error ? e.message : String(e) };
   }
@@ -503,7 +504,7 @@ export type TextoOriginal = { t: string; u?: 1; b?: 1; i?: 1 }[][];
 
 export async function guardarOriginal(id: string, arquivo: File, texto?: TextoOriginal) {
   if (armazenamento.tipo !== 'servidor' || ehDoTour(id)) return;
-  const r = await fetch(`/api/roteiros/${encodeURIComponent(id)}/original`, {
+  const r = await buscar(`/api/roteiros/${encodeURIComponent(id)}/original`, {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { ...cabecalhos, 'content-type': arquivo.type || 'application/octet-stream', 'x-arquivo': encodeURIComponent(arquivo.name) },
@@ -668,9 +669,9 @@ export interface PaginaPreparada {
 export const listarPrevias = () => pedir<PreviaNaLista[]>('/api/filmes/previas');
 /** O PDF inteiro da prévia que chegou por e-mail (#157), como um arquivo, para preparar como na subida à mão. */
 export async function baixarPdfDaPrevia(id: string, nome: string) {
-  const r = await fetch(`/api/filmes/previas/${encodeURIComponent(id)}/pdf`, { credentials: 'same-origin', headers: cabecalhos });
+  const r = await buscar(`/api/filmes/previas/${encodeURIComponent(id)}/pdf`, { credentials: 'same-origin', headers: cabecalhos });
   if (!r.ok) throw new Error(`Não consegui baixar o PDF da prévia (${r.status}).`);
-  return new File([await r.blob()], nome, { type: 'application/pdf' });
+  return new File([await semORuidoDaRede(r.blob())], nome, { type: 'application/pdf' });
 }
 export const criarPrevia = (nome: string, hash: string, paginas: number[]) =>
   pedir<{ id: string; existente: boolean; correcao?: boolean }>('/api/filmes/previas', { method: 'POST', body: JSON.stringify({ nome, hash, paginas }) });
@@ -930,9 +931,9 @@ export const designorarKey = (key: string) => pedir<{ ok: true }>(`/api/cadastro
 
 /** O arquivo como subiu, para baixar de novo. */
 export async function baixarOriginal(id: string): Promise<Blob> {
-  const r = await fetch(`/api/roteiros/${encodeURIComponent(id)}/original`, { credentials: 'same-origin', headers: cabecalhos });
+  const r = await buscar(`/api/roteiros/${encodeURIComponent(id)}/original`, { credentials: 'same-origin', headers: cabecalhos });
   if (!r.ok) throw new Error(r.status === 404 ? 'O arquivo original deste roteiro não foi guardado.' : 'Não consegui baixar o original.');
-  return r.blob();
+  return semORuidoDaRede(r.blob());
 }
 
 /** As artes que a atração já tem prontas (acervo do Teable); numa sessão de filme, as do filme daquele dia.
@@ -1094,20 +1095,20 @@ export const zerarAcervo = (atracao: string) => pedir<{ zeradas: number }>('/api
 
 /** O PDF anexado ao card que já está na produção da arte (null se o card não tiver). */
 export async function pdfDaProducao(claquete: string): Promise<ArrayBuffer | null> {
-  const r = await fetch(`/api/producao/pdf?claquete=${encodeURIComponent(claquete)}`, { credentials: 'same-origin', headers: cabecalhos });
+  const r = await buscar(`/api/producao/pdf?claquete=${encodeURIComponent(claquete)}`, { credentials: 'same-origin', headers: cabecalhos });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error('Não consegui baixar o PDF do card.');
-  return r.arrayBuffer();
+  return semORuidoDaRede(r.arrayBuffer());
 }
 
 /** O roteiro em PDF, como vai para o card. */
 export async function pdfDoRoteiro(roteiro: Roteiro): Promise<ArrayBuffer> {
   const artes = artesUnicas(exportar(roteiro).artes).map((a) => ({ texto: a.texto, tipo: a.subtipo ? a.subtipoNome : '' }));
-  const r = await fetch(`/api/roteiros/${encodeURIComponent(roteiro.id)}/pdf`, {
+  const r = await buscar(`/api/roteiros/${encodeURIComponent(roteiro.id)}/pdf`, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify({ artes }),
   });
   if (!r.ok) throw new Error('Não consegui montar o PDF do roteiro.');
-  return r.arrayBuffer();
+  return semORuidoDaRede(r.arrayBuffer());
 }
 
 /** Versão nova que substitui outra: herda o card do Trello que a anterior já tinha. */
@@ -2580,10 +2581,10 @@ export const salvarEtiquetasDaEdicao = async (lista: EtiquetaDaEdicao[]) => (awa
 /** Escrever a nota de uma alteração (#234), no fio dela; devolve a Produção aberta de novo. */
 export const escreverNotaDaAlteracao = (producao: string, arte: string, texto: string) =>
   pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao, arte, texto }) });
-/** Subir o fogo de uma arte (#160): no Roteiro ligado ou, sem ele, na Produção (#174). */
-export const subirFogoDaProducao = (producao: string, arte: string) => noCardAberto('fogo', { producao, arte });
-/** Subir o uso de IA de uma arte (#548): o mesmo caminho do fogo; depois do 4, volta a sem IA. */
-export const subirIaDaProducao = (producao: string, arte: string) => noCardAberto('ia', { producao, arte });
+/** O fogo de uma arte (#160) no nível pedido: no Roteiro ligado ou, sem ele, na Produção (#174). */
+export const mudarFogoDaProducao = (producao: string, arte: string, nivel: number) => noCardAberto('fogo', { producao, arte, nivel });
+/** O uso de IA de uma arte (#548) no nível pedido: o mesmo caminho do fogo. */
+export const mudarIaDaProducao = (producao: string, arte: string, nivel: number) => noCardAberto('ia', { producao, arte, nivel });
 /** O pedido da pauta com o filtro pessoal (#99), quando há. */
 const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) => {
   const q = new URLSearchParams(Object.entries({ ...busca, ...(filtro ? { filtro } : {}) }).filter(([, v]) => v)).toString();
@@ -2710,7 +2711,7 @@ export const desfazerCorrecoes = (ids: string[]) => pedir<Desfeitas>('/api/corre
 export const conferirConfiguracao = (m: MudancasDaConfiguracao) => pedir<ConferenciaDasPracas>('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify(m) });
 /** Confere de novo e salva (vale na hora). Com erro na conferência, nada é salvo: volta a conferência. */
 export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ secoes: SecoesDaConfiguracao | (SecoesDaPauta & { parcial: true }) } | { conferencia: ConferenciaDasPracas }> {
-  const r = await fetch('/api/configuracao/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(m) });
+  const r = await buscar('/api/configuracao/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(m) });
   const corpo = (await r.json().catch(() => null)) as (Partial<SecoesDaConfiguracao> & { parcial?: true; conferencia?: ConferenciaDasPracas; erro?: string }) | null;
   // quem tem só a pauta (#218) recebe de volta só a Pauta e escala
   if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, parcial: true } };

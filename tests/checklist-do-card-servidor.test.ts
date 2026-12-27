@@ -445,3 +445,89 @@ describe('a arte dividida no texto (o "Dividir em N" da marca)', () => {
     expect(await noTrello()).toEqual(['ABRE O ANO', DATAS, 'FESTA DA VIRADA']);
   });
 });
+
+describe('a arte que recebe o nome de uma apagada', () => {
+  const TRES = ['HOJE', 'VINHETA', 'DOMINGO'];
+  const iniciais = () => TRES.map((nome, i) => ({ id: `i${i + 1}`, nome, feito: false }));
+  const nomes = (artes: () => [string, boolean][]) => artes().map(([nome]) => nome);
+  /** HOJE feita e apagada na lista, no PROMeiro e no Trello. */
+  async function semHoje() {
+    const m = montado(iniciais(), TRES);
+    await m.checklist.sincronizar(m.id);
+    const naLista = (mudanca: Record<string, unknown>) => m.producoes.mudancaDeArte(m.id, { deOnde: 'lista', quem: { email: 'ana@empresa.com', nome: 'Ana' }, ...mudanca });
+    m.producoes.arteDoPadeiro(m.id, 'HOJE', true, { id: 'k', nome: 'Duda' }, '2026-11-29T10:00:10.000Z');
+    naLista({ quando: '2026-11-29T10:01:00.000Z', apagar: ['HOJE'] });
+    m.estado.itens = m.estado.itens.filter((i) => i.nome !== 'HOJE');
+    m.andar('2026-11-29T10:02:00.000Z');
+    await m.checklist.sincronizar(m.id);
+    expect(nomes(m.artes)).toEqual(['VINHETA', 'DOMINGO']);
+    m.andar('2026-11-29T10:05:00.000Z');
+    return { ...m, naLista };
+  }
+
+  it('renomeada no Trello: fica no card, uma vez e sem a marca de feita da apagada', async () => {
+    const { checklist, id, estado, artes } = await semHoje();
+    estado.itens.find((i) => i.nome === 'VINHETA')!.nome = 'HOJE';
+    await checklist.sincronizar(id);
+    expect(artes()).toEqual([
+      ['HOJE', false],
+      ['DOMINGO', false],
+    ]);
+  });
+
+  it('renomeada pela versão nova do roteiro: fica no card e no Trello', async () => {
+    const tres = ['CHAMADA NOVA', 'CHAMADA', 'DOMINGO'];
+    const { checklist, id, artes, texto, noTrello, producoes, estado } = montado(
+      tres.map((nome, i) => ({ id: `i${i + 1}`, nome, feito: false })),
+      tres,
+    );
+    texto(docCom(P(['CHAMADA NOVA', 'a1']), P(['CHAMADA', 'a2']), P(['DOMINGO', 'a3'])));
+    await checklist.sincronizar(id);
+    producoes.mudancaDeArte(id, { deOnde: 'lista', quando: '2026-11-29T10:01:00.000Z', apagar: ['CHAMADA NOVA'] });
+    estado.itens = estado.itens.filter((i) => i.nome !== 'CHAMADA NOVA');
+    // o texto deixa de ter a apagada, e a outra passa a se chamar como ela
+    texto(docCom(P(['CHAMADA', 'a2']), P(['DOMINGO', 'a3'])));
+    await checklist.sincronizar(id);
+    texto(docCom(P(['CHAMADA NOVA', 'a2']), P(['DOMINGO', 'a3'])));
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i2 para CHAMADA NOVA']);
+    expect(nomes(artes)).toEqual(['CHAMADA NOVA', 'DOMINGO']);
+    expect(await noTrello()).toEqual(['CHAMADA NOVA', 'DOMINGO']);
+  });
+
+  it('o desfazer do renomear devolve o nome, e a apagada continua apagada, com a volta dela', async () => {
+    const { producoes, id, artes, naLista } = await semHoje();
+    naLista({ renomear: [{ antes: 'VINHETA', depois: 'HOJE' }] });
+    expect(nomes(artes)).toEqual(['HOJE', 'DOMINGO']);
+    naLista({ renomear: [{ antes: 'HOJE', depois: 'VINHETA' }] });
+    expect(nomes(artes)).toEqual(['VINHETA', 'DOMINGO']);
+    expect(producoes.mudancasDaArte(id, 'HOJE', 'voltar').mudancas).toEqual([{ tipo: 'arte-incluida', antes: null, depois: 'HOJE' }]);
+  });
+
+  it('a que ficou com o nome também se apaga, volta e muda de nome de novo', async () => {
+    const { artes, naLista } = await semHoje();
+    naLista({ renomear: [{ antes: 'VINHETA', depois: 'HOJE' }] });
+    naLista({ apagar: ['HOJE'] });
+    expect(nomes(artes)).toEqual(['DOMINGO']);
+    naLista({ incluir: ['HOJE'] });
+    expect(nomes(artes)).toEqual(['HOJE', 'DOMINGO']);
+    naLista({ renomear: [{ antes: 'HOJE', depois: 'CHAMADA' }] });
+    expect(nomes(artes)).toEqual(['CHAMADA', 'DOMINGO']);
+    // o nome da apagada que já tinha sido renomeada
+    naLista({ apagar: ['CHAMADA'] });
+    naLista({ renomear: [{ antes: 'DOMINGO', depois: 'CHAMADA' }] });
+    expect(nomes(artes)).toEqual(['CHAMADA']);
+  });
+
+  it('a apagada que ninguém recriou não volta quando o Trello e o roteiro a repetem', async () => {
+    const { checklist, id, artes, producoes, andar, texto } = montado(iniciais(), TRES);
+    texto(docCom(P(['HOJE', 'a1']), P(['VINHETA', 'a2']), P(['DOMINGO', 'a3'])));
+    await checklist.sincronizar(id);
+    // o item continua no checklist (o Trello que recusou o apagar)
+    producoes.mudancaDeArte(id, { deOnde: 'lista', quando: '2026-11-29T10:01:00.000Z', apagar: ['HOJE'] });
+    texto(docCom(P(['HOJE', 'a1']), P(['VINHETA NOVA', 'a2']), P(['DOMINGO', 'a3'])));
+    andar('2026-11-29T10:05:00.000Z');
+    await checklist.sincronizar(id);
+    expect(nomes(artes)).toEqual(['VINHETA NOVA', 'DOMINGO']);
+  });
+});

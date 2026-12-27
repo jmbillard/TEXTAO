@@ -381,6 +381,16 @@ describe('a arte é um dado só (#338)', () => {
     expect(a.artesEmDuvida).toEqual([]);
   });
 
+  it('apontar a dúvida com o nome de uma arte apagada: a arte apontada fica no card', async () => {
+    const { aberta, salvar, apontar, naArte } = await preparado({ artes: ['AO VIVO HOJE', 'AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE XYZ NO SITE', 'PAREDAO'], primeira: 'AO VIVO HOJE XYZ' });
+    await aberta();
+    await naArte({ arte: 'AO VIVO HOJE', acao: 'apagar' });
+    await salvar(docCom('AO VIVO HOJE'));
+    expect((await aberta()).artesEmDuvida.map((d) => d.texto)).toEqual(['AO VIVO HOJE']);
+    const { aberta: a } = await apontar({ texto: 'AO VIVO HOJE', arte: 'AO VIVO HOJE XYZ NO SITE' });
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE', 'PAREDAO']);
+  });
+
   it('#347: o Teable fica só com as artes do pedido, e o desfazer de uma arte apagada regrava a coluna', async () => {
     const { aberta, naArte, teable } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
     await aberta();

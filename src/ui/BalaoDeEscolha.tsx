@@ -168,6 +168,7 @@ export function BalaoDeEscolha({
   sobe = false,
   naTela = false,
   margem,
+  emLinha = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -219,6 +220,9 @@ export function BalaoDeEscolha({
   ancoraFica?: boolean;
   /** com outro balão por cima, o toque fora fecha só o de cima (`useFecharFora`) */
   umPorVez?: boolean;
+  /** na Vitrine: o balão no lugar em que é posto, sem sair pelo corpo da página e sem fechar ao tocar fora ou com o Esc
+      (como o `emLinha` da `ListaDaClaquete`) */
+  emLinha?: boolean;
   /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
       quando cabe; sem ele, ou sem espaço à direita, pela direita */
   pelaEsquerda?: boolean;
@@ -237,7 +241,7 @@ export function BalaoDeEscolha({
   const caixa = useRef<HTMLDivElement>(null);
   // dentro de outra caixa, a pílula se mexe com ela: o retângulo de quando abriu não serve para engolir o clique (a
   // `EscolhaNoBalao` já não reabre no clique que fechou)
-  useFecharFora(caixa, true, fechar, dentro ? null : ancora, ancoraFica, umPorVez);
+  useFecharFora(caixa, !emLinha, fechar, dentro ? null : ancora, ancoraFica, umPorVez);
   // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar; dentro de
   // outra caixa, quem abriu é a pílula (a `EscolhaNoBalao` devolve o foco a ela)
   const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : dentro ? dentro.de : document.activeElement);
@@ -474,12 +478,12 @@ export function BalaoDeEscolha({
     </>
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
-  return createPortal(
-    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+  const balao = (
+    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={emLinha ? { position: 'relative', width: largura, maxWidth: '100%' } : lugar}>
       {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
-    </div>,
-    dentro?.caixa ?? document.body,
+    </div>
   );
+  return emLinha ? balao : createPortal(balao, dentro?.caixa ?? document.body);
 }
 
 /** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário), o desligada e o ícone (na

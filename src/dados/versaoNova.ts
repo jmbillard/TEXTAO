@@ -2,6 +2,8 @@
    página pergunta quais arquivos o início usa agora e deixa os novos no cache do navegador, sem executar nada nem mexer
    no que está aberto: a próxima abertura não baixa o código de novo. */
 
+import { SEM_CONEXAO } from './buscar';
+
 type Conexao = Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
 /** A rede pede economia (o "economizar dados" ligado ou o 2G). */
 export const redeEconomica = () => {
@@ -46,7 +48,7 @@ async function porQueNaoChegou(erro: unknown): Promise<'sumiu' | 'servidor-fora'
 const FRASES = {
   sumiu: 'O PROMeiro foi atualizado. Recarregue a página e tente de novo.',
   'servidor-fora': 'O PROMeiro não respondeu. Tente de novo daqui a pouco.',
-  'sem-rede': 'Sem conexão. Tente de novo quando a internet voltar.',
+  'sem-rede': SEM_CONEXAO,
 };
 const NAO_CHEGOU = /failed to fetch|dynamically imported module|importing a module script|unable to preload css|networkerror|load failed/i;
 /** O que dizer do exportar ou do importar que parou porque um arquivo do PROMeiro não chegou, no lugar do texto do
