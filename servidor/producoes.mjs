@@ -54,7 +54,7 @@ import { diaNaAgenda } from '../src/modelo/agendaDaProducao.ts';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
 import { usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
-import { NIVEIS, acompanhar } from './marcas-das-artes.mjs';
+import { NIVEIS, acompanhar, semODesigner } from './marcas-das-artes.mjs';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
@@ -1085,8 +1085,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param o.doTexto quem deu os nomes foi o texto do roteiro
    * @param o.semNiveis o fogo e o uso de IA são de quem chama (juntar cards)
    */
-  function comAsMarcas(id, mudar, { vincular: vincularDepois = () => {}, doTexto = false, semNiveis = false, voltou = false } = {}) {
-    seguindo = { id, passo: null, doTexto, semNiveis, voltou };
+  function comAsMarcas(id, mudar, { vincular: vincularDepois = () => {}, doTexto = false, semNiveis = false } = {}) {
+    seguindo = { id, passo: null, doTexto, semNiveis };
     try {
       mudar();
       levarAsMarcas(vincularDepois);
@@ -1126,6 +1126,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     l = q.doId.get(id);
     e.origens = origensGuardadas(l);
     const casas = { ...casasDasMarcas(l), aParte: e.aParte };
+    if (l.roteiro_id && e.origens && passo.vincularAoTexto({ ...e, casas, visto: lista(l.texto_visto) })) gravar();
     const textos = l.roteiro_id ? lista(l.texto_visto).flatMap((t) => [chaveDeArte(t), chaveDeArte(semOTipo(t))]) : [];
     const vinculadas = [...Object.values(e.origens ?? {}), ...Object.values(e.guardadas).flatMap((pilha) => pilha.flatMap((x) => x.itens.map((i) => i.origem ?? '')))];
     const niveis = passo.niveis({ artes, origens: origensDasArtes(id) ?? {}, vinculadas, casas, doTexto, textos });
@@ -1167,6 +1168,9 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       if (ev.tipo === 'designer-saiu' && ev.antes) {
         const r = tirarDoCard(designersDasArtesDaLinha(atual()), String(ev.antes));
         if (r.de.length) q.mudarDesignersDasArtes.run(JSON.stringify(r.artes), em, id);
+        // e das que uma apagada deixou guardadas (servidor/marcas-das-artes.mjs)
+        const m = marcasAParteDaLinha(q.doId.get(id));
+        if (semODesigner(m.guardadas, String(ev.antes))) q.mudarMarcasAParte.run(JSON.stringify(m), em, id);
       }
     } else if (ev.tipo === DO_DESIGNER_DA_ARTE && ev.campo) {
       const artes = designersDasArtesDaLinha(atual());
@@ -1188,7 +1192,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       const apagadas = comOuSem(a.artes_apagadas, item, apagar);
       q.mudarArtesDoCard.run(novas, apagadas, em, id);
       if (apagar) passo?.apagou(item);
-      else passo?.incluiu(item, seguindo.voltou);
+      else passo?.incluiu(item);
     } else if (ev.tipo === 'arte-renomeada') {
       if (renomearNaProducao(id, ev.antes, ev.depois, em)) passo?.renomeou(ev.antes, ev.depois);
     }
@@ -1476,7 +1480,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
             mudarAProducao(id, { ...ev, quando: hora }, em, []);
           }
         },
-        { doTexto: deOnde === 'roteiro' || (apontou && !desfaz), voltou: !!desfaz, vincular: () => (vinculo.length || sairam.length || apagar.length) && vincular(id, vinculo, [...sairam, ...apagar]) },
+        { doTexto: deOnde === 'roteiro' || (apontou && !desfaz), vincular: () => (vinculo.length || sairam.length || apagar.length) && vincular(id, vinculo, [...sairam, ...apagar]) },
       );
       // #487: o roteiro mudou a arte mexida no card: o card fica, e a linha do tempo avisa (o "usar a do roteiro")
       for (const m of mantidas) anotar('arte-mantida', m.texto, m.card);
@@ -1750,7 +1754,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
           mudarAProducao(id, { ...ev, quando: em }, em, []);
           if (ev.tipo === 'etapa' && ev.depois === 'entregue' && !desfaz) q.entregueAgora.run(em, id);
         }
-      }, { voltou: !!desfaz, semNiveis });
+      }, { semNiveis });
       db.exec('RELEASE do_promeiro');
       return { em, ids };
     } catch (e) {

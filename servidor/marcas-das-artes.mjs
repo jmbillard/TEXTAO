@@ -1,6 +1,7 @@
 /*
  * As marcas de cada arte do card, num lugar só. A regra: a feita, o fogo, o uso de IA, os designers e o vínculo com o
- * roteiro acompanham a arte quando ela muda de nome, e as da apagada nunca passam para outra.
+ * roteiro acompanham a arte quando ela muda de nome, e as da apagada nunca passam para outra. A arte incluída com o nome
+ * de uma apagada (à mão, no Trello ou de volta ao texto do roteiro) é ela mesma voltando, com as marcas.
  *
  * Onde cada marca mora:
  * - a feita e o vínculo, pela chave do item ("HOJE (RDP)"); a feita também pode estar no nome da arte ("HOJE");
@@ -16,6 +17,7 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { semOTipo } from '../src/modelo/arteNoTexto.ts';
 import { origemDaArte } from '../src/modelo/copiaDasArtes.ts';
 import { nivelDeUsoDeIa } from '../src/modelo/usoDeIa.ts';
+import { tirarDoCard } from '../src/modelo/designerDaArte.ts';
 import { artesAgrupadas } from './trello.mjs';
 
 const k = chaveDeArte;
@@ -45,6 +47,18 @@ export function nivelDaArte(casas, marca, nome, origem) {
   return doNome ?? (origem ? guardado(casas, marca, k(origem)) : null) ?? NIVEIS[marca].semMarca;
 }
 
+/** Tira a pessoa que saiu do card das marcas que as apagadas deixaram guardadas. @returns mudou? */
+export function semODesigner(guardadas, nome) {
+  let mudou = false;
+  for (const x of Object.values(guardadas).flat()) {
+    const r = tirarDoCard({ dela: x.designers ?? [] }, nome);
+    if (!r.de.length) continue;
+    mudou = true;
+    x.designers = r.artes.dela;
+  }
+  return mudou;
+}
+
 /** As chaves das artes que os itens formam, com e sem o tipo. */
 const comEsemOTipo = (itens) => new Set(itens.flatMap((i) => [k(i), k(semOTipo(i))]));
 
@@ -58,8 +72,10 @@ export function acompanhar(antes) {
   const grupoDe = new Map(grupos.flatMap((g) => g.itens.map((i) => [k(i), g])));
   const niveisDe = (g) => Object.fromEntries(MARCAS.map((m) => [m, nivelDaArte(antes.casas, m, g.nome, origemDaArte(g.itens, antes.origens))]));
   const mostrava = new Map(grupos.map((g) => [k(g.nome), niveisDe(g)]));
-  // a chave de agora de cada item: a de antes; null no item novo, undefined no que voltou (o desfazer do apagar)
+  // a chave de agora de cada item: a de antes; null no item novo, undefined no que voltou (a apagada incluída de novo)
   const veioDe = new Map(antes.artes.map((a) => [k(a), k(a)]));
+  // os apagados nestes eventos, como estavam em `veioDe`: o item apagado e recriado de uma vez continua o mesmo
+  const apagados = new Map();
   let mudancas = [];
 
   /** As artes de agora que mudaram de nome (`de`: a arte de antes) ou são novas (`de` null). */
@@ -81,10 +97,16 @@ export function acompanhar(antes) {
       veioDe.delete(a);
       if (!veioDe.has(b)) veioDe.set(b, origem);
     },
-    incluiu(item, voltou) {
-      if (!veioDe.has(k(item))) veioDe.set(k(item), voltou ? undefined : null);
+    incluiu(item) {
+      const chave = k(item);
+      if (veioDe.has(chave)) return;
+      veioDe.set(chave, apagados.has(chave) ? apagados.get(chave) : ocupada(chave) ? undefined : null);
     },
-    apagou: (item) => void veioDe.delete(k(item)),
+    apagou(item) {
+      const chave = k(item);
+      if (veioDe.has(chave)) apagados.set(chave, veioDe.get(chave));
+      veioDe.delete(chave);
+    },
 
     /**
      * A feita, o vínculo, os designers e o que fica a parte vão com a arte; o que a apagada deixou no nome fica guardado, e
@@ -174,6 +196,35 @@ export function acompanhar(antes) {
       }
       // o nome tomado e largado nos mesmos eventos: a apagada continua apagada
       for (const a of antes.apagadas) if (!vivos.has(k(a)) && !guardadosAgora.has(k(a)) && !e.apagadas.some((x) => k(x) === k(a))) e.apagadas.push(a);
+    },
+
+    /**
+     * O item novo com o nome de uma arte do texto do roteiro que o card não tem é ela: ganha o vínculo. A apagada que
+     * tinha esse vínculo com outro nome fica com o fogo e o uso de IA que mostrava.
+     * @param e { artes, apagadas, origens, guardadas (mudam aqui), casas, visto (os itens do texto na última leitura) }
+     * @returns ganhou algum vínculo?
+     */
+    vincularAoTexto({ artes, apagadas, origens, guardadas, casas, visto }) {
+      const novos = artes.flatMap((a) => {
+        const chave = k(a);
+        const noTexto = veioDe.get(chave) === null && origens[chave] === undefined ? visto.find((v) => k(v) === chave) : undefined;
+        return noTexto === undefined || artes.some((x) => k(origens[k(x)] ?? '') === chave) ? [] : [{ chave, noTexto }];
+      });
+      const tomados = new Set(novos.map((n) => n.chave));
+      /** Os níveis que a apagada mostrava, quando o vínculo dela é um dos tomados; senão, o que ela já tinha a parte. */
+      const comOsNiveis = (nome, itens, aParte) => {
+        if (!itens.some((i) => tomados.has(k(i.origem ?? '')))) return aParte;
+        const origem = origemDaArte(itens.map((i) => i.nome), Object.fromEntries(itens.map((i) => [i.nome, i.origem])));
+        const dela = { ...casas, aParte: aParte ? { [k(nome)]: aParte } : {} };
+        return Object.fromEntries(MARCAS.map((m) => [m, nivelDaArte(dela, m, nome, origem)]));
+      };
+      for (const g of artesAgrupadas(apagadas)) {
+        const niveis = comOsNiveis(g.nome, g.itens.map((nome) => ({ nome, origem: origens[k(nome)] })), casas.aParte[k(g.nome)]);
+        if (niveis) casas.aParte[k(g.nome)] = niveis;
+      }
+      for (const [chave, pilha] of Object.entries(guardadas)) for (const x of pilha) x.aParte = comOsNiveis(chave, x.itens.map((i) => ({ ...i, nome: i.nome ?? i.chave })), x.aParte);
+      for (const { chave, noTexto } of novos) origens[chave] = noTexto;
+      return novos.length > 0;
     },
 
     /**
