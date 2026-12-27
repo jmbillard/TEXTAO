@@ -3,6 +3,14 @@ import { Editor, type AnyExtension } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro, listarMarcas, SoMarcas, Teclado } from '../src/editor/extensoes';
 import { Escrita } from '../src/editor/escrita';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import * as cod from 'lib0/encoding';
+import * as dec from 'lib0/decoding';
+import * as sinc from 'y-protocols/sync';
+import * as Y from 'yjs';
+import { SelecaoNaSala } from '../src/editor/selecaoEmDia';
+import { abrirSala } from '../src/dados/colaboracao';
 import { extensoesDaDescricao } from '../src/editor/descricao';
 
 /* A tecla que chega antes do `selectionchange`: o navegador já moveu a seleção, e o `state` do editor ainda não. Aqui a
@@ -130,5 +138,53 @@ describe('a tecla não mexe na seleção quando não é a hora', () => {
     const e = montar([Escrita]);
     e.destroy();
     expect(() => apertar(document.body, 'a')).not.toThrow();
+  });
+});
+
+describe('na sala, a mudança do colega não devolve o cursor que a tecla já moveu', () => {
+  /** O editor na sala de verdade, sem conexão, com o cursor no começo, e o que o colega digita chegando como mensagem. */
+  const naSala = async () => {
+    const sala = abrirSala('sala-do-teste');
+    const e = montar([Escrita, SelecaoNaSala.configure({ sala }), Collaboration.configure({ document: sala.doc, field: 'doc' }), CollaborationCursor.configure({ provider: sala.provedor, user: { name: 'Marina', color: '#5f5b53' } })]);
+    // o editor avisa que nasceu num tempo seguinte
+    await new Promise((ok) => setTimeout(ok));
+    e.commands.setContent({ type: 'doc', content: [trecho(TEXTO)] });
+    e.commands.setTextSelection(1);
+    const colega = new Y.Doc();
+    Y.applyUpdate(colega, Y.encodeStateAsUpdate(sala.doc));
+    const colegaDigita = (texto: string) => {
+      const antes = Y.encodeStateVector(colega);
+      ((colega.getXmlFragment('doc').get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(5, texto);
+      const mensagem = cod.createEncoder();
+      sinc.writeUpdate(mensagem, Y.encodeStateAsUpdate(colega, antes));
+      sala.provedor.messageHandlers[0](cod.createEncoder(), dec.createDecoder(cod.toUint8Array(mensagem)), sala.provedor, false, 0);
+    };
+    return { e, sala, colegaDigita };
+  };
+  const noNavegador = (e: Editor) => e.view.posAtDOM(getSelection()!.focusNode!, getSelection()!.focusOffset);
+
+  it('o texto do colega chega entre o End e o selectionchange', async () => {
+    const { e, colegaDigita } = await naSala();
+    selecionarNoNavegador(e, TEXTO.length, TEXTO.length);
+    colegaDigita('zz');
+    const fim = TEXTO.length + 2 + 1;
+    expect(textos(e)).toEqual([`${TEXTO.slice(0, 5)}zz${TEXTO.slice(5)}`]);
+    expect([e.state.selection.head, noNavegador(e)]).toEqual([fim, fim]);
+  });
+
+  it('o cursor do colega anda entre o End e o selectionchange', async () => {
+    const { e, sala } = await naSala();
+    // o redesenho que a montagem pediu sai antes
+    await new Promise((ok) => setTimeout(ok));
+    const { anchor, head } = sala.provedor.awareness.getLocalState()!.cursor as { anchor: unknown; head: unknown };
+    sala.provedor.awareness.states.set(7, { user: { name: 'Bia', color: '#5f5b53' }, cursor: { anchor, head } });
+    sala.provedor.awareness.emit('change', [{ added: [7], updated: [], removed: [] }, 'teste']);
+    // o y-prosemirror redesenha os cursores num tempo seguinte: a tecla anda nesse meio, e o `selectionchange` não chegou
+    const segurar = (ev: Event) => ev.stopImmediatePropagation();
+    window.addEventListener('selectionchange', segurar, true);
+    selecionarNoNavegador(e, TEXTO.length, TEXTO.length);
+    await vi.waitFor(() => expect(e.view.dom.querySelector('.collaboration-cursor__caret')).not.toBeNull());
+    window.removeEventListener('selectionchange', segurar, true);
+    expect([e.state.selection.head, noNavegador(e)]).toEqual([TEXTO.length + 1, TEXTO.length + 1]);
   });
 });

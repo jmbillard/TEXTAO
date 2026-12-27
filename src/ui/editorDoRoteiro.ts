@@ -7,6 +7,7 @@ import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import type { Sala } from '../dados/colaboracao';
 import { corDe } from '../dados/cores';
 import { extensoesDoRoteiro } from '../editor/extensoes';
+import { SelecaoNaSala } from '../editor/selecaoEmDia';
 import { DicasNoCard, redecorarDicasNoCard } from '../editor/dicaNoCard';
 import { useDicasNoCard } from './useDicasNoCard';
 import { EtiquetasQueCabem } from './etiquetasQueCabem';
@@ -57,6 +58,7 @@ export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel,
       DicasNoCard.configure({ dicas: () => dicasNoCardRef.current }),
       ...(sala
         ? [
+            SelecaoNaSala.configure({ sala }),
             Collaboration.configure({ document: sala.doc, field: 'doc' }),
             CollaborationCursor.configure({ provider: sala.provedor, user: { name: pessoa?.nome ?? 'Alguém', email: pessoa?.email ?? '', color: corDe(pessoa?.email ?? '') } }),
             EtiquetasQueCabem,

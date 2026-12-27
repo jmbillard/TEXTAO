@@ -16,10 +16,14 @@ export interface Sala {
   comentarios: Y.Map<unknown>;
   /** Avisa quando a sala gravou (só na sala do Roteiro escrito, #191); devolve a função que para de avisar. */
   aoGravar: (avisar: () => void) => () => void;
+  /** Avisa logo antes de o texto que chega dos colegas entrar no documento; devolve a função que para de avisar. */
+  antesDeReceber: (avisar: () => void) => () => void;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
 }
 
+/** A mensagem do y-websocket com o texto (e o resto do documento) que os colegas mudaram. */
+const MSG_DOCUMENTO = 0;
 /** A mensagem da sala do Roteiro escrito (#191): gravou, com o vetor de estado do que gravou (servidor/app.mjs). */
 const MSG_GRAVADO = 4;
 
@@ -39,6 +43,12 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     gravado = Y.decodeStateVector(dec.readVarUint8Array(d));
     ouvintes.forEach((f) => f());
   };
+  const recebendo = new Set<() => void>();
+  const receber = provedor.messageHandlers[MSG_DOCUMENTO];
+  provedor.messageHandlers[MSG_DOCUMENTO] = (...mensagem) => {
+    recebendo.forEach((f) => f());
+    receber(...mensagem);
+  };
   const meu = () => Y.decodeStateVector(Y.encodeStateVector(doc)).get(doc.clientID) ?? 0;
   return {
     doc,
@@ -48,6 +58,10 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     aoGravar: (avisar) => {
       ouvintes.add(avisar);
       return () => void ouvintes.delete(avisar);
+    },
+    antesDeReceber: (avisar) => {
+      recebendo.add(avisar);
+      return () => void recebendo.delete(avisar);
     },
     pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
   };

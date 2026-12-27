@@ -100,7 +100,9 @@ const TECLA = {
   home: { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 },
   end: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
   enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  apagar: { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 },
   selecionarADireita: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, modifiers: 8 },
+  numero: (n) => ({ key: n, code: `Digit${n}`, windowsVirtualKeyCode: n.charCodeAt(0), text: n }),
   ctrl: (letra) => ({ key: letra, code: `Key${letra.toUpperCase()}`, windowsVirtualKeyCode: letra.toUpperCase().charCodeAt(0), modifiers: 2 }),
 };
 
