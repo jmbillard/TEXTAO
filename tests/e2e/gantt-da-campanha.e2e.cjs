@@ -256,6 +256,21 @@ async function noComputador(navegador, url, id) {
   }
 }
 
+/** No celular, cada opção de um balão do card tem o tamanho do dedo. */
+async function balaoNoToque(navegador, url, id) {
+  const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13'], `#/campanhas/${id}`, { email: CHEFE });
+  try {
+    await p.locator('.gantt-peca', { hasText: 'VEM PRO SHOW FINAL' }).locator('.gantt-barra').dispatchEvent('click');
+    await p.locator('.card-aberto .cu-linha-prazo button').tap();
+    await p.locator('.prazo-balao li button').first().waitFor();
+    const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 44));
+    assert.deepEqual(baixas, [], 'as opções do balão do prazo com 44 px');
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** As capturas dos outros temas e do celular, cada agrupamento, com as mesmas regras de UI. */
 async function nosOutros(navegador, url, id) {
   const APARELHOS = { computador: { viewport: { width: 1440, height: 900 } }, celular: devices['iPhone 13'] };
@@ -330,6 +345,7 @@ async function principal() {
   let falhou = false;
   try {
     await noComputador(navegador, s.url, campanha.id);
+    await balaoNoToque(navegador, s.url, campanha.id);
     await nosOutros(navegador, s.url, campanha.id);
     console.log('e2e gantt da campanha: ok');
   } catch (e) {
