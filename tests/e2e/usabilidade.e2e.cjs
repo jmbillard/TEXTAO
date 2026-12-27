@@ -294,6 +294,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await depois.ctx.close();
     }
 
+    const falhas = [];
     /* ---------- 3, no celular (#267): o pé do card aberto, com o Entregar, com uma linha só acima dele ----------
        #437: desde o #382 o Entregar não confere mais as artes (Entregue vale como pronto): não há mais o aviso de arte
        faltando nem o "Entregar assim mesmo", que este passo esperava depois de clicar. O que o #267 pede continua
@@ -338,10 +339,11 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
             return quem?.closest('.cu-pe') ? 'coberta' : `à vista (${quem?.className})`;
           });
           assert.ok(await modal.locator('.cu-pe button.entregar').isVisible(), `${nome}: o Entregar à vista no pé`);
-          assert.ok(visivel === null || visivel === 'coberta', `${nome}: uma linha só acima do pé (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
+          // a falha sai no fim, para não esconder os passos de depois
+          if (visivel !== null && visivel !== 'coberta') falhas.push(`${nome}: uma linha só acima do pé (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
         }
       }
-      ok('3. no celular, uma linha só acima do pé com o Entregar, com o card rolado no meio e no fim');
+      if (!falhas.length) ok('3. no celular, uma linha só acima do pé com o Entregar, com o card rolado no meio e no fim');
       await ctx.close();
     }
 
@@ -366,6 +368,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       ok('8. a tela que cai deixa a barra do topo, e as outras telas seguem');
       await ctx.close();
     }
+    assert.deepEqual(falhas, []);
     console.log('ok');
   } finally {
     await b.close();
