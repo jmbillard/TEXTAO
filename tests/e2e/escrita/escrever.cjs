@@ -385,6 +385,47 @@ async function noCelular(navegador, url, id) {
   }
 }
 
+/** O texto de um PDF, sem os espaços (o espaçamento das letras parte as palavras). */
+async function textoDoPdf(pdf) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await getDocument({ data: new Uint8Array(pdf), useSystemFonts: true }).promise;
+  let texto = '';
+  for (let n = 1; n <= doc.numPages; n++) texto += (await (await doc.getPage(n)).getTextContent()).items.map((i) => i.str).join('');
+  return texto.replace(/\s/g, '');
+}
+
+/** No PDF, o título comprido sai inteiro e cada trecho tem o rótulo, no Texto e nas Colunas, no Clássico e no Retrô. */
+async function noPdf(navegador, url, api) {
+  const id = 'roteiroDoPdf';
+  await fetch(`${api}/roteiros-escritos`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': MARINA, 'content-type': 'application/json' }, body: JSON.stringify({ id, titulo: '' }) });
+  const { ctx, p } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 } });
+  await p.locator('.texto-escrita').waitFor();
+  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]')?.click());
+  const titulo = 'Festa na Praça, a chamada do fim de semana inteiro';
+  await p.locator('.folha-escrita-titulo').fill(titulo);
+  await p.locator('.texto-escrita').evaluate((e) => {
+    const trecho = (tipo, text) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: text ? [{ type: 'text', text }] : [] });
+    e.editor.commands.setContent({ type: 'doc', content: [trecho('locucao', 'neste sábado'), trecho('edicao', 'plano aberto'), trecho('trilha', 'sobe o som'), trecho('comentario', 'fundo claro'), trecho('arte', '')] });
+  });
+  for (const estilo of ['retro', 'classico']) {
+    await p.request.put(`${api}/eu/preferencias`, { headers: { 'cf-access-authenticated-user-email': MARINA }, data: { 'tema.estilo': estilo } });
+    await p.reload();
+    await p.locator('.texto-escrita > p[data-tipo="comentario"]').waitFor();
+    for (const visao of ['texto', 'colunas']) {
+      await p.emulateMedia({ media: null });
+      await p.locator(`[data-dock-ver="${visao}"]`).click();
+      await p.waitForTimeout(800);
+      const texto = await textoDoPdf(await p.pdf({ format: 'A4' }));
+      const onde = `no PDF, ${estilo}, ${visao}`;
+      assert.ok(texto.includes(titulo.replace(/\s/g, '')), `${onde}: o título inteiro (${texto.slice(0, 80)})`);
+      for (const rotulo of ['LOC', 'EDIÇÃO', 'TRILHA', 'DESIGN']) assert.ok(texto.includes(rotulo), `${onde}: o rótulo ${rotulo}`);
+      assert.ok(!texto.includes('quentranatela'), `${onde}: sem o exemplo do trecho vazio`);
+    }
+  }
+  await p.request.put(`${api}/eu/preferencias`, { headers: { 'cf-access-authenticated-user-email': MARINA }, data: { 'tema.estilo': 'classico' } });
+  await ctx.close();
+}
+
 /** Imprimir: no papel só a folha, sem a grade da tela (a Dock e a lateral), que deixava o texto com uma letra de largura. */
 async function noPapel(navegador, url, id) {
   const { ctx, p } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 } });
@@ -430,6 +471,8 @@ async function principal() {
     console.log('✔ o palpite com "?", o Tab, o "/" que filtra, a locação, as fichas (copiar), o Ctrl+U, a lista das artes, o rodapé e o "?"');
     await noPapel(navegador, s.url, id);
     console.log('✔ no papel, só a folha');
+    await noPdf(navegador, s.url, s.api);
+    console.log('✔ no PDF, o título inteiro e os rótulos');
     await aLateralParada(navegador, s.url, id);
     console.log('✔ a lateral parada: a claquete que recolhe, a duração livre, o Tempo e a régua');
     await noEscuroSemMovimento(navegador, s.url, id);

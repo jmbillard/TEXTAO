@@ -873,8 +873,9 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media print {
   :root { --mesa: #fff; --papel: #fff; }
   /* a troca para as cores do claro (`ligarPapelNoClaro`) vale já na impressão, sem sair no meio do caminho */
-  *, *::before, *::after { transition: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos { display: none !important; }
+  /* e sem animação de entrada: a que recomeça ao aparecer no papel saía transparente (a lista de artes) */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }

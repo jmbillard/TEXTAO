@@ -614,6 +614,7 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
   ::view-transition-group(folha-escrita), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .texto-escrita .marca-do-elo, .texto-escrita > p[data-par], .texto-escrita .ficha-do-texto.tc-no-video-ja, .texto-escrita .tc-no-video .ficha-do-texto { transition: none; }
 }
+.titulo-no-papel { display: none; }
 @media print { .sair-da-folha { display: none; } }
 /* no papel sai só a folha: as colunas da grade vêm medidas pela janela (a Dock e a lateral), e no papel deixavam a folha
    com uma letra de largura */
@@ -624,9 +625,14 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
   .pagina-escrita .decup[data-faixa]:not(:has(> :not(.decup-faixa))) { display: none !important; }
   .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; border: 0; box-shadow: none; min-height: 0; }
   /* o exemplo do campo vazio não vai para o papel (e saía cortado) */
-  .folha-escrita-titulo::placeholder { color: transparent; }
+  /* o campo guarda a altura medida na tela e cortava o título: no papel vai o texto, em quantas linhas precisar */
+  .folha-escrita textarea.folha-escrita-titulo { display: none; }
+  .titulo-no-papel { display: block; margin: 0; font: 400 40px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
+  /* o que é só da tela: o aviso dos palpites e o exemplo do trecho vazio */
+  .pagina-escrita .linha-dos-palpites-vaga { display: none !important; }
+  .pagina-escrita .texto-escrita > p:has(> br:only-child)::before { content: none !important; }
   /* a margem é medida na tela: no papel, o rótulo do tipo vai em cima do trecho, que fica na largura toda */
-  .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
+  .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; break-after: avoid; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
   .pagina-escrita .texto-escrita > p[data-tipo][data-confirmado='false'] { --palpite: '?'; }
   .pagina-escrita .texto-escrita > p[data-tipo='locucao']:not(:has(> br:only-child))::before { content: 'LOC' var(--palpite, ''); }
   .pagina-escrita .texto-escrita > p[data-tipo='arte']:not(:has(> br:only-child))::before { content: 'ARTE' var(--palpite, ''); }
