@@ -263,6 +263,23 @@ async function noComputador(navegador, url, id) {
   }
 }
 
+/** Com o celular deitado, o balão dos designers da arte cabe na tela, como o do prazo. */
+async function balaoDosDesignersDeitado(navegador, url, id) {
+  const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'], viewport: { width: 844, height: 390 } }, `#/campanhas/${id}`);
+  try {
+    await p.locator('.gantt-peca', { hasText: 'VEM PRO SHOW FINAL' }).locator('.gantt-barra').dispatchEvent('click');
+    await p.locator('.card-aberto button.pa-bolinhas-da-arte').first().tap();
+    const balao = p.locator('.pa-balao-da-arte');
+    await balao.waitFor();
+    await p.waitForTimeout(300);
+    const [topo, pe, janela] = await balao.evaluate((b) => [b.getBoundingClientRect().top, b.getBoundingClientRect().bottom, innerHeight]);
+    assert.ok(topo >= 0 && pe <= janela, `o balão dos designers cabe na tela (${topo} a ${pe} de ${janela})`);
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** No celular, cada opção de um balão do card tem o tamanho do dedo. */
 async function balaoNoToque(navegador, url, id) {
   const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13'], `#/campanhas/${id}`, { email: CHEFE });
@@ -393,6 +410,7 @@ async function principal() {
   try {
     await noComputador(navegador, s.url, campanha.id);
     await balaoNoToque(navegador, s.url, campanha.id);
+    await balaoDosDesignersDeitado(navegador, s.url, campanha.id);
     await minimapaLongo(navegador, s.url, campanha.id);
     await nosOutros(navegador, s.url, campanha.id);
     console.log('e2e gantt da campanha: ok');

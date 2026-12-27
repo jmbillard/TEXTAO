@@ -11,7 +11,7 @@
  */
 
 /** As colunas da Produção que não são o que a tela mostra (marcas de conferência e de quando): não contam. */
-const FORA_DA_PRODUCAO = new Set(['atualizada_em', 'criada_em', 'checklist_visto', 'texto_visto', 'teable_registro']);
+const FORA_DA_PRODUCAO = new Set(['atualizada_em', 'checklist_visto', 'texto_visto', 'teable_registro']);
 /** As colunas do Roteiro que contam (o texto, o documento da edição e a hora, não). */
 const DO_ROTEIRO = ['meta', 'n_artes', 'publico', 'revisado_email', 'revisado_nome', 'versoes_lidas', 'escrito', 'escrito_de', 'dono_email'];
 /** Ids demais numa rodada: o aviso diz "todas" (as telas releem o que mostram). */

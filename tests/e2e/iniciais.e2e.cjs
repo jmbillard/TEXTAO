@@ -37,7 +37,7 @@ const DENSIDADES = [1, 1.1, 1.25, 1.5, 2];
 
 const PARADO = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important }';
 const BOLINHAS =
-  '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .prod-grupo-retrato, .cfg-pessoa-av, .presente, .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .cfg-teams-dia, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .botao-atalhos, .artes .b';
+  '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .prod-grupo-retrato, .cfg-pessoa-av, .presente:not([hidden]), .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .cfg-teams-dia, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .botao-atalhos, .artes .b';
 // só a bolinha e a letra dela na foto, sobre um fundo liso: o que está atrás ou do lado pesaria no centro, e o canto
 // cortado do Cyberpunk também
 const SO_ELAS = 'html, body { background: #fff !important } body * { visibility: hidden !important } [data-medida] :is(.texto-da-bolinha, .texto-da-bolinha *, .iniciais, .algarismos, .algarismos *) { visibility: visible !important } [data-medida] { clip-path: none !important; box-shadow: none !important; outline: 0 !important; visibility: visible !important; opacity: 1 !important; background: #1a4fd6 !important } [data-medida]:not([data-depois])::after { content: none !important } [data-depois] { background: none !important } [data-depois]::after { background: #1a4fd6 !important } ';

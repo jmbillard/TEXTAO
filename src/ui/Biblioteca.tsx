@@ -6,7 +6,7 @@ import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, mandarParaTrello, minhasPaginasDaConfiguracao, pode, roteiroDa, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, versaoNova } from '../dados/armazenamento';
-import { corDe, iniciais, nomesCurtos as nomes, primeiroNome as primeiro, registrarCores } from '../dados/cores';
+import { corDe, nomesCurtos as nomes, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, pendenciasGuardadas, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
@@ -43,7 +43,7 @@ import { Icone, LogoDoTrello } from './icones';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { bateNaAgenda, bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
-import { CaminhosDoTopo } from './SeletorDeArea';
+import { CaminhosDoTopo, LUGAR_NA_BARRA_DO_TOPO } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio, Interruptor } from './pecas';
@@ -59,7 +59,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
-import { TextoDaBolinha } from './TextoDaBolinha';
+import { Presentes } from './Presentes';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
     #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
@@ -1232,8 +1232,6 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     </form>
   );
 
-  const naFilaAgora = `Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`;
-
   return (
     <div className="pagina" inert={aoFundo || undefined} aria-hidden={aoFundo || undefined}>
       <header className="barra-topo">
@@ -1242,15 +1240,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta (#94) */}
         <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
-        {colegas.length > 0 && (
-          <div className="na-fila" role="group" title={naFilaAgora} aria-label={naFilaAgora}>
-            {colegas.slice(0, 5).map((c) => (
-              <span key={c.email} className="presente" style={{ background: corDe(c.email) }}><TextoDaBolinha texto={iniciais(c.nome)} /></span>
-            ))}
-            {colegas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${colegas.length - 5}`} /></span>}
-            <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
-          </div>
-        )}
+        <Presentes pessoas={colegas} texto dica="Também com a fila aberta" lugar={LUGAR_NA_BARRA_DO_TOPO} />
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
         <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={configuracao} />

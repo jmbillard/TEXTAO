@@ -88,6 +88,7 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
           }
         }}
       />
+      <p className="titulo-no-papel" aria-hidden="true">{meta.titulo}</p>
       {claquete.elemento}
     </header>
   );

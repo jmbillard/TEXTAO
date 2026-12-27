@@ -64,7 +64,7 @@ const TELAS = {
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [
-      'folha-alinhada', 'escrita', 'pecas-que-se-cobrem', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
+      'folha-alinhada', 'escrita', 'quem-esta-junto', 'pecas-que-se-cobrem', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
     ],
   },
   fila: {
@@ -89,7 +89,7 @@ const TELAS = {
   },
   filmes: {
     fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDosCards', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
-    baterias: ['filmes', 'previa', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
+    baterias: ['filmes', 'previa', 'quem-esta-junto', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
   },
   configuracao: {
     fontes: ui(
@@ -138,7 +138,7 @@ const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
  */
 const COMUNS = ui(
   'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
-  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
+  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'Presentes', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */

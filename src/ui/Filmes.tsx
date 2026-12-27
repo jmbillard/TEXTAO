@@ -21,7 +21,7 @@ import {
   type PreviaNaLista,
 } from "../dados/armazenamento";
 import { fraseDoQueNaoChegou } from "../dados/versaoNova";
-import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
+import { corDe, nomesCurtos } from "../dados/cores";
 import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira, type FileiraDaPrevia, type Lado } from "../filmes/fileiraDaVez";
@@ -47,7 +47,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
 import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
 import { TituloDaPagina } from './TituloDaPagina';
 import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
-import { TextoDaBolinha } from "./TextoDaBolinha";
+import { Presentes } from "./Presentes";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -88,29 +88,6 @@ export const LISTA_MS = 5000;
 /** "Ana tá vendo", "Ana e Bruno tão vendo", "Ana e mais 2 tão vendo". */
 export const taoVendo = (pessoas: { nome: string }[]) =>
   `${nomesCurtos(pessoas)} ${pessoas.length === 1 ? "tá vendo" : "tão vendo"}`;
-
-/** Quem mais está na prévia: as bolinhas com as iniciais, na cor de cada um. */
-export function Presentes({ pessoas, texto }: { pessoas: PessoaNaPrevia[]; texto?: boolean }) {
-  if (!pessoas.length) return null;
-  return (
-    <span
-      className="na-fila"
-      title={`Também nesta prévia: ${pessoas.map((c) => c.nome).join(", ")}`}
-    >
-      {pessoas.slice(0, 5).map((c) => (
-        <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>
-          <TextoDaBolinha texto={iniciais(c.nome)} />
-        </span>
-      ))}
-      {pessoas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${pessoas.length - 5}`} /></span>}
-      {texto && (
-        <span className="na-fila-texto">
-          {pessoas.length === 1 ? `${primeiro(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /** A anotação à mão logo abaixo do título do card que pede atenção: a pergunta do ! ou o envio que não foi. */
 export const anotacao = (f: FilmeLido) => {
@@ -788,29 +765,31 @@ function PreviaAberta({
         )}
         <Presentes pessoas={pessoas} texto />
         {preparo && <AvisoDoPreparo preparo={preparo} preparar={() => void preparar()} />}
-        <button
-          className="botao reler-pagina"
-          disabled={!!soVe || !!naoRele || p.filmes.some((f) => f.envio?.estado === "enviando")}
-          title={soVe ?? naoRele ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
-          onClick={() => void relerEsta()}
-        >
-          Ler página de novo
-        </button>
-        <button
-          ref={criarCards}
-          className="botao primario enviar-previa"
-          disabled={!!soVe || !envioLigado || !algumPronto || mandando || algumEnviando}
-          title={
-            soVe ??
-            (!envioLigado
-              ? envioDesligado(previa.envio)
-              : undefined)
-          }
-          aria-expanded={!!resumo}
-          onClick={(e) => setResumo(resumo ? null : e.currentTarget.getBoundingClientRect())}
-        >
-          {mandando || algumEnviando ? CRIAR_CARDS.fazendo : CRIAR_CARDS.botao}
-        </button>
+        <span className="previa-cab-botoes">
+          <button
+            className="botao reler-pagina"
+            disabled={!!soVe || !!naoRele || p.filmes.some((f) => f.envio?.estado === "enviando")}
+            title={soVe ?? naoRele ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
+            onClick={() => void relerEsta()}
+          >
+            Ler página de novo
+          </button>
+          <button
+            ref={criarCards}
+            className="botao primario enviar-previa"
+            disabled={!!soVe || !envioLigado || !algumPronto || mandando || algumEnviando}
+            title={
+              soVe ??
+              (!envioLigado
+                ? envioDesligado(previa.envio)
+                : undefined)
+            }
+            aria-expanded={!!resumo}
+            onClick={(e) => setResumo(resumo ? null : e.currentTarget.getBoundingClientRect())}
+          >
+            {mandando || algumEnviando ? CRIAR_CARDS.fazendo : CRIAR_CARDS.botao}
+          </button>
+        </span>
         {resumo && (
           <BalaoDeEscolha
             titulo={CRIAR_CARDS.botao}

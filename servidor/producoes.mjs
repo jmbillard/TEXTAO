@@ -731,13 +731,13 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     // o histórico do prazo sugerido (#293): as entregues dos últimos meses, com a entrega, a exibição e o que as faz
     // parecidas (a praça, a complexidade e as artes)
     historicoDoPrazo: db.prepare(
-      `SELECT p.praca, p.complexidade, p.claquete, p.exibicao_em, p.entrada_em, p.entrega_em, p.artes, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade
+      `SELECT p.praca, p.complexidade, p.claquete, p.exibicao_em, p.entrada_em, p.criada_em, p.entrega_em, p.artes, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade
        FROM producoes p WHERE p.etapa = 'entregue' AND p.entrega_em IS NOT NULL AND p.entrega_em >= ? AND p.apagada IS NULL`,
     ),
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
     umaNaTela: db.prepare(`${DA_TELA} WHERE p.id = ? AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Agenda da Fila: só as datas de todas, para escolher as do período antes de montar os cards
-    daAgenda: db.prepare(`SELECT id, claquete, etapa, roteiro_id, exibicao_em, entrada_em, entrega_em, prazo_em FROM producoes WHERE arquivada = 0 AND apagada IS NULL AND etapa <> 'arquivada'`),
+    daAgenda: db.prepare(`SELECT id, claquete, etapa, roteiro_id, exibicao_em, entrada_em, criada_em, entrega_em, prazo_em FROM producoes WHERE arquivada = 0 AND apagada IS NULL AND etapa <> 'arquivada'`),
     variasNaTela: db.prepare(`${DA_TELA} WHERE p.id IN (SELECT value FROM json_each(?)) AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Produção da campanha (#180): como o card da tela, também a arquivada (que continua na campanha)
     umaDaCampanha: db.prepare(`${DA_TELA.replace('r.meta AS roteiro_meta', 'r.meta AS roteiro_meta, p.arquivada, p.criada_em')} WHERE p.id = ? AND p.apagada IS NULL`),
@@ -2312,7 +2312,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @returns { ha (existe alguma Produção), cards: [{ roteiro, andamento }] }
    */
   function naAgenda({ de, ate, criterio, atracaoDaClaquete = () => '' }) {
-    const datas = guardada.ler('daAgenda', () => q.daAgenda.all().map((l) => ({ ...l, exibe: diaNoAr(l.exibicao_em, l.claquete, l.entrada_em) || '' })));
+    const datas = guardada.ler('daAgenda', () => q.daAgenda.all().map((l) => ({ ...l, exibe: diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em) || '' })));
     const ids = [];
     for (const l of datas) {
       const dia = diaNaAgenda({ exibicao: l.exibe, entrada: l.entrada_em, entrega: l.entrega_em, prazo: l.prazo_em }, criterio);
@@ -2439,10 +2439,9 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       dias, com a entrega, a exibição (a mesma do card, `diaNoAr`), a praça, a complexidade e as artes. */
   function historicoDoPrazo() {
     const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
-    // sem a entrada, o ano da claquete sai do dia do relógio do servidor (diaNoAr), que pode virar em outra hora
-    const lido = guardada.ler(`historicoDoPrazo|${hojeEmSaoPaulo()}|${new Date().toDateString()}`, () =>
+    const lido = guardada.ler(`historicoDoPrazo|${hojeEmSaoPaulo()}`, () =>
       q.historicoDoPrazo.all(desde).flatMap((l) => {
-        const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
+        const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em);
         return exibe ? [{ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), entregaEm: l.entrega_em, exibe }] : [];
       }),
     );
@@ -2478,7 +2477,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     };
     return (l) => {
       // o dia em que vai ao ar (#222): a exibição ligada ou a data da claquete; só para mostrar, nunca é prazo
-      const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
+      const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em);
       // o prazo sugerido (#293): a proposta pela exibição, para aceitar com um toque; nunca é prazo até alguém aceitar
       const sugestao = sugerido(l, exibe);
       return {

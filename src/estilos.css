@@ -448,6 +448,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .demo-recomecou p { margin: 0; font: 400 15px/1.5 var(--sans); color: var(--tinta2); text-wrap: pretty; overflow-wrap: anywhere; }
 .demo-recomecou .demo-recomecar-botoes { margin-top: 6px; justify-content: flex-end; }
 .barra-topo .na-fila { margin-right: 6px; }
+.barra-topo .na-fila-bolinhas { width: auto; }
 /* a entrada da Pauta (#94), ao lado do logo; no celular, só o ícone */
 /* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
 .biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
@@ -869,12 +870,18 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .trilha > span:first-child, .trilha-sep { display: none; }
 }
 
-.so-impressao { display: none; }
+.so-impressao, p.titulo-no-papel { display: none; }
 @media print {
+  /* o título do roteiro, na escrita e na revisão: a letra é a da `.folha-escrita-titulo`, por visão */
+  p.titulo-no-papel { display: block; overflow-wrap: anywhere; }
+  .area > .titulo-no-papel { margin-bottom: 26px; }
   :root { --mesa: #fff; --papel: #fff; }
   /* a troca para as cores do claro (`ligarPapelNoClaro`) vale já na impressão, sem sair no meio do caminho */
   *, *::before, *::after { transition: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos { display: none !important; }
+  /* o que só existe no papel começa a animação de entrada na hora de imprimir e saía transparente. Desligar a animação
+     faria a tela piscar ao fechar a impressão */
+  .so-impressao, .so-impressao *, p.titulo-no-papel { opacity: 1 !important; transform: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }
@@ -973,6 +980,21 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
+/* a lupa e o perfil ficam no mesmo lugar em toda tela. Quando o nome do caminho aberto ou quem está com a fila aberta
+   não cabem, primeiro some a frase dos colegas (os nomes vão na dica); depois os caminhos fechados estreitam, até 24 px
+   (o `MENOR_CAMINHO` do SeletorDeArea.tsx); por fim, aparecem só as bolinhas que cabem inteiras, e o resto vai no "+N"
+   (o `LUGAR_NA_BARRA_DO_TOPO`). Quando cabe, nada muda */
+@media (min-width: 601px) {
+  .barra-topo > .caminhos-do-topo:not([data-nomes='todos']) { flex-shrink: 1; min-width: 0; }
+  .barra-topo .caminhos-do-topo > a { transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a { flex-shrink: 0; min-width: 24px; }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; justify-content: center; }
+  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
+  /* aqui a base é a largura das bolinhas à vista (`--bolinhas`), e quem cede são os caminhos; a sobra vai primeiro para a
+     frase. Vale também com todos os nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
+  .barra-topo .na-fila { --largura-das-bolinhas: calc(1px + (var(--uma) - 1px) * var(--bolinhas)); flex: 1000000 0 var(--largura-das-bolinhas); min-width: var(--largura-das-bolinhas); justify-content: flex-end; }
+}
+@media (min-width: 761px) { .barra-topo .na-fila-texto { display: grid; grid-template-columns: minmax(0, max-content); overflow: hidden; white-space: nowrap; } }
 /* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
    até 680 (o logo diminui) e 2 px até 620 (cada caminho fechado perde 2 px de largura). #639: o "Ver como" fica a 4 px do
    logo com qualquer vão, e o botão dele aperta os lados. A dica que passa da borda não alarga a página (o clip corta só
@@ -982,18 +1004,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .barra-topo .bib-marca .logo-app { font-size: calc(22px + 3 * max(0px, var(--vao-da-barra) - 4px)); }
   .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
   .barra-topo .seletor-area { padding-inline: 3px; }
-  /* #640: quando nem assim o perfil cabe (a demonstração, os sete caminhos, os colegas na fila), a barra usa primeiro
-     24 px do recuo da direita (o `::after`) e depois os caminhos fechados estreitam, até 24 px. A largura deles vem do
-     recuo de cada lado, que anda junto com o nome ao abrir e fechar */
-  .barra-topo::after { content: ''; flex: 1000000 1 0; max-width: 24px; margin-left: calc(-24px - var(--vao-da-barra)); }
-  .barra-topo > .caminhos-do-topo { flex-shrink: 1; min-width: 0; }
-  .barra-topo .caminhos-do-topo > a { min-width: 24px; padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
-  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
-  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
-  /* quem está com a fila aberta fica só nas bolinhas (os nomes vão na dica), inteiras: com muitos colegas, elas se
-     sobrepõem mais, junto com os caminhos que estreitam. A dica comprida de um caminho quebra em duas linhas */
-  .barra-topo .na-fila { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); flex: 0 3 auto; }
-  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+  /* a largura dos caminhos fechados vem do recuo de cada lado, que anda junto com o nome ao abrir e fechar */
+  .barra-topo .caminhos-do-topo > a { padding-inline: max(4px, var(--vao-da-barra)); transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), padding 0.5s var(--rapido) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { padding-inline: min(11.5px + var(--vao-da-barra) / 2, 13.5px); }
+  /* quem está com a fila aberta fica só nas bolinhas. A dica comprida de um caminho quebra em duas linhas */
   .barra-topo .na-fila-texto { display: none; }
   .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
@@ -1064,12 +1078,14 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* Edição simultânea */
 .corpo.chegando { opacity: 0.35; transition: opacity var(--medio) var(--suave); }
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
-.presentes { display: flex; padding-left: 6px; }
+.presentes { display: flex; padding-left: 1px; }
+/* a sobreposição das bolinhas do card (#402): 1 px, com o anel de 1 px, para as iniciais largas ("MW") ficarem inteiras */
 .presente {
-  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
-  box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
+  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); flex: none; margin-left: -1px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
+  box-shadow: 0 0 0 1px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
+.presente[hidden] { display: none; }
 .collaboration-cursor__caret { position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit; pointer-events: none; word-break: normal; }
 /* a etiqueta do cursor com nome (#435): um retângulo de cantos pequenos, colado à barra do cursor (termina onde ela
    começa, na mesma borda esquerda), na cor da pessoa; baixa, para caber entre as linhas sem cobrir as letras de cima.
@@ -1465,11 +1481,17 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .ficha.nova, .ficha.nova.montada .some, .contagem.desenhar path { animation: none; }
 }
 
-/* quem mais está com a fila aberta */
-.na-fila { display: flex; align-items: center; margin-right: 14px; }
-.na-fila .presente { margin-left: -6px; box-shadow: 0 0 0 2px var(--mesa); }
-.na-fila .presente:first-child { margin-left: 0; }
-.na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); }
+/* quem mais está junto (a peça `Presentes`: a Fila, a prévia, a folha de escrita). A caixa das bolinhas pede a largura
+   de todas (`--todas`) e aceita uma só: a linha em volta nunca quebra por causa dela, e o `Presentes` mostra as que
+   cabem. A frase só fica na linha inteira: sem lugar, desce para a de baixo, fora do recorte (que deixa 3 px para o
+   contorno das bolinhas). O espaço que sobra fica à esquerda, e as bolinhas encostam no vizinho da direita */
+.na-fila {
+  --uma: round(var(--bolinha, 28px), var(--pixel-da-tela)); display: flex; flex: 1000000 1 var(--uma); flex-wrap: wrap; align-items: center; justify-content: flex-end; align-content: flex-start; row-gap: 6px;
+  max-width: max-content; min-width: var(--uma); height: var(--uma); margin-right: 14px; clip-path: inset(-3px);
+}
+.na-fila-bolinhas { display: flex; flex: none; justify-content: inherit; width: calc(1px + (var(--uma) - 1px) * var(--todas)); max-width: 100%; }
+.na-fila .presente:first-child, .na-fila .presente[hidden]:first-child ~ .mais { margin-left: 0; }
+.na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); white-space: nowrap; }
 @media (max-width: 640px) { .na-fila-texto { display: none; } }
 
 /* ponteiros dos colegas */
@@ -3084,9 +3106,15 @@ html.com-cursor-meu { min-height: 100%; }
 .previa-celular .andamento .ok { color: var(--ok); font-weight: 600; }
 .previa-celular .andamento .pede { color: var(--falta); font-weight: 600; }
 .previa-celular .some { font-size: 13px; color: var(--tinta3); }
-.previa-celular .gente { display: flex; align-items: center; gap: 10px; min-height: 30px; }
-.previa-celular .gente .na-fila { margin: 0; }
-.previa-celular .gente .presente { box-shadow: 0 0 0 2px var(--papel); }
+/* quem está vendo: a frase diz os nomes (no dedo não há dica), então as bolinhas cedem a ela, até uma; depois, o nome
+   encurta com reticências e o resto da frase fica */
+.previa-celular .gente { display: flex; min-width: 0; align-items: center; gap: 10px; height: 30px; }
+.quem-esta-vendo { display: flex; min-width: 0; line-height: 1.5; white-space: pre; }
+.quem-esta-vendo > * { flex: none; }
+.quem-esta-vendo > .nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.previa-celular .gente .na-fila { flex: none; margin: 0; }
+.previa-celular .gente .na-fila-bolinhas { width: auto; }
+.previa-celular .gente .presente { box-shadow: 0 0 0 1px var(--papel); }
 .previa-celular .gente .rubrica { margin: 0; }
 .subida-estado { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .subida-estado em { font: 500 13px/1 var(--sans); color: var(--tinta3); margin-left: 6px; white-space: nowrap; }
@@ -3150,7 +3178,7 @@ html.com-cursor-meu { min-height: 100%; }
 @media (max-width: 1023px) { .previa-cab { column-gap: 16px; } }
 /* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
 .previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.previa-cab .enviar-previa { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; }
+.previa-cab .enviar-previa { display: inline-flex; align-items: center; gap: 7px; }
 
 .previa { padding-bottom: 96px; }
 /* os cards de uma fileira dividem a mesma célula da grade, cada um com a margem da coluna do pôster dele: a fileira
@@ -3247,13 +3275,12 @@ html.com-cursor-meu { min-height: 100%; }
 .ficha-previa > b, .ficha-previa > .some { grid-column: 1; }
 .ficha-previa-gente { grid-column: 2; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 10px; }
 .ficha-previa-gente .na-fila { margin-right: 0; }
-.ficha-previa-gente .presente { box-shadow: 0 0 0 2px var(--cartao); }
+.ficha-previa-gente .presente { box-shadow: 0 0 0 1px var(--cartao); }
 .ficha-previa-gente .rubrica { margin: 0; }
 .previa-cab .na-fila { margin: 0 0 0 auto; }
-.previa-cab .na-fila + .enviar-previa { margin-left: 0; }
-/* "Ler de novo" da página lida, ao lado do Enviar (empurra os dois para a direita, como o Enviar sozinho) */
-.previa-cab .reler-pagina { margin-left: auto; }
-.previa-cab .na-fila + .reler-pagina, .previa-cab .reler-pagina + .enviar-previa { margin-left: 0; }
+/* o "Ler página de novo" e o "Criar cards" andam juntos: cabem os dois na linha ou descem os dois */
+.previa-cab-botoes { display: flex; flex: none; column-gap: inherit; margin-left: auto; }
+.previa-cab .na-fila + .previa-cab-botoes { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) {
   .cartao-filme.ocupado .cf-grifo { animation: none; background-size: 100% 100%; }
 }
@@ -3365,8 +3392,7 @@ html.com-cursor-meu { min-height: 100%; }
   .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
-  .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
-  .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
+  .barra-topo .na-fila { --lugar-das-bolinhas: 80px; --bolinha: 30px; --letra: 11px; flex: none; margin: 0 4px; max-width: var(--lugar-das-bolinhas); overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }

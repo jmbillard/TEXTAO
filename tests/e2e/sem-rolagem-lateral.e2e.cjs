@@ -74,6 +74,8 @@ async function semLado(p, onde) {
 /** A barra do topo na janela estreita: o contorno do foco do perfil cabe nela (#638, R635-10), e (#640) nada fica por cima
     de nada: o último caminho acaba antes das bolinhas de quem está com a fila aberta, e elas, inteiras, antes da lupa. */
 async function aBarraCabe(p, onde) {
+  // o recuo dos caminhos leva 0,5 s para chegar ao da largura nova: mede com a barra parada
+  await p.waitForFunction(() => !document.querySelector('.barra-topo').getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition));
   await p.locator('.barra-topo .perfil-botao').focus();
   await p.keyboard.press('Shift+Tab');
   await p.keyboard.press('Tab');
@@ -81,7 +83,7 @@ async function aBarraCabe(p, onde) {
     const e = document.activeElement;
     const c = getComputedStyle(e);
     const caixas = (s) => [...document.querySelectorAll(`.barra-topo ${s}`)].map((x) => x.getBoundingClientRect());
-    const bolinhas = caixas('.na-fila .presente');
+    const bolinhas = caixas('.na-fila .presente:not([hidden])');
     return {
       perfil: e.matches('.perfil-botao:focus-visible'),
       contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset),
@@ -244,7 +246,7 @@ const ESTREITAS = [601, 621, 646, 681, 760];
       const colegas = [];
       for (const quantos of [0, 1, 3]) {
         while (colegas.length < quantos) colegas.push(await abrir(c.navegador, c.url, {}, 'fila', { email: `colega${colegas.length}@exemplo.com` }));
-        await p.waitForFunction((n) => document.querySelectorAll('.barra-topo .na-fila .presente').length === n, quantos);
+        await p.waitForFunction((n) => (document.querySelector('.barra-topo .na-fila')?.getAttribute('aria-label').split(', ').length ?? 0) === n, quantos);
         for (const largura of ESTREITAS) {
           await p.setViewportSize({ width: largura, height: 900 });
           await p.waitForTimeout(300);

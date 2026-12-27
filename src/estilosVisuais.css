@@ -714,6 +714,7 @@
 :root[data-estilo='gradientes'] .barra-topo .etiqueta-da-demo { color: #fff; }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a,
 :root[data-estilo='gradientes'] .barra-topo .lupa-do-topo,
+:root[data-estilo='gradientes'] .barra-topo .na-fila-texto,
 :root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 88%); }
 :root[data-estilo='gradientes'] .barra-topo .caminho-texto { color: #fff; }
 /* o caminho da área (a barra, o nome e a setinha) sobre a faixa: em branco, como os caminhos */
@@ -848,6 +849,11 @@
 /* os ícones no traço reto, sem suavizar */
 :root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
 /* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
+/* a Pixelify Sans junta o "fi" e o "fl" num desenho que se lê "A" ("fila" virava "Ala"): sem ligaduras. O !important vale
+   sobre o atalho `font`, que as liga de novo */
+:root[data-estilo='retro'] * { font-variant-ligatures: none !important; }
+/* sem a ligadura, o "Configuração" da coluna passava 5 px da caixa e perdia o fim do "o" */
+:root[data-estilo='retro'] .cfg-coluna-titulo { font-size: 24px; }
 :root[data-estilo='retro'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
 /* o logo com o "eiro" em minúsculas (#316): o subconjunto vem antes da Silkscreen (o :is com o do "PROM", para valer
    por cima da regra de cima) */
@@ -864,6 +870,7 @@
 :root[data-estilo='retro'] .barra-topo .logo-app b { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a,
 :root[data-estilo='retro'] .barra-topo .caminho-area-barra,
+:root[data-estilo='retro'] .barra-topo .na-fila-texto,
 :root[data-estilo='retro'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: var(--topo-tinta); }
 :root[data-estilo='retro'] .barra-topo .caminho-texto { color: #f4f4f4; }
 /* o caminho da área (a barra, o nome e a setinha) sobre a faixa de console */

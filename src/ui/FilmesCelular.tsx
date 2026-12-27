@@ -11,7 +11,8 @@ import {
   type PassoNoNavegador,
 } from '../filmes/andamento';
 import { AgendaDeFilmes, LeituraDosFilmes } from './AgendaDeFilmes';
-import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
+import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, quandoSome, usePreviasLidas } from './Filmes';
+import { AO_LADO_DA_FRASE, Presentes, QuemEstaVendo } from './Presentes';
 import { relerComAAbaAVista } from './aoVivo';
 import { Icone } from './icones';
 import { TituloDaPagina } from './TituloDaPagina';
@@ -182,8 +183,8 @@ function FichaDaPrevia({
 }) {
   const gente = !!p.pessoas?.length && (
     <span className="gente" style={{ '--cor': corDe(p.pessoas[0].email) } as React.CSSProperties}>
-      <Presentes pessoas={p.pessoas} />
-      <span className="rubrica agora">{taoVendo(p.pessoas)}</span>
+      <Presentes pessoas={p.pessoas} lugar={AO_LADO_DA_FRASE} />
+      <QuemEstaVendo pessoas={p.pessoas} />
     </span>
   );
   // a que chegou por e-mail e espera a preparação (#157): abrir prepara, pela mesma subida da mão

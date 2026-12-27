@@ -13,6 +13,7 @@ import { relerComAAbaAVista } from './aoVivo';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { haQuantoTempo } from './util';
 import { Icone, type NomeIcone } from './icones';
+import type { LugarDasBolinhas } from './Presentes';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { adiantarTela, telaDoCaminho } from './telasSobDemanda';
 import './areas.css';
@@ -221,6 +222,75 @@ function comMargens(e: Element) {
   return e.getBoundingClientRect().width + (parseFloat(c.marginLeft) || 0) + (parseFloat(c.marginRight) || 0);
 }
 
+/** O espaço que a barra do topo deixa para os caminhos: ela menos o recuo, os vãos e os outros filhos à vista, cada um
+    pela `larguraDe`. O espaço (`.espaco`, flex: 1) é a sobra: não conta. */
+function espacoDosCaminhos(barra: Element, nav: Element, larguraDe: (e: Element) => number) {
+  const cb = getComputedStyle(barra);
+  const filhos = [...barra.children].filter((e) => {
+    const c = getComputedStyle(e);
+    return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed';
+  });
+  const vaos = (parseFloat(cb.columnGap) || 0) * Math.max(0, filhos.length - 1);
+  const outros = filhos.reduce((soma, e) => (e === nav || e.classList.contains('espaco') ? soma : soma + larguraDe(e)), 0);
+  return barra.clientWidth - (parseFloat(cb.paddingLeft) || 0) - (parseFloat(cb.paddingRight) || 0) - outros - vaos - (comMargens(nav) - nav.getBoundingClientRect().width);
+}
+
+/** A menor largura dos caminhos: o aberto com o nome inteiro e os fechados no `min-width` do CSS (ou no recuo deles). */
+function menorLarguraDosCaminhos(nav: Element) {
+  const cn = getComputedStyle(nav);
+  const caminhos = [...nav.children].filter((a) => getComputedStyle(a).display !== 'none');
+  const px = (v: string) => parseFloat(v) || 0;
+  const cada = caminhos.map((a) => {
+    const c = getComputedStyle(a);
+    const largura = (s: string) => a.querySelector(s)?.getBoundingClientRect().width ?? 0;
+    if (a.classList.contains('aberto')) return a.getBoundingClientRect().width - largura('.caminho-nome') + largura('.caminho-texto');
+    return Math.max(MENOR_CAMINHO, px(c.paddingLeft) + px(c.paddingRight) + px(c.borderLeftWidth) + px(c.borderRightWidth));
+  });
+  return cada.reduce((s, l) => s + l, 0) + px(cn.columnGap) * Math.max(0, caminhos.length - 1) + px(cn.paddingLeft) + px(cn.paddingRight);
+}
+/** O `min-width` do caminho fechado (estilos.css, a barra do topo). */
+const MENOR_CAMINHO = 24;
+
+/**
+ * O lugar das bolinhas de quem está com a fila aberta: o que sobra na barra do topo com os caminhos fechados já na menor
+ * largura. A conta não olha se os nomes dos caminhos estão à vista. No celular, o lugar é fixo (`--lugar-das-bolinhas`),
+ * porque os caminhos rolam.
+ */
+export const LUGAR_NA_BARRA_DO_TOPO: LugarDasBolinhas = {
+  espaco: (bolinhas) => {
+    const fila = bolinhas.parentElement!;
+    const barra = fila.parentElement!;
+    const nav = barra.querySelector('.caminhos-do-topo')!;
+    const fixo = parseFloat(getComputedStyle(fila).getPropertyValue('--lugar-das-bolinhas'));
+    return fixo || espacoDosCaminhos(barra, nav, (e) => comMargens(e) - (e === fila ? e.getBoundingClientRect().width : 0)) - menorLarguraDosCaminhos(nav);
+  },
+  observar: (bolinhas, medir) => {
+    const barra = bolinhas.parentElement!.parentElement!;
+    const nav = barra.querySelector('.caminhos-do-topo')!;
+    const ro = new ResizeObserver(medir);
+    const observar = () => {
+      ro.disconnect();
+      for (const e of [barra, ...barra.children, ...nav.querySelectorAll('.caminho-texto')]) ro.observe(e);
+    };
+    observar();
+    // os caminhos de outro papel e o nome que entra ou troca depois: com os caminhos já na menor largura, o nome cresce
+    // sem mudar o tamanho de mais ninguém
+    const mo = new MutationObserver(() => {
+      observar();
+      medir();
+    });
+    mo.observe(nav, { childList: true, subtree: true });
+    // o fim do movimento da barra: o recuo dos caminhos anda, e com o movimento reduzido o vão da barra também muda um
+    // quadro depois, sem mudar o tamanho de ninguém
+    barra.addEventListener('transitionend', medir);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      barra.removeEventListener('transitionend', medir);
+    };
+  },
+};
+
 /**
  * Todos os nomes ou só o do aberto (#305), pela medida real da barra do topo (o ResizeObserver; a regra em
  * `nomesDoTopo`): o espaço que sobra para os caminhos é a barra menos o logo, o seletor de área, quem está na fila, a
@@ -237,15 +307,7 @@ function useNomesDoTopo() {
     const medir = () => {
       // no celular, só os ícones: nenhum nome à vista, e a dica no foco
       if (!window.matchMedia('(min-width: 601px)').matches) return void setNomes((nomesAntes = 'ativo'));
-      const cb = getComputedStyle(barra);
-      const filhos = [...barra.children].filter((e) => {
-        const c = getComputedStyle(e);
-        return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed';
-      });
-      const vaos = (parseFloat(cb.columnGap) || 0) * Math.max(0, filhos.length - 1);
-      // o espaço (`.espaco`, flex: 1) é a sobra: não conta
-      const outros = filhos.reduce((soma, e) => (e === nav || e.classList.contains('espaco') ? soma : soma + comMargens(e)), 0);
-      const disponivel = barra.clientWidth - (parseFloat(cb.paddingLeft) || 0) - (parseFloat(cb.paddingRight) || 0) - outros - vaos - (comMargens(nav) - nav.getBoundingClientRect().width);
+      const disponivel = espacoDosCaminhos(barra, nav, comMargens);
       const soma = (sel: string) => [...nav.querySelectorAll(sel)].reduce((s, e) => s + e.getBoundingClientRect().width, 0);
       // arredondada para cima, +1 pelo arredondamento das caixas
       const comTodos = Math.ceil(nav.getBoundingClientRect().width - soma('.caminho-nome') + soma('.caminho-texto')) + 1;

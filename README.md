@@ -864,6 +864,10 @@ enviados ao Trello, os sem data na claquete, os com a data mudada depois da impo
 texto do roteiro. A fila é avisada pelo Redis; sem ele, as datas novas aparecem ao recarregar. Rode com os roteiros
 listados fechados no editor: quem estiver com um aberto pode gravar a data antiga de volta.
 
+Para achar o ano errado da virada ("26/12" escrito em janeiro e gravado no dezembro seguinte), rode no mesmo console
+`node --experimental-strip-types servidor/conferir-exibicoes.mjs`: ele só lê o banco e lista as Produções com a exibição
+gravada (a delas ou a do Roteiro ligado) a mais de 9 meses da criação. Não corrige nada.
+
 ## Licença
 
 O PROMeiro é licenciado sob a PolyForm Noncommercial 1.0.0: uso pessoal, de estudo ou de hobby e de entidades sem fins lucrativos é grátis; uso comercial precisa de licença paga à parte. Veja [LICENSE.md](LICENSE.md) e [COMMERCIAL.md](COMMERCIAL.md).

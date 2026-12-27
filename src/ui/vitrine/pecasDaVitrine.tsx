@@ -70,7 +70,7 @@ import { MenuDoPerfil } from '../MenuDoPerfil';
 import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
-import { Presentes } from '../Filmes';
+import { AO_LADO_DA_FRASE, Presentes, QuemEstaVendo } from '../Presentes';
 import { ResumoDosCards } from '../ResumoDosCards';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
@@ -1149,6 +1149,21 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('as bolinhas', () => <Presentes pessoas={[ANA, BETO, CLARA]} />),
       v('uma, com o texto', () => <Presentes pessoas={[ANA]} texto />),
+    ],
+  },
+  QuemEstaVendo: {
+    grupo: 'estado',
+    variacoes: [
+      v('três pessoas', () => (
+        <div className="previa-celular" style={{ width: 300 }}>
+          <span className="gente"><Presentes pessoas={[ANA, BETO, CLARA]} lugar={AO_LADO_DA_FRASE} /><QuemEstaVendo pessoas={[ANA, BETO, CLARA]} /></span>
+        </div>
+      )),
+      v('sem lugar: o nome encurta', () => (
+        <div className="previa-celular" style={{ width: 290 }}>
+          <span className="gente"><Presentes pessoas={[ANA, BETO, CLARA]} lugar={AO_LADO_DA_FRASE} /><QuemEstaVendo pessoas={[{ nome: 'Maximilianogenoveva Moura' }, BETO, CLARA]} /></span>
+        </div>
+      )),
     ],
   },
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
