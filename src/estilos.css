@@ -503,6 +503,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    cima dos caminhos. No celular, é o quadrado de 44 px à esquerda do avatar e, aberta, cobre a barra. Veja
    docs/componentes.md. */
 .lupa-do-topo { position: relative; flex: none; width: 36px; height: 36px; }
+.barra-topo > .caminhos-do-topo::-webkit-scrollbar { display: none; }
+.barra-topo > .perfil { flex: none; }
 .lupa-do-topo .busca.lupa { position: absolute; top: 0; right: 0; z-index: 3; margin: 0; max-width: none; }
 .lupa-do-topo .busca.lupa.aberta { background: var(--neutro); box-shadow: 0 0 0 6px var(--mesa); }
 .lupa-do-topo .busca.lupa.aberta:focus-within { background: var(--cartao); }
@@ -510,9 +512,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .lupa-do-topo { position: static; width: 44px; height: 44px; }
   /* a lupa e o perfil ficam sempre na ponta; com muitos caminhos (a coordenação), eles rolam de lado dentro da barra,
      sem empurrar a lupa para fora da tela */
-  .barra-topo > .caminhos-do-topo { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .barra-topo > .caminhos-do-topo::-webkit-scrollbar { display: none; }
-  .barra-topo > .perfil { flex: none; }
+  .barra-topo > .caminhos-do-topo { overflow-x: auto; scrollbar-width: none; }
   .lupa-do-topo .busca.lupa { position: static; }
   .lupa-do-topo .busca.lupa.aberta { position: absolute; top: 8px; left: 10px; right: 10px; width: auto; box-shadow: 0 0 0 8px var(--mesa); }
 }
