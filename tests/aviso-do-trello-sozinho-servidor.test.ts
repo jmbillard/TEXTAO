@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -217,6 +217,12 @@ describe('o envio guarda as artes do card na Produção (#324)', () => {
 });
 
 describe('o filme do card de sessão pela grade (#324)', () => {
+  // antes das sessões de dezembro: o ano da claquete sai do dia de hoje
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00-03:00'));
+  });
+  afterEach(() => vi.useRealTimers());
   it('o card de sessão novo chega pelo aviso já ligado ao filme pela grade (a sessão e o dia), sem o Teable da produção', async () => {
     const exibicoes = [exibicao('exb1', 'Sessão de Sábado', '2026-12-26T22:30:00.000Z', SHREK), exibicao('exb2', 'Supercine', '2026-12-26T23:59:00.000Z', FLORES)];
     const { avisar, doCard } = await comServidor({ exibicoes, atracoes: [SABADO], cards: { cardSessao: { name: 'SESSÃO DE SÁBADO 26/12 SP' } } });
