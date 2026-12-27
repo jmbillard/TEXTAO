@@ -142,7 +142,7 @@ const COMUNS = ui(
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
-const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs'];
+const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs', 'dia.cjs', 'meio-dia.cjs'];
 const PRIMEIRA_DA_AJUDA = { 'chegar.cjs': 'abrir-o-card' };
 
 /** Os arquivos que são só de uma bateria (a conferência que ela chama): mexeu neles, roda a bateria. */

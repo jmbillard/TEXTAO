@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -32,9 +32,16 @@ const SEM_CARD = 'Sem Card Fictício 22/12 SP';
 const FESTIVAL = 'Festival Inventado';
 
 let parar: (() => Promise<void>) | null = null;
+// o passo dos Resolvidos é o de hoje: perto da meia-noite, o relógio adiantado em 66 s cairia no dia seguinte
+beforeEach(() => {
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(`${hoje}T12:00:00-03:00`));
+});
 afterEach(async () => {
   await parar?.();
   parar = null;
+  vi.useRealTimers();
 });
 
 async function preparado(env: Record<string, string> = {}, antes: (db: ReturnType<typeof abrirBanco>) => void = () => {}) {
@@ -396,6 +403,8 @@ describe('os Resolvidos das Pendências', () => {
     const s = await preparado();
     const { sai, passo } = await apagar(s);
     expect((await s.post('/api/producoes/devolver', { producao: sai.producao })).status).toBe(200);
+    // o relógio de mentira anda de 20 em 20 ms: sem isto, os dois apagares caem no mesmo instante
+    vi.setSystemTime(Date.now() + 1000);
     expect((await s.post('/api/producoes/apagar', { producao: sai.producao })).status).toBe(200);
     expect(await passoDe(s, passo.id)).toBeUndefined();
     expect(await (await desfazer(s, passo)).json()).toEqual({ erro: 'Este passo já foi desfeito.' });

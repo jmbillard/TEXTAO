@@ -30,6 +30,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
+const { hoje, aoMeioDia } = require('./dia.cjs');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, ehPedidoAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto, semCheckVerde, semRolagemDeLado, irAsPreferencias } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -59,7 +60,6 @@ const GRAVACOES = process.env.GRAVACOES || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
 /* ---------- as datas, sempre em São Paulo ---------- */
-const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const segunda = mais(hoje, -((new Date(`${hoje}T12:00:00Z`).getUTCDay() + 6) % 7));
 const anterior = mais(segunda, -7);
@@ -184,9 +184,8 @@ async function abrir(navegador, url, opcoes, onde = 'pauta', agora = null, quem 
     async antes({ p }) {
       // o relógio do navegador parado (os timers andam): o "agora" do Dia
       if (agora) await p.clock.setFixedTime(agora);
-      // sem um relógio pedido, o relógio andando a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o
-      // de ontem, e o e2e não depende da hora em que roda
-      else if (!relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+      // sem um relógio pedido, o relógio andando a partir do meio-dia de hoje (dia.cjs)
+      else if (!relogio) await aoMeioDia(p);
       // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)
       if (relogio) await p.clock.install({ time: relogio });
     },
@@ -2439,7 +2438,7 @@ async function abrirOCardPelaPauta(navegador, servidor, db) {
     const tela = await abrirTela(navegador, servidor, 'pauta', {
       vocab: VOCAB,
       async antes({ ctx, p }) {
-        await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+        await aoMeioDia(p);
         await comFora(ctx);
       },
     });

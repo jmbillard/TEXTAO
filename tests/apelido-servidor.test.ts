@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp, fazerBackup } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -329,6 +329,10 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
   });
 
   it('na tela de produções: o apelido do roteiro vale para a Produção dele', async () => {
+    // antes do 27/11 da claquete: o ano dela e o "próxima sex" saem do dia de hoje
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
     const db = abrirBanco(':memory:');
     const { ana } = await subir({ db });
     await comData(ana, 'rot-card-6', 'Show Fictício 27/11', ['AO VIVO']);
