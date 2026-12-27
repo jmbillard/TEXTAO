@@ -279,14 +279,15 @@ export function useBolinhasDoTopo() {
     const medir = () => flushSync(() => setCabem(contar()));
     const ro = new ResizeObserver(medir);
     for (const e of [barra, ...barra.children, ...nav.querySelectorAll('.caminho-texto')]) ro.observe(e);
-    // os caminhos de outro papel e o fim do movimento deles (o recuo também anda)
+    // os caminhos de outro papel e o fim do movimento da barra: o recuo dos caminhos anda, e com o movimento reduzido o
+    // vão da barra também muda um quadro depois, sem mudar o tamanho de ninguém
     const mo = new MutationObserver(medir);
     mo.observe(nav, { childList: true });
-    nav.addEventListener('transitionend', medir);
+    barra.addEventListener('transitionend', medir);
     return () => {
       ro.disconnect();
       mo.disconnect();
-      nav.removeEventListener('transitionend', medir);
+      barra.removeEventListener('transitionend', medir);
     };
   }, [bolinhas]);
   return [cabem, setBolinhas] as const;

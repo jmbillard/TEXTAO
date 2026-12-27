@@ -198,6 +198,27 @@ async function confereAsBolinhas(p, onde, quantos) {
   return b.pessoas;
 }
 
+/** A janela na largura pedida, com a barra parada: nenhuma transição correndo e seis quadros seguidos com tudo no mesmo
+    lugar (um tempo fixo não basta na máquina cheia). */
+async function naLargura(p, largura) {
+  await p.setViewportSize({ width: largura, height: 800 });
+  await p.waitForTimeout(250);
+  const parou = await p.evaluate(async (largura) => {
+    const barra = document.querySelector('.barra-topo');
+    const lugares = () => [...barra.querySelectorAll(':scope > *, .caminhos-do-topo > a, .presente')].map((e) => e.getBoundingClientRect()).map((r) => `${r.left},${r.width}`).join(' ');
+    let [antes, iguais] = ['', 0];
+    for (const fim = Date.now() + 10_000; iguais < 6 && Date.now() < fim; ) {
+      await new Promise(requestAnimationFrame);
+      const agora = lugares();
+      const correndo = barra.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition);
+      iguais = innerWidth === largura && agora === antes && !correndo ? iguais + 1 : 0;
+      antes = agora;
+    }
+    return iguais === 6;
+  }, largura);
+  assert.ok(parou, `${largura}: a barra do topo assenta`);
+}
+
 /** A barra cheia: o x da lupa e do perfil em cada tela, nas larguras em que os caminhos e os colegas mal cabem. */
 async function barraCheia(navegador, url, api) {
   const colegas = [];
@@ -210,11 +231,8 @@ async function barraCheia(navegador, url, api) {
       const medir = async (tela, quantos = 0) => {
         const quantas = {};
         for (const largura of [601, 620, 621, 640, 761, 768, 791, 809, 1001]) {
-          await p.setViewportSize({ width: largura, height: 800 });
-          await p.waitForTimeout(250);
-          // mais uns quadros: na máquina cheia, a troca dos nomes ainda pode estar na metade
-          const m = await p.evaluate(async () => {
-            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+          await naLargura(p, largura);
+          const m = await p.evaluate(() => {
             const caixa = (s) => document.querySelector(`.barra-topo ${s}`)?.getBoundingClientRect();
             return { lupa: caixa('.lupa-do-topo').left, perfil: caixa('.perfil').right, caminhos: caixa('.caminhos-do-topo > a:last-child').right, colegas: caixa('.na-fila')?.left, nome: caixa('a.aberto .caminho-nome > span')?.width - caixa('a.aberto .caminho-texto')?.width, sobra: document.documentElement.scrollWidth - innerWidth };
           });
@@ -226,11 +244,9 @@ async function barraCheia(navegador, url, api) {
           (lugares[largura] ??= []).push([tela, m.lupa, m.perfil]);
         }
         // no celular (as larguras acima vão da mais estreita à mais larga), as mesmas iniciais inteiras
-        await p.setViewportSize({ width: 390, height: 800 });
-        await p.waitForTimeout(250);
+        await naLargura(p, 390);
         await confereAsBolinhas(p, `${estilo} 390, ${tela}`, quantos);
-        await p.setViewportSize({ width: 1440, height: 800 });
-        await p.waitForTimeout(250);
+        await naLargura(p, 1440);
         await confereAsBolinhas(p, `${estilo} 1440, ${tela}`, quantos);
         return quantas;
       };
@@ -253,12 +269,10 @@ async function barraCheia(navegador, url, api) {
         const quantas = await medir(`fila com ${quantos}`, quantos);
         // da largura maior para a menor, as mesmas bolinhas: a conta não depende de quantas apareciam antes
         for (const largura of Object.keys(quantas).map(Number).reverse()) {
-          await p.setViewportSize({ width: largura, height: 800 });
-          await p.waitForTimeout(250);
+          await naLargura(p, largura);
           assert.equal((await bolinhasDaFila(p)).pessoas, quantas[largura], `${estilo} ${largura}, a fila com ${quantos}: as mesmas bolinhas, encolhendo ou alargando a janela`);
         }
-        await p.setViewportSize({ width: 1440, height: 800 });
-        await p.waitForTimeout(250);
+        await naLargura(p, 1440);
         // na faixa pintada, a frase vai na tinta dos caminhos fechados (na tinta da página, sumia no azul)
         if (estilo === 'retro') {
           const [frase, caminho] = await p.evaluate(() => ['.na-fila-texto', '.caminhos-do-topo > a:not(.aberto)'].map((x) => getComputedStyle(document.querySelector(`.barra-topo ${x}`)).color));
