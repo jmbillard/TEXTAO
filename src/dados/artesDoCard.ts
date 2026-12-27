@@ -35,6 +35,8 @@ export interface AdaptadorDasArtes {
   pedir(pedido: PedidoDasArtes): Promise<RespostaDasArtes>;
   /** a Produção que o card leu (o em memória do modo sem servidor guarda as artes dela) */
   leu?(lista: { artes: readonly ArteDoCard[]; emDuvida: readonly ArteEmDuvida[] }): void;
+  /** as artes do card como o servidor as tem: a falha deixa a dúvida se o pedido gravou */
+  reler?(): Promise<Pick<ProducaoAberta, 'artesDoCard' | 'artesEmDuvida'>>;
 }
 
 /** A última mudança desfazível das artes (a caixinha do desfazer), com a vez dela (o instante). */
@@ -111,6 +113,8 @@ export interface Opcoes {
   agora?: () => number;
   /** quanto tempo a arte apagada fica à vista para o desfazer (ms) */
   prazoDaApagada?: number;
+  /** quanto um pedido espera pela resposta antes de contar como sem resposta (ms) */
+  prazoDoPedido?: number;
 }
 
 const SEM_RESPOSTA = 'o servidor não respondeu.';
@@ -161,7 +165,7 @@ const comDesigner = (a: ArteDoCard, designer: string, entra: boolean): ArteDoCar
   return designers.length ? { ...sem, designers } : sem;
 };
 
-export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.now, prazoDaApagada = 8000 /* o PRAZO_DO_DESFAZER da caixinha */ }: Opcoes = {}): ArtesDoCard {
+export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.now, prazoDaApagada = 8000 /* o PRAZO_DO_DESFAZER da caixinha */, prazoDoPedido = 20_000 /* o da leitura presa, em ui/aoVivo.ts */ }: Opcoes = {}): ArtesDoCard {
   let estado: EstadoDasArtes = { artes: null, emDuvida: null, apagada: null, desfazer: null };
   const ouvintes = new Set<() => void>();
   const respostas = new Set<Parameters<ArtesDoCard['aoResponder']>[0]>();
@@ -225,6 +229,27 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     adaptador.leu?.(doServidor);
     mostrar();
   };
+  /** Lê as artes do servidor, quando os pedidos a caminho acabarem. Sem rede, as telas releem quando ela volta. */
+  const conferir = () => {
+    if (!adaptador.reler) return;
+    const vale = leitura(conferir);
+    adaptador.reler().then(
+      (l) => vale() && receber(l),
+      () => {},
+    );
+  };
+
+  /** O pedido ao servidor; passado o prazo, conta como sem resposta (o pendurado não prende os da mesma arte). */
+  const pedir = async (pedido: PedidoDasArtes): Promise<RespostaDasArtes> => {
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const passou = new Promise<never>((_, falha) => (relogio = setTimeout(() => falha(new Error(SEM_RESPOSTA)), prazoDoPedido)));
+    try {
+      return await Promise.race([adaptador.pedir(pedido), passou]);
+    } finally {
+      clearTimeout(relogio);
+    }
+  };
+
   /** Uma mudança: na hora na tela, e o pedido, depois dos que já mexem na mesma arte (os das outras seguem juntos). A
       recusa tira só ela da tela. `jaExiste`: a arte incluída já está no card, e a lista é a dele. */
   const agir = async (oQue: string, pedido: PedidoDasArtes, naHora: (l: Lista) => Lista): Promise<Resultado & { jaExiste?: boolean }> => {
@@ -241,12 +266,14 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       const daUltimo = vez.ultimo();
       pendentes.delete(este);
       doServidor = r.aberta && daUltimo ? { artes: r.aberta.artesDoCard ?? [], emDuvida: r.aberta.artesEmDuvida ?? [] } : naHora(base());
+      // a resposta do último chegou antes desta: pode não ter o que esta gravou
+      if (!daUltimo && aCaminho === 1) porReler.add(conferir);
       mostrar();
       if ((r.aberta && daUltimo) || r.producao) for (const f of [...respostas]) f({ aberta: daUltimo ? (r.aberta ?? null) : null, producao: r.producao });
     };
     try {
       if (antes.length) await Promise.all(antes);
-      const r = await adaptador.pedir(pedido);
+      const r = await pedir(pedido);
       chegou(r);
       return { ok: true, aviso: r.aviso ?? '' };
     } catch (e) {
@@ -255,6 +282,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       if (jaExiste) chegou(corpo);
       else {
         pendentes.delete(este);
+        porReler.add(conferir);
         mostrar();
       }
       return { ok: false, jaExiste, aviso: `Não ${oQue}: ${e instanceof Error && e.message ? e.message : SEM_RESPOSTA}` };
@@ -312,6 +340,8 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
   const devolver = (d: Extract<DesfazerDasArtes, { tipo: 'apagou' }>) => {
     largarApagada();
     guardar(null);
+    // incluída de novo depois de apagada: já está no card
+    if (temArte(lista().artes, d.arte.nome)) return Promise.resolve(NADA);
     return agir('devolveu a arte', { tipo: 'arte', arte: d.arte.nome, acao: 'voltar' }, comArtes((l) => (temArte(l, d.arte.nome) ? [...l] : [...l.slice(0, d.lugar), d.arte, ...l.slice(d.lugar)]))).then(so);
   };
 
