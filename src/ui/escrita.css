@@ -626,10 +626,9 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
   /* a margem da visão Folha, igual dos dois lados em todas as visões; a última coluna encosta nela */
   .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; margin: 0; padding-inline: 88px; border: 0; box-shadow: none; min-height: 0; }
   .pagina-escrita .escrita .folha-escrita .texto-escrita[data-visao='colunas'] > p:not([data-coluna='video']) { padding-right: 0; }
-  /* o exemplo do campo vazio não vai para o papel (e saía cortado) */
-  /* o campo guarda a altura medida na tela e cortava o título: no papel vai o texto, em quantas linhas precisar */
   /* escondidos sem sair da árvore: com `display: none` a entrada deles recomeçava ao fechar a impressão */
   .margem-dos-tipos, .margem-dos-tipos * { visibility: hidden !important; }
+  /* o campo guarda a altura medida na tela e cortava o título: no papel vai o texto, em quantas linhas precisar */
   .folha-escrita textarea.folha-escrita-titulo { position: absolute; visibility: hidden; }
   /* o que é só da tela: o aviso dos palpites e o exemplo do trecho vazio */
   .pagina-escrita .linha-dos-palpites-vaga { display: none !important; }
