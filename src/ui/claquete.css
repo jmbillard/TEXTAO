@@ -78,7 +78,7 @@
   .claquete .quadro { padding: 2px 0 6px; }
   .claquete .campo-c.nome { padding-inline: 14px; }
   .claquete .claquete-campos > .campo-c { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 6px 14px; border: 0; box-shadow: 0 -1px 0 color-mix(in srgb, currentColor 18%, transparent); }
-  .claquete .claquete-campos > .campo-c > small { margin: 0; font: 400 14px var(--sans); letter-spacing: 0; text-transform: none; opacity: 0.72; }
+  .claquete .claquete-campos > .campo-c > small { flex: none; margin: 0; font: 400 14px var(--sans); letter-spacing: 0; text-transform: none; opacity: 0.72; }
   .claquete .claquete-campos > .campo-c > :not(small) { min-width: 0; text-align: right; font: 600 15px/1.3 var(--sans); }
   .claquete-da-escrita .claquete-campos > .campo-c[data-palpite] { background: color-mix(in srgb, var(--claquete-falta) 14%, transparent); }
   .claquete-da-escrita .claquete-redator { font-family: var(--sans) !important; }

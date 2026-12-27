@@ -130,6 +130,8 @@
 .vitrine-palco .janela-veu { overflow: visible; padding-bottom: 40px; }
 /* #612: a folha de escrita da vitrine, ao lado da Dock, na altura do texto */
 .vitrine-folha-fila { display: flex; align-items: flex-start; gap: 16px; }
+/* no celular, a folha embaixo da Dock: ao lado, uma letra por linha */
+@media (max-width: 700px) { .vitrine-folha-fila { flex-direction: column; } .vitrine-folha.folha-escrita { flex: none; width: 100%; box-sizing: border-box; } }
 .vitrine-folha.folha-escrita { position: relative; flex: 1 1 300px; align-self: flex-start; min-height: 0; padding: 36px 40px 40px; }
 /* o LinkQuebrado ocupa a página: na vitrine, só a altura dele */
 .vitrine-palco .lq-pagina { min-height: 0; padding: 8px 0; }
@@ -142,8 +144,9 @@
    cortada. A lateral do roteiro (280 px no mínimo), o cartão das Pendências, os campos da ficha do filme e o bloco do Hoje
    (com o recuo que o `.hoje-arranjo` dá) */
 .vitrine-lateral { width: 280px; }
-/* a Dock mede o que sobra da janela até o rodapé da escrita; na Vitrine, embaixo na página, sobraria nada */
-.vitrine-palco .dock-do-editor { max-height: none !important; }
+/* a Dock mede o que sobra da janela até o rodapé da escrita e acompanha a rolagem: na Vitrine, embaixo na página, sairia
+   cortada, e no celular ficaria por cima da folha */
+.vitrine-palco .dock.dock-do-editor { position: relative; top: auto; max-height: none !important; }
 .vitrine-palco > .atalhos-do-rodape { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
 /* as bolas de Natal ficam penduradas embaixo do logo */
 .vitrine-logo { padding-bottom: 24px; }

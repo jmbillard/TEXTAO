@@ -1727,7 +1727,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   DialogoDoArquivo: {
     grupo: 'campos',
     variacoes: [
-      v('um vídeo da rede, aberto pelo lápis', () => <DialogoDoArquivoNaVitrine caminho={'\\\\servidor-ficticio\\EDICAO\\NOVELA DO VENTO\\SERIE_EPISODIO_03_v2.mxf'} />, { largo: true }),
+      v('um vídeo da rede, aberto pelo lápis', () => <DialogoDoArquivoNaVitrine caminho={'\\\\servidor-ficticio\\EDICAO\\NOVELA DO MAR\\SERIE_EPISODIO_03_v2.mxf'} />, { largo: true }),
       v('a pasta deste computador (o aviso)', () => <DialogoDoArquivoNaVitrine caminho={'C:\\Users\\exemplo\\Videos\\SERIE_EPISODIO_03_v2.mxf'} />, { largo: true }),
     ],
   },
