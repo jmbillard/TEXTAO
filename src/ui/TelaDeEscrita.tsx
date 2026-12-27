@@ -580,7 +580,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
   const mudarTitulo = (t: string) => {
     const inteira = /\d{1,2}\/\d{1,2}\s*$/.test(t.trim());
     const praca = inteira && !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
-    nucleo.mudarMeta({ titulo: t, ...(praca ? { praca } : {}), ...exibicaoDoTitulo(t) });
+    nucleo.mudarMeta({ titulo: t, ...(praca ? { praca } : {}), ...exibicaoDoTitulo(t, new Date(), metaDeAgora().dataExibicao) });
   };
   /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
   const irAoTitulo = () => {

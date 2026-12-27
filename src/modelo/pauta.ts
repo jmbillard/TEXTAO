@@ -8,6 +8,7 @@ import type { CaminhosDaArte } from './caminhosDaArte';
 import type { ForaNaPauta } from './ausencias.ts';
 import type { DesignNaPauta, EscalaNaPauta } from './escalaNaPauta.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import { MAIS_PERTO, noAnoDaReferencia } from './anoDaData.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
@@ -367,22 +368,15 @@ export function versoesNaOrdem<V extends { codigo: string }>(versoes: readonly V
 
 /**
  * A data da versão: a escrita na claquete (dia e mês), no ano que a deixa mais perto do dia da linha (a claquete de
- * janeiro numa pauta de dezembro é do ano seguinte); sem ela, o dia da linha. null quando nenhum dos dois é data.
+ * janeiro numa pauta de dezembro é do ano seguinte) ou, sem ele, de hoje; sem data na claquete, o dia da linha. null
+ * quando nenhum dos dois é data.
  */
 export function dataDaVersao(claquete: string, diaDaLinha: string): Date | null {
   const linha = DIA_ISO.test(diaDaLinha) ? new Date(`${diaDaLinha}T12:00:00Z`) : null;
   const daLinha = linha && !Number.isNaN(linha.getTime()) ? linha : null;
   const lida = lerDataDaClaquete(claquete);
-  if (!lida) return daLinha;
-  const ano = daLinha?.getUTCFullYear() ?? new Date().getUTCFullYear();
-  const perto = (d: Date) => Math.abs(d.getTime() - (daLinha ?? d).getTime());
-  return (
-    [ano - 1, ano, ano + 1]
-      .map((a) => new Date(Date.UTC(a, lida.mes - 1, lida.dia, 12)))
-      // 29/2 fora do ano bissexto não é data
-      .filter((d) => d.getUTCDate() === lida.dia)
-      .sort((a, b) => perto(a) - perto(b))[0] ?? daLinha
-  );
+  const escrita = lida && noAnoDaReferencia(lida.dia, lida.mes, daLinha ? diaDaLinha : diaEmSaoPaulo(), MAIS_PERTO);
+  return escrita ? new Date(`${escrita}T12:00:00Z`) : daLinha;
 }
 
 /** A etiqueta de um código no padrão: o significado do universo (#442); nas letras N, P, D e M com o de fábrica, a

@@ -18,7 +18,10 @@ versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. A p
 Claquete: cada praça nasce como outra Claquete, e cards de praças diferentes (o filme e a sessão que o passa) podem
 ser **associados** à mesma Claquete. O **nome da claquete** é
 o texto que a identifica para as pessoas: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
-O nome não tem ano e pode se repetir de um ano para o outro; o id não. Fora do PROMeiro (Teable, Trello) só existe o
+O nome não tem ano e pode se repetir de um ano para o outro; o id não. O ano da data é o do dia de
+referência (o da entrada da Produção ou, sem ele, hoje); a data que ficaria mais de 9 meses à frente é do ano anterior, e a
+que passou há mais de 6 meses, do seguinte. "26/12" lido em 1º de janeiro é do dezembro que passou; "5/12" lido em maio, do
+dezembro que vem. Na pauta, vale o ano mais perto do dia da linha. Fora do PROMeiro (Teable, Trello) só existe o
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
 Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
 data, a **letra da chamada** e a **versão do roteiro** (o versionamento: "D", "B V2"); nada mais vira dado (#334): nem
@@ -30,7 +33,7 @@ que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versã
 "data a confirmar" e pede "Confirme a data", com as leituras possíveis como botões ("26/12?", "12/2?", #346; um toque
 confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela aparece como "5/6"). O **período**
 "26_12 a 10_1" (também com "-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1") e vira o ano; o do mesmo mês,
-"8 A 20/9", também é período, e o dos dias ligados por "e" também (#405): "FDS(ESPORTE)5 E 6/12" (também "5e6/12" ou
+"8 A 20/9", também é período ("28 A 3/1", com o dia do começo maior que o do fim, começa no mês de antes, em 28/12), e o dos dias ligados por "e" também (#405): "FDS(ESPORTE)5 E 6/12" (também "5e6/12" ou
 "5 e 6/12") é o período de 5/12 a 6/12, e "5, 6 E 7/12" vai do primeiro ao último dia. O período vale se qualquer parte
 dele cruza a janela, e não só pelo começo (#346: com hoje em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
 agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
