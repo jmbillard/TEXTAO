@@ -29,6 +29,17 @@ export function useTema(): Tema {
   return useSyncExternalStore(assinarTema, agora, agora);
 }
 
+/** No papel, as cores são sempre as do claro: o escuro imprimia o texto em cinza. A escolha volta depois da impressão. */
+export function ligarPapelNoClaro() {
+  const raiz = document.documentElement;
+  let antes: string | null = null;
+  window.addEventListener('beforeprint', () => {
+    antes = raiz.getAttribute('data-theme');
+    raiz.setAttribute('data-theme', 'light');
+  });
+  window.addEventListener('afterprint', () => (antes === null ? raiz.removeAttribute('data-theme') : raiz.setAttribute('data-theme', antes)));
+}
+
 export function aplicarTema(tema: Tema) {
   const raiz = document.documentElement;
   if (tema === 'sistema') raiz.removeAttribute('data-theme');
