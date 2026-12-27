@@ -44,6 +44,8 @@ describe('diaDaFoto: o dia da aba, lido da grade', () => {
 
   it('a data da grade vale mais que a pista; a que não existe não conta', () => {
     expect(diaDaFoto([['31/02/2026', '27/11/2026']], '2026-11-20')).toBe(SEXTA);
+    expect(diaDaFoto([['32/01/2026', '27/11/2026']], null)).toBe(SEXTA);
+    expect(diaDaFoto([['32/01/2026']], '2026-11-32')).toBeNull();
   });
 });
 

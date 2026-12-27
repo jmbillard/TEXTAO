@@ -65,6 +65,38 @@ describe('Artes do card', () => {
     }
   });
 
+  it.each([
+    ['apagar', 'LETTERING', (a: ReturnType<typeof criarArtesDoCard>) => a.apagar('LETTERING'), ['VINHETA', 'LETTERING']],
+    ['apagar com vários itens', 'GC', (a: ReturnType<typeof criarArtesDoCard>) => a.apagar('GC + TARJA'), ['VINHETA', 'LETTERING', 'GC']],
+    ['mudar o nome', 'LETTERING', (a: ReturnType<typeof criarArtesDoCard>) => a.renomear('LETTERING', 'CARTELA'), ['VINHETA', 'CARTELA', 'LETTERING']],
+  ])('incluir a arte com o %s dela a caminho: a inclusão vale, e a tela bate com o servidor', async (oQue, nome, tirar, esperadas) => {
+    const inicial = () => [arte('VINHETA'), arte('LETTERING'), ...(oQue === 'apagar com vários itens' ? [{ ...arte('GC + TARJA'), itens: ['GC', 'TARJA'] }] : [])];
+    const memoria = adaptadorEmMemoria({ artes: inicial() });
+    let segue = () => {};
+    const devagar = new Promise<void>((ok) => (segue = ok));
+    let primeiro = true;
+    // o servidor só tira a arte quando o primeiro pedido segue; até lá, incluir a mesma responde que ela já está
+    const pedir: typeof memoria.pedir = async (p) => {
+      if (primeiro) {
+        primeiro = false;
+        await devagar;
+      } else if (p.tipo === 'arte' && p.acao === 'incluir' && memoria.ler().artes.some((a) => [a.nome, ...a.itens].includes(p.arte)))
+        throw Object.assign(new Error('Essa arte já está na Produção.'), { status: 409, corpo: { aberta: aberta([...memoria.ler().artes]) } });
+      return memoria.pedir(p);
+    };
+    const artes = criarArtesDoCard({ pedir });
+    artes.receber(aberta(inicial()));
+    const tirando = tirar(artes);
+    const incluindo = artes.incluir(nome);
+    expect(nomes(artes.ler().artes)).toContain(nome);
+    await new Promise((ok) => setTimeout(ok, 0));
+    segue();
+    expect((await tirando).ok).toBe(true);
+    expect(await incluindo).toEqual({ ok: true, aviso: '' });
+    expect(nomes(memoria.ler().artes)).toEqual(esperadas);
+    expect(artes.ler().artes).toEqual(memoria.ler().artes);
+  });
+
   it('a recusa volta a lista ao que era e entrega o aviso pronto', async () => {
     const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA')] });
     const artes = criarArtesDoCard(servidor);

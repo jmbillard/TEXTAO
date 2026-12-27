@@ -152,6 +152,8 @@ describe('lerOColado: a ausência', () => {
     ['FOLGA COMP', { tipo: 'folga', ate: null, observacao: 'comp' }],
     ['folga aniver', { tipo: 'folga', ate: null, observacao: 'aniver' }],
     ['LICENÇA MÉDICA', { tipo: 'licenca', ate: null, observacao: 'médica' }],
+    ['FÉRIAS ATÉ 32/6', { tipo: 'ferias', ate: null, observacao: 'até 32/6' }],
+    ['FOLGA - RETORNO DIA 5/13', { tipo: 'folga', ate: null, observacao: 'retorno dia 5/13' }],
     ['FÉRIAS - RETORNO DIA 2/1.', { tipo: 'ferias', ate: '2027-01-01', observacao: '' }],
   ])('"%s" no horário', (hora, ausencia) => {
     expect(umBloco({ hora }).ausencia).toMatchObject(ausencia);
