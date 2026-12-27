@@ -10,4 +10,6 @@ emPartes({
   entrada: __filename,
   pasta: `${__dirname}/card-texto`,
   partes: ['texto-no-card', 'texto-pronto', 'texto-largo', 'descricao-acima-do-roteiro', 'sem-arquivo-no-card', 'rolagem-do-card', 'linha-do-tempo-sobe', 'roteiro-recolhido-no-celular'],
+  // mede o tempo do primeiro pedido (abaixo de 50 ms): ao lado das outras partes, a conta não é do app
+  sozinhas: ['texto-pronto'],
 });
