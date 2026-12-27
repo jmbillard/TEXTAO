@@ -1,8 +1,8 @@
 // Ponta a ponta da troca Marcações ⇄ Original na revisão (#306), rodado à parte do vitest: `npm run e2e:troca-do-original`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede), guarda como
-// original de um roteiro um .docx dos fixtures e abre a revisão. Nos 5 estilos, no claro e no escuro (na conferência, só o Clássico no claro; o resto roda no modo
-// visual, #554):
+// original de um roteiro um .docx dos fixtures e abre a revisão. No computador e no celular, nos 5 estilos, no claro e no escuro (na conferência, só o Clássico no claro;
+// o resto roda no modo visual, #554):
 //   - no Original, sai a folha de trás (o papel, a borda e a sombra da folha): fica só a página do Word, na largura da
 //     coluna (com a proporção da página), sem nada vazar da tela e sem barra de rolagem sobre canto arredondado;
 //   - o seletor do canto fica no lugar, sobre a página do Word, sem cobrir nenhuma linha do texto dela.
@@ -11,16 +11,17 @@
 // movimento reduzido, a troca é direta.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:troca-do-original
-// Com QUADROS=pasta, grava os quadros da troca (o screencast do Chromium).
+// Com QUADROS=pasta, grava os quadros da troca (o screencast do Chromium); com CAPTURAS=pasta, a tela nas duas vistas.
 const { readFileSync } = require('node:fs');
+const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { movimentoDaVaga, vagaSemSalto, rolagemNosCantos } = require('./coerencia.cjs');
 const { variantes, ESTILOS } = require('./variantes.cjs');
 
-let chromium;
+let chromium, devices;
 try {
-  ({ chromium } = require('playwright'));
+  ({ chromium, devices } = require('playwright'));
 } catch {
   console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:troca-do-original');
   process.exit(2);
@@ -31,6 +32,9 @@ const LIA = 'lia.moraes@exemplo.com';
 const ID = 'trocaoriginal1';
 const ARQUIVO = 'Encontro_27_10.docx';
 const QUADROS = process.env.QUADROS || '';
+const CAPTURAS = process.env.CAPTURAS || '';
+if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+const foto = async (p, nome) => CAPTURAS && p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 const h = { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA };
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -77,6 +81,7 @@ function medirOriginal() {
     pagina: pg && { left: pg.left, right: pg.right, top: pg.top, width: pg.width, height: pg.height },
     nPaginas: paginas.length,
     seletorNaPagina: !!pg && sel.left >= pg.left && sel.right <= pg.right && sel.top >= pg.top && sel.bottom <= pg.bottom,
+    seletorAcimaDaPagina: !!pg && sel.bottom <= pg.top + 0.5,
     linhasCobertas: linhas.filter((l) => cruza(l, sel)).length,
     vaza: document.documentElement.scrollWidth > window.innerWidth,
   };
@@ -92,10 +97,12 @@ async function principal() {
   };
   try {
     await semear(amb.api);
-    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
+    const APARELHOS = ['computador', 'celular'];
+    for (const { estilo, tema: modo, aparelho } of variantes({ temas: ['claro', 'escuro'], aparelhos: APARELHOS, estilos: ESTILOS, sempre: { aparelhos: APARELHOS } })) {
+      const celular = aparelho === 'celular';
       await fetch(`${amb.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) });
-      const nome = `${estilo} ${modo}`;
-      const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: modo === 'escuro' ? 'dark' : 'light', locale: 'pt-BR', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      const nome = `${estilo} ${modo} ${aparelho}`;
+      const ctx = await navegador.newContext({ ...(celular ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), colorScheme: modo === 'escuro' ? 'dark' : 'light', locale: 'pt-BR', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
       await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
       const p = await ctx.newPage();
       const erros = [];
@@ -105,17 +112,29 @@ async function principal() {
       await botao(p, 'original').click();
       await p.waitForSelector('.visor-docx .docx-page', { timeout: 60000 });
       await p.waitForTimeout(900);
+      await foto(p, `${estilo}-${modo}-${aparelho}-original`);
       const m = await p.evaluate(medirOriginal);
       conferir(m.fundo && m.sombra === 'none', `${nome}: no Original, sem a folha de trás (o fundo ${m.fundo ? 'some' : 'continua'}, a sombra ${m.sombra})`);
       conferir(!m.textoVisivel, `${nome}: as Marcações saíram da tela`);
       conferir(!!m.pagina && m.pagina.left >= m.folha.left - 0.5 && m.pagina.right <= m.folha.right + 0.5 && m.pagina.width >= m.folha.largura - 12, `${nome}: a página do Word na largura da coluna (${Math.round(m.pagina?.width)} de ${m.folha.largura} px)`);
       conferir(!!m.pagina && Math.abs(m.pagina.height / m.pagina.width - 297 / 210) < 0.12, `${nome}: a página com a proporção dela (${m.pagina && (m.pagina.height / m.pagina.width).toFixed(3)})`);
-      conferir(m.seletorNaPagina && m.linhasCobertas === 0, `${nome}: o seletor no canto, sobre a página, sem cobrir o texto (${m.linhasCobertas} linhas cobertas)`);
+      // no celular, a página começa embaixo do canto (o --altura-do-canto é 0 no estilos.css)
+      conferir((celular ? m.seletorAcimaDaPagina : m.seletorNaPagina) && m.linhasCobertas === 0, `${nome}: o seletor no canto, ${celular ? 'acima da' : 'sobre a'} página, sem cobrir o texto (${m.linhasCobertas} linhas cobertas)`);
       conferir(!m.vaza, `${nome}: nada vaza da tela`);
       const cantos = await rolagemNosCantos(p);
       conferir(cantos.length === 0, `${nome}: nenhuma barra de rolagem sobre canto arredondado${cantos.length ? `: ${cantos.join(' | ')}` : ''}`);
 
-      if (estilo === 'classico' && modo === 'claro') {
+      // nas Marcações, a folha volta a ser papel
+      await botao(p, 'texto').click();
+      await p.locator('.vista-do-texto:not([hidden])').waitFor();
+      await p.waitForTimeout(600);
+      await foto(p, `${estilo}-${modo}-${aparelho}-marcacoes`);
+      const papel = await p.locator('.folha').first().evaluate((f) => ({ cor: getComputedStyle(f).backgroundColor, pontos: getComputedStyle(f).backgroundImage }));
+      conferir(!/rgba\(0, 0, 0, 0\)|transparent/.test(papel.cor) && (estilo !== 'classico' || papel.pontos.includes('radial-gradient')), `${nome}: nas Marcações, a folha com o papel (${papel.cor})${estilo === 'classico' ? ' e os pontos' : ''}`);
+      await botao(p, 'original').click();
+      await p.waitForTimeout(900);
+
+      if (estilo === 'classico' && modo === 'claro' && !celular) {
         // pelo clique: o Original fecha a vaga dele e as Marcações abrem a delas
         const volta = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => botao(p, 'texto').click() });
         const ruinsVolta = vagaSemSalto(volta);
