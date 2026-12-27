@@ -185,6 +185,10 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
 
   // ---- a Fila: o card da agenda (o Roteiro), com o apelido no mesmo menu
   {
+    // a Agenda por exibição não mostra o card sem data (f693c7cd), e só o roteiro 'enviado' entra nela: o roteiro da
+    // Festa ganha a data da claquete e o estado de um envio de verdade
+    db.prepare("UPDATE envios SET estado = 'enviado' WHERE roteiro_id = ?").run(ID);
+    db.prepare("UPDATE roteiros SET meta = json_set(meta, '$.dataExibicao', ?) WHERE id = ?").run(new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), ID);
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer');
     // #379: a Agenda da fila é a sanfona da semana; o dia fechado só tem os minicards de ver. O dia da Festa abre antes,
     // pelo cabeçalho (o dia dela pelo minicard; sem ele à vista, o da claquete)
