@@ -142,6 +142,11 @@
    cortada. A lateral do roteiro (280 px no mínimo), o cartão das Pendências, os campos da ficha do filme e o bloco do Hoje
    (com o recuo que o `.hoje-arranjo` dá) */
 .vitrine-lateral { width: 280px; }
+/* a Dock mede o que sobra da janela até o rodapé da escrita; na Vitrine, embaixo na página, sobraria nada */
+.vitrine-palco .dock-do-editor { max-height: none !important; }
+.vitrine-palco > .atalhos-do-rodape { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
+/* as bolas de Natal ficam penduradas embaixo do logo */
+.vitrine-logo { padding-bottom: 24px; }
 .vitrine-palco > .pd-tela, .vitrine-palco > .falta-linha { width: 100%; max-width: 860px; margin: 0; }
 .vitrine-ficha { width: 100%; max-width: 360px; margin: 0; }
 .vitrine-hoje { --recuo: 18px; width: 100%; }

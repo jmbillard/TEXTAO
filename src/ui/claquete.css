@@ -45,7 +45,7 @@
 .claquete-da-revisao .claquete-nome-campo:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
 .claquete-resumo { margin: 0; padding-top: 6px; font: 500 12.5px/1.35 var(--sans); opacity: 0.72; overflow-wrap: anywhere; }
 .claquete-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
-.claquete-campos > .campo-c.largo { grid-column: 1 / -1; }
+.claquete-campos > .campo-c.largo, .claquete-da-revisao .claquete-campos > .campo-c { grid-column: 1 / -1; }
 /* a classificação é o último campo, sozinha na linha: com as duas colunas, "classificação?" sai inteiro */
 .claquete-campos > .campo-c:has(.claquete-classificacao) { grid-column: 1 / -1; }
 /* a duração divide a linha com a praça: na lateral de 280 px, "duração?" passava 2 px */

@@ -91,6 +91,8 @@ async function capturarModo(b, s, modo, pecas, reduzido) {
     await p.evaluate((id) => {
       document.querySelector('[data-foto]')?.removeAttribute('data-foto');
       document.getElementById(`peca-${id}`).setAttribute('data-foto', '');
+      // a peça mudou de lugar: o que se prende à janela (o sinal do Juntar) mede de novo na rolagem
+      dispatchEvent(new Event('scroll'));
     }, peca.id);
     await p.waitForTimeout(150);
     // o elemento inteiro, também o mais alto que a janela

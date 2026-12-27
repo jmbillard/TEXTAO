@@ -245,7 +245,7 @@ function SinalNaVitrine({ outraPraca = false }: { outraPraca?: boolean }) {
     const el = alvo.current!;
     const mostrar = () => {
       const r = el.getBoundingClientRect();
-      mudar.current?.({ alvo: el, ponteiro: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, toque: false, contou: 1200, conta: 1, outraPraca, aviso: outraPraca });
+      mudar.current?.({ alvo: el, ponteiro: { x: r.left + r.width / 4, y: r.top + r.height / 2 }, toque: false, contou: 1200, conta: 1, outraPraca, aviso: outraPraca });
     };
     mostrar();
     // a página da vitrine rola: o sinal é preso à janela
@@ -407,7 +407,7 @@ const ORIGEM_DE_EXEMPLO: OrigemDoTc = (t) => ({ origem: t.origem || 'SERIE_EPISO
 function DecupagemNaLateralDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
   const [recolhida, setRecolhida] = useState(false);
   return (
-    <div style={{ height: 420, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ maxHeight: 420, display: 'flex', flexDirection: 'column' }}>
       <CartaoDaDecupagem editor={null} lida={lida} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} arrasta={false} origem={origem} />
     </div>
   );
@@ -1223,7 +1223,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('no caminho aberto do topo', () => <ComValor<'hoje' | 'producoes'> inicial="producoes">{(a, m) => <CaminhosDoTopo atual={a} hoje={() => m('hoje')} producoes={() => m('producoes')} pauta={nada} />}</ComValor>, { largo: true })],
   },
   VoceAMao: { grupo: 'mao', variacoes: [v('o "você"', () => <span>Ana Exemplo <VoceAMao /></span>)] },
-  RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>qui 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sex 5 <RelativoAMao rel="amanhã" /></span>)] },
+  RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>sex 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sáb 5 <RelativoAMao rel="amanhã" /></span>)] },
   MarcaTexto: { grupo: 'mao', variacoes: [v('o grifo', () => <MarcaTexto>Show da Noite</MarcaTexto>), v('outro traço', () => <MarcaTexto traco={2}>Festa na Praça</MarcaTexto>)] },
   GrifoDaPrioridade: {
     grupo: 'mao',
@@ -1579,7 +1579,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('grade de ícones', () => <ComValor inicial="megafone">{(e, m) => <EscolhaNoBalao grade rotulo="Ícone de Internacional" titulo="Ícone" subtitulo="Internacional" valor={e} escolher={m} opcoes={OPCOES_DO_ICONE} largura={260} />}</ComValor>),
     ],
   },
-  BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
+  BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar classeDoBotao="botao-icone" botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
   Dica: {
     grupo: 'baloes',
     variacoes: [
@@ -1609,7 +1609,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  BalaoDeInfo: { grupo: 'baloes', variacoes: [v('o "i"', () => <BalaoDeInfo rotulo="Como funciona" textos={['O prazo é de quem criou a produção.', 'O sugerido vem dos parecidos.']} />)] },
+  BalaoDeInfo: { grupo: 'baloes', variacoes: [v('o balão de fala', () => <BalaoDeInfo rotulo="Como funciona" textos={['O prazo é de quem criou a produção.', 'O sugerido vem dos parecidos.']} />)] },
   SeletorDeAtracao: {
     grupo: 'baloes',
     variacoes: [
@@ -1695,11 +1695,11 @@ export const VITRINE: Record<string, NaVitrine> = {
   CampoDeCaminho: {
     grupo: 'campos',
     variacoes: [
-      v('o campo', () => <ComValor inicial="{atracao}\\{claquete}">{(c, m) => <CampoDeCaminho rotulo="O output" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
+      v('o campo', () => <ComValor inicial="{atracao}\{claquete}">{(c, m) => <CampoDeCaminho rotulo="O output" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
       v('em linhas', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor></div>, { largo: true }),
       v('em linhas, com o botão dentro', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor></div>, { largo: true }),
       v('com o palpite incerto', () => <div className="vitrine-caminho"><ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor></div>, { largo: true }),
-      v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\\{atracao}\\{claquete}" />, { largo: true }),
+      v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\{atracao}\{claquete}" />, { largo: true }),
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <div className="ficha-filme-campos vitrine-ficha vitrine-ficha-larga"><CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} /></div>), v('número', () => <div className="ficha-filme-campos vitrine-ficha"><CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} /></div>)] },
@@ -1755,12 +1755,9 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'campos',
     variacoes: [
       v('quebra e cresce', () => (
-        <div className="claquete" style={{ maxWidth: 260 }}>
-          <div className="campo-c">
-            <small>Claquete</small>
-            <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
-          </div>
-        </div>
+        <NaClaquete rotulo="Claquete">
+          <ComValor inicial="FESTA_NA_PRACA(ORQUESTRA_NO_CORETO)25/12">{(t, m) => <CampoQueQuebra value={t} onChange={m} placeholder="NOME DA CHAMADA" aria-label="Claquete" />}</ComValor>
+        </NaClaquete>
       )),
       v('com o espelho, a pílula por baixo do texto', () => (
         <div className="etapa-linha" style={{ maxWidth: 260 }}>
@@ -1804,7 +1801,7 @@ export const VITRINE: Record<string, NaVitrine> = {
         <ListaDeAchados
           itens={['Show da Noite 05/12 SP', 'Festa na Praça 06/12 RJ']}
           chave={(x) => x}
-          linha={(x) => <button type="button" className="achado-linha"><BolinhaDeEstado estado="produzindo" /> {x}</button>}
+          linha={(x) => <button type="button" className="botao-texto"><BolinhaDeEstado estado="produzindo" /> {x}</button>}
           titulo="2 produções com «a»"
           dica="Enter abre a primeira"
           nada={null}
@@ -1980,8 +1977,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   ReguaDoTempo: {
     grupo: 'card',
     variacoes: [
-      v('locução e sonora', () => <ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 30, palpite: false }} ir={nada} />, { largo: true }),
-      v('passou da duração', () => <ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 20, palpite: false }} ir={nada} />, { largo: true }),
+      v('locução e sonora', () => <div className="vitrine-lateral"><ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 30, palpite: false }} ir={nada} /></div>, { largo: true }),
+      v('passou da duração', () => <div className="vitrine-lateral"><ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 20, palpite: false }} ir={nada} /></div>, { largo: true }),
       v('o número (TempoEmNumero)', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: false }} />),
       v('o número com a duração do texto', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: true }} />),
     ],
@@ -2083,7 +2080,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('o período por extenso (a forma inteiro)', () => <span>{textoDaExibicao('Festa na Praça 26/12 A 10/1 SP', '2026-12-26')}</span>),
     ],
   },
-  SeletorDeDias: { grupo: 'listas', variacoes: [v('a semana de hoje, com os três estados', () => <ComValor inicial={HOJE}>{(dia, m) => <SeletorDeDias dia={dia} hoje={HOJE} semana={SEMANA_DO_MONTAR} irPara={m} />}</ComValor>, { largo: true })] },
+  SeletorDeDias: { grupo: 'listas', variacoes: [v('a semana de hoje, com os três estados', () => <ComValor inicial={HOJE}>{(dia, m) => <div className="vitrine-inteira"><SeletorDeDias dia={dia} hoje={HOJE} semana={SEMANA_DO_MONTAR} irPara={m} /></div>}</ComValor>, { largo: true })] },
   EstadoDoDia: {
     grupo: 'listas',
     variacoes: [
@@ -2098,8 +2095,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   TopoDoDia: {
     grupo: 'listas',
     variacoes: [
-      v('hoje', () => <TopoDoDia d={{ iso: HOJE, diaDaSemana: 'qui', numero: 4, marca: 'hoje', fimDeSemana: false, cards: [] }} />),
-      v('outro dia', () => <TopoDoDia d={{ iso: '2026-12-06', diaDaSemana: 'sáb', numero: 6, marca: '', fimDeSemana: true, cards: [] }} />),
+      v('hoje', () => <TopoDoDia d={{ iso: HOJE, diaDaSemana: 'sex', numero: 4, marca: 'hoje', fimDeSemana: false, cards: [] }} />),
+      v('outro dia', () => <TopoDoDia d={{ iso: '2026-12-06', diaDaSemana: 'dom', numero: 6, marca: '', fimDeSemana: true, cards: [] }} />),
     ],
   },
   NumeroQueConta: { grupo: 'listas', variacoes: [v('o número', () => <NumeroQueConta valor={7} um="card" varios="cards" />)] },
@@ -2222,7 +2219,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
 
   // ---------------------------------------------------------------- topo e cenas
-  Marca: { grupo: 'topo', variacoes: [v('Marca', () => <Marca />), v('MarcaDoTopo', () => <MarcaDoTopo hoje={nada} />)] },
+  Marca: { grupo: 'topo', variacoes: [v('Marca', () => <Marca />), v('MarcaDoTopo', () => <div className="vitrine-logo"><MarcaDoTopo hoje={nada} /></div>)] },
   CaminhosDoTopo: {
     grupo: 'topo',
     variacoes: [v('na Designer', () => <ComValor<'hoje' | 'producoes'> inicial="producoes">{(a, m) => <CaminhosDoTopo atual={a} hoje={() => m('hoje')} producoes={() => m('producoes')} pauta={nada} />}</ComValor>, { largo: true })],
@@ -2244,7 +2241,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   CardAberto: { grupo: 'card', sem: 'É a moldura do card aberto: sai pelo corpo da página, cobre a tela e cresce do card clicado.' },
   ProducaoAberta: { grupo: 'card', sem: SERVIDOR('a Produção (o card aberto universal)') },
   CardResumido: { grupo: 'card', sem: SERVIDOR('o roteiro e a Produção do card da agenda') },
-  PosicaoDoDia: { grupo: 'listas', variacoes: [v('com claquete, info e aviso; e sem editor', () => <PosicoesDaVitrine />, { largo: true })] },
+  PosicaoDoDia: { grupo: 'listas', variacoes: [v('com claquete, info e aviso; e sem editor', () => <div className="vitrine-inteira"><PosicoesDaVitrine /></div>, { largo: true })] },
   GrupoDaColuna: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (os quatro grupos e o arrastar para os turnos)') },
   EsperaDaTela: { grupo: 'avisos', sem: 'Só aparece no instante em que o módulo de uma tela sob demanda chega: é a página vazia com a barra do topo.' },
   VersaoAberta: { grupo: 'card', sem: SERVIDOR('a versão guardada do roteiro') },
@@ -2393,7 +2390,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('a nota e o responder', () => <BalaoDaNota notas={[NOTA_DE_EXEMPLO]} escrever={async () => {}} fechar={nada} avisar={nada} />),
-      v('sem nota, para quem só lê', () => <BalaoDaNota notas={[]} fechar={nada} avisar={nada} />),
+      v('sem nota, para quem só lê', () => <div className="vitrine-inteira"><BalaoDaNota notas={[]} fechar={nada} avisar={nada} /></div>),
     ],
   },
   useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },
