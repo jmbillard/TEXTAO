@@ -1744,7 +1744,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a lista no balão do card (ListaDeNomes)', () => (
         <span className="vitrine-aberto">
           <SeletorFlutuante aberto>
-            <ListaDeNomes rotulo="Redator" valor={BETO.nome} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={nada} fechar={nada} />
+            <ListaDeNomes emLinha rotulo="Redator" valor={BETO.nome} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={nada} fechar={nada} />
           </SeletorFlutuante>
         </span>
       ), { inerte: true }),

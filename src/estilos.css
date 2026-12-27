@@ -2020,6 +2020,8 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .campo-c .escolha-nome-menu input, .escolha-nome-menu input { width: 100%; height: 36px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); padding: 0 10px;
   font: 500 14px var(--sans); color: var(--tinta); outline: 0; margin-bottom: 6px; }
 .campo-c .escolha-nome-menu input:focus, .escolha-nome-menu input:focus { border-color: var(--ultra); }
+/* a lista abre crescendo, e a rolagem até o marcado mede no meio disso: a margem o deixa inteiro na tela */
+.escolha-nome-menu li { scroll-margin-block: 8px; }
 .escolha-nome-menu ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .campo-c .escolha-nome-menu li, .escolha-nome-menu li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 7px; font: 500 14px var(--sans); color: var(--tinta); cursor: pointer; }
 .escolha-nome-menu li.marcado { background: var(--neutro); }
