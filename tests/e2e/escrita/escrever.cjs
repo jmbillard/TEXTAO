@@ -401,7 +401,7 @@ async function noPdf(navegador, url, api) {
   const { ctx, p } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 } });
   await p.locator('.texto-escrita').waitFor();
   await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]')?.click());
-  const titulo = 'Festa na Praça, a chamada do fim de semana inteiro';
+  const titulo = 'Festa na Praça, a chamada do fim de semana inteiro, com os shows de sábado e de domingo à noite';
   await p.locator('.folha-escrita-titulo').fill(titulo);
   await p.locator('.texto-escrita').evaluate((e) => {
     const trecho = (tipo, text) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: text ? [{ type: 'text', text }] : [] });
@@ -415,7 +415,8 @@ async function noPdf(navegador, url, api) {
       await p.emulateMedia({ media: null });
       await p.locator(`[data-dock-ver="${visao}"]`).click();
       await p.waitForTimeout(800);
-      const texto = await textoDoPdf(await p.pdf({ format: 'A4' }));
+      // com margens, o papel fica mais estreito que a tela e o título pede mais linhas
+      const texto = await textoDoPdf(await p.pdf({ format: 'A4', margin: { left: '10mm', right: '10mm' } }));
       const onde = `no PDF, ${estilo}, ${visao}`;
       assert.ok(texto.includes(titulo.replace(/\s/g, '')), `${onde}: o título inteiro (${texto.slice(0, 80)})`);
       for (const rotulo of ['LOC', 'EDIÇÃO', 'TRILHA', 'DESIGN']) assert.ok(texto.includes(rotulo), `${onde}: o rótulo ${rotulo}`);
