@@ -54,12 +54,13 @@ function trelloFalso() {
   const pedidos: Pedido[] = [];
   let n = 0;
   const itens: Item[] = ['HOJE (RDP)', 'HOJE (CRT)', 'AMANHÃ', 'DOMINGO'].map((name) => ({ id: `item${++n}`, name, state: 'incomplete' }));
-  const estado = { recusar: null as null | ((p: Pedido) => boolean), itens };
+  const estado = { recusar: null as null | ((p: Pedido) => boolean), atraso: 0, itens };
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     const url = new URL(endereco);
     const consulta = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'key' && k !== 'token'));
     const p = { metodo: init.method ?? 'GET', caminho: url.pathname.replace(/^\/1/, ''), consulta };
     pedidos.push(p);
+    if (estado.atraso) await new Promise((ok) => setTimeout(ok, estado.atraso));
     if (estado.recusar?.(p)) return new Response('recusado de mentira', { status: 400 });
     if (p.metodo === 'GET' && /\/checklists$/.test(p.caminho)) return Response.json([{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }]);
     // #297: abrir lê o card com o checklist numa leitura só (e vê se ainda está no Trello)
@@ -68,7 +69,7 @@ function trelloFalso() {
     if (p.metodo === 'GET' && p.caminho === '/boards/quadroFalso/labels') return Response.json(ETIQUETAS_DO_QUADRO);
     if (p.metodo === 'GET' && /^\/boards\/quadroFalso\/(lists|customFields)$/.test(p.caminho)) return Response.json([]);
     const marcar = /\/checkItem\/([^/]+)$/.exec(p.caminho);
-    if (marcar && p.metodo === 'PUT') estado.itens.find((i) => i.id === marcar[1])!.state = consulta.state as Item['state'];
+    if (marcar && p.metodo === 'PUT') Object.assign(estado.itens.find((i) => i.id === marcar[1])!, consulta);
     const apagar = /\/checklists\/[^/]+\/checkItems\/([^/]+)$/.exec(p.caminho);
     if (apagar && p.metodo === 'DELETE') estado.itens = estado.itens.filter((i) => i.id !== apagar[1]);
     if (p.metodo === 'POST' && /\/checklists\/[^/]+\/checkItems$/.test(p.caminho)) {
@@ -220,6 +221,28 @@ describe('o card aberto da tela de produções (#160)', () => {
       ['arte-marcada', '', null, 'ALTERAÇÃO: sorteio dia 13'],
       ['arte-incluida', '', null, 'ALTERAÇÃO: selo a12'],
     ]);
+  });
+
+  it('dois pedidos juntos sobre a mesma arte vão um depois do outro: o segundo incluir encontra a arte, e o checklist fica com uma', async () => {
+    const { pedir, novela, aberta, trello, doPROMeiro } = await preparado();
+    trello.estado.atraso = 60;
+    const incluir = (arte: string) => pedir('arte', { producao: novela, arte, acao: 'incluir' });
+    const [um, dois, outra] = await Promise.all([incluir('TARJA'), incluir('tarja'), incluir('CARTELA')]);
+    expect([um.status, outra.status]).toEqual([200, 200]);
+    expect(dois.status).toBe(409);
+    expect(((await dois.json()) as { aberta: Aberta }).aberta.artesDoCard.map((a) => a.nome)).toContain('TARJA');
+    expect(trello.estado.itens.filter((i) => /tarja/i.test(i.name))).toHaveLength(1);
+    // a arte diferente não esperou: leu o checklist antes de a primeira gravar
+    const doChecklist = doTrello(trello.pedidos).filter((p) => /checklists|checkItems/.test(p.caminho)).map((p) => p.metodo);
+    expect(doChecklist.slice(0, 2)).toEqual(['GET', 'GET']);
+    // o incluir seguido do marcar e do renomear, sem esperar a resposta
+    const seguidos = [incluir('SELO'), pedir('arte', { producao: novela, arte: 'SELO', acao: 'marcar' }), pedir('renomear-arte', { producao: novela, arte: 'SELO', nome: 'SELO NOVO' })];
+    expect((await Promise.all(seguidos)).map((r) => r.status)).toEqual([200, 200, 200]);
+    expect((await aberta(novela)).artesDoCard.find((a) => a.nome === 'SELO NOVO')?.feita).toBe(true);
+    // o fogo com o nível, repetido, não sobe de novo nem vira dois eventos
+    for (let i = 0; i < 2; i++) expect((await pedir('fogo', { producao: novela, arte: 'TARJA', nivel: 2 })).status).toBe(200);
+    expect((await aberta(novela)).artesDoCard.find((a) => a.nome === 'TARJA')?.fogo).toBe(2);
+    expect((await doPROMeiro(novela)).filter((e) => e[0] === 'fogo')).toHaveLength(1);
   });
 
   it('#568: a alteração nova no card entregue o volta para a Entrada pelo Reabrir: os designers ficam, o card volta à entrada da praça e a alteração fica aberta', async () => {

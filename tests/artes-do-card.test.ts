@@ -144,7 +144,7 @@ describe('Artes do card', () => {
     servidor.segurar();
     const indo = artes.subirIa('GC');
     expect(artes.ler().artes?.[0].ia).toBe(1);
-    expect(servidor.pedidos).toEqual([{ tipo: 'ia', arte: 'GC' }]);
+    expect(servidor.pedidos).toEqual([{ tipo: 'ia', arte: 'GC', nivel: 1 }]);
     await servidor.soltar();
     await indo;
     for (const n of [2, 3, 4]) {
@@ -440,7 +440,7 @@ describe('vários pedidos seguidos na mesma arte', () => {
     const conferir = async (pedidos: Promise<unknown>[], passos = '') => {
       let acabou = false;
       void Promise.all(pedidos).then(() => (acabou = true));
-      await vi.advanceTimersByTimeAsync(200_000);
+      await vi.advanceTimersByTimeAsync(1_200_000);
       expect(acabou, `preso: ${passos}`).toBe(true);
       expect(artes.ler().artes, passos).toEqual(servidor.memoria.ler().artes);
     };

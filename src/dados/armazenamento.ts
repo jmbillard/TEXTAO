@@ -2580,10 +2580,10 @@ export const salvarEtiquetasDaEdicao = async (lista: EtiquetaDaEdicao[]) => (awa
 /** Escrever a nota de uma alteração (#234), no fio dela; devolve a Produção aberta de novo. */
 export const escreverNotaDaAlteracao = (producao: string, arte: string, texto: string) =>
   pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao, arte, texto }) });
-/** Subir o fogo de uma arte (#160): no Roteiro ligado ou, sem ele, na Produção (#174). */
-export const subirFogoDaProducao = (producao: string, arte: string) => noCardAberto('fogo', { producao, arte });
-/** Subir o uso de IA de uma arte (#548): o mesmo caminho do fogo; depois do 4, volta a sem IA. */
-export const subirIaDaProducao = (producao: string, arte: string) => noCardAberto('ia', { producao, arte });
+/** O fogo de uma arte (#160) no nível pedido: no Roteiro ligado ou, sem ele, na Produção (#174). */
+export const mudarFogoDaProducao = (producao: string, arte: string, nivel: number) => noCardAberto('fogo', { producao, arte, nivel });
+/** O uso de IA de uma arte (#548) no nível pedido: o mesmo caminho do fogo. */
+export const mudarIaDaProducao = (producao: string, arte: string, nivel: number) => noCardAberto('ia', { producao, arte, nivel });
 /** O pedido da pauta com o filtro pessoal (#99), quando há. */
 const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) => {
   const q = new URLSearchParams(Object.entries({ ...busca, ...(filtro ? { filtro } : {}) }).filter(([, v]) => v)).toString();

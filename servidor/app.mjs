@@ -91,7 +91,7 @@ import { criarCardsAbertos } from './cards-abertos.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
-import { ehAlteracao, recusaDoTamanho, semEspacoSobrando, semOPrefixo } from '../src/modelo/alteracoes.ts';
+import { comOPrefixo, ehAlteracao, recusaDoTamanho, semEspacoSobrando, semOPrefixo } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
 import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDaDuracao, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
@@ -151,6 +151,7 @@ import { CHAVE_DAS_COLUNAS_RECOLHIDAS, CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
+import { criarFilaDasArtes } from './fila-das-artes.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
@@ -776,6 +777,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });
+  const naVezDaArte = criarFilaDasArtes({ producoes });
   // o Pedido avulso na Entrada (#211): juntar a uma Produção ou criar o card novo, e o desfazer
   const pedidoAvulso = criarPedidoAvulso({ db, producoes });
   // a prioridade à mão (#247): o clique direito no título, nos Roteiros e nas Produções
@@ -8332,9 +8334,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       let r;
       if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);
       else if (o === 'designer') r = await cardDaProducao.designer(corpo, { ...ctx, designers: pessoas.designersAtivos() });
-      else if (o === 'designer-da-arte') r = await cardDaProducao.designerDaArte(corpo, { ...ctx, designers: pessoas.designersAtivos() });
-      else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
-      else r = fogoNaTela(corpo, ctx, o === 'ia' ? 'ia' : 'fogo');
+      else
+        r = await naVezDaArte(String(corpo.producao).trim(), [corpo.alteracao === true ? comOPrefixo(String(corpo.arte ?? '')) : corpo.arte], () => {
+          if (o === 'designer-da-arte') return cardDaProducao.designerDaArte(corpo, { ...ctx, designers: pessoas.designersAtivos() });
+          return o === 'arte' ? cardDaProducao.arte(corpo, ctx) : fogoNaTela(corpo, ctx, o === 'ia' ? 'ia' : 'fogo');
+        });
       // a arte que já está na Produção: a recusa leva o card de agora, para a tela seguir com ela
       if (o === 'arte' && corpo.acao === 'incluir' && r.status === 409) return json(res, 409, { ...r.corpo, aberta: await abertaNaTela(corpo.producao, eu) });
       if (r.status !== 200) return json(res, r.status, r.corpo);
@@ -8622,26 +8626,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!texto || !arte) return json(res, 400, { erro: 'Falta a arte do texto e a do card.' });
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       const k = chaveDeArte;
-      const artes = producoes.uma(producao).artes;
-      let feito;
-      if (corpo.desfazer === true) {
-        // o desfazer: a arte volta ao nome de antes, e a pergunta volta
-        const atual = artes.find((a) => k(a) === k(texto));
-        if (!atual || artes.some((a) => k(a) === k(arte))) return json(res, 409, { erro: 'Essa arte já mudou de novo: não dá para desfazer.' });
-        const desfaz = producoes.ultimaApontada(producao, arte, atual);
-        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: atual, depois: arte }], desfaz });
-        // a pergunta como estava (a tela a guardou para o desfazer): as opções valem só as que o card ainda tem
-        const opcoes = Array.isArray(corpo.opcoes) ? corpo.opcoes.filter((o) => typeof o === 'string').map((o) => o.slice(0, 500)).slice(0, 20) : [];
-        producoes.semDuvida(producao, texto, { texto, antes: typeof corpo.antes === 'string' ? corpo.antes.slice(0, 500) : '', opcoes: opcoes.length ? opcoes : [arte], quem, quando: new Date().toISOString() });
-      } else {
-        const duvida = producoes.artesEmDuvida(producao).find((d) => k(d.texto) === k(texto));
-        const daCard = duvida?.opcoes.find((o) => k(o) === k(arte));
-        if (!duvida || !daCard) return json(res, 409, { erro: 'Essa pergunta já foi respondida.' });
-        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: daCard, depois: duvida.texto }], apontou: true });
-        producoes.semDuvida(producao, texto);
-      }
-      avisarAsTelas();
-      return json(res, 200, { ok: true, ...(feito.avisos?.length ? { aviso: feito.avisos[0] } : {}), aberta: await abertaNaTela(producao, eu) });
+      return naVezDaArte(producao, [texto, arte], async () => {
+        const artes = producoes.uma(producao)?.artes ?? [];
+        let feito;
+        if (corpo.desfazer === true) {
+          // o desfazer: a arte volta ao nome de antes, e a pergunta volta
+          const atual = artes.find((a) => k(a) === k(texto));
+          if (!atual || artes.some((a) => k(a) === k(arte))) return json(res, 409, { erro: 'Essa arte já mudou de novo: não dá para desfazer.' });
+          const desfaz = producoes.ultimaApontada(producao, arte, atual);
+          feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: atual, depois: arte }], desfaz });
+          // a pergunta como estava (a tela a guardou para o desfazer): as opções valem só as que o card ainda tem
+          const opcoes = Array.isArray(corpo.opcoes) ? corpo.opcoes.filter((o) => typeof o === 'string').map((o) => o.slice(0, 500)).slice(0, 20) : [];
+          producoes.semDuvida(producao, texto, { texto, antes: typeof corpo.antes === 'string' ? corpo.antes.slice(0, 500) : '', opcoes: opcoes.length ? opcoes : [arte], quem, quando: new Date().toISOString() });
+        } else {
+          const duvida = producoes.artesEmDuvida(producao).find((d) => k(d.texto) === k(texto));
+          const daCard = duvida?.opcoes.find((o) => k(o) === k(arte));
+          if (!duvida || !daCard) return json(res, 409, { erro: 'Essa pergunta já foi respondida.' });
+          feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: daCard, depois: duvida.texto }], apontou: true });
+          producoes.semDuvida(producao, texto);
+        }
+        avisarAsTelas();
+        return json(res, 200, { ok: true, ...(feito.avisos?.length ? { aviso: feito.avisos[0] } : {}), aberta: await abertaNaTela(producao, eu) });
+      });
     }
     if (caminho === '/api/producoes/renomear-arte') {
       // a arte renomeada na lista (#339), da revisão ou do card aberto: { producao, arte (o nome no card), nome (o novo),
@@ -8666,21 +8672,24 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (grande) return json(res, 400, { erro: grande });
       // #605: a alteração também se edita na lista, e continua alteração (com o prefixo); a arte não vira alteração
       if (ehAlteracao(arte) !== ehAlteracao(nome)) return json(res, 400, { erro: 'A arte não vira alteração, nem a alteração vira arte.' });
-      const k = chaveDeArte;
-      // #364: a linha da arte de vários tipos ("HOJE", com os itens "HOJE (RDP)" e "HOJE (CRT)") renomeia os itens dela
-      const grupo = artesAgrupadas(p.artes).find((g) => g.itens.length > 1 && k(g.nome) === k(arte) && !p.artes.some((a) => k(a) === k(arte)));
-      const atual = grupo ? grupo.nome : (p.artes.find((a) => a === arte) ?? p.artes.find((a) => k(a) === k(arte)));
-      if (!atual) return json(res, 404, { erro: 'Essa arte não está mais na Produção.' });
-      if (atual !== nome) {
-        if (k(atual) !== k(nome) && (p.artes.some((a) => k(a) === k(nome)) || artesAgrupadas(p.artes).some((g) => k(g.nome) === k(nome)))) return json(res, 409, { erro: ehAlteracao(nome) ? `O card já tem a alteração ${semOPrefixo(nome)}.` : `O card já tem a arte ${nome}.` });
-        const quem = { email: eu.email, nome: designer?.nome || eu.nome || eu.email };
-        const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
-        const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
-        const r = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz });
-        avisarAsTelas();
-        if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), aberta: await abertaNaTela(p.id, eu) });
-      }
-      return json(res, 200, { ok: true, aberta: await abertaNaTela(p.id, eu) });
+      return naVezDaArte(p.id, [arte, nome], async () => {
+        const k = chaveDeArte;
+        const artes = producoes.uma(p.id)?.artes ?? [];
+        // #364: a linha da arte de vários tipos ("HOJE", com os itens "HOJE (RDP)" e "HOJE (CRT)") renomeia os itens dela
+        const grupo = artesAgrupadas(artes).find((g) => g.itens.length > 1 && k(g.nome) === k(arte) && !artes.some((a) => k(a) === k(arte)));
+        const atual = grupo ? grupo.nome : (artes.find((a) => a === arte) ?? artes.find((a) => k(a) === k(arte)));
+        if (!atual) return json(res, 404, { erro: 'Essa arte não está mais na Produção.' });
+        if (atual !== nome) {
+          if (k(atual) !== k(nome) && (artes.some((a) => k(a) === k(nome)) || artesAgrupadas(artes).some((g) => k(g.nome) === k(nome)))) return json(res, 409, { erro: ehAlteracao(nome) ? `O card já tem a alteração ${semOPrefixo(nome)}.` : `O card já tem a arte ${nome}.` });
+          const quem = { email: eu.email, nome: designer?.nome || eu.nome || eu.email };
+          const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
+          const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
+          const r = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz });
+          avisarAsTelas();
+          if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), aberta: await abertaNaTela(p.id, eu) });
+        }
+        return json(res, 200, { ok: true, aberta: await abertaNaTela(p.id, eu) });
+      });
     }
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
@@ -10026,8 +10035,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!a) return { status: 404, corpo: { erro: 'Essa arte não está na Produção.' } };
     const n = fogoDaArte(j, a.nome, { nivel, marca });
     if (!n) return { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
-    producoes.doPROMeiro(j.producao.id, [{ tipo, campo: a.nome, antes: String(n.antes), depois: String(n.depois) }], { email, nome: designer.nome });
-    return { status: 200, corpo: { feito: { eventos: [tipo], trello: [] }, producao: aTela(j.producao.id) } };
+    const mudou = n.antes !== n.depois;
+    if (mudou) producoes.doPROMeiro(j.producao.id, [{ tipo, campo: a.nome, antes: String(n.antes), depois: String(n.depois) }], { email, nome: designer.nome });
+    return { status: 200, corpo: { feito: { eventos: mudou ? [tipo] : [], trello: [] }, producao: aTela(j.producao.id) } };
   }
 
   /**

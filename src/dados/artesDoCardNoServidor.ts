@@ -1,5 +1,5 @@
 import { adaptadorEmMemoria, registroDasArtes, type AdaptadorDasArtes } from './artesDoCard';
-import { apontarArteEmDuvida, armazenamento, incluirAlteracao, lerArtesDaAberta, mudarArteDaProducao, mudarDesignerDaArte, renomearArteDaProducao, subirFogoDaProducao, subirIaDaProducao } from './armazenamento';
+import { apontarArteEmDuvida, armazenamento, incluirAlteracao, lerArtesDaAberta, mudarArteDaProducao, mudarDesignerDaArte, mudarFogoDaProducao, mudarIaDaProducao, renomearArteDaProducao } from './armazenamento';
 
 /* As Artes do card (#479) com o servidor: o adaptador HTTP (as funções do armazenamento) e a escolha do adaptador. Com
    o servidor, o HTTP; sem ele (o modo navegador), o em memória. A tela não pergunta "é servidor?" para as artes. */
@@ -18,9 +18,9 @@ export const adaptadorHttp = (producao: string): AdaptadorDasArtes => ({
       case 'apontar':
         return apontarArteEmDuvida(producao, p.duvida, p.arte, p.desfazendo);
       case 'fogo':
-        return subirFogoDaProducao(producao, p.arte);
+        return mudarFogoDaProducao(producao, p.arte, p.nivel);
       case 'ia':
-        return subirIaDaProducao(producao, p.arte);
+        return mudarIaDaProducao(producao, p.arte, p.nivel);
       case 'designer':
         return mudarDesignerDaArte(producao, p.arte, p.designer, p.entra);
     }
