@@ -67,12 +67,12 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
   }, [caixa, aberto, ancora, ancoraFica, umPorVez]);
 }
 
-/** Havia um balão aberto quando o toque começou? Para o véu que fecha no clique fora (o diálogo, o card aberto): com um
-    balão por cima, o clique é só dele, que some no apertar, antes do clique. */
+/** Havia um balão ou um menu aberto quando o toque começou? Para o véu que fecha no clique fora (o diálogo, o card
+    aberto): com um deles por cima, o clique é só dele, que some no apertar, antes do clique. */
 export function useComBalaoNoToque() {
   const comBalao = useRef(false);
   useEffect(() => {
-    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher'));
+    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher, [role="menu"], [role="listbox"]'));
     window.addEventListener('pointerdown', toque, true);
     return () => window.removeEventListener('pointerdown', toque, true);
   }, []);

@@ -206,6 +206,16 @@ async function noComputador(navegador, url, id) {
     await linhaDe(p, 'VEM PRO SHOW FINAL').locator('.gantt-barra').click();
     await p.locator('.card-aberto').waitFor();
     assert.match(await p.locator('.card-aberto').textContent(), /VEM PRO SHOW FINAL/);
+    // com um menu ou uma lista aberta no card, o clique fora fecha só ela
+    await p.waitForFunction(() => document.querySelector('.card-aberto').getAnimations().every((a) => a.playState !== 'running'));
+    for (const [botao, aberto] of [['.cu-mais-acoes', '[role="menu"]'], ['[aria-label="Ligar a uma campanha"]', '[role="listbox"]'], ['.pa-valor', '[role="listbox"]']]) {
+      await p.locator(`.card-aberto ${botao}`).first().click();
+      await p.locator(aberto).first().waitFor();
+      await p.mouse.click(30, 450);
+      await p.locator(aberto).first().waitFor({ state: 'hidden' });
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator('.card-aberto').count(), 1, `${botao}: o card continua aberto`);
+    }
     await p.keyboard.press('Escape');
     await p.locator('.card-aberto').waitFor({ state: 'detached' });
 
