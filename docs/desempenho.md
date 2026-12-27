@@ -257,6 +257,29 @@ escuro) saem iguais; só os pixels da borda arredondada do pôster mudam, até 6
 
 O WebKitGTK não é um iPhone: a confirmação final é no aparelho.
 
+## O banco de atrações e o cálculo do Sem cadastro
+
+Abrir o banco pela Fila ficou mais lento na medição de `91b8f5ab` contra `c5562a8b` (295 → 440 ms no computador). O
+cálculo do Sem cadastro sempre prendeu o servidor de uma vez (uns 190 ms com a massa e a máquina carregada). Antes, a
+grade (`/api/cadastros`) já tinha saído quando ele começava. Com o gzip feito fora da linha do Node, a resposta pronta
+passou a esperar por ele: sem `accept-encoding`, os mesmos dois pedidos juntos não esperavam. Além disso, os
+`caminhosDeRede` liam as pastas de todos os filmes a cada pedido.
+
+- O Sem cadastro calcula em fatias de 4 ms (`passosDoSemCadastro`) e compara as keys por um conjunto, sem passar por
+  todas em cada claquete. O resultado é igual ao de antes nas 8 mil claquetes da massa.
+- As pastas dos cards e dos filmes e as redes ficam guardadas até a próxima escrita no banco
+  (`criarLeituraDoBancoInteiro`).
+- No Montar, as claquetes das Produções são pedidas assim que o dia chega, e não depois de a grade se desenhar.
+
+Só o servidor, com a massa, os pedidos juntos em gzip e load de 17 a 26 (medianas de 7, em 2 rodadas; o maior trecho preso é de 4 pedidos):
+
+| | `91b8f5ab` | antes do conserto (`ad91bbd2`) | depois |
+| --- | ---: | ---: | ---: |
+| `/cadastros` com o `sem-cadastro` junto | 2 ms | 218 a 250 ms | 42 a 43 ms |
+| `/cadastros` sozinho | 2 a 5 ms | 25 a 29 ms | 6 a 7 ms |
+| CPU do `sem-cadastro` | 117 a 126 ms | 112 a 116 ms | 45 a 52 ms |
+| Maior trecho preso no `sem-cadastro` | — | 181 a 197 ms | 15 a 27 ms |
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na

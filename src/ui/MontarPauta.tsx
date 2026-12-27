@@ -273,6 +273,22 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     setRecado(recadoAgora.current);
     setGravacao('gravado');
   }, []);
+  // as escolhidas já gravadas ("dia chave"), e o dia da última leitura das claquetes
+  const gravadas = useRef(new Set<string>());
+  const escolhaLida = useRef('');
+  // as claquetes do dia que acabou de chegar são pedidas já, sem esperar a grade se desenhar
+  const adiantadas = useRef<{ dia: string; jaGravadas: string[]; leitura: Promise<ClaquetesDoMontar> } | null>(null);
+  const adiantarAsClaquetes = useCallback(
+    (dia: string) => {
+      // a releitura do mesmo dia segue o ritmo do efeito que as lê
+      if (!pode.pauta || escolhaLida.current === dia) return;
+      const leitura = lerAsClaquetesDoMontar(dia);
+      // quem a usa mostra o erro; a que ninguém usou (o dia mudou antes) se perde
+      leitura.catch(() => {});
+      adiantadas.current = { dia, jaGravadas: [...gravadas.current], leitura };
+    },
+    [pode.pauta],
+  );
   // o dia: o que falta gravar do outro vai antes; depois, lê (e junta o que ficou por gravar dele, de quem saiu da tela)
   const carregar = useCallback(() => {
     let vivo = true;
@@ -286,7 +302,9 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         if (falta && falta.dia !== dia) throw new Error(`Não consegui gravar ${dataPorExtenso(falta.dia)}. O que você mudou está guardado aqui: tente de novo antes de trocar de dia.`);
         if (!montada.current) return null;
         const guardado = await usarODia(dia);
-        return { guardado, d: await lerRascunhoDoDia(dia) };
+        const d = await lerRascunhoDoDia(dia);
+        if (vale()) adiantarAsClaquetes(d.dia);
+        return { guardado, d };
       })
       .then((lido) => {
         if (!lido || !vale()) return;
@@ -317,7 +335,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
     return () => {
       vivo = false;
     };
-  }, [dia, chegou, gravarAgora, gravarDepois, mostrar]);
+  }, [dia, chegou, gravarAgora, gravarDepois, mostrar, adiantarAsClaquetes]);
   useEffect(() => carregar(), [carregar]);
 
   /* ---------- duas pessoas ao mesmo tempo (#131) ---------- */
@@ -556,8 +574,6 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // as que a pessoa escolheu ("dia chave") saem da lista na hora. A gravada fica fora até chegar uma releitura pedida
   // depois da gravação: a pedida antes, ou com a gravação a caminho, ainda a traz
   const [escolhidas, setEscolhidas] = useState<ReadonlySet<string>>(new Set());
-  const gravadas = useRef(new Set<string>());
-  const escolhaLida = useRef('');
   // a claquete que acabou de chegar a uma posição (escolhida, levada ou movida): o sopro do laranja (m-chegou)
   const [recemChegada, setChegou] = useState<string | null>(null);
   useEffect(() => {
@@ -574,9 +590,13 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   useEffect(() => {
     if (!diaDosDados || !pode.pauta) return;
     let vivo = true;
+    // só a primeira leitura do dia usa a adiantada: a releitura vem de uma mudança, que ela pode não ter
+    const primeira = escolhaLida.current !== diaDosDados;
     const ler = () => {
-      const jaGravadas = [...gravadas.current];
-      void lerAsClaquetesDoMontar(diaDosDados).then(
+      const adiantada = primeira && adiantadas.current?.dia === diaDosDados ? adiantadas.current : null;
+      adiantadas.current = null;
+      const jaGravadas = adiantada?.jaGravadas ?? [...gravadas.current];
+      void (adiantada?.leitura ?? lerAsClaquetesDoMontar(diaDosDados)).then(
         (lido) => {
           if (!vivo) return;
           setEscolha({ dia: diaDosDados, lido, erro: '' });
@@ -586,7 +606,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
         (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
       );
     };
-    const t = setTimeout(ler, escolhaLida.current === diaDosDados ? 700 : 0);
+    const t = setTimeout(ler, primeira ? 0 : 700);
     escolhaLida.current = diaDosDados;
     return () => {
       vivo = false;

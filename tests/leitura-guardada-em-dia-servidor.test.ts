@@ -20,6 +20,7 @@ vi.mock('../servidor/leitura-guardada.mjs', async (original) => {
     return x;
   };
   return {
+    ...real,
     criarLeituraGuardada: (...a: unknown[]) => {
       const guardada = real.criarLeituraGuardada(...a);
       return {

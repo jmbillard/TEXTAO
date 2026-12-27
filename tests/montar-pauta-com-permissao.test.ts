@@ -29,13 +29,13 @@ const diaLido = (): DiaDaEscala => ({
   repetir: null,
   versao: 1,
 });
-const pedidos = vi.hoisted(() => ({ claquetes: 0 }));
+const pedidos = vi.hoisted(() => ({ claquetes: 0, comAGradeNaTela: false }));
 vi.mock('../src/dados/armazenamento', async (original) => ({
   ...(await original<object>()),
   noMontar: () => quem.pode,
   motivoDaClaquete: () => null,
   lerRascunhoDoDia: () => Promise.resolve(diaLido()),
-  lerAsClaquetesDoMontar: () => (pedidos.claquetes++, Promise.resolve({ dia: DIA, claquetes: [], deFora: [] })),
+  lerAsClaquetesDoMontar: () => (pedidos.claquetes++, (pedidos.comAGradeNaTela = !!document.querySelector('.montar-turno')), Promise.resolve({ dia: DIA, claquetes: [], deFora: [] })),
   lerAusencias: () => Promise.resolve({ dia: DIA, ausencias: [], fora: [], noPublicado: [], paraDistribuir: [] }),
   lerAFotoDoDia: () => Promise.resolve({ dia: DIA, foto: null, daFoto: null, diferencas: null }),
   gravarRascunhoDoDia: () => Promise.resolve(diaLido()),
@@ -69,6 +69,12 @@ const botao = (texto: string) => [...caixa.querySelectorAll('button')].find((b) 
 const caixaDaColuna = (rotulo: string) => caixa.querySelector(`section[aria-label="${rotulo}"]`);
 
 describe('o Montar a pauta com cada permissão (#373)', () => {
+  it('as claquetes das Produções são pedidas assim que o dia chega, uma vez, antes de a grade se desenhar', async () => {
+    await abrir({ entra: true, pauta: true, escala: true, colar: true });
+    expect(caixa.querySelector('.montar-turno')).not.toBeNull();
+    expect(pedidos).toEqual({ claquetes: 1, comAGradeNaTela: false });
+  });
+
   it('só com a pauta: as claquetes, os avisos e o recado mudam; o editor, a ilha, o horário, o "+ posição" e a escala, não', async () => {
     await abrir({ entra: true, pauta: true, escala: false, colar: false });
     // o editor é a pílula, sem o "Trocar"

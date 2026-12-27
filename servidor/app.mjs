@@ -51,6 +51,7 @@ import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
+import { criarLeituraDoBancoInteiro } from './leitura-guardada.mjs';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO, semVariaveis } from './http.mjs';
@@ -660,14 +661,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as subpastas do output de cada atração (#249): o padrão que o card mostra embaixo do output
   const subpastasDaSaida = criarSubpastasDaSaida(db);
   const imagensDasAtracoes = criarImagensDasAtracoes(db);
+  // as pastas dos filmes seguem os tokens do dia
+  const referenciasDosCaminhos = criarLeituraDoBancoInteiro(db, () => [new Date().toLocaleDateString('sv')]);
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
       nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
   const caminhosDosCardsEDosFilmes = () => {
     try {
-      const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
-      // #518: os caminhos que valem (os gravados são os da última sincronização com o espelho)
-      const filmes = pastasDosFilmes.todas().slice(0, 2000).flatMap((l) => [l.projeto, l.saida]);
-      return [...digitados, ...filmes];
+      return referenciasDosCaminhos.ler('cards e filmes', () => {
+        const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
+        // #518: os caminhos que valem (os gravados são os da última sincronização com o espelho)
+        const filmes = pastasDosFilmes.todas(2000).flatMap((l) => [l.projeto, l.saida]);
+        return [...digitados, ...filmes];
+      });
     } catch {
       return [];
     }
@@ -688,11 +693,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** As redes das pastas (`\\servidor\volume`), para o `/Volumes/…` sair no Windows: as das atrações e, no volume que
       nenhuma usa, as dos projetos do Padeiro, as digitadas nos cards e as dos filmes. */
-  const redesDasPastas = async (cadastro) =>
-    redesConhecidas(
-      cadastro.map((a) => Object.values(a.caminhos ?? {})),
-      [...(await geracao.caminhosDaArte.pastasConhecidas()), ...caminhosDosCardsEDosFilmes()],
-    );
+  const redesDasPastas = async (cadastro) => {
+    const dasAtracoes = cadastro.map((a) => Object.values(a.caminhos ?? {}));
+    const doPadeiro = await geracao.caminhosDaArte.pastasConhecidas();
+    return referenciasDosCaminhos.ler(JSON.stringify([dasAtracoes, doPadeiro]), () => redesConhecidas(dasAtracoes, [...doPadeiro, ...caminhosDosCardsEDosFilmes()]));
+  };
   /**
    * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, o output da
    * arte, as subpastas e o projeto, no Windows e no Mac): a mesma regra do card aberto (`caminhosDoCard`), pelas pastas
