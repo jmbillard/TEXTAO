@@ -354,7 +354,9 @@ export function mudancasDoTexto({
   if (origens) {
     const usadas = new Set<string>();
     doCard = visto.map((v) => {
-      const a = artes.find((x) => !usadas.has(x) && typeof origens[x] === 'string' && k(origens[x]) === k(v)) ?? null;
+      // com duas do mesmo vínculo (a apagada que voltou), a que ainda tem o nome do texto vem primeiro
+      const dela = artes.filter((x) => !usadas.has(x) && typeof origens[x] === 'string' && k(origens[x]) === k(v));
+      const a = dela.find((x) => k(x) === k(v)) ?? dela[0] ?? null;
       if (a !== null) usadas.add(a);
       return a;
     });

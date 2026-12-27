@@ -299,7 +299,7 @@ describe('o aviso em dia com as Produções (#322)', () => {
 
   it('o item novo do checklist vai direto às artes e às telas, sem esperar a leitura do card (#499); a conferência vem depois', async () => {
     const cards: Record<string, CardFalso> = { cardJa: { checklists: [{ id: 'ck1', name: 'ARTES', checkItems: [{ id: 'i1', name: 'GC SHOW', state: 'incomplete' }] }] } };
-    const { avisar, doCard, chefe, base, app, falso } = await comServidor({ cards, opcoes: { esperaDaConferencia: 300, releituraDaVelha: 400 } });
+    const { avisar, doCard, chefe, base, app, falso } = await comServidor({ cards, opcoes: { esperaDaConferencia: 300, releituraDaVelha: 2000 } });
     await avisar(criado('cardJa'));
     const p0 = (await doCard('cardJa'))!;
     const rapida = async () => ((await (await chefe(`/api/producoes/aberta?producao=${p0.id}&sincronizar=0`)).json()) as { artesDoCard: { nome: string }[] }).artesDoCard.map((a) => a.nome);

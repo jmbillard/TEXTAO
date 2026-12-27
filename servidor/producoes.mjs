@@ -41,7 +41,7 @@ import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
-import { renomeioNoTexto } from '../src/modelo/arteNoTexto.ts';
+import { semOTipo } from '../src/modelo/arteNoTexto.ts';
 import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete, vocabularioRegistrado } from '../src/modelo/vocabularios.ts';
@@ -53,7 +53,8 @@ import { diaNoAr } from './api-das-producoes.mjs';
 import { diaNaAgenda } from '../src/modelo/agendaDaProducao.ts';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
-import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
+import { usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
+import { NIVEIS, acompanhar, semODesigner } from './marcas-das-artes.mjs';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
@@ -148,6 +149,8 @@ export function criarTabelaDasProducoes(db) {
   for (const l of db.prepare("SELECT id, prazo_em FROM producoes WHERE prazo_em IS NOT NULL AND prazo_em NOT LIKE '%T%'").all())
     db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(prazoDoDiaDeAntes(l.prazo_em), l.id);
   if (!tem('producoes', 'artes_apagadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_apagadas TEXT NOT NULL DEFAULT '[]'`);
+  // o fogo e o uso de IA da arte com o nome de outra, e o que a apagada deixou no nome que outra tomou
+  if (!tem('producoes', 'marcas_a_parte')) db.exec(`ALTER TABLE producoes ADD COLUMN marcas_a_parte TEXT NOT NULL DEFAULT '{}'`);
   if (!tem('producoes', 'artes_novas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_novas TEXT NOT NULL DEFAULT '[]'`);
   // #255: as artes da produção da arte renomeadas (pelo checklist do card ou pelo texto do roteiro): { chave do item
   // original: o nome de agora } em JSON; a releitura do Teable não as desfaz
@@ -309,8 +312,8 @@ const etiquetasDaLinha = (l) => {
  * BAIXA não é guardada) e o uso de IA (#548, { chave: 1 a 4 }; a sem IA não é guardada). `noNivel` é a regra do clique.
  */
 const MARCAS_DA_ARTE = {
-  fogo: { coluna: 'fogo_das_artes', vale: (n) => n === 2 || n === 3, noNivel: fogoNoNivel },
-  ia: { coluna: 'ia_das_artes', vale: (n) => nivelDeUsoDeIa(n) === n && n > 0, noNivel: usoDeIaNoNivel },
+  fogo: { coluna: 'fogo_das_artes', vale: NIVEIS.fogo.marcada, noNivel: fogoNoNivel },
+  ia: { coluna: 'ia_das_artes', vale: NIVEIS.ia.marcada, noNivel: usoDeIaNoNivel },
 };
 
 /** As marcas guardadas na Produção (`marca`: 'fogo' ou 'ia'); {} sem nenhuma ou ilegível. */
@@ -321,6 +324,16 @@ function marcasDaLinha(l, marca) {
     return f && typeof f === 'object' && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).filter(([, n]) => vale(n))) : {};
   } catch {
     return {};
+  }
+}
+
+/** O que não cabe no nome da arte (servidor/marcas-das-artes.mjs): { aParte, guardadas }, por chave. */
+function marcasAParteDaLinha(l) {
+  try {
+    const m = JSON.parse(l?.marcas_a_parte ?? '{}') ?? {};
+    return { aParte: m.aParte ?? {}, guardadas: m.guardadas ?? {} };
+  } catch {
+    return { aParte: {}, guardadas: {} };
   }
 }
 
@@ -646,7 +659,7 @@ const daLinha = (l) => ({
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
  * @param comTrello () => o Trello está configurado (#582)? Sem ele, nenhuma Produção é "sem card": o card não existe
  */
-export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
+export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -812,6 +825,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     roteiroDaProducao: db.prepare('SELECT r.meta, r.doc, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
+    mudarMarcasAParte: db.prepare('UPDATE producoes SET marcas_a_parte = ?, atualizada_em = ? WHERE id = ?'),
+    levarAsMarcas: db.prepare('UPDATE producoes SET artes_marcadas = ?, artes_origem = ?, designers_das_artes = ?, artes_apagadas = ?, artes_renomeadas = ?, marcas_a_parte = ? WHERE id = ?'),
     mudarDesignersDasArtes: db.prepare('UPDATE producoes SET designers_das_artes = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
@@ -1022,65 +1037,113 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   /**
    * Renomeia uma arte da Produção (#255): a incluída no card muda na lista dela; a da produção da arte ganha o nome
-   * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). A marca e o vínculo
-   * com o roteiro (#487) vão junto. O nome de uma apagada passa a ser desta arte: a apagada sai da coluna, com as marcas,
-   * o vínculo e os designers dela, e só volta a contar como apagada quando esta deixa o nome (o desfazer).
+   * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). O nome de uma apagada
+   * passa a ser desta arte: a apagada sai da coluna. As marcas vão depois (`levarAsMarcas`).
+   * @returns a Produção tinha a arte?
    */
   function renomearNaProducao(id, de, para, em) {
     const a = q.daProducao.get(id);
-    if (!a || !chaveDeArte(String(de ?? '')) || !chaveDeArte(String(para ?? ''))) return;
+    if (!a || !chaveDeArte(String(de ?? '')) || !chaveDeArte(String(para ?? ''))) return false;
     const k = chaveDeArte(String(de));
     const kp = chaveDeArte(String(para));
     const novas = lista(a.artes_novas);
     const renomeadas = renomeadasDa(a);
     const comONome = (chave) => lista(a.artes).filter((x) => chaveDeArte(renomeadas[chaveDeArte(x)] ?? x) === chave);
+    const naIncluida = novas.findIndex((x) => chaveDeArte(x) === k);
+    const [original] = comONome(k);
+    if (naIncluida < 0 && !original) return false;
     let apagadas = lista(a.artes_apagadas);
-    const eraDeApagada = k !== kp && apagadas.some((x) => chaveDeArte(x) === kp);
-    if (eraDeApagada) {
+    if (k !== kp && apagadas.some((x) => chaveDeArte(x) === kp)) {
       apagadas = apagadas.filter((x) => chaveDeArte(x) !== kp);
       for (const x of comONome(kp)) renomeadas[chaveDeArte(x)] = '';
     }
-    const naIncluida = novas.findIndex((x) => chaveDeArte(x) === k);
     if (naIncluida >= 0) novas[naIncluida] = String(para);
-    else {
-      const [original] = comONome(k);
-      if (!original) return;
-      // de volta ao nome original: sai das renomeadas
-      if (chaveDeArte(original) === chaveDeArte(String(para)) && original.trim() === String(para).trim()) delete renomeadas[chaveDeArte(original)];
-      else renomeadas[chaveDeArte(original)] = String(para);
-    }
-    if (k !== kp && renomeadas[k] === '') {
-      delete renomeadas[k];
-      apagadas.push(String(lista(a.artes).find((x) => chaveDeArte(x) === k) ?? de));
-    }
-    const marcadas = lista(a.artes_marcadas)
-      .filter((x) => !eraDeApagada || chaveDeArte(x) !== kp)
-      .map((x) => (chaveDeArte(x) === k ? String(para) : x));
-    q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), JSON.stringify(marcadas), em, id);
+    // de volta ao nome original: sai das renomeadas
+    else if (chaveDeArte(original) === kp && original.trim() === String(para).trim()) delete renomeadas[chaveDeArte(original)];
+    else renomeadas[chaveDeArte(original)] = String(para);
+    q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), a.artes_marcadas, em, id);
     q.mudarArtesDoCard.run(JSON.stringify(novas), JSON.stringify(apagadas), em, id);
-    if (eraDeApagada) {
+    return true;
+  }
+
+  /** As artes de uma Produção que os eventos de agora mudam (`comAsMarcas`): { id, passo (null sem mudança ainda) }. */
+  let seguindo = null;
+  /** A meta do Roteiro ligado ({} sem ele, ou ilegível). */
+  function metaDoRoteiroDe(l) {
+    try {
+      return (l.roteiro_id ? JSON.parse(q.metaDoRoteiro.get(l.roteiro_id)?.meta ?? 'null') : null) ?? {};
+    } catch {
+      return {};
+    }
+  }
+  const casasDasMarcas = (l) => ({ meta: metaDoRoteiroDe(l), daProducao: { fogo: marcasDaLinha(l, 'fogo'), ia: marcasDaLinha(l, 'ia') }, aParte: marcasAParteDaLinha(l).aParte });
+
+  /**
+   * Os eventos que mudam as artes, com as marcas de cada uma (servidor/marcas-das-artes.mjs): `mudar` grava os eventos, e
+   * no fim (ou no primeiro que não é de arte, que já usa o nome novo) as marcas acompanham os nomes.
+   * @param o.vincular o vínculo novo com o roteiro, antes de acertar o fogo e o uso de IA
+   * @param o.doTexto quem deu os nomes foi o texto do roteiro
+   * @param o.semNiveis o fogo e o uso de IA são de quem chama (juntar cards)
+   * @param o.visto os itens das artes do texto de agora, quando ele mudou
+   */
+  function comAsMarcas(id, mudar, { vincular: vincularDepois = () => {}, doTexto = false, semNiveis = false, visto = null } = {}) {
+    seguindo = { id, passo: null, doTexto, semNiveis, visto };
+    try {
+      mudar();
+      levarAsMarcas(vincularDepois);
+    } finally {
+      seguindo = null;
+    }
+  }
+  /** O que acompanha as artes nos eventos de agora. */
+  function seguirAsArtes(id) {
+    if (seguindo?.id !== id) return null;
+    if (!seguindo.passo) {
+      const origens = origensDasArtes(id) ?? {};
       const l = q.doId.get(id);
-      for (const marca of Object.keys(MARCAS_DA_ARTE)) {
-        const { [kp]: daApagada, ...resto } = marcasDaLinha(l, marca);
-        if (daApagada) gravarMarcas(id, marca, resto);
-      }
+      seguindo.passo = acompanhar({ artes: artesQueValem(l), apagadas: lista(l.artes_apagadas), origens, casas: casasDasMarcas(l) });
     }
-    // #487: o vínculo com o roteiro (o nome de origem) acompanha o item: a cópia muda, o roteiro não
-    const o = origensGuardadas(q.doId.get(id));
-    if (o && k !== kp && (typeof o[k] === 'string' || (eraDeApagada && typeof o[kp] === 'string'))) {
-      if (typeof o[k] === 'string') o[kp] = o[k];
-      else delete o[kp];
-      delete o[k];
-      q.mudarOrigens.run(JSON.stringify(o), id);
-    }
-    // #541: os designers da arte também
-    const d = designersDasArtesDaLinha(q.doId.get(id));
-    if (k !== kp && (d[k] || (eraDeApagada && d[kp]))) {
-      if (d[k]) d[kp] = d[k];
-      else delete d[kp];
-      delete d[k];
-      q.mudarDesignersDasArtes.run(JSON.stringify(d), em, id);
-    }
+    return seguindo.passo;
+  }
+  function levarAsMarcas(vincularDepois = () => {}) {
+    const { id, passo, doTexto, semNiveis, visto } = seguindo ?? {};
+    if (!passo) return void vincularDepois();
+    seguindo.passo = null;
+    let l = q.doId.get(id);
+    const artes = artesQueValem(l);
+    const e = { artes, apagadas: lista(l.artes_apagadas), marcadas: lista(l.artes_marcadas), origens: origensGuardadas(l), designers: designersDasArtesDaLinha(l), ...marcasAParteDaLinha(l) };
+    passo.itens(e);
+    const renomeadas = renomeadasDa(l);
+    // na coluna, a apagada que cedeu o nome sai de vez, e a que o tem de volta fica escondida como as outras
+    const chaves = (nomes) => new Set(nomes.map(chaveDeArte));
+    const [antes, agora] = [chaves(lista(l.artes_apagadas)), chaves(e.apagadas)];
+    for (const a of lista(l.artes)) if (antes.has(chaveDeArte(renomeadas[chaveDeArte(a)] ?? a)) && !agora.has(chaveDeArte(renomeadas[chaveDeArte(a)] ?? a))) renomeadas[chaveDeArte(a)] = '';
+    for (const c of agora) if (!antes.has(c) && renomeadas[c] === '') delete renomeadas[c];
+    const gravar = () =>
+      q.levarAsMarcas.run(JSON.stringify(e.marcadas), e.origens && JSON.stringify(e.origens), JSON.stringify(e.designers), JSON.stringify(e.apagadas), JSON.stringify(renomeadas), JSON.stringify({ aParte: e.aParte, guardadas: e.guardadas }), id);
+    gravar();
+    const eram = { ...e.origens };
+    vincularDepois();
+    if (semNiveis) return;
+    l = q.doId.get(id);
+    e.origens = origensGuardadas(l);
+    const casas = { ...casasDasMarcas(l), aParte: e.aParte };
+    const doVinculo = l.roteiro_id && e.origens ? passo.vinculos({ ...e, casas }, { eram, visto: visto ?? lista(l.texto_visto) }) : {};
+    gravar();
+    const textos = l.roteiro_id ? lista(l.texto_visto).flatMap((t) => [chaveDeArte(t), chaveDeArte(semOTipo(t))]) : [];
+    const vinculadas = [...Object.values(e.origens ?? {}), ...Object.values(e.guardadas).flatMap((pilha) => pilha.flatMap((x) => x.itens.map((i) => i.origem ?? '')))];
+    const niveis = passo.niveis({ artes, origens: origensDasArtes(id) ?? {}, vinculadas, casas, doTexto, textos });
+    gravar();
+    for (const marca of Object.keys(niveis)) guardarNiveis(l, marca, { ...doVinculo[marca], ...niveis[marca] }, casas);
+  }
+  /** Os níveis ({ chave: nível, ou null para tirar }) no Roteiro ligado; sem ele, na Produção. */
+  function guardarNiveis(l, marca, niveis, casas) {
+    const { campo, marcada } = NIVEIS[marca];
+    const mudou = (casa) => Object.entries(niveis).filter(([chave, n]) => (marcada(casa?.[chave]) ? casa[chave] : null) !== n);
+    const noRoteiro = l.roteiro_id && marcarNoRoteiro;
+    if (noRoteiro && mudou(casas.meta[campo]).length) marcarNoRoteiro(l.roteiro_id, marca, niveis);
+    const daProducao = Object.fromEntries(Object.entries({ ...casas.daProducao[marca], ...niveis }).filter(([chave, n]) => n !== null && !(noRoteiro && chave in niveis)));
+    if (JSON.stringify(daProducao) !== JSON.stringify(casas.daProducao[marca])) gravarMarcas(l.id, marca, daProducao);
   }
 
   /** O filme do evento "campo: filme" (#441): { id (null no digitado), titulo }, ou null. */
@@ -1097,6 +1160,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       prioridade, a complexidade e o prazo de entrega ficam só no histórico. */
   function mudarAProducao(id, ev, em, pracas) {
     const atual = () => q.daProducao.get(id) ?? {};
+    const deArte = ev.tipo === 'arte-renomeada' || DAS_ARTES_DO_CARD.includes(ev.tipo);
+    // os eventos das marcas, dos designers e do resto já falam do nome novo
+    if (seguindo?.passo && !deArte) levarAsMarcas();
+    const passo = deArte ? seguirAsArtes(id) : null;
     if (['etapa', 'arquivada', 'desarquivada'].includes(ev.tipo)) q.mudarEtapa.run(ev.depois, ev.depois === 'arquivada' ? 1 : 0, ev.depois, ev.quando, em, id);
     else if (DO_DESIGNER.includes(ev.tipo)) {
       q.mudarDesigners.run(comOuSem(atual().designers, ev.depois ?? ev.antes, ev.tipo === 'designer-entrou'), em, id);
@@ -1104,6 +1171,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       if (ev.tipo === 'designer-saiu' && ev.antes) {
         const r = tirarDoCard(designersDasArtesDaLinha(atual()), String(ev.antes));
         if (r.de.length) q.mudarDesignersDasArtes.run(JSON.stringify(r.artes), em, id);
+        // e das que uma apagada deixou guardadas (servidor/marcas-das-artes.mjs)
+        const m = marcasAParteDaLinha(q.doId.get(id));
+        if (semODesigner(m.guardadas, String(ev.antes))) q.mudarMarcasAParte.run(JSON.stringify(m), em, id);
       }
     } else if (ev.tipo === DO_DESIGNER_DA_ARTE && ev.campo) {
       const artes = designersDasArtesDaLinha(atual());
@@ -1124,7 +1194,11 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const novas = comOuSem(a.artes_novas, item, !apagar && !daProducao);
       const apagadas = comOuSem(a.artes_apagadas, item, apagar);
       q.mudarArtesDoCard.run(novas, apagadas, em, id);
-    } else if (ev.tipo === 'arte-renomeada') renomearNaProducao(id, ev.antes, ev.depois, em);
+      if (apagar) passo?.apagou(item);
+      else passo?.incluiu(item);
+    } else if (ev.tipo === 'arte-renomeada') {
+      if (renomearNaProducao(id, ev.antes, ev.depois, em)) passo?.renomeou(ev.antes, ev.depois);
+    }
     // a volta (o desfazer das Pendências, o do cadastro) deixa a Produção sem escolha: a atração volta a ser lida
     else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.volta ? null : (ev.depois ?? ''), em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'claquete' && ev.depois) q.mudarClaquete.run(ev.depois, em, id);
@@ -1342,19 +1416,21 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     let mudaram = 0;
     db.exec('BEGIN');
     try {
-      for (const ev of mudancas) {
-        const quando = quandoDe(ev);
-        const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
-        const quem = quemDe(ev);
-        const idDoEvento = randomUUID();
-        q.anotarAMudanca.run(idDoEvento, id, ev.tipo, ev.antes ?? null, ev.depois ?? null, quem.id, quem.nome, quando, ORIGEM_TRELLO, DE_ONDE.trello, null, null, em);
-        // #399: o app do Trello que fez (o Butler), o sinal da automação
-        if (quem.app) q.marcarOApp.run(String(quem.app), idDoEvento);
-        if (vale) {
-          mudarAProducao(id, { ...ev, quando }, em, []);
-          mudaram++;
+      comAsMarcas(id, () => {
+        for (const ev of mudancas) {
+          const quando = quandoDe(ev);
+          const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
+          const quem = quemDe(ev);
+          const idDoEvento = randomUUID();
+          q.anotarAMudanca.run(idDoEvento, id, ev.tipo, ev.antes ?? null, ev.depois ?? null, quem.id, quem.nome, quando, ORIGEM_TRELLO, DE_ONDE.trello, null, null, em);
+          // #399: o app do Trello que fez (o Butler), o sinal da automação
+          if (quem.app) q.marcarOApp.run(String(quem.app), idDoEvento);
+          if (vale) {
+            mudarAProducao(id, { ...ev, quando }, em, []);
+            mudaram++;
+          }
         }
-      }
+      });
       q.mudarChecklistVisto.run(JSON.stringify(visto), id);
       db.exec('COMMIT');
     } catch (e) {
@@ -1397,17 +1473,24 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     db.exec('BEGIN');
     try {
       const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a })), ...apagar.map((a) => ({ tipo: 'arte-apagada', antes: a, depois: null }))];
-      for (const ev of evs) {
-        anotar(ev.tipo, ev.antes, ev.depois);
-        mudarAProducao(id, { ...ev, quando: hora }, em, []);
-      }
+      // o vínculo com o roteiro: o nome de origem de cada arte (a resposta ao "qual arte é esta?" passa a ser a do texto)
+      const vinculo = [...vinculos, ...(apontou && !desfaz ? renomear.map((r) => ({ card: r.depois, origem: r.depois })) : [])];
+      comAsMarcas(
+        id,
+        () => {
+          // o vínculo que muda sem mudança nas artes também mexe nas marcas
+          if (vinculo.length || sairam.length || textoVisto) seguirAsArtes(id);
+          for (const ev of evs) {
+            anotar(ev.tipo, ev.antes, ev.depois);
+            mudarAProducao(id, { ...ev, quando: hora }, em, []);
+          }
+        },
+        { doTexto: deOnde === 'roteiro' || (apontou && !desfaz), visto: textoVisto, vincular: () => (vinculo.length || sairam.length || apagar.length) && vincular(id, vinculo, [...sairam, ...apagar]) },
+      );
       // #487: o roteiro mudou a arte mexida no card: o card fica, e a linha do tempo avisa (o "usar a do roteiro")
       for (const m of mantidas) anotar('arte-mantida', m.texto, m.card);
       // #487: a feita que saiu do roteiro fica no card; a linha do tempo diz em que versão ela saiu
       for (const a of sairam) anotar('arte-saiu', a, versao || null);
-      // o vínculo com o roteiro: o nome de origem de cada arte (a resposta ao "qual arte é esta?" passa a ser a do texto)
-      const vinculo = [...vinculos, ...(apontou && !desfaz ? renomear.map((r) => ({ card: r.depois, origem: r.depois })) : [])];
-      if (vinculo.length || sairam.length || apagar.length) vincular(id, vinculo, [...sairam, ...apagar]);
       if (textoVisto) q.mudarTextoVisto.run(JSON.stringify(textoVisto), id);
       // a arte dividida no texto: os pedaços no lugar dela
       if (ordem) q.mudarOrdem.run(JSON.stringify(ordem.map((a) => chaveDeArte(String(a)))), id);
@@ -1550,23 +1633,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     }
   }
 
-  /** O fogo e o uso de IA guardados na Produção sem Roteiro (#174, #548) acompanham o nome novo da arte (#364): a marca
-      passa para a chave nova. */
-  function fogoComONome(id, antes, depois) {
-    const l = q.doId.get(id);
-    if (!l) return;
-    // os irmãos de vários tipos guardam o fogo pelo nome sem o tipo (o da linha da arte)
-    const r = renomeioNoTexto({ antes: String(antes), depois: String(depois) });
-    const [ka, kd] = [chaveDeArte(r.antes), chaveDeArte(r.depois)];
-    if (!ka || !kd || ka === kd) return;
-    for (const marca of Object.keys(MARCAS_DA_ARTE)) {
-      const marcas = marcasDaLinha(l, marca);
-      if (!(ka in marcas)) continue;
-      const { [ka]: nivel, ...resto } = marcas;
-      gravarMarcas(id, marca, kd in resto ? resto : { ...resto, [kd]: nivel });
-    }
-  }
-
   /**
    * Quem incluiu cada item do card pelo PROMeiro (#605: quem edita chamadas edita o texto da alteração que incluiu), pela
    * linha do tempo: o e-mail de quem incluiu, no nome de agora (o renomeio leva junto). A devolução do item apagado (o
@@ -1678,20 +1744,22 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * @param quem { email, nome } (o nome do designer)
    * @returns { em, ids }: o instante e os ids dos eventos, na ordem das mudanças
    */
-  function doPROMeiro(id, mudancas, quem, { desfaz = null } = {}) {
+  function doPROMeiro(id, mudancas, quem, { desfaz = null, semNiveis = false } = {}) {
     let em = new Date().toISOString();
     const ultimo = q.ultimoDoPROMeiro.get(id, ORIGEM_PROMEIRO)?.quando;
     if (ultimo && ultimo >= em) em = new Date(Date.parse(ultimo) + 1).toISOString();
     const ids = [];
     db.exec('SAVEPOINT do_promeiro');
     try {
-      for (const { por = quem, ...ev } of mudancas) {
-        const novo = randomUUID();
-        q.anotarDoPROMeiro.run(novo, id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, por.email, por.nome, em, ORIGEM_PROMEIRO, desfaz, em);
-        ids.push(novo);
-        mudarAProducao(id, { ...ev, quando: em }, em, []);
-        if (ev.tipo === 'etapa' && ev.depois === 'entregue' && !desfaz) q.entregueAgora.run(em, id);
-      }
+      comAsMarcas(id, () => {
+        for (const { por = quem, ...ev } of mudancas) {
+          const novo = randomUUID();
+          q.anotarDoPROMeiro.run(novo, id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, por.email, por.nome, em, ORIGEM_PROMEIRO, desfaz, em);
+          ids.push(novo);
+          mudarAProducao(id, { ...ev, quando: em }, em, []);
+          if (ev.tipo === 'etapa' && ev.depois === 'entregue' && !desfaz) q.entregueAgora.run(em, id);
+        }
+      }, { semNiveis });
       db.exec('RELEASE do_promeiro');
       return { em, ids };
     } catch (e) {
@@ -1734,19 +1802,13 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * nela (#174: as marcas { chave: 2 | 3 } da Produção sem Roteiro, ou as que ainda não passaram para ele) e as artes de
    * `artesFeitas`, cada feita com quem a marcou por último e quando (null quando o PROMeiro não sabe: a marcada antes
    * dos eventos). null sem a Produção ou arquivada.
-   * O uso de IA guardado nela (#548) vem em `ias`, como o fogo.
-   * @returns { producao, meta, fogos, ias, artes: [{ nome, itens, feita, marcada: { por, em } | null }] } | null
+   * O uso de IA guardado nela (#548) vem em `ias`, como o fogo, e os de quem tem o nome de outra arte, em `aParte`.
+   * @returns { producao, meta, fogos, ias, aParte, artes: [{ nome, itens, feita, marcada: { por, em } | null }] } | null
    */
   function naJanela(id) {
     const l = typeof id === 'string' && id ? q.doId.get(id) : null;
     if (!l || l.arquivada || l.apagada) return null;
     const p = daLinha(l);
-    let meta = {};
-    try {
-      meta = (p.roteiroId ? JSON.parse(q.metaDoRoteiro.get(p.roteiroId)?.meta ?? 'null') : null) ?? {};
-    } catch {
-      // meta ilegível: as artes ficam sem o fogo
-    }
     const ultima = new Map();
     // #399: quem marcou pela autoria do Trello (a marca do membro do token é a da automação, ou a de quem fez de verdade)
     for (const e of comAutoria(q.marcadasDe.all(p.id).map(doEvento))) ultima.set(chaveDeArte(String(e.depois ?? '')), { por: e.quem?.nome ?? '', em: e.quando });
@@ -1754,7 +1816,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const vezes = a.feita ? [a.nome, ...a.itens].map((x) => ultima.get(chaveDeArte(x))).filter(Boolean) : [];
       return { ...a, marcada: vezes.sort((x, y) => (x.em < y.em ? 1 : -1))[0] ?? null };
     });
-    return { producao: p, meta, fogos: marcasDaLinha(l, 'fogo'), ias: marcasDaLinha(l, 'ia'), artes };
+    return { producao: p, meta: metaDoRoteiroDe(l), fogos: marcasDaLinha(l, 'fogo'), ias: marcasDaLinha(l, 'ia'), aParte: marcasAParteDaLinha(l).aParte, artes };
   }
 
   /**
@@ -2622,7 +2684,12 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** Há evento na Produção anotado depois de `iso` (juntar cards, #495: o desfazer não passa por cima). */
     mudouDepois: (id, iso) => q.eventosDepois.get(id, iso, DO_CADASTRO).n > 0,
     nomeDoAutorNoTrello,
-    fogoComONome,
+    /** O fogo e o uso de IA (`niveis`) de uma arte que não os guarda no nome (servidor/marcas-das-artes.mjs). */
+    porAParte: (id, chave, niveis) => {
+      const m = marcasAParteDaLinha(q.doId.get(id));
+      m.aParte[chave] = niveis;
+      q.mudarMarcasAParte.run(JSON.stringify(m), new Date().toISOString(), id);
+    },
     quemIncluiu,
     artesEmDuvida,
     semDuvida,

@@ -117,6 +117,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-rotulo h3 button[aria-expanded] { color: var(--titulo-de-secao); }
 .cu-rotulo h3 button[aria-expanded]:is(:hover, :focus-visible) { color: var(--titulo-de-secao); text-decoration: underline; text-underline-offset: 3px; }
 .cu-rotulo h3 button[aria-expanded]:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* a linha do tempo sem evento: o rótulo com o desenho do botão, sem a seta */
+.cu-rotulo h3 .lt-sem-abrir { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 4px; color: var(--titulo-de-secao); white-space: nowrap; }
+.cu-rotulo h3 .lt-sem-abrir svg:last-child { transform: none; }
 .cu-rotulo h3 svg { flex: none; }
 .cu-rotulo h3 svg:last-child { transition: transform var(--medio) var(--suave); }
 .cu-rotulo h3 button[aria-expanded='false'] svg:last-child { transform: rotate(-90deg); }
@@ -794,7 +797,7 @@ button.cu-titulo:hover { background: var(--neutro); }
    negativa; a bolinha da arte ganha a área de toque numa camada por cima dela (o círculo continua de 22 px) */
 @media (pointer: coarse) {
   .card-aberto .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
-  .card-aberto .cu-rotulo h3 button { min-height: 44px; margin-block: -9px; }
+  .card-aberto .cu-rotulo h3 :is(button, .lt-sem-abrir) { min-height: 44px; margin-block: -9px; }
   .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; }
   /* z-index: o riscado da feita, por cima do texto, não come a borda da área */
   .card-aberto .pa-arte button.b { position: relative; z-index: 1; }
@@ -838,6 +841,11 @@ button.cu-titulo:hover { background: var(--neutro); }
   /* o Roteiro recolhido e os rótulos do Design com o respiro menor */
   .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }
   .cu-secao[data-secao='artes'] .cu-sub-rotulo { margin-top: 6px; }
+}
+/* a área do "+ alteração" desce sem mudar o texto de lugar (o recuo de baixo compensa): subindo mais, ela cobria a IA da
+   última arte */
+@media (pointer: coarse) and (max-width: 600px) {
+  .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -8px; padding-bottom: 12px; }
 }
 
 /* os designers da claquete da Pauta (BolinhasQueAbrem): cada bolinha abre o balão da pessoa */

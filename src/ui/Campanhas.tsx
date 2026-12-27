@@ -344,12 +344,14 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, c
           cancelar();
         }}
       />
-      <button type="submit" className="botao primario" disabled={!vale || indo}>
-        {botao}
-      </button>
-      <button type="button" className={curto ? 'botao' : 'botao-texto'} onClick={cancelar}>
-        Cancelar
-      </button>
+      <span className="camp-nome-botoes">
+        <button type="submit" className="botao primario" disabled={!vale || indo}>
+          {botao}
+        </button>
+        <button type="button" className={curto ? 'botao' : 'botao-texto'} onClick={cancelar}>
+          Cancelar
+        </button>
+      </span>
     </form>
   );
 }

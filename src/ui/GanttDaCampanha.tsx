@@ -387,6 +387,10 @@ function Legenda() {
 
 /* ---------- o minimapa ---------- */
 
+/** O lugar de uma data no minimapa (a mais larga, "28/12", com um respiro) e o quanto ela pode passar do último dia. */
+const LUGAR_DA_DATA = 36;
+const FOLGA_A_DIREITA = 8;
+
 /** A campanha inteira, em fios: a janela à vista, que se arrasta (o ponteiro) e anda pelas setas (o teclado), pela
     peça comum dos minimapas (`MinimapaComJanela`, #257). */
 function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara, pegar }: { pecas: readonly CardDaCampanha[]; barras: Map<string, BarraDaPeca>; n: number; hoje: number; dias: string[]; janela: { ini: number; fim: number }; irPara: (x: number, liso?: boolean) => void; pegar: () => (andou: number) => void }) {
@@ -394,7 +398,19 @@ function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara, pegar }: { pec
   const ordem = [...pecas].sort((a, b) => (barras.get(a.id)?.ent ?? 0) - (barras.get(b.id)?.ent ?? 0));
   // as linhas dos fios cabem na altura do mapa (até 3 px de passo)
   const passo = Math.min(3.2, 34 / Math.max(1, ordem.length));
-  const semanas = dias.map((d, i) => ({ d, i })).filter(({ i }) => i % 7 === 0);
+  // a largura em que os dias se medem: no mapa estreito ou na campanha longa, a data de uma semana cobria a vizinha
+  const [largura, setLargura] = useState(0);
+  const medir = useCallback((marca: HTMLElement | null) => {
+    const dentro = marca?.parentElement;
+    if (!dentro) return;
+    setLargura(dentro.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(() => setLargura(dentro.clientWidth));
+    o.observe(dentro);
+    return () => o.disconnect();
+  }, []);
+  const aCada = largura ? Math.ceil(LUGAR_DA_DATA / ((7 / n) * largura)) : 1;
+  const semanas = dias.map((d, i) => ({ d, i })).filter(({ i }) => i % (7 * aCada) === 0 && (!largura || (i / n) * largura + LUGAR_DA_DATA <= largura + FOLGA_A_DIREITA));
   return (
     <MinimapaComJanela
       eixo="x"
@@ -423,6 +439,7 @@ function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara, pegar }: { pec
         );
       })}
       {hoje >= 0 && <span className="gantt-mapa-hoje" style={{ left: pc(hoje + 0.5) }} />}
+      <span ref={medir} hidden />
       {semanas.map(({ d, i }) => (
         <span key={d} className="gantt-mapa-sem" style={{ left: pc(i) }}>
           {diaCurto(d)}

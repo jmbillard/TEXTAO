@@ -41,6 +41,7 @@ type Item = { id: string; name: string; state: string };
 /** @param demora os milissegundos que cada escrita no Trello leva (o Trello lento: a janela entre dois pedidos) */
 function trelloFalso(teable: (u: string, i?: RequestInit) => Promise<unknown>, nomes: string[], demora = 0) {
   const itens: Item[] = nomes.map((name, i) => ({ id: `item${i + 1}`, name, state: 'incomplete' }));
+  let ultimo = itens.length;
   const escritas: string[] = [];
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     const url = new URL(endereco);
@@ -66,7 +67,7 @@ function trelloFalso(teable: (u: string, i?: RequestInit) => Promise<unknown>, n
     }
     const novo = /^\/checklists\/([^/]+)\/checkItems$/.exec(c);
     if (novo && metodo === 'POST') {
-      const i = { id: `item${itens.length + 1}`, name: url.searchParams.get('name') ?? '', state: 'incomplete' };
+      const i = { id: `item${++ultimo}`, name: url.searchParams.get('name') ?? '', state: 'incomplete' };
       itens.push(i);
       return Response.json(i);
     }
@@ -89,9 +90,10 @@ type Aberta = { artesDoCard: { nome: string; feita?: boolean; origem?: string; f
  * O card do BBB, com o Roteiro, o card no Trello falso e a linha na produção da arte do Teable falso.
  * @param noTrello o nome da primeira arte no checklist do card (a segunda é PAREDAO); `artes` dá a lista inteira
  * @param noTeable o nome dela na coluna das artes do Teable (o que o envio escreveu, ou o n8n)
+ * @param texto o texto do Roteiro, no lugar do de `primeira`
  * @param aviso o aviso do Trello ligado (TRELLO_AVISO): `avisar` manda uma ação do card
  */
-async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrito = false, aviso = false, semRoteiro = false, semLigacao = false, demora = 0 }: { noTrello?: string; noTeable?: string; artes?: string[]; primeira: string; escrito?: boolean; aviso?: boolean; semRoteiro?: boolean; semLigacao?: boolean; demora?: number }) {
+async function preparado({ noTrello = '', noTeable = '', artes, primeira, texto, escrito = false, aviso = false, semRoteiro = false, semLigacao = false, demora = 0 }: { noTrello?: string; noTeable?: string; artes?: string[]; primeira: string; texto?: ReturnType<typeof docCom>; escrito?: boolean; aviso?: boolean; semRoteiro?: boolean; semLigacao?: boolean; demora?: number }) {
   const daColuna = artes ?? [noTeable, 'PAREDAO'];
   const linha = { id: 'recBBB', fields: { card_ID: CARD, claquete: 'BBB FICTICIO 02/12 RJ', status: '[]', designers: null, arquivado: false, entregue: false, artes: daColuna.join(' | '), artes_quantidade: daColuna.length, data_entrada: ha(1), __last_modified_time: ha(1) } };
   // quem pede também é designer (o card aberto muda as artes de quem está ligado a um designer)
@@ -131,7 +133,7 @@ async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrit
     expect((await chefe(`/api/roteiros/${ROT}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc: docCom(primeira) }, nArtes: 2 }) })).status).toBe(200);
     await enviar(docCom(primeira), 'envio338a');
     naFila = 'envio338a';
-  } else if (!semRoteiro) await salvar(docCom(primeira));
+  } else if (!semRoteiro) await salvar(texto ?? docCom(primeira));
   if (!semRoteiro) db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(naFila, CARD, `https://trello.com/c/${CARD}`, ha(0.9), CHEFE);
   producaoDaArte.push(linha);
   expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
@@ -463,5 +465,248 @@ describe('a lista muda a cópia do card (#339; #487: nada volta ao roteiro)', ()
       await naArte({ arte: 'HOJE', acao: 'incluir' });
       expect(await nomes(aberta)).toEqual(['VINHETA', 'HOJE']);
     });
+  });
+});
+
+describe('as marcas da arte que toma o nome de uma apagada', () => {
+  const fazer = async (chefe: (c: string, i?: RequestInit) => Promise<Response>, rota: string, corpo: Record<string, unknown>) => expect((await chefe(`/api/producoes/${rota}`, { method: 'POST', body: JSON.stringify(corpo) })).status).toBe(200);
+
+  it('com roteiro, ela mostra as dela; desfeitos o renomear e o apagar, cada uma tem as suas de volta', async () => {
+    const { chefe, producao, aberta, naArte } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    const marcas = async () => Object.fromEntries((await aberta()).artesDoCard.map((a) => [a.nome, [a.fogo, a.ia]]));
+    await aberta();
+    await fazer(chefe, 'fogo', { producao, arte: 'PRIMEIRA', nivel: 3 });
+    await fazer(chefe, 'fogo', { producao, arte: 'PAREDAO', nivel: 2 });
+    await fazer(chefe, 'ia', { producao, arte: 'PAREDAO', nivel: 1 });
+    await naArte({ arte: 'PAREDAO', acao: 'apagar' });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'PRIMEIRA', nome: 'PAREDAO' });
+    expect(await marcas()).toEqual({ PAREDAO: [3, 0] });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'PAREDAO', nome: 'PRIMEIRA', desfazer: true });
+    await naArte({ arte: 'PAREDAO', acao: 'voltar' });
+    expect(await marcas()).toEqual({ PRIMEIRA: [3, 0], PAREDAO: [2, 1] });
+  });
+
+  it('a arte de vários tipos leva o designer quando muda de nome', async () => {
+    const { chefe, producao, aberta } = await preparado({ artes: ['VINHETA (RDP)', 'VINHETA (CRT)', 'HOJE'], semRoteiro: true, primeira: '' });
+    await aberta();
+    await fazer(chefe, 'designer-da-arte', { producao, arte: 'VINHETA', designer: 'Chefe Designer', entra: true });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'VINHETA', nome: 'NOVA' });
+    expect((await aberta()).artesDoCard[0]).toMatchObject({ nome: 'NOVA', designers: ['Chefe Designer'] });
+  });
+
+  it('a apagada incluída de novo é a mesma: volta com as marcas e segue o roteiro', async () => {
+    const { chefe, producao, aberta, naArte, revisar, ROT, trello } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await fazer(chefe, 'fogo', { producao, arte: 'PRIMEIRA', nivel: 3 });
+    await fazer(chefe, 'ia', { producao, arte: 'PRIMEIRA', nivel: 1 });
+    await fazer(chefe, 'designer-da-arte', { producao, arte: 'PRIMEIRA', designer: 'Chefe Designer', entra: true });
+    await naArte({ arte: 'PRIMEIRA', acao: 'marcar' });
+    const antes = (await aberta()).artesDoCard.find((a) => a.nome === 'PRIMEIRA');
+    await naArte({ arte: 'PRIMEIRA', acao: 'apagar' });
+    await naArte({ arte: 'PRIMEIRA', acao: 'incluir' });
+    expect((await aberta()).artesDoCard.find((a) => a.nome === 'PRIMEIRA')).toEqual(antes);
+    await revisar(ROT, docCom('PRIMEIRA NOVA'));
+    const depois = await aberta();
+    expect(depois.artesDoCard.map((a) => a.nome).sort()).toEqual(['PAREDAO', 'PRIMEIRA NOVA']);
+    expect(depois.eventos.find((e) => e.tipo === 'arte-renomeada')).toMatchObject({ antes: 'PRIMEIRA', depois: 'PRIMEIRA NOVA' });
+    expect(trello.itens.map((i) => i.name).sort()).toEqual(['PAREDAO', 'PRIMEIRA NOVA']);
+  });
+
+  it('incluir o nome de uma apagada que outra arte tomou e largou traz a apagada', async () => {
+    const { chefe, producao, aberta, naArte } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await fazer(chefe, 'fogo', { producao, arte: 'PAREDAO', nivel: 3 });
+    await naArte({ arte: 'PAREDAO', acao: 'marcar' });
+    await naArte({ arte: 'PAREDAO', acao: 'apagar' });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'PRIMEIRA', nome: 'PAREDAO' });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'PAREDAO', nome: 'PRIMEIRA' });
+    await naArte({ arte: 'PAREDAO', acao: 'incluir' });
+    const artes = Object.fromEntries((await aberta()).artesDoCard.map((a) => [a.nome, a]));
+    expect(artes.PAREDAO).toMatchObject({ feita: true, fogo: 3, origem: 'PAREDAO' });
+    expect(artes.PRIMEIRA).toMatchObject({ feita: false, fogo: 1, origem: 'PRIMEIRA' });
+  });
+
+  it('incluir o nome de uma arte do texto que o card não tem dá o vínculo; a que o tinha fica com o fogo dela', async () => {
+    const { chefe, producao, aberta, naArte } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await fazer(chefe, 'fogo', { producao, arte: 'PRIMEIRA', nivel: 3 });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'PRIMEIRA', nome: 'SELO' });
+    await naArte({ arte: 'SELO', acao: 'apagar' });
+    await naArte({ arte: 'PRIMEIRA', acao: 'incluir' });
+    expect((await aberta()).artesDoCard.find((a) => a.nome === 'PRIMEIRA')).toMatchObject({ origem: 'PRIMEIRA', fogo: 3 });
+    await fazer(chefe, 'fogo', { producao, arte: 'PRIMEIRA', nivel: 2 });
+    await naArte({ arte: 'SELO', acao: 'voltar' });
+    expect((await aberta()).artesDoCard.find((a) => a.nome === 'SELO')).toMatchObject({ fogo: 3 });
+  });
+
+  it('a não feita que sai do texto do roteiro e volta fica com o designer', async () => {
+    const { chefe, producao, aberta, revisar, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await fazer(chefe, 'designer-da-arte', { producao, arte: 'PRIMEIRA', designer: 'Chefe Designer', entra: true });
+    const inteiro = docCom('PRIMEIRA');
+    await revisar(ROT, { ...inteiro, content: inteiro.content.filter((_, i) => i !== 1) });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['PAREDAO']);
+    await revisar(ROT, inteiro);
+    expect((await aberta()).artesDoCard.find((a) => a.nome === 'PRIMEIRA')).toMatchObject({ designers: ['Chefe Designer'], origem: 'PRIMEIRA' });
+  });
+
+  it('a pessoa tirada do card não volta com a apagada que outra arte tinha tomado o nome', async () => {
+    const { chefe, producao, aberta, naArte } = await preparado({ artes: ['VINHETA', 'HOJE'], semRoteiro: true, primeira: '' });
+    await aberta();
+    await fazer(chefe, 'designer-da-arte', { producao, arte: 'HOJE', designer: 'Chefe Designer', entra: true });
+    await naArte({ arte: 'HOJE', acao: 'apagar' });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'VINHETA', nome: 'HOJE' });
+    await fazer(chefe, 'designer', { producao, designer: 'Chefe Designer', entra: false });
+    await fazer(chefe, 'renomear-arte', { producao, arte: 'HOJE', nome: 'VINHETA', desfazer: true });
+    await naArte({ arte: 'HOJE', acao: 'voltar' });
+    const { artesDoCard } = (await aberta()) as unknown as { artesDoCard: { designers?: string[] }[] };
+    expect(artesDoCard.map((a) => a.designers ?? [])).toEqual([[], []]);
+  });
+});
+
+/* As marcas de cada arte (servidor/marcas-das-artes.mjs) num sorteio de cliques, contra um modelo do que a pessoa pediu:
+   a arte leva a feita, o fogo, o uso de IA, o designer e o vínculo com o roteiro quando muda de nome; a apagada fica com
+   os dela, e volta com eles quando é incluída de novo com o mesmo nome (à mão ou pelo texto do roteiro).
+   `SEMENTES=1-500` roda outras; a falha diz a semente e os cliques. */
+describe('as marcas acompanham a arte (sorteio)', () => {
+  type Arte = { nome: string; itens: string[]; origem?: string; feita: boolean; fogo: number; ia: number; designers: string[] };
+  const NOMES_DAS_ARTES = ['HOJE', 'VINHETA', 'DOMINGO', 'CHAMADA', 'SELO'];
+  const TIPOS = ['RDP', 'CRT'];
+  const comTipos = (nome: string, varios: boolean) => (varios ? TIPOS.map((t) => `${nome} (${t})`) : [nome]);
+  const sorteador = (semente: number) => () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  // 217, 1058 e 1380: o nível que passa a ficar a parte não deixa cópia no nome da arte; 227 e 1593: nem toma o da apagada ou o do texto
+  const sementes = (process.env.SEMENTES ?? '1-8,217,227,1058,1380,1593').split(',').flatMap((faixa) => {
+    const [de, ate = de] = faixa.split('-').map(Number);
+    return Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  });
+
+  it.each(sementes.flatMap((s) => [[s, 'com roteiro'], [s, 'sem roteiro']] as const))('semente %i, %s', async (semente, qual) => {
+    const comRoteiro = qual === 'com roteiro';
+    const sorteio = sorteador(semente);
+    const um = <T,>(l: readonly T[]) => l[Math.floor(sorteio() * l.length)];
+    let vivas: Arte[] = NOMES_DAS_ARTES.slice(0, 3).map((nome) => ({ nome, itens: comTipos(nome, sorteio() < 0.4), ...(comRoteiro ? { origem: nome } : {}), feita: false, fogo: 1, ia: 0, designers: [] }));
+    const apagadas: Arte[] = [];
+    // as artes do roteiro: os tipos de cada uma, o fogo e o uso de IA marcados nele e se o texto de agora tem a arte
+    const doTexto = new Map((comRoteiro ? vivas : []).map((a) => [a.nome, { itens: a.itens, fogo: 1, ia: 0, tem: true, incerto: false }]));
+    const texto = () => ({
+      type: 'doc',
+      content: [P('LOC: SOLTO'), ...[...doTexto].filter(([, a]) => a.tem).flatMap(([nome, a]) => a.itens.map((_, t) => ({ type: 'paragraph', content: [{ type: 'text', text: nome, marks: [{ type: 'arte', attrs: { id: `m${nome}${t}`, subtipo: a.itens.length > 1 ? ['rodape', 'cartao'][t] : '', sugerido: false } }] }] })))],
+    });
+    const { chefe, producao, aberta, revisar, roteiroDaProducao } = await preparado({ artes: vivas.flatMap((a) => a.itens), primeira: '', texto: texto(), semRoteiro: !comRoteiro });
+    const cliques: string[] = [];
+    const pedir = async (rota: string, corpo: Record<string, unknown>) => {
+      cliques.push(`${rota} ${JSON.stringify(corpo)}`);
+      const r = await chefe(`/api/producoes/${rota}`, { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+      expect(r.status, `${cliques.join('\n')}\n${await r.clone().text()}`.slice(0, 4000)).toBe(200);
+    };
+    const salvarOTexto = async (o: string) => {
+      cliques.push(o);
+      await revisar(roteiroDaProducao(), texto());
+    };
+    const livre = (nome: string) => !vivas.some((a) => a.nome === nome);
+    const iguais = (a: string[], b: string[]) => a.join() === b.join();
+    const apagada = (nome: string) => apagadas.find((x) => x.nome === nome);
+    const devolver = (a: Arte) => {
+      apagadas.splice(apagadas.indexOf(a), 1);
+      vivas.push(a);
+    };
+    const apagar = (a: Arte) => {
+      vivas = vivas.filter((x) => x !== a);
+      apagadas.unshift(a);
+    };
+    /** A arte do texto que o card não tem é a do roteiro: com o vínculo e as marcas dele. */
+    const nova = async (nome: string, itens = [nome], peloTexto = false): Promise<Arte> => {
+      const t = doTexto.get(nome);
+      const dela = !!t?.tem && iguais(t.itens, itens) && (peloTexto || !vivas.some((a) => a.origem === nome));
+      // o texto de agora não tem a arte, e o roteiro pode ter ficado com as marcas do nome: valem as que a tela mostra
+      const { fogo, ia } = dela && !t.incerto ? t : t && (!t.tem || dela) ? ((await aberta()).artesDoCard.find((a) => a.nome === nome) as unknown as Arte) : { fogo: 1, ia: 0 };
+      return { nome, itens, ...(dela ? { origem: nome } : {}), fogo, ia, feita: false, designers: [] };
+    };
+    let noCard = false;
+    const emOrdem = (l: Arte[]) => l.map((a) => ({ ...a, itens: [...a.itens].sort() })).sort((a, b) => (a.nome < b.nome ? -1 : 1));
+    const conferir = async () => {
+      for (const a of vivas) if (a.origem === a.nome) Object.assign(doTexto.get(a.nome)!, { fogo: a.fogo, ia: a.ia });
+      const naTela = (await aberta()).artesDoCard as unknown as Arte[];
+      expect(emOrdem(naTela.map((a) => ({ nome: a.nome, itens: a.itens, ...(a.origem ? { origem: a.origem } : {}), feita: a.feita, fogo: a.fogo, ia: a.ia, designers: a.designers ?? [] }))), cliques.join('\n')).toEqual(emOrdem(vivas));
+    };
+    await conferir();
+    for (let n = 0; n < 25; n++) {
+      const a = um(vivas);
+      const voltam = apagadas.filter((x) => livre(x.nome));
+      const livres = NOMES_DAS_ARTES.filter(livre);
+      const o = um(['renomear', 'renomear', 'renomear', 'apagar', 'apagar', 'voltar', 'incluir', 'incluir', 'fogo', 'fogo', 'ia', 'designer', 'designer', 'marcar', 'sair do card', 'texto', 'texto', 'fogo no roteiro']);
+      if (o === 'renomear' && a && livres.length) {
+        const nome = um(livres);
+        await pedir('renomear-arte', { arte: a.nome, nome });
+        // a arte que o texto já não tem leva as marcas, e o nome pode ficar no roteiro com as da arte de antes
+        const t = doTexto.get(a.nome);
+        if (t && !t.tem) t.incerto = true;
+        Object.assign(a, { nome, itens: comTipos(nome, a.itens.length > 1) });
+      } else if (o === 'apagar' && a && vivas.length > 1) {
+        await pedir('arte', { arte: a.nome, acao: 'apagar' });
+        apagar(a);
+      } else if (o === 'voltar' && voltam.length) {
+        // com duas apagadas do mesmo nome, volta a última
+        const { nome } = um(voltam);
+        await pedir('arte', { arte: nome, acao: 'voltar' });
+        devolver(apagada(nome)!);
+      } else if (o === 'incluir' && livres.length) {
+        const nome = um(livres);
+        const volta = apagada(nome);
+        // incluir à mão põe um item só: o nome da apagada de vários tipos fica para o `voltar`
+        if (volta && volta.itens.length > 1) continue;
+        await pedir('arte', { arte: nome, acao: 'incluir' });
+        if (volta) devolver(volta);
+        else vivas.push(await nova(nome));
+      } else if (o === 'fogo' && a) {
+        a.fogo = um([1, 2, 3]);
+        await pedir('fogo', { arte: a.nome, nivel: a.fogo });
+      } else if (o === 'ia' && a) {
+        a.ia = um([0, 1, 2, 3, 4]);
+        await pedir('ia', { arte: a.nome, nivel: a.ia });
+      } else if (o === 'designer' && a) {
+        const entra = !a.designers.length;
+        await pedir('designer-da-arte', { arte: a.nome, designer: 'Chefe Designer', entra });
+        a.designers = entra ? ['Chefe Designer'] : [];
+        noCard ||= entra;
+      } else if (o === 'sair do card' && noCard) {
+        await pedir('designer', { designer: 'Chefe Designer', entra: false });
+        noCard = false;
+        for (const x of [...vivas, ...apagadas]) x.designers = [];
+      } else if (o === 'marcar' && a) {
+        a.feita = !a.feita;
+        await pedir('arte', { arte: a.nome, acao: a.feita ? 'marcar' : 'desmarcar' });
+      } else if (o === 'texto' && comRoteiro) {
+        const [nome, t] = um([...doTexto]);
+        const dela = vivas.find((x) => x.origem === nome && x.nome === nome) ?? vivas.find((x) => x.origem === nome);
+        const comONome = t.tem ? undefined : (vivas.find((x) => x.nome === nome) ?? apagada(nome));
+        // a de tipos diferentes dos do texto é outra história: os itens entram um a um
+        if ((t.tem && dela && !dela.feita && vivas.length === 1) || (comONome && !iguais(comONome.itens, t.itens))) continue;
+        t.tem = !t.tem;
+        await salvarOTexto(`o texto ${t.tem ? 'volta a ter' : 'perde'} ${nome}`);
+        if (!t.tem) {
+          if (dela) delete dela.origem;
+          if (dela && !dela.feita) apagar(dela);
+        } else if (!comONome) vivas.push(await nova(nome, t.itens, true));
+        else if (!vivas.includes(comONome)) {
+          devolver(comONome);
+          comONome.origem = nome;
+        } else comONome.origem ??= nome;
+        t.incerto = false;
+      } else if (o === 'fogo no roteiro' && comRoteiro && a && a.nome === a.origem) {
+        const nivel = um([2, 3]);
+        cliques.push(`no roteiro, o fogo de ${a.nome} em ${nivel}`);
+        const rota = `/api/roteiros/${roteiroDaProducao()}`;
+        const r = await (await chefe(rota)).json();
+        expect((await chefe(rota, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, meta: { ...r.meta, complexidade: { ...r.meta.complexidade, [chaveDeArte(a.nome)]: nivel } } }, nArtes: 2 }) })).status).toBe(200);
+        a.fogo = nivel;
+      } else continue;
+      await conferir();
+    }
   });
 });

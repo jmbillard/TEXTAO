@@ -87,8 +87,9 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const numero = await contrasteNoFundo(painel.locator('.pa-arte .b .num').first(), { contra: '.b' });
     assert.ok(numero >= 4.5, `o número da bolinha com ${numero}:1`);
     await painel.locator('.pa-arte .cx').first().waitFor();
-    // a linha do tempo começa fechada
-    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // a Festa ainda não tem evento: o rótulo fica e não abre
+    await painel.locator('.cu-pe-tempo .lt-sem-abrir').waitFor();
+    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).count(), 0, 'sem evento, a linha do tempo não abre');
     // 19/12/2026: os títulos das seções um pouco maiores (14,5 px), sem quebrar a linha
     const titulosDasSecoes = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((bs) => bs.map((b) => ({ tam: getComputedStyle(b).fontSize, alto: b.getBoundingClientRect().height })));
     assert.ok(titulosDasSecoes.length && titulosDasSecoes.every((t) => t.tam === '14.5px' && t.alto < 36), `os títulos das seções com 14,5 px, numa linha (${JSON.stringify(titulosDasSecoes)})`);
@@ -445,7 +446,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       // (#371: no celular, a linha do tempo é a seção do card aberto, fechada, com o último evento)
-      assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
+      assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o lugar vazio do card)`);
       // só o redator com a bolinha, na claquete (o editor e o designer não entram na revisão); o balão dele tem a troca
       // (o palpite e a lista)
       assert.equal(await p.locator('.claquete .cu-pessoa').count(), 1, `${onde}: só o redator com a bolinha`);

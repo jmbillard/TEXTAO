@@ -206,6 +206,23 @@ async function noComputador(navegador, url, id) {
     await linhaDe(p, 'VEM PRO SHOW FINAL').locator('.gantt-barra').click();
     await p.locator('.card-aberto').waitFor();
     assert.match(await p.locator('.card-aberto').textContent(), /VEM PRO SHOW FINAL/);
+    // na linha da arte sem ninguém, o ícone de pessoas fica no mesmo centro que o da complexidade e o da IA
+    await p.locator('.card-aberto .pa-arte .pa-bolinhas-da-arte svg').first().waitFor();
+    for (const width of [390, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      const centros = await p.locator('.card-aberto .pa-arte').first().evaluate((l) => ['.pa-bolinhas-da-arte svg', '.cx svg', '.pa-ia svg'].map((q) => { const r = l.querySelector(q).getBoundingClientRect(); return r.y + r.height / 2; }));
+      assert.ok(Math.max(...centros) - Math.min(...centros) <= 0.5, `${width}: os ícones da linha da arte no mesmo centro (${centros})`);
+    }
+    // com um menu ou uma lista aberta no card, o clique fora fecha só ela
+    await p.waitForFunction(() => document.querySelector('.card-aberto').getAnimations().every((a) => a.playState !== 'running'));
+    for (const [botao, aberto] of [['.cu-mais-acoes', '[role="menu"]'], ['[aria-label="Ligar a uma campanha"]', '[role="listbox"]'], ['.pa-valor', '[role="listbox"]']]) {
+      await p.locator(`.card-aberto ${botao}`).first().click();
+      await p.locator(aberto).first().waitFor();
+      await p.mouse.click(30, 450);
+      await p.locator(aberto).first().waitFor({ state: 'hidden' });
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator('.card-aberto').count(), 1, `${botao}: o card continua aberto`);
+    }
     await p.keyboard.press('Escape');
     await p.locator('.card-aberto').waitFor({ state: 'detached' });
 
@@ -241,6 +258,61 @@ async function noComputador(navegador, url, id) {
     await p.waitForTimeout(400);
     assert.deepEqual(erros, []);
     assert.deepEqual(aoTrello, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
+/** No celular, cada opção de um balão do card tem o tamanho do dedo. */
+async function balaoNoToque(navegador, url, id) {
+  const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13'], `#/campanhas/${id}`, { email: CHEFE });
+  try {
+    await p.locator('.gantt-peca', { hasText: 'VEM PRO SHOW FINAL' }).locator('.gantt-barra').dispatchEvent('click');
+    await p.locator('.card-aberto .cu-linha-prazo button').tap();
+    await p.locator('.prazo-balao li button').first().waitFor();
+    const baixas = await p.locator('.cfg-escolher li button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height).filter((h) => h < 43.9));
+    assert.deepEqual(baixas, [], 'as opções do balão do prazo com 44 px');
+    assert.ok(await p.locator('.prazo-balao ul').evaluate((u) => u.scrollHeight <= u.clientHeight), 'e todas à vista, sem rolar');
+    await p.keyboard.press('Escape');
+    await p.locator('.prazo-balao').waitFor({ state: 'detached' });
+    // os menus do card: cada opção e campo com 44 px, como os balões
+    for (const [botao, itens] of [['.cu-mais-acoes', '.menu-de-contexto .menu-item'], ['[aria-label="Ligar a uma campanha"]', '.menu-ligar :is(button, input)']]) {
+      await p.locator(`.card-aberto ${botao}`).tap();
+      await p.locator(itens).first().waitFor();
+      // a altura do layout: o menu abre com uma escala, que o retângulo da tela pegaria no meio
+      const curtos = await p.locator(itens).evaluateAll((es) => es.map((e) => e.offsetHeight).filter((h) => h < 44));
+      assert.deepEqual(curtos, [], `${botao}: as opções do menu com 44 px`);
+      await p.keyboard.press('Escape');
+      await p.locator(itens).first().waitFor({ state: 'detached' });
+    }
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
+/** A campanha longa no celular: no minimapa, a data de uma semana não cobre a vizinha nem sai pela ponta. */
+async function minimapaLongo(navegador, url, id) {
+  const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13'], '#/');
+  try {
+    await p.route((u) => u.pathname === `/api/campanhas/${id}`, async (r) => {
+      const resposta = await r.fetch();
+      const json = await resposta.json();
+      const longe = (o) => {
+        if (!o || typeof o !== 'object') return;
+        if (o.claquete?.startsWith('SHOW DA VIRADA SORTEIO') && 'prazo' in o) o.prazo = as(150);
+        Object.values(o).forEach(longe);
+      };
+      longe(json);
+      await r.fulfill({ response: resposta, json });
+    });
+    await p.goto(`${url}#/campanhas/${id}`);
+    await p.locator('.gantt-mapa-sem').nth(1).waitFor();
+    await p.waitForTimeout(400);
+    const { datas, fim } = await p.locator('.gantt-mapa').evaluate((m) => ({ datas: [...m.querySelectorAll('.gantt-mapa-sem')].map((e) => e.getBoundingClientRect().toJSON()), fim: m.getBoundingClientRect().right }));
+    assert.ok(datas.every((d, i) => !i || d.left >= datas[i - 1].right), `as datas do minimapa não se cobrem (${datas.map((d) => Math.round(d.left))})`);
+    assert.ok(datas.at(-1).right <= fim, 'a última data inteira');
+    assert.deepEqual(erros, []);
   } finally {
     await ctx.close();
   }
@@ -320,6 +392,8 @@ async function principal() {
   let falhou = false;
   try {
     await noComputador(navegador, s.url, campanha.id);
+    await balaoNoToque(navegador, s.url, campanha.id);
+    await minimapaLongo(navegador, s.url, campanha.id);
     await nosOutros(navegador, s.url, campanha.id);
     console.log('e2e gantt da campanha: ok');
   } catch (e) {
