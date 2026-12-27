@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
+import { describe, expect, it, vi } from 'vitest';
+// @ts-expect-error módulo JS sem tipos
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { json } from '../servidor/http.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { criarLeituraGuardada } from '../servidor/leitura-guardada.mjs';
+import { criarLeituraGuardada, criarVersaoDoBanco } from '../servidor/leitura-guardada.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarMudancas } from '../servidor/mudancas.mjs';
 
@@ -61,6 +63,66 @@ describe('a leitura guardada', () => {
     m.trocarALista();
     m.ler();
     expect(m.contas()).toBe(4);
+  });
+});
+
+describe('as redes das pastas na resposta dos cadastros', () => {
+  it('lidas uma vez; o caminho à mão do filme muda a resposta seguinte', async () => {
+    const db = abrirBanco(':memory:');
+    const app = criarApp({ db, env: {}, trello: {} });
+    const servidor = createServer(app);
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    const redes = async () => {
+      const r = await fetch(`http://localhost:${(servidor.address() as AddressInfo).port}/api/cadastros`, { headers: { 'cf-access-authenticated-user-email': 'ana@exemplo.com' } });
+      return ((await r.json()) as { caminhosDeRede: string[] }).caminhosDeRede;
+    };
+    try {
+      expect(await redes()).toEqual([]);
+      db.prepare("INSERT INTO filmes_pastas (filme, titulo, em, projeto_a_mao) VALUES ('rec1', 'Ficção', '2026-12-01', ?)").run('\\\\srv-ficticio\\COFRE\\FICCAO');
+      expect(await redes()).toEqual(['\\\\srv-ficticio\\cofre']);
+      expect(await redes()).toEqual(['\\\\srv-ficticio\\cofre']);
+      db.prepare("UPDATE filmes_pastas SET projeto_a_mao = ? WHERE filme = 'rec1'").run('\\\\outro-srv\\COFRE\\FICCAO');
+      expect(await redes()).toEqual(['\\\\outro-srv\\cofre']);
+    } finally {
+      servidor.close();
+    }
+  });
+  it('a leitura do banco que falha uma vez não fica guardada: o pedido seguinte lê de novo', async () => {
+    const db = abrirBanco(':memory:');
+    const servidor = createServer(criarApp({ db, env: {}, trello: {} }));
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    const redes = async () => {
+      const r = await fetch(`http://localhost:${(servidor.address() as AddressInfo).port}/api/cadastros`, { headers: { 'cf-access-authenticated-user-email': 'ana@exemplo.com' } });
+      return ((await r.json()) as { caminhosDeRede: string[] }).caminhosDeRede;
+    };
+    const all = StatementSync.prototype.all;
+    let falhas = 0;
+    try {
+      await redes();
+      db.prepare("INSERT INTO filmes_pastas (filme, titulo, em, projeto_a_mao) VALUES ('rec1', 'Ficção', '2026-12-01', ?)").run('\\\\srv-ficticio\\COFRE\\FICCAO');
+      vi.spyOn(StatementSync.prototype, 'all').mockImplementation(function (this: StatementSync, ...a: Parameters<typeof all>) {
+        if (!falhas && this.sourceSQL.includes('caminhos_a_mao IS NOT NULL')) {
+          falhas++;
+          throw new Error('disk I/O error');
+        }
+        return all.apply(this, a);
+      });
+      expect(await redes()).toEqual([]);
+      expect(falhas).toBe(1);
+      expect(await redes()).toEqual(['\\\\srv-ficticio\\cofre']);
+    } finally {
+      vi.restoreAllMocks();
+      servidor.close();
+    }
+  });
+  it('a versão do banco muda com a escrita em qualquer tabela', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE solta (x)');
+    const versao = criarVersaoDoBanco(db);
+    const antes = versao();
+    expect(versao()).toBe(antes);
+    db.exec('INSERT INTO solta VALUES (1)');
+    expect(versao()).not.toBe(antes);
   });
 });
 

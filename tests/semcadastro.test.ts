@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
+import { atracaoPelaEstrutura, reconhecedorDaCabeca } from '../src/modelo/estruturaDaClaquete';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { keysSemCadastro, semCadastro, sugerirAtracao } from '../servidor/sem-cadastro.mjs';
+import { criarSemCadastro, keysSemCadastro, semCadastro, sugerirAtracao } from '../servidor/sem-cadastro.mjs';
 
 const programas = [
   { nome: 'Sessão da Tarde', chaves: ['S.TARDE', 'S TARDE'] },
@@ -67,6 +68,26 @@ describe('as claquetes reconhecidas (a comemoração do Sem cadastro zerado)', (
   it('as claquetes das keys ignoradas não contam', () => {
     const r = semCadastro([c('UPFRONT 2/12'), c('CHEF 1/12')], programas, new Set(['UPFRONT']));
     expect(r).toEqual({ keys: [], reconhecidas: { total: 1, amostra: ['CHEF 1/12'] } });
+  });
+});
+
+describe('o cálculo do Sem cadastro e os outros pedidos', () => {
+  it('outro pedido (a grade do banco de atrações) é atendido no meio dele, e o resultado é o mesmo', async () => {
+    const muitas = Array.from({ length: 10_000 }, (_, i) => c(`${i % 2 ? 'CHEF' : 'UPFRONT'} ${i} ${(i % 28) + 1}/11`));
+    const deps = { claquetesDaFila: () => [], claquetesDaProducao: async () => muitas, programas: async () => programas, ignoradas: () => new Set(), pracas: undefined };
+    const chegada: string[] = [];
+    const sem = criarSemCadastro(deps)().then((r: unknown) => (chegada.push('sem cadastro'), r));
+    const grade = new Promise<void>((ok) => setImmediate(() => (chegada.push('grade'), ok())));
+    const [lido] = await Promise.all([sem, grade]);
+    expect(chegada).toEqual(['grade', 'sem cadastro']);
+    expect(lido).toEqual(semCadastro(muitas, programas));
+  });
+  it('reconhece as mesmas claquetes que a atração pela estrutura', () => {
+    const atracoes = [...programas, { nome: 'Futebol', chaves: ['FUT', 'FUT BRASILEIRAO'] }, { nome: 'Falas Negras', chaves: ['FALAS NEGRAS'] }, { nome: 'Festival de Inverno', chaves: ['', '-'] }];
+    const reconhece = reconhecedorDaCabeca(atracoes);
+    const claquetes = ['Fut 21/11', 'FUTURO 21/11', 'Fut(Brasileirão)21/11', 'Futebol', 'Rio Fut 3/12', 'Rio(Chef)Manut', 'Rio', 'S.Tarde 4/12 (H)', 'S.Tardes', 'Falas(Negras)', 'Vert(Chef)', '(Chef) 3/12', 'O Festival de Inverno 5/12', 'Festivalde Inverno', 'SESSÃO DA TARDE 4/12', 'Lolla 1/12', '', ' ', '(', '12/11', 'Chef'];
+    for (const x of claquetes) expect([x, reconhece(x)]).toEqual([x, atracaoPelaEstrutura(x, atracoes).naCabeca.length > 0]);
+    expect(claquetes.filter(reconhece)).toHaveLength(8);
   });
 });
 
