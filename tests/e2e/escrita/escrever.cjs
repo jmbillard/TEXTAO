@@ -386,12 +386,16 @@ async function noCelular(navegador, url, id) {
 }
 
 /** O texto de um PDF, sem os espaços (o espaçamento das letras parte as palavras). */
-async function textoDoPdf(pdf) {
+async function paginasDoPdf(pdf) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await getDocument({ data: new Uint8Array(pdf), useSystemFonts: true }).promise;
-  let texto = '';
-  for (let n = 1; n <= doc.numPages; n++) texto += (await (await doc.getPage(n)).getTextContent()).items.map((i) => i.str).join('');
-  return texto.replace(/\s/g, '');
+  const paginas = [];
+  for (let n = 1; n <= doc.numPages; n++) paginas.push((await (await doc.getPage(n)).getTextContent()).items);
+  return paginas;
+}
+
+async function textoDoPdf(pdf) {
+  return (await paginasDoPdf(pdf)).flat().map((i) => i.str).join('').replace(/\s/g, '');
 }
 
 /** No PDF, o título comprido sai inteiro e cada trecho tem o rótulo, no Texto e nas Colunas, no Clássico e no Retrô. */
@@ -444,7 +448,7 @@ async function noPdf(navegador, url, api) {
       };
     });
     await p.emulateMedia({ media: null });
-    const refeitas = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.folha-escrita')).map((a) => `${a.animationName} em ${a.effect.target.className}`));
+    const refeitas = await p.evaluate(() => document.getAnimations().filter((a) => a.animationName && a.playState === 'running' && a.effect.target.closest('.folha-escrita')).map((a) => `${a.animationName} em ${a.effect.target.className}`));
     assert.deepEqual(refeitas, [], 'ao fechar a impressão, a folha não refaz a entrada');
     return medida;
   };
@@ -466,6 +470,26 @@ async function noPdf(navegador, url, api) {
     const m = await margens();
     assert.deepEqual([m.titulo, m.esquerda, m.direita, m.foraDoCentro], [folha.esquerda, folha.esquerda, folha.direita, 0], `no papel, ${onde}: as margens da Folha e o título na primeira coluna`);
   }
+
+  // nas Colunas, nenhum rótulo sozinho no pé da página
+  await p.locator('[data-dock-workspace="escrita"]').click();
+  await p.locator('.texto-escrita').evaluate((e) => {
+    const tipos = ['locacao', 'locucao', 'arte', 'sonora', 'edicao', 'trilha', 'comentario'];
+    e.editor.commands.setContent({ type: 'doc', content: Array.from({ length: 140 }, (_, i) => ({ type: 'paragraph', attrs: { tipo: tipos[(i * 3) % 7], confirmado: true }, content: [{ type: 'text', text: `T${i}: curto.` }] })) });
+  });
+  await p.locator('[data-dock-ver="colunas"]').click();
+  await p.waitForTimeout(1300);
+  const sozinhos = [];
+  // cada margem de baixo quebra as páginas num ponto diferente
+  for (const bottom of ['10mm', '16mm', '22mm', '28mm']) {
+    for (const itens of await paginasDoPdf(await p.pdf({ format: 'A4', margin: { top: '10mm', bottom } }))) {
+      for (const r of itens.filter((i) => /^(LOC|LOCAÇÃO|ARTE|SONORA|EDIÇÃO|TRILHA|DESIGN)$/.test(i.str.replace(/\s/g, '')))) {
+        const [x, y] = [r.transform[4], r.transform[5]];
+        if (!itens.some((i) => i.str.trim() && i.transform[5] < y - 2 && y - i.transform[5] < 30 && Math.abs(i.transform[4] - x) < 60)) sozinhos.push(`${r.str} (${bottom})`);
+      }
+    }
+  }
+  assert.deepEqual(sozinhos, [], 'no PDF das Colunas, o rótulo vai com o trecho dele');
   await ctx.close();
 
   // a revisão leva o título na primeira página

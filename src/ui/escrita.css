@@ -634,6 +634,8 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
   .pagina-escrita .linha-dos-palpites-vaga { display: none !important; }
   .pagina-escrita .texto-escrita > p:has(> br:only-child)::before { content: none !important; }
   /* a margem é medida na tela: no papel, o rótulo do tipo vai em cima do trecho, que fica na largura toda */
+  /* o rótulo nunca fica sozinho no pé da página (o `break-after` dele não vale nas Colunas) */
+  .pagina-escrita .texto-escrita > p[data-tipo] { break-inside: avoid; }
   .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; break-after: avoid; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
   .pagina-escrita .texto-escrita > p[data-tipo][data-confirmado='false'] { --palpite: '?'; }
   .pagina-escrita .texto-escrita > p[data-tipo='locucao']:not(:has(> br:only-child))::before { content: 'LOC' var(--palpite, ''); }
