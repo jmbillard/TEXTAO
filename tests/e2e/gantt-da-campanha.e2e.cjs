@@ -279,7 +279,8 @@ async function balaoNoToque(navegador, url, id) {
     for (const [botao, itens] of [['.cu-mais-acoes', '.menu-de-contexto .menu-item'], ['[aria-label="Ligar a uma campanha"]', '.menu-ligar :is(button, input)']]) {
       await p.locator(`.card-aberto ${botao}`).tap();
       await p.locator(itens).first().waitFor();
-      const curtos = await p.locator(itens).evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.9));
+      // a altura do layout: o menu abre com uma escala, que o retângulo da tela pegaria no meio
+      const curtos = await p.locator(itens).evaluateAll((es) => es.map((e) => e.offsetHeight).filter((h) => h < 44));
       assert.deepEqual(curtos, [], `${botao}: as opções do menu com 44 px`);
       await p.keyboard.press('Escape');
       await p.locator(itens).first().waitFor({ state: 'detached' });

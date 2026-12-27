@@ -87,8 +87,9 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const numero = await contrasteNoFundo(painel.locator('.pa-arte .b .num').first(), { contra: '.b' });
     assert.ok(numero >= 4.5, `o número da bolinha com ${numero}:1`);
     await painel.locator('.pa-arte .cx').first().waitFor();
-    // a linha do tempo começa fechada
-    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // a Festa ainda não tem evento: o rótulo fica e não abre
+    await painel.locator('.cu-pe-tempo .lt-sem-abrir').waitFor();
+    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).count(), 0, 'sem evento, a linha do tempo não abre');
     // 19/12/2026: os títulos das seções um pouco maiores (14,5 px), sem quebrar a linha
     const titulosDasSecoes = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((bs) => bs.map((b) => ({ tam: getComputedStyle(b).fontSize, alto: b.getBoundingClientRect().height })));
     assert.ok(titulosDasSecoes.length && titulosDasSecoes.every((t) => t.tam === '14.5px' && t.alto < 36), `os títulos das seções com 14,5 px, numa linha (${JSON.stringify(titulosDasSecoes)})`);
