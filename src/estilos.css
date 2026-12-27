@@ -2420,8 +2420,8 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-pergunta > div { min-height: 0; overflow: hidden; }
 .comparar-pergunta .pergunta-liberacao { display: flex; padding: 12px 3px 3px; border-radius: 8px; }
 @media (min-width: 601px) { .comparar-pergunta .pergunta-liberacao { flex-wrap: nowrap; } }
-/* 1062px: daí em diante os botões ficam na linha do título, à direita, e a pergunta acompanha */
-@media (min-width: 1062px) { .comparar-pergunta .pergunta-liberacao { justify-content: flex-end; } }
+/* os botões na linha do título ficam à direita, e a pergunta acompanha (quem mede é o Comparar) */
+.comparar-cabeca[data-botoes-ao-lado] .comparar-pergunta .pergunta-liberacao { justify-content: flex-end; }
 .comparar-pergunta.saindo { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--medio) var(--suave), opacity var(--rapido) var(--suave); }
 @keyframes comparar-pergunta { from { grid-template-rows: 0fr; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .comparar-pergunta { animation: none; } .comparar-pergunta.saindo { transition: none; } }

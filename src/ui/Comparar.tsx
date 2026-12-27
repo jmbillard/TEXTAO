@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
 import { Atalhos } from './Atalhos';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
@@ -86,6 +86,18 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
     else if (cancelou.current) substituirRef.current?.focus({ preventScroll: true });
     cancelou.current = false;
   }, [perguntando]);
+  // a pergunta fica do lado dos botões: à direita quando eles cabem na linha do título, à esquerda quando quebram
+  const cabeca = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const c = cabeca.current;
+    if (!c) return;
+    const [titulo, decisao] = c.children as unknown as HTMLElement[];
+    const medir = () => c.toggleAttribute('data-botoes-ao-lado', decisao.offsetTop < titulo.offsetTop + titulo.offsetHeight);
+    const olho = new ResizeObserver(medir);
+    [c, titulo, decisao].forEach((e) => olho.observe(e));
+    medir();
+    return () => olho.disconnect();
+  }, [!!roteiro]); // eslint-disable-line react-hooks/exhaustive-deps
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
 
@@ -224,7 +236,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
         {roteiro === null && falha && <LinkQuebrado caso={falha} voltar={voltar} destino="Fila" buscar={buscar} abrir={revisar} tentar={() => setTentativa((n) => n + 1)} />}
         {roteiro && (
           <>
-            <div className="comparar-cabeca">
+            <div className="comparar-cabeca" ref={cabeca}>
             <div>
             <h1>{daFila ? 'Versão nova do roteiro' : 'É o mesmo roteiro?'}</h1>
             {daFila && <SeletorComIcones className="comparar-vista" rotulo="Ver os roteiros" opcoes={VISTAS} escolhida={vista} escolher={setVista} />}
