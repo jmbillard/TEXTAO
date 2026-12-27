@@ -5,6 +5,8 @@ import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
+import { nivelDaArte } from '../servidor/marcas-das-artes.mjs';
+// @ts-expect-error módulo JS sem tipos
 import { criarChecklistDoCard } from '../servidor/checklist-do-card.mjs';
 
 /* #255: a leitura do checklist do card com as Produções de verdade (SQLite em memória) e o Trello de mentira: a
@@ -502,6 +504,38 @@ describe('a arte que recebe o nome de uma apagada', () => {
     naLista({ renomear: [{ antes: 'HOJE', depois: 'VINHETA' }] });
     expect(nomes(artes)).toEqual(['VINHETA', 'DOMINGO']);
     expect(producoes.mudancasDaArte(id, 'HOJE', 'voltar').mudancas).toEqual([{ tipo: 'arte-incluida', antes: null, depois: 'HOJE' }]);
+  });
+
+  it('renomeada no Trello leva o fogo, o uso de IA e o designer dela, não os da apagada', async () => {
+    const { checklist, id, estado, producoes } = await semHoje();
+    producoes.gravarMarcasDasArtes(id, 'fogo', { HOJE: 2, VINHETA: 3 });
+    producoes.gravarMarcasDasArtes(id, 'ia', { HOJE: 1 });
+    producoes.doPROMeiro(id, [{ tipo: 'designer-da-arte', campo: 'VINHETA', antes: null, depois: 'Ana' }], { email: 'ana@empresa.com', nome: 'Ana' });
+    estado.itens.find((i) => i.nome === 'VINHETA')!.nome = 'HOJE';
+    await checklist.sincronizar(id);
+    const { fogos, ias, aParte } = producoes.naJanela(id);
+    const casas = { meta: {}, daProducao: { fogo: fogos, ia: ias }, aParte };
+    expect([nivelDaArte(casas, 'fogo', 'HOJE'), nivelDaArte(casas, 'ia', 'HOJE')]).toEqual([3, 0]);
+    expect(producoes.designersDasArtes(id)).toEqual({ HOJE: ['Ana'] });
+  });
+
+  it.each([['em duas leituras', true], ['numa leitura só', false]])('o item apagado e recriado no Trello é a mesma arte, com as marcas dela (%s)', async (_qual, lerNoMeio) => {
+    const { checklist, id, estado, producoes, andar } = montado(iniciais(), TRES);
+    await checklist.sincronizar(id);
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro', quando: '2026-11-29T09:00:00.000Z', vinculos: TRES.map((a) => ({ card: a, origem: a })) }, { textoVisto: TRES });
+    producoes.gravarMarcasDasArtes(id, 'fogo', { HOJE: 2 });
+    producoes.doPROMeiro(id, [{ tipo: 'designer-da-arte', campo: 'HOJE', antes: null, depois: 'Ana' }], { email: 'ana@empresa.com', nome: 'Ana' });
+    estado.itens = estado.itens.filter((i) => i.nome !== 'HOJE');
+    andar('2026-11-29T10:05:00.000Z');
+    if (lerNoMeio) await checklist.sincronizar(id);
+    estado.itens.push({ id: 'i9', nome: 'HOJE', feito: false });
+    andar('2026-11-29T10:10:00.000Z');
+    await checklist.sincronizar(id);
+    expect(producoes.uma(id).artes).toContain('HOJE');
+    expect(producoes.designersDasArtes(id)).toEqual({ HOJE: ['Ana'] });
+    expect(producoes.origensDasArtes(id)).toMatchObject({ HOJE: 'HOJE' });
+    const { fogos, aParte } = producoes.naJanela(id);
+    expect([fogos, aParte]).toEqual([{ HOJE: 2 }, {}]);
   });
 
   it('a que ficou com o nome também se apaga, volta e muda de nome de novo', async () => {
