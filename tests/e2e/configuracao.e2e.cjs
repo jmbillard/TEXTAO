@@ -1231,10 +1231,12 @@ async function preferencias(navegador, url, tema) {
     assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
-    await irAsPreferencias(p);
+    // com novidade nas Pessoas, a "Configuração" do menu abre nelas (02e14816), e as Preferências ficam a um clique
+    const novidade = await painel.getByRole('img', { name: 'há novidade nas Pessoas' }).count();
+    assert.equal(await irAsPreferencias(p), novidade ? 2 : 1, 'os cliques até as Preferências');
     await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
-    // a "Configuração" do menu abre na primeira página, sem o nome dela no endereço
-    assert.equal(new URL(p.url()).hash, '#/configuracao');
+    // sem novidade, a "Configuração" do menu abre na primeira página, sem o nome dela no endereço
+    assert.equal(new URL(p.url()).hash, novidade ? '#/configuracao/preferencias' : '#/configuracao');
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
     assert.equal((await p.locator('.cfg-cabeca .cfg-so-admin').textContent()).trim(), 'cada pessoa, as suas');
     assert.deepEqual(await p.locator('.cfg .cfg-secao').evaluateAll((ss) => ss.map((s) => s.dataset.secao)), ['aparencia', 'na-tela', 'cor-e-cursor']);
@@ -4698,7 +4700,9 @@ async function principal() {
     if (rodar('pessoas')) for (const tema of esquemasDaRodada()) await pessoas(navegador, s.url, s.app, tema);
     if (rodar('pessoasNoCelular')) for (const tema of esquemasDaRodada()) await pessoasNoCelular(navegador, s.url, s.app, tema);
     if (rodar('papeis')) for (const tema of esquemasDaRodada()) await papeis(navegador, s.url, tema);
-    if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s);
+    // a falha da cabeça dos papéis não esconde os cenários de depois: sai no fim
+    let daCabeca;
+    if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s).catch((e) => (daCabeca = e));
     if (rodar('espera')) for (const tema of esquemasDaRodada()) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
     if (rodar('historico')) for (const tema of esquemasDaRodada()) await historico(navegador, s.url, s.app, teable, tema);
     if (rodar('historicoNoCelular')) for (const tema of esquemasDaRodada()) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
@@ -4727,6 +4731,7 @@ async function principal() {
     if (rodar('misturaDoRedator')) for (const tema of esquemasDaRodada()) await misturaDoRedator(navegador, s, tema);
     // por último: a Convidada que ele adiciona entraria na conta das novidades das Pessoas
     if (rodar('preferencias')) for (const tema of esquemasDaRodada()) await preferencias(navegador, s.url, tema);
+    if (daCabeca) throw daCabeca;
   } finally {
     await navegador.close();
     await s.descer();
