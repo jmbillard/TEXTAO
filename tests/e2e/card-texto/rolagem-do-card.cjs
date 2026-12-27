@@ -46,6 +46,12 @@ async function volta(b, servidor, { visao, ap, area, fonte, curto = false }) {
   await abrirCard(tela, { claquete: CLAQUETE });
   await p.getByRole('dialog').locator('.cu').waitFor();
   await p.waitForTimeout(900);
+  // no celular o card pode abrir com a cabeça já encolhida (#575, dfcfbf46): a volta começa com ela aberta pelo gesto
+  if (await p.locator('.cu-area.encolhida').count()) {
+    await p.locator('.cu-cabeca').evaluate((e) => e.dispatchEvent(new WheelEvent('wheel', { deltaY: -2000, bubbles: true, cancelable: true })));
+    await p.locator('.cu-area:not(.encolhida)').waitFor();
+    await p.waitForTimeout(400);
+  }
   const caixa = await p.evaluate(([s, curto]) => {
     const a = document.querySelector(s);
     if (!a) return null;
