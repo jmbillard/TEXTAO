@@ -205,7 +205,10 @@ describe('com DEMO=1: a senha da demonstração e a pessoa escolhida (#428)', ()
       await fechar?.();
       const s = await subir({ env: { DEMO_SENHA: senha } });
       const n = s.navegador();
-      expect((await n.post('/api/demo/entrar', { senha, pessoa: HELENA })).status).toBe(401);
+      const recusada = await n.post('/api/demo/entrar', { senha, pessoa: HELENA });
+      expect(recusada.status).toBe(401);
+      // quem está na porta não lê nome de variável (#643)
+      expect((await recusada.json()).erro).toBe('A demonstração está sem a senha: ninguém entra por aqui.');
       expect(await (await n.pedir('/api/eu')).json()).toMatchObject({ email: null, demo: { passou: false, semSenha: true } });
     }
   });

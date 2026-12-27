@@ -211,7 +211,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                   <p className="espera-texto">Aqui, os programas, as pessoas e os roteiros são inventados, e nada do que você fizer sai da demonstração.</p>
                   {demo.semSenha ? (
                     <p className="espera-erro" role="alert">
-                      A demonstração está sem a senha (DEMO_SENHA no stack): ninguém entra por aqui.
+                      A demonstração está sem a senha: ninguém entra por aqui. Avise quem cuida dela.
                     </p>
                   ) : (
                     <form

@@ -48,6 +48,11 @@ button.prod-prazo.sugerido:hover b { color: var(--tinta); }
   button.prod-prazo.sugerido { min-height: 32px; }
   .prazo-sugerido-lugar .prazo-outro-texto { min-height: 32px; padding: 0 6px; }
 }
+/* no toque, todas as opções de 44 px à vista; sem altura na tela, a lista rola e o pé dela esmaece (`naTela`) */
+@media (max-width: 600px), (pointer: coarse) {
+  .cfg-escolher.prazo-balao ul { max-height: var(--lista-maxima, none); }
+}
+.cfg-escolher.prazo-balao ul[data-mais-depois] { -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent); mask-image: linear-gradient(black calc(100% - 32px), transparent); }
 @media (prefers-reduced-motion: reduce) {
   .prod-prazo.trocou b { animation: none; }
 }

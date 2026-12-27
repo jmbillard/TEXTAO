@@ -379,6 +379,18 @@ async function noCelularEEscuro(navegador, url, ids) {
       await p.locator('.camp-cartao').first().waitFor();
       await semRolagemDeLado(p, `a lista no celular (${tema})`);
       await capturar(p, `11-celular-lista-${tema}`);
+      // nas telas estreitas o campo fica com a linha e os dois botões descem juntos
+      for (const width of [320, 360, 390]) {
+        await p.setViewportSize({ width, height: 700 });
+        await p.getByRole('button', { name: 'Nova campanha' }).click();
+        const campo = p.getByRole('textbox', { name: 'O nome da campanha nova' });
+        await campo.waitFor();
+        await assentou(p);
+        const topos = await p.locator('.camp-nome-campo .botao').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)));
+        assert.equal(topos[0], topos[1], `${width} px (${tema}): o Criar e o Cancelar na mesma linha (${topos.join(' e ')})`);
+        await semRolagemDeLado(p, `a campanha nova a ${width} px (${tema})`);
+        await campo.press('Escape');
+      }
       await p.goto(`${url}#/campanhas/${ids.aurora}`);
       await p.locator('.gantt-peca').first().waitFor();
       await semRolagemDeLado(p, `a página no celular (${tema})`);

@@ -130,6 +130,33 @@ async function principal() {
       await ctx.close();
     }
 
+    // a pergunta do Comparar fica do mesmo lado dos botões dela, quebrem eles ou não (com o retrô, de letra mais larga)
+    for (const estilo of ['classico', 'retro']) {
+      await lembrar(s, LIA, estilo);
+      const { ctx, p } = await abrir(b, s, LIA, '#/designer', { modo: 'claro' });
+      const meta = { claquete: 'CHAMADA_DOMINGO_30/12', titulo: 'CHAMADA_DOMINGO', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: '2026-12-30', capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+      for (const [id, extra] of [['roteiroCmpA', {}], ['roteiroCmpB', { substitui: 'roteiroCmpA' }]]) {
+        const roteiro = { id, meta: { ...meta, ...extra }, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `LOC: ${id}` }] }] }, revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), publico: true };
+        await p.evaluate(([i, r]) => fetch(`/api/roteiros/${i}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roteiro: r, nArtes: 0 }) }), [id, roteiro]);
+      }
+      await p.evaluate(() => (location.hash = '#/comparar/roteiroCmpB'));
+      await p.getByRole('button', { name: /^Substituir/ }).click();
+      await p.locator('.comparar-pergunta').waitFor();
+      for (const largura of [1040, 1062, 1070, 1077, 1200]) {
+        await p.setViewportSize({ width: largura, height: 500 });
+        await p.waitForTimeout(400);
+        const [botoes, pergunta] = await p.evaluate(() => {
+          const corpo = document.querySelector('.comparar-corpo');
+          const meio = corpo.getBoundingClientRect().width / 2;
+          const lado = (es) => (Math.min(...es.map((e) => e.getBoundingClientRect().left)) + Math.max(...es.map((e) => e.getBoundingClientRect().right)) > meio * 2 ? 'direita' : 'esquerda');
+          return [lado([...document.querySelectorAll('.comparar-decisao > .botao')]), lado([...document.querySelector('.comparar-pergunta .pergunta-liberacao').children])];
+        });
+        conferir(botoes === pergunta, `${estilo} ${largura}, Comparar: botões à ${botoes} e pergunta à ${pergunta}`);
+      }
+      await ctx.close();
+    }
+    await lembrar(s, LIA, 'classico');
+
     // a folha da Decupagem, abaixo de 1000 px, acompanha a página
     {
       const { ctx, p } = await abrir(b, s, RITA, `#/roteiros/${ROTEIRO}`, { modo: 'claro' });

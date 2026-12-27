@@ -152,7 +152,7 @@ export function criarAcessoDaDemo({ demo, sessoes, limite, passouPeloAccess = as
         limite.errou(chaves);
         if (!demo.confere(String(corpo.senha ?? '').slice(0, 500))) {
           console.warn(`[demonstração] entrada recusada de ${ipDe(req) || 'IP desconhecido'}`);
-          return json(res, 401, { erro: demo.temSenha ? ERRO_DA_SENHA : 'A demonstração está sem a senha (DEMO_SENHA): ninguém entra por aqui.' });
+          return json(res, 401, { erro: demo.temSenha ? ERRO_DA_SENHA : 'A demonstração está sem a senha: ninguém entra por aqui.' });
         }
         limite.acertou(chaves);
         passou = true;

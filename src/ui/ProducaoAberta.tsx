@@ -1358,7 +1358,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* #403: a linha do tempo nova (a E do #400), recolhida de início. #441: no pé do card (o rótulo e a última ação). #465:
      aberta, sobe do pé por cima do corpo do card (a `CaixaQueSobe`), sem empurrar nada; fecha no rótulo, fora ou no Esc */
   const linhaDoTempo = (
-    <CaixaQueSobe className="cu-gaveta" classeDoCartao="cu-tempo-caixa" aberta={tempoAberto} fechar={() => tempoAberto && alternar('tempo')} controle="cu-rotulo-tempo">
+    <CaixaQueSobe className="cu-gaveta" classeDoCartao="cu-tempo-caixa" aberta={tempoAberto && itensDoTempo.length > 0} fechar={() => tempoAberto && alternar('tempo')} controle="cu-rotulo-tempo">
       {/* #497: fechada, a linha do tempo entra depois do primeiro desenho */}
       {((tempoAberto && comCorpo) || pintouOCorpo) && <LinhaDoTempoDoCard id="tempo" naCaixa itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />}
     </CaixaQueSobe>
