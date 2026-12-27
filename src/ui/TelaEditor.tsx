@@ -1880,6 +1880,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
 
       <div className="mesa">
         <div className={`area${colunas ? ' larga' : ''}`} ref={area}>
+          <p className="titulo-no-papel" aria-hidden="true">{meta.titulo}</p>
           {/* no celular, uma página só: a claquete e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (

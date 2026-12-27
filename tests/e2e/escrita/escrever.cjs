@@ -424,7 +424,61 @@ async function noPdf(navegador, url, api) {
     }
   }
   await p.request.put(`${api}/eu/preferencias`, { headers: { 'cf-access-authenticated-user-email': MARINA }, data: { 'tema.estilo': 'classico' } });
+
+  // as margens, com a tela ainda na largura do computador (as medidas da grade ficam no estilo da folha)
+  const letraDoTitulo = (seletor) => p.locator(seletor).evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.fontSize, c.fontWeight, c.textTransform, c.opacity]; });
+  const margens = async () => {
+    const naTela = await letraDoTitulo('textarea.folha-escrita-titulo');
+    await p.emulateMedia({ media: 'print' });
+    assert.deepEqual(await letraDoTitulo('.titulo-no-papel'), naTela, 'no papel, o título com a letra da tela');
+    const medida = await p.evaluate(() => {
+      const caixa = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return [r.left + parseFloat(c.paddingLeft), r.right - parseFloat(c.paddingRight)]; };
+      const trechos = [...document.querySelectorAll('.texto-escrita > p:not([data-tipo="locacao"])')].map(caixa);
+      const folha = document.querySelector('.folha-escrita').getBoundingClientRect();
+      const livre = document.querySelector('.escrita').getBoundingClientRect();
+      return {
+        titulo: caixa(document.querySelector('.titulo-no-papel'))[0] - folha.left,
+        esquerda: Math.min(...trechos.map(([e]) => e)) - folha.left,
+        direita: folha.right - Math.max(...trechos.map(([, d]) => d)),
+        foraDoCentro: (folha.left - livre.left) - (livre.right - folha.right),
+      };
+    });
+    await p.emulateMedia({ media: null });
+    const refeitas = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.folha-escrita')).map((a) => `${a.animationName} em ${a.effect.target.className}`));
+    assert.deepEqual(refeitas, [], 'ao fechar a impressão, a folha não refaz a entrada');
+    return medida;
+  };
+  await p.locator('[data-dock-ver="texto"]').click();
+  await p.locator('.expandir-a-folha').click();
+  await p.waitForTimeout(1300);
+  const folha = await margens();
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(800);
+  await p.locator('[data-dock-ver="colunas"]').click();
+  await p.waitForTimeout(800);
+  await p.locator('.expandir-a-folha').click();
+  await p.waitForTimeout(1300);
+  await margens();
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(1300);
+  for (const onde of ['Colunas', 'Decupagem']) {
+    if (onde === 'Decupagem') { await p.locator('[data-dock-workspace="decupagem"]').click(); await p.waitForTimeout(1300); }
+    const m = await margens();
+    assert.deepEqual([m.titulo, m.esquerda, m.direita, m.foraDoCentro], [folha.esquerda, folha.esquerda, folha.direita, 0], `no papel, ${onde}: as margens da Folha e o título na primeira coluna`);
+  }
   await ctx.close();
+
+  // a revisão leva o título na primeira página
+  const agora = new Date().toISOString();
+  const meta = { claquete: 'CHAMADA_DO_PAPEL', titulo: 'O título que vai ao papel', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: '2026-12-30', capitulo: null, edicao: '', praca: 'SP', redator: '', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'coluna_unica', status: 'em_edicao' };
+  await fetch(`${api}/roteiros/revisaoDoPdf`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': MARINA, 'content-type': 'application/json' }, body: JSON.stringify({ roteiro: { id: 'revisaoDoPdf', meta, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Abre no fogo aceso' }] }] }, criadoEm: agora, atualizadoEm: agora }, nArtes: 0 }) });
+  const rev = await entrar(navegador, url, '#/r/revisaoDoPdf', MARINA, { viewport: { width: 1440, height: 900 } });
+  await rev.p.getByText('Abre no fogo aceso').first().waitFor();
+  const texto = await textoDoPdf(await rev.p.pdf({ format: 'A4' }));
+  assert.ok(texto.startsWith(meta.titulo.replace(/\s/g, '')), `no PDF da revisão, o título antes do texto (${texto.slice(0, 80)})`);
+  await rev.p.emulateMedia({ media: 'print' });
+  assert.equal(await rev.p.locator('.titulo-no-papel').evaluate((e) => getComputedStyle(e).opacity), '1', 'o título da revisão sai opaco');
+  await rev.ctx.close();
 }
 
 /** Imprimir: no papel só a folha, sem a grade da tela (a Dock e a lateral), que deixava o texto com uma letra de largura. */
