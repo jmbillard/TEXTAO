@@ -86,7 +86,8 @@ async function aBarraCabe(p, onde) {
       perfil: e.matches('.perfil-botao:focus-visible'),
       contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset),
       barra: document.querySelector('.barra-topo').getBoundingClientRect().right,
-      caminhos: caixas('.caminhos-do-topo > a').at(-1).right,
+      // a borda que se vê: sem lugar para todos, o menu recorta o último e rola de lado por dentro
+      caminhos: Math.min(caixas('.caminhos-do-topo > a').at(-1).right, getComputedStyle(document.querySelector('.barra-topo .caminhos-do-topo')).overflowX === 'visible' ? Infinity : caixas('.caminhos-do-topo')[0].right),
       primeira: bolinhas[0]?.left ?? null,
       ultima: bolinhas.at(-1)?.right ?? null,
       larguras: bolinhas.map((b) => b.width),
