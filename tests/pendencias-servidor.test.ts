@@ -403,6 +403,8 @@ describe('os Resolvidos das Pendências', () => {
     const s = await preparado();
     const { sai, passo } = await apagar(s);
     expect((await s.post('/api/producoes/devolver', { producao: sai.producao })).status).toBe(200);
+    // o relógio de mentira anda de 20 em 20 ms: sem isto, os dois apagares caem no mesmo instante
+    vi.setSystemTime(Date.now() + 1000);
     expect((await s.post('/api/producoes/apagar', { producao: sai.producao })).status).toBe(200);
     expect(await passoDe(s, passo.id)).toBeUndefined();
     expect(await (await desfazer(s, passo)).json()).toEqual({ erro: 'Este passo já foi desfeito.' });
