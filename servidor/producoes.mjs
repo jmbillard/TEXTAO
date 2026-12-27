@@ -1084,9 +1084,10 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param o.vincular o vínculo novo com o roteiro, antes de acertar o fogo e o uso de IA
    * @param o.doTexto quem deu os nomes foi o texto do roteiro
    * @param o.semNiveis o fogo e o uso de IA são de quem chama (juntar cards)
+   * @param o.visto os itens das artes do texto de agora, quando ele mudou
    */
-  function comAsMarcas(id, mudar, { vincular: vincularDepois = () => {}, doTexto = false, semNiveis = false } = {}) {
-    seguindo = { id, passo: null, doTexto, semNiveis };
+  function comAsMarcas(id, mudar, { vincular: vincularDepois = () => {}, doTexto = false, semNiveis = false, visto = null } = {}) {
+    seguindo = { id, passo: null, doTexto, semNiveis, visto };
     try {
       mudar();
       levarAsMarcas(vincularDepois);
@@ -1105,7 +1106,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     return seguindo.passo;
   }
   function levarAsMarcas(vincularDepois = () => {}) {
-    const { id, passo, doTexto, semNiveis } = seguindo ?? {};
+    const { id, passo, doTexto, semNiveis, visto } = seguindo ?? {};
     if (!passo) return void vincularDepois();
     seguindo.passo = null;
     let l = q.doId.get(id);
@@ -1127,7 +1128,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     l = q.doId.get(id);
     e.origens = origensGuardadas(l);
     const casas = { ...casasDasMarcas(l), aParte: e.aParte };
-    const doVinculo = l.roteiro_id && e.origens ? passo.vinculos({ ...e, casas }, { eram, visto: lista(l.texto_visto) }) : {};
+    const doVinculo = l.roteiro_id && e.origens ? passo.vinculos({ ...e, casas }, { eram, visto: visto ?? lista(l.texto_visto) }) : {};
     gravar();
     const textos = l.roteiro_id ? lista(l.texto_visto).flatMap((t) => [chaveDeArte(t), chaveDeArte(semOTipo(t))]) : [];
     const vinculadas = [...Object.values(e.origens ?? {}), ...Object.values(e.guardadas).flatMap((pilha) => pilha.flatMap((x) => x.itens.map((i) => i.origem ?? '')))];
@@ -1478,13 +1479,13 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
         id,
         () => {
           // o vínculo que muda sem mudança nas artes também mexe nas marcas
-          if (vinculo.length || sairam.length) seguirAsArtes(id);
+          if (vinculo.length || sairam.length || textoVisto) seguirAsArtes(id);
           for (const ev of evs) {
             anotar(ev.tipo, ev.antes, ev.depois);
             mudarAProducao(id, { ...ev, quando: hora }, em, []);
           }
         },
-        { doTexto: deOnde === 'roteiro' || (apontou && !desfaz), vincular: () => (vinculo.length || sairam.length || apagar.length) && vincular(id, vinculo, [...sairam, ...apagar]) },
+        { doTexto: deOnde === 'roteiro' || (apontou && !desfaz), visto: textoVisto, vincular: () => (vinculo.length || sairam.length || apagar.length) && vincular(id, vinculo, [...sairam, ...apagar]) },
       );
       // #487: o roteiro mudou a arte mexida no card: o card fica, e a linha do tempo avisa (o "usar a do roteiro")
       for (const m of mantidas) anotar('arte-mantida', m.texto, m.card);

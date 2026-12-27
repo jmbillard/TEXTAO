@@ -579,8 +579,8 @@ describe('as marcas acompanham a arte (sorteio)', () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  // 217, 1058 e 1380: o nível que passa a ficar a parte não deixa cópia no nome da arte; 227: nem toma o da apagada
-  const sementes = (process.env.SEMENTES ?? '1-8,217,227,1058,1380').split(',').flatMap((faixa) => {
+  // 217, 1058 e 1380: o nível que passa a ficar a parte não deixa cópia no nome da arte; 227 e 1593: nem toma o da apagada ou o do texto
+  const sementes = (process.env.SEMENTES ?? '1-8,217,227,1058,1380,1593').split(',').flatMap((faixa) => {
     const [de, ate = de] = faixa.split('-').map(Number);
     return Array.from({ length: ate - de + 1 }, (_, i) => de + i);
   });

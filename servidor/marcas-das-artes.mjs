@@ -201,11 +201,11 @@ export function acompanhar(antes) {
     /**
      * O vínculo que muda, sem a arte mudar de nome. O item novo com o nome de uma arte do texto do roteiro que o card não
      * tem é ela, e ganha o vínculo. A arte que passa a ser a do texto leva os níveis dela para o Roteiro; a que perde o
-     * vínculo com um nome diferente do dela, ou cujo nome (o dela ou o de origem) passa a ser de outra, fica com os que
-     * mostrava a parte.
+     * vínculo com um nome diferente do dela, ou cujo nome (o dela ou o de origem) passa a ser de outra arte do card ou do
+     * texto, fica com os que mostrava a parte.
      * @param e { artes, apagadas, origens, guardadas (mudam aqui), casas (`aParte` muda) }
      * @param o.eram o vínculo de antes, por chave
-     * @param o.visto os itens do texto na última leitura
+     * @param o.visto os itens do texto de agora
      * @returns { fogo, ia }: o que gravar no Roteiro, por chave
      */
     vinculos({ artes, apagadas, origens, guardadas, casas }, { eram, visto }) {
@@ -219,6 +219,7 @@ export function acompanhar(antes) {
       const comOrigem = (itens, mapa) => origemDaArte(itens, Object.fromEntries(itens.map((i) => [i, mapa[k(i)]])));
       const mostrados = (nome, origem, aParte) => Object.fromEntries(MARCAS.map((m) => [m, nivelDaArte({ ...casas, aParte: aParte ? { [k(nome)]: aParte } : {} }, m, nome, origem)]));
       const deOutroNome = (nome, origem) => origem !== undefined && k(origem) !== k(nome);
+      const doNovoTexto = new Set(visto.flatMap((v) => [k(v), k(semOTipo(v))]));
       const trocou = new Set(mudancas.map((m) => m.chave));
       const aParte = {};
       for (const g of [...artesAgrupadas(artes).filter((x) => !trocou.has(k(x.nome))), ...artesAgrupadas(apagadas)]) {
@@ -229,7 +230,7 @@ export function acompanhar(antes) {
           if (!casas.aParte[chave] && !deOutroNome(g.nome, era)) continue;
           aParte[chave] = undefined;
           for (const m of MARCAS) gravar[m][chave] = NIVEIS[m].marcada(niveis[m]) ? niveis[m] : null;
-        } else if (deOutroNome(g.nome, era) && (comOrigem(g.itens, origens) !== era || g.itens.some((i) => tomados.has(k(eram[k(i)] ?? ''))))) {
+        } else if (deOutroNome(g.nome, era) && (comOrigem(g.itens, origens) !== era || (!casas.aParte[chave] && doNovoTexto.has(chave)) || g.itens.some((i) => tomados.has(k(eram[k(i)] ?? ''))))) {
           // a parte, o nome deixa de ser lido: os níveis que ele guardava desta arte saem dele
           if (!casas.aParte[chave]) for (const m of MARCAS) if (guardado(casas, m, chave) !== null) gravar[m][chave] = null;
           aParte[chave] = niveis;
