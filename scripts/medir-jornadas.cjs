@@ -396,11 +396,18 @@ async function medirJornadas({ versoes, chromium, devices, servirADist, pesoDaBu
   const comparando = versoes.length > 1;
   const cargas = [os.loadavg()[0]];
   const lista = aparelhos.flatMap((aparelho) => JORNADAS.filter((j) => (!so || so.includes(j.id)) && (!j.aparelhos || j.aparelhos.includes(aparelho))).map((j) => ({ j, aparelho, feitas: versoes.map(() => []) })));
+  const commits = versoes.map((raiz) => git('rev-parse --short HEAD', raiz));
+  const nome = `${comparando ? `comparacao-${commits.join('-')}` : 'jornadas'}-${new Date().toLocaleDateString('en-CA')}.md`;
+  const saida = path.resolve(process.env.SAIDA || path.join(__dirname, '..', 'docs', 'medicoes', nome));
+  fs.mkdirSync(path.dirname(saida), { recursive: true });
+  const gravarAsRodadas = () => {
+    const resultados = lista.map((x) => ({ id: x.j.id, nome: x.j.nome, aparelho: x.aparelho, versoes: x.feitas.map((f, v) => ({ commit: commits[v], rodadas: f, mediana: Object.fromEntries(MEDIDAS.map((k) => [k, mediana(f.map((r) => r[k]))])) })) }));
+    fs.writeFileSync(saida.replace(/\.md$/, '.json'), JSON.stringify({ commits, cargas, resultados }, null, 1));
+  };
   if (process.env.JUNTAR) {
     lista.length = 0;
     for (const arq of process.env.JUNTAR.split(',')) {
       const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
-      const commits = versoes.map((raiz) => git('rev-parse --short HEAD', raiz));
       if (String(dados.commits) !== String(commits)) throw new Error(`${arq} mediu ${dados.commits}, e não ${commits}`);
       cargas.push(...dados.cargas);
       for (const r of dados.resultados) {
@@ -422,7 +429,7 @@ async function medirJornadas({ versoes, chromium, devices, servirADist, pesoDaBu
     }
     navegador = await chromium.launch();
     // uma rodada de todas por vez, e as versões alternadas, com a ordem trocada a cada rodada (A B, B A…): a carga da máquina pesa igual nas duas
-    for (let n = 1; n <= rodadas; n++)
+    for (let n = 1; n <= rodadas; n++) {
       for (const x of lista)
         for (const v of n % 2 ? sites.keys() : [...sites.keys()].reverse()) {
           const site = sites[v];
@@ -442,6 +449,9 @@ async function medirJornadas({ versoes, chromium, devices, servirADist, pesoDaBu
           }
           cargas.push(os.loadavg()[0]);
         }
+      // a medida que cai no meio não perde as rodadas já feitas (o JUNTAR as soma)
+      gravarAsRodadas();
+    }
   } finally {
     await navegador?.close();
     for (const site of sites) await site.fechar();
@@ -450,19 +460,14 @@ async function medirJornadas({ versoes, chromium, devices, servirADist, pesoDaBu
   semFiltro.forEach((s, v) => s.forEach((sql) => console.log(`consulta sem filtro reconhecido em ${'AB'[v]} (leu a tabela toda): ${sql}`)));
   for (const x of lista) x.mediana = x.feitas.map((f) => Object.fromEntries(MEDIDAS.map((k) => [k, mediana(f.map((r) => r[k]))])));
 
-  const commits = versoes.map((raiz) => git('rev-parse --short HEAD', raiz));
   const carga = `Carga da máquina (load de 1 min, ${os.cpus().length} núcleos): mediana ${mediana(cargas).toFixed(1)}, de ${Math.min(...cargas).toFixed(1)} a ${Math.max(...cargas).toFixed(1)}. API ${process.env.SEM_BORDA ? 'sem compressão' : 'em gzip'}.`;
   const dados = { lista, aparelhos, rodadas };
   const ferramentas = { tabela, ms, kb };
   const md = comparando
     ? `# A contra B, com uma massa grande de dados\n\nA: \`${commits[0]}\`. B: \`${commits[1]}\`. ${new Date().toISOString()}. ${process.env.JUNTAR ? 'Medidas juntas' : `${rodadas} rodadas`}, alternando A e B. ${carga}\n${comparacao({ ...dados, pesos: versoes.map((raiz) => pesoDaBuild(path.join(raiz, 'dist'))) }, ferramentas)}`
     : `# As jornadas com uma massa grande de dados\n\nCommit \`${commits[0]}\`, ${new Date().toISOString()}. ${rodadas} rodadas; a tabela traz a mediana. ${carga}\n${relatorio(dados, ferramentas)}`;
-  const nome = `${comparando ? `comparacao-${commits.join('-')}` : 'jornadas'}-${new Date().toLocaleDateString('en-CA')}.md`;
-  const saida = path.resolve(process.env.SAIDA || path.join(__dirname, '..', 'docs', 'medicoes', nome));
-  fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida, md);
-  const resultados = lista.map((x) => ({ id: x.j.id, nome: x.j.nome, aparelho: x.aparelho, versoes: x.feitas.map((f, v) => ({ commit: commits[v], rodadas: f, mediana: x.mediana[v] })) }));
-  fs.writeFileSync(saida.replace(/\.md$/, '.json'), JSON.stringify({ commits, cargas, resultados }, null, 1));
+  gravarAsRodadas();
   console.log(`\nGravado em ${saida}`);
 }
 
