@@ -9,6 +9,10 @@
 // o nome passa de uma aba para a outra, nenhum nome à vista (opacidade acima de 0,5) fica cortado em nenhum quadro.
 // Antes, o nome ficava inteiro na cor enquanto a coluna dele ainda abria: "Fil", "Produçõ", "Campanh".
 //
+// Quando o espaço acaba (a janela que estreita, com e sem o movimento reduzido, e o colega que abre a Fila), lê o que foi
+// pintado em cada quadro: a lupa e o perfil já no lugar final e dentro da janela (#209), nada rolando de lado, o nome do
+// aberto inteiro e nenhuma peça por cima de outra.
+//
 // A barra é uma só por pessoa (#587), a do papel, em todas as telas: a de cada um tem os mesmos caminhos no Hoje, na
 // Pauta e nos Roteiros (e nas outras telas da lista), e quem não é designer não ganha Fila, Produções nem Campanhas na Pauta.
 //
@@ -124,8 +128,128 @@ const cortesNaTroca = (p, ms) =>
     ms,
   );
 
-async function abrirContexto(b, s, email, { modo, celular = false }) {
+/**
+ * Lê o topo como foi pintado, um quadro atrás do outro, até o `parar()` devolvido. A leitura sai de um ResizeObserver
+ * criado depois dos do app (uma sonda que muda de largura a cada quadro): roda depois deles e antes da pintura.
+ */
+async function filmar(p) {
+  await p.evaluate(() => {
+    const sonda = document.body.appendChild(document.createElement('div'));
+    sonda.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden';
+    const quadros = [];
+    const ler = () => {
+      const barra = document.querySelector('.barra-topo');
+      const caixa = (e) => e.getBoundingClientRect();
+      const de = (s) => caixa(barra.querySelector(s));
+      const nome = barra.querySelector('a.aberto .caminho-nome');
+      const pecas = [...barra.querySelectorAll('.bib-marca, .caminho-area, .caminhos-do-topo > a, .na-fila, .lupa-do-topo, .perfil')]
+        .map((e) => ({ nome: e.classList[0], l: caixa(e).left, r: caixa(e).right }))
+        .filter((c) => c.r > c.l)
+        .sort((a, b) => a.l - b.l);
+      const cortados = [...barra.querySelectorAll('.caminhos-do-topo > a')].flatMap((a) => {
+        const coluna = a.querySelector('.caminho-nome');
+        const falta = caixa(a.querySelector('.caminho-texto')).width - caixa(coluna).width;
+        const aVista = a.classList.contains('aberto') || Number(getComputedStyle(coluna).opacity) > 0.5;
+        return aVista && falta > 0.5 ? [`${a.classList[0]}: ${Math.round(falta)} px a menos`] : [];
+      });
+      quadros.push({
+        largura: innerWidth,
+        nomes: barra.querySelector('.caminhos-do-topo').dataset.nomes,
+        colegas: barra.querySelector('.na-fila')?.getAttribute('aria-label').split(', ').length ?? 0,
+        aberto: !!nome,
+        lupa: [de('.lupa-do-topo').left, de('.lupa-do-topo').right],
+        perfil: [de('.perfil').left, de('.perfil').right],
+        rola: document.documentElement.scrollWidth - innerWidth,
+        cortados,
+        porCima: pecas.slice(1).flatMap((c, i) => (c.l < pecas[i].r - 1 ? [`${c.nome} sobre ${pecas[i].nome}`] : [])),
+      });
+    };
+    const ro = new ResizeObserver(ler);
+    ro.observe(sonda);
+    let rodando = true;
+    const quadro = () => {
+      if (!rodando) return;
+      sonda.style.width = sonda.style.width === '1px' ? '2px' : '1px';
+      requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+    window.__parar = () => {
+      rodando = false;
+      ro.disconnect();
+      sonda.remove();
+      return quadros;
+    };
+  });
+  return () => p.evaluate(() => window.__parar());
+}
+
+/** Os defeitos dos quadros já na largura nova: a lupa e o perfil têm de estar, desde o primeiro, onde acabam. */
+function defeitosDaTroca(quadros, largura) {
+  const novos = quadros.filter((q) => q.largura === largura);
+  if (novos.length < 10) return [`só ${novos.length} quadros a ${largura} px`];
+  const fim = novos.at(-1);
+  const achados = new Set();
+  for (const q of novos) {
+    for (const peca of ['lupa', 'perfil']) {
+      const [l, r] = q[peca];
+      if (Math.abs(l - fim[peca][0]) > 0.5 || Math.abs(r - fim[peca][1]) > 0.5) achados.add(`${peca} fora do lugar: ${Math.round(l)}–${Math.round(r)}, e não ${Math.round(fim[peca][0])}–${Math.round(fim[peca][1])}`);
+      if (l < -0.5 || r > largura + 0.5) achados.add(`${peca} cortado pela janela`);
+    }
+    if (q.rola > 0) achados.add(`a página rola ${q.rola} px de lado`);
+    if (!q.aberto) achados.add('sem o caminho aberto');
+    for (const x of [...q.cortados, ...q.porCima]) achados.add(x);
+  }
+  return [...achados];
+}
+
+/** A janela que estreita até só caber o nome do aberto. */
+async function conferirOEstreitar(p, onde) {
+  const parar = await filmar(p);
+  await p.waitForTimeout(100);
+  await p.setViewportSize({ width: 1100, height: 900 });
+  await p.waitForTimeout(900);
+  assert.deepEqual(defeitosDaTroca(await parar(), 1100), [], `${onde}: os nomes sumindo, quadro a quadro`);
+  assert.equal(await p.locator('.barra-topo nav.caminhos-do-topo').getAttribute('data-nomes'), 'ativo', `${onde}: a 1100 px, só o nome do aberto`);
+}
+
+/** Sem a janela mudar: na Fila, na largura mais justa em que os nomes cabem, os colegas abrem a Fila e tiram o espaço. */
+async function conferirOsColegas(b, s) {
+  const { ctx, p, erros } = await abrirContexto(b, s, CHEFE, { modo: 'claro' });
+  await irPara(p, s, '#/designer');
+  const nav = p.locator('.barra-topo nav.caminhos-do-topo');
+  // a medida sai no evento de `resize`: dois quadros depois ela já vale
+  const comTodosEm = async (largura) => {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    return (await nav.getAttribute('data-nomes')) === 'todos';
+  };
+  let largura = 1800;
+  assert.ok(await comTodosEm(largura), `a Fila a ${largura} px, sem colegas: todos os nomes`);
+  while (largura > 1000 && (await comTodosEm(largura - 10))) largura -= 10;
+  // a volta passa pela janela larga: os nomes têm folga para voltar (a histerese), e estreitando eles ficam
+  await comTodosEm(1800);
+  assert.ok(await comTodosEm(largura), `a Fila a ${largura} px, sem colegas: todos os nomes, no limite`);
+  await quieta(p);
+  const parar = await filmar(p);
+  const colegas = [];
+  for (const email of [LIA, BRUNO, RITA]) {
+    const colega = await abrirContexto(b, s, email, { modo: 'claro' });
+    await colega.p.goto(`${s.url}#/designer`);
+    colegas.push(colega.ctx);
+  }
+  await p.waitForFunction(() => document.querySelector('.barra-topo nav.caminhos-do-topo').dataset.nomes === 'ativo' && document.querySelector('.barra-topo .na-fila'), null, { timeout: 60000 });
+  await p.waitForTimeout(1500);
+  const quadros = await parar();
+  // quem chega muda o que há na barra, não a janela: a lupa e o perfil não saem do lugar em quadro nenhum
+  assert.deepEqual(defeitosDaTroca(quadros, largura), [], `os colegas na Fila a ${largura} px, quadro a quadro`);
+  assert.ok(quadros[0].colegas === 0 && quadros[0].nomes === 'todos' && quadros.at(-1).colegas > 0, 'o filme começa sem colegas e com todos os nomes, e acaba com eles');
+  assert.deepEqual(erros, [], 'os colegas na Fila: sem erro na página');
+  for (const c of [ctx, ...colegas]) await c.close();
+}
+
+async function abrirContexto(b, s, email, { modo, celular = false, reducedMotion = 'no-preference' }) {
   const ctx = await b.newContext({
+    reducedMotion,
     viewport: celular ? { width: CELULAR, height: 844 } : { width: 1440, height: 900 },
     ...(celular ? { isMobile: true, hasTouch: true } : {}),
     locale: 'pt-BR',
@@ -239,8 +363,7 @@ async function capturarATroca(b, s) {
       assert.equal(await nav.getAttribute('data-nomes'), 'todos', `${modo}: a 1680 px, todos os nomes`);
       await quieta(p);
       // os nomes somem
-      await p.setViewportSize({ width: 1100, height: 900 });
-      assert.deepEqual(await cortesNaTroca(p, 900), [], `${modo}: os nomes sumindo, nenhum à vista cortado`);
+      await conferirOEstreitar(p, modo);
       await quieta(p);
       // o nome passa do Hoje para as Produções e delas para a Pauta
       for (const destino of ['.topo-producoes', '.topo-pauta']) {
@@ -251,7 +374,17 @@ async function capturarATroca(b, s) {
       assert.deepEqual(erros, [], `${modo}: a troca sem erro na página`);
       await ctx.close();
     }
-    console.log('  ✓ a troca: os nomes aparecendo, sumindo e passando de uma aba para a outra, nenhum à vista cortado');
+    console.log('  ✓ a troca: os nomes aparecendo e passando de uma aba para a outra, nenhum à vista cortado; sumindo, a lupa e o perfil no lugar em todo quadro');
+    {
+      const { ctx, p, erros } = await abrirContexto(b, s, CHEFE, { modo: 'claro', reducedMotion: 'reduce' });
+      await p.setViewportSize({ width: 1680, height: 900 });
+      await irPara(p, s, '#/');
+      await conferirOEstreitar(p, 'movimento reduzido');
+      assert.deepEqual(erros, [], 'movimento reduzido: sem erro na página');
+      await ctx.close();
+    }
+    await conferirOsColegas(b, s);
+    console.log('  ✓ com o movimento reduzido e com os colegas abrindo a Fila, o mesmo');
     console.log(`e2e abas do topo: ok (${conferidas} telas conferidas)`);
   } catch (e) {
     falhou = true;

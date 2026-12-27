@@ -985,14 +985,11 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    (o `MENOR_CAMINHO` do SeletorDeArea.tsx); por fim, aparecem só as bolinhas que cabem inteiras, e o resto vai no "+N"
    (o `LUGAR_NA_BARRA_DO_TOPO`). Quando cabe, nada muda */
 @media (min-width: 601px) {
-  /* quando os nomes saem, o menu e cada caminho só começam a ceder depois que os nomes apagam (a espera do `flex-shrink`
-     é a do fechar da coluna do nome, em areas.css): ceder de imediato cortava os nomes ainda à vista */
-  .barra-topo > .caminhos-do-topo { flex-shrink: 0; transition: flex-shrink 0.5s var(--rapido) var(--suave); }
   .barra-topo > .caminhos-do-topo:not([data-nomes='todos']) { flex-shrink: 1; min-width: 0; }
-  .barra-topo .caminhos-do-topo > a { flex-shrink: 0; transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
+  .barra-topo .caminhos-do-topo > a { transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
   .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a { flex-shrink: 0; min-width: 24px; }
   .barra-topo .caminhos-do-topo:not([data-nomes='todos']) > a:not(.aberto) { flex-shrink: 1; justify-content: center; }
-  .barra-topo > .caminhos-do-topo[data-sem-transicao], .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
+  .barra-topo .caminhos-do-topo[data-sem-transicao] > a { transition: none; }
   /* aqui a base é a largura das bolinhas à vista (`--bolinhas`), e quem cede são os caminhos; a sobra vai primeiro para a
      frase. Vale também com todos os nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
   .barra-topo .na-fila { --largura-das-bolinhas: calc(1px + (var(--uma) - 1px) * var(--bolinhas)); flex: 1000000 0 var(--largura-das-bolinhas); min-width: var(--largura-das-bolinhas); justify-content: flex-end; }
@@ -1014,10 +1011,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .barra-topo .na-fila-texto { display: none; }
   .barra-topo .caminhos-do-topo > a::after { width: max-content; max-width: 260px; white-space: normal; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .barra-topo > .caminhos-do-topo { transition: none; }
-  .barra-topo .caminhos-do-topo > a { transition-property: color, background-color; }
-}
+@media (prefers-reduced-motion: reduce) { .barra-topo .caminhos-do-topo > a { transition-property: color, background-color; } }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 
