@@ -7,10 +7,14 @@
 // rodam no modo visual (`E2E_MODO=visual`, #554). O estado do item é o fundo levemente tingido (o foco do teclado também). Abre, na Vitrine,
 // cada botão que abre um menu (`aria-haspopup`) e confere os itens que aparecem. Sem exceção.
 //
+// São mais de cem botões na Vitrine: cada aparelho roda num processo, os dois ao mesmo tempo (PARTE=computador ou
+// PARTE=celular roda só um).
+//
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:menus-sem-sombra
 const assert = require('node:assert/strict');
 const { montar, abrir, lembrar, CHEFE } = require('./temas.cjs');
 const { variantes, ESTILOS } = require('./variantes.cjs');
+const { orquestrar } = require('./orquestrador.cjs');
 
 let chromium;
 try {
@@ -33,8 +37,12 @@ async function comSombra(p) {
     const it = itens.nth(i);
     // o menu parado da Vitrine (`inert`) não recebe o ponteiro: esperar por ele levava 30 s por item
     if (!(await it.isVisible()) || (await inerte(it))) continue;
+    // o menu parado à vista na Vitrine é conferido uma vez só, e não a cada botão aberto
+    if (await it.evaluate((e) => e.hasAttribute('data-conferido'))) continue;
+    await it.evaluate((e) => e.setAttribute('data-conferido', ''));
     for (const estado of ['parado', 'hover', 'foco']) {
-      if (estado === 'hover') await it.hover({ trial: false }).catch(() => {});
+      // o item coberto não recebe o ponteiro: sem o limite, cada um esperava 30 s
+      if (estado === 'hover') await it.hover({ timeout: 2000 }).catch(() => {});
       if (estado === 'foco') {
         await p.keyboard.press('Shift');
         await it.focus();
@@ -47,13 +55,21 @@ async function comSombra(p) {
   return { n, achados };
 }
 
+const APARELHOS = ['computador', 'celular'];
+
 (async () => {
+  const parte = process.env.PARTE;
+  if (!parte) {
+    const { ruins } = await orquestrar(APARELHOS.map((nome) => ({ nome, comando: process.execPath, args: [__filename], env: { PARTE: nome } })), { limite: 2, rotulo: 'parte' });
+    process.exit(ruins.length ? 1 : 0);
+  }
+  assert.ok(APARELHOS.includes(parte), `PARTE=${parte}: as partes são ${APARELHOS.join(' e ')}`);
   const s = await montar();
   const b = await chromium.launch();
   let falhou = false;
   try {
     let total = 0;
-    for (const { estilo, tema: modo, aparelho } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'], estilos: ESTILOS, sempre: { aparelhos: ['computador', 'celular'] } })) {
+    for (const { estilo, tema: modo, aparelho } of variantes({ temas: ['claro', 'escuro'], aparelhos: APARELHOS, estilos: ESTILOS, sempre: { aparelhos: APARELHOS } }).filter((v) => v.aparelho === parte)) {
       const celular = aparelho === 'celular';
       await lembrar(s, CHEFE, estilo);
       const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo, celular });
