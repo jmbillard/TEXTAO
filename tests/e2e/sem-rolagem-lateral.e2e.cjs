@@ -244,7 +244,7 @@ const ESTREITAS = [601, 621, 646, 681, 760];
       const colegas = [];
       for (const quantos of [0, 1, 3]) {
         while (colegas.length < quantos) colegas.push(await abrir(c.navegador, c.url, {}, 'fila', { email: `colega${colegas.length}@exemplo.com` }));
-        await p.waitForFunction((n) => document.querySelectorAll('.barra-topo .na-fila .presente').length === n, quantos);
+        await p.waitForFunction((n) => (document.querySelector('.barra-topo .na-fila')?.getAttribute('aria-label').split(', ').length ?? 0) === n, quantos);
         for (const largura of ESTREITAS) {
           await p.setViewportSize({ width: largura, height: 900 });
           await p.waitForTimeout(300);

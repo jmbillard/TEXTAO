@@ -32,7 +32,7 @@
 /* quem mais está na prévia, no canto da imagem de cima (os toques passam para a faixa) */
 .sequencia-gente { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 2; pointer-events: none; }
 .sequencia-gente .na-fila { margin: 0; }
-.sequencia-gente .presente { box-shadow: 0 0 0 2px var(--papel); }
+.sequencia-gente .presente { box-shadow: 0 0 0 1px var(--papel); }
 
 @media (prefers-reduced-motion: reduce) {
   .card-celular.ocupado .cf-grifo { animation: none; background-size: 100% 100%; }

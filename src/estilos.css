@@ -968,8 +968,9 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
 /* a lupa e o perfil ficam no mesmo lugar em toda tela. Quando o nome do caminho aberto ou quem está com a fila aberta
-   não cabem, primeiro some a frase dos colegas (os nomes vão na dica); depois os caminhos fechados estreitam, até 24 px,
-   e as bolinhas, inteiras, se sobrepõem mais. Quando cabe, nada muda */
+   não cabem, primeiro some a frase dos colegas (os nomes vão na dica); depois os caminhos fechados estreitam, até 24 px
+   (o `MENOR_CAMINHO` do SeletorDeArea.tsx); por fim, aparecem só as bolinhas que cabem inteiras, e o resto vai no "+N"
+   (o `useBolinhasDoTopo`). Quando cabe, nada muda */
 @media (min-width: 601px) {
   .barra-topo > .caminhos-do-topo:not([data-nomes='todos']) { flex-shrink: 1; min-width: 0; }
   .barra-topo .caminhos-do-topo > a { transition: color 0.25s var(--suave), background-color var(--medio) var(--suave), flex-shrink 0.5s var(--rapido) var(--suave); }
@@ -979,10 +980,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   /* a base é a largura das bolinhas; a sobra vai primeiro para a frase, que só fica na linha inteira: sem lugar, ela
      desce para a linha de baixo, fora do recorte (que deixa 3 px para o contorno das bolinhas). Vale também com todos os
      nomes à vista: se a largura daqui mudasse com eles, a medida do `useNomesDoTopo` ficaria trocando de um para o outro */
-  .barra-topo .na-fila { --largura-das-bolinhas: calc(6px + 22px * var(--bolinhas)); flex: 1000000 3 var(--largura-das-bolinhas); max-width: max-content; flex-wrap: wrap; place-content: flex-start flex-end; row-gap: 6px; height: 28px; clip-path: inset(-3px); }
-  .barra-topo .caminhos-do-topo[data-nomes='todos'] ~ .na-fila { min-width: var(--largura-das-bolinhas); }
-  .barra-topo .na-fila-bolinhas { display: grid; grid-auto-flow: column; grid-template-columns: 28px; grid-auto-columns: minmax(5px, 22px); }
-  .barra-topo .na-fila .presente { justify-self: end; margin-left: 0; }
+  .barra-topo .na-fila { --largura-das-bolinhas: calc(1px + 27px * var(--bolinhas)); flex: 1000000 0 var(--largura-das-bolinhas); min-width: var(--largura-das-bolinhas); max-width: max-content; flex-wrap: wrap; place-content: flex-start flex-end; row-gap: 6px; height: 28px; clip-path: inset(-3px); }
 }
 @media (min-width: 761px) { .barra-topo .na-fila-texto { display: grid; grid-template-columns: minmax(0, max-content); overflow: hidden; white-space: nowrap; } }
 /* #638, #640: de 601 a 760 px, a barra aperta os vãos (o recuo fica, alinhado com a página). Tudo sai do vão: 6 px, 4 px
@@ -1068,10 +1066,11 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* Edição simultânea */
 .corpo.chegando { opacity: 0.35; transition: opacity var(--medio) var(--suave); }
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
-.presentes { display: flex; padding-left: 6px; }
+.presentes { display: flex; padding-left: 1px; }
+/* a sobreposição das bolinhas do card (#402): 1 px, com o anel de 1 px, para as iniciais largas ("MW") ficarem inteiras */
 .presente {
-  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
-  box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
+  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); flex: none; margin-left: -1px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
+  box-shadow: 0 0 0 1px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
 .collaboration-cursor__caret { position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit; pointer-events: none; word-break: normal; }
@@ -1471,8 +1470,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* quem mais está com a fila aberta */
 .na-fila { display: flex; align-items: center; margin-right: 14px; }
-.na-fila-bolinhas { display: contents; }
-.na-fila .presente { margin-left: -6px; box-shadow: 0 0 0 2px var(--mesa); }
+.na-fila-bolinhas { display: flex; flex: none; }
 .na-fila .presente:first-child { margin-left: 0; }
 .na-fila-texto { margin-left: 10px; font-size: 13px; color: var(--tinta2); }
 @media (max-width: 640px) { .na-fila-texto { display: none; } }
@@ -3091,7 +3089,7 @@ html.com-cursor-meu { min-height: 100%; }
 .previa-celular .some { font-size: 13px; color: var(--tinta3); }
 .previa-celular .gente { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 .previa-celular .gente .na-fila { margin: 0; }
-.previa-celular .gente .presente { box-shadow: 0 0 0 2px var(--papel); }
+.previa-celular .gente .presente { box-shadow: 0 0 0 1px var(--papel); }
 .previa-celular .gente .rubrica { margin: 0; }
 .subida-estado { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .subida-estado em { font: 500 13px/1 var(--sans); color: var(--tinta3); margin-left: 6px; white-space: nowrap; }
@@ -3252,7 +3250,7 @@ html.com-cursor-meu { min-height: 100%; }
 .ficha-previa > b, .ficha-previa > .some { grid-column: 1; }
 .ficha-previa-gente { grid-column: 2; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 10px; }
 .ficha-previa-gente .na-fila { margin-right: 0; }
-.ficha-previa-gente .presente { box-shadow: 0 0 0 2px var(--cartao); }
+.ficha-previa-gente .presente { box-shadow: 0 0 0 1px var(--cartao); }
 .ficha-previa-gente .rubrica { margin: 0; }
 .previa-cab .na-fila { margin: 0 0 0 auto; }
 .previa-cab .na-fila + .enviar-previa { margin-left: 0; }
@@ -3370,7 +3368,7 @@ html.com-cursor-meu { min-height: 100%; }
   .barra-topo { position: relative; height: 60px; padding: 0 10px 0 var(--margem-do-logo); gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
-  .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
+  .barra-topo .na-fila { --lugar-das-bolinhas: 80px; flex: none; margin: 0 4px; max-width: var(--lugar-das-bolinhas); overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
   .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }

@@ -714,6 +714,7 @@
 :root[data-estilo='gradientes'] .barra-topo .etiqueta-da-demo { color: #fff; }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a,
 :root[data-estilo='gradientes'] .barra-topo .lupa-do-topo,
+:root[data-estilo='gradientes'] .barra-topo .na-fila-texto,
 :root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 88%); }
 :root[data-estilo='gradientes'] .barra-topo .caminho-texto { color: #fff; }
 /* o caminho da área (a barra, o nome e a setinha) sobre a faixa: em branco, como os caminhos */
@@ -864,6 +865,7 @@
 :root[data-estilo='retro'] .barra-topo .logo-app b { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a,
 :root[data-estilo='retro'] .barra-topo .caminho-area-barra,
+:root[data-estilo='retro'] .barra-topo .na-fila-texto,
 :root[data-estilo='retro'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: var(--topo-tinta); }
 :root[data-estilo='retro'] .barra-topo .caminho-texto { color: #f4f4f4; }
 /* o caminho da área (a barra, o nome e a setinha) sobre a faixa de console */
