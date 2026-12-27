@@ -880,7 +880,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   /* o que só existe no papel começa a animação de entrada na hora de imprimir e saía transparente. Desligar a animação
      faria a tela piscar ao fechar a impressão */
   .so-impressao, .so-impressao *, p.titulo-no-papel { opacity: 1 !important; transform: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto { display: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }

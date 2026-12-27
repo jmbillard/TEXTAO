@@ -502,6 +502,12 @@ async function noPdf(navegador, url, api) {
   assert.ok(texto.startsWith(meta.titulo.replace(/\s/g, '')), `no PDF da revisão, o título antes do texto (${texto.slice(0, 80)})`);
   await rev.p.emulateMedia({ media: 'print' });
   assert.equal(await rev.p.locator('.titulo-no-papel').evaluate((e) => getComputedStyle(e).opacity), '1', 'o título da revisão sai opaco');
+  // a barra "← +1 para revisar →" e a dica aberta sob o mouse são da tela
+  await rev.p.emulateMedia({ media: 'screen' });
+  await rev.p.locator('.topo button[aria-label], .barra-topo button[aria-label]').first().hover();
+  await rev.p.locator('.dica-balao').first().waitFor();
+  await rev.p.emulateMedia({ media: 'print' });
+  for (const fora of ['.nav-folha', '.dica-balao']) assert.equal(await rev.p.locator(fora).filter({ visible: true }).count(), 0, `no papel da revisão, sem ${fora}`);
   await rev.ctx.close();
 }
 

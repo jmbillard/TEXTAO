@@ -851,6 +851,8 @@
 /* a Pixelify Sans junta o "fi" e o "fl" num desenho que se lê "A" ("fila" virava "Ala"): sem ligaduras. O !important vale
    sobre o atalho `font`, que as liga de novo */
 :root[data-estilo='retro'] * { font-variant-ligatures: none !important; }
+/* sem a ligadura, o "Configuração" da coluna passava 5 px da caixa e perdia o fim do "o" */
+:root[data-estilo='retro'] .cfg-coluna-titulo { font-size: 24px; }
 :root[data-estilo='retro'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
 /* o logo com o "eiro" em minúsculas (#316): o subconjunto vem antes da Silkscreen (o :is com o do "PROM", para valer
    por cima da regra de cima) */
