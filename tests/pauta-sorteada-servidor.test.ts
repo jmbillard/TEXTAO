@@ -3,7 +3,7 @@
    o "RJ" que é só texto e a mesma claquete em dois dias, com e sem card, nos três modos. O que vale em todas: nenhuma linha
    escrita some; o dia e a semana mostram o mesmo; gravar sem mexer não muda nada; publicar um dia, e depois outro, não
    muda o que se via; publicar de novo não muda nada; na virada, a tabela do Teable fica sem sobra; e, onde o PROMeiro
-   manda, o card sem dia está no "para escalar".
+   manda (também na virada), o card sem dia está no "para escalar".
    Para rodar mais: SORTEADAS=300 npx vitest run tests/pauta-sorteada-servidor.test.ts (e SEMENTE=, para uma só). */
 import { describe, expect, it } from 'vitest';
 import { D1, D2, hoje, mais, posicao, subir, type Dia, type Linha, type Manda, type Praca } from './fixtures/pauta-de-mentira';
@@ -118,7 +118,7 @@ async function conferir(manda: Manda, semente: number) {
   ninguemSome(doisDias, montar, manda === 'Teable' ? fora : []);
   if (manda === 'Teable') ninguemSome(doisDias, fora);
 
-  if (manda === 'PROMeiro') await nenhumCardSome(s, cards);
+  if (manda !== 'Teable') await nenhumCardSome(s, cards);
 
   // o nome só ganha a praça sem dúvida: nunca na "REDE", nunca quando outra linha da mesma claquete está na pauta
   const todas = [...montar, ...fora];
@@ -146,6 +146,7 @@ async function nenhumCardSome(s: Awaited<ReturnType<typeof subir>>, cards: Pauta
   const nosDias = new Set([...(await s.doDia(D1)), ...(await s.doDia(D2))].flatMap((l: Linha) => (l.producoes ?? []).map((p) => p.id)));
   const { claquetes } = await s.pedir<{ claquetes: { producoes: string[] }[] }>('/api/pauta/para-escalar');
   const paraEscalar = new Set(claquetes.flatMap((c) => c.producoes));
+  expect(s.ids.filter((id) => nosDias.has(id) && paraEscalar.has(id)), 'cards na Pauta e no "para escalar"').toEqual([]);
   const claquete = (i: number) => [cards[i][0] || 'SP', BASES.find((b) => cards[i][1].startsWith(b)), / RJ\b/.test(cards[i][1])].join('|');
   const comDia = new Set(cards.flatMap((_, i) => (nosDias.has(s.ids[i]) ? [claquete(i)] : [])));
   const sumiram = cards.filter((_, i) => !comDia.has(claquete(i)) && !paraEscalar.has(s.ids[i]));
@@ -176,8 +177,24 @@ async function publicarIgual(manda: Manda, semente: number) {
   }
 }
 
+/** Os dias publicados e republicados sem ninguém ver antes a pauta de fora deles: o Teable fica com as linhas que a
+    publicação não tem, e a Pauta não as mostra. */
+async function publicarSemVer(manda: Manda, semente: number) {
+  const { cards, fora, montar } = sortear(semente);
+  const { um, chance } = sorteio(semente + 1000);
+  const s = await subir({ manda, cards, pauta: fora.map((l) => [l.dia, l.editor, l.texto]) });
+  for (let vez = 0; vez < 4; vez++) {
+    const d = um([D1, D2]);
+    const posicoes = montar.filter((l) => l.dia === d && chance(0.4)).map((l, i) => posicao(`${vez}${i}`, l.editor, [l.texto]));
+    await s.gravar(d, { posicoes: [posicao(`${vez}v`, 'Vago', []), ...posicoes] as Dia['posicoes'] });
+    await s.publicar(d);
+    await nenhumCardSome(s, cards);
+  }
+}
+
 describe.each<Manda>(['PROMeiro', 'Teable', 'virada'])('pautas sorteadas: %s', (manda) => {
   const sementes = SO === null ? Array.from({ length: QUANTAS }, (_, i) => i + 1) : [SO];
   it.each(sementes)('a de semente %i', (semente) => conferir(manda, semente));
   it.each(sementes)('a de semente %i, montada como já estava', (semente) => publicarIgual(manda, semente));
+  if (manda !== 'Teable') it.each(sementes)('a de semente %i, publicada sem ver a de fora', (semente) => publicarSemVer(manda, semente));
 });
