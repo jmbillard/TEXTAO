@@ -55,7 +55,8 @@ async function abrir(navegador, url, opcoes, { email = LIA, admin = true } = {})
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/configuracao/padeiros`);
-  await p.waitForSelector('.cfg-coluna', { state: 'attached' });
+  // no celular, a página abre sem a coluna, com o "‹ Configuração" (b98795d6)
+  await p.waitForSelector('.cfg-coluna, .cfg-voltar', { state: 'attached' });
   return { ctx, p, erros };
 }
 const fundoEscuro = (p) =>
@@ -237,7 +238,9 @@ async function semSerAdministrador(navegador, s) {
 async function noCelular(navegador, s, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, s.url, { ...devices['iPhone 13'], colorScheme: tema });
-  await abrirAPagina(p);
+  await p.locator('.cfg-voltar').waitFor();
+  assert.equal(await p.locator('.cfg-coluna').count(), 0, 'no celular, a página sem a coluna (b98795d6)');
+  await p.locator('.item-pad').first().waitFor();
   assert.equal(await p.locator('.item-pad').count(), 3);
   await semRolagemDeLado(p, 'celular');
   await capturar(p, `04-padeiros-celular-${nome}`);
