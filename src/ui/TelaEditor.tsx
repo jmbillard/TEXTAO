@@ -704,7 +704,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
     if (!liberado || leitura || doTour || procurouRedator.current || meta.redator || meta.sugestoesRedator) return;
     procurouRedator.current = true;
     void atualizarVocabulario()
-      .then(() => palpitesDoRedator(metaDeAgora(), paragrafosDoDoc(nucleo.roteiro().doc)))
+      .then(() => palpitesDoRedator(metaDeAgora(), paragrafosDoDoc(nucleo.naTela().doc)))
       .then((sugestoesRedator) => {
         if (!metaDeAgora().redator && !metaDeAgora().sugestoesRedator) mudarMeta({ sugestoesRedator }, true);
       })
@@ -728,7 +728,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
       })
       .catch(() => {});
   }, [liberado, leitura, meta.programa, meta.claquete]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saida = useMemo(() => exportar(nucleo.roteiro()), [nucleo, editor, docVersao, meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saida = useMemo(() => exportar(nucleo.naTela()), [nucleo, editor, docVersao, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   // o que pede revisão acompanha o roteiro: é o que a fila mostra
   useEffect(() => {
     if (leitura || !editor || !sincronizado) return;

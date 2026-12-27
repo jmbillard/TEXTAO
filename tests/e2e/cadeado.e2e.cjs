@@ -7,6 +7,10 @@
 // novo. A Carla não vê o cadeado. No claro e no escuro, sem "unha" (faixa colorida na borda esquerda). No celular,
 // o cadeado fica de fora.
 //
+// Os dois com o cadeado aberto: a Lia compõe uma palavra (o acento, o IME) enquanto o Beto escreve em outro parágrafo. O
+// texto dele espera a composição dela, e o gravado no servidor tem de ficar com os dois, saia ela como sair: parada, sem o
+// foco, com a mesma palavra confirmada, com o Ctrl+S, travando o cadeado, voltando à fila ou fechando a página.
+//
 // Com CAPTURAS=<pasta>, guarda as capturas e um vídeo curto do cadeado, no claro e no escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:cadeado
@@ -217,6 +221,64 @@ async function noCelular(navegador, s) {
   await ctx.close();
 }
 
+/** Mais que a espera de gravar: a composição que termina sem mudar o texto não pede outra gravação. */
+const PASSAR_DA_ESPERA_MS = 1200;
+const COMO_A_LIA_SAI = {
+  parada: async () => {},
+  'sem o foco': async ({ p }) => {
+    await p.waitForTimeout(PASSAR_DA_ESPERA_MS);
+    await p.evaluate(() => document.activeElement.blur());
+  },
+  'com a mesma palavra': async ({ p }, cdp) => {
+    await p.waitForTimeout(PASSAR_DA_ESPERA_MS);
+    await cdp.send('Input.insertText', { text: 'casas' });
+  },
+  'com o Ctrl+S': ({ p }) => p.keyboard.press('Control+s'),
+  'travando o cadeado': ({ p }) => p.locator('.cadeado-do-texto').click(),
+  'voltando à fila': ({ p }) => p.evaluate(() => document.querySelector('.topo .aberto-voltar').click()),
+  'fechando a página': ({ p }) => p.goto('about:blank'),
+};
+
+/** Quanto o gravado leva para assentar: os 5 s da composição parada, a espera de gravar e uma folga. */
+const ASSENTAR_MS = 7000;
+
+async function osDoisEscrevendo(navegadores, s, comoSai, n) {
+  const id = `cadeado-dois-${n}`;
+  await semear(s.api, id);
+  const [lia, beto] = await Promise.all([abrir(navegadores[0], s.url, LIA, id), abrir(navegadores[1], s.url, BETO, id)]);
+  for (const { p } of [lia, beto]) await p.locator('.cadeado-do-texto').click();
+  const gravado = async () => JSON.stringify((await (await fetch(`${s.api}/roteiros/${id}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json()).doc);
+  const cdp = await lia.ctx.newCDPSession(lia.p);
+  const compor = (texto) => cdp.send('Input.imeSetComposition', { text: texto, selectionStart: texto.length, selectionEnd: texto.length });
+
+  await cursorNoFim(lia.p, 1);
+  await cursorNoFim(beto.p, 3);
+  await compor('casa');
+  await beto.p.keyboard.type(' BETO', { delay: 20 });
+  await beto.p.locator('.topo .marca-de-salvo[data-salvamento="salvo"]').waitFor({ timeout: 15000 });
+  // a composição anda depois de o Beto gravar: a Lia tem algo por gravar por cima do dele
+  await compor('casas');
+  await COMO_A_LIA_SAI[comoSai](lia, cdp);
+  await beto.p.waitForTimeout(ASSENTAR_MS);
+  const doc = await gravado();
+  const erros = [...lia.erros, ...beto.erros];
+  await Promise.all([lia.ctx.close(), beto.ctx.close()]);
+  assert.deepEqual(erros, []);
+  assert.deepEqual({ lia: doc.includes('casas'), beto: doc.includes(' BETO') }, { lia: true, beto: true }, 'o gravado tem o texto dos dois');
+}
+
+/** Cada caso no seu roteiro; a Lia e o Beto, cada um no seu navegador, para nenhum tirar o foco do outro. */
+async function aDois(s) {
+  const navegadores = await Promise.all([chromium.launch(), chromium.launch()]);
+  const falhas = [];
+  try {
+    for (const [n, comoSai] of Object.keys(COMO_A_LIA_SAI).entries()) await osDoisEscrevendo(navegadores, s, comoSai, n).catch((e) => falhas.push(`${comoSai}: ${e.message}`));
+  } finally {
+    await Promise.all(navegadores.map((x) => x.close()));
+  }
+  assert.equal(falhas.length, 0, `a Lia compondo e o Beto escrevendo: ${falhas.length} casos falharam\n${falhas.join('\n')}`);
+}
+
 async function principal() {
   // no modo privado, o compartilhamento decide quem edita e quem só lê (no aberto, toda a equipe edita)
   const s = await subir({ env: { ACESSO: 'privado' } });
@@ -224,7 +286,8 @@ async function principal() {
   try {
     for (const tema of temasDaRodada()) await noComputador(navegador, s, tema);
     await noCelular(navegador, s);
-    console.log('ok: o cadeado da revisão (travado por padrão, destravar e digitar, a sala ao vivo, travado ao voltar), no claro e no escuro');
+    await aDois(s);
+    console.log('ok: o cadeado da revisão (travado por padrão, destravar e digitar, a sala ao vivo, travado ao voltar), no claro e no escuro, e o gravado com o texto dos dois durante a composição');
   } finally {
     await navegador.close();
     await s.descer();

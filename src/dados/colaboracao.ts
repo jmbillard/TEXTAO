@@ -1,7 +1,8 @@
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import * as dec from 'lib0/decoding';
-import { messageYjsUpdate } from 'y-protocols/sync';
+import * as cod from 'lib0/encoding';
+import { messageYjsUpdate, writeUpdate } from 'y-protocols/sync';
 import { abaDoEditor, parametrosDoTempoReal } from './armazenamento';
 
 /* Edição simultânea. Cada roteiro tem um documento compartilhado (Yjs) com duas partes:
@@ -19,8 +20,10 @@ export interface Sala {
   aoGravar: (avisar: () => void) => () => void;
   /** Avisa logo antes de o texto que chega dos colegas entrar no documento; devolve a função que para de avisar. */
   antesDeReceber: (avisar: () => void) => () => void;
-  /** Com `true`, o que os colegas mudam espera na ordem de chegada; com `false`, o que esperava entra no documento. */
+  /** Com `true`, o que os colegas mudam espera fora do documento; com `false`, o que esperava entra, de uma vez. */
   segurar: (sim: boolean) => void;
+  /** Há mudança de colega esperando fora do documento. */
+  segurada: () => boolean;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
 }
@@ -49,10 +52,13 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   const recebendo = new Set<() => void>();
   const receber = provedor.messageHandlers[MSG_DOCUMENTO];
   let segurando = false;
-  const seguradas: Parameters<typeof receber>[] = [];
+  const seguradas: Uint8Array[] = [];
   provedor.messageHandlers[MSG_DOCUMENTO] = (...mensagem) => {
     // só a mudança espera: a sincronização passa, porque é ela que pede e entrega o que se escreveu aqui sem conexão
-    if (segurando && dec.peekVarUint(mensagem[1]) === messageYjsUpdate) return void seguradas.push(mensagem);
+    if (segurando && dec.peekVarUint(mensagem[1]) === messageYjsUpdate) {
+      dec.readVarUint(mensagem[1]);
+      return void seguradas.push(dec.readVarUint8Array(mensagem[1]));
+    }
     recebendo.forEach((f) => f());
     receber(...mensagem);
   };
@@ -72,8 +78,13 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     },
     segurar: (sim) => {
       segurando = sim;
-      while (!segurando && seguradas.length) provedor.messageHandlers[MSG_DOCUMENTO](...seguradas.shift()!);
+      if (sim || !seguradas.length) return;
+      // juntas, o editor redesenha uma vez só
+      const mensagem = cod.createEncoder();
+      writeUpdate(mensagem, Y.mergeUpdates(seguradas.splice(0)));
+      provedor.messageHandlers[MSG_DOCUMENTO](cod.createEncoder(), dec.createDecoder(cod.toUint8Array(mensagem)), provedor, false, MSG_DOCUMENTO);
     },
+    segurada: () => seguradas.length > 0,
     pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
   };
 }

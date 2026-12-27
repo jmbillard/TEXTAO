@@ -395,3 +395,60 @@ describe('Roteiro aberto: o texto trocado por fora', () => {
     expect(gravacao.gravados).toHaveLength(2);
   });
 });
+
+describe('Roteiro aberto: o texto do colega que espera a composição', () => {
+  /** O texto com uma mudança de colega esperando fora do documento. */
+  const comAlgoEsperando = () => {
+    const r = abrir({ gravacao: gravacaoEmMemoria({ 1: { doc: doc('antigo'), meta: metaVazia() } }) });
+    const espera = { texto: 'um BETO' as string | null };
+    r.aberto.ligarTexto(
+      Object.assign(r.texto, {
+        esperando: () => espera.texto !== null,
+        soltar: () => {
+          if (espera.texto !== null) r.texto.doc = doc(espera.texto);
+          espera.texto = null;
+        },
+      }),
+    );
+    return r;
+  };
+  const gravados = (g: ReturnType<typeof gravacaoEmMemoria>) => g.gravados.map((x) => x.roteiro.doc);
+
+  it('a gravação com espera aguarda o que o colega mudou entrar', async () => {
+    const { aberto, gravacao, texto } = comAlgoEsperando();
+    aberto.textoMudou();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(gravados(gravacao)).toEqual([]);
+    expect(aberto.ler().salvamento).toBe('salvando');
+    (texto as unknown as { soltar: () => void }).soltar();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravados(gravacao)).toEqual([doc('um BETO')]);
+    expect(aberto.ler().salvamento).toBe('salvo');
+  });
+
+  it.each([
+    ['o Ctrl+S', (a: ReturnType<typeof abrir>['aberto']) => a.gravarJa()],
+    ['sair da tela', (a: ReturnType<typeof abrir>['aberto']) => a.sair()],
+    ['a versão nova que toma o lugar', (a: ReturnType<typeof abrir>['aberto']) => a.largar()],
+  ])('%s não espera, e leva o que o colega mudou', (_nome, fazer) => {
+    const { aberto, gravacao } = comAlgoEsperando();
+    aberto.textoMudou();
+    fazer(aberto);
+    expect(gravados(gravacao)).toEqual([doc('um BETO')]);
+  });
+
+  it('o marco que grava antes do novo, e o desfazer da volta a uma versão, levam o que o colega mudou', async () => {
+    const { aberto, gravacao } = comAlgoEsperando();
+    aberto.marcar('exportou');
+    await aberto.restaurar(1);
+    aberto.desfazerAVolta();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravados(gravacao)).toEqual([doc('um BETO'), doc('antigo'), doc('um BETO')]);
+  });
+
+  it('o que se desenha não mexe no que espera; o que se envia ou se exporta leva', () => {
+    const { aberto } = comAlgoEsperando();
+    expect(aberto.naTela().doc).toEqual(doc('um'));
+    expect(aberto.roteiro().doc).toEqual(doc('um BETO'));
+  });
+});

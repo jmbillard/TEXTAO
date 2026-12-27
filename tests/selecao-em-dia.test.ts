@@ -9,8 +9,8 @@ import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import * as sinc from 'y-protocols/sync';
 import * as Y from 'yjs';
-import { yUndoPluginKey } from 'y-prosemirror';
-import { COMPOSICAO_PARADA_MS, SelecaoNaSala } from '../src/editor/selecaoEmDia';
+import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
+import { COMPOSICAO_MAXIMA_MS, COMPOSICAO_PARADA_MS, SelecaoNaSala } from '../src/editor/selecaoEmDia';
 import { abrirSala } from '../src/dados/colaboracao';
 import { extensoesDaDescricao } from '../src/editor/descricao';
 
@@ -236,14 +236,52 @@ describe('na sala, a mudança do colega espera a composição', () => {
     expect(sala.doc.getXmlFragment('doc').toString()).toContain('zz');
   });
 
-  it('a composição emendada na anterior continua segurando', async () => {
+  it('na composição emendada na outra, o que esperou entra entre as duas, e o que vem depois espera a nova', async () => {
     const { e, colegaDigita } = await naSala();
     compor(e, 'compositionstart');
     colegaDigita('zz');
     compor(e, 'compositionend');
-    compor(e, 'compositionstart');
-    await vezSeguinte();
     expect(textos(e)).toEqual([TEXTO]);
+    compor(e, 'compositionstart');
+    const comZz = `${TEXTO.slice(0, 5)}zz${TEXTO.slice(5)}`;
+    expect(textos(e)).toEqual([comZz]);
+    colegaDigita('w');
+    await vezSeguinte();
+    expect(textos(e)).toEqual([comZz]);
+  });
+
+  it('a composição que não para solta o texto do colega no teto, e volta a segurar', async () => {
+    const { e, colegaDigita } = await naSala();
+    vi.useFakeTimers();
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    for (let ms = 1000; ms < COMPOSICAO_MAXIMA_MS; ms += 1000) {
+      vi.advanceTimersByTime(1000);
+      compor(e, 'compositionupdate');
+    }
+    expect(textos(e)).toEqual([TEXTO]);
+    vi.advanceTimersByTime(1000);
+    const comZz = textos(e);
+    expect(comZz[0]).toContain('zz');
+    compor(e, 'compositionupdate');
+    colegaDigita('w');
+    expect(textos(e)).toEqual(comZz);
+  });
+
+  it('o que esperou entra num redesenho só, como mudança de fora', async () => {
+    const { e, sala, colega, colegaDigita } = await naSala();
+    const saiu = vi.fn();
+    const redesenhos = vi.fn();
+    compor(e, 'compositionstart');
+    for (let i = 0; i < 200; i++) colegaDigita('z');
+    sala.doc.on('update', (_u: Uint8Array, origem: unknown) => origem !== sala.provedor && saiu());
+    e.on('transaction', ({ transaction }) => transaction.docChanged && redesenhos((transaction.getMeta(ySyncPluginKey) as { isChangeOrigin: boolean }).isChangeOrigin));
+    compor(e, 'compositionend');
+    await vezSeguinte();
+    expect(textos(e)[0]).toContain('z'.repeat(200));
+    expect(redesenhos.mock.calls).toEqual([[true]]);
+    expect(saiu).not.toHaveBeenCalled();
+    expect(sala.doc.getXmlFragment('doc').toString()).toBe(colega.getXmlFragment('doc').toString());
   });
 
   it('a composição que não termina solta o texto do colega quando para', async () => {

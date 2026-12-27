@@ -61,8 +61,14 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve,
   });
   // o texto do núcleo é o do editor (o que se grava, e o que restaurar troca)
   useEffect(() => {
-    if (editor) nucleo.ligarTexto({ ler: () => editor.getJSON() as Roteiro['doc'], trocar: (doc) => void editor.commands.setContent(doc, true) });
-  }, [nucleo, editor]);
+    if (!editor) return;
+    nucleo.ligarTexto({
+      ler: () => editor.getJSON() as Roteiro['doc'],
+      trocar: (doc) => void editor.commands.setContent(doc, true),
+      esperando: () => !!sala?.segurada(),
+      soltar: () => sala?.segurar(false),
+    });
+  }, [nucleo, editor, sala]);
 
   const { sincronizado, liberado, presentes, gravacao } = useSalaAoVivo(sala, editor, { inicial, pessoa, escreve, editavel, focarAoLiberar, aoMudarMeta: nucleo.receberMeta });
   useEffect(() => {
