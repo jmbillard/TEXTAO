@@ -46,6 +46,7 @@ import { PRAZO_DO_APAGAR_MS } from './apagar-do-card.mjs';
 import { passosDoChecklist } from './card-da-producao.mjs';
 import { passoDoMembro, reabrir } from './etapa-da-producao.mjs';
 import { json, lerCorpo } from './http.mjs';
+import { NIVEIS } from './marcas-das-artes.mjs';
 import { artesFeitas } from './producoes.mjs';
 import { artesAgrupadas } from './trello.mjs';
 
@@ -56,7 +57,7 @@ export const CAMINHOS = ['/api/producoes/juntar', '/api/producoes/juntar/desfaze
 /** O maior pedido: as escolhas com as artes renomeadas. */
 export const CORPO_DO_JUNTAR = 64 * 1024;
 /** As colunas da Produção que a junção muda: a foto delas é o que o desfazer devolve. */
-const DA_FOTO = ['claquete', 'claquete_id', 'atracao', 'prazo_em', 'descricao', 'roteiro_id', 'exibicao_em', 'texto_visto', 'etapa', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_renomeadas', 'artes_marcadas', 'artes_origem', 'artes_ordem', 'artes_em_duvida', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes'];
+const DA_FOTO = ['claquete', 'claquete_id', 'atracao', 'prazo_em', 'descricao', 'roteiro_id', 'exibicao_em', 'texto_visto', 'etapa', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_renomeadas', 'artes_marcadas', 'artes_origem', 'artes_ordem', 'artes_em_duvida', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes', 'marcas_a_parte'];
 
 /** A coluna de cada campo que a junção muda, como na foto. */
 const COLUNA_DO_CAMPO = { claquete: 'claquete', atracao: 'atracao', prazo: 'prazo_em', descricao: 'descricao' };
@@ -340,29 +341,34 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       ...(reabre ? [reabrir(fica, { trello: null, pracas: [] }).mudanca] : []),
       { tipo: 'cards-juntados', campo: 'recebeu', antes: null, depois: sai.claquete },
     ];
-    return { sai, fica, partes: lidas, escolhas, mudancas, ficam, semMarca, incluir, renomear, designersNovos, designersQueSaem, reabre, claquete, prazo, atracao, marcas: marcasQueFicam({ sai, fica, artes: artesQueFicam, doRoteiro: doSai('roteiro') }) };
+    return { sai, fica, partes: lidas, escolhas, mudancas, ficam, semMarca, incluir, renomear, designersNovos, designersQueSaem, reabre, claquete, prazo, atracao, ...marcasQueFicam({ sai, fica, artes: artesQueFicam, doRoteiro: doSai('roteiro') }) };
   }
 
   /**
    * O fogo e o uso de IA que o destino passa a guardar: os das artes que entram e, quando o nome ou o roteiro do card
    * muda, os das que ele já tinha (a marca pode morar no roteiro de antes, pelo nome de antes).
    * @param artes as artes que ficam, como o card vai mostrar ([{ nome, itens: os `ficam` da lista }])
+   * @returns { marcas, mostram (o nível de cada arte que fica; null sem marca) }
    */
   function marcasQueFicam({ sai, fica, artes, doRoteiro }) {
     const [daFica, daSai] = [marcasDe(fica.id), marcasDe(sai.id)];
     const doItem = (marcas, arte, item) => marcas[chaveDeArte(arte ?? '')] ?? marcas[chaveDeArte(item)];
-    return Object.fromEntries(
+    const porMarca = Object.fromEntries(
       ['fogo', 'ia'].map((m) => {
         const marcas = {};
+        const mostra = {};
         for (const { nome, itens } of artes) {
           const chave = chaveDeArte(nome);
           const primeira = (card, onde) => itens.filter((x) => x[onde]).map((x) => doItem(card[m], x[onde], x.antes)).find((v) => v !== undefined);
           const [ja, vem] = [primeira(daFica, 'naFica'), primeira(daSai, 'naSai')];
+          mostra[chave] = ja ?? vem ?? null;
           if (ja === undefined ? vem !== undefined : doRoteiro || daFica[m][chave] !== ja) marcas[chave] = ja ?? vem;
         }
-        return [m, marcas];
+        return [m, { marcas, mostra }];
       }),
     );
+    const so = (qual) => Object.fromEntries(Object.entries(porMarca).map(([m, x]) => [m, x[qual]]));
+    return { marcas: so('marcas'), mostram: so('mostra') };
   }
 
   /** O link da atração escolhida na linha do card no Teable: a nova em primeiro, sem a de antes (como o card aberto). */
@@ -677,6 +683,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       const novas = { ...Object.fromEntries(ficam), ...p.marcas[m] };
       if (JSON.stringify(novas) !== JSON.stringify(guardadas[m])) producoes.gravarMarcasDasArtes(id, m, novas);
     }
+    // o nome que já tem o nível de outra arte (a apagada, a do roteiro): o desta fica a parte
+    const mostra = marcasDe(id);
+    for (const chave of Object.keys(p.mostram.fogo)) {
+      const [fogo, ia] = ['fogo', 'ia'].map((m) => p.mostram[m][chave] ?? null);
+      if ((mostra.fogo[chave] ?? null) !== fogo || (mostra.ia[chave] ?? null) !== ia) producoes.porAParte(id, chave, { fogo: fogo ?? NIVEIS.fogo.semMarca, ia: ia ?? NIVEIS.ia.semMarca });
+    }
   }
 
   /** Os anexos de cada card no lugar escolhido: os que ficam no destino, e os que não ficam na Produção que sai.
@@ -710,7 +722,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       const pdfs = [...q.pdfsDe.all(fica.cardId), ...q.pdfsDe.all(sai.cardId)];
       const visto = producoes.checklistVisto(fica.id);
 
-      const doDestino = producoes.doPROMeiro(fica.id, p.mudancas, por);
+      const doDestino = producoes.doPROMeiro(fica.id, p.mudancas, por, { semNiveis: true });
       let { em } = doDestino;
       if (doSai('nome')) q.daClaquete.run(tela.claqueteDe(sai.id), fica.id);
       if (doSai('roteiro')) trazerORoteiro(p);
@@ -818,7 +830,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         return coluna && deAgora[coluna] !== depoisDela[coluna];
       };
       const contrarias = [...j.plano.mudancas].reverse().filter((m) => !mudouDepois(m)).map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
-      producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz });
+      producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz, semNiveis: true });
       // cada coluna volta como a foto a guardou; a que outra leitura mudou sem evento fica como está
       for (const c of DA_FOTO) if (c === 'claquete_id' || deAgora[c] === depoisDela[c]) db.prepare(`UPDATE producoes SET ${c} = ? WHERE id = ?`).run(antes[c], j.fica.id);
       for (const { marca, chave } of semMarcaNoRoteiro) if (noRoteiro.marcada(depoisDela.roteiro_id, marca, chave)) noRoteiro.desmarcar(depoisDela.roteiro_id, marca, chave);

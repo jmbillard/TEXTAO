@@ -108,6 +108,7 @@ import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaComTexto, salaIntocada, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { marcarOsTrechosNaSala } from './arte-na-sala.mjs';
+import { NIVEIS, guardado, nivelDaArte } from './marcas-das-artes.mjs';
 import { dicasNoCard, origemDaArte } from '../src/modelo/copiaDasArtes.ts';
 import { andamentoDaArte, docParaAFila, envioDaAprovacao, escritoComAsMarcas, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
@@ -546,8 +547,8 @@ async function lerArquivoDoCorpo(req, { recusar, grandeDemais }) {
 /** As marcas da arte que a meta do Roteiro guarda (#147, #548): o fogo, na `complexidade` (2 | 3; a BAIXA não é
     guardada), e o uso de IA, no `usoDeIa` (1 a 4; a sem IA não é guardada), cada uma com a regra do clique. */
 const MARCAS_NO_ROTEIRO = {
-  fogo: { campo: 'complexidade', noNivel: fogoNoNivel, marcada: (n) => n === 2 || n === 3 },
-  ia: { campo: 'usoDeIa', noNivel: usoDeIaNoNivel, marcada: (n) => nivelDeUsoDeIa(n) === n && n > 0 },
+  fogo: { ...NIVEIS.fogo, noNivel: fogoNoNivel },
+  ia: { ...NIVEIS.ia, noNivel: usoDeIaNoNivel },
 };
 
 /** O que muda entre o fogo e o uso de IA nas rotas (#548): o tipo do evento, os níveis que o pedido aceita e os textos. */
@@ -770,7 +771,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
-  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
+  const producoes = criarProducoes(db, { marcarNoRoteiro, membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar, entregar e voltar para a Entrada (o Sair do card e o Reabrir, #567) pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -2153,7 +2154,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const mudancaDeArte = criarMudancaDeArte({
     producoes,
     trello: () => trello,
-    marcasNoRoteiro: marcasComONomeNoRoteiro,
     notas: notasDasAlteracoes,
     async artesNoTeable(cardId, { artes, quantidade }) {
       const tabela = trello?.config?.teable?.producao;
@@ -3302,17 +3302,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const gravar = (novas) => lida.gravar({ [campo]: novas && Object.keys(novas).length ? novas : undefined });
     return { marcas: atual && typeof atual === 'object' ? atual : {}, gravar };
   }
-  /**
-   * O item do card renomeado na lista (#364, #605, servidor/mudanca-de-arte.mjs): o fogo e o uso de IA que a meta do
-   * Roteiro guarda pela chave de antes passam para a de depois; a de antes sai. A de depois que já tem marca fica com ela.
-   */
-  function marcasComONomeNoRoteiro(id, antes, depois) {
-    for (const { campo, marcada } of Object.values(MARCAS_NO_ROTEIRO)) {
-      const lidas = marcasDaMeta(id, campo);
-      if (!lidas || !(antes in lidas.marcas)) continue;
-      const { [antes]: nivel, ...resto } = lidas.marcas;
-      lidas.gravar(marcada(resto[depois]) || !marcada(nivel) ? resto : { ...resto, [depois]: nivel });
-    }
+  /** O fogo ou o uso de IA (`marca`) das artes do card que mudaram de nome, na meta do Roteiro: { chave: nível, ou null
+      para tirar } (servidor/marcas-das-artes.mjs). */
+  function marcarNoRoteiro(id, marca, niveis) {
+    const lidas = marcasDaMeta(id, MARCAS_NO_ROTEIRO[marca].campo);
+    lidas?.gravar(Object.fromEntries(Object.entries({ ...lidas.marcas, ...niveis }).filter(([, nivel]) => nivel !== null)));
   }
   function fecharSala(id, motivo, filtro = () => true) {
     const sala = salas.get(id);
@@ -9796,24 +9790,31 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** O fogo de cada arte (1 a 3), o mesmo na janela do After (#146) e no card aberto (#160): com Roteiro ligado, o da
       meta dele; sem marca nele, o guardado na Produção (o que ainda não passou para ele); sem nenhum, BAIXA (#174).
       @param j a Produção de producoes.naJanela */
-  const fogoDasArtes = ({ producao, meta, fogos = {}, ias = {} }, marca = 'fogo') => {
-    const { campo, marcada } = MARCAS_NO_ROTEIRO[marca];
-    const doRoteiro = producao.roteiroId && meta?.[campo] && typeof meta[campo] === 'object' ? meta[campo] : {};
-    const daProducao = marca === 'ia' ? ias : fogos;
-    const de = (chave) => (marcada(doRoteiro[chave]) ? doRoteiro[chave] : marcada(daProducao[chave]) ? daProducao[chave] : null);
-    // #487: a arte renomeada na cópia do card, sem marca no nome novo, fica com o fogo do nome de origem
-    return (a, origem) => de(chaveDeArte(a.nome)) ?? (origem ? de(chaveDeArte(origem)) : null) ?? (marca === 'ia' ? 0 : 1);
-  };
+  const fogoDasArtes = (j, marca = 'fogo') => (a, origem) => nivelDaArte(casasDasMarcas(j), marca, a.nome, origem);
+  /** Onde moram o fogo e o uso de IA das artes da Produção. */
+  const casasDasMarcas = ({ producao, meta, fogos = {}, ias = {}, aParte = {} }) => ({ meta: producao.roteiroId ? meta : {}, daProducao: { fogo: fogos, ia: ias }, aParte });
   /** #548: o uso de IA de cada arte (0 a 4), pelo caminho do fogo; sem marca, sem IA. */
   const iaDasArtes = (j) => fogoDasArtes(j, 'ia');
   /**
    * O fogo da arte mudado (#147, #160, #174): com Roteiro ligado, no Roteiro (fogoNoRoteiro), e a marca dela que a
    * Produção ainda guardava sai; sem ele, na Produção (producoes.fogoNaProducao). Com `nivel`, fica nesse nível; sem
-   * ele, sobe um. Com `gravar: false` (a ação atrasada), só diz o que seria.
+   * ele, sobe um. Com `gravar: false` (a ação atrasada), só diz o que seria. O da arte que não o guarda no nome fica a
+   * parte (servidor/marcas-das-artes.mjs).
    * @returns { antes, depois } (1 a 3), ou null sem a Produção ou o Roteiro
    */
   function fogoDaArte(j, nome, { nivel = null, gravar = true, marca = 'fogo' } = {}) {
     const chave = chaveDeArte(nome);
+    const casas = casasDasMarcas(j);
+    const origem = origemDaArte(j.artes.find((a) => chaveDeArte(a.nome) === chave)?.itens ?? [nome], producoes.origensDasArtes(j.producao.id) ?? {});
+    // a arte com o nome de outra, ou que mostra o nível da arte do roteiro com outro nome: o clique não mexe no da outra
+    if (casas.aParte[chave] || (guardado(casas, marca, chave) === null && origem && chaveDeArte(origem) !== chave && guardado(casas, marca, chaveDeArte(origem)) !== null)) {
+      const antes = nivelDaArte(casas, marca, nome, origem);
+      const { depois } = MARCAS_NO_ROTEIRO[marca].noNivel({ [chave]: antes }, chave, nivel);
+      // a parte, o nome deixa de ser lido: a outra marca que ele guarda vai junto
+      const doNome = Object.fromEntries(Object.keys(NIVEIS).flatMap((m) => (guardado(casas, m, chave) === null ? [] : [[m, guardado(casas, m, chave)]])));
+      if (gravar) producoes.porAParte(j.producao.id, chave, { ...(casas.aParte[chave] ?? doNome), [marca]: depois });
+      return { antes, depois };
+    }
     if (!j.producao.roteiroId) return producoes.fogoNaProducao(j.producao.id, chave, { nivel, gravar, marca });
     // o que a tela mostrava (o da Produção, sem marca no Roteiro) é o ponto de partida do clique
     const herdado = (marca === 'ia' ? j.ias : j.fogos)?.[chave];

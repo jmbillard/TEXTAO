@@ -5,6 +5,8 @@ import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
+import { nivelDaArte } from '../servidor/marcas-das-artes.mjs';
+// @ts-expect-error módulo JS sem tipos
 import { criarChecklistDoCard } from '../servidor/checklist-do-card.mjs';
 
 /* #255: a leitura do checklist do card com as Produções de verdade (SQLite em memória) e o Trello de mentira: a
@@ -502,6 +504,19 @@ describe('a arte que recebe o nome de uma apagada', () => {
     naLista({ renomear: [{ antes: 'HOJE', depois: 'VINHETA' }] });
     expect(nomes(artes)).toEqual(['VINHETA', 'DOMINGO']);
     expect(producoes.mudancasDaArte(id, 'HOJE', 'voltar').mudancas).toEqual([{ tipo: 'arte-incluida', antes: null, depois: 'HOJE' }]);
+  });
+
+  it('renomeada no Trello leva o fogo, o uso de IA e o designer dela, não os da apagada', async () => {
+    const { checklist, id, estado, producoes } = await semHoje();
+    producoes.gravarMarcasDasArtes(id, 'fogo', { HOJE: 2, VINHETA: 3 });
+    producoes.gravarMarcasDasArtes(id, 'ia', { HOJE: 1 });
+    producoes.doPROMeiro(id, [{ tipo: 'designer-da-arte', campo: 'VINHETA', antes: null, depois: 'Ana' }], { email: 'ana@empresa.com', nome: 'Ana' });
+    estado.itens.find((i) => i.nome === 'VINHETA')!.nome = 'HOJE';
+    await checklist.sincronizar(id);
+    const { fogos, ias, aParte } = producoes.naJanela(id);
+    const casas = { meta: {}, daProducao: { fogo: fogos, ia: ias }, aParte };
+    expect([nivelDaArte(casas, 'fogo', 'HOJE'), nivelDaArte(casas, 'ia', 'HOJE')]).toEqual([3, 0]);
+    expect(producoes.designersDasArtes(id)).toEqual({ HOJE: ['Ana'] });
   });
 
   it('a que ficou com o nome também se apaga, volta e muda de nome de novo', async () => {
