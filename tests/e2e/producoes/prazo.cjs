@@ -459,7 +459,9 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
       if (tela === 'computador' && tema === 'light') {
         const texto = (await sugerido.locator('b').textContent()).trim();
         await sugerido.click();
-        await item.locator('.prod-prazo', { hasText: texto }).waitFor();
+        // o prazo aceito, e não a proposta tracejada com o mesmo texto
+        await item.locator('.prod-prazo:not(.sugerido)', { hasText: texto }).waitFor();
+        assert.equal(await item.locator('.prod-prazo.sugerido').count(), 0, `${n}: depois de aceito, sem a proposta no card`);
         await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
         await sugerido.waitFor();
       }
