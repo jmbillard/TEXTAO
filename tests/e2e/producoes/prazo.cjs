@@ -268,9 +268,15 @@ async function oBalaoNaTela(p, painel, sugerido) {
   await sugerido.tap();
   const definido = painel.locator('.cu-linha button.prod-prazo.definir');
   await definido.waitFor();
+  // a caixinha dura 8 s (PRAZO_DO_DESFAZER) e as seis telas passam disso numa máquina lenta: o desfazer vem já
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).tap();
+  await sugerido.waitFor();
+  await sugerido.tap();
+  await definido.waitFor();
   await conferir(8, () => definido);
   await p.setViewportSize(antes);
-  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).tap();
+  await definido.tap();
+  await p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ }).getByRole('button', { name: 'Tirar o prazo' }).tap();
   await sugerido.waitFor();
 }
 
@@ -432,16 +438,16 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
     db.prepare('DELETE FROM rascunhos_do_pedido').run();
   }
 
-  // os Meus cards do Hoje: a Lia na Festa, a sugestão no item, pela mesma peça
+  // os Meus cards do Hoje (as Demandas desde o #561, 48e30bf2): a Lia na Festa, a sugestão no item, pela mesma peça
   db.prepare("UPDATE producoes SET designers = '[\"Lia Moraes\"]', etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
   for (const [tela, opcoes] of TELAS)
     for (const tema of esquemasDaRodada()) {
       const n = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/');
-      const item = p.locator('.hoje-lista .prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) });
+      const item = p.locator('[data-bloco="meus"] .prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) });
       await item.waitFor();
       const sugerido = item.locator('button.prod-prazo.sugerido');
-      await sugerido.waitFor();
+      await sugerido.waitFor({ timeout: 10000 }).catch(() => assert.fail(`defeito do app (${n}): nas Demandas do Hoje, o card sem prazo não mostra o prazo sugerido (#293; o card leve do #561 não passa o sugerirPrazo)`));
       await item.scrollIntoViewIfNeeded();
       await foto(p, `hoje-${n}-sugestao`);
       await semRolagemDeLado(p, `o Hoje ${n}`);
