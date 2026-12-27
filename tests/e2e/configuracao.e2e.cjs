@@ -2176,13 +2176,23 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     const { fora, rolaDeLado } = await foraDaCabeca(p);
     await capturar(p, `64-papeis-cabeca-${nome}`, false);
     assert.deepEqual(fora, [], `a cabeça dos papéis em ${nome}`);
-    // na tela larga, os 10 papéis (#431: o Coordenador e o Diretor de promo; #438: o Coordenador de design) cabem na
-    // caixa sem rolar: o nome e o seletor da base quebram em duas linhas dentro da coluna, sem cortar
-    if (largura >= 1600) assert.equal(rolaDeLado, false, `${nome}: a tabela cabe na caixa`);
+    // com a coluna da permissão em 190 px (F14, 4776513d), os 10 papéis rolam dentro da caixa em qualquer largura: a
+    // borda direita esmaece enquanto há o que rolar e fica nítida no fim
+    assert.equal(rolaDeLado, true, `${nome}: a tabela rola dentro da caixa`);
+    const esmaecer = () =>
+      p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate(async (r) => {
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const c = getComputedStyle(r);
+        return { px: c.getPropertyValue('--cfg-esmaece').trim(), mascara: (c.maskImage || c.webkitMaskImage).startsWith('linear-gradient') };
+      });
+    assert.deepEqual(await esmaecer(), { px: '48px', mascara: true }, `${nome}: a borda direita esmaece`);
+    await p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate((r) => (r.scrollLeft = r.scrollWidth));
+    assert.equal((await esmaecer()).px, '0px', `${nome}: no fim da rolagem, a borda fica nítida`);
+    await p.locator(`${PAPEIS} .cfg-matriz-rolo`).evaluate((r) => (r.scrollLeft = 0));
     await semRolagemDeLado(p, `a cabeça dos papéis em ${nome}`);
     assert.deepEqual(erros, [], `a cabeça dos papéis em ${nome}: erros na página`);
     await ctx.close();
-    console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado${rolaDeLado ? ', a rolagem de lado dentro do raio, com a coluna das permissões parada' : ', a tabela cabe na caixa'}`);
+    console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado, a rolagem de lado dentro do raio, esmaecendo, com a coluna das permissões parada`);
   }
   await lembrarOEstilo(api, 'classico');
 }
@@ -4700,9 +4710,7 @@ async function principal() {
     if (rodar('pessoas')) for (const tema of esquemasDaRodada()) await pessoas(navegador, s.url, s.app, tema);
     if (rodar('pessoasNoCelular')) for (const tema of esquemasDaRodada()) await pessoasNoCelular(navegador, s.url, s.app, tema);
     if (rodar('papeis')) for (const tema of esquemasDaRodada()) await papeis(navegador, s.url, tema);
-    // a falha da cabeça dos papéis não esconde os cenários de depois: sai no fim
-    let daCabeca;
-    if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s).catch((e) => (daCabeca = e));
+    if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s);
     if (rodar('espera')) for (const tema of esquemasDaRodada()) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
     if (rodar('historico')) for (const tema of esquemasDaRodada()) await historico(navegador, s.url, s.app, teable, tema);
     if (rodar('historicoNoCelular')) for (const tema of esquemasDaRodada()) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
@@ -4731,7 +4739,6 @@ async function principal() {
     if (rodar('misturaDoRedator')) for (const tema of esquemasDaRodada()) await misturaDoRedator(navegador, s, tema);
     // por último: a Convidada que ele adiciona entraria na conta das novidades das Pessoas
     if (rodar('preferencias')) for (const tema of esquemasDaRodada()) await preferencias(navegador, s.url, tema);
-    if (daCabeca) throw daCabeca;
   } finally {
     await navegador.close();
     await s.descer();
