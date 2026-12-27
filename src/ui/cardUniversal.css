@@ -839,6 +839,11 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }
   .cu-secao[data-secao='artes'] .cu-sub-rotulo { margin-top: 6px; }
 }
+/* a área do "+ alteração" desce sem mudar o texto de lugar (o recuo de baixo compensa): subindo mais, ela cobria a IA da
+   última arte */
+@media (pointer: coarse) and (max-width: 600px) {
+  .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -8px; padding-bottom: 12px; }
+}
 
 /* os designers da claquete da Pauta (BolinhasQueAbrem): cada bolinha abre o balão da pessoa */
 .pa-bolinhas-que-abrem { display: inline-flex; flex: none; align-items: center; gap: 2px; }
