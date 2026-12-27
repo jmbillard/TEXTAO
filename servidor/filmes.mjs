@@ -16,6 +16,7 @@ import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 import { diaEmSaoPaulo } from '../src/modelo/saoPaulo.ts';
+import { noAnoMaisPerto, nosAnosPerto } from '../src/modelo/anoMaisPerto.ts';
 
 /* ---------- o título lido pela IA e o texto do PDF (a regra do FilmeBOT) ---------- */
 const compacto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'e').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -194,15 +195,11 @@ export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [],
   return colunas;
 }
 
-/** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida (na virada do ano, o ano ao lado). */
+/** "06/12" no alto da coluna vira "06/12/2026", no ano mais perto da data lida; '' sem uma das duas. */
 function dataDaColuna(linhas, dataLida) {
-  const m = linhas.map((l) => /\b(\d{1,2})\/(\d{1,2})\b/.exec(l.str)).find(Boolean);
-  const lida = /^\d{2}\/(\d{2})\/(\d{4})$/.exec(dataDaLeitura(dataLida));
-  if (!m || !lida) return '';
-  const [dia, mes] = [Number(m[1]), Number(m[2])];
-  if (dia < 1 || dia > 31 || mes < 1 || mes > 12) return '';
-  const ano = Number(lida[2]) + (mes - Number(lida[1]) > 6 ? -1 : Number(lida[1]) - mes > 6 ? 1 : 0);
-  return `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
+  const m = linhas.map((l) => /\b\d{1,2}\/\d{1,2}\b/.exec(l.str)).find(Boolean);
+  const lida = diaDaPrevia(dataLida);
+  return m && lida ? dataDaFicha(m[0], lida) : '';
 }
 
 /**
@@ -383,14 +380,15 @@ const foiTirado = (tirados, n) =>
       : [t.titulo, t.tituloLido].some((x) => x !== undefined && titulosParecidos(x, n.titulo)),
   );
 
-/** "6/12" ou "06/12/2026" → "06/12/2026"; sem o ano, o de `ano`. @returns '' quando não é uma data */
-function dataDaFicha(texto, ano) {
+/** "6/12" ou "06/12/2026" → "06/12/2026"; sem o ano, o que a deixa mais perto da referência (AAAA-MM-DD).
+    @returns '' quando não é uma data */
+export function dataDaFicha(texto, referencia) {
   const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(String(texto ?? '').trim());
   if (!m) return '';
-  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3] ?? ano)];
-  const dia = new Date(Date.UTC(a, mes - 1, d));
-  if (dia.getUTCMonth() !== mes - 1 || dia.getUTCDate() !== d) return '';
-  return `${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${a}`;
+  const [dia, mes] = [Number(m[1]), Number(m[2])];
+  // com o ano escrito, só ele: "29/2/2027" não existe, e não vira 2028
+  const iso = m[3] ? nosAnosPerto(dia, mes, m[3]).find((d) => d.startsWith(m[3])) : noAnoMaisPerto(dia, mes, referencia);
+  return iso ? iso.split('-').reverse().join('/') : '';
 }
 
 /* ---------- o mesmo filme duas vezes na prévia ---------- */
@@ -902,7 +900,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         f.ano = corpo.ano;
       }
     } else if (corpo?.data !== undefined) {
-      const data = dataDaFicha(corpo.data, anoDaPagina(filmes));
+      const data = dataDaFicha(corpo.data, diaDaPagina(filmes));
       if (!data) return { erro: 'Data inválida: escreva DD/MM.' };
       if (data !== f.data) {
         if (f.dataLida === undefined) f.dataLida = f.data;
@@ -920,8 +918,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     return { filme: naTela(r.filmes[0], pagina, i, r.sessoes), ...(r.erro ? { erroDaConferencia: r.erro } : {}) };
   }
 
-  /** O ano da prévia: o da data de um filme da página; sem nenhum, o deste ano. */
-  const anoDaPagina = (filmes) => Number(filmes.map((x) => /\/(\d{4})$/.exec(dataDaLeitura(x.data))?.[1]).find(Boolean) ?? new Date(agora()).getUTCFullYear());
+  /** O dia de referência da página (AAAA-MM-DD), para a data sem ano: o de um filme dela; sem nenhum, hoje. */
+  const diaDaPagina = (filmes) => filmes.map((x) => diaDaPrevia(x.data)).find(Boolean) ?? diaEmSaoPaulo(agora());
 
   /**
    * Põe um filme na página (V3/V4): o acrescentado à mão ({ filme: { titulo, sessao?, data?, ano?, inedito? }, poster? }),
@@ -948,7 +946,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const titulo = typeof novo?.titulo === 'string' ? novo.titulo.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     if (!titulo) return { erro: 'O filme precisa de um título.' };
     if (filmes.length >= 40) return { erro: 'Esta página já tem filmes demais.' };
-    const data = novo.data ? dataDaFicha(novo.data, anoDaPagina(filmes)) : '';
+    const data = novo.data ? dataDaFicha(novo.data, diaDaPagina(filmes)) : '';
     if (novo.data && !data) return { erro: 'Data inválida: escreva DD/MM.' };
     const ano = Number.isInteger(novo.ano) && novo.ano >= 1900 && novo.ano <= 2100 ? novo.ano : null;
     const cadastro = await sessoesDoCadastro();

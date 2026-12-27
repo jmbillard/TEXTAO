@@ -1,4 +1,5 @@
 import { texto } from './texto.ts';
+import { diasEntre, nosAnosPerto } from './anoMaisPerto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
 import { lembrarPeloTexto } from './lembrar.ts';
@@ -57,7 +58,8 @@ export interface DataLida {
   comBarra: string;
   /** Onde está, no texto, o separador entre o dia e o mês (a barra, o traço…). */
   separador: number;
-  /** #342: o fim do período de duas datas ("26/12 A 10/1"): o dia, o mês e onde está o separador dele. */
+  /** #342: o fim do período de duas datas ("26/12 A 10/1") ou do que passa de um mês para o outro com o mês só no fim
+      ("28 A 3/1", de 28/12): o dia, o mês e onde está o separador dele. */
   ate?: { dia: number; mes: number; separador: number };
 }
 
@@ -80,32 +82,19 @@ export const hojeEmBrasilia = (agora = new Date()) => diaEmSaoPaulo(agora);
 
 const DIA_MS = 864e5;
 const msDoDia = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
-/** O dia e o mês no ano que os deixa mais perto de hoje, e a distância em dias (negativa: antes de hoje). */
-function maisPertoDeHoje(dia: number, mes: number, hoje: string): { iso: string; dias: number } | null {
-  const base = msDoDia(hoje);
-  const ano = Number(hoje.slice(0, 4));
-  let melhor: { iso: string; dias: number } | null = null;
-  for (const a of [ano - 1, ano, ano + 1]) {
-    const d = new Date(Date.UTC(a, mes - 1, dia, 12));
-    if (d.getUTCDate() !== dia) continue; // 29/2 fora do ano bissexto não é data
-    const dias = Math.round((d.getTime() - base) / DIA_MS);
-    if (!melhor || Math.abs(dias) < Math.abs(melhor.dias)) melhor = { iso: d.toISOString().slice(0, 10), dias };
-  }
-  return melhor;
-}
 /** O fim do período, no primeiro ano em que ele não fica antes do começo ("26/12 a 10/1": o 10/1 do ano seguinte). */
 function fimDoPeriodo(de: string, dia: number, mes: number): string {
   const ano = Number(de.slice(0, 4));
   const ate = diaIso(ano, mes, dia);
   return ate < de ? diaIso(ano + 1, mes, dia) : ate;
 }
-/** O fim do período de uma leitura, o de duas datas ("26/12 A 10/1" → 10/1) ou o do mesmo mês ("8 A 20/9" → 20/9, #346);
+/** O fim do período de uma leitura, o que vai em `ate` ("26/12 A 10/1" → 10/1) ou o do mesmo mês ("8 A 20/9" → 20/9, #346);
     null quando é um dia só. */
 function fimDaLida(lida: Pick<DataLida, 'mes' | 'comBarra' | 'ate'>): { dia: number; mes: number } | null {
   if (lida.ate) return { dia: lida.ate.dia, mes: lida.ate.mes };
   // "8 A 20/9", e o "5 E 6/12" e o "5, 6 E 7/12" (#405): do primeiro ao último dia
   const m = /^(\d{1,2})(?:, \d{1,2})* [AE] (\d{1,2})\//.exec(lida.comBarra);
-  return m ? { dia: +m[2], mes: lida.mes } : null;
+  return m && +m[1] <= +m[2] ? { dia: +m[2], mes: lida.mes } : null;
 }
 
 /** Uma leitura de data posta no calendário pelo contexto: o começo e o fim (no período) no ano que a deixa mais perto de
@@ -121,19 +110,10 @@ interface LeituraNoCalendario {
     começo: "20/11 a 20/12", com hoje em 1/12, está a 0 dias. */
 function noCalendario(lida: DataLida, hoje: string): LeituraNoCalendario | null {
   const fim = fimDaLida(lida);
-  if (!fim) {
-    const perto = maisPertoDeHoje(lida.dia, lida.mes, hoje);
-    return perto ? { lida, de: perto.iso, ate: '', dias: perto.dias } : null;
-  }
-  const base = msDoDia(hoje);
-  const ano = Number(hoje.slice(0, 4));
   let melhor: LeituraNoCalendario | null = null;
-  for (const a of [ano - 1, ano, ano + 1]) {
-    const d = new Date(Date.UTC(a, lida.mes - 1, lida.dia, 12));
-    if (d.getUTCDate() !== lida.dia) continue;
-    const de = d.toISOString().slice(0, 10);
-    const ate = fimDoPeriodo(de, fim.dia, fim.mes);
-    const dias = de > hoje ? Math.round((msDoDia(de) - base) / DIA_MS) : ate < hoje ? Math.round((msDoDia(ate) - base) / DIA_MS) : 0;
+  for (const de of nosAnosPerto(lida.dia, lida.mes, hoje)) {
+    const ate = fim ? fimDoPeriodo(de, fim.dia, fim.mes) : '';
+    const dias = de > hoje ? diasEntre(hoje, de) : (ate || de) < hoje ? diasEntre(hoje, ate || de) : 0;
     if (!melhor || Math.abs(dias) < Math.abs(melhor.dias)) melhor = { lida, de, ate, dias };
   }
   return melhor;
@@ -198,14 +178,20 @@ function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atra
       (c.sep === '/' || !depoisDeLetra(c.periodo ? c.m.index! : c.posDia)) &&
       !dentroDeUmPeriodo(c.m.index!, c.m.index! + c.todo.length),
   );
-  const comoLida = (c: (typeof validos)[number]): DataLida => ({
-    dia: c.ini ? +c.ini : c.d,
-    mes: c.mes,
-    inicio: c.m.index!,
-    fim: c.m.index! + c.todo.length,
-    comBarra: `${c.ini ? (c.comE ? comecoComE(c.ini, c.liga) : `${c.ini} A `) : ''}${c.dTexto}/${c.mesTexto}${c.versaoSolta ? `-${c.versaoSolta}` : c.versao}`,
-    separador: c.posMes - 1,
-  });
+  const comoLida = (c: (typeof validos)[number]): DataLida => {
+    // o mês escrito é o do fim: "28 A 3/1" e "31 E 1/1" começam no mês de antes (se ele tem esse dia)
+    const mesDeAntes = c.mes === 1 ? 12 : c.mes - 1;
+    const passaDoMes = !!c.ini && +c.ini > c.d && dataValida(+c.ini, mesDeAntes);
+    return {
+      dia: c.ini ? +c.ini : c.d,
+      mes: passaDoMes ? mesDeAntes : c.mes,
+      inicio: c.m.index!,
+      fim: c.m.index! + c.todo.length,
+      comBarra: `${c.ini ? (c.comE ? comecoComE(c.ini, c.liga) : `${c.ini} A `) : ''}${c.dTexto}/${c.mesTexto}${c.versaoSolta ? `-${c.versaoSolta}` : c.versao}`,
+      separador: c.posMes - 1,
+      ...(passaDoMes ? { ate: { dia: c.d, mes: c.mes, separador: c.posMes - 1 } } : {}),
+    };
+  };
   // o mesmo par com e sem o período "D a D/M" na frente: fica o do período, o que começa primeiro ("5, 6 E 7/12", e não
   // o "6 E 7/12" de dentro dele, #405)
   const semRepetir = (lista: typeof validos) => lista.filter((x) => !lista.some((o) => o !== x && o.periodo && o.posDia === x.posDia && o.m.index! < x.m.index!));
@@ -351,7 +337,7 @@ function dataComEspacoComBarra(claquete: string, pracas: readonly Praca[]): stri
 export function claqueteComBarra(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const lida = lerDataDaClaquete(claquete, 'nome');
   // o período de duas datas (#342): as duas ganham a barra ("26-12 a 10-1" → "26/12 a 10/1")
-  if (lida?.ate) return [lida.separador, lida.ate.separador].reduce((t, i) => t.slice(0, i) + '/' + t.slice(i + 1), claquete);
+  if (lida?.ate && lida.ate.separador !== lida.separador) return [lida.separador, lida.ate.separador].reduce((t, i) => t.slice(0, i) + '/' + t.slice(i + 1), claquete);
   if (lida) {
     if (claquete[lida.separador] === '/') return claquete;
     const comBarra = (texto: string) => texto.slice(0, lida.separador) + '/' + texto.slice(lida.separador + 1);
@@ -404,13 +390,19 @@ export function claqueteSemEspacoNosParenteses(claquete: string, pracas: readonl
 export const claquetePadrao = (claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string =>
   claqueteSemEspacoNosParenteses(claqueteComBarra(claquete, pracas), pracas);
 
-/** A data da claquete, no ano corrente (ou no seguinte, se já passou há mais de seis meses). */
-export function dataDaClaquete(claquete: string, hoje = new Date(), atracoes: string[] = []): string {
-  const m = lerDataDaClaquete(claquete, 'claquete', atracoes);
-  if (!m) return '';
-  let ano = hoje.getFullYear();
-  if (new Date(ano, m.mes - 1, m.dia).getTime() < hoje.getTime() - 183 * 864e5) ano++;
-  return diaIso(ano, m.mes, m.dia);
+/**
+ * A data da claquete (no período, o começo), no ano que a deixa mais perto do dia de referência: o do registro quando
+ * ele existe (a entrada da Produção, o dia da pauta), senão hoje em Brasília. '' sem data, ou com a que não existe.
+ */
+export function dataDaClaquete(claquete: string, referencia = new Date(), atracoes: string[] = []): string {
+  const lida = lerDataDaClaquete(claquete, 'claquete', atracoes);
+  return (lida && noCalendario(lida, hojeEmBrasilia(referencia))?.de) || '';
+}
+
+/** A data da claquete num registro que já tem a exibição (`gravada`, AAAA-MM-DD): no mesmo dia e mês, o ano gravado fica. */
+export function exibicaoPelaClaquete(claquete: string, gravada: string, hoje = new Date()): string {
+  const nova = dataDaClaquete(claquete, hoje);
+  return nova && nova.slice(4) === gravada.slice(4) ? gravada : nova;
 }
 
 /**
@@ -421,14 +413,9 @@ export function dataDaClaquete(claquete: string, hoje = new Date(), atracoes: st
  */
 export function jaFoiExibida(claquete: string, agora = new Date()): boolean {
   const lida = lerDataDaClaquete(String(claquete ?? ''));
-  if (!lida) return false;
-  // "18 A 25/11" → 25; no período de duas datas (#342), o fim dele ("26/12 A 10/1" → 10/1)
-  const ultimoDia = lida.ate?.dia ?? Number(/(\d{1,2})\//.exec(lida.comBarra)![1]);
-  const mes = lida.ate?.mes ?? lida.mes;
-  const hoje = hojeEmBrasilia(agora); // AAAA-MM-DD
-  const [anoHoje, mesHoje] = hoje.split('-').map(Number);
-  const ano = mes - mesHoje > 6 ? anoHoje - 1 : mesHoje - mes > 6 ? anoHoje + 1 : anoHoje;
-  return diaIso(ano, mes, ultimoDia) < hoje;
+  const hoje = hojeEmBrasilia(agora);
+  const x = lida && noCalendario(lida, hoje);
+  return !!x && (x.ate || x.de) < hoje;
 }
 
 const diaIso = (ano: number, mes: number, dia: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;

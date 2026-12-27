@@ -14,7 +14,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, dataDaClaquete, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { comAPraca, pracaNaLinha, pracaPadrao, pracasDoTrello, pracasRegistradas, semAPracaPadrao, terminaEmRJ, type Praca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
@@ -367,22 +367,14 @@ export function versoesNaOrdem<V extends { codigo: string }>(versoes: readonly V
 
 /**
  * A data da versão: a escrita na claquete (dia e mês), no ano que a deixa mais perto do dia da linha (a claquete de
- * janeiro numa pauta de dezembro é do ano seguinte); sem ela, o dia da linha. null quando nenhum dos dois é data.
+ * janeiro numa pauta de dezembro é do ano seguinte) ou, sem ele, de hoje; sem data na claquete, o dia da linha. null
+ * quando nenhum dos dois é data.
  */
 export function dataDaVersao(claquete: string, diaDaLinha: string): Date | null {
   const linha = DIA_ISO.test(diaDaLinha) ? new Date(`${diaDaLinha}T12:00:00Z`) : null;
   const daLinha = linha && !Number.isNaN(linha.getTime()) ? linha : null;
-  const lida = lerDataDaClaquete(claquete);
-  if (!lida) return daLinha;
-  const ano = daLinha?.getUTCFullYear() ?? new Date().getUTCFullYear();
-  const perto = (d: Date) => Math.abs(d.getTime() - (daLinha ?? d).getTime());
-  return (
-    [ano - 1, ano, ano + 1]
-      .map((a) => new Date(Date.UTC(a, lida.mes - 1, lida.dia, 12)))
-      // 29/2 fora do ano bissexto não é data
-      .filter((d) => d.getUTCDate() === lida.dia)
-      .sort((a, b) => perto(a) - perto(b))[0] ?? daLinha
-  );
+  const escrita = dataDaClaquete(claquete, daLinha ?? undefined);
+  return escrita ? new Date(`${escrita}T12:00:00Z`) : daLinha;
 }
 
 /** A etiqueta de um código no padrão: o significado do universo (#442); nas letras N, P, D e M com o de fábrica, a

@@ -81,7 +81,8 @@ export function tempoEmProducao({ pegouEm, entregueEm }) {
   return Math.max(0, Math.round((Date.parse(entregueEm) - Date.parse(pegouEm)) / 60_000));
 }
 
-/** O dia em que vai ao ar (AAAA-MM-DD): a exibição ligada (o dia, em São Paulo) ou, sem ela, a data da claquete. */
+/** O dia em que vai ao ar (AAAA-MM-DD): a exibição ligada (o dia, em São Paulo) ou, sem ela, a data da claquete, no ano
+    mais perto de quando a Produção entrou (sem a entrada, de quando ela foi criada). */
 export function diaNoAr(exibicaoEm, claquete, entradaEm) {
   if (typeof exibicaoEm === 'string' && ehDia(exibicaoEm)) return exibicaoEm;
   const t = exibicaoEm ? Date.parse(exibicaoEm) : NaN;
@@ -120,7 +121,7 @@ export function producaoDaApi({ producao: p, meta = {}, artes: todas, atracao, e
     // o prazo (#222): o deadline que alguém definiu no PROMeiro, com a hora de São Paulo; null sem prazo. O ao_ar é a
     // exibição, nunca o prazo
     prazo: emSaoPaulo(p.prazoEm),
-    ao_ar: diaNoAr(p.exibicaoEm, p.claquete, p.entradaEm),
+    ao_ar: diaNoAr(p.exibicaoEm, p.claquete, p.entradaEm ?? p.criadaEm),
     designers: [...p.designers],
     artes: { total: artes.length, feitas: artes.filter((a) => a.feita).length, fogo: { baixa: conta(1), media: conta(2), alta: conta(3) } },
     alteracoes: { total: alteracoes.length, feitas: alteracoes.filter((a) => a.feita).length },

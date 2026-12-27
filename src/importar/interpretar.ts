@@ -1,7 +1,8 @@
 import { indiceDaMarca, semMarcasDeImagem, textoDoPar, type DocBruto, type Par } from './bruto';
 import { analisarSonoras, ehCaixaAlta, ehLocucao, RE_LINHA_LOC } from '../modelo/sonora';
 import { metaVazia, novoId, type Layout, type Meta, type NoJSON, type MarcaJSON, type SubtipoArte, type TipoEtiqueta } from '../modelo/tipos';
-import { acharPrograma, LOCUTORES, redatoresDoCadastro, semAcento, lerOArquivo } from '../modelo/vocabularios';
+import { noAnoMaisPerto } from '../modelo/anoMaisPerto';
+import { acharPrograma, hojeEmBrasilia, LOCUTORES, redatoresDoCadastro, semAcento, lerOArquivo } from '../modelo/vocabularios';
 import { comoAsPracasAparecem, normalizarPraca, pracasRegistradas, reconhecerPraca } from '../modelo/pracas';
 import { autorEhRedator } from '../modelo/redator';
 import { enderecosNoTexto } from '../modelo/marcaDaArte';
@@ -493,8 +494,11 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
   if (aConfirmar) meta.dataAConfirmar = true;
   const exib = (dataExib ?? (aConfirmar ? null : dataRedacao)) as { dia: number; mes: number; ano?: number } | null;
   if (exib && exib.mes >= 1 && exib.mes <= 12 && exib.dia >= 1 && exib.dia <= 31) {
-    const ano = exib.ano ?? (dataRedacao as { ano?: number } | null)?.ano ?? opcoes.anoPadrao ?? new Date().getFullYear();
-    meta.dataExibicao = iso(ano, exib.mes, exib.dia);
+    // sem o ano escrito, o mais perto da data da redação (com o ano) ou, sem ela, de hoje
+    const redacao = dataRedacao as { dia: number; mes: number; ano?: number } | null;
+    const ano = exib.ano ?? (redacao?.ano ? undefined : opcoes.anoPadrao);
+    const referencia = redacao?.ano ? iso(redacao.ano, redacao.mes, redacao.dia) : (opcoes.hoje ?? hojeEmBrasilia());
+    meta.dataExibicao = ano ? iso(ano, exib.mes, exib.dia) : noAnoMaisPerto(exib.dia, exib.mes, referencia);
   }
   // a praça pela regra de cada uma no nome da claquete (o Rio começa por "RIO", SP termina em "SP"…); senão, a padrão
   if (!meta.praca) meta.praca = reconhecerPraca(meta.claquete);

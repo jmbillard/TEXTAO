@@ -4,7 +4,7 @@
    mesmo antes da gravação chegar ao servidor. */
 import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
 import type { Meta } from '../modelo/tipos';
-import { dataDaClaquete } from '../modelo/vocabularios';
+import { exibicaoPelaClaquete } from '../modelo/vocabularios';
 
 const pendentes = new Map<string, Partial<Meta>>();
 const lembradas = new Map<string, ClaqueteDaEtapa>();
@@ -35,9 +35,10 @@ export const diaQueExiste = (iso: string) => (iso && new Date(`${iso}T12:00:00Z`
 
 /** A exibição que o título escreve (#620): o dia da data no fim da claquete, para a meta, a claquete da folha e a lista
     o seguirem quando a pessoa troca o dia no título. Título sem data (ou com dia que não existe) não escreve nada:
-    tirar a data do título não apaga a exibição que veio da claquete ou do seletor. */
-export function exibicaoDoTitulo(titulo: string, hoje = new Date()): Pick<Partial<Meta>, 'dataExibicao'> {
-  const dia = diaQueExiste(dataDaClaquete(titulo, hoje));
+    tirar a data do título não apaga a exibição que veio da claquete ou do seletor.
+    @param gravada a exibição que o roteiro já tem: mexer no título sem trocar o dia não troca o ano dela */
+export function exibicaoDoTitulo(titulo: string, hoje = new Date(), gravada = ''): Pick<Partial<Meta>, 'dataExibicao'> {
+  const dia = diaQueExiste(exibicaoPelaClaquete(titulo, gravada, hoje));
   return dia ? { dataExibicao: dia } : {};
 }
 
