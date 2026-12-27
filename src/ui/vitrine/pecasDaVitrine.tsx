@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { caminhosNoSistema } from '../../modelo/caminhoDasPendencias';
 import { paginasQueVe } from '../../modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../modelo/papeis';
-import { SISTEMA_DE_QUEM_VE } from '../util';
+import { SISTEMA_DE_QUEM_VE, textoDaExibicao } from '../util';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
@@ -22,7 +22,7 @@ import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
 import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
-import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
+import { ResumoDoEnviar, ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
 import { resumoDoMandar } from '../../modelo/resumoDoMandar';
 import type { TempoDaChamada } from '../../modelo/tempoDaChamada';
 import { BalaoAoPassar } from '../BalaoAoPassar';
@@ -203,6 +203,7 @@ export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Vari
 import type { DiaNaEscala } from '../../modelo/minhaEscala';
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
 import { ConviteDaFolha } from '../ConviteDaFolha';
+import { POR_PROPRIEDADE } from './pecasPorPropriedade';
 import { ListaDaClaquete } from '../ClaqueteNoTitulo';
 
 /** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
@@ -540,27 +541,11 @@ function PilhaNoLugar() {
   );
 }
 
-function MenuNoClique() {
-  const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
-  return (
-    <>
-      <button type="button" className="botao" onClick={(e) => setOnde({ x: e.clientX, y: e.clientY })}>Abrir o menu</button>
-      {onde && (
-        <MenuDeContexto
-          x={onde.x}
-          y={onde.y}
-          rotulo="Ações do card"
-          fechar={() => setOnde(null)}
-          itens={[
-            { nome: 'Copiar o caminho', icone: 'copiar', fazer: nada },
-            { nome: 'Prioridade alta', icone: 'estrela', fazer: nada, marcado: true },
-            { nome: 'Fora do Trello', icone: 'fechar', fazer: nada, desligado: true },
-          ]}
-        />
-      )}
-    </>
-  );
-}
+const ITENS_DO_MENU_DE_EXEMPLO = [
+  { nome: 'Copiar o caminho', icone: 'copiar', fazer: nada },
+  { nome: 'Prioridade alta', icone: 'estrela', fazer: nada, marcado: true },
+  { nome: 'Fora do Trello', icone: 'fechar', fazer: nada, desligado: true },
+] as const;
 function VagasQueAbrem() {
   const [itens, setItens] = useState(['Show da Noite', 'Festa na Praça']);
   return (
@@ -700,16 +685,30 @@ const CAMPOS_FEITOS = (['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'du
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
 function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameters<typeof resumoDoMandar>[0]> }) {
-  const [ancora, setAncora] = useState<DOMRect | null>(null);
   const resumo = resumoDoMandar({ campos: CAMPOS_FEITOS, segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
+  return <ResumoDoMandar emLinha ancora={SEM_ANCORA} resumo={resumo} vai={vai} ir={nada} confirmarTodos={nada} mandar={nada} fechar={nada} />;
+}
+
+/** A peça sobre a claquete preta, onde o app a mostra. */
+function NaClaquete({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <>
-      <button type="button" className="botao primario" onClick={(e) => setAncora(e.currentTarget.getBoundingClientRect())}>
-        Mandar para aprovar
-      </button>
-      {ancora && <ResumoDoMandar ancora={ancora} resumo={resumo} vai={vai} ir={nada} confirmarTodos={nada} mandar={nada} fechar={() => setAncora(null)} />}
-    </>
+    <div className="claquete vitrine-lateral">
+      <div className="quadro">
+        <div className="campo-c">
+          <small>{rotulo}</small>
+          {children}
+        </div>
+      </div>
+    </div>
   );
+}
+
+/** O balão em linha não se prende a botão nenhum. */
+const SEM_ANCORA = { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+
+/** O resumo do Enviar da revisão, aberto. */
+function ComOResumoDoEnviar({ pendencias }: { pendencias: { id: string; texto: string }[] }) {
+  return <ResumoDoEnviar emLinha ancora={SEM_ANCORA} vai={{ claquete: VAI_DE_EXEMPLO.claquete, praca: 'G5', artes: 3, complexidade: 'MÉDIA' }} pendencias={pendencias} rotulo="Enviar" oQueFaz="Cria o card com as artes, os campos e o PDF e abre o próximo" ir={nada} enviar={nada} fechar={nada} />;
 }
 
 /** V10: a prévia fictícia do ResumoDosCards: prontos, um com pergunta, um sem data e um que já está no Trello. */
@@ -904,6 +903,7 @@ function PosicoesDaVitrine() {
 }
 
 export const VITRINE: Record<string, NaVitrine> = {
+  ...POR_PROPRIEDADE,
   // ---------------------------------------------------------------- fundamentos
   Icone: {
     grupo: 'fundamentos',
@@ -956,9 +956,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   BotaoQueSeExpande: {
     grupo: 'botoes',
     variacoes: [
-      v('o texto depois', () => <BotaoQueSeExpande icone={<Icone nome="expandir" tam={16} />} texto="Expandir" onClick={nada} />),
-      v('o texto antes', () => <BotaoQueSeExpande icone={<Icone nome="copiar" tam={16} />} texto="Copiar" lado="antes" onClick={nada} />),
-      v('desligado', () => <BotaoQueSeExpande icone={<Icone nome="lixo" tam={16} />} texto="Apagar" onClick={nada} disabled />),
+      v('o texto depois', () => <BotaoQueSeExpande className="botao" icone={<Icone nome="expandir" tam={16} />} texto="Expandir" onClick={nada} />),
+      v('o texto antes', () => <BotaoQueSeExpande className="botao" icone={<Icone nome="copiar" tam={16} />} texto="Copiar" lado="antes" onClick={nada} />),
+      v('desligado', () => <BotaoQueSeExpande className="botao" icone={<Icone nome="lixo" tam={16} />} texto="Apagar" onClick={nada} disabled />),
     ],
   },
   BotaoDoTrello: {
@@ -984,7 +984,6 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('normal', () => <BotaoNovoRoteiro comecar={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro comecar={nada} ocupado />, { inerte: true })],
   },
   BotaoDeMudar: { grupo: 'botoes', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções (com as ações de quem pode mudar a etapa)') },
-  BotaoDoTamanho: { grupo: 'botoes', sem: PRIVADA('das colunas das Produções') },
   Interruptor: {
     grupo: 'botoes',
     variacoes: [
@@ -1209,7 +1208,6 @@ export const VITRINE: Record<string, NaVitrine> = {
     nota: 'Só na demonstração e só do administrador. Aqui, o "Recomeçar agora" pediria ao servidor, que fora dela responde que não existe.',
     variacoes: [v('na seção do Sistema', () => <RecomecarADemo />, { largo: true }), v('no menu do perfil', () => <RecomecarADemo noMenu />, { largo: true })],
   },
-  AvisoDeQueRecomecou: { grupo: 'avisos', sem: 'Cobre a tela inteira por cima de tudo, até a pessoa sair dele: não cabe numa vitrine.' },
   AvisoNaArte: {
     grupo: 'estado',
     variacoes: [
@@ -1562,7 +1560,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   MenuDeContexto: {
     grupo: 'baloes',
     variacoes: [
-      v('o menu (clique)', MenuNoClique),
+      v('o menu aberto', () => <div className="vitrine-menu"><MenuDeContexto x={0} y={0} noLugar rotulo="Ações do card" fechar={nada} itens={[...ITENS_DO_MENU_DE_EXEMPLO]} /></div>, { inerte: true }),
       v('a folha e o "/" (#460)', MenusDaFolha),
     ],
   },
@@ -1616,15 +1614,10 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('aberto', () => (
-        <ComAlternar>
-          {(a, alt) => (
-            <span className="vitrine-ancora">
-              <button type="button" className="botao" onClick={alt}>Ligar a atração</button>
-              <SeletorDeAtracao aberto={a} atracoes={['Show da Noite', 'Festa na Praça', 'Cozinha de Exemplo']} ligar={alt} fechar={alt} />
-            </span>
-          )}
-        </ComAlternar>
-      )),
+        <span className="vitrine-aberto">
+          <SeletorDeAtracao aberto atracoes={['Show da Noite', 'Festa na Praça', 'Cozinha de Exemplo']} ligar={nada} fechar={nada} />
+        </span>
+      ), { inerte: true }),
     ],
   },
   SeletorFlutuante: { grupo: 'baloes', dentro: 'SeletorDeAtracao' },
@@ -1635,9 +1628,9 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'campos',
     nota: 'Na lateral do roteiro, na largura da coluna. A da escrita só se lê (o nome se escreve no título); a da revisão corrige o nome, a exibição, a atração, a praça e o redator.',
     variacoes: [
-      v('a da revisão, aberta', () => <ClaqueteDaRevisaoNaVitrine />),
-      v('a da revisão, recolhida', () => <ClaqueteDaRevisaoNaVitrine recolhidaDeComeco />),
-      v('a da escrita', () => <ClaqueteDaEscritaNaVitrine />),
+      v('a da revisão, aberta', () => <div className="vitrine-lateral"><ClaqueteDaRevisaoNaVitrine /></div>),
+      v('a da revisão, recolhida', () => <div className="vitrine-lateral"><ClaqueteDaRevisaoNaVitrine recolhidaDeComeco /></div>),
+      v('a da escrita', () => <div className="vitrine-lateral"><ClaqueteDaEscritaNaVitrine /></div>),
     ],
   },
   ListaDaClaquete: {
@@ -1703,13 +1696,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'campos',
     variacoes: [
       v('o campo', () => <ComValor inicial="{atracao}\\{claquete}">{(c, m) => <CampoDeCaminho rotulo="O output" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
-      v('em linhas', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>),
-      v('em linhas, com o botão dentro', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor>),
-      v('com o palpite incerto', () => <ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor>),
+      v('em linhas', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor></div>, { largo: true }),
+      v('em linhas, com o botão dentro', () => <div className="vitrine-caminho"><ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\OUTPUT">{(c, m) => <CampoDeCaminho emLinhas rotulo="O output, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor></div>, { largo: true }),
+      v('com o palpite incerto', () => <div className="vitrine-caminho"><ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor></div>, { largo: true }),
       v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\\{atracao}\\{claquete}" />, { largo: true }),
     ],
   },
-  CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <div className="ficha-filme-campos vitrine-ficha vitrine-ficha-larga"><CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} /></div>), v('número', () => <div className="ficha-filme-campos vitrine-ficha"><CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} /></div>)] },
   PecasDaFolha: {
     grupo: 'campos',
     nota: 'As peças da folha de escrita (#612) leem a folha aberta que a TelaDeEscrita dá; aqui, um editor de exemplo com a folha parada. Selecione um trecho para ver a barra da seleção; o expandir fica no canto da folha, e os atalhos do rodapé embaixo. As que precisam da sala do roteiro (os pinos, a decupagem) ficam na tela.',
@@ -1741,28 +1734,20 @@ export const VITRINE: Record<string, NaVitrine> = {
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [
-      v('escolher', () => <ComValor inicial="">{(n, m) => <EscolhaDeNome rotulo="Redator" valor={n} mudar={m} semente="vitrine" opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} />}</ComValor>),
-      v('só leitura', () => <EscolhaDeNome rotulo="Editor" valor={CLARA.nome} mudar={nada} semente="vitrine" opcoes={() => []} soLeitura />),
+      v('escolher', () => <NaClaquete rotulo="Redator"><ComValor inicial="">{(n, m) => <EscolhaDeNome rotulo="Redator" valor={n} mudar={m} semente="vitrine" opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} />}</ComValor></NaClaquete>),
+      v('só leitura', () => <NaClaquete rotulo="Editor"><EscolhaDeNome rotulo="Editor" valor={CLARA.nome} mudar={nada} semente="vitrine" opcoes={() => []} soLeitura /></NaClaquete>),
       v('a lista no balão do card (ListaDeNomes)', () => (
-        <ComAlternar>
-          {(a, alt) => (
-            <span className="vitrine-ancora">
-              <button type="button" className="botao" onClick={alt}>Escolher o redator</button>
-              <SeletorFlutuante aberto={a}>
-                <ListaDeNomes rotulo="Redator" valor={BETO.nome} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={alt} fechar={alt} />
-              </SeletorFlutuante>
-            </span>
-          )}
-        </ComAlternar>
-      )),
+        <span className="vitrine-aberto">
+          <SeletorFlutuante aberto>
+            <ListaDeNomes rotulo="Redator" valor={BETO.nome} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={nada} fechar={nada} />
+          </SeletorFlutuante>
+        </span>
+      ), { inerte: true }),
       // o nome livre da claquete: o campo claro, aqui sobre a claquete preta
       v('no campo, o nome livre (ListaDeNomes com campo)', () => (
-        <div className="claquete">
-          <div className="campo-c">
-            <small>Redator</small>
-            <ComValor inicial="">{(n, m) => <ListaDeNomes campo rotulo="Redator" valor={n} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={m} vazio="redator?" />}</ComValor>
-          </div>
-        </div>
+        <NaClaquete rotulo="Redator">
+          <ComValor inicial="">{(n, m) => <ListaDeNomes campo rotulo="Redator" valor={n} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={m} vazio="redator?" />}</ComValor>
+        </NaClaquete>
       )),
     ],
   },
@@ -1912,7 +1897,6 @@ export const VITRINE: Record<string, NaVitrine> = {
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
   MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
-  SecaoEmAprovacao: { grupo: 'card', sem: PRIVADA('das colunas das Produções') },
   PessoaNoCard: {
     grupo: 'card',
     variacoes: [
@@ -2023,8 +2007,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   ResumoDoMandar: {
     grupo: 'baloes',
     variacoes: [
-      v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
-      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
+      v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />, { inerte: true, largo: true }),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />, { inerte: true, largo: true }),
+      v('o Enviar da revisão, com pendências', () => <ComOResumoDoEnviar pendencias={[{ id: 'data', texto: 'Falta a data de exibição' }]} />, { inerte: true, largo: true }),
     ],
   },
   Dobra: {
@@ -2091,7 +2076,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   PeriodoQueConta: { grupo: 'listas', variacoes: [v('com as setas', () => <PeriodoComSetas />)] },
-  textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
+  textoDaExibicao: {
+    grupo: 'listas',
+    variacoes: [
+      v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Festa na Praça 26/12 A 10/1 SP" iso="2026-12-26" />),
+      v('o período por extenso (a forma inteiro)', () => <span>{textoDaExibicao('Festa na Praça 26/12 A 10/1 SP', '2026-12-26')}</span>),
+    ],
+  },
   SeletorDeDias: { grupo: 'listas', variacoes: [v('a semana de hoje, com os três estados', () => <ComValor inicial={HOJE}>{(dia, m) => <SeletorDeDias dia={dia} hoje={HOJE} semana={SEMANA_DO_MONTAR} irPara={m} />}</ComValor>, { largo: true })] },
   EstadoDoDia: {
     grupo: 'listas',
@@ -2140,9 +2131,9 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
-      v('com o sub, sem a Conta', () => <GrupoDoHoje id="amanha" icone="calendario" titulo="Amanhã" sub="qua 16/12" corpo="linhas"><ul className="hoje-lista"><li><Vazio pequeno>nenhuma claquete amanhã</Vazio></li></ul></GrupoDoHoje>, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
-      v('sem nada, numa linha só', () => <GrupoDoHoje id="aprovar" icone="folha" titulo="Para aprovar" n={0} rotulo="0 roteiros para aprovar" corpo="linhas" recolhe={{ recolhido: false, alternar: () => {} }} vazio="nenhum roteiro esperando aprovação"><ul className="hoje-lista" /></GrupoDoHoje>, { largo: true }),
+      v('com o sub, sem a Conta', () => <div className="vitrine-hoje"><GrupoDoHoje id="amanha" icone="calendario" titulo="Amanhã" sub="qua 16/12" corpo="linhas"><ul className="hoje-lista"><li><Vazio pequeno>nenhuma claquete amanhã</Vazio></li></ul></GrupoDoHoje></div>, { largo: true }),
+      v('recolhido', () => <div className="vitrine-hoje"><ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor></div>, { largo: true }),
+      v('sem nada, numa linha só', () => <div className="vitrine-hoje"><GrupoDoHoje id="aprovar" icone="folha" titulo="Para aprovar" n={0} rotulo="0 roteiros para aprovar" corpo="linhas" recolhe={{ recolhido: false, alternar: () => {} }} vazio="nenhum roteiro esperando aprovação"><ul className="hoje-lista" /></GrupoDoHoje></div>, { largo: true }),
     ],
   },
   GradeDeCards: {
@@ -2250,22 +2241,13 @@ export const VITRINE: Record<string, NaVitrine> = {
   IconeDaIa: { grupo: 'fogo', variacoes: [v('sem IA', () => <IconeDaIa n={0} />), v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />), v('nível 4', () => <IconeDaIa n={4} />)] },
 
   // ---------------------------------------------------------------- sem vitrine ainda: peças que leem o servidor ou o editor
-  CardAberto: { grupo: 'card', sem: SERVIDOR('a Produção do card clicado (e cresce dele)') },
+  CardAberto: { grupo: 'card', sem: 'É a moldura do card aberto: sai pelo corpo da página, cobre a tela e cresce do card clicado.' },
   ProducaoAberta: { grupo: 'card', sem: SERVIDOR('a Produção (o card aberto universal)') },
-  FilmeDoCard: { grupo: 'card', sem: SERVIDOR('os filmes do cadastro') },
   CardResumido: { grupo: 'card', sem: SERVIDOR('o roteiro e a Produção do card da agenda') },
-  ArtesForaDoCard: { grupo: 'card', sem: 'Compara as artes do texto com as do card aberto: só faz sentido com os dois de verdade.' },
-  ArtesEmDuvida: { grupo: 'card', sem: 'Compara as artes do texto com as do card aberto: só faz sentido com os dois de verdade.' },
-  GruposDasProducoes: { grupo: 'listas', sem: SERVIDOR('as Produções de todas as praças (o quadro inteiro)') },
-  BlocoRecolhido: { grupo: 'listas', sem: PRIVADA('das Produções') },
   PosicaoDoDia: { grupo: 'listas', variacoes: [v('com claquete, info e aviso; e sem editor', () => <PosicoesDaVitrine />, { largo: true })] },
   GrupoDaColuna: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (os quatro grupos e o arrastar para os turnos)') },
-  ClaquetesDasProducoes: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (o arrastar entre as colunas)') },
-  VersoesDaClaquete: { grupo: 'card', sem: SERVIDOR('as versões da chamada e a marca de cada uma') },
-  ProtecaoDaTela: { grupo: 'avisos', sem: 'Só aparece quando uma tela cai: provocar a queda na vitrine derrubaria a peça vizinha.' },
   EsperaDaTela: { grupo: 'avisos', sem: 'Só aparece no instante em que o módulo de uma tela sob demanda chega: é a página vazia com a barra do topo.' },
-  FolhaComDiferencas: { grupo: 'card', sem: 'Precisa de dois textos de roteiro e do editor de texto aberto.' },
-  VersaoAberta: { grupo: 'card', sem: 'Precisa de uma versão guardada do roteiro e do editor de texto aberto.' },
+  VersaoAberta: { grupo: 'card', sem: SERVIDOR('a versão guardada do roteiro') },
   CaminhosDaArte: {
     grupo: 'card',
     variacoes: [
@@ -2296,8 +2278,6 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   SubpastasEditaveis: { grupo: 'card', dentro: 'CaminhosDaAtracao' },
-  BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
-  SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
   BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do editor com o texto do roteiro (os blocos se leem dos trechos dele).' },
   CartaoDaDecupagem: {
     grupo: 'card',
@@ -2307,7 +2287,6 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('sem TC no texto', () => <DecupagemNaLateralDeExemplo lida={SEM_TC} />, { largo: true }),
     ],
   },
-  TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {
     grupo: 'card',
     variacoes: [
@@ -2323,7 +2302,6 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  CapaDoFilme: { grupo: 'card', sem: SERVIDOR('o pôster do banco de filmes') },
   GradeDoBanco: {
     grupo: 'card',
     nota: 'A grade do banco de filmes e do banco de atrações da Fila (#510): os grupos que recolhem (#514: lembrados por pessoa, com `lembrar`) e a capa (a `CapaDoBanco`: a imagem em cover centralizado, ou a `CapaReserva`). A proporção é uma opção (#514): quadrada para as atrações, a de pôster para os filmes.',
@@ -2367,7 +2345,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('sem imagem, só consulta', () => <ImagemDaAtracao id="recVitrine2" nome="Vento Norte" podeMudar={false} mudou={() => {}} oferecer={() => {}} avisar={() => {}} />),
     ],
   },
-  PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
+  PedidoAvulso: { grupo: 'card', sem: 'Abre no card aberto (a moldura que cobre a tela) e lê as sugestões do pedido no servidor.' },
   ListaDeAlteracoes: {
     grupo: 'card',
     variacoes: [
@@ -2411,7 +2389,6 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },
   BalaoDaNota: {
     grupo: 'baloes',
     variacoes: [
@@ -2420,22 +2397,9 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },
-  IlhaDividida: { grupo: 'listas', sem: SERVIDOR('a escala da pauta do dia') },
-  ReaparicaoDaClaquete: { grupo: 'listas', sem: SERVIDOR('as reaparições da claquete na pauta') },
-  SanfonaDaSemana: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
-  DiaAbertoDaAgenda: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
   NomeNaAgenda: { grupo: 'listas', sem: SERVIDOR('o nome do card da agenda, na largura da coluna') },
-  GanttDaCampanha: { grupo: 'listas', sem: SERVIDOR('as peças da campanha') },
-  MinimapaComJanela: { grupo: 'listas', sem: 'Mede a tela que ele resume (a rolagem e a janela): só existe ao lado de uma tela comprida.' },
   MinimapaDoRoteiro: { grupo: 'listas', sem: 'Resume o roteiro aberto no editor de texto.' },
-  LinhaCurta: { grupo: 'listas', sem: PRIVADA('do Hoje') },
-  ResumoNoHoje: { grupo: 'listas', sem: PRIVADA('do Hoje') },
-  PessoaNaEquipe: { grupo: 'listas', sem: PRIVADA('do Hoje') },
   EscalaDaEquipeAberta: { grupo: 'listas', sem: SERVIDOR('a escala da pessoa e das equipes') },
-  ItemDoRoteiro: { grupo: 'listas', sem: PRIVADA('do Hoje') },
-  FaixaDaAprovacao: { grupo: 'card', sem: SERVIDOR('a aprovação do roteiro (e grava a decisão)') },
-  AvisoNoHoje: { grupo: 'avisos', sem: SERVIDOR('os avisos da pessoa (e tira com o desfazer)') },
-  AnexosDoCard: { grupo: 'card', sem: SERVIDOR('os anexos do card (e guarda o que chega)') },
   ArquivosDoComentario: {
     grupo: 'card',
     variacoes: [
@@ -2563,7 +2527,6 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  TextoDoRoteiroNoCard: { grupo: 'card', sem: 'Precisa do roteiro ligado ao card e do editor de texto.' },
   DescricaoDoCard: {
     grupo: 'card',
     variacoes: [
@@ -2571,14 +2534,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('quem só lê', () => <DescricaoDoCard valor={DESCRICAO_DE_EXEMPLO} />, { largo: true }),
     ],
   },
-  ColunaDaConfiguracao: { grupo: 'configuracao', sem: 'É a coluna da tela da Configuração inteira, com as páginas que a pessoa vê.' },
-  CabecaDaPagina: { grupo: 'configuracao', sem: SERVIDOR('o resumo da página da Configuração') },
-  AbaDasPessoas: { grupo: 'configuracao', sem: SERVIDOR('as pessoas e os papéis') },
-  FormDaIlha: { grupo: 'configuracao', sem: SERVIDOR('as ilhas da edição') },
-  PaginaDasAtracoes: { grupo: 'configuracao', sem: SERVIDOR('as atrações do cadastro') },
   SecaoDaEscalaDaArte: { grupo: 'configuracao', sem: SERVIDOR('a escala da arte') },
-  SemanaDaEscala: { grupo: 'configuracao', sem: SERVIDOR('a escala da semana (as células de cada pessoa)') },
-  ListaDosTurnos: { grupo: 'configuracao', sem: SERVIDOR('os turnos') },
   PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
   Atalhos: {
     grupo: 'topo',
@@ -2593,9 +2549,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   TituloDaPagina: { grupo: 'topo', variacoes: [v('o título', () => <TituloDaPagina>Campanhas</TituloDaPagina>), v('longo', () => <TituloDaPagina>Lançamento da novela das nove em todas as praças</TituloDaPagina>)] },
-  QuadroDoTour: { grupo: 'topo', sem: 'Mede o elemento da tela que o passo do tour circula.' },
   TourDaTela: { grupo: 'topo', sem: 'Anda pelos passos do tour sobre os elementos de uma tela de verdade.' },
-  Enfeites: { grupo: 'topo', sem: 'Depende da data (os enfeites do fim de ano) e cobre a tela inteira.' },
+  Enfeites: { grupo: 'topo', sem: 'Desenha o varal medindo as peças da página em que está, e cobre a tela.' },
   BarraDoPolegar: { grupo: 'campos', sem: 'Mora no pé da folha de escrita do celular, presa ao editor de texto.' },
   'useSeletorDeArquivos': { grupo: 'avisos', sem: 'O gancho abre o seletor de arquivos; o AvisoDeSoltar cobre a tela inteira enquanto se arrasta um arquivo.' },
 
