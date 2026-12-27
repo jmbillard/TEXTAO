@@ -650,6 +650,30 @@ async function comOServidorLento(navegador, url, api, db) {
   await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: /^Tirar .* de Para distribuir$/ }).click();
   await nasProducoes(FEIRA).waitFor();
   assert.deepEqual(await gravadas(), [ARRAIAL]);
+
+  // sem rede também para reler: ela aparece quando a rede volta, e o recado escrito nesse meio fica e é gravado
+  const semRede = async (r) => r.abort();
+  const doDia = (u) => u.pathname === '/api/montar-pauta';
+  await p.route(doEscolher, semResposta);
+  await p.route(doDia, semRede);
+  const outraPerdida = p.waitForEvent('requestfailed', (r) => doEscolher(new URL(r.url())));
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await outraPerdida;
+  await p.waitForTimeout(1500);
+  assert.equal(await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).count(), 0, 'sem rede, a tela fica como estava');
+  await p.getByRole('button', { name: '+ recado' }).click();
+  await p.keyboard.type('Recado sem rede');
+  await p.getByRole('button', { name: 'tentar de novo' }).waitFor();
+  await p.unroute(doEscolher, semResposta);
+  await p.unroute(doDia, semRede);
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'tentar de novo' }).waitFor({ state: 'detached' });
+  const recado = (await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).recado;
+  assert.equal(recado, 'Recado sem rede');
+  assert.deepEqual(await gravadas(), [ARRAIAL, FEIRA].sort(), 'a sem resposta foi gravada uma vez, e a releitura não a tirou');
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: /^Tirar .* de Para distribuir$/ }).click();
+  await nasProducoes(FEIRA).waitFor();
   falhar = true;
 
   // a que não gravou volta também ao "para escalar"

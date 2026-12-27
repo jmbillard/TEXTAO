@@ -318,3 +318,15 @@ describe('a "PRACAS" com as claquetes também escritas à parte', () => {
     expect(await lista()).toEqual([F]);
   });
 });
+
+it('sem o Teable, a claquete da carga inicial que quem monta tirou do dia publicado volta ao "para escalar"', async () => {
+  const s = await subir({ manda: 'PROMeiro', cards: { SP: F }, pauta: [[D1, 'Rui Teixeira', `${F} SP`]] });
+  const paraEscalar = async () => (await s.pedir<{ claquetes: { claquete: string }[] }>('/api/pauta/para-escalar')).claquetes.map((c) => c.claquete);
+  await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [`${F} SP`])] as Dia['posicoes'] });
+  await s.publicar(D1);
+  expect(await paraEscalar()).toEqual([]);
+  await s.gravar(D1, { posicoes: [posicao('a', 'Rui Teixeira', [])] as Dia['posicoes'] });
+  await s.publicar(D1);
+  expect(s.ler(await s.doDia(D1))).toEqual([]);
+  expect(await paraEscalar()).toEqual([`${F} SP`]);
+});

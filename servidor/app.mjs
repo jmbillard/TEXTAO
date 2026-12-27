@@ -1487,7 +1487,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * "Para escalar" (#424, src/modelo/pauta.ts paraEscalar): as Produções que entraram nos últimos dias e ainda não têm
    * dia. Tem dia a que casa com uma linha da pauta perto de hoje: o rascunho e o "Para distribuir" do Montar, os dias
-   * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele).
+   * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele, nos dias ainda não publicados).
    */
   /** `comDia`: as claquetes que têm dia, do dia da pauta em diante, e ainda estão sem editor, como as linhas da Pauta de quem a
       monta. */
@@ -1499,6 +1499,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const ps = comAsVersoesLidas(producoes.naPauta(desde));
     const diasPublicados = escala.publicadas(primeiro, ultimo);
     const publicadas = diasPublicados.flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
+    // onde o PROMeiro manda, o dia publicado vale inteiro: a linha da carga inicial que ele não tem não está em dia nenhum
+    const soPublicado = new Set(pauta.doPROMeiro ? diasPublicados.map((p) => p.dia) : []);
     const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
     const dosDias = claquetesDosDias(primeiro);
     const linhas = comoLinhas(textos, dosDias.porPraca);
@@ -1506,7 +1508,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     try {
       const dias = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(primeiro)) / 86_400_000) + 1 }, (_, i) => diaVizinho(primeiro, i));
       deFora = (await pauta.dias(dias)).linhas;
-      linhas.push(...separarLinhas(deFora, dosDias.porPraca, dosDias.chaveDe));
+      linhas.push(...separarLinhas(deFora.filter((l) => !soPublicado.has(l.dia)), dosDias.porPraca, dosDias.chaveDe));
     } catch (e) {
       // sem a pauta do Teable, vale o que o PROMeiro tem
       console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);

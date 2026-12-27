@@ -14,6 +14,7 @@ import { TIPOS_DE_ILHA, emOrdem, reconhecerIlha, rotuloDaIlha, salaDaIlha, salaD
 import { continua } from './frasePartida.ts';
 import { tipoDaLinha } from './pauta.ts';
 import { nomeComparavel, umaLetraDeDiferenca } from './ligarPeloNome.ts';
+import { ehDia } from './prazo.ts';
 import { turnoDoHorario } from './turnos.ts';
 
 /** O que a regra precisa saber do dia: os turnos, os editores (com os apelidos) e as ilhas cadastradas. */
@@ -129,7 +130,7 @@ function dataDaFrente(d: number, m: number, dia: string): string | null {
   const ano = Number(dia.slice(0, 4));
   for (const a of [ano, ano + 1]) {
     const iso = `${a}-${dois(m)}-${dois(d)}`;
-    if (new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso && iso >= dia) return iso;
+    if (ehDia(iso) && iso >= dia) return iso;
   }
   return null;
 }
@@ -143,8 +144,10 @@ export function lerAusenciaEscrita(texto: string, dia: string): AusenciaLida | n
   const n = semAcento(escrito);
   const tipo: TipoDeAusencia | null = /^FERIAS\b/.test(n) ? 'ferias' : /^FOLGA/.test(n) ? 'folga' : /^DM\b/.test(n) ? 'dm' : /^LICENCA\b/.test(n) ? 'licenca' : null;
   if (!tipo) return null;
-  const fim = /\b(ATE|RETORNO|VOLTA)\b(?:\s+(?:NO\s+)?DIA)?\s*(\d{1,2})\/(\d{1,2})/.exec(n);
-  let ate = fim ? dataDaFrente(+fim[2], +fim[3], dia) : null;
+  const comFim = /\b(ATE|RETORNO|VOLTA)\b(?:\s+(?:NO\s+)?DIA)?\s*(\d{1,2})\/(\d{1,2})/.exec(n);
+  let ate = comFim ? dataDaFrente(+comFim[2], +comFim[3], dia) : null;
+  // a data que não existe ("ATÉ 32/6") fica na observação, como foi escrita
+  const fim = ate ? comFim : null;
   if (ate && fim && fim[1] !== 'ATE') ate = somar(ate, -1);
   const resto = (fim ? escrito.slice(0, fim.index) + escrito.slice(fim.index + fim[0].length) : escrito)
     .replace(/^\S+/, '')
