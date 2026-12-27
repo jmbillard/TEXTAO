@@ -20,7 +20,7 @@ import {
   type ClaqueteDaEtapa,
   type VocabularioDaLinha,
 } from '../modelo/linhaDaClaquete';
-import { dataDaClaquete } from '../modelo/vocabularios';
+import { exibicaoPelaClaquete } from '../modelo/vocabularios';
 import { diaQueExiste } from './claqueteDaEtapa';
 import { Claquete } from './Claquete';
 import { CampoQueQuebra } from './pecas';
@@ -126,7 +126,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   // a linha de partida já trazia uma data (ela vinha escrita na claquete): apagada da linha, fica apagada
   const [tinhaDataNaLinha] = useState(() => !!dataDaLinha(linha, lerALinha(linha, v).achados));
   // #615: a data da linha chega à claquete como o dia da exibição; sem ela, fica a do roteiro que volta
-  const dataExibicao = (data && diaQueExiste(dataDaClaquete(data.valor))) || (tinhaDataNaLinha ? '' : (inicial?.dataExibicao ?? ''));
+  const dataExibicao = (data && diaQueExiste(exibicaoPelaClaquete(data.valor, inicial?.dataExibicao ?? ''))) || (tinhaDataNaLinha ? '' : (inicial?.dataExibicao ?? ''));
   const claquete: ClaqueteDaEtapa = {
     titulo: aMao.titulo ?? (inicial?.titulo && inicial.titulo.toUpperCase() === lida.toUpperCase() ? inicial.titulo : lida),
     programa,

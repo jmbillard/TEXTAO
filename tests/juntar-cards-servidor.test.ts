@@ -625,6 +625,18 @@ describe('juntar cards com as escolhas (#608)', () => {
     igualAoDeAntes(tudo(), antes);
   });
 
+  it('a arte que toma o nome de uma apagada do destino leva o fogo e o uso de IA dela; o desfazer devolve tudo', async () => {
+    const { juntarCom, desfazer, b, c, tudo, post, ana } = await cheio();
+    const marcas = async () => ((await (await ana(`/api/producoes/aberta?producao=${c}`)).json()) as { artesDoCard: { nome: string; fogo: number; ia: number }[] }).artesDoCard.map((a) => [a.nome, a.fogo, a.ia]);
+    for (const [rota, corpo] of [['ia', { arte: 'VINHETA', nivel: 2 }], ['arte', { arte: 'GC', acao: 'apagar' }]] as const) expect((await post(ana, `/api/producoes/${rota}`, { producao: c, ...corpo })).status).toBe(200);
+    const antes = tudo();
+    // GC foi apagada com o fogo 3
+    expect((await juntarCom(b, c, {}, { VINHETA: 'GC' })).status).toBe(200);
+    expect(await marcas()).toContainEqual(['GC', 1, 2]);
+    expect((await desfazer(b)).status).toBe(200);
+    igualAoDeAntes(tudo(), antes);
+  });
+
   it('o Trello ou o Teable que recusa em qualquer passo não muda nada', async () => {
     const { juntarCom, b, c, tudo, trello, teable, retomar } = await cheio();
     const antes = tudo();

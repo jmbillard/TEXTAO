@@ -9,7 +9,7 @@
 import { exportar, pendencias } from './exportar';
 import { claqueteComAsVersoes, versoesDoRoteiro } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
-import { acharPrograma, claquetePadrao, dataDaClaquete, keyDaAtracao, lerDataDaClaquete } from './vocabularios';
+import { acharPrograma, claquetePadrao, dataDaClaquete, exibicaoPelaClaquete, hojeEmBrasilia, keyDaAtracao, lerDataDaClaquete } from './vocabularios';
 import { metaVazia, type Meta, type NoJSON, type Roteiro, type TipoEtiqueta } from './tipos';
 import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from './letraEVersao';
 
@@ -133,7 +133,6 @@ const diaEMes = (iso: string) => {
   const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso);
   return m ? `${+m[2]}/${+m[1]}` : '';
 };
-const hojeIso = (hoje: Date) => `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
 
 /**
  * #433: sem a atração, o nome da claquete é o título, e o título costuma já dizer o dia ("Show da Tarde 3/12"): a data
@@ -171,10 +170,10 @@ export function propostaDaClaquete({ meta, doc, hoje = new Date(), programa, dat
   const artes = artesParaAFila(doc);
   // o reenvio é a mesma chamada: a claquete do envio anterior, a menos que a atração ou a data tenham mudado
   const anterior = (meta.claquete ?? '').trim();
-  if (anterior && atracao === (meta.programa ?? '') && data === (meta.dataExibicao ?? '')) return { claquete: anterior, programa: atracao, dataExibicao: data, versoes: versoesDoRoteiro(artes, anterior, hojeIso(hoje)) };
+  if (anterior && atracao === (meta.programa ?? '') && data === (meta.dataExibicao ?? '')) return { claquete: anterior, programa: atracao, dataExibicao: data, versoes: versoesDoRoteiro(artes, anterior, hojeEmBrasilia(hoje)) };
   const [nome, dia] = atracao ? [keyDaAtracao(atracao) || comoNaClaquete(atracao), diaEMes(data)] : nomeEDiaDoTitulo(titulo, data);
   const base = claquetePadrao([nome, dia].filter(Boolean).join(' '));
-  const versoes = versoesDoRoteiro(artes, base, hojeIso(hoje));
+  const versoes = versoesDoRoteiro(artes, base, hojeEmBrasilia(hoje));
   const codigo = versoes.map((v) => v.codigo).join('');
   return { claquete: codigo && base ? claqueteComAsVersoes(base, codigo) : base, programa: atracao, dataExibicao: data, versoes };
 }
@@ -215,7 +214,7 @@ export function avisosDoEnvio({ claquete, programa, dataExibicao, hoje = new Dat
   const daClaquete = acharPrograma(c)?.nome ?? '';
   if (!programa) avisos.push({ id: 'sem-atracao', texto: 'Atração não reconhecida: a fila pergunta depois', trava: false });
   else if (daClaquete && daClaquete !== programa) avisos.push({ id: 'atracao', texto: `A claquete é de ${daClaquete}, não de ${programa}`, trava: false });
-  const dia = lerDataDaClaquete(c) ? dataDaClaquete(c, hoje) : '';
+  const dia = exibicaoPelaClaquete(c, dataExibicao, hoje);
   if (!dataExibicao && !dia) avisos.push({ id: 'sem-data', texto: 'Sem data de exibição', trava: false });
   else if (dia && dataExibicao && dia !== dataExibicao) avisos.push({ id: 'data', texto: `A claquete diz ${dataCurta(dia)}, e a exibição é ${dataCurta(dataExibicao)}`, trava: false });
   return avisos;

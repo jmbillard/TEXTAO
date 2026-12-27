@@ -12,7 +12,8 @@
  * card do filme, o pôster sai (a grade não é consultada de novo).
  */
 import { filmeDaGrade, filmeSo } from '../src/modelo/filmeDoCard.ts';
-import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
+import { exibicaoPelaClaquete } from '../src/modelo/vocabularios.ts';
+import { diaNoAr } from './api-das-producoes.mjs';
 
 /**
  * @param producoes o módulo das Produções (uma, filmeDoCard, ligarOFilme, desligarOFilme, roteiroDe)
@@ -91,9 +92,9 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
 
   /**
    * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete; sem
-   * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O filme do anexo e o escolhido à mão no card
- * (#441) mandam; o da grade que deixou
-   * de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
+   * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O ano da claquete é o da exibição gravada
+   * no mesmo dia e mês; sem ela, conta de hoje. O filme do anexo e o escolhido à mão no card (#441) mandam; o da grade
+   * que deixou de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
    * @returns se o vínculo mudou
    */
   async function pelaGrade(id, hoje = new Date()) {
@@ -103,7 +104,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
       // #441: o filme escolhido à mão no card também manda sobre a grade
       if (!p || p.daPrevia || p.filmePor === 'anexo' || p.filmePor === 'mao' || !t?.exibicoesDoDia) return false;
       const meta = producoes.roteiroDe?.(id)?.meta ?? {};
-      const dia = dataDaClaquete(String(p.claquete ?? ''), hoje) || String(meta.dataExibicao ?? '').slice(0, 10) || String(p.exibicaoEm ?? '').slice(0, 10);
+      const gravada = diaNoAr(p.exibicaoEm) ?? '';
+      const dia = exibicaoPelaClaquete(String(p.claquete ?? ''), gravada, hoje) || String(meta.dataExibicao ?? '').slice(0, 10) || gravada;
       const atracao = String(meta.programa ?? '').trim() || String(p.atracao ?? '').trim() || (await t.atracaoDaClaquete?.(String(p.claquete ?? ''))) || '';
       if (!dia || !atracao) return false;
       const exibicoes = await t.exibicoesDoDia(dia);

@@ -373,13 +373,13 @@ describe('a leitura guardada depois de cada caminho que muda a Produção', () =
     expect(prazo()).toBe('2027-03-17T21:00:00.000Z');
   });
 
-  it('o dia que vira no servidor (UTC) antes de virar em São Paulo muda o ano da claquete no histórico do prazo', async () => {
+  it('o ano da claquete no histórico do prazo vira com o dia de São Paulo, e não com o do servidor (UTC)', async () => {
     const { db, guardada } = await subir();
     const fuso = process.env.TZ;
     process.env.TZ = 'UTC';
     try {
       vi.useFakeTimers({ toFake: ['Date'] });
-      // sem a entrada, o ano de 25/6 sai do relógio: 2026 até 24/12, 2027 a partir de 25/12. A entrega adiante no tempo é
+      // sem a entrada nem a criação, o ano de 25/6 sai do relógio: 2026 até 24/12, 2027 a partir de 25/12. A entrega adiante no tempo é
       // o único dado em que a troca do ano mexe na folga (de não contar para 15 dias)
       const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, criada_em, atualizada_em) VALUES (?, 'Arraial 25/6 RJ', 'RJ', 'entregue', '[]', '2027-06-10T15:00:00.000Z', 'x', 'x')");
       for (const id of ['v1', 'v2', 'v3']) inserir.run(id);
@@ -388,6 +388,8 @@ describe('a leitura guardada depois de cada caminho que muda a Produção', () =
       vi.setSystemTime(new Date('2026-12-24T23:30:00Z'));
       expect(prazo()).toBeNull();
       vi.setSystemTime(new Date('2026-12-25T00:30:00Z'));
+      expect(prazo()).toBeNull();
+      vi.setSystemTime(new Date('2026-12-25T03:30:00Z'));
       expect(prazo()).toBe('2027-11-16T21:00:00.000Z');
     } finally {
       if (fuso === undefined) delete process.env.TZ;
@@ -399,7 +401,7 @@ describe('a leitura guardada depois de cada caminho que muda a Produção', () =
     const { db, emDia, guardada, novela } = await subir();
     const agora = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
-    // a arte "HOJE" muda de versão com o dia; a sem entrada tira o ano da claquete do relógio
+    // a arte "HOJE" muda de versão com o dia; a sem entrada nem criação tira o ano da claquete do relógio
     db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, criada_em, atualizada_em) VALUES ('semEntrada', 'Festa 24/6 SP', 'SP', 'entregue', '[]', ?, 'x', 'x')").run(new Date(agora).toISOString());
     // de 3 em 3 horas pela virada do dia de São Paulo e do servidor, e depois aos saltos até tudo sair das janelas
     const instantes = [...Array.from({ length: 17 }, (_, i) => agora + i * 3 * 3_600_000), ...[30, 100, 117, 118, 119, 160, 170, 181, 190, 400].map((d) => agora + d * DIA)];
