@@ -901,13 +901,18 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-mais-artes:hover, .prod-mais-artes:focus-visible { background: var(--papel); color: var(--tinta); }
 .prod-card.seu .prod-mais-artes:hover { background: var(--neutro); }
 
-/* o pé: as bolinhas dos designers (a Bolinha do card aberto), lado a lado com o vão da `BolinhasDaArte`, para as iniciais
-   de cada uma ficarem inteiras; o "+" */
-.prod-card:not(.linha):not(.item) > .prod-pe { gap: 4px 6px; margin-top: 6px; min-height: 30px; }
+/* o pé: as bolinhas dos designers (a Bolinha do card aberto), sobrepostas, que se afastam no hover e no foco; o "+" */
+.prod-card:not(.linha):not(.item) > .prod-pe { gap: 4px 8px; margin-top: 6px; min-height: 30px; }
 .prod-gente { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.prod-bolinhas { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; }
-.prod-bolinhas .cu-bolinha { --bolinha: 28px; --letra: 11px; }
+/* `--entra`: quanto a segunda bolinha entra embaixo da primeira; `--anel`: o anel de quem está por cima. Os dois juntos
+   deixam 1 px de folga até as iniciais mais largas ("MW"), em cada tamanho: o `e2e:pecas-que-se-cobrem` mede */
+.prod-bolinhas { --entra: 1px; --anel: 1px; display: inline-flex; align-items: center; border-radius: 999px; }
+.prod-bolinhas .cu-bolinha { position: relative; --bolinha: 28px; --letra: 11px; box-shadow: 0 0 0 var(--anel) var(--fundo-do-card, var(--papel)); transition: margin var(--rapido) var(--suave); }
+.prod-bolinhas .cu-bolinha:nth-child(1) { z-index: 3; }
+.prod-bolinhas .cu-bolinha:nth-child(2) { z-index: 2; }
 
+.prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: calc(-1 * var(--entra)); }
+.prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 3px; }
 .prod-bolinhas .prod-bolinha-resto, :root[data-theme='dark'] .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); --letra: 10.5px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 .prod-card.seu { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--papel)); }
@@ -920,6 +925,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-pegar:is(:hover, :focus-visible):not(:disabled) { border-style: solid; border-color: var(--tinta); background: var(--neutro); color: var(--tinta); }
 .prod-pegar:disabled { opacity: 0.5; cursor: default; }
 .prod-pegar svg { display: block; }
+.prod-coluna[data-coluna='produzindo'] .prod-bolinhas { --entra: 2px; }
 .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 30px; }
 .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
 
@@ -938,7 +944,11 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-uma-texto .prod-claquete { font-size: 13px; }
 .prod-uma-texto .prod-atracao { font-size: 12.5px; }
 .prod-card.uma .prod-bolinhas .cu-bolinha { --bolinha: 22px; --letra: 9px; }
+.prod-card.uma .prod-bolinhas { --entra: 0.75px; --anel: 0.5px; }
+.prod-card.uma .prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card.uma:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 2px; }
 .prod-card.uma > .prod-acoes { margin: 0; flex: none; }
+/* o "+N" (por baixo das bolinhas) encosta menos, para o número se ler inteiro */
+.prod-bolinhas .cu-bolinha + .prod-bolinha-resto, .prod-card.uma .prod-bolinhas .cu-bolinha + .prod-bolinha-resto { margin-left: -2px; }
 
 /* #412: o card da coluna compacta é o de uma linha (o do Entregue): o "+" do tamanho das bolinhas, e a atração também
    numa linha, cortada no fim */
@@ -966,6 +976,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 
 @media (max-width: 600px) {
   .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 32px; --letra: 12px; }
+  .prod-bolinhas { --entra: 2px; }
   .prod-coluna[data-coluna='entregue'] .prod-cards { --card-min: 100%; }
   /* o "+" no tamanho do dedo, com o círculo tracejado dentro */
   .prod-pegar, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 44px; height: 44px; margin: -7px 0 -7px -4px; border: 0; background: none; }

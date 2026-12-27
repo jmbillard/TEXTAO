@@ -3,7 +3,8 @@
 // - o cartão Tempo da escrita, com o pino da arte junto do limite: o pino não cobre o rótulo da duração;
 // - a lista do título da folha: a linha escolhida fica dentro da caixa;
 // - a claquete da escrita: "classificação?" e "duração?" saem inteiros;
-// - as bolinhas dos designers do card, com 2 e com 5 pessoas: nenhuma cobre a vizinha, e todas cabem no card;
+// - as bolinhas dos designers do card, em todos os tamanhos: sobrepostas, com 1 px de folga até as iniciais da vizinha
+//   ("MW"), afastadas no hover e dentro do card, também com 5 pessoas;
 // - o menu do tipo do trecho (a grade) e o menu em lista: o nome do palpite começa onde começam os dos vizinhos;
 // - a lápide do link quebrado: o nome da claquete não encosta no rótulo PROD., também quando é comprido.
 //
@@ -33,7 +34,7 @@ const VOCAB = { programas: [{ nome: 'Novela do Vento', chaves: ['VENTO'], catego
 const COM_A_REGUA = 'roteiro-da-regua';
 const VAZIO = 'roteiro-vazio';
 const EM_PALPITE = 'roteiro-em-palpite';
-const CINCO = ['Lia Moraes', 'Dora Lima', 'Wanda Matos', 'Mauro Mendes', 'Gil Costa'];
+const CINCO = ['Dora Lima', 'Mauro Wanderley', 'Wanda Matos', 'Rui Alves', 'Gil Costa'];
 const LARGURAS = [1440, 1280, 390];
 
 const de = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
@@ -179,26 +180,53 @@ async function listaEPilula(navegador, s, v, nome) {
   await ctx.close();
 }
 
+/** Cada par de bolinhas: quanto a segunda entra embaixo da primeira e a folga entre o anel de cima e a tinta das iniciais. */
+const paresDeBolinhas = (p) =>
+  p.evaluate(() => {
+    const lapis = document.createElement('canvas').getContext('2d');
+    return [...document.querySelectorAll('.prod-card .prod-bolinhas')].filter((g) => g.offsetWidth).flatMap((g) => {
+      const card = g.closest('.prod-card').getBoundingClientRect();
+      const bs = [...g.querySelectorAll('.cu-bolinha')];
+      return bs.slice(1).map((b, i) => {
+        const [a, c, cs] = [bs[i].getBoundingClientRect(), b.getBoundingClientRect(), getComputedStyle(b)];
+        lapis.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        lapis.letterSpacing = '0.02em';
+        const m = lapis.measureText(b.textContent.trim());
+        const anel = Number(/ 0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(bs[i]).boxShadow)?.[1] ?? 0);
+        const entra = a.right - c.left;
+        // as iniciais ficam no centro da bolinha (o `e2e:iniciais` mede)
+        const folga = (c.width - m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2 - entra - anel;
+        return { onde: g.closest('.prod-card').dataset.caso ?? 'app', letras: b.textContent.trim(), solta: !!bs[i].closest('.prod-sair'), resto: b.classList.contains('prod-bolinha-resto'), entra, folga, fora: c.right > card.right + 0.5 };
+      });
+    });
+  });
+
+/** Os tamanhos de card, com o CSS do app: a coluna, Produzindo, uma linha, o do quadro e a linha da Lista no celular. */
+const CASOS = { coluna: ['', 'prod-card'], produzindo: ['produzindo', 'prod-card'], uma: ['', 'prod-card uma'], leve: ['', 'prod-card leve'], linha: ['', 'prod-card leve', 'linha'] };
+
 async function bolinhas(navegador, s, v, nome) {
   const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: LIA, hash: '#/designer/producoes' });
-  await p.locator('.prod-bolinhas .prod-bolinha-resto >> visible=true').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await p.locator('.prod-bolinhas .cu-bolinha >> visible=true').first().waitFor({ timeout: 20000 });
+  await p.evaluate((casos) => {
+    const bolinha = (t, mais = '') => `<span class="cu-bolinha ${mais}" style="--cor:#a16207"><span class="texto-da-bolinha">${t}</span></span>`;
+    const caixa = document.createElement('div');
+    caixa.innerHTML = Object.entries(casos).map(([caso, [coluna, classe, densidade]]) => `<div class="prod-coluna" data-coluna="${coluna}" style="width:236px"><div class="${classe}" data-caso="${caso}" ${densidade ? `data-densidade="${densidade}"` : ''}><span class="prod-pe"><span class="prod-gente"><span class="prod-bolinhas ${densidade ? 'prod-leve-gente' : ''}">${bolinha('DL')}${bolinha('MW')}${densidade ? '' : bolinha('+3', 'prod-bolinha-resto')}</span></span></span></div></div>`).join('');
+    document.querySelector('.prod-card').closest('main, body').append(caixa);
+  }, CASOS);
   await p.waitForTimeout(500);
-  const r = await p.evaluate(() => {
-    const grupos = [...document.querySelectorAll('.prod-card .prod-bolinhas')].filter((g) => g.offsetWidth);
-    const ruins = [];
-    for (const g of grupos) {
-      const card = g.closest('.prod-card').getBoundingClientRect();
-      const caixas = [...g.querySelectorAll('.cu-bolinha')].map((b) => b.getBoundingClientRect());
-      caixas.forEach((c, i) => {
-        if (i && c.left < caixas[i - 1].right - 0.5) ruins.push(`a ${i + 1}ª embaixo da ${i}ª: ${g.closest('.prod-card').textContent.slice(0, 30)}`);
-        if (c.right > card.right + 0.5 || c.left < card.left - 0.5) ruins.push(`a ${i + 1}ª fora do card`);
-      });
-    }
-    return { ruins, mais: Math.max(0, ...grupos.map((g) => g.querySelectorAll('.cu-bolinha').length)) };
-  });
+  const pares = await paresDeBolinhas(p);
   await capturar(p.locator('.prod-card:has(.prod-bolinhas .cu-bolinha + .cu-bolinha) >> visible=true').first(), `bolinhas-${nome}`);
-  assert.ok(r.mais >= 2, `${nome}: há card com mais de uma bolinha (${r.mais})`);
-  confere(!r.ruins.length, `${nome}: ${r.ruins.join('; ')}`);
+  assert.deepEqual([...new Set(pares.map((x) => x.onde))].sort(), ['app', ...Object.keys(CASOS)].sort(), `${nome}: o app e os cinco tamanhos`);
+  const ruins = pares.filter((x) => x.folga < 1 || x.fora || (!x.solta && x.entra <= 0));
+  confere(!ruins.length, `${nome}: iniciais sem 1 px de folga, bolinha fora do card ou sem sobreposição: ${JSON.stringify(ruins)}`);
+  // no hover, afastam-se (a linha da Lista não tem o que afastar)
+  if (v.largura > 600)
+    for (const caso of ['coluna', 'produzindo', 'uma', 'leve']) {
+      await p.locator(`[data-caso="${caso}"] .prod-bolinhas`).hover();
+      await p.waitForTimeout(400);
+      const [par] = (await paresDeBolinhas(p)).filter((x) => x.onde === caso);
+      confere(par.entra < 0, `${nome}: no hover, as bolinhas se afastam (${caso}: ${par.entra})`);
+    }
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -281,7 +309,7 @@ async function lapide(navegador, s, v, nome) {
           console.log(`… ${nome}`);
         }
     assert.deepEqual(falhas, []);
-    console.log('✔ o × ao lado de "sem nota", o rótulo da duração livre do pino, a lista dentro da caixa, as pílulas da claquete inteiras, as bolinhas lado a lado, o palpite alinhado e a lápide sem encostar');
+    console.log('✔ o × ao lado de "sem nota", o rótulo da duração livre do pino, a lista dentro da caixa, as pílulas da claquete inteiras, as iniciais das bolinhas sobrepostas inteiras, o palpite alinhado e a lápide sem encostar');
   } catch (e) {
     falhou = true;
     console.error(e);

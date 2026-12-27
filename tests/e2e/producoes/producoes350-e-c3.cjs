@@ -226,9 +226,13 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       assert.equal(await p.locator('[role="dialog"]').count(), 0, 'a barra não abre o card');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
-      // as bolinhas: as iniciais na cor de cada um, lado a lado, sem uma cobrir a outra; com 4, 2 e o "+2"
-      const vao = await novela.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs[1].getBoundingClientRect().left - bs[0].getBoundingClientRect().right);
-      assert.ok(vao > 0, `as bolinhas lado a lado (${vao} px entre as duas)`);
+      // as bolinhas: as iniciais na cor de cada um, sobrepostas, que se afastam no hover; com 4, 2 e o "+2"
+      const passo = () => novela.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs[1].getBoundingClientRect().left - bs[0].getBoundingClientRect().right);
+      const juntas = await passo();
+      await novela.locator('.prod-bolinhas').hover();
+      await assentou(p);
+      const afastadas = await passo();
+      assert.ok(juntas < 0 && afastadas > 0, `as bolinhas sobrepostas e, no hover, afastadas (${juntas} → ${afastadas})`);
       assert.deepEqual(await textos(novela.locator('.prod-bolinhas .cu-bolinha')), ['DL', 'EP'], 'as iniciais dos dois');
       // (a da Lia, você, vem primeiro: a bolinha de sair)
       assert.equal(await cardDe(p, 'Cozinha Nova').locator('.prod-bolinhas .cu-bolinha').count(), 3, 'com 4 designers, 2 bolinhas e o "+2"');

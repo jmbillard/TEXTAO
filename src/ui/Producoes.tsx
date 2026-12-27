@@ -439,7 +439,7 @@ function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) 
 }
 
 /** As bolinhas dos designers e o "+" do card (#402): a bolinha das iniciais do card aberto (a `Bolinha`, na cor de cada
-    pessoa), lado a lado; com 4 ou mais, 2 e o "+N" (os nomes na dica). #408: só as
+    pessoa), sobrepostas, que se afastam no hover e no foco; com 4 ou mais, 2 e o "+N" (os nomes na dica). #408: só as
     bolinhas, sem os nomes escritos (o nome fica no title de cada uma). O "+" é o círculo tracejado: pega (na Entrada) ou
     entra junto (em Produzindo), com a caixinha do desfazer. */
 function GenteDoCard({ c, designers, voce, acoes, papel = 'Designer' }: { c: CardDaProducao; designers: readonly string[]; voce: string | null; acoes: Acoes | null; /** de quem é a bolinha: o designer ou, na visão da edição, o editor */ papel?: string }) {
