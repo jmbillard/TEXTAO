@@ -10,6 +10,7 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 import { GRUPOS, VITRINE, type IdDoGrupo, type NaVitrine } from './vitrine/pecasDaVitrine';
+import { VariacoesDaPeca } from './vitrine/VariacoesDaPeca';
 import './vitrine/vitrine.css';
 
 /* A Vitrine (#445): a tela escondida (só o administrador e o desenvolvimento) com cada peça do catálogo
@@ -248,18 +249,7 @@ function Peca({ p }: { p: PecaDaTela }) {
         </button>
       </div>
       {m.nota && <p className="vitrine-nota">{m.nota}</p>}
-      {'variacoes' in m && (
-        <ul className="vitrine-variacoes">
-          {m.variacoes.map((v) => (
-            <li key={v.nome} className="vitrine-variacao" data-largo={v.largo || undefined}>
-              <span className="vitrine-variacao-nome">{v.nome}</span>
-              <div className="vitrine-palco" inert={v.inerte || undefined}>
-                <v.Peca />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {'variacoes' in m && <VariacoesDaPeca variacoes={m.variacoes} />}
       {'dentro' in m && (
         <p className="vitrine-sem">
           <span className="vitrine-selo">dentro de outra</span> Aparece na vitrine do{' '}
