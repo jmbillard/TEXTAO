@@ -586,7 +586,11 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   // ao vivo (#344): as claquetes das Produções (a lista de onde se escolhe) releem quando uma Produção ou um Roteiro
   // muda no servidor; a grade em si já é a da sala do dia (#131)
   const [aoVivo, setAoVivo] = useState(0);
-  useAoMudar({ producoes: true, roteiros: true }, () => setAoVivo((n) => n + 1));
+  useAoMudar({ producoes: true, roteiros: true }, () => {
+    // a adiantada foi pedida antes desta mudança
+    adiantadas.current = null;
+    setAoVivo((n) => n + 1);
+  });
   useEffect(() => {
     if (!diaDosDados || !pode.pauta) return;
     let vivo = true;

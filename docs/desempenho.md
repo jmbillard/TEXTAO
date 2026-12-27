@@ -271,14 +271,14 @@ passou a esperar por ele: sem `accept-encoding`, os mesmos dois pedidos juntos n
   (`criarLeituraDoBancoInteiro`).
 - No Montar, as claquetes das Produções são pedidas assim que o dia chega, e não depois de a grade se desenhar.
 
-Só o servidor, com a massa, os pedidos juntos em gzip e load de 17 a 26 (medianas de 7, em 2 rodadas; o maior trecho preso é de 4 pedidos):
+Na revisão, com a máquina quieta, a principal de antes contra o conserto (`855ef121`):
 
-| | `91b8f5ab` | antes do conserto (`ad91bbd2`) | depois |
-| --- | ---: | ---: | ---: |
-| `/cadastros` com o `sem-cadastro` junto | 2 ms | 218 a 250 ms | 42 a 43 ms |
-| `/cadastros` sozinho | 2 a 5 ms | 25 a 29 ms | 6 a 7 ms |
-| CPU do `sem-cadastro` | 117 a 126 ms | 112 a 116 ms | 45 a 52 ms |
-| Maior trecho preso no `sem-cadastro` | — | 181 a 197 ms | 15 a 27 ms |
+| | Aparelho | Antes | Depois |
+| --- | --- | ---: | ---: |
+| Banco de atrações pela Fila, até a grade | computador | 271 ms | 184 ms |
+| Banco de atrações pela Fila, até a grade | celular | 625 ms | 537 ms |
+| Pauta → Montar | computador | 711 ms | 663 ms |
+| Pauta → Montar | celular | 1.655 ms | 1.440 ms |
 
 ## Gargalos anotados (não mexidos)
 

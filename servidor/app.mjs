@@ -663,16 +663,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const imagensDasAtracoes = criarImagensDasAtracoes(db);
   // as pastas dos filmes seguem os tokens do dia
   const referenciasDosCaminhos = criarLeituraDoBancoInteiro(db, () => [new Date().toLocaleDateString('sv')]);
-  /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
-      nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
+  /** Os digitados à mão nos cards e as pastas dos filmes. A falha da leitura sobe: o resultado dela não se guarda. */
+  const lerCaminhosDosCardsEDosFilmes = () =>
+    referenciasDosCaminhos.ler('cards e filmes', () => {
+      const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
+      // #518: os caminhos que valem (os gravados são os da última sincronização com o espelho)
+      const filmes = pastasDosFilmes.todas(2000).flatMap((l) => [l.projeto, l.saida]);
+      return [...digitados, ...filmes];
+    });
+  /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar. Só o que está
+      gravado; sem a tabela, nada. */
   const caminhosDosCardsEDosFilmes = () => {
     try {
-      return referenciasDosCaminhos.ler('cards e filmes', () => {
-        const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
-        // #518: os caminhos que valem (os gravados são os da última sincronização com o espelho)
-        const filmes = pastasDosFilmes.todas(2000).flatMap((l) => [l.projeto, l.saida]);
-        return [...digitados, ...filmes];
-      });
+      return lerCaminhosDosCardsEDosFilmes();
     } catch {
       return [];
     }
@@ -696,7 +699,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const redesDasPastas = async (cadastro) => {
     const dasAtracoes = cadastro.map((a) => Object.values(a.caminhos ?? {}));
     const doPadeiro = await geracao.caminhosDaArte.pastasConhecidas();
-    return referenciasDosCaminhos.ler(JSON.stringify([dasAtracoes, doPadeiro]), () => redesConhecidas(dasAtracoes, [...doPadeiro, ...caminhosDosCardsEDosFilmes()]));
+    try {
+      return referenciasDosCaminhos.ler(JSON.stringify([dasAtracoes, doPadeiro]), () => redesConhecidas(dasAtracoes, [...doPadeiro, ...lerCaminhosDosCardsEDosFilmes()]));
+    } catch {
+      return redesConhecidas(dasAtracoes, doPadeiro);
+    }
   };
   /**
    * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, o output da

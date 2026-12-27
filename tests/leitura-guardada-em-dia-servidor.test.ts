@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { StatementSync, type DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* A leitura guardada das Produções (a pauta e o histórico do prazo, servidor/leitura-guardada.mjs) nunca fica velha.
@@ -11,9 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
    leitura usar uma coluna ou tabela sem gatilho em servidor/mudancas.mjs vê o teste cair, com o nome dela. A segunda
    compara a leitura guardada com a lida de novo depois de cada caminho que muda a Produção. */
 
-const espia = vi.hoisted(() => ({ dentro: false, chaves: new Set<string>() }));
+const espia = vi.hoisted(() => ({ dentro: false, noBancoInteiro: false, chaves: new Set<string>() }));
 vi.mock('../servidor/leitura-guardada.mjs', async (original) => {
-  const real = (await original()) as { criarLeituraGuardada: (...a: unknown[]) => { ligar: (v: unknown) => void; ler: (chave: string, conta: () => unknown) => unknown } };
+  type Guardada = { ligar: (v: unknown) => void; ler: (chave: string, conta: () => unknown) => unknown };
+  const real = (await original()) as Record<'criarLeituraGuardada' | 'criarLeituraDoBancoInteiro', (...a: unknown[]) => Guardada>;
   // o resultado é repartido entre os pedidos: congelado, quem mexer nele falha aqui
   const congelar = (x: unknown): unknown => {
     if (x && typeof x === 'object' && !Object.isFrozen(x)) Object.values(Object.freeze(x)).forEach(congelar);
@@ -38,11 +39,30 @@ vi.mock('../servidor/leitura-guardada.mjs', async (original) => {
         },
       };
     },
+    criarLeituraDoBancoInteiro: (...a: unknown[]) => {
+      const guardada = real.criarLeituraDoBancoInteiro(...a);
+      return {
+        ...guardada,
+        ler: (chave: string, conta: () => unknown) =>
+          guardada.ler(chave, () => {
+            // uma leitura guardada lê por dentro de outra
+            const antes = espia.noBancoInteiro;
+            espia.noBancoInteiro = true;
+            try {
+              return congelar(conta());
+            } finally {
+              espia.noBancoInteiro = antes;
+            }
+          }),
+      };
+    },
   };
 });
 
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, atracaoPelaClaquete, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarVersaoDoBanco } from '../servidor/leitura-guardada.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -204,6 +224,25 @@ describe('a leitura guardada das Produções e os gatilhos das mudanças', () =>
     // a `naPautaRepartida` lê pela `naPauta`: a consulta das duas é uma só
     expect(lidas.size).toBeGreaterThanOrEqual(noCodigo.filter((c) => c !== 'naPautaRepartida').length);
     for (const sql of lidas) expect(semGatilho(db, app.mudancas.versao, sql), `sem gatilho em servidor/mudancas.mjs, a leitura guardada mostraria o dado velho:\n${sql}`).toEqual([]);
+  });
+
+  it('a do banco inteiro (os caminhos dos cards e dos filmes): o que ela lê sobe a versão do banco, e ninguém mexe no resultado', async () => {
+    const { db, ana, novela } = await subir();
+    const lidas = new Set<string>();
+    const all = StatementSync.prototype.all;
+    const espiao = vi.spyOn(StatementSync.prototype, 'all').mockImplementation(function (this: StatementSync, ...a: Parameters<typeof all>) {
+      if (espia.noBancoInteiro) lidas.add(this.sourceSQL);
+      return all.apply(this, a);
+    });
+    try {
+      // a segunda volta usa o resultado guardado, congelado
+      for (const caminho of ['/api/cadastros', `/api/producoes/aberta?producao=${novela}`, '/api/cadastros', `/api/producoes/aberta?producao=${novela}`]) expect((await ana(caminho)).status, caminho).toBe(200);
+    } finally {
+      espiao.mockRestore();
+    }
+    expect([...lidas].some((sql) => sql.includes('FROM producoes'))).toBe(true);
+    expect([...lidas].some((sql) => sql.includes('FROM filmes_pastas'))).toBe(true);
+    for (const sql of lidas) expect(semGatilho(db, criarVersaoDoBanco(db), sql), sql).toEqual([]);
   });
 
   it('a conferência acusa a coluna de fora dos gatilhos, a tabela nova e o que só filtra ou ordena', async () => {

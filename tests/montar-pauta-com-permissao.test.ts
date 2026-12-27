@@ -30,17 +30,24 @@ const diaLido = (): DiaDaEscala => ({
   versao: 1,
 });
 const pedidos = vi.hoisted(() => ({ claquetes: 0, comAGradeNaTela: false }));
+/** O aviso ao vivo de uma Produção, dado logo depois do primeiro pedido das claquetes. */
+const aoVivo = vi.hoisted(() => ({ noPedido: false, avisar: () => {} }));
 vi.mock('../src/dados/armazenamento', async (original) => ({
   ...(await original<object>()),
   noMontar: () => quem.pode,
   motivoDaClaquete: () => null,
   lerRascunhoDoDia: () => Promise.resolve(diaLido()),
-  lerAsClaquetesDoMontar: () => (pedidos.claquetes++, (pedidos.comAGradeNaTela = !!document.querySelector('.montar-turno')), Promise.resolve({ dia: DIA, claquetes: [], deFora: [] })),
+  lerAsClaquetesDoMontar: () => (pedidos.claquetes++, (pedidos.comAGradeNaTela = !!document.querySelector('.montar-turno')), aoVivo.noPedido && pedidos.claquetes === 1 && queueMicrotask(() => aoVivo.avisar()), Promise.resolve({ dia: DIA, claquetes: [], deFora: [] })),
   lerAusencias: () => Promise.resolve({ dia: DIA, ausencias: [], fora: [], noPublicado: [], paraDistribuir: [] }),
   lerAFotoDoDia: () => Promise.resolve({ dia: DIA, foto: null, daFoto: null, diferencas: null }),
   gravarRascunhoDoDia: () => Promise.resolve(diaLido()),
 }));
 vi.mock('../src/ui/JuntosNoDia', async (original) => ({ ...(await original<object>()), useSalaDoDia: () => ({ outros: [], estarEm: () => {} }) }));
+
+vi.mock('../src/ui/aoVivo', async (original) => ({
+  ...(await original<object>()),
+  useAoMudar: (interesse: { roteiros?: boolean } | null, reler: () => void) => void (interesse?.roteiros && (aoVivo.avisar = reler)),
+}));
 
 import { MontarPauta } from '../src/ui/MontarPauta';
 
@@ -50,6 +57,7 @@ let caixa: HTMLDivElement;
 let raiz: Root;
 beforeEach(() => {
   pedidos.claquetes = 0;
+  aoVivo.noPedido = false;
   caixa = document.createElement('div');
   document.body.append(caixa);
   raiz = createRoot(caixa);
@@ -73,6 +81,12 @@ describe('o Montar a pauta com cada permissão (#373)', () => {
     await abrir({ entra: true, pauta: true, escala: true, colar: true });
     expect(caixa.querySelector('.montar-turno')).not.toBeNull();
     expect(pedidos).toEqual({ claquetes: 1, comAGradeNaTela: false });
+  });
+
+  it('a Produção que muda antes de a grade se desenhar descarta o pedido adiantado: a lista é lida de novo', async () => {
+    aoVivo.noPedido = true;
+    await abrir({ entra: true, pauta: true, escala: true, colar: true });
+    expect(pedidos).toEqual({ claquetes: 2, comAGradeNaTela: true });
   });
 
   it('só com a pauta: as claquetes, os avisos e o recado mudam; o editor, a ilha, o horário, o "+ posição" e a escala, não', async () => {
