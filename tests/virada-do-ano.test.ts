@@ -1,7 +1,9 @@
-/* A virada do ano: a claquete traz só o dia e o mês, e o ano é o que deixa a data mais perto do dia de referência (o do
-   registro ou, sem ele, hoje em Brasília). Cada relógio lê todas as claquetes de 20/12 a 31/1. */
+/* A virada do ano: a claquete traz só o dia e o mês, e o ano é o do dia de referência (o do registro ou, sem ele, hoje
+   em Brasília), salvo a data longe dele, que vai para o ano vizinho (src/modelo/anoDaData.ts). Cada
+   relógio lê todas as claquetes de 20/12 a 31/1. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { interpretar } from '../src/importar/interpretar';
+import { FOLGA_DA_CLAQUETE, FOLGA_DE_MEIO_ANO, noAnoDaReferencia } from '../src/modelo/anoDaData';
 import { diaDoNome } from '../src/modelo/cardsDeFilme';
 import { avisosDoEnvio, propostaDaClaquete } from '../src/modelo/enviar';
 import { dataDaVersao, lerVersoes } from '../src/modelo/pauta';
@@ -82,7 +84,7 @@ describe('o dia de referência é o do próprio registro', () => {
     await criarFilmeDoAnexo({ producoes, trello: () => ({ exibicoesDoDia: async (dia: string) => (pedidos.push(dia), null) }) }).pelaGrade('p1');
     expect(pedidos).toEqual(['2026-12-26']);
   });
-  it('mexer no título sem trocar o dia não troca o ano da exibição gravada; o dia novo é o mais perto de hoje', () => {
+  it('mexer no título sem trocar o dia não troca o ano da exibição gravada; o dia novo segue a regra', () => {
     expect(exibicaoDoTitulo('FESTA(PROLOGO) 26/12', new Date(), '2026-12-26')).toEqual({ dataExibicao: '2026-12-26' });
     expect(exibicaoDoTitulo('FESTA 20/8', new Date(), '2026-12-26')).toEqual({ dataExibicao: '2027-08-20' });
   });
@@ -127,4 +129,35 @@ it('a etiqueta da versão sem o dia da linha sai do dia da semana certo', () => 
   vi.setSystemTime(new Date('2027-01-01T07:00:00-03:00'));
   // 8/1/2027 é sexta; 8/1/2026 era quinta
   expect(lerVersoes('Festa 8/1 (N)', '').versoes[0].rotulo).toBe('nesta sex');
+});
+
+/* A regra de antes de cada lugar, escrita à parte: durante o ano, nada a até 9 meses da referência muda. */
+describe('durante o ano, de 1/2 a 31/10, a regra não muda o que já valia', () => {
+  const dias = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de)) / 864e5);
+  const doAno = (ano: number) => Array.from({ length: 366 }, (_, i) => new Date(Date.UTC(ano, 0, 1 + i)).toISOString().slice(0, 10)).filter((d) => d.startsWith(`${ano}`));
+  const pares = [2026, 2027, 2028].flatMap((ano) => {
+    const todos = doAno(ano);
+    return todos.filter((r) => r.slice(5) >= '02-01' && r.slice(5) <= '10-31').flatMap((r) => todos.filter((d) => !d.endsWith('02-29')).map((d) => [r, d] as const));
+  });
+  const nomeDoDia = (d: string) => [Number(d.slice(8)), Number(d.slice(5, 7))] as const;
+  const comAno = (d: string, mais: number) => `${Number(d.slice(0, 4)) + mais}${d.slice(4)}`;
+  const porMeses = (r: string, d: string) => comAno(d, nomeDoDia(d)[1] - Number(r.slice(5, 7)) > 6 ? -1 : Number(r.slice(5, 7)) - nomeDoDia(d)[1] > 6 ? 1 : 0);
+
+  it('a claquete: só muda a que ficaria a mais de 9 meses à frente, que é do ano anterior', () => {
+    const mudam = pares.filter(([r, d]) => noAnoDaReferencia(...nomeDoDia(d), r, FOLGA_DA_CLAQUETE) !== (dias(r, d) <= -183 ? comAno(d, 1) : d));
+    expect(mudam.filter(([r, d]) => dias(r, d) <= 274)).toEqual([]);
+    expect(mudam.every(([r, d]) => noAnoDaReferencia(...nomeDoDia(d), r, FOLGA_DA_CLAQUETE) === comAno(d, -1))).toBe(true);
+    expect([mudam[0], mudam.filter(([r]) => r.startsWith('2026')).at(-1)]).toEqual([['2026-02-01', '2026-11-03'], ['2026-03-31', '2026-12-31']]);
+  });
+  it('o roteiro importado e a prévia: até 9 meses, o ano da referência', () =>
+    expect(pares.filter(([r, d]) => (noAnoDaReferencia(...nomeDoDia(d), r) === d) !== Math.abs(dias(r, d)) <= 274)).toEqual([]));
+  it('o card de filme, a coluna da prévia e o "já foi exibida": os 6 meses de antes', () =>
+    expect(pares.filter(([r, d]) => noAnoDaReferencia(...nomeDoDia(d), r, FOLGA_DE_MEIO_ANO) !== porMeses(r, d))).toEqual([]));
+  it('os exemplos', () => {
+    const em = (c: string, hoje: string) => dataDaClaquete(c, new Date(`${hoje}T12:00:00-03:00`));
+    expect(em('NOVELA 5/12', '2026-05-20')).toBe('2026-12-05');
+    expect(em('NOVELA 26/12', '2027-01-01')).toBe('2026-12-26');
+    expect(em('NOVELA 5/1', '2026-11-20')).toBe('2027-01-05');
+    expect(em('NOVELA 25/6', '2027-12-25')).toBe('2028-06-25');
+  });
 });

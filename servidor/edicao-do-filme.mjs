@@ -12,7 +12,7 @@ import { vinculos } from './acervo.mjs';
 import { motivoDeRecusaDoPoster } from './posteres-da-previa.mjs';
 import { ehSessaoDaTarde, nomeDaExibicao, nomeDoCardDeFilme } from './exibicao.mjs';
 import { anoDoFilme, tituloComAno, tituloDoFilme } from '../src/modelo/edicaoDoFilme.ts';
-import { noAnoMaisPerto } from '../src/modelo/anoMaisPerto.ts';
+import { noAnoDaReferencia } from '../src/modelo/anoDaData.ts';
 import { lerNomeDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { diaEmSaoPaulo } from '../src/modelo/pauta.ts';
 
@@ -81,7 +81,7 @@ function sessaoEDiaDe(e) {
   const data = Date.parse(String(e?.data_de_exibicao ?? ''));
   const lido = lerNomeDoCardDeFilme(e?.exibicao);
   const sessao = String(vinculos(e?.sessao)[0]?.title ?? '').trim() || lido?.sessao || '';
-  const dia = !Number.isNaN(data) ? diaEmSaoPaulo(data) : lido ? noAnoMaisPerto(lido.dia, lido.mes, diaEmSaoPaulo()) : '';
+  const dia = !Number.isNaN(data) ? diaEmSaoPaulo(data) : lido ? noAnoDaReferencia(lido.dia, lido.mes, diaEmSaoPaulo()) : '';
   return sessao && dia ? { sessao, dia } : null;
 }
 

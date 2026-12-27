@@ -18,9 +18,10 @@ versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. A p
 Claquete: cada praça nasce como outra Claquete, e cards de praças diferentes (o filme e a sessão que o passa) podem
 ser **associados** à mesma Claquete. O **nome da claquete** é
 o texto que a identifica para as pessoas: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
-O nome não tem ano e pode se repetir de um ano para o outro; o id não. O ano da data é o que a deixa mais perto do dia
-de referência: o do próprio registro (a entrada da Produção, o dia da pauta) ou, sem ele, hoje. "26/12" lido em 1º de
-janeiro é do dezembro que passou. Fora do PROMeiro (Teable, Trello) só existe o
+O nome não tem ano e pode se repetir de um ano para o outro; o id não. O ano da data é o do dia de
+referência (o da entrada da Produção ou, sem ele, hoje); a data que ficaria mais de 9 meses à frente é do ano anterior, e a
+que passou há mais de 6 meses, do seguinte. "26/12" lido em 1º de janeiro é do dezembro que passou; "5/12" lido em maio, do
+dezembro que vem. Na pauta, vale o ano mais perto do dia da linha. Fora do PROMeiro (Teable, Trello) só existe o
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
 Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
 data, a **letra da chamada** e a **versão do roteiro** (o versionamento: "D", "B V2"); nada mais vira dado (#334): nem

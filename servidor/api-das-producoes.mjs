@@ -81,8 +81,8 @@ export function tempoEmProducao({ pegouEm, entregueEm }) {
   return Math.max(0, Math.round((Date.parse(entregueEm) - Date.parse(pegouEm)) / 60_000));
 }
 
-/** O dia em que vai ao ar (AAAA-MM-DD): a exibição ligada (o dia, em São Paulo) ou, sem ela, a data da claquete, no ano
-    mais perto de quando a Produção entrou (sem a entrada, de quando ela foi criada). */
+/** O dia em que vai ao ar (AAAA-MM-DD): a exibição ligada (o dia, em São Paulo) ou, sem ela, a data da claquete, com o
+    ano contado de quando a Produção entrou (sem a entrada, de quando ela foi criada). */
 export function diaNoAr(exibicaoEm, claquete, entradaEm) {
   if (typeof exibicaoEm === 'string' && ehDia(exibicaoEm)) return exibicaoEm;
   const t = exibicaoEm ? Date.parse(exibicaoEm) : NaN;

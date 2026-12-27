@@ -16,7 +16,7 @@ import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 import { diaEmSaoPaulo } from '../src/modelo/saoPaulo.ts';
-import { noAnoMaisPerto, nosAnosPerto } from '../src/modelo/anoMaisPerto.ts';
+import { FOLGA, FOLGA_DE_MEIO_ANO, noAnoDaReferencia, nosAnosPerto } from '../src/modelo/anoDaData.ts';
 
 /* ---------- o título lido pela IA e o texto do PDF (a regra do FilmeBOT) ---------- */
 const compacto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'e').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -195,11 +195,11 @@ export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [],
   return colunas;
 }
 
-/** "06/12" no alto da coluna vira "06/12/2026", no ano mais perto da data lida; '' sem uma das duas. */
+/** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida ou no vizinho, a até 6 meses; '' sem uma das duas. */
 function dataDaColuna(linhas, dataLida) {
   const m = linhas.map((l) => /\b\d{1,2}\/\d{1,2}\b/.exec(l.str)).find(Boolean);
   const lida = diaDaPrevia(dataLida);
-  return m && lida ? dataDaFicha(m[0], lida) : '';
+  return m && lida ? dataDaFicha(m[0], lida, FOLGA_DE_MEIO_ANO) : '';
 }
 
 /**
@@ -380,14 +380,14 @@ const foiTirado = (tirados, n) =>
       : [t.titulo, t.tituloLido].some((x) => x !== undefined && titulosParecidos(x, n.titulo)),
   );
 
-/** "6/12" ou "06/12/2026" → "06/12/2026"; sem o ano, o que a deixa mais perto da referência (AAAA-MM-DD).
+/** "6/12" ou "06/12/2026" → "06/12/2026"; sem o ano, o da referência (AAAA-MM-DD) ou, longe dela, o vizinho.
     @returns '' quando não é uma data */
-export function dataDaFicha(texto, referencia) {
+export function dataDaFicha(texto, referencia, folga = FOLGA) {
   const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(String(texto ?? '').trim());
   if (!m) return '';
   const [dia, mes] = [Number(m[1]), Number(m[2])];
   // com o ano escrito, só ele: "29/2/2027" não existe, e não vira 2028
-  const iso = m[3] ? nosAnosPerto(dia, mes, m[3]).find((d) => d.startsWith(m[3])) : noAnoMaisPerto(dia, mes, referencia);
+  const iso = m[3] ? nosAnosPerto(dia, mes, m[3]).find((d) => d.startsWith(m[3])) : noAnoDaReferencia(dia, mes, referencia, folga);
   return iso ? iso.split('-').reverse().join('/') : '';
 }
 

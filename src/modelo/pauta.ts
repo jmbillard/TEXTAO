@@ -8,13 +8,14 @@ import type { CaminhosDaArte } from './caminhosDaArte';
 import type { ForaNaPauta } from './ausencias.ts';
 import type { DesignNaPauta, EscalaNaPauta } from './escalaNaPauta.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import { MAIS_PERTO, noAnoDaReferencia } from './anoDaData.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, dataDaClaquete, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, chaveDoArquivo, lerDataDaClaquete, manutPorExtenso } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { comAPraca, pracaNaLinha, pracaPadrao, pracasDoTrello, pracasRegistradas, semAPracaPadrao, terminaEmRJ, type Praca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
@@ -373,7 +374,8 @@ export function versoesNaOrdem<V extends { codigo: string }>(versoes: readonly V
 export function dataDaVersao(claquete: string, diaDaLinha: string): Date | null {
   const linha = DIA_ISO.test(diaDaLinha) ? new Date(`${diaDaLinha}T12:00:00Z`) : null;
   const daLinha = linha && !Number.isNaN(linha.getTime()) ? linha : null;
-  const escrita = dataDaClaquete(claquete, daLinha ?? undefined);
+  const lida = lerDataDaClaquete(claquete);
+  const escrita = lida && noAnoDaReferencia(lida.dia, lida.mes, daLinha ? diaDaLinha : diaEmSaoPaulo(), MAIS_PERTO);
   return escrita ? new Date(`${escrita}T12:00:00Z`) : daLinha;
 }
 

@@ -137,7 +137,7 @@ describe('claqueteComBarra: a data separada por espaço no fim do nome', () => {
   });
 
   it('a chave, a chave do n8n e a praça ficam iguais, e a data passa a ser lida', () => {
-    const hoje = new Date('2026-07-20T12:00:00');
+    const hoje = new Date('2026-05-20T12:00:00');
     for (const [c, data] of [['Eliana(Reperc)7 6', '2026-06-07'], ['ESPORTE 15 3 SP', '2026-03-15'], ['NOVELA 5 12-V2', '2026-12-05']]) {
       const nova = claqueteComBarra(c);
       expect(chaveDaClaquete(nova)).toBe(chaveDaClaquete(c));

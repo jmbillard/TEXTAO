@@ -12,7 +12,7 @@
 
    Depois de criada, a Produção acompanha o card: a etapa, os designers e as artes marcadas que mudaram no
    Trello viram eventos (o prazo não: o due que muda no Trello não é prazo), como na releitura do Teable. Pura: serve ao servidor e ao navegador. */
-import { noAnoMaisPerto } from './anoMaisPerto.ts';
+import { FOLGA_DE_MEIO_ANO, noAnoDaReferencia } from './anoDaData.ts';
 import { filmeSo, variosFilmes } from './filmeDoCard.ts';
 import { eSeparadorDeSessao, ignorarCard } from './ignorarCard.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
@@ -232,10 +232,10 @@ export function exibicaoDoCard(card: CardDeFilmeLido, exibicoes: readonly Exibic
   return filme ? { data: null, filme: { id: filme.id, titulo: filme.titulo } } : null;
 }
 
-/** O dia (AAAA-MM-DD) do "DD/MM" do nome do card, no ano mais perto de hoje; null sem ele. */
+/** O dia (AAAA-MM-DD) do "DD/MM" do nome do card, no ano de hoje ou no vizinho, a até 6 meses; null sem ele. */
 export function diaDoNome(nome: unknown, hoje: string): string | null {
   const lido = lerNomeDoCardDeFilme(nome);
-  return (lido && noAnoMaisPerto(lido.dia, lido.mes, hoje)) || null;
+  return (lido && noAnoDaReferencia(lido.dia, lido.mes, hoje, FOLGA_DE_MEIO_ANO)) || null;
 }
 
 /** O que a Produção guardada diz, para comparar com o card. */

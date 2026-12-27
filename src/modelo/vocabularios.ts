@@ -1,5 +1,5 @@
 import { texto } from './texto.ts';
-import { diasEntre, nosAnosPerto } from './anoMaisPerto.ts';
+import { diasEntre, FOLGA_DA_CLAQUETE, FOLGA_DE_MEIO_ANO, noAnoDaReferencia, nosAnosPerto } from './anoDaData.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
 import { lembrarPeloTexto } from './lembrar.ts';
@@ -391,12 +391,13 @@ export const claquetePadrao = (claquete: string, pracas: readonly Praca[] = prac
   claqueteSemEspacoNosParenteses(claqueteComBarra(claquete, pracas), pracas);
 
 /**
- * A data da claquete (no período, o começo), no ano que a deixa mais perto do dia de referência: o do registro quando
- * ele existe (a entrada da Produção, o dia da pauta), senão hoje em Brasília. '' sem data, ou com a que não existe.
+ * A data da claquete (no período, o começo), no ano do dia de referência ou, longe dele, no vizinho (anoDaData.ts). A
+ * referência é o dia do registro quando ele existe (a entrada da Produção), senão hoje em Brasília. '' sem data, ou com
+ * a que não existe.
  */
 export function dataDaClaquete(claquete: string, referencia = new Date(), atracoes: string[] = []): string {
   const lida = lerDataDaClaquete(claquete, 'claquete', atracoes);
-  return (lida && noCalendario(lida, hojeEmBrasilia(referencia))?.de) || '';
+  return lida ? noAnoDaReferencia(lida.dia, lida.mes, hojeEmBrasilia(referencia), FOLGA_DA_CLAQUETE) : '';
 }
 
 /** A data da claquete num registro que já tem a exibição (`gravada`, AAAA-MM-DD): no mesmo dia e mês, o ano gravado fica. */
@@ -407,15 +408,17 @@ export function exibicaoPelaClaquete(claquete: string, gravada: string, hoje = n
 
 /**
  * A claquete já foi exibida: a data de exibição (no fim da claquete) é anterior a hoje, no horário de Brasília. Num
- * período ("Tempo 18 A 25/11") vale o último dia, e o ano é o mais perto de hoje (em dezembro, "2/1" é de janeiro
+ * período ("Tempo 18 A 25/11") vale o último dia, e o ano é o de hoje ou o vizinho, a até 6 meses (em dezembro, "2/1" é de janeiro
  * seguinte; em janeiro, "30/12" é do dezembro passado). Sem data reconhecível, não foi exibida. É a regra do fluxo
  * PRIORIDADE do n8n, que tira da lista de prioridade a claquete já exibida.
  */
 export function jaFoiExibida(claquete: string, agora = new Date()): boolean {
   const lida = lerDataDaClaquete(String(claquete ?? ''));
+  if (!lida) return false;
   const hoje = hojeEmBrasilia(agora);
-  const x = lida && noCalendario(lida, hoje);
-  return !!x && (x.ate || x.de) < hoje;
+  const { dia, mes } = fimDaLida(lida) ?? lida;
+  const ultimo = noAnoDaReferencia(dia, mes, hoje, FOLGA_DE_MEIO_ANO);
+  return !!ultimo && ultimo < hoje;
 }
 
 const diaIso = (ano: number, mes: number, dia: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;

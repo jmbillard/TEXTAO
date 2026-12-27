@@ -24,7 +24,7 @@ import { diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
-import { noAnoMaisPerto } from '../src/modelo/anoMaisPerto.ts';
+import { MAIS_PERTO, noAnoDaReferencia } from '../src/modelo/anoDaData.ts';
 import { nomeDoCardDaSemana } from '../src/modelo/nomeDoCardDaSemana.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
@@ -317,7 +317,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
   /** Os títulos que a descrição do card da semana já lista (a linha "`DD/MM DIA` TÍTULO (ANO)[ · …]"), com o dia: o
       DD/MM no ano mais perto da semana. O card do n8n pode pegar mais de uma semana, e nenhum título se perde. */
   function linhasDoCard(desc, segunda) {
-    const perto = (dm) => noAnoMaisPerto(Number(dm.slice(0, 2)), Number(dm.slice(3, 5)), segunda);
+    const perto = (dm) => noAnoDaReferencia(Number(dm.slice(0, 2)), Number(dm.slice(3, 5)), segunda, MAIS_PERTO);
     return String(desc ?? '')
       .split('\n')
       .map((l) => /^`(\d{2}\/\d{2}) [^`]*` (.+?)( · filme novo| · ✓ já existe)?$/.exec(l.trim()))

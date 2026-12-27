@@ -90,8 +90,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
   }
 
   /**
-   * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete, no
-   * ano mais perto de quando a Produção entrou; sem
+   * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete, com
+   * o ano contado de quando a Produção entrou; sem
    * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O filme do anexo e o escolhido à mão no card
  * (#441) mandam; o da grade que deixou
    * de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
