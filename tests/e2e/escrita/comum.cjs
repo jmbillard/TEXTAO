@@ -94,4 +94,25 @@ const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations()
 
 /** Mostra uma lista ao lado da folha pelo ícone da Dock, pelo balão: escondida ("Mostrar a lista X") ou recolhida ("Abrir X"). */
 const mostrarLista = (p, nome) => p.locator(`.dock-do-editor button:is([data-dica="Mostrar a lista ${nome}"], [data-dica="Abrir ${nome}"])`).first().click();
-module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };
+
+/** As teclas como o CDP as manda (`modifiers`: 2 é o Ctrl, 8 é o Shift). */
+const TECLA = {
+  home: { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 },
+  end: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
+  enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  selecionarADireita: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, modifiers: 8 },
+  ctrl: (letra) => ({ key: letra, code: `Key${letra.toUpperCase()}`, windowsVirtualKeyCode: letra.toUpperCase().charCodeAt(0), modifiers: 2 }),
+};
+
+/** Manda as teclas no ritmo de quem digita, sem esperar a página responder à anterior (o `keyboard.press` esperaria). */
+async function semEsperar(cdp, teclas, entreTeclas) {
+  const enviadas = [];
+  for (const { modifiers = 0, vezes = 1, text, ...tecla } of teclas)
+    for (let i = 0; i < vezes; i++) {
+      enviadas.push(cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', modifiers, text, ...tecla }), cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers, ...tecla }));
+      await new Promise((ok) => setTimeout(ok, entreTeclas));
+    }
+  await Promise.all(enviadas);
+}
+
+module.exports = { LIA, MARINA, ENV_CADASTROS, TECLA, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, semEsperar, subirEscrita, transicaoParada, verComo, RAIZ };

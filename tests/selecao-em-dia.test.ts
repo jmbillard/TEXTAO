@@ -3,6 +3,7 @@ import { Editor, type AnyExtension } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro, listarMarcas, SoMarcas, Teclado } from '../src/editor/extensoes';
 import { Escrita } from '../src/editor/escrita';
+import { extensoesDaDescricao } from '../src/editor/descricao';
 
 /* A tecla que chega antes do `selectionchange`: o navegador já moveu a seleção, e o `state` do editor ainda não. Aqui a
    seleção muda só no DOM e a tecla sai logo depois, pelo caminho de verdade (o evento no elemento do editor). */
@@ -20,9 +21,9 @@ afterEach(() => {
 
 const trecho = (texto: string) => ({ type: 'paragraph', attrs: { tipo: 'locucao', confirmado: true }, content: [{ type: 'text', text: texto }] });
 const TEXTO = 'oito churrasqueiros. um só título.';
-const montar = (daTela: AnyExtension[], content: object[] = [trecho(TEXTO)]) => {
+const montar = (daTela: AnyExtension[], content: object[] = [trecho(TEXTO)], base: AnyExtension[] = extensoesDoRoteiro({ moverImagens: true })) => {
   const element = document.body.appendChild(document.createElement('div'));
-  editor = new Editor({ element, extensions: [...extensoesDoRoteiro({ moverImagens: true }), ...daTela], content: { type: 'doc', content } });
+  editor = new Editor({ element, extensions: [...base, ...daTela], content: { type: 'doc', content } });
   editor.view.focus();
   editor.commands.setTextSelection(1);
   return editor;
@@ -74,6 +75,16 @@ describe('a tecla lê a seleção que o navegador já mudou', () => {
     selecionarNoNavegador(e, 0, 19);
     apertar(e.view.dom, 'u', CTRL_U);
     expect(listarMarcas(e.state.doc, 'arte').map((m) => m.texto)).toEqual(['oito churrasqueiros']);
+  });
+
+  it('Descrição do card: o Ctrl+B põe o negrito no selecionado inteiro', () => {
+    const e = montar([], [{ type: 'paragraph', content: [{ type: 'text', text: TEXTO }] }], extensoesDaDescricao());
+    selecionarNoNavegador(e, 0, 19);
+    apertar(e.view.dom, 'b', { ctrlKey: true, code: 'KeyB', keyCode: 66 });
+    expect(e.getJSON().content![0].content).toEqual([
+      { type: 'text', text: 'oito churrasqueiros', marks: [{ type: 'bold' }] },
+      { type: 'text', text: '. um só título.' },
+    ]);
   });
 
   it('quem ouve a tecla na captura do documento, antes do editor, já acha a seleção em dia', () => {

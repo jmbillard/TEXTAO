@@ -8,7 +8,7 @@
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=teclas-rapidas npm run e2e:escrita
 const assert = require('node:assert/strict');
-const { MARINA, subirEscrita } = require('./comum.cjs');
+const { MARINA, TECLA, semEsperar, subirEscrita } = require('./comum.cjs');
 let chromium;
 try {
   ({ chromium } = require('playwright'));
@@ -23,14 +23,7 @@ const ENTRE_TECLAS = 40;
 const ARTE = 'oito churrasqueiros';
 const LOCUCAO = `${ARTE}. um só título.`;
 const FALA = 'Dona Zélia, de Pelotas: aqui ninguém leva carne crua pra casa, não! 00:12:41:08';
-/** As teclas da reprodução, como o CDP as manda (`modifiers`: 2 é o Ctrl, 8 é o Shift). */
-const TECLAS = [
-  { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 },
-  { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, modifiers: 8, vezes: ARTE.length },
-  { key: 'u', code: 'KeyU', windowsVirtualKeyCode: 85, modifiers: 2 },
-  { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
-  { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
-];
+const TECLAS = [TECLA.home, { ...TECLA.selecionarADireita, vezes: ARTE.length }, TECLA.ctrl('u'), TECLA.end, TECLA.enter];
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
 
 /** Os trechos do documento, com o tipo, se foi confirmado e o texto coberto pela arte. */
@@ -64,14 +57,7 @@ async function rodada(navegador, s, n) {
 
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: LENTIDAO });
-  // no ritmo de quem digita, sem esperar a página responder à tecla anterior (o `keyboard.press` esperaria)
-  const enviadas = [];
-  for (const { modifiers = 0, vezes = 1, text, ...tecla } of TECLAS)
-    for (let i = 0; i < vezes; i++) {
-      enviadas.push(cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', modifiers, text, ...tecla }), cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers, ...tecla }));
-      await new Promise((ok) => setTimeout(ok, ENTRE_TECLAS));
-    }
-  await Promise.all(enviadas);
+  await semEsperar(cdp, TECLAS, ENTRE_TECLAS);
   await p.keyboard.type(FALA, { delay: ENTRE_TECLAS });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 15000 });
