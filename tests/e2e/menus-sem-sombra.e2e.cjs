@@ -33,6 +33,8 @@ async function comSombra(p) {
   const itens = p.locator(ITENS);
   const n = await itens.count();
   const achados = [];
+  // os distintos: o mesmo item achado de novo (o menu parado, o que ficou aberto) não conta
+  let conferidos = 0;
   for (let i = 0; i < n; i++) {
     const it = itens.nth(i);
     // o menu parado da Vitrine (`inert`) não recebe o ponteiro: esperar por ele levava 30 s por item
@@ -40,19 +42,21 @@ async function comSombra(p) {
     // o menu parado à vista na Vitrine é conferido uma vez só, e não a cada botão aberto
     if (await it.evaluate((e) => e.hasAttribute('data-conferido'))) continue;
     await it.evaluate((e) => e.setAttribute('data-conferido', ''));
+    conferidos++;
     for (const estado of ['parado', 'hover', 'foco']) {
-      // o item coberto não recebe o ponteiro: sem o limite, cada um esperava 30 s
-      if (estado === 'hover') await it.hover({ timeout: 2000 }).catch(() => {});
+      // o ponteiro que não chega (item coberto, fora da tela) é falha: sem o hover, o estado fica por conferir
+      const semHover = estado === 'hover' && (await it.hover({ timeout: 5000 }).then(() => '', (e) => e.message.split('\n').filter((l) => /intercepts|not stable|not visible|outside|detached|Timeout/.test(l)).slice(-3).join(' / ')));
       if (estado === 'foco') {
         await p.keyboard.press('Shift');
         await it.focus();
       }
       const r = await it.evaluate((e) => ({ s: getComputedStyle(e).boxShadow, o: getComputedStyle(e).outlineStyle, nome: (e.textContent || '').trim().slice(0, 20) }));
+      if (semHover) achados.push(`${r.nome} (hover): o ponteiro não chegou: ${semHover}`);
       if (r.s !== 'none') achados.push(`${r.nome} (${estado}): ${r.s}`);
       if (estado === 'foco' && r.o !== 'none') achados.push(`${r.nome} (foco): contorno ${r.o} (o foco é o fundo tingido)`);
     }
   }
-  return { n, achados };
+  return { conferidos, achados };
 }
 
 const APARELHOS = ['computador', 'celular'];
@@ -83,7 +87,7 @@ const APARELHOS = ['computador', 'celular'];
         await g.click({ timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(250);
         const r = await comSombra(p);
-        total += r.n;
+        total += r.conferidos;
         assert.deepEqual(r.achados, [], `${estilo}/${modo}/${aparelho}: itens de menu com sombra`);
         await p.keyboard.press('Escape');
         await p.mouse.move(0, 0);
