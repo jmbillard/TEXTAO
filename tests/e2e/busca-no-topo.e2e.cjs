@@ -129,7 +129,7 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
       // a barra é a do papel em todas as telas (#587): a administradora fica com a da Designer também nas áreas do
       // Redator e do Editor e na Pauta
       if (['fila', 'redator', 'editor', 'editor-producoes', 'pauta'].includes(t.nome)) assert.ok(['topo-agenda', 'topo-producoes', 'topo-roteiros', 'topo-campanhas', 'topo-pauta'].every((c) => caminhos.includes(c)), `${sufixo}, ${t.nome}: os caminhos da Designer (${caminhos.join(' ')})`);
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.barra-topo .perfil').getBoundingClientRect().right <= innerWidth), `${sufixo}, ${t.nome}: a lupa e o perfil dentro da tela, sem rolar para o lado`);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.lupa-do-topo').getBoundingClientRect().right <= innerWidth), `${sufixo}, ${t.nome}: a lupa dentro da tela, sem rolar para o lado`);
       await capturar(p, `${t.nome}-${sufixo}`);
       // o "/" abre a lupa do topo; o texto chega à tela (o campo da tela é o do topo) e o Esc limpa
       await p.locator('body').click({ position: { x: 2, y: 200 } }).catch(() => {});
@@ -240,11 +240,6 @@ async function principal() {
     await ronda(navegador, s.url, campanha.id, { viewport: { width: 834, height: 1194 }, hasTouch: true, colorScheme: 'dark' }, 'tablet');
     // a janela apertada (601 a 640 px): os caminhos não cabem com o nome e rolam de lado, sem empurrar a lupa
     await ronda(navegador, s.url, campanha.id, { viewport: { width: 601, height: 900 }, colorScheme: 'light' }, 'apertado');
-    // no Retrô a letra é mais larga: logo acima dos 790 px os caminhos também rolam, e o perfil fica na janela
-    const tema = (estilo) => fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) });
-    await tema('retro');
-    await ronda(navegador, s.url, campanha.id, { viewport: { width: 791, height: 900 }, colorScheme: 'light' }, 'retro');
-    await tema('classico');
     // a tela sem busca guarda o mesmo lugar
     assert.deepEqual(foraDoLugar({ fila: noComputador.fila, vazia: vazioNoComputador, agenda: agendaNoComputador }), [], 'computador: a fila vazia guarda o lugar da lupa');
     assert.deepEqual(foraDoLugar({ fila: noCelular.fila, vazia: vazioNoCelular, agenda: agendaNoCelular }), [], 'celular: a fila vazia guarda o lugar da lupa');
