@@ -392,7 +392,32 @@ async function noPapel(navegador, url, id) {
   await p.emulateMedia({ media: 'print' });
   assert.equal(await p.locator('.escrita').evaluate((e) => getComputedStyle(e).display), 'block', 'no papel, sem a grade da tela');
   for (const fora of ['.escrita-barra', '.escrita .dock', '.escrita-lado', '.botao-atalhos']) assert.equal(await p.locator(fora).filter({ visible: true }).count(), 0, `no papel, sem ${fora}`);
+  // no workspace Decupagem, a faixa "Abrir o vídeo" não vai ao papel
+  await p.emulateMedia({ media: 'screen' });
+  await p.evaluate(() => document.querySelector('[data-dock-workspace="decupagem"]').click());
+  await p.locator('.decup-faixa').waitFor();
+  await p.emulateMedia({ media: 'print' });
+  assert.equal(await p.locator('.decup[data-faixa]').filter({ visible: true }).count(), 0, 'no papel, sem a faixa "Abrir o vídeo"');
+  await p.emulateMedia({ media: 'screen' });
+  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+  await p.emulateMedia({ media: 'print' });
+  // o rótulo do tipo vai em cima de cada trecho, sem estreitar o texto
+  const [rotulo, larguras] = await p.locator('.texto-escrita > p[data-tipo="arte"]').first().evaluate((e) => [getComputedStyle(e, '::before').content, [e.getBoundingClientRect().width, e.parentElement.getBoundingClientRect().width]]);
+  assert.match(rotulo, /^"ARTE"/, 'no papel, o rótulo ARTE no trecho');
+  assert.ok(larguras[1] - larguras[0] <= 8, `o trecho na largura toda, sem coluna para o rótulo (${larguras})`);
   await ctx.close();
+  // no escuro, o papel sai com as cores do claro, e a escolha volta depois
+  const escuro = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  await escuro.p.locator('.texto-escrita > p').first().waitFor();
+  const tinta = () => escuro.p.evaluate(() => getComputedStyle(document.body).color);
+  const naTela = await tinta();
+  await escuro.p.emulateMedia({ media: 'print' });
+  await escuro.p.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  assert.equal(await tinta(), 'rgb(26, 25, 22)', 'no papel, a tinta do claro');
+  await escuro.p.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await escuro.p.emulateMedia({ media: 'screen' });
+  assert.equal(await tinta(), naTela, 'depois, o escuro volta');
+  await escuro.ctx.close();
 }
 
 async function principal() {

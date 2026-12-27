@@ -620,10 +620,23 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
 @media print {
   .pagina-escrita .escrita { display: block; max-width: none; padding: 0; }
   .escrita-barra, .escrita .dock, .escrita .dock-ao-lado, .escrita-lado, .escrita .minimapa-roteiro, .comecar-na-folha, .comentarios-da-folha,
-  .margem-dos-tipos, .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao { display: none !important; }
+  .margem-dos-tipos, .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao, .pagina-escrita .decup-faixa,
+  .pagina-escrita .decup[data-faixa]:not(:has(> :not(.decup-faixa))) { display: none !important; }
   .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; border: 0; box-shadow: none; min-height: 0; }
   /* o exemplo do campo vazio não vai para o papel (e saía cortado) */
   .folha-escrita-titulo::placeholder { color: transparent; }
+  /* a margem é medida na tela: no papel, o rótulo do tipo vai em cima do trecho, que fica na largura toda */
+  .pagina-escrita .texto-escrita > p[data-tipo]:not([data-tipo='texto'])::before { display: block; font: 600 9pt/1.5 var(--mono); letter-spacing: 0.07em; color: var(--c); }
+  .pagina-escrita .texto-escrita > p[data-tipo][data-confirmado='false'] { --palpite: '?'; }
+  .pagina-escrita .texto-escrita > p[data-tipo='locucao']:not(:has(> br:only-child))::before { content: 'LOC' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='arte']:not(:has(> br:only-child))::before { content: 'ARTE' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='sonora']:not(:has(> br:only-child))::before { content: 'SONORA' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='edicao']:not(:has(> br:only-child))::before { content: 'EDIÇÃO' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='trilha']:not(:has(> br:only-child))::before { content: 'TRILHA' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='locutor']:not(:has(> br:only-child))::before { content: 'LOCUTOR' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='producao']:not(:has(> br:only-child))::before { content: 'PRODUÇÃO' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='locacao']:not(:has(> br:only-child))::before { content: 'LOCAÇÃO' var(--palpite, ''); }
+  .pagina-escrita .texto-escrita > p[data-tipo='comentario']:not(:has(> br:only-child))::before { content: 'DESIGN' var(--palpite, ''); }
 }
 
 /* no celular, as colunas viram as linhas empilhadas do texto (o celular das colunas é o #198) */
