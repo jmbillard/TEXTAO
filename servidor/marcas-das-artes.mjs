@@ -225,9 +225,15 @@ export function acompanhar(antes) {
       return gravar;
 
       function aParteCom(chave, m, nivel) {
-        // com um nível a parte, os dois ficam: o do nome deixa de ser lido
-        const outros = casas.aParte[chave] ?? Object.fromEntries(MARCAS.filter((x) => gravar[x][chave]).map((x) => [x, gravar[x][chave]]));
-        casas.aParte[chave] = { ...outros, [m]: nivel };
+        // com um nível a parte, os dois ficam: o do nome deixa de ser lido, e nada dela fica gravado nele
+        if (!casas.aParte[chave]) {
+          casas.aParte[chave] = {};
+          for (const x of MARCAS.filter((x) => gravar[x][chave])) {
+            casas.aParte[chave][x] = gravar[x][chave];
+            gravar[x][chave] = null;
+          }
+        }
+        casas.aParte[chave][m] = nivel;
       }
     },
   };

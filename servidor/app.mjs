@@ -9807,12 +9807,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const casas = casasDasMarcas(j);
     const origem = origemDaArte(j.artes.find((a) => chaveDeArte(a.nome) === chave)?.itens ?? [nome], producoes.origensDasArtes(j.producao.id) ?? {});
     // a arte com o nome de outra, ou que mostra o nível da arte do roteiro com outro nome: o clique não mexe no da outra
-    if (casas.aParte[chave] || (guardado(casas, marca, chave) === null && origem && chaveDeArte(origem) !== chave && guardado(casas, marca, chaveDeArte(origem)) !== null)) {
+    if (casas.aParte[chave] || (origem && chaveDeArte(origem) !== chave && guardado(casas, marca, chaveDeArte(origem)) !== null)) {
       const antes = nivelDaArte(casas, marca, nome, origem);
       const { depois } = MARCAS_NO_ROTEIRO[marca].noNivel({ [chave]: antes }, chave, nivel);
-      // a parte, o nome deixa de ser lido: a outra marca que ele guarda vai junto
-      const doNome = Object.fromEntries(Object.keys(NIVEIS).flatMap((m) => (guardado(casas, m, chave) === null ? [] : [[m, guardado(casas, m, chave)]])));
-      if (gravar) producoes.porAParte(j.producao.id, chave, { ...(casas.aParte[chave] ?? doNome), [marca]: depois });
+      if (!gravar) return { antes, depois };
+      // a parte, o nome deixa de ser lido: as marcas que ele guardava desta arte saem dele e vão junto
+      const doNome = casas.aParte[chave] ? [] : Object.keys(NIVEIS).filter((m) => guardado(casas, m, chave) !== null);
+      producoes.porAParte(j.producao.id, chave, { ...casas.aParte[chave], ...Object.fromEntries(doNome.map((m) => [m, guardado(casas, m, chave)])), [marca]: depois });
+      for (const m of doNome) {
+        if (j.producao.roteiroId) fogoNoRoteiro(j.producao.roteiroId, chave, { nivel: NIVEIS[m].semMarca, marca: m });
+        producoes.soltarFogos(j.producao.id, chave, m);
+      }
       return { antes, depois };
     }
     if (!j.producao.roteiroId) return producoes.fogoNaProducao(j.producao.id, chave, { nivel, gravar, marca });

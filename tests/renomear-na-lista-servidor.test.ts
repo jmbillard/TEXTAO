@@ -508,8 +508,11 @@ describe('as marcas acompanham a arte (sorteio)', () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const [de, ate] = (process.env.SEMENTES ?? '1-8').split('-').map(Number);
-  const sementes = Array.from({ length: (ate ?? de) - de + 1 }, (_, i) => de + i);
+  // 1058 e 1380: o nível que passa a ficar a parte não deixa cópia no nome da arte
+  const sementes = (process.env.SEMENTES ?? '1-8,1058,1380').split(',').flatMap((faixa) => {
+    const [de, ate = de] = faixa.split('-').map(Number);
+    return Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  });
 
   it.each(sementes.flatMap((s) => [[s, 'com roteiro'], [s, 'sem roteiro']] as const))('semente %i, %s', async (semente, qual) => {
     const sorteio = sorteador(semente);
