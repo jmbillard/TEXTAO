@@ -270,7 +270,7 @@ async function noComputador(navegador, s) {
   await p.waitForTimeout(600);
   const outras = painel.locator('.ficha-filme-todas .ficha-filme-exibicoes li');
   assert.equal(await outras.count(), 2);
-  assert.match(await outras.nth(0).textContent(), /\/20\d\d.*15:10.*Temperatura Máxima.*Sem card/);
+  assert.match(await outras.nth(0).textContent(), /\/20\d\d.*15h10.*Temperatura Máxima.*Sem card/);
   assert.match(await outras.nth(1).textContent(), /Sessão de Sábado/);
   assert.ok(await outras.nth(1).isVisible(), 'as outras abrem no lugar');
   await semUnha(p, 'computador, o ver todas');
@@ -289,7 +289,7 @@ async function noComputador(navegador, s) {
   await painel.locator('.ficha-filme-sem-exibicao', { hasText: 'nenhuma exibição perto de hoje' }).waitFor();
   await painel.locator('.ficha-filme-todas .prod-mais').click();
   await painel.locator('.ficha-filme-todas .prod-mais', { hasText: '+ 1 exibição' }).waitFor();
-  assert.match(await painel.locator('.ficha-filme-todas .ficha-filme-exibicoes li').textContent(), /02:30.*Corujão/);
+  assert.match(await painel.locator('.ficha-filme-todas .ficha-filme-exibicoes li').textContent(), /2h30.*Corujão/);
   await fecharFicha(p);
   // o filme sem outra exibição
   painel = await abrirFicha(p, 'Corrida no Gelo');

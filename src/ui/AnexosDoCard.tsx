@@ -6,6 +6,8 @@ import { AvisoDeSoltar, BolinhaDeEstado, Vazio, useSeletorDeArquivos } from './p
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { ehMac } from './util';
+import { horaCurta } from '../modelo/prazo';
+import { horaEmSaoPaulo } from '../modelo/pauta';
 
 /* Os anexos do card aberto universal (#235; o protótipo aprovado): a imagem com a miniatura, o PDF e os outros
    documentos com o ícone, o nome e quem incluiu; o clique abre o arquivo (guardado pelo PROMeiro). No fim da grade, a
@@ -95,8 +97,11 @@ export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => 
   return soltando;
 }
 
-/** "29/11 14:05", no fuso de Brasília (também o histórico do filme, #216). */
-export const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+/** "29/11 14h05", no fuso de Brasília (também o histórico do filme, #216). */
+export const quando = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })} ${horaCurta(horaEmSaoPaulo(d))}`;
+};
 
 /** O quadradinho do arquivo que não é imagem: o ícone do tipo (o PDF em vermelho, o áudio, o vídeo, o documento) e, com
     `extensao`, a extensão embaixo do ícone. Nos anexos do card e no cartão do arquivo da conversa (#527). */

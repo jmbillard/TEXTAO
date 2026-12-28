@@ -31,6 +31,8 @@ import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVe
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaCurta } from '../modelo/prazo';
+import { horarioNaTela } from '../modelo/escala';
 
 /* As peças da Pauta: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
@@ -386,7 +388,7 @@ export function ItemDaPauta({ linha, abrir, comPraca = true }: { linha: LinhaDaP
  */
 export function IlhaDividida({ escala }: { escala: EscalaNaPauta | null | undefined }) {
   if (!escala?.divide.length) return null;
-  const com = escala.divide.map((d) => `${d.editor}${d.horario ? `, das ${d.horario}` : ''}`).join(' e ');
+  const com = escala.divide.map((d) => `${d.editor}${d.horario ? `, ${horarioNaTela(d.horario)}` : ''}`).join(' e ');
   return (
     <span className="pauta-ilha-dividida" role="note">
       <BolinhaDeEstado estado="falta" />
@@ -434,7 +436,7 @@ export const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quin
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** "hoje", "ontem", "amanhã" ou ''. */
 export const relativoA = (hoje: string, d: string) => (d === hoje ? 'hoje' : d === vizinho(hoje, -1) ? 'ontem' : d === vizinho(hoje, 1) ? 'amanhã' : '');
-export const turnoEscrito = (t: LinhaDaPauta['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
+export const turnoEscrito = (t: LinhaDaPauta['turno']) => (t ? `${horaCurta(t.inicio)}${t.fim ? `–${horaCurta(t.fim)}` : ''}` : '');
 
 /** A claquete aberta: a linha, o card de onde ela veio e como abre. */
 export interface ClaqueteNaTela extends ComoAbrir {
@@ -571,10 +573,10 @@ export const entradaDaPauta = (): EnderecoDaPauta => ({});
 
 /* ---------- os filtros pessoais, a cópia de reserva, o resumo do administrador e a releitura (#99) ---------- */
 
-/** "14:20" hoje; "14:20 de 26/11" em outro dia (em São Paulo). */
+/** "14h20" hoje; "14h20 de 26/11" em outro dia (em São Paulo). */
 export function horaEscrita(iso: string) {
   const d = new Date(iso);
-  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hora = horaCurta(d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   const dia = diaEmSaoPaulo(d);
   return dia === diaEmSaoPaulo() ? hora : `${hora} de ${Number(dia.slice(8))}/${dia.slice(5, 7)}`;
 }

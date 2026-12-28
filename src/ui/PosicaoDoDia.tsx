@@ -5,7 +5,7 @@
 import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nomeCurto, nomeNoDia } from '../modelo/cardResumido';
-import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
+import { horarioNaTela, horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { rotuloDaIlha, type Ilha } from '../modelo/ilhas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { infoNoPadrao } from '../modelo/pauta';
@@ -131,7 +131,7 @@ export function PosicaoDoDia({ p, dia, escala, turnos, editores, xaras, ilhas, c
         turnos={turnos}
         editores={editores}
         xaras={xaras}
-        papel={['Editor', ilha && rotuloDaIlha(ilha), p.horario].filter(Boolean).join(' · ')}
+        papel={['Editor', ilha && rotuloDaIlha(ilha), horarioNaTela(p.horario)].filter(Boolean).join(' · ')}
         soLer={!pode.escala}
         // a vaga que o Repetir deixou (#129) perde o motivo quando ganha editor
         mudar={(editor) => mudar(({ vaga, ...x }) => ({ ...x, editor, ...(vaga && !editor.trim() ? { vaga } : {}) }))}

@@ -10,13 +10,14 @@ import { partes } from './pecasDaPauta';
 import { Riscado } from './Riscado';
 import { BOLINHA_DO_DIA } from './SeletorDeDias';
 import './estadoDoDia.css';
+import { horaCurta } from '../modelo/prazo';
 
 export type Gravacao = 'gravado' | 'esperando' | 'gravando' | 'erro';
 
 /** "24/12 às 18h05", em São Paulo. */
 function quando(iso: string) {
   const { dia, hora } = diaEHoraEmSaoPaulo(iso);
-  return `${partes(dia).dia}/${partes(dia).mes + 1} às ${hora.replace(':', 'h')}`;
+  return `${partes(dia).dia}/${partes(dia).mes + 1} às ${horaCurta(hora)}`;
 }
 const linha = (h: PublicacaoDoDia) => `${quando(h.em)}${h.por ? ` por ${h.por}` : ''}${h.pendencias ? ` · ${h.pendencias} ${h.pendencias === 1 ? 'pendência ficou' : 'pendências ficaram'}` : ''}`;
 

@@ -373,7 +373,7 @@ async function noComputador(navegador, url, tema) {
   await abrirODia(p, TROCA);
   assert.equal(hash(p), `#/pauta/dia/${TROCA}`);
   const troca = p.locator(`${DIA_ABERTO}[data-coluna-dia="${TROCA}"]`);
-  assert.ok((await textos(troca.locator('.pauta-horario'))).includes('8h às 17h'), 'a troca de turno da Ana');
+  assert.ok((await textos(troca.locator('.pauta-horario'))).includes('8h–17h'), 'a troca de turno da Ana');
   await abrirODia(p, segunda === hoje ? mais(segunda, 1) : segunda);
   const diaDaCarla = segunda === hoje ? mais(segunda, 1) : segunda;
   const daCarla = celula(p, 'Carla Duarte', diaDaCarla);
@@ -1007,7 +1007,7 @@ async function oDia(navegador, url, tema, teable, api, app) {
   assert.equal((await minha.locator('h4').textContent()).trim(), 'Minha pauta');
   assert.ok(await minha.evaluate((e) => e === e.closest('.pauta-equipe').querySelector('.cartao-com-fios')), 'o primeiro cartão da Edição');
   assert.equal(await minha.locator('.cu-pessoa.voce').count(), 1);
-  assert.equal((await minha.locator('.pauta-horario').textContent()).trim(), '22h às 6h');
+  assert.equal((await minha.locator('.pauta-horario').textContent()).trim(), '22h–6h');
   assert.equal((await minha.locator('.pauta-turno-editor-meta > span').first().textContent()).trim(), 'VDI 5 · madrugada · G5');
   assert.equal((await minha.locator('.pauta-aviso-botao').textContent()).replace(/\s+/g, ' ').trim(), '⚑ 1');
   assert.deepEqual(await textos(minha.locator('.pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`]);
@@ -1020,13 +1020,13 @@ async function oDia(navegador, url, tema, teable, api, app) {
   assert.match((await textos(coluna(p, 'sem editor'))).join(), new RegExp(`^Para escalar1.*${SOBROU}`));
   // no turno agora: a barra embaixo do horário do Bruno, cheia até agora, e o leitor de tela ouve
   const doBruno = coluna(p, 'Bruno Teixeira').locator('.pauta-horario');
-  assert.equal((await doBruno.textContent()).trim(), '14h às 22h53, no turno agora');
+  assert.equal((await doBruno.textContent()).trim(), '14h–22h53, no turno agora');
   const [andou] = await doBruno.locator('.pauta-trilho').evaluateAll((es) => es.map((e) => parseFloat(e.style.getPropertyValue('--andou'))));
   assert.ok(Math.abs(andou - (90 / 533) * 100) < 1, `a barra cheia até agora (${andou})`);
   assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-trilho').count(), 0, 'a Ana já saiu: sem a barra');
   // a ilha de cada editor e o aviso de dois editores na mesma sala (a regra do Montar)
   assert.equal((await coluna(p, 'Bruno Teixeira').locator('.pauta-turno-editor-meta').textContent()).trim(), 'AVID 30');
-  assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida').textContent()).replace(/\s+/g, ' ').trim(), 'AVID 22 também com Davi Rocha, das 6h às 15h');
+  assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida').textContent()).replace(/\s+/g, ' ').trim(), 'AVID 22 também com Davi Rocha, 6h–15h');
   assert.deepEqual(await unhas(coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida')), [], 'a ilha dividida sem unha');
   // o aviso da Carla no ⚑ da linha da ilha
   assert.equal(await coluna(p, 'Carla Duarte').locator('.pauta-turno-editor-meta .pauta-aviso-botao').count(), 1);
@@ -1119,7 +1119,7 @@ async function oResumoEACopia(navegador, url, teable) {
   await p.locator('.pauta-sanfona').waitFor();
   const resumo = (await p.locator('.pauta-resumo').textContent()).replace(/\s+/g, ' ');
   // da pauta inteira, com o que ficou fora da tela (#199)
-  assert.match(resumo, /^alterada às 08:00 · \d+ sem card$/);
+  assert.match(resumo, /^alterada às 8h · \d+ sem card$/);
   assert.equal(await p.locator('.pauta-copia').count(), 0);
   // o banco do Teable cai: a página relida mostra a última cópia, com a hora dela
   teable.estado.fora = true;
@@ -1127,7 +1127,7 @@ async function oResumoEACopia(navegador, url, teable) {
     await p.reload();
     await p.locator('.pauta-sanfona').waitFor();
     await p.locator('.pauta-copia').waitFor();
-    assert.match(await p.locator('.pauta-copia').textContent(), /O banco do Teable não respondeu: esta é a cópia da pauta das \d{2}:\d{2}/);
+    assert.match(await p.locator('.pauta-copia').textContent(), /O banco do Teable não respondeu: esta é a cópia da pauta das \d{1,2}h(\d{2})?/);
     // o administrador pode tudo (#203), também montar a pauta: vê o que ficou sem editor na lista do alto
     const doDia = await editoresDoDia(p);
     assert.ok(['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte'].every((e) => doDia.includes(e)), `os editores do dia (${doDia})`);

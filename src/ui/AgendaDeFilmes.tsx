@@ -28,6 +28,7 @@ import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import { Vagas } from './vagas';
 import { usePassada } from './passadaDasTelas';
 import './agendaDeFilmes.css';
+import { horaCurta } from '../modelo/prazo';
 
 /* A agenda de filmes da aba Filmes (#169), embaixo das prévias, no padrão da Agenda (as colunas dos dias, o
    card de borda fina e o mesmo hover). Duas formas de ver, lembradas por pessoa: por data de exibição e por sessão ou
@@ -41,7 +42,7 @@ import './agendaDeFilmes.css';
    O visual (#304): o pôster parado (o tema do papel e do muro saiu: nada de colagem, cascata, balanço ou sobe e desce),
    sem moldura, com o raio do tema; embaixo, o título (até duas linhas, o nome inteiro no `title`) e a linha, numa área
    de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na
-   serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal.
+   serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22h30"). No card aberto, o pôster normal.
    O banco de filmes (#420) é a terceira forma ("por data · por sessão · banco"): o cadastro inteiro numa grade compacta,
    uma seção por pasta do caminho do filme (modelo/bancoDeFilmes.ts) que recolhe (a GradeDoBanco, a mesma do banco de
    atrações da Fila, #510); a lupa
@@ -359,7 +360,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
                     {/* a exibição que chega ou sai na releitura abre ou fecha a vaga (#261); a troca de semana é a troca (a key
                         do dia: as vagas não contam) */}
                     <Vagas key={d.dia} como="li" itens={d.itens} chave={(x) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
-                      {(x) => <PosterNaAgenda filme={x.filme} exibicao={x.exibicao} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={(origem) => abrir(x, origem)} />}
+                      {(x) => <PosterNaAgenda filme={x.filme} exibicao={x.exibicao} hoje={hoje} linha={[x.exibicao.sessao, horaNaTela(x.exibicao.hora)].filter(Boolean).join(' · ')} abrir={(origem) => abrir(x, origem)} />}
                     </Vagas>
                   </DiaDosFilmes>
                 ))}
@@ -432,7 +433,7 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: { filme: FilmeDaAgenda; exibicao
       </span>
       <span className="filme-achado-dia">
         {marca && <span className="poster-filme-rel">{marca}</span>}
-        {exibicao && [dataCurtaComDia(exibicao.dia), exibicao.hora].filter(Boolean).join(' · ')}
+        {exibicao && [dataCurtaComDia(exibicao.dia), horaNaTela(exibicao.hora)].filter(Boolean).join(' · ')}
       </span>
       <span className="prod-achado-etapa">
         <i aria-hidden="true" />
@@ -447,12 +448,14 @@ export function CapaDoFilme({ filme, grande = false }: { filme: FilmeDaAgenda; g
   return <CapaDoBanco imagem={filme.poster} icone="filme" grande={grande} />;
 }
 
-/** A data da exibição na linha do pôster, por sessão (#264, no lugar da tarja do lambe): "hoje · 22:30", "sex 27 ·
-    15:00"; sem hora, só o dia. */
+const horaNaTela = (hora: string | null) => (hora ? horaCurta(hora) : null);
+
+/** A data da exibição na linha do pôster, por sessão (#264, no lugar da tarja do lambe): "hoje · 22h30", "sex 27 ·
+    15h"; sem hora, só o dia. */
 export function dataDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca']): string {
   const d = new Date(`${e.dia}T12:00:00`);
   const dia = marca || `${DIAS_CURTOS[d.getDay()]} ${d.getDate()}`;
-  return [dia, e.hora].filter(Boolean).join(' · ');
+  return [dia, horaNaTela(e.hora)].filter(Boolean).join(' · ');
 }
 
 /** Um pôster na agenda (o `ItemDoBanco`): a capa do filme (o pôster, ou a capa reserva), parada (#304), com a etiqueta
@@ -582,7 +585,8 @@ export function CampoDoCadastro({
         onChange={(e) => setTexto(numero ? e.target.value.replace(/\D/g, '') : e.target.value)}
         onBlur={() => void salvar()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
+          // o Enter segurado no botão que abriu a ficha chega aqui repetido: não conta
+          if (e.key === 'Enter') (e.preventDefault(), e.repeat || (e.target as HTMLInputElement).blur());
           if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setTexto(valor));
         }}
       />
@@ -747,7 +751,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
             {dataCurtaComDia(e.dia)}
             {e.dia.slice(0, 4) !== hoje.slice(0, 4) && `/${e.dia.slice(0, 4)}`}
           </b>
-          {e.hora && <span> · {e.hora}</span>}
+          {e.hora && <span> · {horaCurta(e.hora)}</span>}
           {rel && <span className="ficha-filme-rel">{rel}</span>}
         </span>
         <span className="ficha-filme-sessao">

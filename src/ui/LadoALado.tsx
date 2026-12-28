@@ -6,6 +6,8 @@ import { rotuloDaIlha } from '../modelo/ilhas';
 import { ParadoNaTroca } from './LugarGuardado';
 import { partes } from './pecasDaPauta';
 import './ladoALado.css';
+import { horaCurta } from '../modelo/prazo';
+import { horaEmSaoPaulo } from '../modelo/pauta';
 
 /* A semana lado a lado com a planilha (#133): na tela de montar, acima da grade, a faixa que compara o dia montado no
    PROMeiro com a foto mais nova da planilha do mesmo dia (que o n8n manda de hora em hora). Diz de quando é a foto e
@@ -13,7 +15,7 @@ import './ladoALado.css';
    que só um lado tem, e quem está fora só de um lado) e, à parte, a foto crua, como a planilha estava. A comparação é
    refeita com o que está sendo digitado (o servidor manda o que leu da foto). Só lê: nada vai para a planilha. */
 
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', 'h');
+const hora = (iso: string) => horaCurta(horaEmSaoPaulo(new Date(iso)));
 const diaMes = (iso: string) => {
   const p = partes(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }));
   return `${p.dia}/${p.mes + 1}`;

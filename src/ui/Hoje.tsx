@@ -12,7 +12,7 @@ import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
+import { horaCurta, diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
@@ -245,7 +245,7 @@ function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): Paut
 /** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
 const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'de folga', 'sem-padrao': 'sem escala' } as const;
 /** As horas do turno de hoje ("7h–16h"; sem horário, o nome do turno) ou o motivo de não estar. */
-const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${d.inicio}–${d.fim}` : d.turno) : FORA_ESCRITO[d.motivo]);
+const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${horaCurta(d.inicio)}–${horaCurta(d.fim)}` : d.turno) : FORA_ESCRITO[d.motivo]);
 
 /** O dia da pessoa d'A equipe hoje: o turno com as horas ("Manhã, 7h–16h"), a folga, as férias, o dia fora do padrão. */
 const diaEscritoDaPessoa = (d: DiaDaPessoa) => (d.trabalha && d.inicio && d.fim ? `${d.turno}, ${horasOuMotivo(d)}` : horasOuMotivo(d));

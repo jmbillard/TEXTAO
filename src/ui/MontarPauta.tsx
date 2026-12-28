@@ -4,7 +4,7 @@ import { useApelidos } from '../dados/apelidos';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { xarasDe } from '../modelo/cardResumido';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semAsClaquetes, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
-import { demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala, type TurnoDaEscala } from '../modelo/escala';
+import { horarioNaTela, demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala, type TurnoDaEscala } from '../modelo/escala';
 import { juntarODia } from '../modelo/juntarODia';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveNoDia, cruzarComAProducao, diaDaPautaAgora, diaVizinho, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
@@ -1084,10 +1084,10 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                             recebe={recebe}
                             acao={
                               arrastado?.tipo === 'pessoa' ? (
-                                `solte aqui: uma posição nova, ${t.horario}`
+                                `solte aqui: uma posição nova, ${horarioNaTela(t.horario)}`
                               ) : (
                                 pode.escala && (
-                                  <BotaoDeIncluir title={`Uma posição nova na ${t.nome.toLowerCase()}, ${t.horario}`} aria-label={`Nova posição na ${t.nome.toLowerCase()}, ${t.horario}`} onClick={() => novaPosicao(t)}>
+                                  <BotaoDeIncluir title={`Uma posição nova na ${t.nome.toLowerCase()}, ${horarioNaTela(t.horario)}`} aria-label={`Nova posição na ${t.nome.toLowerCase()}, ${horarioNaTela(t.horario)}`} onClick={() => novaPosicao(t)}>
                                     + posição
                                   </BotaoDeIncluir>
                                 )

@@ -39,12 +39,12 @@ describe('a linha do tempo da Produção', () => {
       ev('arte-marcada', em(26, 14), { depois: 'B' }),
       ev('arte-marcada', em(26, 14, 5), { depois: 'C' }),
     ];
-    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['1 arte marcada', 'Rafael saiu 26/11 13h00', '3 artes marcadas']);
+    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['1 arte marcada', 'Rafael saiu 26/11 13h', '3 artes marcadas']);
   });
 
   it('o dia aparece de novo quando a próxima frase é de outro dia', () => {
     const eventos = [ev('criada', em(25, 18, 30)), ev('designer-entrou', em(26, 9, 5), { depois: 'Bia' }), ev('arquivada', em(30, 8), { antes: 'entregue', depois: 'arquivada' }), ev('desarquivada', em(1, 9, 0, 12), { antes: 'arquivada', depois: 'entregue' })];
-    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['entrou 25/11 18h30', 'Bia pegou 26/11 9h05', 'arquivada 30/11 8h00', 'desarquivada 1/12 9h00']);
+    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['entrou 25/11 18h30', 'Bia pegou 26/11 9h05', 'arquivada 30/11 8h', 'desarquivada 1/12 9h']);
   });
 
   it('as voltas de etapa e os campos mudados, em português do dia a dia', () => {
@@ -59,13 +59,13 @@ describe('a linha do tempo da Produção', () => {
       ev('campo', em(26, 10, 5), { campo: 'entrega', antes: em(27, 18), depois: null }),
     ];
     expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual([
-      'voltou para a produção 26/11 9h00',
+      'voltou para a produção 26/11 9h',
       'voltou para a entrada 9h10',
       'prioridade alta 9h20',
       'complexidade média 9h30',
       'praça SP 9h40',
-      'prazo 27/11 18h00',
-      'sem prioridade 10h00',
+      'prazo 27/11 18h',
+      'sem prioridade 10h',
       'sem prazo',
     ]);
   });

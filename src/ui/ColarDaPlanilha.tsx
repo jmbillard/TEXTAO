@@ -4,7 +4,7 @@ import { aplicarOColado, demandasQueEntram, lerOColado, type BlocoDoColado } fro
 import { quaisCasam } from '../dados/armazenamento';
 import { nomeDoTipo, type Ausencia } from '../modelo/ausencias';
 import { rotuloDaIlha } from '../modelo/ilhas';
-import { lerDemanda, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
+import { horarioNaTela, lerDemanda, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { Icone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './colarDaPlanilha.css';
@@ -224,7 +224,7 @@ function BlocoLido({ b, dados, casa, resposta, responder }: { b: BlocoDoColado; 
         ) : (
           <strong>{nome || 'vaga'}</strong>
         )}
-        <span className="colar-onde">{[ilha ? rotuloDaIlha(ilha) : '', b.horario.padrao || (b.ausencia ? '' : b.horario.escrito)].filter(Boolean).join(' · ')}</span>
+        <span className="colar-onde">{[ilha ? rotuloDaIlha(ilha) : '', horarioNaTela(b.horario.padrao || (b.ausencia ? '' : b.horario.escrito))].filter(Boolean).join(' · ')}</span>
       </div>
       {pergunta && (
         <div className="colar-pergunta" role="group" aria-label={`Quem é “${b.editor.escrito}”?`}>
