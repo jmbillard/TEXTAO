@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CabecalhoDoAprovador } from '../src/ui/AprovacaoDoRoteiro';
 import { describe, expect, it } from 'vitest';
 import { ehReaprovacao, faltaParaMandar, fraseDaIda, motivoDaFalta, motivoLimpo, paraAprovar, podeNaAprovacao, resumoDaAprovacao, textoParaAprovar, transicao, type PassoDaAprovacao } from '../src/modelo/aprovacao';
 import { roteirosDoRedator, type RoteiroNoHoje } from '../src/modelo/hoje';
@@ -91,5 +94,13 @@ describe('#433: o que o roteiro precisa para ir para aprovação, e a reaprovaç
     expect(ehReaprovacao(resumoDaAprovacao([passo('mandou'), passo('aprovou', lia), passo('mudou')]))).toBe(true);
     // aprovado de novo, já não espera a resposta
     expect(ehReaprovacao(resumoDaAprovacao([passo('mandou'), passo('aprovou', lia), passo('mudou'), passo('aprovou', lia)]))).toBe(false);
+  });
+});
+
+describe('o cabeçalho de quem aprova', () => {
+  it('com o tempo do texto, a duração aparece uma vez só', () => {
+    const editor = { isDestroyed: false, state: {}, getJSON: () => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] }), on: () => {}, off: () => {} };
+    const html = renderToStaticMarkup(createElement(CabecalhoDoAprovador, { editor: editor as never, pronto: false, meta: { titulo: 'CHAMADA', praca: 'RJ', duracaoAlvoSeg: 30 }, leitura: null }));
+    expect(html.replace(/&#x27;/g, "'").replace(/<[^>]+>/g, ' ').match(/30''/g)).toHaveLength(1);
   });
 });

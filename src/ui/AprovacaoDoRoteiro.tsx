@@ -261,7 +261,8 @@ export function CabecalhoDoAprovador({ editor, pronto, meta, leitura }: { editor
           <ClaqueteSemQuebrar claquete={meta.titulo.trim() || 'sem claquete'} />
         </b>
         <span>{praca || 'sem praça'}</span>
-        <span>{meta.duracaoAlvoSeg ? comoDuracao(meta.duracaoAlvoSeg) : 'sem duração'}</span>
+        {/* com o tempo do texto ao lado ("8'' de 30''"), a duração não se repete */}
+        {!(doc && meta.duracaoAlvoSeg) && <span>{meta.duracaoAlvoSeg ? comoDuracao(meta.duracaoAlvoSeg) : 'sem duração'}</span>}
         {doc && (
           <span className="faixa-tempo">
             <Icone nome="relogio" tam={13} traco={2} /> <TempoEmNumero segundos={tempoDaChamada(doc).segundos} duracao={duracaoDaChamada(meta.duracaoAlvoSeg ?? null, doc)} />
