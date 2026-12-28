@@ -7,7 +7,7 @@ import { EXIBICOES, quemNoRoteiro, type AreaDosRoteiros, type Exibicao } from '.
 import { CICLO, frasesDoCiclo, type CicloDoRoteiro, type EstadoDoCiclo as Estado } from '../modelo/cicloDoRoteiro';
 import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
 import { Icone, type NomeIcone } from './icones';
-import { atalho, ehMac, plural, trocarComTransicao } from './util';
+import { dataCurtaComDia, atalho, ehMac, plural, trocarComTransicao } from './util';
 import './areas.css';
 import { AbaDaLista, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
@@ -146,13 +146,16 @@ const estadoDe = (r: MeuRoteiro): Estado => r.ciclo?.estado ?? 'revisao';
 
 const ICONE_DA_EXIBICAO: Record<Exibicao, NomeIcone> = { dia: 'calendario', quadro: 'quadro', estado: 'lista' };
 const OPCOES_DA_EXIBICAO: readonly OpcaoDoSeletor<Exibicao>[] = EXIBICOES.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONE_DA_EXIBICAO[e.id]} tam={14} traco={2} /> }));
-const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-/** A data de exibição curta: "qui, 3/12"; sem data completa, "sem data". */
-function diaCurto(iso: string | undefined) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso ?? '')) return 'sem data';
-  const [a, m, d] = (iso as string).split('-').map(Number);
-  return `${DIAS_CURTOS[new Date(a, m - 1, d).getDay()]}, ${d}/${m}`;
-}
+/** A data de exibição curta, como na Fila e na claquete: "qui, 03/12"; sem data completa, "sem data". */
+const diaCurto = (iso: string | undefined) => dataCurtaComDia(iso ?? '') || 'sem data';
+/** As partes separadas por "·", sem o ponto sobrando no fim ou no começo da linha que quebra (areas.css). */
+const Partes = ({ itens }: { itens: (string | undefined)[] }) => (
+  <span className="com-pontos">
+    {itens.filter(Boolean).map((t) => (
+      <span key={t}>{t}</span>
+    ))}
+  </span>
+);
 /** Os roteiros de um estado, na ordem da lista (pela data de exibição); os que já foram ao ar, o mais recente primeiro. */
 function doEstado(roteiros: MeuRoteiro[], estado: Estado) {
   const deles = roteiros.filter((r) => estadoDe(r) === estado);
@@ -382,13 +385,9 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
           <span className="ficha-ciclo">
             <EstadoDoCiclo ciclo={r.ciclo} />
             {passos.length > 0 && (
-              <small className="passos-ciclo">
-                {/* cada passo inteiro numa linha: a quebra fica entre eles, nunca no meio da data */}
-                {passos.map((f, i) => (
-                  <span key={f}>
-                    {i > 0 && ' · '}
-                    <span className="passo-ciclo">{f}</span>
-                  </span>
+              <small className="passos-ciclo com-pontos">
+                {passos.map((f) => (
+                  <span key={f} className="passo-ciclo">{f}</span>
                 ))}
               </small>
             )}
@@ -426,10 +425,8 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const cartao = (r: MeuRoteiro) => (
     <li key={r.id} className="cartao-meu" data-estado={estadoDe(r)} {...abreCom(r)}>
       <b>{nomeNaFicha(r)}</b>
-      <span>
-        {[r.meta.programa, diaCurto(r.meta.dataExibicao)].filter(Boolean).join(' · ')}
-      </span>
-      {(r.nArtes > 0 || quem(r)) && <span>{[contaDasArtes(r), quem(r)].filter(Boolean).join(' · ')}</span>}
+      <Partes itens={[r.meta.programa, diaCurto(r.meta.dataExibicao)]} />
+      {(r.nArtes > 0 || quem(r)) && <Partes itens={[contaDasArtes(r), quem(r)]} />}
       {r.daArte?.length > 0 && <small className="com-quem">com {r.daArte.join(' e ')}</small>}
     </li>
   );

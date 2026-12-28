@@ -103,6 +103,11 @@ describe('o ciclo com a aprovação do roteiro (#425)', () => {
     expect(c.estado).toBe('aprovacao');
     expect(situacoes(escrito(ap('em-aprovacao')))).toMatchObject({ escrevendo: 'feito', aprovacao: 'agora', corrigir: 'depois', aprovado: 'depois' });
     expect(frasesDoCiclo(c.passos)).toContain('mandou para aprovar 26/11, 10h');
+    // voltou e foi mandado de novo: a correção, mais antiga, vem antes
+    expect(frasesDoCiclo([
+      { id: 'aprovacao', nome: '', situacao: 'feito', quando: '2026-12-23T14:30:00-03:00' },
+      { id: 'corrigir', nome: '', situacao: 'feito', quando: '2026-12-23T09:50:00-03:00' },
+    ])).toEqual(['para corrigir 23/12, 9h50', 'mandou para aprovar 23/12, 14h30']);
   });
 
   it('reprovado, está Para corrigir; aprovado de primeira pula o Para corrigir', () => {
