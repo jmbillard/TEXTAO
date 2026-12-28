@@ -617,7 +617,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
   const caixaEmVolta = ancora && dentro ? botao.current?.closest<HTMLElement>(dentro) : null;
   const naCaixa = caixaEmVolta && botao.current ? { caixa: caixaEmVolta, de: botao.current } : undefined;
   return (
-    <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar}>
+    <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar} onKeyDown={umEnterPorDecisao}>
       <button
         ref={botao}
         type="button"
@@ -631,7 +631,8 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
         disabled={disabled}
         onClick={(e) => {
           if (ancora) return fechar(); // #509: o clique no botão que abriu fecha (o pointerdown dele não fecha)
-          if (performance.now() - fechouEm.current < 250) return;
+          // só o clique do ponteiro pode ser o que acabou de fechar; o do teclado (`detail` 0) sempre abre
+          if (e.detail && performance.now() - fechouEm.current < 250) return;
           setAncora(e.currentTarget.getBoundingClientRect());
         }}
       >
