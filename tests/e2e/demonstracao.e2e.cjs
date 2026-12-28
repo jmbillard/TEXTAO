@@ -1194,7 +1194,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
   await pc.p.click('.perfil-botao');
   await pc.p.locator('.perfil-painel [data-tour="desta-tela"]').click();
   assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
-  assert.equal(await pc.p.locator('.perfil-painel').count(), 0, 'o menu do perfil fecha ao abrir o tour');
+  assert.equal(await pc.p.locator('.perfil-painel:not([inert])').count(), 0, 'o menu do perfil fecha ao abrir o tour');
   await pc.ctx.close();
   // no celular: o "?" não aparece, e o menu do perfil reabre o tour da tela (o Hoje, as Produções e a Fila)
   for (const [tela, hash, primeiro] of [['o Hoje', '', 'dia'], ['as Produções', '#/designer/producoes', 'visoes'], ['a Fila', '#/designer', null]]) {

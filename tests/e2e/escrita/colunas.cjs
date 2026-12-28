@@ -448,7 +448,7 @@ async function principal() {
     }
     await marina.p.waitForFunction(() => window.__copiado !== null && window.__impressoes === 1, null, { timeout: 3000 });
     assert.equal(typeof (await marina.p.evaluate(() => window.__copiado)), 'string', 'a lista de artes copiada');
-    assert.equal(await marina.p.locator('.escrita-menu .menu').count(), 0, 'o menu fecha depois de cada saída');
+    assert.equal(await marina.p.locator('.escrita-menu .menu:not([inert])').count(), 0, 'o menu fecha depois de cada saída');
     console.log('ok: o .docx em colunas é a tabela, e o "···" leva os dados (.json), a lista de artes e a impressão');
 
     // a Folha em texto corrido: dentro da Folha, a Dock troca as colunas pelo texto, sem sair
