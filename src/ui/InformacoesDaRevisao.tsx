@@ -6,7 +6,7 @@ import { artesDosCards } from '../dados/artesDoCardNoServidor';
 import { contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
-import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { pessoaPeloNome } from '../modelo/cardResumido';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -142,10 +142,7 @@ interface PropsDoRedator {
 }
 
 /** A pessoa pelo nome, com o e-mail (a cor) e o papel quando o PROMeiro sabe. */
-const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard => {
-  const p = (lida?.pessoas ?? []).find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
-  return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
-};
+const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard => pessoaPeloNome(lida?.pessoas ?? [], nome, papel);
 
 /**
  * O andamento da Produção na lateral (#240, #343): o estado no topo ("Produzindo · no Trello") e, embaixo, a linha do
