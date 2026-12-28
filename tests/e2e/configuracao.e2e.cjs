@@ -1807,7 +1807,7 @@ async function pessoas(navegador, url, app, tema) {
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
   // a aba e o cartão contam as mesmas pessoas: quem tem papel
-  const noCartao = (await p.locator('[data-secao="quem-usa"] .cfg-secao-conta').first().textContent()).match(/\d+/)[0];
+  const noCartao = (await p.locator('[data-secao="pessoas"] .cabeca-que-recolhe .prod-conta, [data-secao="pessoas"] .prod-conta').first().textContent()).match(/\d+/)[0];
   assert.equal((await abas.first().textContent()).match(/\d+/)[0], noCartao);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
@@ -4595,6 +4595,48 @@ async function auditoriaDeUi(navegador, url) {
 }
 
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
+/** A passada de UI (28/12/2026): o que se mede no lugar certo, sem mexer em nada. */
+async function alinhamentoDaPassada(navegador, url) {
+  const em = async (largura, hash, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash });
+    await p.locator(pronto).first().waitFor();
+    await medir(p);
+    assert.deepEqual(erros, [], `passada ${hash}: erros na página`);
+    await ctx.close();
+  };
+  const centro = (l, eixo) => l.first().evaluate((e, eixo) => { const r = e.getBoundingClientRect(); return eixo === 'x' ? r.left + r.width / 2 : r.top + r.height / 2; }, eixo);
+  // no tablet, a pílula da pauta do cartão do Teams cabe inteira
+  await em(820, '#/configuracao/edicao', '.cfg-teams-h', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-teams-h .escolha-no-balao-valor').evaluateAll((vs) => vs.filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent)), []);
+  });
+  // a lixeira das Etiquetas na mesma vertical das outras listas
+  await em(1440, '#/configuracao/edicao', '.cfg-etiqueta-tirar', async (p) => {
+    const da = await centro(p.locator('.cfg-etiqueta-tirar'), 'x');
+    assert.ok(Math.abs(da - (await centro(p.locator('ul.cfg-turnos .cfg-turno button[aria-label^="Tirar"]'), 'x'))) <= 1, 'a lixeira fora da coluna');
+  });
+  // no celular, o título que cabe fica numa linha
+  await em(390, '#/configuracao/edicao', '.cfg-secao h2.titulo-da-agenda', async (p) => {
+    for (const nome of ['Turnos da edição', 'Etiquetas da edição', 'Códigos de versão']) assert.ok((await p.locator('.cfg-secao h2.titulo-da-agenda', { hasText: nome }).boundingBox()).height < 40, `${nome} em duas linhas`);
+  });
+  await em(1440, '#/configuracao/portainer', '.cfg-port .cfg-secao', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-port .cfg-secao').evaluateAll((ss) => ss.slice(1).map((s, i) => Math.round(s.getBoundingClientRect().top - ss[i].getBoundingClientRect().bottom))), [20, 20]);
+  });
+  await em(1440, '#/configuracao/pessoas', '.cfg-tp-linha input.cfg-marca', async (p) => {
+    assert.equal(await p.locator('.cfg-filtro', { hasText: 'Todos' }).evaluate((e) => getComputedStyle(e, '::after').content), 'none', 'o "Todos" não tem filtro a tirar');
+    const linha = p.locator('.cfg-tp-linha', { has: p.locator('input.cfg-marca') }).first();
+    assert.ok(Math.abs((await centro(linha.locator('input.cfg-marca'), 'y')) - (await centro(linha.locator('.c-nome b'), 'y'))) <= 0.5, 'a caixinha fora do meio do nome');
+  });
+  // os rótulos do editor da praça numa altura só
+  await em(1440, '#/configuracao/trello', 'button.cfg-nome-da-praca', async (p) => {
+    await p.locator('button.cfg-nome-da-praca').first().click();
+    await p.locator('.cfg-identidade').first().waitFor();
+    await p.waitForTimeout(500);
+    const topos = await p.locator('.cfg-identidade').first().evaluate((e) => [...e.children].map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
+    assert.equal(new Set(topos).size, 1, topos.join(', '));
+  });
+  console.log('ok: a passada: a pílula do Teams, a lixeira, os títulos no celular, o vão do Portainer, o "Todos", a caixinha e o editor da praça');
+}
+
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
 /* ---------- os palcos dos cenários que só consultam (#411) ---------- */
@@ -4736,6 +4778,7 @@ async function principal() {
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
     if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
+    if (rodar('alinhamentoDaPassada')) await alinhamentoDaPassada(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);
