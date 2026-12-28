@@ -3774,7 +3774,7 @@ async function semanaDoCartao(secao, onde) {
     const fundo = getComputedStyle(grade.querySelector('.cfg-arte-linha:not(.cabeca) .cfg-arte-quem')).backgroundColor;
     const esmaece = getComputedStyle(grade).maskImage;
     grade.scrollLeft = 0;
-    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
+    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
   assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
   assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);

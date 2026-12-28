@@ -5,7 +5,6 @@
 .cfg-arte-semana { display: grid; gap: 8px; min-width: 0; }
 .cfg-arte-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cfg-arte-nav h3 { margin: 0 8px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-arte-periodo { font: 400 17px/1 var(--serifa); color: var(--tinta); }
 .cfg-arte-periodo .p-mes.apagado { opacity: 0; }
 .cfg-arte-semana[aria-busy='true'] .cfg-arte-celula .desliza { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 .cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -23,7 +22,7 @@
 .cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-arte-dia-num { margin: 0 4px 0 2px; }
 .cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
-.cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra); }
+.cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra-tinta); }
 .cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
 .cfg-arte-celula { display: flex; min-width: 0; }
 /* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */
@@ -45,7 +44,7 @@
 /* você, em destaque (#320): a linha no fundo levemente tingido e o nome na cor de destaque */
 .cfg-arte-linha.voce { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
 .cfg-arte-linha.voce .cfg-arte-quem { color: var(--ultra-tinta, var(--ultra)); }
-.cfg-arte-quem .pauta-avatar { flex: none; margin-right: 8px; }
+.cfg-arte-quem .pauta-avatar, .cfg-arte-quem .cu-bolinha { flex: none; margin-right: 8px; }
 .cfg-arte-quem-nome { min-width: 0; overflow-wrap: anywhere; }
 /* os 2 px antes do "você" são um espaço, e não margem: na quebra ele some, o "você" começa no x do nome, e a largura
    do nome não muda */

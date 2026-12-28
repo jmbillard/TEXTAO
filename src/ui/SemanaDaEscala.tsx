@@ -4,10 +4,9 @@ import { diasDaEscalaDesde, segundasDosDias, semanaVizinha } from '../modelo/pau
 import { CabecaDoDia } from './SanfonaDaSemana';
 import { periodoPorExtenso } from './fila';
 import { useGestoDaSemana } from './gestoDaSemana';
-import { Icone } from './icones';
 import { BolinhaDeEstado, DivisoriaRecolhivel } from './pecas';
 import { Vagas } from './vagas';
-import { PeriodoQueConta, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
+import { PeriodoQueConta, SetasDoPeriodo, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
 import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia } from './trocaDaPauta';
 import { useSemanaPedida } from './trocaDeSemana';
 import { LugarGuardado } from './LugarGuardado';
@@ -100,19 +99,22 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
     <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz} aria-busy={!lida}>
       <div className="cfg-arte-nav">
         {titulo && <h3>{titulo}</h3>}
-        <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(inicio, -1))}>
-          <Icone nome="voltar" tam={15} traco={2.2} />
-        </button>
-        <span className="cfg-arte-periodo" aria-hidden="true">
-          <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
+        {/* as setas e o período da Agenda e da Sua semana, na ponta */}
+        <span className="semana-nav">
+          <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />
+          <SetasDoPeriodo
+            periodo={
+              <b className="cfg-arte-periodo" aria-hidden="true">
+                <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
+              </b>
+            }
+            anterior={() => irPara(semanaVizinha(inicio, -1))}
+            proxima={() => irPara(semanaVizinha(inicio, 1))}
+          />
         </span>
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}
         </span>
-        <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(inicio, 1))}>
-          <Icone nome="direita" tam={15} traco={2.2} />
-        </button>
-        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />
       </div>
       <LugarGuardado segura={!troca.assentou}>
         <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
