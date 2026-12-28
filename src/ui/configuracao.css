@@ -985,9 +985,9 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-tabela-padrao .cfg-tp-linha:hover { background: none; }
 .cfg-escala-arte .sua-semana.cfg-parte { padding-top: 14px; }
 /* o rótulo e o período na mesma linha de base; os botões, mais altos, no meio dela */
-.cfg-escala-arte .cfg-arte-nav { align-items: baseline; }
-.cfg-escala-arte .cfg-arte-nav > .botao-icone { align-self: center; margin-block: -8px; }
-.cfg-escala-arte .cfg-arte-nav > .voltar-hoje { margin-block: -4px; }
+.cfg-escala-arte .cfg-arte-nav { align-items: center; }
+.cfg-escala-arte .cfg-arte-nav .semana-setas > .botao-icone { margin-block: -8px; }
+.cfg-escala-arte .cfg-arte-nav .voltar-hoje { margin-block: -4px; }
 .cfg-escala-arte .cfg-arte-nav h3 { font: 600 14.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
 .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
 /* no computador, a semana que não cabe no cartão rola dentro dele, com a borda da matriz dos papéis: esmaece enquanto há
@@ -1040,7 +1040,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* na janela de 601 px, as duas setas da semana na mesma linha da data */
 @container corpo-do-grupo (max-width: 300px) {
   .cfg-escala-arte .cfg-arte-nav { column-gap: 0; }
-  .cfg-escala-arte .cfg-arte-nav > .botao-icone { width: 26px; }
+  .cfg-escala-arte .cfg-arte-nav .semana-setas { gap: 0; }
+  .cfg-escala-arte .cfg-arte-nav .semana-setas > .botao-icone { width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cfg-dia-do-padrao { transition: none; }
