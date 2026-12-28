@@ -43,6 +43,9 @@ const foraDoPrototipo = {
 // protótipo importa os dois antes do main.tsx dele; o estilos.css continua vindo pelo montar.mjs, antes de tudo.
 const ENTRADA = '\0prototipo-entrada';
 const VOCABULARIO = '\0prototipo-vocabulario';
+// A tela inteira do app no protótipo: com um servidor.ts na pasta (o servidor de mentira: responde o fetch com os dados
+// inventados, antes de qualquer peça carregar), o main.tsx exporta uma função que recebe o `conectar` do app e monta a tela.
+const SERVIDOR = join(pasta, 'servidor.ts');
 const naOrdemDoApp = {
   name: 'prototipo-css-na-ordem-do-app',
   resolveId: (id) => (id === ENTRADA || id === VOCABULARIO ? id : null),
@@ -53,7 +56,9 @@ const naOrdemDoApp = {
     if (id === VOCABULARIO)
       return [`import { registrarVocabulario } from ${JSON.stringify(join(RAIZ, 'src', 'modelo', 'vocabularios.ts'))};`, `import vocabulario from ${JSON.stringify(vocabulario)};`, 'registrarVocabulario(vocabulario);'].join('\n');
     if (id !== ENTRADA) return null;
-    return [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), ...(existsSync(vocabulario) ? [VOCABULARIO] : []), join(pasta, 'main.tsx')].map((f) => `import ${JSON.stringify(f)};`).join('\n');
+    const daOrdem = [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), ...(existsSync(vocabulario) ? [VOCABULARIO] : []), ...(existsSync(SERVIDOR) ? [] : [join(pasta, 'main.tsx')])].map((f) => `import ${JSON.stringify(f)};`).join('\n');
+    if (!existsSync(SERVIDOR)) return daOrdem;
+    return [`import ${JSON.stringify(SERVIDOR)};`, daOrdem, `import { conectar } from ${JSON.stringify(join(RAIZ, 'src', 'dados', 'armazenamento.ts'))};`, `import montarATela from ${JSON.stringify(join(pasta, 'main.tsx'))};`, 'montarATela(() => conectar(null));'].join('\n');
   },
 };
 const temp = mkdtempSync(join(tmpdir(), 'prototipo-'));

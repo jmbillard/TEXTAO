@@ -72,6 +72,8 @@ export const comONomeDaEtapa = (col: ColunaDoQuadro, buscando: boolean): boolean
 export interface OrdemDaColuna {
   livre?: string[];
   sentido?: Sentido;
+  /** a data mais antiga primeiro: os dias vencidos, hoje, amanhã e os seguintes (não se guarda: vem da coluna) */
+  vencidosNaFrente?: boolean;
 }
 
 /** O instante de cada card na coluna dele: a Entrada pela entrada, a Produzindo pelo prazo (sem ele, a exibição), a
@@ -89,13 +91,14 @@ const instante = (iso: string) => Date.parse(SO_O_DIA.test(iso) ? `${iso}T12:00:
     último primeiro; o prazo mais perto primeiro); o crescente, o contrário. Sem data, sempre no fim. Na mesma data, a
     ordem dos cards (`ordemDosCards`), e não a da lista que chegou: a vaga de chegada do arrasto (o card posto no fim da
     lista) fica no lugar em que o card fica depois de largado. */
-export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido | undefined, hoje: string): CardDaProducao[] {
+export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido | undefined, hoje: string, vencidosNaFrente = false): CardDaProducao[] {
   const agora = Date.parse(`${hoje}T23:59:59-03:00`);
   const perto = (c: CardDaProducao) => {
     const d = dataDoCard(c);
     if (!d) return null;
     const t = instante(d);
-    return t <= agora ? t : 2 * agora - t;
+    // com os vencidos na frente, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes
+    return !vencidosNaFrente && t <= agora ? t : 2 * agora - t;
   };
   return [...cards].sort((a, b) => {
     const x = perto(a);
@@ -108,14 +111,14 @@ export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido
 /** Os cards na ordem livre da coluna: os que ela ainda não tem (o novo, o que chegou de outra coluna) no topo, na
     ordem da data; os outros, na ordem que a pessoa deixou. */
 export function naOrdemLivre(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): CardDaProducao[] {
-  const pelaData = naOrdemDaData(cards, ordem.sentido, hoje);
+  const pelaData = naOrdemDaData(cards, ordem.sentido, hoje, ordem.vencidosNaFrente);
   if (!ordem.livre) return pelaData;
   const pos = new Map(ordem.livre.map((id, i) => [id, i]));
   return [...pelaData.filter((c) => !pos.has(c.id)), ...cards.filter((c) => pos.has(c.id)).sort((a, b) => pos.get(a.id)! - pos.get(b.id)!)];
 }
 
 /** O "ordenar pela data" do menu ⋮: a ordem da data, uma vez, e a ordem continua livre. */
-export const ordenarPelaData = (cards: readonly CardDaProducao[], sentido: Sentido, hoje: string): OrdemDaColuna => ({ sentido, livre: naOrdemDaData(cards, sentido, hoje).map((c) => c.id) });
+export const ordenarPelaData = (cards: readonly CardDaProducao[], sentido: Sentido, hoje: string, vencidosNaFrente = false): OrdemDaColuna => ({ sentido, livre: naOrdemDaData(cards, sentido, hoje, vencidosNaFrente).map((c) => c.id) });
 
 /** A ordem nova da coluna com o card posto antes de `antes` (null: no fim). */
 export function comOCardAntes(ids: readonly string[], id: string, antes: string | null): string[] {
@@ -139,7 +142,7 @@ export interface SubgrupoNaColuna {
     de antes, `diaNaColuna`); em Produzindo e no filme, o "sem data". */
 export function porDia(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
   const dias = new Map<string | null, CardDaProducao[]>();
-  for (const c of naOrdemDaData(cards, ordem.sentido, hoje)) {
+  for (const c of naOrdemDaData(cards, ordem.sentido, hoje, ordem.vencidosNaFrente)) {
     const d = dataDoCard(c);
     const semData = c.etapa === 'produzindo' || ehCardDeFilme(c);
     const dia = d ? diaDoPrazo(d) : semData ? null : hoje;

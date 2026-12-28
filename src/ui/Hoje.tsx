@@ -4,7 +4,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, comAEquipeNaPrimeira, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -12,12 +12,12 @@ import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
+import { diaComASemana, diaEscrito, hojeEmSaoPaulo, horaCurta } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
-import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
+import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, repeteAClaquete, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
@@ -46,10 +46,10 @@ import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
 import { EscolherDestino } from './ColunaDaPauta';
-import { turnoEscrito } from './pecasDaPauta';
 import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
+import { useMedia } from './useMedia';
 import { maisDoCard } from '../modelo/cardDasProducoes';
 import { diasDaSuaSemana, pedeASuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
@@ -153,7 +153,7 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
   const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${agoraSemRodeio(mexido)}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
-  const atracao = [r.atracao, r.praca].filter(Boolean).join(' · ');
+  const atracao = repeteAClaquete(r.atracao, r.claquete) ? '' : [r.atracao, r.praca].filter(Boolean).join(' · ');
   return (
     <div
       className="prod-card item hoje-roteiro"
@@ -241,6 +241,9 @@ function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): Paut
 }
 
 /* ---------- os blocos do Produtor do design (#274) ---------- */
+
+/** O turno de hoje no formato da data e da Sua semana: "8h–17h". */
+const turnoCurto = (t: PautaDoEditorNoHoje['turno']) => (t ? [t.inicio, t.fim].filter(Boolean).map(horaCurta).join('–') : '');
 
 /** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
 const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'de folga', 'sem-padrao': 'sem escala' } as const;
@@ -583,7 +586,16 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
-export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irDoBlocoPendencias, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irDoBlocoPendencias?: IrDoBlocoPendencias; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
+/** As mudanças de layout do protótipo `passada-do-dia`, cada uma à parte: A equipe hoje e as Ausências dos produtores na
+    primeira coluna; em Hoje na edição, a claquete uma vez só; a barrinha da equipe numa coluna; e, no celular, o botão
+    ao lado do texto do item. */
+export type PropostaDoHoje = 'primeira-coluna' | 'claquete-uma-vez' | 'barra-na-coluna' | 'botao-ao-lado';
+const SEM_PROPOSTAS: readonly PropostaDoHoje[] = [];
+/** O arranjo numa coluna só (hoje.css). */
+const NUMA_COLUNA = '(max-width: 767px)';
+
+export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irDoBlocoPendencias, producoes, propostas = SEM_PROPOSTAS }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irDoBlocoPendencias?: IrDoBlocoPendencias; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void; /** as mudanças de layout do protótipo `passada-do-dia` ligadas nesta tela */ propostas?: readonly PropostaDoHoje[] }) {
+  const numaColuna = useMedia(NUMA_COLUNA);
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
@@ -901,7 +913,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   // os do Produtor da edição (#275)
   const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
-  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao));
+  // a claquete atrasada e sem editor já tem o Distribuir na linha dela: sai do Sobrou
+  const comDistribuir = new Set(propostas.includes('claquete-uma-vez') ? daEdicao.filter((a) => !a.curta && !a.editor).map((a) => a.card.id) : []);
+  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao) && !comDistribuir.has(x.producao));
   const amanha = lido?.amanha ?? null;
   const ausencias = (lido?.ausencias ?? []).filter((a) => casaAAusencia(a, busca));
   // o No ar hoje do Convidado liberado (#276), sem o card apagado no card aberto
@@ -928,10 +942,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {a.noAr && <span className="hoje-noar">no ar hoje</span>}
           </>
         ),
+        antesDosBotoes: montar && comDistribuir.has(a.card.id) && <IrAoAtalho rotulo="Distribuir" descricao={`Distribuir ${a.card.claquete} no Montar a pauta de hoje`} ir={() => montar(hojeDaPauta)} />,
       }}
     />
   );
-  const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
+  const umaVez = propostas.includes('claquete-uma-vez');
+  const atrasadaNaEdicao = (a: AtrasadaNaEdicao) =>
+    !a.curta ? itemDaEdicao(a) : umaVez ? <LinhaCurta c={a.card} onde={a.curta} abre ir={(el) => abrir(a.card, el)} /> : <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} />;
 
   const chegouEm = (c: CardDaProducao) => quandoChegou(extras[c.id]?.entradaEm, hoje);
   const item = (c: CardDaProducao) => (
@@ -1065,7 +1082,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     }
     if (id === 'pauta') {
-      const sub = [turnoEscrito(pauta?.turno ?? null), pauta?.ilha ?? ''].filter(Boolean).join(' · ');
+      const sub = [turnoCurto(pauta?.turno ?? null), pauta?.ilha ?? ''].filter(Boolean).join(' · ');
       return (
         <GrupoDoHoje key={id} id={id} icone="edicao" titulo="Minha pauta" sub={sub || undefined} n={conta(minhaPauta.length)} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!minhaPauta.length && !pauta?.erro, 'nada na sua pauta hoje')} corpo="linhas">
           <ul className="hoje-lista">
@@ -1148,9 +1165,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
       // a linha do que sobrou abre e fecha a vaga dela junto com as atrasadas
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
-      const n = daEdicao.length + (sobrou.length ? 1 : 0);
+      const n = umaVez ? new Set([...daEdicao.map((a) => a.card.id), ...sobrou.map((x) => x.producao)]).size : daEdicao.length + (sobrou.length ? 1 : 0);
       return (
-        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length + comDistribuir.size ? `, ${sobrou.length + comDistribuir.size} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas
               itens={linhas}
@@ -1359,7 +1376,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   /* as colunas (hoje-colunas): o trabalho da pessoa | o que chega para ela | os Avisos */
   // #630 (A-S1), #636: o bloco de designer ou de editor é de quem tem o papel ou o nome ligado, já desde o carregamento;
   // no "ver como" (#276), o Administrador vê os blocos do papel inteiro, como o papel os vê
-  const naTela = vendoComo() ? blocos : blocosQueAparecem(permissoes, lido?.voce ?? null);
+  const doPapel = vendoComo() ? blocos : blocosQueAparecem(permissoes, lido?.voce ?? null);
+  const naTela = propostas.includes('primeira-coluna') && !numaColuna ? comAEquipeNaPrimeira(doPapel) : doPapel;
   // o recado e o Para escalar só aparecem com o que mostrar: sem nada, nem a vaga (o intervalo da coluna não sobra)
   const temOQueMostrar = (id: IdDoBloco) => {
     if (id === 'recado') return !!pauta?.recado?.length;
@@ -1382,7 +1400,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       {/* #402: a cor das bolinhas, a mesma das Produções (os designers com o e-mail, do servidor) */}
       <PessoasNasProducoes.Provider value={lido?.pessoas ?? SEM_PESSOAS}>
       <PrazoNaTela.Provider value={prazo.definir}>
-        <div className="pagina hoje">
+        <div className="pagina hoje" data-propostas={propostas.join(' ') || undefined}>
           {topo}
           <main className="hoje-pagina">
             <div className="hoje-cabeca">

@@ -101,10 +101,10 @@ export function CargaNaBarra({ carga, trabalho }: { carga?: CargaDosCards; traba
     <span className="prod-carga">
       {trabalho ? (
         <>
-          <span data-parte="entrada">
+          <span data-parte="entrada" data-zero={!trabalho.entrada || undefined}>
             <b>{trabalho.entrada}</b> na Entrada
           </span>
-          <span data-parte="produzindo">
+          <span data-parte="produzindo" data-zero={!trabalho.produzindo || undefined}>
             <b>{trabalho.produzindo}</b> produzindo
           </span>
         </>

@@ -209,6 +209,19 @@
 /* nada se toca na lista do card leve: sem a área de toque da bolinha */
 .prod-leve-artes .artes.so-lista .b::after { content: none; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
+/* na edição, os designers ao lado da bolinha do editor (muitos nomes quebram ali, sem descer para baixo dela) e os botões
+   da etapa no fim da linha; sem lugar para os três, os botões descem inteiros */
+.prod-card.leve > .prod-leve-pe:has(> .prod-leve-acoes) { flex-wrap: wrap; }
+.prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex: 1 1 88px; }
+.prod-leve-pe > .prod-leve-acoes { flex: none; flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; width: auto; margin: 0 0 0 auto; }
+.prod-leve-acoes .prod-mudar { flex: none; width: auto; }
+/* com o mouse, só a seta, com o nome na dica: aberto, ele empurraria os designers */
+@media (hover: hover) and (pointer: fine) {
+  .prod-leve-acoes .prod-mudar.seta:is(:hover, :focus-visible) .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
+}
+@media (max-width: 700px) {
+  .prod-leve-acoes .prod-mudar { padding-inline: 14px; }
+}
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--fundo-do-chip); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
 /* no chip tingido, a --tinta3 fica abaixo de 4,5:1: o texto todo na --tinta2 */

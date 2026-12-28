@@ -53,6 +53,14 @@ button, select { font: inherit; color: inherit; }
 .mb-mais[aria-expanded='true'] { background: var(--ciano); color: var(--fundo); }
 @media (max-width: 1100px) { .mb-alt-rot { display: none; } }
 
+/* ---------- as propostas (manifesto.propostas): a segunda faixa, com a proposta, a vista dela e a frase ---------- */
+.mp { position: sticky; top: var(--barra); z-index: 9; display: flex; align-items: center; gap: 6px 14px; padding: 6px 12px; background: rgb(18 22 25 / 96%); border-bottom: 1px solid var(--borda); }
+.mp .seg button:not([aria-pressed='true']) .mp-nome { display: none; }
+.mp-frase b { display: none; }
+.mp-frase { margin: 0; min-width: 0; color: var(--texto); font-size: 11px; line-height: 1.45; }
+@media (max-width: 1100px) { .mp { flex-wrap: wrap; } .mp-frase { flex-basis: 100%; } }
+@media (max-width: 760px) { .mp { padding: 6px 8px; } .mp .seg button { padding: 6px 9px; } .mp .mp-nome { display: none; } .mp-frase b { display: inline; } }
+
 /* ---------- bancada ---------- */
 .bancada { padding: 22px 16px 48px; display: grid; justify-content: center; align-items: start; gap: 14px 24px; }
 .faixa-tema { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
@@ -82,7 +90,7 @@ button, select { font: inherit; color: inherit; }
 html.este, html.este body { height: 100%; overflow: hidden; }
 html.este body { background-image: none; background-color: var(--vidro); }
 html.este .bancada { padding: 0; display: block; }
-.ap[data-ap='este'] { position: fixed; top: var(--barra); left: 0; right: 0; bottom: 0; margin: 0; }
+.ap[data-ap='este'] { position: fixed; top: calc(var(--barra) + var(--propostas, 0px)); left: 0; right: 0; bottom: 0; margin: 0; }
 .ap[data-ap='este'] .vidro { width: 100%; height: 100%; border-radius: 0; }
 .ap[data-ap='este'] iframe { width: 100%; height: 100%; transform: none; }
 
@@ -110,6 +118,7 @@ html.este .bancada { padding: 0; display: block; }
     <div class="mb-grupo" role="group" aria-label="Aparelho"><span class="seg" id="seg-ap"><button data-foco="este" title="Tela cheia, na largura real desta janela">este aparelho</button><button data-foco="celular">celular</button><button data-foco="tablet">tablet</button><button data-foco="computador">computador</button><button data-foco="todos" class="op-todos">os três</button></span><span class="seg" id="seg-girar"><button data-girar class="girar" aria-label="Girar 90°" title="Girar 90° (R): troca largura e altura do aparelho">⟳</button></span></div>
   </div>
 </header>
+<section class="mp" id="propostas" aria-label="Propostas" hidden><span class="seg" id="seg-propostas" role="group" aria-label="Proposta"></span><span class="seg" id="seg-vistas" role="group" aria-label="Vista"></span><p class="mp-frase" id="frase"></p></section>
 <main class="bancada" id="bancada"></main>
 <script>
 // Tudo dentro de uma função: no modo cru o conteúdo é escrito nesta mesma janela e não pode colidir com nomes daqui.
@@ -123,6 +132,9 @@ const APS = [
 // telas: as rotas do app (a navegação por dentro); cenas: uma tela com um estado local já preparado (menu aberto,
 // balão…), só para o hash e as capturas. Um clique no protótipo nunca vira cena.
 const TELAS = MANIFESTO.telas, CENAS = MANIFESTO.cenas || [], ALTS = MANIFESTO.alternativas || [];
+// propostas: um protótipo com várias mudanças, cada uma com as telas dela e uma frase; a troca fica na segunda faixa
+const PROPOSTAS = MANIFESTO.propostas || [];
+const propostaDaTela = () => PROPOSTAS.find((p) => p.telas.includes(M.tela)) || PROPOSTAS[0];
 // uma tela pode levar um parâmetro depois da barra ("roteiro/r3"): vale a parte antes da barra
 const telaValida = (t) => typeof t === 'string' && TELAS.some((x) => x.id === t.split('/')[0]);
 const estreita = matchMedia('(max-width: 760px)');
@@ -185,7 +197,10 @@ function conteudoCom(params) {
   return CONTEUDO.replace('<!--MOLDURA-PARAMS-->', '<script>window.__MOLDURA__=' + JSON.stringify(params) + ';<\/script>');
 }
 
+/* a altura da faixa das propostas (a frase quebra na janela estreita): o "este aparelho" começa embaixo dela */
+function medirPropostas() { document.documentElement.style.setProperty('--propostas', document.getElementById('propostas').offsetHeight + 'px'); }
 function iniciar() {
+  document.getElementById('propostas').hidden = !PROPOSTAS.length;
   document.getElementById('nome').textContent = MANIFESTO.nome;
   // As telas não viram botões: a navegação é por dentro do protótipo (Moldura.ir). O manifesto só dá a tela
   // inicial e a lista das capturas.
@@ -198,6 +213,7 @@ function iniciar() {
     if (!b) return;
     const d = b.dataset;
     if (d.alt) mudar({ alt: d.alt });
+    else if (d.telaDaProposta) mudar({ tela: d.telaDaProposta, cena: null });
     else if (d.tema) mudar({ tema: d.tema });
     else if (d.marcar !== undefined) mudar({ marcar: !M.marcar });
     else if (d.girar !== undefined) mudar({ girar: !M.girar });
@@ -226,7 +242,7 @@ function mudar(o) {
   if (o.tema === 'ambos' && !('foco' in o) && M.foco === 'este') o = Object.assign({ foco: 'todos' }, o);
   if (o.foco === 'este' && !('tema' in o) && M.tema === 'ambos') o = Object.assign({ tema: temaUnico }, o);
   if (o.tema && o.tema !== 'ambos') temaUnico = o.tema;
-  const conteudo = 'alt' in o && o.alt !== M.alt;
+  const conteudo = ('alt' in o && o.alt !== M.alt) || ('tela' in o && o.tela !== M.tela);
   Object.assign(M, o);
   gravarHash();
   desenhar();
@@ -350,6 +366,15 @@ function desenhar() {
   rotular();
 }
 function rotular() {
+  if (PROPOSTAS.length) {
+    const p = propostaDaTela();
+    document.getElementById('seg-propostas').innerHTML = PROPOSTAS.map((x, i) => `<button data-tela-da-proposta="${esc(x.telas[0])}" aria-pressed="${x === p}" title="${esc(x.nome)}">${i + 1}<span class="mp-nome"> ${esc(x.nome)}</span></button>`).join('');
+    const vistas = document.getElementById('seg-vistas');
+    vistas.hidden = p.telas.length < 2;
+    vistas.innerHTML = p.telas.map((t) => `<button data-tela-da-proposta="${esc(t)}" aria-pressed="${t === M.tela}">${esc(TELAS.find((x) => x.id === t).rotulo)}</button>`).join('');
+    document.getElementById('frase').innerHTML = `<b>${esc(p.nome)}.</b> ${esc(p.frase)}`;
+    medirPropostas();
+  }
   document.querySelectorAll('[data-alt]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.alt === M.alt));
   const altAtual = ALTS.find((a) => a.id === M.alt);
   document.getElementById('alt-rot').textContent = altAtual ? altAtual.rotulo : '';

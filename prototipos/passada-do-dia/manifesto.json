@@ -1,0 +1,32 @@
+{
+  "nome": "A passada do dia",
+  "telas": [
+    { "id": "edicao-editor", "rotulo": "Editor, uma praça" },
+    { "id": "edicao-producao", "rotulo": "Produção, várias praças" },
+    { "id": "edicao-vazia", "rotulo": "Dia vazio" },
+    { "id": "colunas-design", "rotulo": "Produtor do design" },
+    { "id": "colunas-edicao", "rotulo": "Produtor da edição" },
+    { "id": "claquete-comum", "rotulo": "Dia comum" },
+    { "id": "claquete-em-dia", "rotulo": "Tudo em dia" },
+    { "id": "equipe-comum", "rotulo": "Dia comum" },
+    { "id": "equipe-livre", "rotulo": "Sem nenhum card" },
+    { "id": "botao-pendencias", "rotulo": "Administrador" },
+    { "id": "botao-redator", "rotulo": "Redator" },
+    { "id": "campanha", "rotulo": "Campanha" },
+    { "id": "vencidos-comum", "rotulo": "Com vencidos" },
+    { "id": "vencidos-nenhum", "rotulo": "Sem vencidos" }
+  ],
+  "propostas": [
+    { "nome": "Produções da edição no quadro novo", "telas": ["edicao-editor", "edicao-producao", "edicao-vazia"], "frase": "A edição ganha a Dock, o quadro e o card do designer, com o editor na bolinha e os botões da etapa de hoje. Perde as praças lado a lado: a praça vira filtro na Dock e selo no card." },
+    { "nome": "A primeira coluna usada", "telas": ["colunas-design", "colunas-edicao"], "frase": "A equipe hoje e as Ausências vão para a primeira coluna. Perde a separação entre o seu trabalho e o da equipe. No celular, nada muda." },
+    { "nome": "Cada claquete uma vez", "telas": ["claquete-comum", "claquete-em-dia"], "frase": "A claquete atrasada e sem editor traz o Distribuir e sai do Sobrou. Perde o total das sem editor num lugar só." },
+    { "nome": "A carga numa coluna", "telas": ["equipe-comum", "equipe-livre"], "frase": "As barras d'A equipe hoje começam no mesmo ponto, e o zero fica apagado. Perde a barra colada na conta das artes." },
+    { "nome": "O botão ao lado do texto", "telas": ["botao-pendencias", "botao-redator"], "frase": "Só no celular: o mesmo botão sobe para a direita do texto. Perde largura no texto; nome longo quebra uma linha a mais." },
+    { "nome": "A claquete em cima da barra", "telas": ["campanha"], "frase": "Só no celular: o nome fica numa faixa sobre a barra, e a grade ganha a largura toda. A peça de nome curto fica um pouco mais alta." },
+    { "nome": "O vencido na frente", "telas": ["vencidos-comum", "vencidos-nenhum"], "frase": "Na Produzindo, os dias vencidos vêm primeiro, depois hoje e os seguintes. O que venceu há muito tempo passa a ocupar o topo." }
+  ],
+  "alternativas": [
+    { "id": "Antes", "rotulo": "" },
+    { "id": "Depois", "rotulo": "" }
+  ]
+}

@@ -12,6 +12,7 @@ import { BolinhaDeEstado, tracoDe } from './pecas';
 import { Bolinha } from './pecasDoCard';
 import { plural, semMovimento, trocarComTransicao } from './util';
 import { Vagas, useDeslize } from './vagas';
+import { repeteAClaquete } from './Producoes';
 import './ganttDaCampanha.css';
 
 /* O Gantt das peças da campanha (#256; o protótipo aprovado é a alternativa C, com os agrupamentos da A e da B): cada
@@ -56,9 +57,11 @@ interface Props {
   vazio: ReactNode;
   /** os filtros do Gantt, ao lado das escolhas (as arquivadas) */
   filtros?: ReactNode;
+  /** no celular, a claquete e a etapa numa faixa em cima da barra, em vez da coluna do nome */
+  nomeEmCima?: boolean;
 }
 
-export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, abrir, combina, vazio, filtros = null }: Props) {
+export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, abrir, combina, vazio, filtros = null, nomeEmCima = false }: Props) {
   const semana = escolha.escala === 'semana';
   // a linha do tempo é da campanha inteira (a busca não a encolhe); os grupos, do que a busca deixou
   const { inicio, n } = useMemo(() => diasDaLinhaDoTempo(pecas, hoje), [pecas, hoje]);
@@ -134,7 +137,7 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
   const linhas = useRef<HTMLDivElement>(null);
   useDeslize(linhas, '.gantt-peca[data-card]', escolha.agrupamento, true);
   return (
-    <section className="gantt" aria-label="O Gantt das peças">
+    <section className="gantt" data-nome={nomeEmCima ? 'em-cima' : undefined} aria-label="O Gantt das peças">
       <div className="gantt-ferramentas">
         <span className="gantt-escolhas">
           <SeletorComIcones className="gantt-escala" rotulo="Escala" dado="escala" opcoes={OPCOES_DA_ESCALA} escolhida={escolha.escala} escolher={(escala) => trocar({ escala })} />
@@ -171,7 +174,7 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
 function subDaPeca(p: CardDaCampanha, g: GrupoDoGantt<CardDaCampanha>, agrupamento: AgrupamentoDoGantt): string[] {
   const partes: string[] = [];
   if (agrupamento !== 'praca' && p.praca) partes.push(p.praca);
-  if (agrupamento !== 'atracao' && p.atracao && g.papel === undefined) partes.push(p.atracao);
+  if (agrupamento !== 'atracao' && p.atracao && !repeteAClaquete(p.atracao, p.claquete) && g.papel === undefined) partes.push(p.atracao);
   if (p.artes.aProduzir) partes.push(plural(p.artes.aProduzir, 'arte', 'artes'));
   return partes;
 }

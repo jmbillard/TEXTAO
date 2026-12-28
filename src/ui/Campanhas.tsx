@@ -361,7 +361,7 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, c
 /** O card combina com a busca da página: a claquete, a atração e as pessoas, como a busca de Produções. */
 const cardCombina = (c: CardDaProducao, termo: string) => campanhaCombina([c.claquete, c.atracao, ...c.designers].join(' '), termo);
 
-export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: ReactNode; voltar: () => void }) {
+export function PaginaDaCampanha({ id, topo, voltar, nomeEmCima = false }: { id: string; topo: ReactNode; voltar: () => void; /** a opção do Gantt no celular */ nomeEmCima?: boolean }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
   const [erro, setErro] = useState('');
   const [recusa, setRecusa] = useState('');
@@ -612,6 +612,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 escolher={escolherNoGantt}
                 editoresDe={editoresDe}
                 combina={combinaNaBusca}
+                nomeEmCima={nomeEmCima}
                 abrir={abrir}
                 vazio={<Vazio className="prod-nada">nada com isso</Vazio>}
                 filtros={

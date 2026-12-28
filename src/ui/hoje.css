@@ -132,7 +132,7 @@
 .hoje-numero-leva:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 /* a linha curta: a bolinha, a claquete, a marca ("seu") e "atrasada", e a seta que leva ao bloco do card */
 .hoje-curta {
-  display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 10px; width: 100%; min-width: 0;
+  display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 12px; width: 100%; min-width: 0;
   padding: 10px 18px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--rapido) var(--suave);
 }
@@ -288,13 +288,18 @@
 .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; }
 @media (max-width: 600px) { .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
 /* o grupo sem nada, numa linha só (#630): o título não quebra; a frase do vazio encolhe e quebra ao lado dele */
-.hoje-grupo[data-vazio] > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
+.hoje-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 /* #638: no celular, a frase vai para baixo do título e não quebra em dois pedaços ao lado dele; ela começa na coluna do
    nome, depois do ícone (22 px, `TituloDaAgenda`) e do vão do título (10 px) */
 @media (max-width: 600px) {
   .hoje-grupo[data-vazio] > .hoje-bloco-cabeca { flex-wrap: wrap; row-gap: 2px; }
   .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex-basis: 100%; box-sizing: border-box; padding-left: calc(22px + 10px); }
+}
+/* a Minha pauta no celular e no tablet: o turno e a ilha embaixo do título, na mesma coluna, sem quebrar o "8h–17h · AVID 3" */
+@media (max-width: 1023px) {
+  .hoje-grupo[data-bloco='pauta']:not([data-vazio]) > .hoje-bloco-cabeca { flex-wrap: wrap; row-gap: 2px; }
+  .hoje-grupo[data-bloco='pauta']:not([data-vazio]) > .hoje-bloco-cabeca .hoje-bloco-sub { order: 1; flex-basis: 100%; box-sizing: border-box; padding-left: calc(22px + 10px); }
 }
 /* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
 .hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
@@ -331,7 +336,7 @@
 .aviso-curto-abre:hover .aviso-curto-frase { color: var(--ultra-tinta, var(--ultra)); }
 
 /* a data do título que abre a Sua semana: a letra da data do Hoje, o turno e a setinha que vira */
-.data-da-sua-semana { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
+.data-da-sua-semana { display: inline-flex; align-items: baseline; align-content: center; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
 .data-da-sua-semana:hover, .data-da-sua-semana[aria-expanded='true'] { color: var(--tinta2); }
 .data-da-sua-semana-turno { font-variant-numeric: tabular-nums; }
 .data-da-sua-semana > svg { align-self: center; transition: transform var(--medio) var(--suave); }
@@ -436,4 +441,23 @@
   .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
+}
+
+/* ---------- as propostas do protótipo passada-do-dia (cada uma à parte, no data-propostas da página) ---------- */
+/* a barrinha d'A equipe hoje numa coluna só, à direita, na altura do nome, para comparar as pessoas de uma olhada; o zero
+   na cor apagada */
+[data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra i[style*='width: 0%'] { display: none; }
+[data-propostas~='barra-na-coluna'] .prod-carga [data-zero] b { font-weight: 400; color: var(--tinta3); }
+@media (min-width: 701px) {
+  [data-propostas~='barra-na-coluna'] .hoje-pessoa { position: relative; }
+  [data-propostas~='barra-na-coluna'] .hoje-pessoa-nome { padding-right: 132px; }
+  /* 10 de recuo e metade da linha do nome (14px/1.35), menos metade da barra */
+  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra { position: absolute; top: calc(10px + (14px * 1.35 - 6px) / 2); right: var(--recuo-do-cartao); width: 120px; height: 6px; }
+}
+@media (max-width: 700px) {
+  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-carga { row-gap: 6px; }
+  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra { flex: 0 0 100%; height: 6px; }
+  /* o botão sozinho no item fica à direita do texto, centrado, no mesmo tamanho do dedo */
+  [data-propostas~='botao-ao-lado'] .prod-card.item:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar):only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes'; }
+  [data-propostas~='botao-ao-lado'] .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar):only-child) { align-self: center; margin-top: 0; }
 }

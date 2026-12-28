@@ -94,6 +94,13 @@ export function blocosQueAparecem(permissoes: readonly Permissao[], voce: { desi
   return { colunas: [fica(blocos.colunas[0]), fica(blocos.colunas[1])], lateral: blocos.lateral };
 }
 
+/** Os blocos da equipe que os produtores olham de manhã: a escala da arte e as ausências da edição. */
+const DA_EQUIPE: readonly IdDoBloco[] = ['equipe', 'ausencias'];
+/** As colunas com os blocos da equipe no fim da primeira, para as duas terminarem perto uma da outra. */
+export function comAEquipeNaPrimeira({ colunas: [primeira, segunda], lateral }: BlocosDoHoje): BlocosDoHoje {
+  return { colunas: [[...primeira, ...segunda.filter((id) => DA_EQUIPE.includes(id))], segunda.filter((id) => !DA_EQUIPE.includes(id))], lateral };
+}
+
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
 const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['pendencias', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
