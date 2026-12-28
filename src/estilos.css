@@ -1384,7 +1384,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .ficha-claquete-enviada { display: block; font: 500 12px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
 .ficha-gente { min-width: 0; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; }
 .ficha-gente small { font-size: 12px; color: var(--tinta3); }
-.ficha-gente small.falta { color: var(--falta); font-weight: 500; }
 .ficha-gente > span.falta { color: var(--falta); font-weight: 500; }
 .ficha-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .ficha-acoes .botao { height: 32px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
@@ -1990,7 +1989,6 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* ??? à mão onde falta redator ou editor */
 .duvida { display: inline-flex; gap: 2.5px; margin-left: 1px; vertical-align: -0.12em; color: var(--falta); }
 .duvida i { display: inline-block; font: 500 13.5px/0.8 var(--sans); font-style: normal; }
-.ficha-gente small .duvida i { font-size: 16px; }
 .titulo-maquina { display: inline-block; min-height: 1.2em; white-space: nowrap; }
 .titulo-maquina .cursor { display: inline-block; width: 2px; height: 0.9em; margin-left: 3px; vertical-align: -0.08em; background: var(--ultra); animation: piscar-cursor-titulo 1s steps(1) infinite; }
 @keyframes piscar-cursor-titulo { 50% { opacity: 0; } }
