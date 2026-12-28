@@ -415,7 +415,6 @@
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
   .sua-semana .cfg-arte-quem .cu-bolinha { --bolinha: 18px; --letra: 7.5px; }
   .sua-semana .cfg-arte-quem .voce-a-mao { display: none; }
-  .sua-semana .cfg-arte-quem .antes-do-voce { margin-right: 0; }
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
   /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { margin: 3px 0; padding: 4px 0; }

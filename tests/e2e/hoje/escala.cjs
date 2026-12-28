@@ -179,6 +179,20 @@ async function capturar(p, nome, inteira = true) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 }
+// o nome da sua linha: o primeiro filho do `.cfg-arte-quem-nome`, antes do "você"
+const nomeDaSuaLinha = (p, onde) => p.locator(`${onde} .cfg-arte-linha.voce .cfg-arte-quem-nome`);
+const nomear = (p, onde, nome) => nomeDaSuaLinha(p, onde).evaluate((e, n) => (e.firstChild.textContent = n), nome);
+/** As caixas de cada palavra do seu nome: mais de uma é a palavra quebrada no meio. */
+const palavras = (p, onde) =>
+  nomeDaSuaLinha(p, onde).evaluate((e) => {
+    const texto = e.firstChild.nodeType === Node.TEXT_NODE ? e.firstChild : e.firstChild.firstChild;
+    return [...texto.textContent.matchAll(/\S+/g)].map((m) => {
+      const r = document.createRange();
+      r.setStart(texto, m.index);
+      r.setEnd(texto, m.index + m[0].length);
+      return [...r.getClientRects()].map((c) => c.toJSON());
+    });
+  });
 const linhas = (p) => p.locator('.hoje-escala-aberta .cfg-arte-linha[data-pessoa]').evaluateAll((ls) => ls.map((l) => [l.dataset.pessoa, l.classList.contains('voce')]));
 const celula = (p, pessoa, dia) => p.locator(`.hoje-escala-aberta .cfg-arte-linha[data-pessoa="${pessoa}"] .cfg-arte-celula[data-dia="${dia}"]`);
 async function abrirAEquipe(p) {
@@ -282,12 +296,25 @@ async function rodar({ soOsEstilos = false } = {}) {
           assert.ok(pilula.top > icone.bottom, `a ${largura}: a pílula embaixo do título`);
           assert.ok(Math.abs(pilula.x - icone.x) <= 0.5 && Math.abs(pilula.x - lista.x) <= 0.5, `a ${largura}: a pílula na margem (${pilula.x}, o ícone em ${icone.x}, a lista em ${lista.x})`);
         } else {
-          const [nome, voce] = [await caixa('.antes-do-voce'), await caixa('.voce-a-mao')];
+          const [nome, voce] = [(await palavras(p, '#hoje-sua-semana'))[0].at(-1), await caixa('.voce-a-mao')];
           assert.ok(voce.top >= nome.bottom - 1, 'o "você" embaixo do nome');
           assert.ok(Math.abs(voce.x - nome.x) <= 0.5, `o "você" no x do nome (${voce.x} e ${nome.x})`);
-          await p.locator('#hoje-sua-semana .antes-do-voce').evaluate((e) => (e.textContent = 'Jo'));
-          const [curto, aoLado] = [await caixa('.antes-do-voce'), await caixa('.voce-a-mao')];
+          await nomear(p, '#hoje-sua-semana', 'Jo');
+          const [[[curto]], aoLado] = [await palavras(p, '#hoje-sua-semana'), await caixa('.voce-a-mao')];
           assert.ok(Math.abs(aoLado.x - curto.right - 2) <= 0.5, `ao lado do nome, os 2 px de antes (${aoLado.x - curto.right})`);
+          // na escala aberta, um nome que cabe justo na coluna: o espaço antes do "você" não conta na largura dele
+          await abrirAEquipe(p);
+          const painel = '.hoje-escala-aberta';
+          await nomear(p, painel, 'Nina Figueiredo');
+          const medir = async () => ({ palavras: (await palavras(p, painel)).map((rs) => rs.length), altura: await p.locator(`${painel} .cfg-arte-linha.voce`).evaluate((e) => e.getBoundingClientRect().height) });
+          const comVoce = await medir();
+          assert.deepEqual(comVoce.palavras, [1, 1], 'nenhuma palavra do nome quebra no meio');
+          // com os 2 px de volta na margem do "você", que nunca contaram no nome: as mesmas linhas e a mesma altura
+          await nomeDaSuaLinha(p, painel).evaluate((e) => {
+            e.querySelector('.espaco-do-voce').remove();
+            e.querySelector('.voce-a-mao').style.marginLeft = '2px';
+          });
+          assert.deepEqual(await medir(), comVoce, 'o nome e a linha com a altura de antes');
         }
         assert.deepEqual(erros, []);
         await ctx.close();

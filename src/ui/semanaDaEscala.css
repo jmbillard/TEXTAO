@@ -47,9 +47,10 @@
 .cfg-arte-linha.voce .cfg-arte-quem { color: var(--ultra-tinta, var(--ultra)); }
 .cfg-arte-quem .pauta-avatar { flex: none; margin-right: 8px; }
 .cfg-arte-quem-nome { min-width: 0; overflow-wrap: anywhere; }
-/* o espaço antes do "você" fica no fim do nome: descendo de linha, o "você" começa no x do nome */
+/* os 2 px antes do "você" são um espaço, e não margem: na quebra ele some, o "você" começa no x do nome, e a largura
+   do nome não muda */
 .cfg-arte-quem-nome .voce-a-mao { margin-left: 0; }
-.cfg-arte-quem-nome .antes-do-voce { margin-right: 2px; }
+.cfg-arte-quem-nome .espaco-do-voce { font-size: 0; word-spacing: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .cfg-arte-celula > button { transition: none; }
 }
