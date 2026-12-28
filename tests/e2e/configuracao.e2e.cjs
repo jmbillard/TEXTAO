@@ -3482,7 +3482,7 @@ async function atracoes(navegador, url, tema) {
     // sem pasta no cadastro: o campo já aberto, com o convite
     for (const qual of ['saida', 'projeto']) assert.equal(await ficha(p).locator(`[data-caminho="${qual}"][data-vazio] .campo-caminho-entrada`).getAttribute('placeholder'), 'Digite ou cole o caminho da pasta');
     await capturar(p, `97-atracao-sem-categoria-${nome}`);
-    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria' }), 'Variedades');
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Variedades');
     await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
     await ficha(p).locator('.cda-base[data-completo]').waitFor();
@@ -3571,7 +3571,7 @@ async function atracoes(navegador, url, tema) {
     await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
     await ficha(p).getByLabel('Keys').fill(`PISTA ${nome}`);
     await ficha(p).getByLabel('Keys').press('Enter');
-    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria' }), 'Esporte');
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Esporte');
     await ficha(p).locator('.botao.primario', { hasText: 'Cadastrar' }).click();
     await linha(p, novaNome).waitFor();
     assert.equal(ATRACOES.at(-1).fields.categoria, 'Esporte');
