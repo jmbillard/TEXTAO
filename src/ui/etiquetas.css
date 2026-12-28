@@ -28,7 +28,8 @@
 .cfg-etiqueta > .cfg-etiqueta-tons { grid-area: tons; justify-self: start; }
 .cfg-etiqueta > .cfg-etiqueta-tirar { grid-area: fim; justify-self: end; }
 .cfg-etiqueta-tirar[aria-disabled='true'] { opacity: 0.35; cursor: not-allowed; }
-.cfg-etiqueta-nome { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); }
+.cfg-etiqueta-nome { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); transition: border-color var(--rapido) var(--suave); }
+.cfg-etiqueta-nome:focus { outline: 0; border-color: var(--ultra); }
 /* cada cor numa vaga do tamanho da escolhida: a escolhida e a do hover crescem dentro da vaga, sem mexer em mais nada */
 .cfg-etiqueta-tons { display: grid; grid-template-columns: repeat(10, 22px); place-items: center; gap: 4px; min-height: 22px; }
 .cfg-etiqueta-tom { --tom: var(--campanha-0); width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: width var(--rapido) var(--suave), height var(--rapido) var(--suave); }

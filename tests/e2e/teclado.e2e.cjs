@@ -4,11 +4,14 @@
 // Cancelar do nome da campanha nova devolvem o foco ao "Nova campanha"; na folha de escrita o Tab segue a tela (a Dock,
 // o minimapa, a folha e as listas); os botões das listas da Dock têm o nome fixo, com o `aria-pressed` de à vista e o
 // `aria-expanded` de aberta; na Configuração cada "?" diz de que seção é, a dica do interruptor fica fora do nome, o "?"
-// dos atalhos é o último do Tab e o cartão dele leva o foco e o devolve. Os passos rodam todos, mesmo com um deles falho.
+// dos atalhos é o último do Tab e o cartão dele leva o foco e o devolve. Cada menu e balão devolve o foco a quem abriu no
+// Esc, fecha quando o Tab sai dele, não reabre com o Enter preso e sai esmaecendo sem segurar o próximo; o diálogo do
+// Montar a pauta prende o Tab; a Dock guarda o foco ao abrir e recolher, com o anel inteiro. Os passos rodam todos, mesmo com um deles falho.
 //
+// Com SO=trecho, só os passos com o trecho no nome.
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:teclado
 const assert = require('node:assert/strict');
-const { montar, abrir, CHEFE, RITA, ROTEIRO } = require('./temas.cjs');
+const { montar, abrir, CHEFE, LIA, RITA, ROTEIRO } = require('./temas.cjs');
 
 let chromium;
 try {
@@ -41,11 +44,46 @@ async function tabAte(p, seletor, tecla = 'Tab') {
   assert.fail(`o ${tecla} não chega em ${seletor}`);
 }
 
+/** Os botões de `raiz` com o anel do foco cortado pela área que rola (`rola`): os lados que faltam de cada um. */
+const aneisCortados = (p, raiz, rola) =>
+  p.evaluate(([raiz, rola]) => {
+    const fora = [];
+    for (const b of document.querySelectorAll(`${raiz} button`)) {
+      if (!b.checkVisibility()) continue;
+      b.focus({ focusVisible: true });
+      b.scrollIntoView({ block: 'nearest' });
+      const cs = getComputedStyle(b);
+      const anel = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+      const [x, r] = [b.getBoundingClientRect(), b.closest(rola).getBoundingClientRect()];
+      const lados = [x.left - anel < r.left - 0.5 && 'esquerda', x.right + anel > r.right + 0.5 && 'direita', x.top - anel < r.top - 0.5 && 'em cima', x.bottom + anel > r.bottom + 0.5 && 'embaixo'].filter(Boolean);
+      if (lados.length) fora.push(`${b.getAttribute('aria-label') ?? b.textContent}: ${lados.join(', ')}`);
+    }
+    return fora;
+  }, [raiz, rola]);
+
+async function dialogoPrende(p, botao, nome) {
+  const abre = p.getByRole('button', { name: botao }).first();
+  await abre.focus();
+  await p.keyboard.press('Enter');
+  const janela = p.getByRole('dialog', { name: nome });
+  await janela.waitFor();
+  const dentro = () => janela.evaluate((e) => e.contains(document.activeElement));
+  for (const tecla of ['Tab', 'Shift+Tab'])
+    for (let i = 0; i < 14; i++) {
+      await p.keyboard.press(tecla);
+      assert.ok(await dentro(), `o ${i + 1}º ${tecla} fica no diálogo`);
+    }
+  await p.keyboard.press('Escape');
+  await janela.waitFor({ state: 'detached' });
+  assert.ok(await abre.evaluate((e) => e === document.activeElement), `o foco volta ao botão, não ao ${JSON.stringify(await foco(p))}`);
+}
+
 (async () => {
   const s = await montar();
   const b = await chromium.launch();
   const falhas = [];
   const passo = async (nome, email, hash, pronto, fazer) => {
+    if (process.env.SO && !nome.includes(process.env.SO)) return;
     const { ctx, p, erros } = await abrir(b, s, email, hash, { modo: 'claro' });
     try {
       await p.locator(pronto).first().waitFor({ timeout: 30000 });
@@ -183,6 +221,140 @@ async function tabAte(p, seletor, tecla = 'Tab') {
       assert.match(f.classe ?? '', /botao-atalhos/, `o Esc devolve ao "?", não ao ${f.tag}`);
       assert.ok(f.contorno);
     });
+
+    const abrirOCard = async (p) => {
+      await p.locator('.prod-claquete', { hasText: 'Cozinha de Vó' }).first().click();
+      await p.locator('.card-aberto .cu-cab-ficha').waitFor();
+      await p.waitForTimeout(500);
+    };
+    // onde, o botão que abre, o que abre e se o Tab sai dele (o balão com foco dentro o prende)
+    const MENUS = [
+      ['o menu do perfil', CHEFE, '#/campanhas', '.camp-nova', null, '.perfil-botao', '.perfil-painel', true],
+      ['o "Ver como"', CHEFE, '#/campanhas', '.camp-nova', null, '.seletor-area', '.areas-menu', true],
+      ['o "Quem vê" da escrita', RITA, `#/roteiros/${ROTEIRO}`, '.escrita-visibilidade', null, '.escrita-visibilidade .visibilidade', '.painel-compartilhar', true],
+      ['o "···" da escrita', RITA, `#/roteiros/${ROTEIRO}`, '#escrita-mais', null, '#escrita-mais', '.menu-exportar', true],
+      ['o "···" do card', LIA, '#/designer/producoes', '.prod-card', abrirOCard, '.cu-mais-acoes', '.menu-de-contexto', true],
+      ['a busca da campanha no card', LIA, '#/designer/producoes', '.prod-card', abrirOCard, '.campanhas-do-card .cu-mais', '.pa-menu-campanha', true],
+      ['a busca da atração no card', LIA, '#/designer/producoes', '.prod-card', abrirOCard, '.cu-cab-atracao .cu-valor', '.seletor-atracao', true],
+      ['o balão do Status no card', LIA, '#/designer/producoes', '.prod-card', abrirOCard, '.cu-status', '.cfg-escolher', false],
+    ];
+    for (const [nome, email, hash, pronto, antes, botao, menu, saiNoTab] of MENUS)
+      await passo(`${nome}: o Esc devolve o foco, o Tab não o deixa aberto e o Enter preso não o reabre`, email, hash, pronto, async (p) => {
+        await antes?.(p);
+        const aberto = p.locator(`${menu}:not([inert])`);
+        const noBotao = () => p.evaluate((s) => !!document.activeElement?.matches(s), botao);
+        await p.locator(botao).first().focus();
+        await p.keyboard.press('Enter');
+        await aberto.first().waitFor();
+        // a busca da atração já abre com o foco no campo, o único dela
+        if (menu !== '.seletor-atracao') await p.keyboard.press('Tab');
+        assert.ok(await p.evaluate((s) => !!document.activeElement?.closest(s), menu), 'o foco entra');
+        await p.keyboard.press('Escape');
+        await p.waitForTimeout(50);
+        assert.equal(await aberto.count(), 0, 'o Esc fecha');
+        assert.ok(await noBotao(), `o foco volta ao botão, não ao ${JSON.stringify(await foco(p))}`);
+        if (antes) assert.equal(await p.locator('.card-aberto').count(), 1, 'o card continua aberto');
+        await p.keyboard.press('Enter');
+        await aberto.first().waitFor();
+        for (let i = 0; i < 40; i++) {
+          await p.keyboard.press('Tab');
+          if (!(await p.evaluate((s) => !!document.activeElement?.closest(s), menu))) break;
+        }
+        await p.waitForTimeout(50);
+        assert.equal(await aberto.count(), saiNoTab ? 0 : 1, saiNoTab ? 'fecha quando o Tab sai' : 'o Tab dá a volta dentro dele');
+      });
+
+    await passo('o Enter preso na opção do "Ver como" não abre o menu de novo', CHEFE, '#/campanhas', '.camp-nova', async (p) => {
+      await p.locator('.seletor-area').focus();
+      await p.keyboard.press('Enter');
+      await p.locator('.areas-menu').waitFor();
+      await p.keyboard.press('Tab');
+      await p.keyboard.down('Enter');
+      for (let i = 0; i < 5; i++) await p.keyboard.down('Enter');
+      await p.keyboard.up('Enter');
+      await p.waitForTimeout(50);
+      assert.equal(await p.locator('.areas-menu:not([inert])').count(), 0);
+      assert.match((await foco(p)).classe ?? '', /seletor-area/);
+      await p.keyboard.press('Enter');
+      await p.locator('.areas-menu:not([inert])').waitFor({ timeout: 1000 });
+    });
+
+    await passo('a saída: o que fecha esmaece sem segurar o clique, a tecla nem o próximo', CHEFE, '#/campanhas', '.camp-nova', async (p) => {
+      const estado = () => p.evaluate(() => {
+        const s = document.querySelector('.que-sai');
+        return { sai: s && { inerte: s.inert, papel: s.getAttribute('role'), opacidade: Number(getComputedStyle(s).opacity) }, abertos: document.querySelectorAll('.perfil-painel:not([inert]), .areas-menu:not([inert])').length };
+      });
+      await p.locator('.perfil-botao').click();
+      await p.waitForTimeout(300);
+      const logo = await p.evaluate(async () => {
+        const quadro = () => new Promise((ok) => requestAnimationFrame(ok));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await quadro();
+        await quadro();
+        const s = document.querySelector('.que-sai');
+        const meio = s && [s.inert, s.getAttribute('role'), getComputedStyle(s).pointerEvents];
+        // o próximo abre com o outro ainda saindo
+        document.querySelector('.seletor-area').click();
+        await quadro();
+        return { meio, juntos: !!document.querySelector('.que-sai') && !!document.querySelector('.areas-menu:not([inert])') };
+      });
+      assert.deepEqual(logo, { meio: [true, null, 'none'], juntos: true });
+      await p.waitForTimeout(400);
+      assert.deepEqual(await estado(), { sai: null, abertos: 1 }, 'a cópia sai da página');
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.keyboard.press('Escape');
+      assert.deepEqual(await estado(), { sai: null, abertos: 0 }, 'com movimento reduzido, troca direto');
+    });
+
+    await passo('o tipo do trecho: o Tab para a etiqueta seguinte o fecha, e o Esc deixa o foco na etiqueta', RITA, `#/roteiros/${ROTEIRO}`, '.tipo-na-margem', async (p) => {
+      await p.locator('.texto-escrita').first().click();
+      await p.keyboard.type('NESTE SÁBADO, A FESTA COMEÇA.');
+      await p.keyboard.press('Enter');
+      await p.keyboard.type('NÃO PERCA.');
+      const [um, dois] = [0, 1].map((i) => p.locator('.tipo-na-margem').nth(i));
+      await dois.waitFor();
+      const menu = p.locator('.menu-do-tipo:not([inert])');
+      await um.focus();
+      await p.keyboard.press('Space');
+      await menu.waitFor();
+      await p.keyboard.press('Escape');
+      assert.equal(await menu.count(), 0);
+      assert.ok(await um.evaluate((e) => e === document.activeElement), 'o foco continua na etiqueta');
+      await p.keyboard.press('Space');
+      await menu.waitFor();
+      await p.keyboard.press('Tab');
+      assert.ok(await dois.evaluate((e) => e === document.activeElement));
+      assert.equal(await menu.count(), 0, 'fecha quando o Tab sai');
+    });
+
+    for (const [onde, email, hash] of [['escrita', RITA, `#/roteiros/${ROTEIRO}`], ['Produções', LIA, '#/designer/producoes']])
+      await passo(`a Dock (${onde}): recolher e abrir pelo teclado guardam o foco, e o anel aparece inteiro`, email, hash, '.dock .dock-conteudo', async (p) => {
+        if (await p.locator('.dock-recolher').count()) await p.locator('.dock-recolher').click();
+        await p.locator('.dock-abrir').focus();
+        await p.keyboard.press('Enter');
+        assert.match((await foco(p)).classe ?? '', /dock-recolher/);
+        await p.keyboard.press('Enter');
+        assert.match((await foco(p)).classe ?? '', /dock-abrir/);
+        await p.waitForTimeout(400);
+        assert.deepEqual(await aneisCortados(p, '.dock[data-forma="recolhida"]', '.dock-conteudo'), []);
+      });
+
+    await passo('Montar a pauta: na coluna da esquerda, o anel do foco aparece inteiro, também no pé', CHEFE, '#/pauta/montar', '.montar-coluna', async (p) => {
+      assert.ok(await p.locator('.montar-coluna').evaluate((e) => ((e.style.maxHeight = '260px'), e.scrollHeight > e.clientHeight + 20)), 'a coluna rola');
+      assert.deepEqual(await aneisCortados(p, '.montar-coluna', '.montar-coluna'), []);
+    });
+
+    await passo('Configuração › Edição: o nome da etiqueta mostra o foco na borda, como os outros campos', CHEFE, '#/configuracao/edicao', '.cfg-etiqueta-nome', async (p) => {
+      const campo = p.locator('.cfg-etiqueta-nome').first();
+      const borda = () => campo.evaluate((e) => getComputedStyle(e).borderTopColor);
+      const antes = await borda();
+      await campo.focus();
+      await p.waitForTimeout(250);
+      assert.notEqual(await borda(), antes);
+    });
+
+    await passo('o diálogo "Marcar ausência" prende o Tab e devolve o foco', CHEFE, '#/pauta/montar', '.montar-corpo', (p) => dialogoPrende(p, /ausência/i, 'Marcar ausência'));
+    await passo('o diálogo "Colar da planilha" prende o Tab e devolve o foco', CHEFE, '#/pauta/montar', '.montar-corpo', (p) => dialogoPrende(p, /planilha/i, 'Colar da planilha'));
   } finally {
     await b.close();
     await s.descer();
