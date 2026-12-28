@@ -265,16 +265,17 @@ const apertos = (p) =>
 
 /** As capturas de uma pessoa: o Hoje, a Sua semana e a escala da equipe aberta, no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, email, visao) {
-  for (const celular of [false, true])
+  for (const [aparelho, largura] of [['computador', 1440], ['tablet', 820], ['celular', 390]])
     for (const modo of temasDaRodada()) {
-      const { ctx, p, erros } = await abrir(b, s, email, { celular, modo });
-      const onde = `${visao} no ${celular ? 'celular' : 'computador'} ${modo}`;
-      await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-bloco`);
+      const celular = aparelho === 'celular';
+      const { ctx, p, erros } = await abrir(b, s, email, { celular, modo, largura });
+      const onde = `${visao} no ${aparelho} ${modo}`;
+      await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-bloco`);
       // a Sua semana aberta
       if (CAPTURAS || !SO_ANTES) {
         await p.locator('.data-da-sua-semana').click();
         if (!SO_ANTES) await coerente(p, `${onde}, com a Sua semana aberta`);
-        await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-sua-semana`);
+        await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-sua-semana`);
         await p.locator('.data-da-sua-semana').click();
         await p.waitForFunction(() => document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       }
@@ -284,7 +285,7 @@ async function capturasDe(b, s, email, visao) {
       }
       await coerente(p, onde);
       await abrirAEquipe(p);
-      await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-equipe`, false);
+      await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-equipe`, false);
       await coerente(p, `${onde}, com a escala da equipe aberta`);
       assert.deepEqual(erros, []);
       await ctx.close();

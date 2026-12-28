@@ -156,7 +156,6 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
             inicio={inicio}
             hoje={hoje}
             casa={casa}
-            celular={celular}
             irPara={setInicio}
             semanas={semanas}
             pessoas={pessoas}
@@ -287,7 +286,6 @@ function SemanaDaArte({
   inicio,
   hoje,
   casa,
-  celular,
   irPara,
   semanas,
   pessoas,
@@ -302,7 +300,6 @@ function SemanaDaArte({
   inicio: string;
   hoje: string;
   casa: string;
-  celular: boolean;
   irPara: (s: string) => void;
   semanas: Record<string, SemanaDaEscalaDaArte>;
   pessoas: Pessoa[];
@@ -360,7 +357,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" titulo="Semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="cfg-parte sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="cfg-parte" />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

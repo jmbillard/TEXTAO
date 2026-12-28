@@ -1,12 +1,13 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react';
-import { DIAS_CURTOS } from '../modelo/escalaDaArte';
+import { useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Dobra } from './ArtesQueRecolhem';
 import { diasDaEscalaDesde, segundasDosDias, semanaVizinha } from '../modelo/pauta';
 import { CabecaDoDia } from './SanfonaDaSemana';
 import { periodoPorExtenso } from './fila';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BolinhaDeEstado, DivisoriaRecolhivel } from './pecas';
 import { Vagas } from './vagas';
-import { PeriodoQueConta, SetasDoPeriodo, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
+import { PeriodoQueConta, SetasDoPeriodo, TopoDaAgenda, VoltarParaHoje, useSentidoDaTroca } from './topoDaAgenda';
+import { useMedia } from './useMedia';
 import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia } from './trocaDaPauta';
 import { useSemanaPedida } from './trocaDeSemana';
 import { LugarGuardado } from './LugarGuardado';
@@ -65,28 +66,15 @@ export interface LinhaDaSemana {
   celulas: CelulaDaSemana[];
 }
 
-/** O cabeçalho de um dia do calendário: o dia da semana e o número; hoje, o número e o "hoje" na cor de destaque (o
-    mesmo da grade da Pauta; #264: sem o círculo). */
-function TopoDoDia({ dia, hoje }: { dia: string; hoje: boolean }) {
-  const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
-  return (
-    <span role="columnheader" className={`cfg-arte-dia${hoje ? ' hoje' : ''}`} data-dia={dia}>
-      <span className="desliza">
-        <span className="cfg-arte-dia-sem">{DIAS_CURTOS[semana]}</span> <span className="cfg-arte-dia-num">{Number(dia.slice(8))}</span>
-        {hoje && <span className="cfg-arte-dia-rel"> hoje</span>}
-      </span>
-    </span>
-  );
-}
-
 /**
  * A semana da escala.
  * @param inicio o primeiro dos sete dias mostrados (hoje ao abrir, como a Sua semana); `irPara` anda para outro
  * @param linhasDe as linhas da semana de segunda a domingo pedida (a tela junta as duas que os sete dias tocam); null enquanto lê
- * @param titulo o rótulo pequeno antes das setas ("Semana"); sem ele, nada
  * @param vazio o que vai no lugar das linhas quando não há ninguém
  */
-export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '', pastilhas }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string; pastilhas?: 'deitadas' | 'empilhadas' }) {
+export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, quem = 'Pessoa', vazio, className = '' }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; quem?: string; vazio: ReactNode; className?: string }) {
+  const celular = useMedia('(max-width: 767px)');
+  const idDoVoltar = useId();
   const raiz = useRef<HTMLDivElement>(null);
   // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida
   const lida = !!linhasDosDias(diasDaEscalaDesde(inicio), linhasDe);
@@ -95,29 +83,44 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
   useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: DA_SEMANA_NA_ESCALA });
   const dias = diasDaEscalaDesde(diaDoNumero(troca.mostrada));
   const linhas = linhasDosDias(dias, linhasDe);
+  const voltar = <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />;
   return (
-    <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz} aria-busy={!lida}>
+    <div className={`cfg-arte-semana sua-semana${className ? ` ${className}` : ''}`} ref={raiz} aria-busy={!lida}>
+      {/* o topo e as setas da Agenda e da Sua semana */}
       <div className="cfg-arte-nav">
-        {titulo && <h3>{titulo}</h3>}
-        {/* as setas e o período da Agenda e da Sua semana, na ponta */}
-        <span className="semana-nav">
-          <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />
-          <SetasDoPeriodo
-            periodo={
-              <b className="cfg-arte-periodo" aria-hidden="true">
-                <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
-              </b>
-            }
-            anterior={() => irPara(semanaVizinha(inicio, -1))}
-            proxima={() => irPara(semanaVizinha(inicio, 1))}
-          />
-        </span>
+        <TopoDaAgenda
+          titulo="Semana"
+          icone="calendario"
+          celular={celular}
+          // no celular o "voltar para hoje" vai numa linha embaixo, que só abre fora de hoje
+          conta={
+            celular && (
+              <Dobra id={idDoVoltar} dobrada={inicio === casa}>
+                {voltar}
+              </Dobra>
+            )
+          }
+          nav={
+            <>
+              {!celular && voltar}
+              <SetasDoPeriodo
+                periodo={
+                  <b className="cfg-arte-periodo" aria-hidden="true">
+                    <PeriodoQueConta eixo={EIXO_DA_SEMANA} inicio={troca.periodo} />
+                  </b>
+                }
+                anterior={() => irPara(semanaVizinha(inicio, -1))}
+                proxima={() => irPara(semanaVizinha(inicio, 1))}
+              />
+            </>
+          }
+        />
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}
         </span>
       </div>
       <LugarGuardado segura={!troca.assentou}>
-        <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
+        <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={celular ? 'empilhadas' : 'deitadas'} />
       </LugarGuardado>
     </div>
   );
@@ -156,15 +159,15 @@ function LinhaDaGrade({ l, hoje }: { l: LinhaDaSemana; hoje: string }) {
 }
 
 /**
- * A grade da escala, pessoa × dia, sem a navegação: a da `SemanaDaEscala` (os 7 dias da semana) e a da Sua semana do
- * Hoje (hoje-colunas: os dias da página, de 7 a 21).
+ * A grade da escala, pessoa × dia, sem a navegação, nas colunas da Agenda: a da `SemanaDaEscala` (os 7 dias da semana) e
+ * a da Sua semana do Hoje (hoje-colunas: os dias da página, de 7 a 21).
  * @param linhas as linhas; null enquanto lê
  * @param equipe a primeira linha (você) fica sempre à vista e, depois do divisor, as outras abrem e fecham a vaga
  *   delas pela `DivisoriaRecolhivel`
- * @param pastilhas a grade nas colunas da Agenda: o cabeçalho dos dias na `CabecaDoDia` (`deitadas`; no celular, a célula
- *   do seletor, `empilhadas`), hoje marcado, e o fundo arredondado de cada dia atrás das linhas (hoje tingido)
+ * @param pastilhas o cabeçalho dos dias na `CabecaDoDia`: `deitadas` ou, no celular, a célula do seletor (`empilhadas`);
+ *   hoje marcado, e o fundo arredondado de cada dia atrás das linhas (hoje tingido)
  */
-export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas?: 'deitadas' | 'empilhadas' }) {
+export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas: 'deitadas' | 'empilhadas' }) {
   const [primeira, ...resto] = linhas ?? [];
   const corpo = !linhas ? (
     <p className="cfg-lendo">Lendo…</p>
@@ -191,37 +194,29 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
     linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} />)
   );
   return (
-    <div className={`cfg-arte-grade${pastilhas ? ' em-colunas' : ''}`} role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
+    <div className="cfg-arte-grade em-colunas" role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
       <div className="cfg-arte-linha cabeca" role="row">
         <span role="columnheader" className="cfg-arte-quem">
           {quem}
         </span>
-        {dias.map((d) =>
-          pastilhas ? (
-            <span key={d} role="columnheader" className="cfg-arte-dia pastilha" data-dia={d}>
-              <span className="desliza">
-                <CabecaDoDia dia={d} hoje={hoje} marcada={d === hoje} empilhada={pastilhas === 'empilhadas'} />
-              </span>
+        {dias.map((d) => (
+          <span key={d} role="columnheader" className="cfg-arte-dia pastilha" data-dia={d}>
+            <span className="desliza">
+              <CabecaDoDia dia={d} hoje={hoje} marcada={d === hoje} empilhada={pastilhas === 'empilhadas'} />
             </span>
-          ) : (
-            <TopoDoDia key={d} dia={d} hoje={d === hoje} />
-          ),
-        )}
+          </span>
+        ))}
       </div>
-      {pastilhas ? (
-        // as colunas da Agenda: cada dia com o fundo arredondado dele (hoje tingido, com o fio), atrás das linhas
-        <div className="cfg-arte-corpo">
-          <div className="cfg-arte-fundos" aria-hidden="true">
-            <span />
-            {dias.map((d) => (
-              <span key={d} className={`cfg-arte-fundo${d === hoje ? ' hoje' : ''}`} />
-            ))}
-          </div>
-          {corpo}
+      {/* as colunas da Agenda: cada dia com o fundo arredondado dele (hoje tingido, com o fio), atrás das linhas */}
+      <div className="cfg-arte-corpo">
+        <div className="cfg-arte-fundos" aria-hidden="true">
+          <span />
+          {dias.map((d) => (
+            <span key={d} className={`cfg-arte-fundo${d === hoje ? ' hoje' : ''}`} />
+          ))}
         </div>
-      ) : (
-        corpo
-      )}
+        {corpo}
+      </div>
     </div>
   );
 }

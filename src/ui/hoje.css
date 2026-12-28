@@ -185,32 +185,20 @@
 /* a escala da equipe por cima do Hoje (#320): a cabeça (o título, as abas, a busca e o ×) e a semana */
 .hoje-escala-aberta { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .hoje-escala-aberta-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
-.hoje-escala-grade .cfg-arte-quem .cu-bolinha { --bolinha: 22px; --letra: 9px; }
+/* na escala da equipe, como antes, a etiqueta da troca e do plantão em cada célula; no celular ela não cabe */
+.hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: block; align-self: center; padding: 0; background: none; font-size: 8.5px; letter-spacing: 0.02em; }
+.hoje-escala-grade .secao-trello-topo { padding-top: 14px; }
 .hoje-escala-aberta-cabeca h2 { margin: 0 auto 0 0; font: 400 26px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 /* no celular, a semana cabe sem rolar de lado: o nome curto e só as horas na célula */
 @media (max-width: 700px) {
   .hoje-escala-rotulo { padding-inline: 16px; }
   .hoje-escala-plantao, .hoje-escala-plantoes .vazio-a-mao { padding-inline: 16px; }
-  .hoje-escala-grade .cfg-arte-linha { grid-template-columns: minmax(64px, 1fr) repeat(7, minmax(0, 1fr)); min-width: 0; }
-  .hoje-escala-grade .cfg-arte-quem { padding: 6px 6px; font-size: 11.5px; }
-  /* a pessoa como na Sua semana: a bolinha em cima do nome */
-  .hoje-escala-grade .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .hoje-escala-grade .cfg-arte-quem .cu-bolinha { --bolinha: 18px; --letra: 7.5px; margin-right: 0; }
-  .hoje-escala-grade .cfg-arte-dia { justify-content: center; padding: 8px 2px 6px; font-size: 16px; white-space: normal; }
-  .hoje-escala-grade .cfg-arte-dia .desliza { display: flex; flex-direction: column; align-items: center; }
-  .hoje-escala-grade .cfg-arte-dia-num { margin: 0; }
-  .hoje-escala-grade .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 4px; font-size: 9px; letter-spacing: 0; overflow-wrap: normal; }
-  .hoje-escala-grade .cfg-arte-dia-rel { display: none; }
-  .hoje-escala-grade .cfg-arte-celula > span { padding: 5px 2px; }
-  .hoje-escala-grade .cfg-arte-celula.trabalha b, .hoje-escala-grade .cfg-arte-celula.excecao b { display: none; }
-  .hoje-escala-grade .cfg-arte-conteudo { font-size: 10.5px; }
-  /* como na Sua semana: a letra diminui com a coluna até caber a palavra ("ausente", "licença"), no mínimo 8 px */
-  .hoje-escala-grade .cfg-arte-celula { container-type: inline-size; }
-  .hoje-escala-grade .cfg-arte-conteudo b { font-size: clamp(8px, 23cqi - 0.5px, 10.5px); letter-spacing: -0.01em; }
-  .hoje-escala-grade .cfg-arte-conteudo small { font-size: 10px; overflow-wrap: anywhere; }
-  /* a célula estreita não cabe a etiqueta: a troca e o plantão ficam no fundo tingido (e no rótulo do leitor de tela);
-     os seus plantões estão no bloco */
-  .hoje-escala-grade .cfg-arte-marca { display: none; }
+  /* os sete dias sem rolar de lado: só as horas na célula (o turno sem horas continua escrito) */
+  .hoje-escala-grade { --sua-semana-pessoas: 68px; }
+  .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 0; letter-spacing: 0; overflow-wrap: normal; }
+  .hoje-escala-grade .cfg-arte-celula.trabalha b:has(~ small), .hoje-escala-grade .cfg-arte-celula.excecao b:has(~ small) { display: none; }
+  .hoje-escala-grade .cfg-arte-conteudo small { font-size: 9.5px; overflow-wrap: anywhere; }
+  .hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: none; }
 }
 
 /* os blocos do Produtor da edição (#275). O resumo (o que sobrou, a pauta de amanhã, as claquetes sem Produção): o
