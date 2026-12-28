@@ -420,9 +420,8 @@ footer.rodape-da-escrita {
 .rodape-da-escrita .tempo-em-numero[data-passou] > b { color: var(--falta); }
 .rodape-da-escrita .atalhos-da-escrita { display: inline-flex; gap: 14px; align-items: center; }
 .rodape-da-escrita .atalhos-da-escrita > span { padding: 0; border: 0; gap: 6px; align-items: center; }
-/* no celular não há teclado de atalhos: o "? atalhos" sai do rodapé */
-@media (max-width: 600px) { .rodape-da-escrita .atalhos-da-escrita { display: none; } }
-.rodape-da-escrita kbd { padding: 1px 5px; }
+/* sem teclado no tablet e no celular: os atalhos saem do rodapé (como os da revisão) */
+@media (max-width: 900px) { .rodape-da-escrita .atalhos-da-escrita { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .escrita-lado, .tipo-na-margem, .tipo-na-margem-nome, .texto-escrita .ficha-do-texto { animation: none; }

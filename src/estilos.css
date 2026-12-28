@@ -2992,7 +2992,7 @@ html.com-cursor-meu { min-height: 100%; }
 .balao-topo input.key:focus { border-color: var(--ultra); }
 /* "R revisar o próximo", ao lado das contas da fila */
 .tecla-proximo { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: 500 13px var(--sans); color: var(--tinta3); cursor: pointer; }
-.tecla-proximo kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
+.tecla-proximo kbd, .rodape-da-escrita kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
