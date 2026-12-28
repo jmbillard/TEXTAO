@@ -139,6 +139,13 @@ async function principal() {
         await p.evaluate(([i, r]) => fetch(`/api/roteiros/${i}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roteiro: r, nArtes: 0 }) }), [id, roteiro]);
       }
       await p.evaluate(() => (location.hash = '#/comparar/roteiroCmpB'));
+      await p.locator('.comparar-cabeca h1').waitFor();
+      for (const largura of [390, 820, 1440, 2200]) {
+        await p.setViewportSize({ width: largura, height: 900 });
+        await quieta(p);
+        const [volta, titulo] = await p.evaluate(() => ['.comparar .voltar-cad svg', '.comparar-cabeca h1'].map((s) => document.querySelector(s).getBoundingClientRect().left));
+        conferir(Math.abs(volta - titulo) <= 4, `${largura}, Comparar: o voltar começa com o corpo (${volta}, ${titulo})`);
+      }
       await p.getByRole('button', { name: /^Substituir/ }).click();
       await p.locator('.comparar-pergunta').waitFor();
       for (const largura of [1040, 1062, 1070, 1077, 1200]) {
