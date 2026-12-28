@@ -6,7 +6,9 @@ import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../mod
 import { keyComparavel } from '../modelo/atracoesDaConfiguracao';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { plural, semMovimento } from './util';
 import { usePresenca } from './BuscaDasProducoes';
 import { linhaDoTotal } from './regrasDaComemoracao';
@@ -325,18 +327,11 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
   );
 }
 
-/** A escolha da categoria: as opções do campo do Teable, uma marcada (clicar na marcada a tira). A da ficha da atração,
-    da atração nova e do miniformulário do cadastro (#351). */
+/** A escolha da categoria: as opções do campo do Teable, uma marcada (escolher a marcada a tira). A da ficha da
+    atração, da atração nova e do miniformulário do cadastro (#351). */
 export function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { categorias: string[]; valor: string; mudar: (c: string) => void; desligado?: boolean }) {
-  return (
-    <div className="cats" role="radiogroup" aria-label="Categoria">
-      {categorias.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={valor === c} disabled={desligado} onClick={() => mudar(valor === c ? '' : c)}>
-          {c}
-        </button>
-      ))}
-    </div>
-  );
+  const opcoes = categorias.map((c) => ({ id: c, nome: c, icone: 'etiqueta' as const }));
+  return <EscolhaNoBalao rotulo="Categoria" valor={valor} opcoes={opcoes} escolher={(c) => mudar(valor === c ? '' : c)} disabled={desligado} alvoDeToque />;
 }
 
 /**
@@ -742,24 +737,17 @@ export function NovoPacote({ nome, avisar, depois }: { nome: string; avisar: (t:
 }
 
 /** O acervo da atração, como aparece na tela (próprio é o padrão). */
-export const ACERVOS: { valor: AcervoDaAtracao; rotulo: string; dica: string }[] = [
-  { valor: 'proprio', rotulo: 'próprio', dica: 'As artes prontas são da atração.' },
-  { valor: 'filme', rotulo: 'do filme', dica: 'Sessão de filme: as artes prontas são do filme do dia.' },
-  { valor: 'sem', rotulo: 'sem acervo', dica: 'Sem acervo: nenhuma arte fica guardada.' },
+export const ACERVOS: { valor: AcervoDaAtracao; rotulo: string; dica: string; icone: NomeIcone }[] = [
+  { valor: 'proprio', rotulo: 'próprio', dica: 'As artes prontas são da atração.', icone: 'arte' },
+  { valor: 'filme', rotulo: 'do filme', dica: 'Sessão de filme: as artes prontas são do filme do dia.', icone: 'filme' },
+  { valor: 'sem', rotulo: 'sem acervo', dica: 'Sem acervo: nenhuma arte fica guardada.', icone: 'semCard' },
 ];
 export const rotuloDoAcervo = (a: AcervoDaAtracao) => ACERVOS.find((x) => x.valor === a)?.rotulo ?? 'próprio';
 
 /** A escolha do acervo: as três opções, uma sempre marcada. */
 export function EscolhaDoAcervo({ valor, mudar, desligado = false }: { valor: AcervoDaAtracao; mudar: (a: AcervoDaAtracao) => void; desligado?: boolean }) {
-  return (
-    <div className="cats" role="radiogroup" aria-label="Acervo">
-      {ACERVOS.map((a) => (
-        <button key={a.valor} type="button" role="radio" aria-checked={valor === a.valor} title={a.dica} disabled={desligado} onClick={() => mudar(a.valor)}>
-          {a.rotulo}
-        </button>
-      ))}
-    </div>
-  );
+  const opcoes = ACERVOS.map((a) => ({ id: a.valor, nome: a.rotulo, dica: a.dica, icone: <Icone nome={a.icone} tam={14} traco={2} /> }));
+  return <SeletorComIcones rotulo="Acervo" dado="acervo" opcoes={opcoes} escolhida={valor} escolher={mudar} desligado={desligado} />;
 }
 
 /** O acervo de uma atração da lista: a marca (do filme, sem acervo; o próprio só aparece ao passar o mouse), que abre

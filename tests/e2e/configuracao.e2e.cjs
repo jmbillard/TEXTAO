@@ -709,7 +709,7 @@ const ligacaoDosFilmes = (p, chave) => textos(p.locator(`${FILMES} .cfg-lig[data
 /** As sessões de cada grupo: { 'pelo nome': ['Corujão → CORUJAO', …], 'DOM. MAIOR': ['Domingo Maior'] } */
 const gruposDasSessoes = (p) =>
   p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes`).evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.dataset.grupo, [...g.querySelectorAll('.cfg-sessao')].map((x) => x.textContent.replace(/\s+/g, ' ').trim())])));
-const pracaDosFilmes = (p) => p.locator(`${FILMES} .cfg-filmes-praca [role="radio"][aria-checked="true"]`).allTextContents();
+const pracaDosFilmes = async (p) => [await valorDoBalao(p.locator(`${FILMES} .cfg-filmes-praca`))];
 
 async function secaoFilmes(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -726,7 +726,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   // ou as de fábrica. #411: o cenário roda também sozinho (SO=secaoFilmes) e não conta com o que os outros salvaram
   const salvas = app.modulos().env.PRACAS;
   const comOpcao = salvas ? JSON.parse(salvas).filter((x) => !x.semOpcao).map((x) => x.sigla) : ['G5', 'RJ', 'SP', 'IN'];
-  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), comOpcao);
+  assert.deepEqual(await opcoesDoBalao(filmes.locator('.cfg-filmes-praca')), comOpcao);
   assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();
@@ -782,7 +782,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
   await capturar(p, `33b-filmes-sessoes-agrupadas-${nome}`);
   // a praça dos cards e a pausa da leitura
-  await filmes.locator('.cfg-filmes-praca [role="radio"]', { hasText: 'SP' }).click();
+  await escolherNoBalao(filmes.locator('.cfg-filmes-praca'), 'SP');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   await p.getByLabel('Pausa entre páginas, em segundos').fill('5');
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', 's', 'padrão: 2,5 s']);
@@ -964,7 +964,7 @@ async function filmesNoCelular(navegador, url, tema) {
   assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 à mão');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   // só consulta: a praça não muda, nada de Escolher, desfazer, trocar ou número para digitar
-  assert.equal(await filmes.locator('.cfg-filmes-praca [role="radio"]:not([disabled])').count(), 0);
+  assert.equal(await filmes.locator('.cfg-filmes-praca .escolha-no-balao:not([disabled])').count(), 0);
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
   assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', '5 s', 'configurado']);
@@ -3480,7 +3480,7 @@ async function atracoes(navegador, url, tema) {
     // sem pasta no cadastro: o campo já aberto, com o convite
     for (const qual of ['saida', 'projeto']) assert.equal(await ficha(p).locator(`[data-caminho="${qual}"][data-vazio] .campo-caminho-entrada`).getAttribute('placeholder'), 'Digite ou cole o caminho da pasta');
     await capturar(p, `97-atracao-sem-categoria-${nome}`);
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Variedades' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria' }), 'Variedades');
     await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
     await ficha(p).locator('.cda-base[data-completo]').waitFor();
@@ -3569,7 +3569,7 @@ async function atracoes(navegador, url, tema) {
     await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
     await ficha(p).getByLabel('Keys').fill(`PISTA ${nome}`);
     await ficha(p).getByLabel('Keys').press('Enter');
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Esporte' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria' }), 'Esporte');
     await ficha(p).locator('.botao.primario', { hasText: 'Cadastrar' }).click();
     await linha(p, novaNome).waitFor();
     assert.equal(ATRACOES.at(-1).fields.categoria, 'Esporte');

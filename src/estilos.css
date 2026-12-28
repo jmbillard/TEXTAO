@@ -3955,6 +3955,7 @@ html.com-cursor-meu { min-height: 100%; }
    que se abria empurrava os vizinhos e quebrava a linha, e o ícone saía de baixo do mouse: a linha tremia */
 @media (hover: hover) { .botao-do-trello.pequeno:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; } }
 @media (hover: none) { .botao-do-trello { min-height: 44px; } }
+.seletor-com-icones button:disabled { cursor: default; opacity: 0.5; }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
    aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */
 .seletor-com-icones button { display: inline-flex; align-items: center; gap: 6px; }
