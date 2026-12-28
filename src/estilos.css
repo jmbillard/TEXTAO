@@ -2078,7 +2078,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* lista das artes sem tipos: índice na frente e um x para tirar a arte */
 .artes.so-lista li { gap: 4px; padding: 0; }
 .artes.so-lista .arte-linha { gap: 12px; padding: 9px 6px; }
-.artes.so-lista .b { order: -1; flex: none; --folga: 3px; font-variant-numeric: tabular-nums; }
+.artes.so-lista .b { order: -1; flex: none; --folga: 2px; font-variant-numeric: tabular-nums; }
 .artes.so-lista li { border-radius: 10px; transition: background var(--rapido) var(--suave); }
 .artes.so-lista li.realcada, .artes.so-lista li:hover { background: var(--neutro); }
 .artes.so-lista .arte-linha:hover { background: none; }
