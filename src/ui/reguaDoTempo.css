@@ -1,5 +1,5 @@
 /* A régua do tempo (#460): a trilha das falas, a linha da duração, os pinos das artes e dos TCs, as marcas e as partes. */
-.regua-do-tempo { position: relative; padding: 22px 0 32px; transition: padding-top var(--medio) var(--suave); }
+.regua-do-tempo { position: relative; padding: 22px 0 0; transition: padding-top var(--medio) var(--suave); }
 .regua-trilho { position: relative; height: 22px; border-radius: 8px; background: var(--neutro); }
 .regua-fala { all: unset; box-sizing: border-box; position: absolute; top: 3px; bottom: 3px; margin-left: 1px; border-radius: 4px; background: color-mix(in srgb, var(--tinta) 22%, transparent); cursor: pointer; transition: left var(--medio) var(--suave), width var(--medio) var(--suave), background-color var(--rapido) var(--suave); }
 /* a sonora, listrada: as duas partes se distinguem sem depender só da cor */
@@ -16,8 +16,10 @@
 .regua-do-tempo[data-pino-no-limite] { padding-top: 36px; }
 .regua-do-tempo[data-pino-no-limite] .regua-alvo { top: -20px; }
 .regua-do-tempo[data-pino-no-limite] .regua-pinos:not(.baixo) { top: 16px; z-index: 1; }
-.regua-pinos.baixo { top: auto; bottom: 13px; height: 18px; }
-.regua-pino { position: absolute; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 17px), var(--pixel-da-tela)); height: round(var(--bolinha, 17px), var(--pixel-da-tela)); margin-left: -8px; padding: 0 round(var(--folga, 4px), var(--pixel-da-tela)); box-sizing: border-box; border-radius: 999px; font: 600 var(--letra, 10px)/1 var(--sans); transition: left var(--medio) var(--suave); }
+.regua-pe { position: relative; height: 18px; }
+.regua-pe[data-com-tc] { height: 34px; }
+.regua-pinos.baixo { top: 3px; height: 18px; }
+.regua-pino { position: absolute; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 17px), var(--pixel-da-tela)); height: round(var(--bolinha, 17px), var(--pixel-da-tela)); margin-left: -8px; padding: 0 round(var(--folga, 4px), var(--pixel-da-tela)); box-sizing: border-box; border-radius: 999px; font: 600 var(--letra, 10px)/1 var(--sans); transition: left var(--medio) var(--suave), translate var(--medio) var(--suave); }
 .regua-pino.arte { background: var(--ultra); color: var(--no-ultra); }
 .regua-pino.tc { width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); margin-left: -9px; padding: 0; color: var(--edicao); }
 .regua-pino.tc > svg { display: block; }
