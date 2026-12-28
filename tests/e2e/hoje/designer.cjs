@@ -163,10 +163,18 @@ async function montar() {
   return s;
 }
 
-async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro', largura = 1440 } = {}) {
+async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro', largura = 1440, segurarOPrazo = false } = {}) {
   const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: largura, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
+  // a caixinha do desfazer fecha sozinha em 8 s de relógio (PRAZO_DO_DESFAZER): quem clica nela depois de conferir o resto
+  // perdia a corrida na máquina cheia. O fim do prazo não é o que se confere aqui, e a página não o conta
+  if (segurarOPrazo)
+    await ctx.addInitScript(() => {
+      const original = window.setTimeout.bind(window);
+      window.__prazosSegurados = 0;
+      window.setTimeout = (f, ms, ...resto) => (ms === 8000 ? (window.__prazosSegurados++, 0) : original(f, ms, ...resto));
+    });
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -376,6 +384,9 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.hoje-arranjo').waitFor();
       assert.equal(new URL(p.url()).hash, '#/');
       ok('o logo leva ao Hoje');
+      // o arranjo aparece antes da leitura: os cards dos dois blocos dizem que ela chegou
+      await noBloco(p, 'meus').first().waitFor();
+      await noBloco(p, 'chegou').first().waitFor();
       assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [`Rio Verão ${dm(3)} SP`, `Show da Noite ${dm(1)} SP`].sort());
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (#561)');
@@ -628,7 +639,7 @@ async function rodar({ soOsEstilos = false } = {}) {
 
     /* ---------- 4. o Entregue, no card aberto, sem aviso de arte faltando (#382), e o desfazer ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s);
+      const { ctx, p, erros } = await abrir(b, s, { segurarOPrazo: true });
       await noBloco(p, 'meus').first().waitFor();
       const cozinha = await doCard(p, 'meus', 'Cozinha de Vó');
       assert.equal(await p.locator(cozinha).locator('.prod-mudar').count(), 0, 'no card das Demandas, sem os botões da etapa: entrega-se no card aberto');
@@ -641,6 +652,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga das Demandas fecha aos poucos');
       assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
       await p.locator('.desfazer').waitFor();
+      assert.ok(await p.evaluate(() => window.__prazosSegurados), 'o prazo da caixinha segurado (se o PRAZO_DO_DESFAZER mudar, mude aqui)');
       // #566: sem perguntar, a caixinha diz quantas ficaram sem marcar
       assert.match(await p.locator('.desfazer').innerText(), new RegExp(`foi entregue com ${faltando} ${faltando === 1 ? 'arte' : 'artes'}${alteracoes ? ` e ${alteracoes} ${alteracoes === 1 ? 'alteração' : 'alterações'}` : ''} sem marcar`));
       assert.deepEqual(await claquetes(p, 'meus'), []);
@@ -659,7 +671,7 @@ async function rodar({ soOsEstilos = false } = {}) {
 
     /* ---------- 4b. a cabeça do card aberto acompanha o Entregar, o Sair do card e o Reabrir (#562, #567) ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s);
+      const { ctx, p, erros } = await abrir(b, s, { segurarOPrazo: true });
       await noBloco(p, 'meus').first().waitFor();
       const dialogo = await abrirDasDemandas(p);
       const etapaNaCabeca = () => dialogo.locator('.cu-cabeca .cu-sobre').getAttribute('data-etapa');
