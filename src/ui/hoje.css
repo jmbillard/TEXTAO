@@ -349,7 +349,7 @@
 .aviso-curto-abre:hover .aviso-curto-frase { color: var(--ultra-tinta, var(--ultra)); }
 
 /* a data do título que abre a Sua semana: a letra da data do Hoje, o turno e a setinha que vira */
-.data-da-sua-semana { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
+.data-da-sua-semana { display: inline-flex; align-content: center; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
 .data-da-sua-semana:hover, .data-da-sua-semana[aria-expanded='true'] { color: var(--tinta2); }
 .data-da-sua-semana-turno { font-variant-numeric: tabular-nums; }
 .data-da-sua-semana > svg { align-self: center; transition: transform var(--medio) var(--suave); }
@@ -359,7 +359,13 @@
    de cima, o título de 24 px, a pílula, o período e as setas), a pastilha do dia numa linha (no celular, a célula do
    seletor) e, embaixo de cada dia, a coluna no fundo arredondado (hoje tingido, com o fio), 8 px entre as colunas. A
    coluna das pessoas e as células de turno seguem esse ritmo. Fechada, não ocupa o intervalo da página */
-.hoje-pagina > .sua-semana-dobra { margin-top: -22px; }
+.hoje-pagina > .sua-semana-dobra {
+  margin-top: -22px;
+  transition: grid-template-rows var(--dobra) var(--suave), opacity var(--medio) var(--suave), margin-top var(--dobra) var(--suave), visibility 0s;
+}
+.hoje-pagina > .sua-semana-dobra[data-dobrada] { transition: grid-template-rows var(--dobra) var(--suave), opacity var(--rapido) var(--suave), margin-top var(--dobra) var(--suave), visibility 0s var(--dobra); }
+/* aberta, o fio de cima da tabela fica afastado das letras que descem da cabeça */
+.hoje-pagina > .sua-semana-dobra:not([data-dobrada]) { margin-top: -12px; }
 .sua-semana { display: grid; min-width: 0; padding: 0 0 4px; }
 .sua-semana { --sua-semana-pessoas: 140px; --sua-semana-vao: 8px; }
 .sua-semana .cfg-arte-grade.em-colunas { overflow: visible; border: 0; border-radius: 0; background: none; }
@@ -416,6 +422,7 @@
 /* a pílula "só folgas e plantões" não vem depois de um resumo: o espaço até o que está antes dela é o vão do topo, que
    some quando ela desce de linha, e ela começa na margem */
 .sua-semana-dobra .secao-trello-conta > .cfg-filtro:first-child { margin-left: 0; }
+@media (max-width: 700px) { .sua-semana-dobra .secao-trello-conta { margin-bottom: 8px; } }
 @media (min-width: 601px) {
   .sua-semana-dobra .secao-trello-topo { column-gap: 28px; }
   /* até 767 px as setas vêm entre o título e a pílula: entre elas e o título o vão continua 16 */
@@ -442,7 +449,8 @@
   .sua-semana .cfg-arte-conteudo b { font-size: clamp(8px, 25cqi - 0.5px, 9.5px); letter-spacing: -0.01em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg { transition: none; }
+  .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg,
+  .hoje-pagina > .sua-semana-dobra, .hoje-pagina > .sua-semana-dobra[data-dobrada] { transition: none; }
 }
 
 @media (max-width: 700px) {
@@ -450,6 +458,7 @@
   .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
   .sua-semana-listas { flex-direction: column; }
   .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
+  .hoje-pagina > .sua-semana-dobra:not([data-dobrada]) { margin-top: -8px; }
   /* com os enfeites, o vão do varal embaixo do título (Enfeites.tsx) */
   .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
   /* o × no tamanho do dedo */

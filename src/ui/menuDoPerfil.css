@@ -4,6 +4,8 @@
 .menu-perfil-quem-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .menu-perfil-email { font-size: 13px; color: var(--tinta2); }
 .menu-perfil .perfil-sair { flex: none; font-size: 13px; }
+/* no toque o botão de texto tem 44 px: o que sobra vai para fora, e o "Sair" fica na linha do nome */
+@media (pointer: coarse) { .menu-perfil-quem > .perfil-sair { margin-block: -12px; } }
 .menu-perfil-caminhos { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid var(--regua); display: flex; flex-direction: column; gap: 2px; }
 .perfil-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--tinta); font: 500 14px var(--sans); text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .perfil-link svg { flex: none; color: var(--tinta2); }
