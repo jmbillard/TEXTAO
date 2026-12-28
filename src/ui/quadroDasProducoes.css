@@ -162,6 +162,8 @@
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 240px) minmax(120px, 180px); grid-template-areas: 'pilulas pilulas pilulas' 'cabeca pe artes' 'lista lista lista'; align-items: center; column-gap: 18px; row-gap: 2px; padding: 10px 16px; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pilulas { grid-area: pilulas; }
 .quadro-caixa[data-linhas] .prod-card.leve > :is(.prod-leve-cabeca, .prod-identidade) { grid-area: cabeca; }
+/* com o pôster, a claquete fica no meio da altura dele, na linha do resto */
+.quadro-caixa[data-linhas] .prod-card.leve > .prod-identidade { align-items: center; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pe { grid-area: pe; margin-top: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-block: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-artes { grid-area: lista; }
