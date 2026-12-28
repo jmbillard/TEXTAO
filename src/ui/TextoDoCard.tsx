@@ -23,7 +23,8 @@ export function sobreAVersao(v: { criadoEm: string }, versaoDoRoteiro: string) {
 }
 
 /**
- * O pé do texto: o redator (à esquerda) e o "abrir a revisão". O mesmo pé embaixo do texto e, no celular, na linha da
+ * O pé do texto: o redator (à esquerda) e a porta do roteiro: o "abrir a revisão" (o anexado) ou o "Ver o roteiro" (o
+ * escrito no PROMeiro, que abre o último envio, só para ler). O mesmo pé embaixo do texto e, no celular, na linha da
  * seção "Roteiro" recolhida (#417): dá para ver quem escreveu e ir direto à revisão sem abrir a seção.
  * @param recolhida na linha da seção recolhida (sem o fio de cima e sem o recuo da caixa)
  */
@@ -34,7 +35,7 @@ export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; 
       <span className="cu-texto-redator">{pe}</span>
       {revisao && (
         <a className="botao-texto cu-texto-revisao" href={revisao}>
-          abrir a revisão
+          {revisao.endsWith('/envio') ? 'Ver o roteiro' : 'abrir a revisão'}
         </a>
       )}
     </div>

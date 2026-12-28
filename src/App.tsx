@@ -897,8 +897,13 @@ export function App() {
     return topoDoPapel(daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros', { dentro: true });
   };
   const topoDasProducoes = (edicao: boolean) => topoDoPapel('producoes', { daArea: edicao ? 'editor' : 'designer' });
-  /** Os Roteiros (#189): a lista da Designer (#/roteiros), a folha de escrita e o envio dela (a Pauta aberta). */
-  const topoDosRoteiros = (t: { t: 'roteiros' | 'etapa'; id?: string; envio?: boolean }) => (t.t === 'roteiros' && t.envio ? topoDoPapel('pauta') : t.id || t.t === 'etapa' ? topoDoPapel('roteiros', { dentro: true }) : topoDoPapel('roteiros', { daArea: 'designer' }));
+  /** Os Roteiros (#189): a lista da Designer (#/roteiros), a folha de escrita e o envio dela (o caminho de onde a pessoa veio; sem origem,
+      a Pauta). */
+  const topoDoEnvio = () => {
+    const daVolta = origemNaTela ? caminhoDaVolta(origemNaTela.hash) : null;
+    return daVolta && daVolta !== 'pauta' ? topoDoPapel(daVolta, { dentro: true }) : topoDoPapel('pauta');
+  };
+  const topoDosRoteiros = (t: { t: 'roteiros' | 'etapa'; id?: string; envio?: boolean }) => (t.t === 'roteiros' && t.envio ? topoDoEnvio() : t.id || t.t === 'etapa' ? topoDoPapel('roteiros', { dentro: true }) : topoDoPapel('roteiros', { daArea: 'designer' }));
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? topoDasProducoes(!!tela.edicao)

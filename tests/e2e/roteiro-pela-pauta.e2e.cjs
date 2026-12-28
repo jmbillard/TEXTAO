@@ -196,6 +196,7 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await link.waitFor();
   assert.equal(await ficha.locator('.cu-secao[data-secao="roteiro"]').count(), 0, 'sem o "Roteiro · Ver"');
   assert.equal(await link.getAttribute('href'), `#/roteiros/${ID}/envio`);
+  assert.equal((await link.textContent()).trim(), 'Ver o roteiro');
   await semUnha(p, `a ficha no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await coerente(p, `a ficha no ${nome}`);
   await capturar(p, `01-ficha-com-roteiro-${nome}`);
@@ -290,6 +291,12 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await p.locator('.escrita-voltar').click();
   await p.locator(DIA_ABERTO).waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`);
+  // o envio aberto de outra tela acende o caminho dela no topo, não o da Pauta
+  await p.evaluate(() => (location.hash = '#/'));
+  await p.locator('.pagina.hoje').waitFor();
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}/envio`);
+  await noEnvio(p);
+  assert.equal(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), 'Hoje');
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
   console.log(`ok (${nome}): a ficha da Pauta abre o último aprovado, em leitura, com as colunas, o copiar e o comentar`);
