@@ -1190,6 +1190,16 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-ordem { position: relative; }
 .cfg-ordem::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 28px); transform: translate(-50%, -50%); }
 @media (max-width: 600px), (pointer: coarse) { .cfg-ordem::after { width: max(100%, 44px); height: max(100%, 44px); } }
+/* no toque, 44 px também nos alvos miúdos das listas: os tons (as vagas, em etiquetas.css) e os dias em vagas de 44 px,
+   com o círculo de sempre, e a caixinha de marcar com a área no recuo da linha, sem chegar ao nome */
+@media (pointer: coarse) {
+  .cfg-etiqueta-tom::after { width: 44px; height: 44px; }
+  .c-dias { gap: 0; margin-inline: -8px; }
+  .cfg-dia-do-padrao { position: relative; margin: 8px; }
+  .cfg-dia-do-padrao::after { content: ''; position: absolute; inset: -9px; }
+  .cfg-marca-area { position: relative; display: inline-grid; }
+  .cfg-marca-area::after { content: ''; position: absolute; inset: -14px -8px -14px -20px; }
+}
 /* P25 (teste de uso, 19/12/2026): nenhum alvo de clique com menos de 28 px de altura */
 .cfg-ajuda > button::after { width: max(100%, 28px); height: max(100%, 28px); }
 @media (max-width: 700px) {

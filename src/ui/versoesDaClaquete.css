@@ -20,4 +20,11 @@ button.versao-da-claquete:focus-visible { outline: 2px solid var(--ultra); outli
   /* o dedo: a letra maior */
   .versao-da-claquete { min-width: 32px; height: 26px; border-radius: 13px; font-size: 12px; }
 }
+/* no toque, 44 px por versão: o vão entre as pílulas e a linha mais alta (`--linha`, em diaDaPauta.css) são a área delas,
+   mais para a direita que para a esquerda, onde estão as pessoas */
+@media (pointer: coarse) {
+  .versoes-da-claquete:has(> button) { gap: 0 18px; }
+  button.versao-da-claquete { position: relative; }
+  button.versao-da-claquete::after { content: ''; position: absolute; inset: calc((var(--pilula, 20px) - 44px) / 2 - 1px) -14px calc((var(--pilula, 20px) - 44px) / 2 - 1px) -4px; }
+}
 @media (prefers-reduced-motion: reduce) { .versao-da-claquete { transition: none; } button.versao-da-claquete:active { transform: none; } }

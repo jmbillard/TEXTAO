@@ -404,7 +404,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
         <div className="cfg-tp-cabeca" role="row">
           {podeMudar && (
             <span role="columnheader" className="c-marca">
-              <input ref={caixaDoTopo} type="checkbox" className="cfg-marca" aria-label="Marcar todas as que estão à vista" checked={marcacao === 'todas'} disabled={!linhas.some(marcavel)} onChange={marcarAVista} />
+              <label className="cfg-marca-area"><input ref={caixaDoTopo} type="checkbox" className="cfg-marca" aria-label="Marcar todas as que estão à vista" checked={marcacao === 'todas'} disabled={!linhas.some(marcavel)} onChange={marcarAVista} /></label>
             </span>
           )}
           {COLUNAS.map((c) => (
@@ -431,7 +431,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
                 <div className={`cfg-tp-linha${marcada ? ' marcada' : ''}`} role="row" data-card={p.email} data-email={p.email}>
                   {podeMudar && (
                     <span role="cell" className="c-marca">
-                      {pode && <input type="checkbox" className="cfg-marca" aria-label={`Marcar ${nomeDe(p)}`} checked={marcada} onChange={(e) => marcar(p.email, e.target.checked)} />}
+                      {pode && <label className="cfg-marca-area"><input type="checkbox" className="cfg-marca" aria-label={`Marcar ${nomeDe(p)}`} checked={marcada} onChange={(e) => marcar(p.email, e.target.checked)} /></label>}
                     </span>
                   )}
                   <span role="cell" className="c-nome">

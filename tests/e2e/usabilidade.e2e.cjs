@@ -14,13 +14,17 @@
 // 7. a conversa abre com o foco no campo; o motivo do "Criar card novo" cinza fica junto dele; o aviso de pegar card e
 //    o convite do tour não aparecem para a Produtora da edição; o "Novo roteiro" em branco não entra na lista;
 // 8. a proteção de erro por tela: a tela que cai deixa a barra do topo;
-// 9. o "?" abre o painel de atalhos nas Produções.
+// 9. o "?" abre o painel de atalhos nas Produções;
+// 10. na demonstração, as telas com dados (`naDemonstracao`): no toque, a 390 e a 820, os alvos miúdos do card aberto, da
+//    Pauta, da Configuração e da revisão com 44 px, sem cobrir o vizinho; ligar um filtro e esconder o minimapa deslizam;
+//    e, nos outros estilos, a claquete do Novo roteiro inteira e legível.
 // (O 5, o contraste, é conferido nos tokens: tests/contraste-dos-tokens.test.ts.)
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:usabilidade
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { areaDeToque, contrasteNoPixel } = require('./coerencia.cjs');
 const { novoRoteiroNaEscrita } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -118,6 +122,137 @@ const ok = (t) => console.log(`  ✓ ${t}`);
 const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
 const meusCards = (p) => p.locator(FILTROS, { hasText: 'meus cards' }).or(p.locator(`${FILTROS}[aria-label="meus cards"]`));
 const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
+
+/** Cada alvo de `lista` tem 44 px de área e, com `vizinhos`, nenhum botão de `raiz` tem a caixa coberta pela área de outro. */
+async function alvosDeToque(p, onde, raiz, lista, vizinhos = true) {
+  for (const [seletor, nome] of lista) {
+    const alvos = await p.locator(`${raiz} ${seletor}`).all();
+    assert.ok(alvos.length, `${onde}: ${nome} na tela`);
+    for (const [i, alvo] of alvos.entries()) {
+      if (!(await alvo.isVisible())) continue;
+      const a = await areaDeToque(alvo);
+      assert.ok(a.w >= 43.5 && a.h >= 43.5, `${onde}: ${nome} (${i + 1}º) tem ${a.w} x ${a.h}`);
+    }
+  }
+  if (!vizinhos) return;
+  const cobertos = await p.locator(raiz).first().evaluate((r) => {
+    const fora = [];
+    for (const b of r.querySelectorAll('button, a[href], input')) {
+      if (!b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || b.closest('[inert]')) continue;
+      b.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const c = b.getBoundingClientRect();
+      for (const [x, y] of [[0.1, 0.5], [0.5, 0.2], [0.9, 0.5], [0.5, 0.8]]) {
+        const e = document.elementFromPoint(c.left + c.width * x, c.top + c.height * y)?.closest('button, a[href], label, input');
+        if (e && e !== b && !e.contains(b) && !b.contains(e)) fora.push(`"${b.getAttribute('aria-label') ?? b.textContent}" sob "${e.getAttribute('aria-label') ?? e.textContent}"`);
+      }
+    }
+    return [...new Set(fora)];
+  });
+  assert.deepEqual(cobertos, [], `${onde}: nenhuma área por cima do vizinho`);
+}
+
+/** O x de `medir` antes do clique em `botao`, assim que ele muda e no fim. Com os tokens de duração em 3 s, a máquina lenta
+    não perde o meio do movimento. */
+const deslize = (p, botao, medir) =>
+  p.evaluate(async ([botao, medir]) => {
+    const quadro = () => new Promise((ok) => requestAnimationFrame(ok));
+    const x = () => document.querySelector(medir).getBoundingClientRect().left;
+    for (const t of ['--rapido', '--medio']) document.documentElement.style.setProperty(t, '3s');
+    await quadro();
+    const antes = x();
+    document.querySelector(botao).click();
+    for (let i = 0; i < 60 && Math.abs(x() - antes) < 1; i++) await quadro();
+    const meio = x();
+    for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+    await new Promise((ok) => setTimeout(ok, 400));
+    const fim = x();
+    for (const t of ['--rapido', '--medio']) document.documentElement.style.removeProperty(t);
+    await quadro();
+    return { antes, meio, fim };
+  }, [botao, medir]);
+
+/** No meio do movimento, `medir` está entre o lugar de antes e o do fim. */
+async function desliza(p, onde, botao, medir) {
+  const { antes, meio, fim } = await deslize(p, botao, medir);
+  assert.ok(Math.abs(fim - antes) > 5, `${onde}: muda de lugar (${antes} para ${fim})`);
+  assert.ok(Math.min(Math.abs(meio - antes), Math.abs(meio - fim)) > 0.3 && (meio - antes) * (meio - fim) < 0, `${onde}: desliza, não salta (${antes}, ${meio}, ${fim})`);
+}
+
+async function naDemonstracao(b) {
+  const demo = require('./demonstracao.e2e.cjs');
+  const servidor = await demo.subirADemonstracao();
+  const vite = await demo.subirOVite(servidor.porta);
+  const na = async (quem, hash, espera, opcoes, fazer) => {
+    const { ctx, p } = await demo.abrir(b, vite.url, hash, `${quem}@exemplo.com`, opcoes);
+    await p.locator(espera).first().waitFor();
+    await p.waitForTimeout(600);
+    await fazer(p);
+    await ctx.close();
+  };
+  const estilo = (p, nome) => p.evaluate((e) => (e ? document.documentElement.setAttribute('data-estilo', e) : document.documentElement.removeAttribute('data-estilo')), nome).then(() => p.waitForTimeout(350));
+  try {
+    for (const [width, height] of [[390, 844], [820, 1180]]) {
+      const toque = { viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
+      await na('teo.arantes', '#/designer/producoes', '.prod-claquete', toque, async (p) => {
+        await p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+        await p.locator('.card-aberto .campanha-tirar').waitFor();
+        await p.waitForTimeout(400);
+        await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto .cu-cabeca', [
+          ['.campanha-tirar', 'o × da campanha'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
+        ]);
+        await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto', [['.pa-arte button.b', 'a bolinha da arte']], false);
+      });
+      await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
+        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(.pauta-aviso-botao)', [['.pauta-aviso-botao', 'o aviso']]);
+        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(button.versao-da-claquete)', [['button.versao-da-claquete', 'a versão']]);
+      });
+      await na('teo.arantes', '#/designer', '.ficha', toque, async (p) => {
+        await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+        await p.locator('.artes-da-revisao button.b').first().waitFor();
+        await p.waitForTimeout(600);
+        await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.pa-arte button.b', 'a bolinha da arte']], false);
+      });
+    }
+    // no celular, a Configuração só se lê
+    const tablet = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
+    await na('bento.aguiar', '#/configuracao/edicao', '.cfg-etiqueta-tom', tablet, (p) => alvosDeToque(p, 'Etiquetas, 820', '.cfg-etiquetas', [['.cfg-etiqueta-tom', 'o tom']]));
+    await na('bento.aguiar', '#/configuracao/design', '.cfg-dia-do-padrao', tablet, (p) => alvosDeToque(p, 'Escala do design, 820', '.cfg-tabela-padrao', [['.cfg-dia-do-padrao', 'o dia']]));
+    await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-marca', tablet, (p) => alvosDeToque(p, 'Pessoas, 820', '.cfg-tabela-acesso', [['.cfg-marca-area', 'a caixinha']]));
+    ok('10. no toque, os alvos miúdos têm 44 px e nenhum cobre o vizinho');
+
+    const filtro = '.cfg-filtros .cfg-filtro:nth-of-type(2)';
+    await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-filtro', {}, async (p) => {
+      for (const vez of ['ligar', 'desligar']) await desliza(p, `ao ${vez} um filtro, o vizinho`, filtro, filtro);
+    });
+    const mapa = ['button[aria-label$="o minimapa"]', '.folha-escrita'];
+    await na('caio.tavares', '#/roteiros/demo-casa-do-lago', '.minimapa-trilho', {}, async (p) => {
+      for (const vez of ['esconder', 'mostrar']) await desliza(p, `ao ${vez} o minimapa, a folha`, ...mapa);
+    });
+    await na('caio.tavares', '#/roteiros/demo-casa-do-lago', '.minimapa-trilho', { reducedMotion: 'reduce' }, async (p) => {
+      const { meio, fim } = await deslize(p, ...mapa);
+      assert.equal(meio, fim, 'com o movimento reduzido, a folha troca direto');
+    });
+    ok('10. o filtro e o minimapa deslizam; com o movimento reduzido, trocam direto');
+
+    const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'light' };
+    await na('caio.tavares', '#/roteiros/novo', '.claquete', celular, async (p) => {
+      for (const e of [null, 'gradientes', 'careta', 'retro', 'cyber']) {
+        await estilo(p, e);
+        for (const rotulo of await p.locator('.claquete .campo-c > small').all()) {
+          await rotulo.evaluate((x) => x.scrollIntoView({ block: 'center' }));
+          const { contraste: c } = await contrasteNoPixel(p, rotulo);
+          assert.ok(c >= 4.5, `${e ?? 'classico'}: o rótulo "${await rotulo.textContent()}" da claquete tem ${c}`);
+        }
+        const cortados = await p.locator('.claquete .claquete-campos *').evaluateAll((els) => els.filter((x) => getComputedStyle(x).textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
+        assert.deepEqual(cortados, [], `${e ?? 'classico'}: nenhum valor da claquete cortado`);
+      }
+    });
+    ok('10. nos outros estilos, a claquete do Novo roteiro inteira e legível');
+  } finally {
+    await vite.descer();
+    await servidor.descer();
+  }
+}
 
 /**
  * #267: a régua de uma seção que rola não aparece logo acima da linha do pé (a menos de 24 px), em nenhum ponto da
@@ -402,6 +537,7 @@ async function umaLinhaAcimaDoPe(p, modal, onde) {
       ok('8. a tela que cai deixa a barra do topo, e as outras telas seguem');
       await ctx.close();
     }
+    await naDemonstracao(b);
     console.log('ok');
   } finally {
     await b.close();
