@@ -5,7 +5,8 @@ import { useAoMudar } from './aoVivo';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { colunasDoDia, segundaDaSemana, semanaVizinha, type ClaqueteParaEscolher, type LinhaDaPauta } from '../modelo/pauta';
 import { semEditorPorDia } from '../modelo/diaDaPauta';
-import { comOsEscalados, noRascunhoPorDia } from '../modelo/pautaNaSanfona';
+import { comOsEscalados, noRascunhoPorDia, turnosDoDia } from '../modelo/pautaNaSanfona';
+import type { TurnoDaEscala } from '../modelo/escala';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar } from './arrastar';
@@ -176,15 +177,17 @@ function useLugarDoParaEscalar(chegou: boolean, temLista: boolean, semBusca: boo
 }
 
 /** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
-    o Teable (`escalados`), também os escalados sem nada. */
-export function destinosDoDia(dia: string, linhas: readonly LinhaDaPauta[], escala: readonly EscalaNaPauta[] | undefined, escalados: boolean): Destino[] {
-  const colunas = colunasDoDia(linhas.filter((l) => l.dia === dia));
-  const editores = (escalados ? comOsEscalados(colunas, escala, dia) : colunas).map((c) => c.editor).filter(Boolean);
-  return editores.map((e) => ({ valor: soltaNoEditor(dia, e), grupo: diaEscrito(dia), rotulo: e }));
+    o Teable (`escalados`), também os escalados sem nada. Ao lado de cada nome, o dia; com os `turnos` da escala, o
+    turno de cada um (o Hoje, onde o dia é sempre o de hoje, como no Montar). */
+export function destinosDoDia(dia: string, linhas: readonly LinhaDaPauta[], escala: readonly EscalaNaPauta[] | undefined, escalados: boolean, turnos?: readonly TurnoDaEscala[]): Destino[] {
+  const doDia = colunasDoDia(linhas.filter((l) => l.dia === dia));
+  const colunas = (escalados ? comOsEscalados(doDia, escala, dia) : doDia).filter((c) => c.editor);
+  const turnoDe = turnos && new Map(turnosDoDia(colunas, { dia, escala, turnos, voce: null }).flatMap((t) => t.editores.map((c) => [c.editor, t.nome] as const)));
+  return colunas.map((c) => ({ valor: soltaNoEditor(dia, c.editor), grupo: turnoDe ? (turnoDe.get(c.editor) ?? '') : diaEscrito(dia), rotulo: c.editor }));
 }
 
 /** A pauta que o "para escalar" do Hoje olha (#585): a desta semana e a da próxima, juntas. */
-type PautaDoHoje = { linhas: LinhaDaPauta[]; escala: EscalaNaPauta[]; escalados: boolean };
+type PautaDoHoje = { linhas: LinhaDaPauta[]; escala: EscalaNaPauta[]; turnos: readonly TurnoDaEscala[]; escalados: boolean };
 
 /**
  * O "para escalar" no Hoje de quem monta a pauta (#585): a lista e o levar de `useParaEscalar`, o "Pôr em…" com os
@@ -197,7 +200,7 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
     if (!ligado) return;
     const segunda = segundaDaSemana(hoje, hoje);
     void Promise.all([segunda, semanaVizinha(segunda, 1)].map((s) => lerSemanaDaPauta(s))).then(
-      (lidas) => setPauta({ linhas: [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()], escala: lidas.flatMap((l) => l.escala ?? []), escalados: lidas[0]?.origem === 'promeiro' }),
+      (lidas) => setPauta({ linhas: [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()], escala: lidas.flatMap((l) => l.escala ?? []), turnos: lidas[0]?.turnos ?? [], escalados: lidas[0]?.origem === 'promeiro' }),
       // sem a pauta, a lista fica sem os editores e sem o rascunho; a próxima releitura tenta de novo
       () => {},
     );
@@ -206,7 +209,7 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
   useReleitura(lerPauta);
   useAoMudar(ligado ? { producoes: true, pautas: true } : null, lerPauta);
   const escalar = useParaEscalar(lerPauta, ligado);
-  const destinos = useMemo(() => (pauta ? destinosDoDia(hoje, pauta.linhas, pauta.escala, pauta.escalados) : []), [pauta, hoje]);
+  const destinos = useMemo(() => (pauta ? destinosDoDia(hoje, pauta.linhas, pauta.escala, pauta.escalados, pauta.turnos) : []), [pauta, hoje]);
   const noRascunho = useMemo(() => (pauta ? noRascunhoPorDia(pauta.linhas, hoje) : []), [pauta, hoje]);
   const versoesNoRascunho = useCallback(
     (dia: string, claquete: string) => {
