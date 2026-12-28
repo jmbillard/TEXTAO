@@ -367,6 +367,8 @@ async function listaDaSessaoNaFicha(p, titanic) {
     await lista.waitFor({ state: 'detached' });
     assert.equal(await ficha.count(), 1, `em ${largura}px, o primeiro Esc deixa a ficha aberta`);
     await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Sessão');
+    // na última largura, o relógio parado: o Enter que reabre a ficha chega logo depois de o Esc fechar
+    if (largura === 820) await p.evaluate(() => { const agora = performance.now(); performance.now = () => agora; });
     await p.keyboard.press('Escape');
     await ficha.waitFor({ state: 'detached' });
     assert.equal(await foco(), 'Corrigir TITANIC', `em ${largura}px, fechada a ficha aberta pelo clique, o foco vai ao lápis`);
@@ -376,6 +378,7 @@ async function listaDaSessaoNaFicha(p, titanic) {
   // pelo teclado: o lápis abre a ficha com a lista; o Tab sai dela para a Data, e a lista fecha sem escolher
   await p.keyboard.press('Enter');
   await lista.waitFor();
+  await p.evaluate(() => delete performance.now);
   assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.escolha-no-balao-lista')), true, 'o foco abre na lista');
   assert.equal(await p.evaluate(() => document.activeElement.matches(':focus-visible')), true, 'pelo teclado, o foco da opção à vista');
   await p.waitForTimeout(400);
@@ -394,8 +397,6 @@ async function listaDaSessaoNaFicha(p, titanic) {
   assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.balao-da-ficha')), true, 'o foco fica na ficha');
   // de volta à pílula: Enter abre a lista, Esc fecha só ela, e o Esc de fora de um campo fecha a ficha
   await p.locator('.balao-da-ficha .escolha-no-balao').focus();
-  // o clique logo depois de fechar não abre de novo (#509): espera como uma pessoa
-  await p.waitForTimeout(300);
   await p.keyboard.press('Enter');
   await lista.waitFor();
   await p.keyboard.press('Escape');

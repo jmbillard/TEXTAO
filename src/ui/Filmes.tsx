@@ -963,9 +963,10 @@ function Pagina({
     const y1 = Math.max(c.bottom, pagina.top + (col.y + col.height) * ky);
     return new DOMRect(x0, y0, x1 - x0, y1 - y0);
   };
-  const abrirFicha = (i: number, cartao: Element) => {
+  /** `detail` é o do clique: 0 no do teclado (Enter ou Espaço no lápis), que abre mesmo logo depois de fechar. */
+  const abrirFicha = (i: number, cartao: Element, detail = 1) => {
     if (soVeAPrevia() || !corrigivel(p.filmes[i])) return;
-    if (fechouEm.current.i === i && performance.now() - fechouEm.current.em < 300) return;
+    if (detail && fechouEm.current.i === i && performance.now() - fechouEm.current.em < 300) return;
     setFicha({ i, ancora: cartao.getBoundingClientRect(), evitar: faixaDoFilme(cartao, p.filmes[i].poster) });
   };
   const mexendo = comFicha?.i ?? arrastando;
@@ -1129,7 +1130,7 @@ function Pagina({
             aria-label={`Corrigir ${filme.titulo || "o filme"}`}
             title="Corrigir o filme"
             aria-expanded={comFicha?.i === it.i}
-            onClick={(e) => abrirFicha(it.i, e.currentTarget.closest(".cartao-filme")!)}
+            onClick={(e) => abrirFicha(it.i, e.currentTarget.closest(".cartao-filme")!, e.detail)}
           >
             <Icone nome="lapis" tam={13} />
           </button>
