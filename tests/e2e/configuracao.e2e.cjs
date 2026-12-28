@@ -396,7 +396,7 @@ async function noComputador(navegador, url, app, tema) {
 
   // ligar à mão: Escolher a saída de IN
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`, { hasText: 'IN: duas' }).locator('.botao', { hasText: 'Escolher' }).click();
-  const escolher = p.locator('.cfg-escolher');
+  const escolher = p.locator('.cfg-escolher:not([inert])');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Saída de IN');
   // os dois que o nome achou vêm primeiro; a lista arquivada não aparece; a que já é de outra praça diz de quem é
@@ -613,7 +613,7 @@ async function secaoCard(navegador, url, app, tema) {
 
   // Escolher: as duas ALTA primeiro, cada uma com a posição e a cor no campo
   await card.locator('.cfg-exc:not(.saindo .cfg-exc) .botao', { hasText: 'Escolher' }).click();
-  const escolher = p.locator('.cfg-escolher');
+  const escolher = p.locator('.cfg-escolher:not([inert])');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'ALTA no campo Prioridade');
   assert.deepEqual(await textos(escolher.locator('li button')), ['ALTA1ª do campo · vermelha', 'ALTA3ª do campo · laranja', 'MÉDIA2ª do campo · amarela']);
@@ -768,7 +768,7 @@ async function secaoFilmes(navegador, url, app, tema) {
 
   // Escolher (pela pílula da sessão): as etiquetas do quadro, cada uma com a cor e de quem já é
   await p.locator(`${SESSOES_DOS_FILMES} .cfg-sessao`, { hasText: 'Domingo Maior' }).click();
-  const escolher = p.locator('.cfg-escolher');
+  const escolher = p.locator('.cfg-escolher:not([inert])');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Etiqueta de Domingo Maior');
   assert.deepEqual(await textos(escolher.locator('li button', { hasText: 'SUPERCINE' }).locator('.nota')), ['é a de Supercine · azul']);
@@ -997,7 +997,7 @@ async function seloDaPraca(navegador, url, app, tema) {
   await editor.getByLabel('Nome da praça SP').fill('Sampa');
   // o ícone: a pílula abre a grade; a escolhida no fundo tingido, sem check
   await editor.locator('.cfg-identidade .escolha-no-balao').click();
-  const grade = p.locator('.escolha-no-balao-grade');
+  const grade = p.locator('.escolha-no-balao-grade:not([inert] *)');
   await grade.waitFor();
   assert.equal(await grade.locator('[aria-checked="true"]').getAttribute('aria-label'), 'Pino');
   await grade.getByRole('radio', { name: 'Sol' }).click();
@@ -1044,17 +1044,17 @@ async function seloDaPraca(navegador, url, app, tema) {
   await regra(p, 'G5').locator('.cfg-nome-da-praca').click();
   // o editor ainda abre na dobra: o balão pode pedir um segundo clique
   const daRegraDaG5 = regra(p, 'G5').getByRole('button', { name: 'De onde vem a praça' });
-  for (let vez = 0; !(await p.locator('.escolha-no-balao-lista').count()); vez++) {
+  for (let vez = 0; !(await p.locator('.escolha-no-balao-lista:not([inert])').count()); vez++) {
     assert.ok(vez < 5, 'o balão da regra abre');
     await daRegraDaG5.click();
-    await p.locator('.escolha-no-balao-lista').waitFor({ timeout: 2000 }).catch(() => {});
+    await p.locator('.escolha-no-balao-lista:not([inert])').waitFor({ timeout: 2000 }).catch(() => {});
   }
-  const doCampo = p.locator('.escolha-no-balao-lista button[data-valor="campo"]');
+  const doCampo = p.locator('.escolha-no-balao-lista:not([inert]) button[data-valor="campo"]');
   assert.equal(await doCampo.isDisabled(), true);
   assert.equal((await doCampo.locator('.nota').textContent()).trim(), 'não na padrão');
   await capturar(p, `66-padrao-sem-o-campo-${nome}`);
   await p.keyboard.press('Escape');
-  await p.locator('.escolha-no-balao-lista').waitFor({ state: 'detached' });
+  await p.locator('.escolha-no-balao-lista:not([inert])').waitFor({ state: 'detached' });
   await regra(p, 'G5').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   // conferir e salvar
   await p.locator('.cfg-barra-salvar').click();
@@ -1716,7 +1716,7 @@ async function recomecarPessoas(app, url) {
 const linhaDaPessoa = (p, email) => p.locator(`${PESSOAS} [data-email="${email}"]`);
 const linhaNaTabela = (p, email) => p.locator(`${TABELA} .cfg-tp-linha[data-email="${email}"]`);
 const naTabela = (p) => p.locator(`${TABELA} .cfg-tp-corpo > .vaga-y:not(.saindo) .cfg-tp-linha`).evaluateAll((ls) => ls.map((l) => l.dataset.email));
-const balao = (p) => p.locator('.cfg-escolher');
+const balao = (p) => p.locator('.cfg-escolher:not([inert])');
 const lupa = (p) => p.locator('.lupa-do-topo .busca.lupa input');
 /** Espera as vagas que fecham sumirem da tabela. */
 const semVagasSaindo = (p) => p.waitForFunction(() => !document.querySelector('.cfg-tp-corpo > .vaga-y.saindo'));
@@ -3860,7 +3860,7 @@ async function escalaDaArte(navegador, url, tema) {
   // o padrão: o turno pelo balão de escolher; sem dias ainda, vêm de segunda a sexta
   const ana = secao.locator(`.cfg-tabela-padrao [data-email="${ARTE_ANA}"]`);
   await ana.locator('.c-turno button').click();
-  await p.locator('.cfg-escolher button', { hasText: 'Noite' }).click();
+  await p.locator('.cfg-escolher:not([inert]) button', { hasText: 'Noite' }).click();
   await caixinha(p).filter({ hasText: 'Noite, seg a sex' }).waitFor();
   await ana.locator('.c-turno button', { hasText: 'Noite' }).waitFor();
   assert.deepEqual(await ana.locator('.cfg-dia-do-padrao[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.dica)), ['seg', 'ter', 'qua', 'qui', 'sex']);
@@ -3895,9 +3895,9 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(diaDaJanela(0)).locator('b', { hasText: 'Noite' }).waitFor();
   const terca = diaDaJanela(1);
   await celula(terca).locator('button').click();
-  await p.locator('.cfg-escolher').waitFor();
+  await p.locator('.cfg-escolher:not([inert])').waitFor();
   await capturar(p, `99b-escala-da-arte-balao-${nome}`, false);
-  await p.locator('.cfg-escolher button', { hasText: 'Folga' }).click();
+  await p.locator('.cfg-escolher:not([inert]) button', { hasText: 'Folga' }).click();
   await celula(terca).locator('[data-estado="ausente"], b', { hasText: 'folga' }).first().waitFor();
   assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
@@ -3906,7 +3906,7 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(sabado).locator('button').click();
   assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
   await capturar(p, `384a-plantao-balao-${nome}`, false);
-  await p.locator('.cfg-escolher button', { hasText: 'Plantão 8h' }).click();
+  await p.locator('.cfg-escolher:not([inert]) button', { hasText: 'Plantão 8h' }).click();
   // a marca fica escondida na célula (a semana nas colunas da Agenda), mas continua no texto dela
   await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor({ state: 'attached' });
   await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
@@ -4003,7 +4003,7 @@ async function escalaDaArte(navegador, url, tema) {
   await capturar(p, `99c-escala-da-arte-semana-${nome}`, false);
   // tirar a folga, e o desfazer devolve
   await celula(terca).locator('button').click();
-  await p.locator('.cfg-escolher button', { hasText: 'Tirar a folga' }).click();
+  await p.locator('.cfg-escolher:not([inert]) button', { hasText: 'Tirar a folga' }).click();
   await celula(terca).locator('b', { hasText: 'Noite' }).waitFor();
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
   await celula(terca).locator('b', { hasText: 'folga' }).waitFor();

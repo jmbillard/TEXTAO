@@ -345,7 +345,7 @@ async function conferirAListaNaFicha(p, largura) {
     Tab sai da lista para a Data, sem escolher, e alcança os outros campos da ficha. */
 async function listaDaSessaoNaFicha(p, titanic) {
   const lista = p.locator('.escolha-no-balao-lista');
-  const ficha = p.locator('.balao-da-ficha');
+  const ficha = p.locator('.balao-da-ficha:not([inert])');
   const foco = () =>
     p.evaluate(() => {
       const el = document.activeElement;
@@ -429,7 +429,7 @@ async function fichaDoFilme(p, trello) {
   const semData = p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' });
   await semData.hover();
   await semData.getByRole('button', { name: /^Corrigir/ }).click();
-  const fichaAberta = p.locator('.balao-da-ficha');
+  const fichaAberta = p.locator('.balao-da-ficha:not([inert])');
   await fichaAberta.waitFor();
   assert.equal(await fichaAberta.getByRole('textbox', { name: 'Título' }).inputValue(), 'TARDE SEM DATA');
   await capturar(p, 'ficha-do-filme');
@@ -811,7 +811,7 @@ async function principal() {
     await irParaPagina(p, 2);
     await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
     await p.locator('.enviar-previa').click();
-    const balao = p.locator('.balao-do-envio');
+    const balao = p.locator('.balao-do-envio:not([inert])');
     await balao.waitFor();
     assert.equal(await balao.locator('.sf-conta').textContent(), '8 cards prontos · 2 filmes com pergunta');
     // cada parte do título fica inteira: nenhuma linha começa por "filmes" nem termina num número solto

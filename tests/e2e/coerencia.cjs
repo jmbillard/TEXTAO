@@ -396,7 +396,7 @@ async function textosInclinados(p) {
     abre o balão e escolhe a opção pelo valor (`data-valor`) ou, com `{ label }`, pelo nome. */
 async function escolherNoBalao(alvo, opcao) {
   const botao = (await alvo.evaluate((e) => e.matches('.escolha-no-balao'))) ? alvo : alvo.locator('.escolha-no-balao').first();
-  const balao = botao.page().locator('.escolha-no-balao-lista');
+  const balao = botao.page().locator('.escolha-no-balao-lista:not([inert])');
   // a linha que acabou de mudar de lugar (a vaga que fecha e a que abre) pode trocar de nó no meio do clique: tenta de novo
   for (let vez = 0; ; vez++) {
     await botao.click();
@@ -419,7 +419,7 @@ async function valorDoBalao(alvo) {
 async function opcoesDoBalao(alvo) {
   const botao = (await alvo.evaluate((e) => e.matches('.escolha-no-balao'))) ? alvo : alvo.locator('.escolha-no-balao').first();
   await botao.click();
-  const balao = botao.page().locator('.escolha-no-balao-lista');
+  const balao = botao.page().locator('.escolha-no-balao-lista:not([inert])');
   await balao.waitFor();
   const nomes = await balao.locator('li button .n').allTextContents();
   await botao.page().keyboard.press('Escape');
