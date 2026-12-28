@@ -316,7 +316,8 @@ async function rodar({ soOsEstilos = false } = {}) {
         await data.click();
         await quieta(p);
         await data.click();
-        const reabrindo = await p.locator(divisor).evaluate((el) => el.closest('.vaga-y').getAnimations().filter((a) => a.playState === 'running').length);
+        // só a da vaga: a Dobra que reabre passa aos de dentro a transição dela (a visibility)
+        const reabrindo = await p.locator(divisor).evaluate((el) => el.closest('.vaga-y').getAnimations().filter((a) => a.playState === 'running' && /^vaga-/.test(a.animationName)).length);
         assert.equal(reabrindo, 0, 'com a equipe já lida, a vaga não anima de novo');
         assert.deepEqual(erros, []);
         await ctx.close();
