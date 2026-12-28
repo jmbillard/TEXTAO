@@ -768,6 +768,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       // no Chegou, o card é o item com a etiqueta
       const producoes = [s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Rio Verão%').id];
       await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: true });
+      // com a atração ao lado da claquete, a etiqueta desce para baixo dela
+      s.db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('Cozinha de Vó', producoes[0]);
       const { ctx, p, erros } = await abrir(b, s, { celular: true });
       const item = p.locator('.prod-card.item', { has: p.locator('.campanha-abrir') }).first();
       await item.scrollIntoViewIfNeeded();
@@ -776,13 +778,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.evaluate(() => window.addEventListener('click', (e) => (e.preventDefault(), e.stopImmediatePropagation(), (window.tocado = e.target.closest('.campanha') ? 'campanha' : 'card')), true));
       const tocar = async (x, y) => (await p.touchscreen.tap(x, y), p.evaluate(() => window.tocado));
       const nome = await item.locator('.prod-claquete').boundingBox();
+      const pilula = await item.locator('.campanha').boundingBox();
+      assert.ok(pilula.y >= nome.y + nome.height - 1, 'a etiqueta fica embaixo da claquete');
       for (const fx of [0.1, 0.4, 0.7])
         for (const fy of [0.2, 0.6, 0.95]) assert.equal(await tocar(nome.x + nome.width * fx, nome.y + nome.height * fy), 'card', `o toque em ${fx}x${fy} do nome da claquete`);
-      const pilula = await item.locator('.campanha').boundingBox();
       assert.equal(await tocar(pilula.x + pilula.width / 2, pilula.y + pilula.height / 2), 'campanha', 'o toque na etiqueta');
       assert.deepEqual(erros, []);
       await ctx.close();
       await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: false });
+      s.db.prepare('UPDATE producoes SET atracao = NULL WHERE id = ?').run(producoes[0]);
       ok('no celular, o toque no nome da claquete é do card, e o na etiqueta, da campanha');
     }
     for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
