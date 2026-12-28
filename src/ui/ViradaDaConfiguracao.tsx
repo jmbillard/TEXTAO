@@ -33,10 +33,6 @@ export function ChaveDaVirada({ virada, podeMudar, mudou }: Props) {
   };
   return (
     <>
-      <p className={`cfg-virada-estado ${virada.ligada ? 'ligada' : ''}`} role="status">
-        <span className="cfg-virada-bolinha" aria-hidden />
-        {virada.ligada ? 'Ligada: publicar grava o dia na pauta do Teable, e na Pauta vale o publicado.' : 'Desligada: publicar fica no PROMeiro, e a pauta do Teable continua vindo da planilha (pelo n8n).'}
-      </p>
       {!virada.tabela && <p className="cfg-virada-falta">A tabela da pauta (EDICAO_producao) não foi achada na base do Teable: sem ela, não dá para ligar.</p>}
       {podeMudar &&
         (confirmando ? (
@@ -54,11 +50,11 @@ export function ChaveDaVirada({ virada, podeMudar, mudou }: Props) {
             </div>
           </div>
         ) : virada.ligada ? (
-          <button type="button" className="botao" disabled={mudando} onClick={() => void mudar(false)}>
+          <button type="button" className="botao cfg-virada-botao" disabled={mudando} onClick={() => void mudar(false)}>
             {mudando ? 'Desligando…' : 'Desligar a gravação no Teable'}
           </button>
         ) : (
-          <button type="button" className="botao" disabled={!virada.tabela} onClick={() => setConfirmando(true)}>
+          <button type="button" className="botao cfg-virada-botao" disabled={!virada.tabela} onClick={() => setConfirmando(true)}>
             Ligar a gravação no Teable…
           </button>
         ))}

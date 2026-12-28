@@ -246,6 +246,8 @@ export function resumoDoAviso(a: AvisoDoTrelloNoSistema): { cor: 'ok' | 'tem' | 
 /** O aviso do Trello (#386): ligado sem o webhook, o que falta. O PROMeiro não volta a ler do Teable por isso. */
 export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema }) {
   const r = resumoDoAviso(aviso);
+  const variaveis = aviso.faltam.filter((f) => /^[A-Z_]+$/.test(f));
+  const outras = aviso.faltam.filter((f) => !variaveis.includes(f));
   return (
     <SecaoDaConfiguracao id="cfg-aviso-do-trello" icone="quadro"
       titulo="Aviso do Trello"
@@ -255,14 +257,18 @@ export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema })
     >
       {aviso.ligado && aviso.faltam.length > 0 && (
         <div className="cfg-aviso-falta">
-          <p className="cfg-carga-porque">Sem o webhook, as mudanças do Trello não chegam na hora; o PROMeiro não volta a ler do Teable. Falta no Portainer:</p>
-          <ul className="cfg-aviso-faltam">
-            {aviso.faltam.map((f) => (
-              <li key={f} data-falta="">
-                {f}
-              </li>
-            ))}
-          </ul>
+          <p className="cfg-carga-porque">Sem o webhook, as mudanças do Trello não chegam na hora; o PROMeiro não volta a ler do Teable.{variaveis.length > 0 && ' Falta no Portainer:'}</p>
+          {variaveis.length > 0 && (
+            <ul className="cfg-aviso-faltam">
+              {variaveis.map((f) => (
+                <li key={f} data-falta="">
+                  {f}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* o que não é variável (o quadro) se escolhe na própria Configuração */}
+          {outras.length > 0 && <p className="cfg-carga-porque">Falta {outras.join(' e ')}.</p>}
         </div>
       )}
     </SecaoDaConfiguracao>
@@ -524,7 +530,8 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
               cor={secoes.virada.ligada ? 'ok' : secoes.virada.tabela ? 'tem' : 'falta'}
               resumo={secoes.virada.ligada ? 'ligada · o PROMeiro grava' : 'desligada · o n8n grava'}
             >
-                <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />
+                {/* no celular, sem o que consultar além do topo, o cartão fica sem corpo */}
+                {(!celular || !secoes.virada.tabela) && <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />}
             </SecaoDaConfiguracao>
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}

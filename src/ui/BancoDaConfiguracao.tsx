@@ -46,9 +46,12 @@ export function EstadoDoBanco({ banco }: { banco: BancoDaConfiguracao }) {
           <BolinhaDeEstado estado="ok" /> Fora da máquina: {b.fora.quantos} {b.fora.quantos === 1 ? 'cópia' : 'cópias'}, a última de {diaCurto(b.fora.ultimo)}.
         </p>
       ) : (
-        <p className="cfg-teams-estado falta" role="status" data-backup="fora">
-          <Icone nome="atencao" tam={14} /> A cópia fora da máquina não está em dia{b.fora.erro ? `: ${b.fora.erro}` : b.fora.ultimo ? ` (a última é de ${diaCurto(b.fora.ultimo)})` : ''}.
-        </p>
+        // o topo da seção já diz que não está em dia: aqui, só o motivo
+        (b.fora.erro || b.fora.ultimo) && (
+          <p className="cfg-teams-estado falta" role="status" data-backup="fora">
+            <Icone nome="atencao" tam={14} /> Fora da máquina: {b.fora.erro || `a última é de ${diaCurto(b.fora.ultimo)}`}.
+          </p>
+        )
       )}
     </>
   );
