@@ -177,6 +177,8 @@ function LinhaDaGrade({ l, hoje }: { l: LinhaDaSemana; hoje: string }) {
 function useColunaDosNomes(linhas: LinhaDaSemana[] | null) {
   const grade = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    // só na escala do design da Configuração, a única que lê a medida
+    if (!grade.current?.closest('.cfg-escala-arte')) return;
     const medir = () => {
       const celulas = [...(grade.current?.querySelectorAll<HTMLElement>('[role="rowheader"]') ?? [])];
       // primeiro escreve em todas, depois lê, e só então desfaz: um cálculo de layout só

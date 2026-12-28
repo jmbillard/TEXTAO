@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde, escolherNoBalao, valorDoBalao } = require('../coerencia.cjs');
 const { CAPTURAS, CHEFE, COMPUTADOR, LIA, PARAGRAFO, VOCAB, abrir, abrirAsPracas, assentou, capturar, cardDe, devices, dm, ha, ladoALado, versoesNosCards } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -295,8 +295,19 @@ async function oLigarDaAtracao(navegador, url, db, api) {
         try {
           assert.equal(await form.getByLabel('Nome da atração').inputValue(), 'bbb', `${nome}: o nome da busca`);
           assert.deepEqual(await form.locator('.keys .key:not(.nova)').allInnerTexts(), ['VC NO BBB'], `${nome}: a key sugerida pela claquete`);
-          await form.getByRole('radio', { name: 'Variedades' }).waitFor();
-          assert.equal(await form.getByRole('radio', { name: 'Variedades' }).getAttribute('aria-checked'), 'true', `${nome}: a categoria das parecidas`);
+          const categoria = form.getByRole('button', { name: /^Categoria(:|$)/ });
+          await categoria.and(p.locator('[data-valor="Variedades"]')).waitFor();
+          assert.equal(await valorDoBalao(categoria), 'Variedades', `${nome}: a categoria das parecidas`);
+          // o balão abre por cima do miniformulário sem fechá-lo
+          await categoria.click();
+          await p.locator('.escolha-no-balao-lista').waitFor();
+          await p.keyboard.press('Escape');
+          await p.locator('.escolha-no-balao-lista').waitFor({ state: 'detached' });
+          assert.equal(await form.count(), 1, `${nome}: fechar o balão da categoria deixa o miniformulário`);
+          await escolherNoBalao(categoria, 'Variedades');
+          await escolherNoBalao(categoria, 'Variedades');
+          assert.equal(await form.count(), 1, `${nome}: escolher a categoria deixa o miniformulário`);
+          assert.equal(await valorDoBalao(categoria), 'Variedades', `${nome}: escolher a marcada tira, e escolher de novo volta`);
           const [caixa, card] = await Promise.all([p.locator('.menu-ligar').boundingBox(), p.locator('.card-aberto').boundingBox()]);
           const { width, height } = p.viewportSize();
           assert.ok(caixa.x >= card.x - 0.5 && caixa.x + caixa.width <= Math.min(width, card.x + card.width) + 0.5 && caixa.y >= 0 && caixa.y + caixa.height <= height + 0.5, `${nome}: o miniformulário dentro do card e da janela (${JSON.stringify({ caixa, card })})`);
