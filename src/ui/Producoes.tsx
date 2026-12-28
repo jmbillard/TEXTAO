@@ -197,7 +197,7 @@ function comLinkDaConfiguracao(frase: string) {
   return (
     <>
       {antes}
-      <a href="#/configuracao/pessoas">Configuração · Pessoas</a>
+      <a className="botao-texto" href="#/configuracao/pessoas">Configuração · Pessoas</a>
       {depois}
     </>
   );

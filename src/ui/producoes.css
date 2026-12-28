@@ -342,6 +342,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
+/* A9: o link na frase, na cor do app e na letra dela */
+.prod-sem-ligacao .botao-texto { padding: 0; font-size: inherit; color: var(--ultra-tinta); }
 /* #317: o aviso dos filtros que escondem tudo, no lugar das praças abertas (no Kanban, ao lado da pilha; na Lista,
    antes dos grupos); no celular, na largura toda e antes da pilha */
 .prod-nada-no-filtro { align-self: start; justify-self: start; }
