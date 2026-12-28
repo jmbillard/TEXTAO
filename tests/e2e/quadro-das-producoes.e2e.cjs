@@ -1860,11 +1860,131 @@ async function oLargadoNaRecolhida(m) {
   }
 }
 
+/* A passada de UI nas Produções e no card aberto: a bolinha de quem usa na linha da Lista do celular, a coluna do tablet
+   sem nome cortado, o filme sem a atração repetida, os balões do card para dentro dele e os alinhamentos no toque. */
+async function aPassada(m) {
+  const TABLET = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true };
+  const ajustar = (j) => {
+    for (const b of j.blocos ?? j)
+      for (const k of ['entrada', 'produzindo', 'entregue'])
+        for (const c of b.colunas?.[k] ?? []) {
+          if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { designers: ['Dora Lima', 'Enzo Prado', 'Caio Prates', 'Bia Queiroz', 'Lia Moraes'], prazo: null, prazoSugerido: new Date(Date.now() + 2 * 864e5).toISOString() });
+          if (c.claquete.startsWith('Show da Noite')) Object.assign(c, { filme: true, atracao: 'Filme sem Sessão', filmeTitulo: 'Filme sem Sessão' });
+        }
+    return j;
+  };
+  const abrirAjustado = async (contexto, quem) => {
+    const t = await abrir(m.navegador, m.url, { ...contexto, colorScheme: 'light' }, undefined, quem);
+    await t.ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: ajustar(await res.json()) });
+    });
+    await t.ctx.route((u) => u.pathname === '/api/producoes/aberta', async (r) => {
+      const res = await r.fetch();
+      const sugerir = (v) => {
+        if (!v || typeof v !== 'object') return v;
+        if (v.claquete?.startsWith?.('Festa na Praça') && 'etapa' in v) Object.assign(v, { prazo: null, prazoSugerido: new Date(Date.now() + 2 * 864e5).toISOString() });
+        Object.values(v).forEach(sugerir);
+        return v;
+      };
+      await r.fulfill({ response: res, json: sugerir(await res.json()) });
+    });
+    await t.p.reload();
+    await pronto(t.p);
+    return t;
+  };
+  const meioDoTexto = (l) => l.evaluate((e) => { const rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2 }; });
+  const meio = async (l) => { const b = await l.boundingBox(); return b.y + b.height / 2; };
+  {
+    const { ctx, p, erros } = await abrirAjustado(CELULAR);
+    await p.getByRole('radio', { name: 'Lista' }).tap();
+    await assentou(p);
+    const bolinhas = p.locator('.prod-card.leve', { hasText: 'Festa na Praça' }).locator('.prod-leve-gente');
+    assert.match(await bolinhas.textContent(), /^LM.*\+3$/, 'na linha da Lista, quem usa primeiro e a conta do resto');
+    assert.equal(await p.locator('.prod-card.leve', { hasText: 'Show da Noite' }).locator('.prod-leve-atracao').count(), 0, 'o filme sem sessão não repete o título');
+    await p.locator('.prod-card', { hasText: 'Festa na Praça' }).locator('.prod-claquete').tap();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.botao-de-incluir', { hasText: '+ arte' }).tap();
+    await painel.locator('.pa-nova-arte-campo input').fill('VINHETA DE ABERTURA DA FESTA NA PRAÇA');
+    await painel.locator('.pa-nova-arte-campo input').press('Enter');
+    const nome = painel.locator('.pa-arte .txt b', { hasText: 'VINHETA DE ABERTURA' });
+    await nome.waitFor();
+    await assentou(p);
+    const linhas = await nome.evaluate((e) => ({ n: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollWidth > e.clientWidth + 1 }));
+    assert.deepEqual(linhas, { n: 2, corta: false }, 'no celular, o nome da arte em duas linhas');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  {
+    const { ctx, p, erros } = await abrirAjustado(TABLET);
+    await p.getByRole('radio', { name: 'Kanban' }).first().tap();
+    await assentou(p);
+    const cortados = await p.locator('.quadro-coluna-texto').evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+    assert.deepEqual(cortados, [], 'o nome das colunas inteiro no tablet');
+    await p.locator('.prod-card', { hasText: 'Festa na Praça' }).locator('.prod-claquete').tap();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.cu-texto-revisao').waitFor();
+    await assentou(p);
+    const revisao = await meioDoTexto(painel.locator('.cu-texto-revisao'));
+    assert.ok(Math.abs(revisao.y - (await meio(painel.locator('.cu-texto-redator')))) <= 1.5, '"abrir a revisão" na linha do redator');
+    const [arte, alteracao] = [await meioDoTexto(painel.locator('.botao-de-incluir', { hasText: '+ arte' })), await meioDoTexto(painel.locator('.botao-de-incluir', { hasText: '+ alteração' }))];
+    assert.ok(Math.abs(arte.x - alteracao.x) <= 1, `"+ arte" e "+ alteração" na mesma borda (${arte.x} × ${alteracao.x})`);
+    await painel.locator('.cu-pe').getByRole('button', { name: 'Produzir' }).tap();
+    const entregar = painel.locator('.cu-pe').getByRole('button', { name: 'Entregar' });
+    await entregar.waitFor();
+    await assentou(p);
+    assert.ok(Math.abs((await meio(entregar)) - (await meio(painel.locator('.pa-sair-do-card')))) <= 1, '"Sair do card" e "Entregar" na mesma linha');
+    await painel.locator('.pa-sair-do-card').tap();
+    await assentou(p);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  {
+    // o prazo sugerido só aparece para quem define o prazo
+    const { ctx, p, erros } = await abrirAjustado(TABLET, { email: CHEFE });
+    await p.locator('.prod-card', { hasText: 'Festa na Praça' }).locator('.prod-claquete').tap();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.prod-prazo.sugerido').waitFor();
+    await assentou(p);
+    assert.ok(Math.abs((await meio(painel.locator('.cu-cab-ficha dt', { hasText: 'Prazo' }))) - (await meio(painel.locator('.prod-prazo.sugerido')))) <= 1.5, 'PRAZO na linha do prazo sugerido');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  {
+    const { ctx, p, erros } = await abrirAjustado(COMPUTADOR);
+    await p.locator('.prod-card', { hasText: 'Festa na Praça' }).locator('.prod-claquete').click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.cu-texto-revisao').waitFor();
+    await assentou(p);
+    for (const [botao, balao] of [['.cu-status', '.cu-balao-status'], ['[aria-label="Status"]', '.cu-balao-etiquetas']]) {
+      const b = await painel.locator(botao).boundingBox();
+      await painel.locator(botao).click();
+      await p.locator(balao).waitFor();
+      await assentou(p);
+      const x = (await p.locator(balao).boundingBox()).x;
+      assert.ok(Math.abs(x - b.x) <= 1.5, `${balao}: alinhado à esquerda do botão, para dentro do card (${x} × ${b.x})`);
+      assert.equal(await p.locator('.cu-balao-nota').count(), 0, 'sem a nota que explica');
+      await p.keyboard.press('Escape');
+      await p.locator(balao).waitFor({ state: 'detached' });
+    }
+    await p.keyboard.press('Escape');
+    await painel.waitFor({ state: 'detached' });
+    await p.getByRole('radio', { name: 'Lista' }).click();
+    await assentou(p);
+    const linha = p.locator('.prod-card.leve', { hasText: 'Festa na Praça' });
+    assert.ok(Math.abs((await meio(linha.locator('.barra-das-artes-trilho'))) - (await meio(linha))) <= 1, 'na Lista, a barra das artes no centro da linha');
+    await p.getByRole('radio', { name: 'Kanban' }).click();
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('a passada de UI: a Lista do celular, a coluna do tablet, o filme, os balões do card e os alinhamentos');
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

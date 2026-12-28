@@ -94,6 +94,26 @@ async function principal() {
       console.log(`ok janela estreita ${nome}`);
       await ctx.close();
     }
+    // no toque, o nome dos seus comentários na mesma altura dos outros: os botões de 44 px não engordam a linha
+    {
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'producoes', { email: LIA });
+      await abrirCard(p, { claquete: 'Festa na Praça' });
+      await p.getByRole('dialog').locator('.cu-area').waitFor();
+      await p.locator('.cu-conversa').tap();
+      const campo = p.locator('.conversa-pe textarea');
+      await campo.fill('Recebi.');
+      await campo.press('Control+Enter');
+      const meu = p.locator('.conversa-lista .comentario-item', { has: p.locator('.conversa-acoes') }).first();
+      await meu.waitFor();
+      await assentou(p);
+      const passo = await meu.evaluate((i) => {
+        const meio = (s) => { const r = i.querySelector(s).getBoundingClientRect(); return r.top + r.height / 2; };
+        return meio('.comentario-papel') - meio('.comentario-quem b');
+      });
+      assert.ok(passo <= 21, `toque: o nome junto da linha de baixo (${passo} px)`);
+      console.log('ok o nome do comentário no toque');
+      await ctx.close();
+    }
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }
   process.exit(falhou ? 1 : 0);
 }
