@@ -358,7 +358,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 /* ---------- "Pode apagar do Portainer" (#79) ---------- */
 .cfg-port-grupo { display: contents; }
 /* o cartão dentro do grupo não é filho direto da grade: sem a margem própria, fica o vão das outras páginas */
-.cfg-port-grupo > .cfg-secao { margin: 0; }
+.cfg-port-grupo > .cfg-secao.cartao-do-grupo { margin: 0; }
 .cfg-port-copiar { height: 32px; display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0; text-transform: none; }
 .cfg-vars { display: flex; flex-wrap: wrap; gap: 6px; }
 .cfg-vars code { font: 500 12px var(--mono); padding: 3px 8px; border-radius: 6px; background: var(--cartao); border: 1px solid var(--regua-forte); color: var(--tinta2); display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
@@ -668,6 +668,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-selo-voce { color: var(--ultra-tinta); background: var(--ultra-suave); }
 /* a caixinha de marcar das Pessoas (só o input: a .cfg-marca das praças é a etiqueta "padrão", #282) */
 input.cfg-marca { width: 16px; height: 16px; margin: 0; accent-color: var(--tinta); cursor: pointer; }
+.cfg-tp-linha input.cfg-marca { position: relative; top: 1.5px; }
 input.cfg-marca:disabled { cursor: default; opacity: 0.4; }
 input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 
