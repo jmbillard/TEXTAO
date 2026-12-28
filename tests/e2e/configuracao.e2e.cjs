@@ -2413,7 +2413,7 @@ async function historico(navegador, url, app, teable, tema) {
 
   // a mais nova primeiro: quem, quando e o antigo → o novo com os nomes (não os ids)
   const ordem = linhaDoHistorico(p, 0);
-  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d\d:\d\d Lia Moraes$/);
+  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d{1,2}h(\d\d)? Lia Moraes$/);
   assert.deepEqual(await textos(ordem.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, IN → G5, FILMES, VTS, SP, RJ, IN']);
   assert.equal(await ordem.locator('.botao', { hasText: 'Voltar' }).isDisabled(), false);
   const g5 = linhaDoHistorico(p, 1);
@@ -2438,7 +2438,7 @@ async function historico(navegador, url, app, teable, tema) {
   const voltou = linhaDoHistorico(p, 0);
   assert.match(await voltou.getAttribute('class'), /\bvoltou\b/);
   assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, SP, RJ, IN → G5, FILMES, VTS, RJ, SP, IN']);
-  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d\d:\d\d$/);
+  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d{1,2}h(\d\d)?$/);
   // a linha de que voltou já é o que vale
   assert.equal((await linhaDoHistorico(p, 1).locator('.cfg-hist-acao').textContent()).trim(), 'vale agora');
   await semRolagemDeLado(p, `histórico ${nome}, voltou`);
@@ -2506,7 +2506,7 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   // cada seção do quadro: a linha de estado diz, a linha curta diz desde quando e de quando são os nomes
   const foraDoArNa = async (secao) => {
     assert.match(await resumo(p, secao), /· Trello fora do ar$/);
-    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
+    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d{1,2}h(\d\d)?\. Vale a última leitura \(hoje, \d{1,2}h(\d\d)?\)\. Mudar fica travado até ele voltar\.$/);
   };
   for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
   // a bolinha da coluna diz também (#218)

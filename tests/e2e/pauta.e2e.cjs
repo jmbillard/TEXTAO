@@ -1119,7 +1119,7 @@ async function oResumoEACopia(navegador, url, teable) {
   await p.locator('.pauta-sanfona').waitFor();
   const resumo = (await p.locator('.pauta-resumo').textContent()).replace(/\s+/g, ' ');
   // da pauta inteira, com o que ficou fora da tela (#199)
-  assert.match(resumo, /^alterada às 08:00 · \d+ sem card$/);
+  assert.match(resumo, /^alterada às 8h · \d+ sem card$/);
   assert.equal(await p.locator('.pauta-copia').count(), 0);
   // o banco do Teable cai: a página relida mostra a última cópia, com a hora dela
   teable.estado.fora = true;
