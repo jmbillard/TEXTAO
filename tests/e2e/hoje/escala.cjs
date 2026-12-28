@@ -183,6 +183,10 @@ async function abrirAEquipe(p) {
   // pelo Escala da equipe da Sua semana, que abre pela data (#561)
   const data = p.locator('.hoje-cabeca .data-da-sua-semana');
   if ((await data.getAttribute('aria-expanded')) !== 'true') await data.click();
+  // o botão ainda anda enquanto a Sua semana abre e quando a equipe, lida depois, chega com o divisor: um clique dado
+  // nesse meio começava nele e terminava fora, e o painel não abria
+  await p.locator('#hoje-sua-semana .cfg-arte-divisor').waitFor();
+  await quieta(p);
   await p.locator('#hoje-sua-semana').getByRole('button', { name: 'Escala da equipe' }).click();
   await p.locator('.hoje-escala-aberta .cfg-arte-linha[data-pessoa]').first().waitFor();
   await quieta(p);
