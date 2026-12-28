@@ -299,6 +299,35 @@ describe('na sala, a mudança do colega espera a composição', () => {
     expect(textos(e)[0]).toContain('w');
   });
 
+  it('entregar o que espera, para gravar, não solta a composição: o que vem depois ainda espera, até o prazo', async () => {
+    const { e, sala, colegaDigita } = await naSala();
+    vi.useFakeTimers();
+    compor(e, 'compositionstart');
+    sala.entregar();
+    colegaDigita('zz');
+    expect(textos(e)).toEqual([TEXTO]);
+    sala.entregar();
+    const comZz = `${TEXTO.slice(0, 5)}zz${TEXTO.slice(5)}`;
+    expect(textos(e)).toEqual([comZz]);
+    colegaDigita('w');
+    expect(textos(e)).toEqual([comZz]);
+    vi.advanceTimersByTime(COMPOSICAO_PARADA_MS);
+    expect(textos(e)[0]).toContain('w');
+  });
+
+  it('a mensagem corrompida não leva junto as que esperavam com ela', async () => {
+    const { e, sala, chega, colegaDigita } = await naSala();
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+    compor(e, 'compositionstart');
+    colegaDigita('zz');
+    chega((m) => sinc.writeUpdate(m, new Uint8Array([1, 9, 200])));
+    colegaDigita('w', 7);
+    sala.segurar(false);
+    expect(textos(e)).toEqual([`${TEXTO.slice(0, 5)}zzw${TEXTO.slice(5)}`]);
+    expect(erro).toHaveBeenCalledOnce();
+    erro.mockRestore();
+  });
+
   it('com o editor fechado no meio da composição, o texto do colega entra no documento', async () => {
     const { e, sala, colegaDigita } = await naSala();
     compor(e, 'compositionstart');

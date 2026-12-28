@@ -10,6 +10,7 @@
 // Os dois com o cadeado aberto: a Lia compõe uma palavra (o acento, o IME) enquanto o Beto escreve em outro parágrafo. O
 // texto dele espera a composição dela, e o gravado no servidor tem de ficar com os dois, saia ela como sair: parada, sem o
 // foco, com a mesma palavra confirmada, com o Ctrl+S, travando o cadeado, voltando à fila ou fechando a página.
+// E a gravação que sai com o acento ainda em composição não deixa o texto do Beto entrar no meio dele.
 //
 // Com CAPTURAS=<pasta>, guarda as capturas e um vídeo curto do cadeado, no claro e no escuro.
 //
@@ -267,12 +268,41 @@ async function osDoisEscrevendo(navegadores, s, comoSai, n) {
   assert.deepEqual({ lia: doc.includes('casas'), beto: doc.includes(' BETO') }, { lia: true, beto: true }, 'o gravado tem o texto dos dois');
 }
 
+/** A gravação da Lia sai com o acento ainda em composição, e só depois o Beto apaga uma letra no mesmo parágrafo. */
+const NO_MEIO = 'LOC: NESTE '.length;
+async function oAcentoDepoisDeGravar(navegadores, s) {
+  const id = 'cadeado-acento';
+  await semear(s.api, id);
+  const [lia, beto] = await Promise.all([abrir(navegadores[0], s.url, LIA, id), abrir(navegadores[1], s.url, BETO, id)]);
+  for (const { p } of [lia, beto]) await p.locator('.cadeado-do-texto').click();
+  const antes = await paragrafo(lia.p, 1);
+  const cdp = await lia.ctx.newCDPSession(lia.p);
+  await cursorNoFim(beto.p, 1);
+  await cursorNoFim(lia.p, 1);
+  await lia.p.keyboard.press('Home');
+  // depois do "LOC:", que a revisão pinta à parte: a composição tem de cair no mesmo pedaço de texto da letra apagada
+  for (let i = 0; i < NO_MEIO; i++) await lia.p.keyboard.press('ArrowRight');
+  await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  await lia.p.waitForTimeout(PASSAR_DA_ESPERA_MS);
+  await beto.p.keyboard.press('Backspace');
+  await beto.p.waitForTimeout(400);
+  await cdp.send('Input.insertText', { text: 'á' });
+  await lia.p.waitForTimeout(600);
+  const achado = [await paragrafo(lia.p, 1), await paragrafo(beto.p, 1)];
+  const erros = [...lia.erros, ...beto.erros];
+  await Promise.all([lia.ctx.close(), beto.ctx.close()]);
+  assert.deepEqual(erros, []);
+  const certo = `${antes.slice(0, NO_MEIO)}á${antes.slice(NO_MEIO, -1)}`;
+  assert.deepEqual(achado, [certo, certo], 'o acento não se solta');
+}
+
 /** Cada caso no seu roteiro; a Lia e o Beto, cada um no seu navegador, para nenhum tirar o foco do outro. */
 async function aDois(s) {
   const navegadores = await Promise.all([chromium.launch(), chromium.launch()]);
   const falhas = [];
   try {
     for (const [n, comoSai] of Object.keys(COMO_A_LIA_SAI).entries()) await osDoisEscrevendo(navegadores, s, comoSai, n).catch((e) => falhas.push(`${comoSai}: ${e.message}`));
+    await oAcentoDepoisDeGravar(navegadores, s).catch((e) => falhas.push(`o acento depois de gravar: ${e.message}`));
   } finally {
     await Promise.all(navegadores.map((x) => x.close()));
   }

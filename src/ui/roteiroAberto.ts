@@ -66,7 +66,7 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve,
       ler: () => editor.getJSON() as Roteiro['doc'],
       trocar: (doc) => void editor.commands.setContent(doc, true),
       esperando: () => !!sala?.segurada(),
-      soltar: () => sala?.segurar(false),
+      soltar: () => sala?.entregar(),
     });
   }, [nucleo, editor, sala]);
 
