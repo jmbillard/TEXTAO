@@ -5,6 +5,7 @@ import { assinarPreferencias, escolhaDaFolha } from '../dados/armazenamento';
 import { SEM_PAGINAS } from './folha/estadoDaFolha';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import type { Visao } from '../editor/colunas';
+import { usePresenca } from './BuscaDasProducoes';
 import { FundoDasFolhas, useFolhasA4 } from './FolhasA4';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
@@ -78,13 +79,15 @@ export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, mapa }: {
     a.style.minHeight = paginas ? `${paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro}px` : '';
   });
   useGradeDosPontos(folha, artigo);
+  // escondido no menu da folha, o mapa sai com a animação dele (0,26 s) enquanto a folha desliza para o lugar
+  const noMapa = usePresenca(mapa, 260);
   if (!artigo) return null;
   // o minimapa é a primeira coluna da grade da escrita (`.escrita`), ao lado da folha: a faixa de cima, que começa nele,
   // fica alinhada com o conteúdo (o `e2e:folha-alinhada`)
   return (
     <>
       {paginas && createPortal(<FundoDasFolhas paginas={paginas} />, artigo)}
-      {!celular && mapa && <MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />}
+      {!celular && noMapa.montado && <MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha && !noMapa.saindo} folhaInteira />}
     </>
   );
 }

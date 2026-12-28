@@ -35,7 +35,7 @@
 .dock[data-forma='aberta'] .segmento button[aria-checked='true'] { flex: 1 1 auto; min-width: 0; }
 .dock[data-forma='aberta'] .seletor-com-icones-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dock-pilulas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.dock-pilulas .cfg-filtro { gap: 6px; padding-left: 10px; }
+.dock-pilulas .cfg-filtro { --vao: 6px; padding-left: 10px; }
 .dock-pilulas .cfg-filtro > svg { flex: none; color: var(--tinta3); }
 .dock-pilulas .cfg-filtro[aria-pressed='true'] > svg { color: inherit; }
 

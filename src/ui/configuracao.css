@@ -600,27 +600,29 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 /* os filtros: pílulas com o número; a escolhida em tinta */
 .cfg-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cfg-filtros-rotulo { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); margin-right: 4px; }
-.cfg-filtro { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 1px solid var(--regua-forte); border-radius: 99px; background: var(--papel); color: var(--tinta2); font: 500 13.5px var(--sans); cursor: pointer; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-filtro { --vao: 7px; display: inline-flex; align-items: center; gap: var(--vao); height: 32px; padding: 0 13px; border: 1px solid var(--regua-forte); border-radius: 99px; background: var(--papel); color: var(--tinta2); font: 500 13.5px var(--sans); cursor: pointer; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave), font-weight var(--rapido) var(--suave); }
 .cfg-filtro b { font: 600 11.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); transition: color var(--rapido) var(--suave); }
 .cfg-filtro:hover { color: var(--tinta); border-color: var(--tinta3); }
 .cfg-filtro[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .cfg-filtro[aria-pressed='true'] b { color: color-mix(in srgb, var(--papel) 70%, transparent); }
 /* #317: a ligada se distingue de longe: além do fundo cheio, o texto mais forte e o × de tirar no fim (nenhum ✓) */
 .cfg-filtro[aria-pressed='true'] { font-weight: 600; }
-.cfg-filtro[aria-pressed='true']::after { content: '×'; margin-left: -1px; font: 500 1.15em/1 var(--sans); opacity: 0.85; }
+/* o × abre e fecha a largura dele (o `margin-left` da desligada desconta o vão da pílula): os vizinhos deslizam */
+.cfg-filtro::after { content: '×'; width: 0; margin-left: calc(-1 * var(--vao)); overflow: hidden; font: 500 1.15em/1 var(--sans); opacity: 0; visibility: hidden; transition: width var(--rapido) var(--suave), margin-left var(--rapido) var(--suave), opacity var(--rapido) var(--suave), visibility var(--rapido); }
+.cfg-filtro[aria-pressed='true']::after { width: 0.62em; margin-left: -1px; opacity: 0.85; visibility: visible; }
 .cfg-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 /* #521: o botão quadrado da Dock das Produções (a PilulaDeFiltro com `quadrado`): só o ícone ou a sigla, sem o número e
    sem o ×; ligado, preto como a pílula */
 .cfg-filtro.quadrado { justify-content: center; width: 38px; height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--tinta3); }
 .cfg-filtro.quadrado:hover { background: var(--neutro); border-color: transparent; color: var(--tinta); }
 .cfg-filtro.quadrado[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
-.cfg-filtro.quadrado[aria-pressed='true']::after { content: none; }
+.cfg-filtro.quadrado::after { content: none; }
 /* B-S4 (auditoria de 22/12/2026): com `suave`, o ligado é o que está à vista (as listas da Dock do editor), não um filtro:
    o fundo suave do escolhido, como o workspace, sem o preto cheio e sem o × */
 .cfg-filtro.suave[aria-pressed='true'], .cfg-filtro.suave.quadrado[aria-pressed='true'] { background: color-mix(in srgb, var(--tinta) 9%, transparent); border-color: transparent; color: var(--tinta); }
 .cfg-filtro.suave[aria-pressed='true']:hover { background: color-mix(in srgb, var(--tinta) 14%, transparent); }
 .cfg-filtro.suave[aria-pressed='true'] b { color: var(--tinta3); }
-.cfg-filtro.suave[aria-pressed='true']::after { content: none; }
+.cfg-filtro.suave::after { content: none; }
 .cfg-filtros-praca .cfg-filtro { height: 28px; font-size: 12.5px; padding: 0 11px; }
 /* os filtros não encostam na lista que filtram */
 .cfg-pessoas-aba .cfg-filtros + .cfg-tabela-pessoas { margin-top: 8px; }
@@ -816,7 +818,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 }
 @media (prefers-reduced-motion: reduce) {
   .cfg-selecao, .cfg-selecao.saindo, .cfg-matriz .novo { animation: none; }
-  .cfg-ordem-seta, .cfg-filtro, .cfg-tp-linha { transition: none; }
+  .cfg-ordem-seta, .cfg-filtro, .cfg-filtro::after, .cfg-tp-linha { transition: none; }
 }
 
 /* ---------- Atrações (#220, AtracoesDaConfiguracao.tsx) ---------- */
