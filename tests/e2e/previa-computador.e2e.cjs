@@ -406,6 +406,20 @@ async function listaDaSessaoNaFicha(p, titanic) {
   assert.equal(await foco(), 'Corrigir TITANIC', 'fechada pelo teclado, o foco volta ao lápis');
 }
 
+/** O Enter segurado no lápis: a ficha abre no Título e as repetições da tecla não tiram o cursor dele. */
+async function enterSegurado(p) {
+  const noTitulo = () => document.activeElement?.closest('.balao-da-ficha label')?.textContent === 'Título';
+  await p.locator('.fileira.cima .cartao-filme[data-estado="pronto"] .cf-corrigir').first().focus();
+  await p.keyboard.down('Enter');
+  await p.waitForFunction(noTitulo);
+  for (let i = 0; i < 3; i++) await p.keyboard.down('Enter');
+  await p.keyboard.up('Enter');
+  assert.equal(await p.evaluate(noTitulo), true, 'o cursor fica no Título');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.keyboard.press('Escape');
+  await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
+}
+
 /** V3/V4: a ficha do filme na prévia aberta (já enviada uma vez): corrige a data do sem data, tira o TITANIC (com o
     desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. */
 /** O card com problema fica destacado inteiro (fundo tingido e contorno nos quatro lados na cor de aviso, nada na
@@ -709,6 +723,7 @@ async function principal() {
     await capturar(p, 'ficha-com-pergunta-v2-1440');
     await listaDaSessaoNaFicha(p, titanic);
     await conferirDestaque(titanic, true);
+    await enterSegurado(p);
     assert.equal(await p.locator('.fileira.cima .cf-sessao', { hasText: '---' }).count(), 0);
     // V5: o segundo Kong fica marcado como repetido
     const kongs = p.locator('.fileira.cima .cartao-filme', { hasText: 'KONG' });

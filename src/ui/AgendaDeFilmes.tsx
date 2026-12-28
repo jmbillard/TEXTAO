@@ -580,7 +580,8 @@ export function CampoDoCadastro({
         onChange={(e) => setTexto(numero ? e.target.value.replace(/\D/g, '') : e.target.value)}
         onBlur={() => void salvar()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
+          // o Enter segurado no botão que abriu a ficha chega aqui repetido: não conta
+          if (e.key === 'Enter') (e.preventDefault(), e.repeat || (e.target as HTMLInputElement).blur());
           if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setTexto(valor));
         }}
       />
