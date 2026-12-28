@@ -2234,7 +2234,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
       cards: (cards) => comAsVersoesDeTodos(cards),
-      pessoas: () => pessoasDosCards(),
+      pessoas: pessoasDosCards,
       mudou: () => avisarAsTelas(),
     },
   });
@@ -2273,7 +2273,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
-    pessoas: () => pessoasDosCards(),
+    pessoas: pessoasDosCards,
     atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas },
   });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
@@ -7826,7 +7826,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
-      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: await pessoasDosCards() });
+      const blocos = blocosDasProducoes(cards, pracas);
+      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos, voce, pessoas: await pessoasDosCards(blocos) });
     }
     if (caminho === '/api/producoes/agenda') {
       // a Agenda da Fila: todas as Produções que caem entre `de` e `ate` pelo critério (src/modelo/agendaDaProducao.ts),
@@ -7918,7 +7919,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #636: o Chegou também vem pela permissão; sem o nome de designer (a Designer recém-chegada, o "ver como"), a
       // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
       const atribuiArte = pode(eu, 'producoes');
-      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, caminhosDeRede, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
+      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, caminhosDeRede, mudou: [], pessoas: await pessoasDosCards([escalaNoHoje, doBlocoPendencias, noAr]), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho do output pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7958,7 +7959,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, caminhosDeRede, mudou, pessoas: await pessoasDosCards(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, caminhosDeRede, mudou, pessoas: await pessoasDosCards([meus, chegou, extras, daPauta, roteiros, coordena, daEdicao, escalaNoHoje, doBlocoPendencias, aprovar]), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -8455,7 +8456,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const design = designNaPauta(dias, doDesign, escalaDaArteComPonto(dias[0], dias.at(-1)), turnosDaConfiguracao(configuracao.valores(), 'arte'), { comMotivo: pode(eu, 'configuracao') });
       // #402: as pessoas com o e-mail do cadastro (a cor da bolinha do editor no card das Produções da edição, a mesma do
       // card aberto)
-      const pessoasDaPauta = await pessoasDosCards();
+      const pessoasDaPauta = await pessoasDosCards([vistas, editores, naTela]);
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, design, turnos, pessoas: pessoasDaPauta, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello|da-conversa))?$/.exec(caminho);
@@ -8939,7 +8940,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         categoria: daAtracao?.categoria ?? '',
         raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
         caminhosDeRede: await redesDasPastas(cadastro),
-        pessoas: await pessoasDosCards(),
+        pessoas: await pessoasDosCards(JSON.parse(linha.meta)),
       });
     }
     // os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; só para quem lê
@@ -9876,20 +9877,33 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** As pessoas que um card mostra (#233): o nome, o e-mail (a cor da bolinha) e o papel do balão de cada uma. A lista
       única das cores (#402, 19/12/2026): a mesma nas Produções, no Hoje, na Pauta, na campanha, no card aberto e nas
       Pendências. Quem não está no cadastro, ou está sem e-mail nele, leva o e-mail da conta com o mesmo nome (o que a
-      conversa usa), sem papel. */
-  async function pessoasDosCards() {
+      conversa usa), sem papel; o nome de mais de uma conta fica sem e-mail. Das contas fora do cadastro, só vão as que
+      aparecem no `daResposta` (os cards e o que mais vai junto). */
+  async function pessoasDosCards(daResposta) {
     const lidos = await cadastros.ler().catch(() => null);
     const doCadastro = [
       ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
       ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
       ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
     ];
-    const contas = new Map(nomesDasContas.all().map((u) => [nomeComparavel(u.nome), u]));
+    const contas = new Map();
+    for (const u of nomesDasContas.all()) {
+      const chave = nomeComparavel(u.nome);
+      contas.set(chave, contas.has(chave) ? null : u);
+    }
     const noCadastro = new Set(doCadastro.map((p) => nomeComparavel(p.nome)));
+    const citados = textosDe(daResposta);
     return [
       ...doCadastro.map((p) => (p.email ? p : { ...p, email: contas.get(nomeComparavel(p.nome))?.email ?? '' })),
-      ...[...contas].filter(([chave]) => !noCadastro.has(chave)).map(([, u]) => ({ nome: u.nome, email: u.email, papel: '' })),
+      ...[...contas].filter(([chave, u]) => u && !noCadastro.has(chave) && citados.has(chave)).map(([, u]) => ({ nome: u.nome, email: u.email, papel: '' })),
     ];
+  }
+  /** Os textos curtos (um nome de pessoa cabe neles) de uma resposta, para comparar com os nomes das contas. */
+  function textosDe(valor, textos = new Set()) {
+    if (typeof valor === 'string') {
+      if (valor.length <= 120) textos.add(nomeComparavel(valor));
+    } else if (valor && typeof valor === 'object') for (const v of Object.values(valor)) textosDe(v, textos);
+    return textos;
   }
   /** O Roteiro ligado como o card aberto mostra (#233, #255, #391): a versão, quando chegou, as artes do texto, o selo
       e o tempo. null sem Roteiro. @param roteiro producoes.roteiroDe */
@@ -9951,11 +9965,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
-    const [caminhosDosCards, programasLidos, cadastro, pessoasDoCard, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
+    const [caminhosDosCards, programasLidos, cadastro, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
       card ? medir('caminhos', geracao.caminhosDaArte.dosCards([card])) : null,
       medir('vocabulario', vocabulario.ler().catch(() => null)),
       medir('atracoes', atracoesDoCadastro()),
-      medir('pessoas', pessoasDosCards()),
       eu?.email ? medir('quemE', areas.quemE(eu.email, cadastros).catch(() => null)) : null,
       medir('pastasConhecidas', geracao.caminhosDaArte.pastasConhecidas()),
       eu ? medir('campanhas', papelNasCampanhas(eu)) : null,
@@ -9994,7 +10007,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const contadas = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
     // #366: sem a escala dos designers, "sem escala" e os nomes deles
     const diarias = contadas == null ? null : { ...contadas, ateAgora: !tempos.entregueEm };
-    return {
+    const resposta = {
       ...aberta,
       // #427: a linha inteira, desde a primeira letra: a escrita e a aprovação do roteiro escrito, antes dos eventos dela
       eventos: [...eventosDoEscritoDaProducao(id), ...(aberta.eventos ?? [])],
@@ -10027,7 +10040,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       anexos: anexos.doCard(id),
       // a lista das etiquetas da edição (#237); as escolhas da arte são lidas do quadro só quando o balão abre
       etiquetasDaEdicao: etiquetas.listaDaEdicao(),
-      pessoas: pessoasDoCard,
       // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
       voceEditor: quemE?.editor?.nome ?? null,
@@ -10048,6 +10060,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       todasAsCampanhas: campanhas.lista().map((c) => ({ id: c.id, nome: c.nome })),
       podeLigarCampanhas: papelNasCampanhasDeQuem ? papelNasCampanhasDeQuem.podeMudar : false,
     };
+    return { ...resposta, pessoas: await medir('pessoas', pessoasDosCards(resposta)) };
   }
 
   /** O fogo da arte pelo card aberto (#160): como o da janela do After (fogoDaArte, com ou sem Roteiro), com a origem
