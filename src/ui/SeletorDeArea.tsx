@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { armazenamento, listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
 import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { TODAS, type Permissao } from '../modelo/papeis';
@@ -297,6 +298,9 @@ export const LUGAR_NA_BARRA_DO_TOPO: LugarDasBolinhas = {
  * lupa, o perfil e os vãos; a largura com todos os nomes é a dos caminhos sem os nomes, mais o texto de cada um. Mede
  * de novo quando a barra, um vizinho ou os caminhos mudam (o papel trocado muda quantos são) e quando a letra carrega.
  * No celular, só os ícones: fica só com o do aberto (que lá também esconde o nome).
+ * Quando o espaço acaba, os nomes somem na hora: animando a saída, o menu passava da barra, e a lupa e o perfil saíam
+ * do lugar (#209). E a troca vale no mesmo quadro da medida (`flushSync`), senão um quadro era pintado com todos os nomes
+ * na barra já estreita.
  */
 function useNomesDoTopo() {
   const [nomes, setNomes] = useState<NomesDoTopo>(nomesAntes);
@@ -304,22 +308,33 @@ function useNomesDoTopo() {
   useLayoutEffect(() => {
     const barra = nav?.parentElement;
     if (!nav || !barra || typeof ResizeObserver === 'undefined') return;
+    // o movimento dos nomes e dos caminhos desligado por dois quadros: o primeiro pinta já no lugar, o segundo devolve
+    let q = 0;
+    const deUmaVez = () => {
+      cancelAnimationFrame(q);
+      nav.setAttribute('data-sem-transicao', '');
+      q = requestAnimationFrame(() => (q = requestAnimationFrame(() => nav.removeAttribute('data-sem-transicao'))));
+    };
+    const trocar = (novos: NomesDoTopo) => {
+      if (nomesAntes === 'todos' && novos === 'ativo') deUmaVez();
+      setNomes((nomesAntes = novos));
+    };
     const medir = () => {
       // no celular, só os ícones: nenhum nome à vista, e a dica no foco
-      if (!window.matchMedia('(min-width: 601px)').matches) return void setNomes((nomesAntes = 'ativo'));
+      if (!window.matchMedia('(min-width: 601px)').matches) return trocar('ativo');
       const disponivel = espacoDosCaminhos(barra, nav, comMargens);
       const soma = (sel: string) => [...nav.querySelectorAll(sel)].reduce((s, e) => s + e.getBoundingClientRect().width, 0);
       // arredondada para cima, +1 pelo arredondamento das caixas
       const comTodos = Math.ceil(nav.getBoundingClientRect().width - soma('.caminho-nome') + soma('.caminho-texto')) + 1;
-      setNomes((atual) => (nomesAntes = nomesDoTopo({ disponivel, comTodos, atual })));
+      trocar(nomesDoTopo({ disponivel, comTodos, atual: nomesAntes }));
     };
     // a tela nova (#307) começa com os nomes da de antes e mede antes de pintar: se ela troca de todos para só o do
     // aberto, a troca é de uma vez, sem os nomes fechando à vista (nesse meio segundo o menu passava da barra e a página
-    // rolava de lado). Dois quadros: o primeiro pinta já com a medida certa, o segundo devolve o movimento
-    nav.setAttribute('data-sem-transicao', '');
-    let q = requestAnimationFrame(() => (q = requestAnimationFrame(() => nav.removeAttribute('data-sem-transicao'))));
+    // rolava de lado)
+    deUmaVez();
     medir();
-    const ro = new ResizeObserver(medir);
+    const medirJa = () => flushSync(medir);
+    const ro = new ResizeObserver(medirJa);
     const observar = () => {
       ro.disconnect();
       ro.observe(barra);
@@ -330,18 +345,18 @@ function useNomesDoTopo() {
     // quem está com a fila aberta e os caminhos de outro papel entram e saem da barra
     const mo = new MutationObserver(() => {
       observar();
-      medir();
+      medirJa();
     });
     mo.observe(barra, { childList: true });
     mo.observe(nav, { childList: true });
     void document.fonts?.ready.then(medir);
-    window.addEventListener('resize', medir);
+    window.addEventListener('resize', medirJa);
     return () => {
       cancelAnimationFrame(q);
       nav.removeAttribute('data-sem-transicao');
       ro.disconnect();
       mo.disconnect();
-      window.removeEventListener('resize', medir);
+      window.removeEventListener('resize', medirJa);
     };
   }, [nav]);
   return [nomes, setNav] as const;

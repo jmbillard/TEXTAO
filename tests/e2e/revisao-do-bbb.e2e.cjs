@@ -51,6 +51,7 @@ const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Pau
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
 const CLAQUETE = 'VC NO REALITY 1/12';
+const NATAL = '2026-12-10T10:00:00-03:00';
 const ARTES_DO_CARD = ['A PARTIR DO DIA 2 DE DEZEMBRO', 'VOCÊ NO REALITY', 'QRCODES DO REALITY', 'SORTEIO 13 DE DEZEMBRO', '. 1 VAGA NO REALITY 27', 'CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'CERTIFICADO DE AUTORIZAÇÃO SPA/ME N. ° 06.054689/2026', 'É VOCÊ NO REALITY!'];
 const LIA_ = 'lia.moraes@exemplo.com';
 const ARTE = [{ id: 'recArteReality', fields: { card_ID: '', claquete: CLAQUETE, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima","Lia Moraes"]', artes: ARTES_DO_CARD.join(' | '), praca: null, filme: null, data_entrada: sp(mais(hoje, -4), '22:10') } }];
@@ -123,8 +124,8 @@ async function roteiroNovo(s, id) {
 /** O contexto do aparelho: o celular em pé (390 x 844) ou o computador (1440 x 900). */
 const tamanhoDe = (celular) => (celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 });
 
-async function abrir(navegador, s, { tema, celular, id, email = LIA }) {
-  const { ctx, p, erros } = await abrirTela(navegador, s, 'revisao', { pessoa: email, id, tema, vocab: VOCAB, contexto: tamanhoDe(celular) });
+async function abrir(navegador, s, { tema, celular, id, email = LIA, antes }) {
+  const { ctx, p, erros } = await abrirTela(navegador, s, 'revisao', { pessoa: email, id, tema, vocab: VOCAB, contexto: tamanhoDe(celular), antes });
   await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
   await p.locator('.info-da-revisao .ir-status').waitFor({ timeout: 30000 });
   await p.waitForFunction(() => /Produzindo/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
@@ -496,11 +497,13 @@ async function naRevisao(navegador, s, { tema, celular }) {
     assert.equal((await praca.innerText()).trim(), 'G5', `${onde}: e voltou`);
   }
 
-  // 6. as bolas do logo inteiras na revisão (nem cortadas, nem cobertas pela barra do roteiro)
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await p.waitForTimeout(200);
-  assert.ok((await p.locator('.bolas-do-logo .bola').count()) > 0, `${onde}: as bolas do logo`);
-  assert.deepEqual(await bolasCortadas(p), [], `${onde}: as bolas do logo inteiras`);
+  // 6. as bolas do logo inteiras na revisão (nem cortadas, nem cobertas pela barra do roteiro). Elas só aparecem de 1º a
+  // 25 de dezembro (#319): a revisão abre de novo, com o relógio do navegador parado no Natal
+  const noNatal = await abrir(navegador, s, { tema, celular, id, antes: ({ p }) => p.clock.setFixedTime(new Date(NATAL)) });
+  await noNatal.p.locator('.bolas-do-logo .bola').first().waitFor({ timeout: 10000 }).catch(() => assert.fail(`${onde}: as bolas do logo`));
+  assert.deepEqual(await bolasCortadas(noNatal.p), [], `${onde}: as bolas do logo inteiras`);
+  assert.deepEqual(noNatal.erros, [], `${onde}: a revisão no Natal sem erros`);
+  await noNatal.ctx.close();
 
   // 4. recolhidos: a largura da coluna e a cabeça dos blocos do Hoje
   const larguraDaColuna = await artes.evaluate((a) => a.getBoundingClientRect().width);
