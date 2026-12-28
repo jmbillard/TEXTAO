@@ -223,6 +223,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await claquetes(p, 'proximos'), [RIO]);
       assert.match(await item(p, 'pauta', 'Cozinha').innerText(), /Arte OK/);
       assert.match(await item(p, 'pauta', 'Show').innerText(), /Produzindo/);
+      assert.equal(await item(p, 'pauta', 'Cozinha').locator('.prod-atracao').count(), 0, 'a atração que a claquete já diz não se repete');
       assert.match(await item(p, 'proximos', 'Rio').innerText(), /Entrada.*na pauta amanhã/s);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (hoje-colunas)');
       ok('o Recado do dia, a Minha pauta (o turno, o AVID, "Arte OK" e "Produzindo") e os Próximos dias, sem o resumo');

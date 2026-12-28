@@ -50,6 +50,7 @@ import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
 import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
@@ -523,6 +524,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
+  const atracao = atracaoAlemDoNome(c.atracao, apelido || c.claquete);
   // as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora
   const versoes = versoesDoCard(c);
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} naPauta={!!comoNome} daProducao comoNome={comoNome} /> : 'Sem claquete'}</span>;
@@ -574,7 +576,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {c.atracao && <span className="prod-atracao">{c.atracao}</span>}
+      {atracao && <span className="prod-atracao">{atracao}</span>}
     </>
   );
   /** ← e → com o card em foco (#402): o card vai para a coluna do lado (só no Kanban do computador, onde ele se arrasta),
@@ -785,6 +787,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const tituloComOFilme = doFilme && naColunaDosFilmes(c);
   const ano = useAnoDoFilme(tituloComOFilme ? c.filmeId : undefined);
   const tituloDoFilme = tituloComOFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
+  const atracao = atracaoAlemDoNome(c.atracao, tituloDoFilme || nome);
   // o selo da letra e da versão fica fora do grifo da prioridade
   const selo = !tituloDoFilme && nome ? nomeESeloNaTela(nome, c.letraEVersao).selo : '';
   const texto = (
@@ -838,10 +841,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           }
         </Vagas>
       </span>
-      {c.atracao && (
+      {atracao && (
         <span className="prod-leve-atracao">
           <Icone nome="atracao" tam={13} traco={1.9} />
-          <span>{c.atracao}</span>
+          <span>{atracao}</span>
         </span>
       )}
     </span>
@@ -902,7 +905,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
               {claquete}
               {daPraca}
             </span>
-            {c.atracao && <span className="prod-leve-atracao">{c.atracao}</span>}
+            {atracao && <span className="prod-leve-atracao">{atracao}</span>}
           </span>
           {c.designers.length > 0 && (
             <span className="prod-bolinhas prod-leve-gente">

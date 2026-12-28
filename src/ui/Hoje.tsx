@@ -12,6 +12,7 @@ import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
@@ -153,7 +154,9 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
   const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${agoraSemRodeio(mexido)}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
-  const atracao = [r.atracao, r.praca].filter(Boolean).join(' · ');
+  // a atração e a praça só quando o título do item não as diz
+  const titulo = nome || r.titulo;
+  const atracao = [atracaoAlemDoNome(r.atracao, titulo), titulo.split(/\s+/).includes(r.praca) ? '' : r.praca].filter(Boolean).join(' · ');
   return (
     <div
       className="prod-card item hoje-roteiro"
