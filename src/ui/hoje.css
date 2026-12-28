@@ -437,3 +437,5 @@
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }
+/* a "editada" no item da Minha pauta: na fileira da etapa e das artes, o vão da fileira já a separa */
+.prod-card.item .pauta-reaparicao { padding-left: 0; }

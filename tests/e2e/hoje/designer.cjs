@@ -556,6 +556,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(600);
+      // pelo teclado, o foco não volta ao começo da página: vai ao card vizinho no Chegou
+      const outro = await p.locator('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card', { hasNot: p.locator('.prod-claquete', { hasText: 'Show da Noite' }) }).first().getAttribute('data-producao');
+      await p.locator(show).getByRole('button', { name: 'Produzir' }).focus();
+      await p.keyboard.press('Enter');
+      await p.waitForFunction((id) => document.activeElement?.closest('[data-bloco="chegou"] [data-producao]')?.getAttribute('data-producao') === id, outro, { timeout: 5000 });
+      ok('o Produzir pelo teclado leva o foco ao card vizinho');
+      await desfazerNaCaixinha(p);
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.waitForTimeout(600);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
