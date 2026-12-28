@@ -209,7 +209,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
         await quieta(p);
         await p.waitForTimeout(500);
         if (!ANTES) {
-          assert.equal(await cardsAVista(p), 1, `${nome}: "sem designer" deixa só a Festa`);
+          assert.equal(await cardsAVista(p), 1, `${nome}: "sem designer" deixa só a Festa (${await p.locator('.prod-card').evaluateAll((cs) => cs.map((c) => `${c.getAttribute('aria-label')}${c.closest('.saindo') ? ' [saindo]' : ''}`).join(' | '))})`);
           assert.equal(await aviso(p).count(), 0, `${nome}: com o filtro parcial, nenhum aviso`);
         }
         await foto(p, `designer-${nome}-filtro-parcial`);

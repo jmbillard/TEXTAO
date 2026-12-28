@@ -60,6 +60,9 @@ async function principal() {
       await ctx.close();
     }
     // #459: a janela estreita do computador: a gaveta, como a da linha do tempo (não o painel por cima da metade da tela)
+    // a linha do tempo sem evento não abre (7a8ee592): a Festa leva um, para a gaveta dela existir
+    const agora = new Date().toISOString();
+    c.db.prepare("INSERT INTO eventos (id, producao_id, tipo, depois, quem_id, quem_nome, quando, origem, anotado_em) SELECT 'ev-conversa-no-card', id, 'arte-incluida', 'HOJE', ?, 'Lia Moraes', ?, 'PROMeiro', ? FROM producoes WHERE claquete LIKE 'Festa na Praça%'").run(LIA, agora, agora);
     for (const [w, h] of [[900, 800], [700, 800]])
     for (const esquema of esquemasDaRodada()) {
       const nome = `${w}px ${esquema}`;
