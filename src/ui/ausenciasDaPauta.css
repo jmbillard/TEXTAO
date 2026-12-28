@@ -54,6 +54,7 @@
   background: var(--papel);
   color: var(--tinta);
   box-shadow: var(--sombra-menu);
+  outline: none;
 }
 .aus-dlg form { display: flex; flex-direction: column; gap: 12px; }
 .aus-dlg-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Riscado } from './Riscado';
 import { aplicarOColado, demandasQueEntram, lerOColado, type BlocoDoColado } from '../modelo/colarDaPlanilha';
 import { quaisCasam } from '../dados/armazenamento';
@@ -7,6 +7,8 @@ import { rotuloDaIlha } from '../modelo/ilhas';
 import { lerDemanda, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { Icone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { useFocoDeQuemAbriu } from './porCima';
+import { prenderOTab } from './prenderOTab';
 import './colarDaPlanilha.css';
 
 /* Montar a pauta, colar da planilha (#130, a cena "colar" do protótipo): o diálogo em que a coordenação cola uma aba
@@ -80,6 +82,8 @@ export function ColarDaPlanilha({ dados, posicoes, jaFora, novoId, fechar, aplic
   const casaComAProducao = (t: string) => casa?.get(t) === true;
   const nDeFora = casa ? (leitura?.blocos ?? []).reduce((n, b) => n + demandasQueEntram(b.demandas.map((d) => d.padrao), casaComAProducao).deFora.length, 0) : 0;
 
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoDeQuemAbriu(true);
   // Esc fecha
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !ocupado && fechar();
@@ -108,8 +112,8 @@ export function ColarDaPlanilha({ dados, posicoes, jaFora, novoId, fechar, aplic
   const semResposta = leitura?.blocos.filter((b) => (b.editor.como === 'parecido' || b.editor.como === 'ambiguo') && !respostas[b.id]).length ?? 0;
   const outroDia = leitura?.diaDaAba && leitura.diaDaAba !== dados.dia ? leitura.diaDaAba : '';
   return (
-    <div className="aus-veu colar-veu" onMouseDown={(e) => e.target === e.currentTarget && !ocupado && fechar()}>
-      <div className="aus-dlg colar-dlg" role="dialog" aria-modal="true" aria-label="Colar da planilha">
+    <div className="aus-veu colar-veu" onMouseDown={(e) => e.target === e.currentTarget && !ocupado && fechar()} onKeyDown={(e) => e.key === 'Tab' && janela.current && prenderOTab(e, janela.current)}>
+      <div ref={janela} tabIndex={-1} className="aus-dlg colar-dlg" role="dialog" aria-modal="true" aria-label="Colar da planilha">
         <div className="aus-dlg-topo">
           <h2>Colar da planilha</h2>
           <button type="button" className="botao-icone" aria-label="Fechar" onClick={fechar}>
