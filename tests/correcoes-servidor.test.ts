@@ -173,9 +173,7 @@ describe('sem o Postgres do Teable', () => {
     const r = await chefe('/api/correcoes/pauta');
     expect(r.status).toBe(503);
     const { erro } = (await r.json()) as { erro: string };
-    expect(erro).toMatch(/Postgres do Teable/);
-    // #582: nunca o nome da variável do servidor
-    expect(erro).not.toMatch(/TEABLE_PG_URL/);
+    expect(erro).toBe('A Pauta não respondeu.');
   });
 
   it('com ele fora do ar, diz que não respondeu', async () => {
@@ -183,6 +181,7 @@ describe('sem o Postgres do Teable', () => {
     teable.estado.fora = true;
     const r = await chefe('/api/correcoes/pauta');
     expect(r.status).toBe(503);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/não respondeu/);
+    // a frase é para quem usa a tela: o que caiu fica no log
+    expect(((await r.json()) as { erro: string }).erro).toBe('A Pauta não respondeu. Tente de novo em instantes.');
   });
 });

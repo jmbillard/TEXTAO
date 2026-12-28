@@ -223,7 +223,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
       ({ rows } = await banco.query(sqlDaPagina, [grupo, POR_PAGINA, (pagina - 1) * POR_PAGINA, termo]));
     } catch (e) {
       console.error('[correcoes] o Postgres não respondeu às propostas da pauta:', e.message);
-      throw new ForaDaPauta('O Postgres do Teable não respondeu. Tente de novo em instantes.');
+      throw new ForaDaPauta('A Pauta não respondeu. Tente de novo em instantes.');
     }
     // o Postgres de mentira dos testes não olha o WHERE, a página nem a contagem: a regra confirma cada linha aqui, e
     // a contagem, sem a do banco, sai das linhas
