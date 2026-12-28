@@ -127,6 +127,33 @@ const dentroDaJanela = (d, onde) => {
       await p.mouse.move(5, 500);
       await p.evaluate(() => document.getElementById('dica-no-pe')?.remove());
 
+      // o que aparece debaixo do mouse parado depois do clique (o seletor do card que cresce) não abre a Dica sozinha
+      await p.evaluate(() => {
+        const botao = document.createElement('button');
+        botao.id = 'dica-que-surge';
+        botao.textContent = 'abrir';
+        botao.style.cssText = 'position: fixed; left: 40px; top: 300px; z-index: 99;';
+        botao.onclick = () => {
+          const novo = document.createElement('button');
+          novo.id = 'dica-surgiu';
+          novo.title = 'Uma opção que surgiu';
+          novo.textContent = 'opção';
+          novo.style.cssText = 'position: fixed; left: 20px; top: 280px; width: 160px; height: 60px; z-index: 100;';
+          document.body.append(novo);
+        };
+        document.body.append(botao);
+      });
+      await p.locator('#dica-que-surge').click();
+      await p.waitForTimeout(900);
+      assert.equal(await balao(p), null, 'o que surge debaixo do mouse parado fica calado');
+      // apontado de verdade (sai e volta), abre
+      await p.mouse.move(5, 500);
+      const onde = await meio(p.locator('#dica-surgiu'));
+      await p.mouse.move(onde.x, onde.y);
+      await p.locator('.dica-lugar .dica-texto', { hasText: 'Uma opção que surgiu' }).waitFor();
+      await p.mouse.move(5, 500);
+      await p.evaluate(() => document.querySelectorAll('#dica-que-surge, #dica-surgiu').forEach((e) => e.remove()));
+
       // o card aberto: nenhum title nativo; o foco do teclado no × abre; o Esc fecha a Dica e o card
       await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();

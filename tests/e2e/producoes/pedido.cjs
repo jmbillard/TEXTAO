@@ -132,7 +132,17 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await abrirOSP(p);
     const antes = chamadasAoTrello.length;
     // 1. o pedido novo: o rascunho cresce do "+ pedido" da Entrada do SP
-    const painel = await pedirNaPraca(p, 'SP');
+    // o foco se vê antes de mexer na praça: a escolha dela o leva para a pílula
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    await p.waitForFunction(() => document.activeElement?.matches('.pedido-claquete'));
+    const painel = p.getByRole('dialog');
+    const doLugar = painel.locator('.pedido-pracas-lugar');
+    await doLugar.waitFor();
+    if ((await valorDoBalao(doLugar)) !== 'SP') {
+      await escolherNoBalao(doLugar, { label: 'SP' });
+      // a pílula ignora o clique em até 250 ms depois de fechar o balão (#509)
+      await p.waitForTimeout(300);
+    }
     // a praça: nas Praças a pessoa escolhe a dela (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
     const praca = painel.locator('.pedido-pracas-lugar');
     await praca.waitFor();

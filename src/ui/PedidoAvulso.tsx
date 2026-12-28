@@ -90,6 +90,9 @@ export function PedidoAvulso({ origem, praca: daColuna = '', lido, salvou, desca
 
 function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daColuna: string; jaLido?: RascunhoDoPedidoLido; fechou: { current: boolean }; salvou: (s: PedidoSalvo) => void; descartou: (d: PedidoDescartado) => void }) {
   const fecharOCard = useFecharCardAberto();
+  // A5: o pedido abre com o cursor na claquete (depois do foco que o card aberto põe no painel)
+  const campoDaClaquete = useRef<HTMLInputElement>(null);
+  useEffect(() => campoDaClaquete.current?.focus({ preventScroll: true }), []);
   const hoje = hojeEmSaoPaulo();
   const [lido, setLido] = useState<RascunhoDoPedidoLido | null>(null);
   const [erro, setErro] = useState('');
@@ -326,6 +329,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
         <div className="cu-titulo-linha">
           <h2 id="pedido-titulo" className="cu-titulo-h">
             <input
+              ref={campoDaClaquete}
               className="cu-titulo-campo pedido-claquete"
               value={claquete}
               maxLength={120}
