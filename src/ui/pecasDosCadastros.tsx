@@ -377,7 +377,8 @@ function CadastroRapido({ inicio, claquete, keyDoCadastro, cadastrar, voltar, fe
     );
   };
   return (
-    <div className="cadastro-rapido" role="group" aria-label="Cadastrar atração" onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).classList.contains('editando') && (e.stopPropagation(), fechar())}>
+    // o Esc do balão da categoria chega aqui pelo portal do React: é só dele
+    <div className="cadastro-rapido" role="group" aria-label="Cadastrar atração" onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).classList.contains('editando') && (e.stopPropagation(), fechar())}>
       <label className="campo-cad">
         <span>Nome</span>
         <input ref={campoDoNome} className="entrada-cad" value={nome} aria-label="Nome da atração" onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), salvar())} />
