@@ -82,6 +82,7 @@ export const CENAS: Record<string, Cena> = {
   'sessoes/vazia': nosFilmes({ ...sessoes.comum, filmes: [] }),
   'revisao/longo': naRevisao(revisao.longo),
   'revisao/gente': { ...naRevisao({ ...revisao.longo, aberto: false }), naSala: revisao.naSala },
+  'revisao/comprido': naRevisao(revisao.comprido),
   'revisao/curto': naRevisao(revisao.curto),
   'sistema/tudo-certo': naConfiguracao('sistema', 'admin'),
   'sistema/com-problema': naConfiguracao('sistema', 'admin', { 'GET /api/configuracao': { ...secoes, conexoes: configuracao.comProblema } }),

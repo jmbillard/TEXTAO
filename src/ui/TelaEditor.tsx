@@ -2126,8 +2126,37 @@ const quandoSubiu = (iso: string) => {
 /** Palavras por página de roteiro, para estimar quando o arquivo não diz. */
 const PALAVRAS_POR_PAGINA = 250;
 
+/** O lugar da marca de salvo, sempre o do "salvando", para um número não sumir e voltar a cada gravação. */
+const LUGAR_DO_SALVO = 100;
+/** A passada das telas: sem lugar no rodapé, os números saem inteiros, na ordem do `data-sai`, e o salvo fica. */
+function useSaiInteiro(rodape: RefObject<HTMLElement | null>, ligado: boolean) {
+  const caber = useCallback(() => {
+    const r = rodape.current;
+    if (!r || !ligado) return;
+    const saem = [...r.querySelectorAll<HTMLElement>('[data-sai]')].sort((a, b) => Number(a.dataset.sai) - Number(b.dataset.sai));
+    for (const x of saem) x.hidden = false;
+    const { paddingLeft, paddingRight } = getComputedStyle(r);
+    const cabe = r.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    const ocupa = () => [...r.children].reduce((soma, x) => soma + (x.classList.contains('salvo-no-rodape') ? LUGAR_DO_SALVO : x.getBoundingClientRect().width), 0);
+    for (const x of saem) {
+      if (ocupa() <= cabe) return;
+      x.hidden = true;
+    }
+  }, [rodape, ligado]);
+  useLayoutEffect(caber);
+  useEffect(() => {
+    if (!rodape.current || !ligado || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(caber);
+    ro.observe(rodape.current);
+    void document.fonts?.ready.then(caber);
+    return () => ro.disconnect();
+  }, [rodape, ligado, caber]);
+}
+
 /** Rodapé com os números do roteiro, atualizados enquanto se edita. */
-function Estatisticas({ saida, complexidade, paginas, original, salvo }: { saida: Saida; complexidade: Complexidade; paginas?: number; original?: Roteiro['original']; /** a marca de salvo, ao lado do tempo */ salvo?: ReactNode }) {
+function Estatisticas({ saida, complexidade, paginas, original, salvo }: { saida: Saida; complexidade: Complexidade; paginas?: number; original?: Roteiro['original']; /** a marca de salvo, no fim dos números */ salvo?: ReactNode }) {
+  const rodape = useRef<HTMLElement>(null);
+  useSaiInteiro(rodape, !!salvo);
   // as artes a produzir, como o cabeçalho da lista e o checklist (a repetida conta uma vez; a que já existe e a que não
   // vai ser produzida não contam)
   const nArtes = quantasAProduzir(saida);
@@ -2138,20 +2167,20 @@ function Estatisticas({ saida, complexidade, paginas, original, salvo }: { saida
   const pags = paginas ?? estimadas;
   const formato = original?.nome.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   return (
-    <footer className="estatisticas" aria-label="Números do roteiro">
-      <span><b>{numero(total)}</b> {total === 1 ? 'palavra' : 'palavras'}</span>
-      <span><b>{numero(locucao)}</b> na locução</span>
+    <footer ref={rodape} className={`estatisticas${salvo ? ' com-salvo' : ''}`} aria-label="Números do roteiro">
+      <span data-sai={5}><b>{numero(total)}</b> {total === 1 ? 'palavra' : 'palavras'}</span>
+      <span data-sai={4}><b>{numero(locucao)}</b> na locução</span>
       <span className="tempo">≈ <b>{duracaoLegivel(saida.roteiro.duracaoEstimadaSeg)}</b> de leitura</span>
-      {salvo && <span className="salvo-no-rodape">{salvo}</span>}
-      <span><b>{numero(caracteres)}</b> caracteres</span>
+      <span data-sai={2}><b>{numero(caracteres)}</b> caracteres</span>
       <span><b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}</span>
       {/* o card leva a maior complexidade das artes a produzir */}
       <span className={`cx-card n${complexidade}`} title="O card vai com a maior complexidade das artes"><span className="cx-pe"><FogoComTroca n={complexidade} /></span><b>{NOME_DA_COMPLEXIDADE[complexidade]}</b></span>
-      <span title={paginas ? 'Páginas do arquivo que subiu' : `Estimativa, ${PALAVRAS_POR_PAGINA} palavras por página`}>
+      <span data-sai={3} title={paginas ? 'Páginas do arquivo que subiu' : `Estimativa, ${PALAVRAS_POR_PAGINA} palavras por página`}>
         <b>{paginas ? '' : '~'}{pags}</b> {pags === 1 ? 'página' : 'páginas'}
       </span>
+      {salvo && <span className="salvo-no-rodape">{salvo}</span>}
       {original && (
-        <span className="dir">
+        <span data-sai={1} className="dir">
           original: {formato ? `${formato}, ` : ''}{tamanhoLegivel(original.tamanho)} · subiu {quandoSubiu(original.em)}
         </span>
       )}

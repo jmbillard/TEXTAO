@@ -14,23 +14,22 @@
   .filmes-sessoes.lado-a-lado h3 { width: auto; }
 }
 
-/* Revisão: o voltar e o título na mesma linha (ele quebra dentro da coluna dele), e o "salvo" no rodapé, depois do tempo */
+/* Revisão: o voltar e o título na mesma linha (ele quebra dentro da coluna dele), e o "salvo" no fim do rodapé */
 .topo-esq.numa-linha:has(.trilha) { flex-wrap: nowrap; }
 .topo-esq.numa-linha > :is(.aberto-voltar, .salvo, .nota-exemplo) { flex: none; }
-/* a marca guarda a largura do "salvando": a troca não empurra os números */
-.estatisticas .salvo-no-rodape .marca-de-salvo { min-width: 68px; padding: 0; border: 0; gap: 7px; }
-/* com a marca, os números apertam no tablet, e na faixa mais estreita sai a conta de caracteres, para nada ser cortado */
-@media (max-width: 860px) { .estatisticas:has(> .salvo-no-rodape) > span { padding-inline: 8px; } .estatisticas:has(> .salvo-no-rodape) > span:first-child { padding-left: 0; } }
-@media (max-width: 760px) { .estatisticas > .salvo-no-rodape + span { display: none; } }
-@media (max-width: 640px) { .estatisticas:has(> .salvo-no-rodape) > .salvo-no-rodape { display: inline-flex; } }
+/* o que não cabe sai inteiro (`useSaiInteiro`), nunca pela metade */
+.estatisticas.com-salvo.com-salvo > span { flex: none; }
+.estatisticas.com-salvo.com-salvo > span:not(.dir, [hidden]) { display: inline-flex; }
+.estatisticas.com-salvo.com-salvo > [hidden] { display: none; }
+.estatisticas .marca-de-salvo { padding: 0; border: 0; gap: 7px; }
 
 /* Os atalhos no menu do perfil: a tecla na ponta da linha; no toque não há tecla a mostrar */
 .perfil-link .perfil-tecla { margin-left: auto; padding: 0 6px; border-radius: 5px; background: var(--neutro); font: 500 12px/1.5 var(--teclas); }
 .perfil-link:is(:hover, :focus-visible) .perfil-tecla { background: var(--cartao); }
 @media (pointer: coarse) { .perfil-link .perfil-tecla { display: none; } }
-/* no Comparar, que cobre o perfil, na linha do voltar; no celular, sem ele, como o "?" de hoje */
-.cad-topo > .comparar-atalhos { grid-column: 3; grid-row: 1; justify-self: end; font-size: 14px; }
-@media (max-width: 600px) { .cad-topo > .comparar-atalhos { display: none; } }
+/* Comparar: o voltar na margem do título e dos cartões, com a ponta da seta no fio deles */
+.voltar-alinhado > .cad-topo { max-width: var(--largura-quadro); }
+.voltar-alinhado > .cad-topo > .voltar-cad { margin-left: -7px; }
 
 @media (max-width: 600px) {
   /* Fila: sem pendência, o botão sobe para a linha do redator e do editor; o nome longo quebra em duas linhas, e o

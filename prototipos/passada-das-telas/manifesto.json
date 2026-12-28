@@ -28,7 +28,7 @@
     {
       "id": "sessoes",
       "rotulo": "2. Filmes por sessão",
-      "nota": "Muda: cada sessão fica com a largura dos filmes dela, e as pequenas dividem a linha. Perde: uma sessão por linha, lida de cima a baixo; o nome comprido quebra sobre os filmes.",
+      "nota": "Muda: cada sessão fica com a largura dos filmes dela, e as pequenas dividem a linha. Perde: uma sessão por linha, lida de cima a baixo; o nome comprido quebra sobre os filmes. No celular, a semana cheia não encurta.",
       "casos": [
         { "id": "comum", "rotulo": "semana comum" },
         { "id": "cheia", "rotulo": "semana cheia" },
@@ -38,17 +38,18 @@
     {
       "id": "revisao",
       "rotulo": "3. Revisão no tablet",
-      "nota": "Muda: o voltar e o título ficam numa linha só, e o \"salvo\" vai para o rodapé, como na folha de escrita. Perde: o \"salvo\" sai do alto, e abaixo de 760 px o rodapé fica sem a conta de caracteres.",
+      "nota": "Muda: o voltar e o título ficam numa linha só, e o \"salvo\" vai para o fim do rodapé, como na folha de escrita; só ganha altura quem tem título longo. Perde: o \"salvo\" sai do alto também no computador, e, sem lugar no rodapé, some um número inteiro.",
       "casos": [
         { "id": "longo", "rotulo": "título longo" },
         { "id": "gente", "rotulo": "título longo, mais gente no roteiro" },
+        { "id": "comprido", "rotulo": "roteiro longo" },
         { "id": "curto", "rotulo": "título curto" }
       ]
     },
     {
       "id": "sistema",
       "rotulo": "4. Sistema",
-      "nota": "Muda: as tabelas abrem no \"ver tudo\" ou pela busca, e o problema delas é dito uma vez, no aviso do alto. Perde: um clique para conferir uma tabela.",
+      "nota": "Muda: as tabelas abrem no \"ver tudo\" ou pela busca; o problema delas vem no aviso do alto, com os nomes, e o cartão diz quantas são. Perde: um clique para conferir uma tabela.",
       "casos": [
         { "id": "tudo-certo", "rotulo": "todas as tabelas achadas" },
         { "id": "com-problema", "rotulo": "duas com problema" }
@@ -66,7 +67,7 @@
     {
       "id": "atalhos",
       "rotulo": "6. Atalhos no menu do perfil",
-      "nota": "Muda: o botão \"?\" sai do canto da tela e vira a linha Atalhos no menu do perfil; a tecla ? e Ctrl+/ continuam. Perde: um clique a mais com o mouse e no toque.",
+      "nota": "Muda: o botão \"?\" sai do canto da tela e vira a linha Atalhos no menu do perfil; a tecla ? e Ctrl+/ continuam. Perde: dois cliques em vez de um; no Comparar, que cobre o perfil, fica só a tecla.",
       "casos": [
         { "id": "fila", "rotulo": "Fila" },
         { "id": "revisao", "rotulo": "Revisão" },
@@ -87,6 +88,7 @@
     { "id": "sessoes-vazia", "tela": "sessoes/vazia", "rotulo": "2. Filmes por sessão: sem filme" },
     { "id": "revisao-longo", "tela": "revisao/longo", "rotulo": "3. Revisão no tablet: título longo" },
     { "id": "revisao-gente", "tela": "revisao/gente", "rotulo": "3. Revisão no tablet: título longo, mais gente no roteiro" },
+    { "id": "revisao-comprido", "tela": "revisao/comprido", "rotulo": "3. Revisão no tablet: roteiro longo" },
     { "id": "revisao-curto", "tela": "revisao/curto", "rotulo": "3. Revisão no tablet: título curto" },
     { "id": "sistema-tudo-certo", "tela": "sistema/tudo-certo", "rotulo": "4. Sistema: todas as tabelas achadas" },
     { "id": "sistema-com-problema", "tela": "sistema/com-problema", "rotulo": "4. Sistema: duas com problema" },

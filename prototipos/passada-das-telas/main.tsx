@@ -10,7 +10,8 @@ import { CENAS } from './cenas';
 function Prototipo() {
   const { tela, alt } = useMoldura();
   const [proposta] = tela.split('/') as [PropostaDaPassada];
-  const ligadas = useMemo(() => new Set(alt === 'depois' ? [proposta] : []), [alt, proposta]);
+  // os atalhos no menu valem no "depois" de todas: o "?" não fica solto em nenhuma
+  const ligadas = useMemo(() => new Set<PropostaDaPassada>(alt === 'depois' ? [proposta, 'atalhos'] : []), [alt, proposta]);
   const cena = CENAS[tela];
   if (!cena) return null;
   return <AppDeMentira key={tela} hash={cena.hash} dados={cena.dados} naSala={cena.naSala} embrulho={(app) => <PassadaDasTelas.Provider value={ligadas}>{app}</PassadaDasTelas.Provider>} />;

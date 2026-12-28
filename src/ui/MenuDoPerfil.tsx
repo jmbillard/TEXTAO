@@ -15,6 +15,8 @@ import { RecomecarADemo } from './RecomecarADemo';
 import { TextoDaBolinha } from './TextoDaBolinha';
 import { useAbrirOsAtalhos } from './Atalhos';
 import { usePassada } from './passadaDasTelas';
+import { useMedia } from './useMedia';
+import { TELA_DE_CELULAR } from './util';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
@@ -100,7 +102,9 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
   const abrirOsAtalhos = useAbrirOsAtalhos();
-  const atalhosNoMenu = usePassada('atalhos');
+  // no celular não há teclado: a linha não aparece, como o "?" do canto
+  const noCelular = useMedia(TELA_DE_CELULAR);
+  const atalhosNoMenu = usePassada('atalhos') && !noCelular;
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);

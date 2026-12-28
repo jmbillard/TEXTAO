@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
-import { Atalhos, useAbrirOsAtalhos } from './Atalhos';
+import { Atalhos } from './Atalhos';
 import { usePassada } from './passadaDasTelas';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
@@ -199,8 +199,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
     const t = setTimeout(() => setTravada(true), 3000);
     return () => clearTimeout(t);
   }, [esperando]);
-  const atalhosNaCabeca = usePassada('atalhos');
-  const abrirOsAtalhos = useAbrirOsAtalhos();
+  const alinhado = usePassada('atalhos');
   const botoes = botoesDaDecisao({ daFila, mesmo: !travada && !!comparacao?.mesmo });
 
   const decidir = async (resposta: Resposta) => {
@@ -228,19 +227,13 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   };
 
   return (
-    <div className="comparar lightbox" role="dialog" aria-modal="true" aria-label={daFila ? 'Comparar com a versão anterior da fila' : 'Comparar com o que já está no Trello'}>
+    <div className={`comparar lightbox${alinhado ? ' voltar-alinhado' : ''}`} role="dialog" aria-modal="true" aria-label={daFila ? 'Comparar com a versão anterior da fila' : 'Comparar com o que já está no Trello'}>
       <header className="cad-topo">
         <button className="voltar-cad" onClick={voltar}>
           <Icone nome="voltar" tam={16} /> Fila
         </button>
         <span />
         <span />
-        {/* a passada das telas: o Comparar cobre o perfil, e os atalhos ficam na linha do voltar */}
-        {atalhosNaCabeca && (
-          <button type="button" className="botao-texto comparar-atalhos" onClick={abrirOsAtalhos}>
-            Atalhos
-          </button>
-        )}
       </header>
       <main className="comparar-corpo">
         {roteiro === null && falha && <LinkQuebrado caso={falha} voltar={voltar} destino="Fila" buscar={buscar} abrir={revisar} tentar={() => setTentativa((n) => n + 1)} />}

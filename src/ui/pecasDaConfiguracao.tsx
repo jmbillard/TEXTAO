@@ -287,7 +287,7 @@ export function DialogoDeConferir({
 
 /** O topo de cada página (#218): o título, quem a vê e a linha do resumo: o que pede atenção (em negrito) e o resto
     ("12 pessoas · 10 papéis"). Vazia, a linha não aparece. */
-export function CabecaDaPagina({ titulo, quem, resumo, children }: { titulo: string; quem: string; resumo?: ResumoDaPagina; children?: ReactNode }) {
+export function CabecaDaPagina({ titulo, quem, aviso, resumo, children }: { titulo: string; quem: string; /** o aviso que vem antes do resumo */ aviso?: ReactNode; resumo?: ResumoDaPagina; children?: ReactNode }) {
   return (
     <>
       <div className="cfg-cabeca">
@@ -298,6 +298,7 @@ export function CabecaDaPagina({ titulo, quem, resumo, children }: { titulo: str
         <span className="espaco" />
         {children}
       </div>
+      {aviso}
       {resumo && (resumo.destaque || resumo.partes.length > 0) && (
         <p className={`cfg-resumo ${resumo.cor}`} role="status">
           {resumo.destaque && <b>{resumo.destaque}</b>}

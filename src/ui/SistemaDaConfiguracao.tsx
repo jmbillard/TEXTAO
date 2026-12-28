@@ -90,6 +90,9 @@ export function SecaoDasConexoes({ conexoes, busca = '', podeMudar, trocar }: { 
   // #436: só o conector configurado tem linha, resumo e ajuda; sem nenhum, a seção nem aparece (`secoesDoSistema`)
   const tem = conectoresLidos(conexoes.conectores);
   const resumo = [tem.trello && (conexoes.quadro ? `Trello: ${conexoes.quadro.nome || 'quadro sem nome'}` : 'Trello: sem quadro'), tem.teable && (conexoes.base ? `Teable: ${conexoes.base.nome || conexoes.base.id}` : 'Teable: sem base')].filter(Boolean).join(' · ');
+  // a passada das telas: o motivo da bolinha, no próprio cartão
+  const tabelasComProblema = new Set(conexoes.avisos.map((a) => a.tabela)).size;
+  const motivo = guardadas && tabelasComProblema > 0 ? `${plural(tabelasComProblema, 'tabela com problema', 'tabelas com problema')} · ` : '';
   return (
     <SecaoDaConfiguracao
       id="cfg-conexoes"
@@ -98,7 +101,7 @@ export function SecaoDasConexoes({ conexoes, busca = '', podeMudar, trocar }: { 
       titulo="Conexões"
       ajuda={ajudaDasConexoes(tem)}
       cor={conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}
-      resumo={resumo}
+      resumo={motivo + resumo}
       extra={guardadas && conexoes.tabelas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
     >
       {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
@@ -509,13 +512,13 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         copia: !!secoes.copiaDosCadastros && ve('cópia dos cadastros teable fila reenvio presa'),
       }
     : null;
-  // a passada das telas: o problema das tabelas é dito uma vez só, no aviso do topo, com o nome de cada uma
+  // a passada das telas: o problema das tabelas é dito no aviso, com o nome de cada uma, antes do resto do resumo
   const outros = proposta && secoes?.conexoes.avisos.length ? errosDoSistema({ ...secoes, conexoes: { ...secoes.conexoes, avisos: [] } }) : null;
   return (
     <>
-      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={outros ? { ...resumo, destaque: outros.join(' · ') } : resumo} />
+      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={outros ? { ...resumo, destaque: outros.join(' · ') } : resumo} aviso={outros && <AvisoDoTopo conexoes={secoes!.conexoes} />} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.trocando} dica="Buscar no sistema ou no histórico" rotulo="Buscar no Sistema" />
-      {secoes && <AvisoDoTopo conexoes={secoes.conexoes} />}
+      {secoes && !outros && <AvisoDoTopo conexoes={secoes.conexoes} />}
       {!secoes || !vistas ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (
