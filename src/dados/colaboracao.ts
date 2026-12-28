@@ -1,6 +1,8 @@
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import * as dec from 'lib0/decoding';
+import * as cod from 'lib0/encoding';
+import { messageYjsUpdate, writeUpdate } from 'y-protocols/sync';
 import { abaDoEditor, parametrosDoTempoReal } from './armazenamento';
 
 /* Edição simultânea. Cada roteiro tem um documento compartilhado (Yjs) com duas partes:
@@ -18,6 +20,12 @@ export interface Sala {
   aoGravar: (avisar: () => void) => () => void;
   /** Avisa logo antes de o texto que chega dos colegas entrar no documento; devolve a função que para de avisar. */
   antesDeReceber: (avisar: () => void) => () => void;
+  /** Com `true`, o que os colegas mudam espera fora do documento; com `false`, o que esperava entra, de uma vez. */
+  segurar: (sim: boolean) => void;
+  /** Põe no documento o que esperava, sem parar de segurar o que ainda vier. */
+  entregar: () => void;
+  /** Há mudança de colega esperando fora do documento. */
+  segurada: () => boolean;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
 }
@@ -45,7 +53,30 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   };
   const recebendo = new Set<() => void>();
   const receber = provedor.messageHandlers[MSG_DOCUMENTO];
+  let segurando = false;
+  const seguradas: Uint8Array[] = [];
+  const entregar = () => {
+    if (!seguradas.length) return;
+    recebendo.forEach((f) => f());
+    let mudancas = seguradas.splice(0);
+    try {
+      // juntas, o editor redesenha uma vez só
+      mudancas = [Y.mergeUpdates(mudancas)];
+    } catch {
+      // uma veio corrompida: vão uma a uma, e só ela se perde
+    }
+    for (const mudanca of mudancas) {
+      const mensagem = cod.createEncoder();
+      writeUpdate(mensagem, mudanca);
+      receber(cod.createEncoder(), dec.createDecoder(cod.toUint8Array(mensagem)), provedor, false, MSG_DOCUMENTO);
+    }
+  };
   provedor.messageHandlers[MSG_DOCUMENTO] = (...mensagem) => {
+    // só a mudança espera: a sincronização passa, porque é ela que pede e entrega o que se escreveu aqui sem conexão
+    if (segurando && dec.peekVarUint(mensagem[1]) === messageYjsUpdate) {
+      dec.readVarUint(mensagem[1]);
+      return void seguradas.push(dec.readVarUint8Array(mensagem[1]));
+    }
     recebendo.forEach((f) => f());
     receber(...mensagem);
   };
@@ -63,6 +94,12 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
       recebendo.add(avisar);
       return () => void recebendo.delete(avisar);
     },
+    segurar: (sim) => {
+      segurando = sim;
+      if (!sim) entregar();
+    },
+    entregar,
+    segurada: () => seguradas.length > 0,
     pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
   };
 }

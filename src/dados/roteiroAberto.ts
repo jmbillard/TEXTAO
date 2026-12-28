@@ -39,6 +39,10 @@ export interface GravacaoDoRoteiro {
 export interface TextoDoRoteiro {
   ler(): Roteiro['doc'];
   trocar(doc: Roteiro['doc']): void;
+  /** o texto de um colega já chegou e espera fora do documento (a composição de um acento, veja `SelecaoNaSala`) */
+  esperando?(): boolean;
+  /** põe no documento o que espera */
+  soltar?(): void;
 }
 
 /** Como está a gravação daqui: tudo gravado, gravando (ou esperando para gravar) ou a última gravação falhou. */
@@ -80,8 +84,10 @@ export interface RoteiroAberto {
   ler(): EstadoDoRoteiroAberto;
   /** a mudança do estado; devolve o "parar de ouvir" */
   ouvir(f: () => void): () => void;
-  /** o roteiro como está agora: o que se grava, se envia ou se exporta */
+  /** o roteiro como está agora, com tudo o que já chegou dos colegas: o que se grava, se envia ou se exporta */
   roteiro(): Roteiro;
+  /** o roteiro como está na tela: para o que se desenha, sem mexer no documento */
+  naTela(): Roteiro;
   /** alguém mexeu desde que abriu */
   mexeu(): boolean;
   /** muda a meta aqui (e na sala); `silencioso`: o app atualizando sozinho, que grava mas não assina */
@@ -136,7 +142,11 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     estado = { ...estado, ...parte };
     ouvintes.forEach((f) => f());
   };
-  const roteiro = (): Roteiro => montar({ ...inicial, meta: estado.meta, doc: texto ? texto.ler() : inicial.doc, atualizadoEm: new Date().toISOString() }, mexeu);
+  const naTela = (): Roteiro => montar({ ...inicial, meta: estado.meta, doc: texto ? texto.ler() : inicial.doc, atualizadoEm: new Date().toISOString() }, mexeu);
+  const roteiro = () => {
+    texto?.soltar?.();
+    return naTela();
+  };
   const podeGravar = () => escreve && liberado && !largado;
 
   const gravarAgora = () => {
@@ -179,7 +189,8 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
   };
   const agendar = () => {
     clearTimeout(prazo);
-    prazo = podeGravar() ? setTimeout(gravarAgora, espera) : undefined;
+    // o que espera entra logo: a gravação que pode esperar não corta a composição
+    prazo = podeGravar() ? setTimeout(() => (texto?.esperando?.() ? agendar() : gravarAgora()), espera) : undefined;
   };
   /** uma mudança que se grava por aqui; `assina`: conta como alguém ter mexido. Quem não escreve não deixa nada por
       gravar (a marca continua salva): o exportar de quem só lê não é mexer */
@@ -224,6 +235,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
       return () => void ouvintes.delete(f);
     },
     roteiro,
+    naTela,
     mexeu: () => mexeu,
     mudarMeta,
     receberMeta: (parte) => mudar({ meta: { ...estado.meta, ...parte } }),
@@ -244,7 +256,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
         return false;
       }
       if (!texto) return false;
-      antesDaVolta = { doc: texto.ler(), meta: estado.meta };
+      antesDaVolta = { doc: roteiro().doc, meta: estado.meta };
       porNoTexto(versao.doc, versao.meta, `restaurou a versão ${n}`);
       mudar({ volta: { n, vez: Date.now() } });
       return true;

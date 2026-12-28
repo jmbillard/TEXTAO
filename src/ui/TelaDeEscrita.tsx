@@ -786,7 +786,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
           polegar={celular && naFolha}
         />
       )}
-      <FaixaDoApagado lapide={apagado} texto={apagado ? exportar(nucleo.roteiro()).texto.completo : ''} />
+      <FaixaDoApagado lapide={apagado} texto={apagado ? exportar(nucleo.naTela()).texto.completo : ''} />
       {(envio || !escreve) && !apagado && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       {/* a grade com a Dock (#612): as colunas medidas pela janela, no estilo, e as marcas que o CSS da Dock lê */}
