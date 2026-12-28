@@ -168,7 +168,7 @@
 .quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-block: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-artes { grid-area: lista; }
 /* na Lista, o selo da praça na sua coluna, no meio da altura da claquete com a atração: a mesma linha da bolinha e da barra */
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
+.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-titulo { display: contents; }
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-etapa { grid-column: 1; margin-right: 8px; }
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-claquete { grid-column: 2; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
