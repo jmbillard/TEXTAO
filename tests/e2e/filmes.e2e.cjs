@@ -308,6 +308,8 @@ async function noComputador(navegador, s, video) {
   // em destaque (#264: sem o círculo à caneta), com o que passa hoje em destaque
   const colunas = p.locator('.filmes-dias .coluna');
   assert.equal(await colunas.count(), 7, 'a semana: sete dias, de ontem a daqui a 5 dias');
+  const pes = await p.locator('.filmes-dias .coluna-corpo').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().bottom)));
+  assert.equal(new Set(pes).size, 1, `os dias na mesma altura (${pes})`);
   assert.match(await colunas.nth(0).textContent(), /ontem/);
   assert.match(await colunas.nth(1).textContent(), /hoje/);
   await colunas.nth(1).locator('.dia-rel', { hasText: 'hoje' }).waitFor();
