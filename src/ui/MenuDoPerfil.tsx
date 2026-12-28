@@ -41,7 +41,8 @@ export function MenuDoPerfil({ pessoa, sair, areas = [], papel, caminhos, aoIr, 
       )}
       {(areas.length > 0 || papel) && (
         <span className="perfil-areas" aria-label="Suas áreas e o seu papel">
-          {areas.map((a) => (
+          {/* a área com o nome do papel (Editor, Redator) não se repete ao lado dele */}
+          {areas.filter((a) => a !== papel).map((a) => (
             <span key={a}>{a}</span>
           ))}
           {papel && <span className="adm">{papel}</span>}

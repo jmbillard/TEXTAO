@@ -386,7 +386,8 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
       id={i.id}
       titulo={i.titulo}
       estado={i.estado}
-      etiqueta={i.unidade && <span className="hoje-chegou">{plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
+      // o título que já diz o que se conta ("Produções", "Novidades nas Pessoas") leva só o número
+      etiqueta={i.unidade && <span className="hoje-chegou">{[i.unidade.um, i.unidade.varios].some((u) => nomeComparavel(i.titulo).split(' ').includes(nomeComparavel(u))) ? i.n : plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
       botao={ir && <IrAoAtalho rotulo="Ver" descricao={i.ver} ir={() => ir(i.ir)} />}
     >
       {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-pendencias-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
