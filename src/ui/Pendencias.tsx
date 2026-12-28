@@ -185,7 +185,7 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
                     <span className="pd-passo-sub">{item.naoDesfaz}</span>
                   ) : (
                     <button type="button" className="botao-texto" disabled={ocupado} onClick={() => desfazer(item)}>
-                      {item.verbo.toLowerCase()}
+                      {item.verbo.charAt(0).toLowerCase() + item.verbo.slice(1)}
                     </button>
                   )}
                 </div>

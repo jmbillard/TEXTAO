@@ -142,7 +142,7 @@ export function SecaoAcervo({ acervo, falha, ver }: { acervo: AcervoDaFicha | nu
         <>
           <div className="total-acervo">
             {acervo.total}
-            <small>{acervo.total === 1 ? 'arte pronta' : 'artes prontas'}</small>
+            <small>{acervo.total === 1 ? 'arte no acervo' : 'artes no acervo'}</small>
           </div>
           {acervo.total > 0 ? <TiposDoAcervo acervo={acervo} /> : <p className="nota-acervo">Nenhuma arte no acervo ainda.</p>}
         </>

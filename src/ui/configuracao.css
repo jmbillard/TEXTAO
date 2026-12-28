@@ -584,7 +584,6 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-precisa { background: color-mix(in srgb, var(--ultra) 6%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 22%, var(--regua)); border-radius: 16px; padding: 16px 20px 8px; margin-bottom: 8px; }
 .cfg-precisa-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .cfg-precisa-topo h2 { font: 400 24px/1.1 var(--serifa); margin: 0; color: var(--tinta); }
-.cfg-precisa-topo span { font: 400 13px var(--sans); color: var(--tinta3); }
 .cfg-precisa-lista { list-style: none; margin: 0; padding: 0; }
 .cfg-precisa-l { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
 .cfg-precisa-lista > .vaga-y + .vaga-y .cfg-precisa-l { border-top: 1px solid color-mix(in srgb, var(--ultra) 14%, var(--regua)); }

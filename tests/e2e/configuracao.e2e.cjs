@@ -1804,6 +1804,9 @@ async function pessoas(navegador, url, app, tema) {
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
+  // a aba e o cartão contam as mesmas pessoas: quem tem papel
+  const noCartao = (await p.locator('[data-secao="quem-usa"] .cfg-secao-conta').first().textContent()).match(/\d+/)[0];
+  assert.equal((await abas.first().textContent()).match(/\d+/)[0], noCartao);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
   await p.locator(PRECISA).waitFor();

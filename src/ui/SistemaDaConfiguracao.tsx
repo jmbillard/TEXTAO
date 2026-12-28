@@ -26,7 +26,7 @@ import { Vagas } from './vagas';
 const AJUDA_DO_BANCO =
   'O banco do PROMeiro e o backup diário: uma cópia inteira por dia, guardada pelos dias de BACKUPS, no volume do banco e, com BACKUP_FORA (um caminho montado de fora), também fora da máquina. Os roteiros, as versões e os originais ficam para sempre; os avisos já vistos e os envios antigos do cartão do Teams saem sozinhos. O "ver tudo" mede cada tabela. Muda no Portainer.';
 const AJUDA_DA_VIRADA =
-  'A virada da pauta (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
+  'Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta do Teable (uma linha por claquete, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha.';
 
 /* ---------- as Conexões (#76) ---------- */
 
@@ -398,7 +398,7 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
   return (
     <SecaoDaConfiguracao id="cfg-portainer" icone="chip"
       titulo="Pode apagar do Portainer"
-      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer (#388): ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
+      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer: ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
       cor={lista?.podeApagar.length ? 'tem' : 'ok'}
       resumo={lista ? `${lista.podeApagar.length ? `há ${lista.podeApagar.length} para apagar` : 'nada para apagar'} · ${lista.aindaNao.length} ainda não · ${lista.ficam.length} ${lista.ficam.length === 1 ? 'fica' : 'ficam'}` : falha ? 'não consegui ler' : 'lendo…'}
       extra={

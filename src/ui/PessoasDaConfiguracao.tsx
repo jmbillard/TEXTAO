@@ -54,7 +54,7 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
   const { pessoas } = e;
   const [aba, setAba] = useState<'pessoas' | 'papeis' | 'cadastros'>('pessoas');
   const [busca, setBusca] = useBuscaDaTela();
-  const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo !== 'ignorada').length;
+  const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo === 'comPapel').length;
   const nPapeis = pessoas?.papeis?.length ?? 0;
   // o número da aba Cadastros: o que o servidor contou, e o que a aba conta depois de cada mudança
   const [contados, setContados] = useState<number | null>(null);
@@ -354,7 +354,6 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
       titulo="Quem usa o PROMeiro"
       conta={{ n: comPapel.length, rotulo: plural(comPapel.length, 'pessoa', 'pessoas') }}
       ajuda={ajudaDasPessoas()}
-      resumo="uma pessoa, um papel e as praças em que ele vale"
       mudaNoComputador
       extra={
         podeMudar && (
@@ -376,7 +375,6 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
           <div className="cfg-precisa" role="region" aria-label="Precisa de você">
             <div className="cfg-precisa-topo">
               <h2>Precisa de você</h2>
-              <span>só aparece aqui quem espera</span>
             </div>
             <ul className="cfg-precisa-lista">
               <Vagas como="li" itens={precisa} chave={(it) => (it.tipo === 'pessoa' ? it.p.email : it.tipo === 'mistura' ? `mistura:${it.p.email}` : it.x.chave)}>

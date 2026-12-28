@@ -54,6 +54,14 @@ describe('as regras de UI (#447)', () => {
     expect(DO_APP.filter((s) => !regras.some((r) => r.seletor === s && r.corpo.includes('var(--sans)')))).toEqual([]);
   });
 
+  it('nenhum número de issue no texto da tela', () => {
+    const fontes = [...todos.filter((f) => !f.nome.includes('/vitrine/')), { nome: 'src/modelo/papeis.ts', conteudo: readFileSync(join(RAIZ, 'src', 'modelo', 'papeis.ts'), 'utf8') }].filter((f) => /\.tsx?$/.test(f.nome));
+    // os comentários saem (eles citam issues à vontade), sem mexer no número das linhas
+    const semNotas = (c: string) => c.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const achados = fontes.flatMap((f) => semNotas(f.conteudo).split('\n').flatMap((linha, i) => (/\(#\d{2,4}\)/.test(linha) ? [`${f.nome}:${i + 1}`] : [])));
+    expect(achados).toEqual([]);
+  });
+
   it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {
     const achados = arquivos.flatMap((f) => acharSeletoresComMaisDeTres(f.nome, f.conteudo));
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);

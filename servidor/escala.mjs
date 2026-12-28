@@ -82,8 +82,8 @@ export function posicoesDoPedido(posicoes, dia, { turnos = null, ilhaVale = null
       horario: horarioNoPadrao(texto(p.horario, LIMITES.horario, 'Horário')),
       demandas: demandas
         .map((d) => {
-          if (!d || typeof d !== 'object') throw erro('Demanda inválida.');
-          return { id: unico(d.id), texto: demandaNoPadrao(texto(d.texto, LIMITES.texto, 'Demanda'), dia) };
+          if (!d || typeof d !== 'object') throw erro('Claquete inválida.');
+          return { id: unico(d.id), texto: demandaNoPadrao(texto(d.texto, LIMITES.texto, 'Claquete'), dia) };
         })
         .filter((d) => d.texto),
       // o aviso é um recado: fica como foi escrito, sem ir para o padrão

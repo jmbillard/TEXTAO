@@ -858,7 +858,6 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             titulo="Raízes das pastas"
             conta={{ n: raizes.length, rotulo: plural(raizes.length, 'raiz', 'raízes') }}
             ajuda="A pasta de cima das pastas das atrações, em cada compartilhamento: o Projeto (do design) e o Output (do design e da edição). O caminho de cada atração é digitado na ficha dela, no Banco de atrações."
-            resumo="o caminho de cada atração é à mão, na ficha"
           >
             {raizes.length ? (
               <ul className="cfg-atr-caminhos">
@@ -877,7 +876,6 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             titulo="Bases da edição"
             conta={{ n: bases.length, rotulo: plural(bases.length, 'base', 'bases') }}
             ajuda="Por onde a edição manda as bases para o design trabalhar. A praça da claquete escolhe a pasta: a SP vai para EDIT SP, as outras para EDIT RJ. O PROMeiro mostra o caminho para copiar, na Pauta e no card da Produção; não cria pastas."
-            resumo="cada praça usa a sua"
           >
             <ul className="cfg-atr-caminhos">
               {bases.map((b) => (
@@ -897,7 +895,6 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             titulo="Compartilhamentos"
             conta={{ n: compartilhamentos.length, rotulo: plural(compartilhamentos.length, 'compartilhamento', 'compartilhamentos') }}
             ajuda="Os compartilhamentos de rede em que ficam as pastas das atrações: no Windows, o caminho de rede (o servidor vem da configuração do PROMeiro); no Mac, o volume montado em /Volumes."
-            resumo="as raízes escolhem daqui"
           >
             {compartilhamentos.length ? (
               <ul className="cfg-atr-caminhos">
@@ -906,7 +903,7 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
                 ))}
               </ul>
             ) : (
-              <Vazio pequeno>nenhuma atração com pasta</Vazio>
+              <Vazio pequeno>nenhum compartilhamento</Vazio>
             )}
           </SecaoDaConfiguracao>
         </>
