@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../src/modelo/cardDasProducoes';
+import { NOMES_NO_MAXIMO, bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../src/modelo/cardDasProducoes';
 
 /* O card das Produções na C3 (#402): as bolinhas dos designers, o "+" de pegar e as setas
    do teclado. Regras puras; nomes inventados. */
@@ -12,6 +12,9 @@ describe('as bolinhas dos designers (#402)', () => {
 
   it('com 4 ou mais, 2 bolinhas e o "+N" com os outros', () => {
     expect(bolinhasDosDesigners(['A', 'B', 'C', 'D'])).toEqual({ visiveis: ['A', 'B'], resto: ['C', 'D'] });
+    // os nomes escritos do card da edição: até 2; com 3, o primeiro e o "+2"
+    expect(bolinhasDosDesigners(['A', 'B'], NOMES_NO_MAXIMO)).toEqual({ visiveis: ['A', 'B'], resto: [] });
+    expect(bolinhasDosDesigners(['A', 'B', 'C'], NOMES_NO_MAXIMO)).toEqual({ visiveis: ['A'], resto: ['B', 'C'] });
     expect(bolinhasDosDesigners(['A', 'B', 'C', 'D', 'E'])).toEqual({ visiveis: ['A', 'B'], resto: ['C', 'D', 'E'] });
   });
 

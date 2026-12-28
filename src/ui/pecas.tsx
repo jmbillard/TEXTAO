@@ -117,8 +117,9 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, d
  * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello). #290: fechado, o ícone fica
  * no centro do botão (o vão até o texto fica dentro da coluna que se abre, no CSS da peça).
  * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregar →")
+ * @param nome o nome para o leitor de tela, quando diz mais que o texto ("Voltar para a Entrada")
  */
-export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
+export function BotaoQueSeExpande({ icone, texto, nome = texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; nome?: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
   const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
   const miolo = (
     <>
@@ -128,11 +129,11 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
     </>
   );
   return href ? (
-    <a className={classe} href={href} target="_blank" rel="noopener noreferrer" aria-label={texto} title={title}>
+    <a className={classe} href={href} target="_blank" rel="noopener noreferrer" aria-label={nome} title={title}>
       {miolo}
     </a>
   ) : (
-    <button type="button" {...botao} className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
+    <button type="button" {...botao} className={classe} disabled={disabled} onClick={onClick} aria-label={nome} title={title}>
       {miolo}
     </button>
   );

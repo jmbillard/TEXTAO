@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { desfazerOJuntar, juntarProducao, lerDestinosDoJuntar, type PedidoDoJuntar } from '../dados/armazenamento';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
+import { pracaComDe } from '../modelo/pracas';
 import { sairComCaixinha } from './apagarDoCard';
 import { BuscaNaLupa } from './BuscaNaLupa';
 import { cardDaConfirmacao, ConfirmarJuntar } from './ConfirmarJuntar';
@@ -32,7 +33,7 @@ const ACOES: Record<AcaoEntreCards, AcaoDaTabela> = {
     titulo: 'Juntar a outro card',
     dica: (c) => (
       <>
-        <b className="entre-claquete">{c.claquete}</b> sai. Escolha o card que fica, do {c.praca}.
+        <b className="entre-claquete">{c.claquete}</b> sai. Escolha o card que fica, {pracaComDe(c.praca)}.
       </>
     ),
     outros: lerDestinosDoJuntar,
@@ -80,6 +81,7 @@ export function DialogoEntreCards({ acao = 'juntar', card, juntou, fechar }: { a
   const [erro, setErro] = useState('');
   const hoje = hojeEmSaoPaulo();
   const { outros } = a;
+  const daPraca = pracaComDe(card.praca);
   useEffect(() => {
     const sinal = new AbortController();
     const t = setTimeout(
@@ -100,11 +102,11 @@ export function DialogoEntreCards({ acao = 'juntar', card, juntou, fechar }: { a
       ) : (
         <>
           <p className="entre-dica">{a.dica(card)}</p>
-          <BuscaNaLupa valor={busca} mudar={setBusca} ativa={false} focar fixa dica={`Buscar um card do ${card.praca}`} rotulo={`Buscar um card do ${card.praca}`} className="entre-busca" />
+          <BuscaNaLupa valor={busca} mudar={setBusca} ativa={false} focar fixa dica={`Buscar um card ${daPraca}`} rotulo={`Buscar um card ${daPraca}`} className="entre-busca" />
           {!lidos ? (
             <Vazio pequeno>lendo os cards…</Vazio>
           ) : !lidos.sugeridos.length && !lidos.outros.length ? (
-            busca.trim() ? <NadaNaBusca termo={busca} onde={`nos cards do ${card.praca}`} /> : <Vazio pequeno>nenhum outro card do {card.praca}</Vazio>
+            busca.trim() ? <NadaNaBusca termo={busca} onde={`nos cards ${daPraca}`} /> : <Vazio pequeno>nenhum outro card {daPraca}</Vazio>
           ) : (
             <>
               {!!lidos.sugeridos.length && (
@@ -116,9 +118,9 @@ export function DialogoEntreCards({ acao = 'juntar', card, juntou, fechar }: { a
               {!!lidos.outros.length && (
                 <section className="entre-grupo">
                   <h3>
-                    {busca ? 'Achados' : 'Outros'} do {card.praca}
+                    {busca ? 'Achados' : 'Outros'} {daPraca}
                   </h3>
-                  {lista(lidos.outros, `Os outros cards do ${card.praca}`)}
+                  {lista(lidos.outros, `Os outros cards ${daPraca}`)}
                 </section>
               )}
             </>

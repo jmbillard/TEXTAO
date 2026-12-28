@@ -71,7 +71,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDoArquivo, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
-import { chaveSemPraca, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semAPracaPadrao, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
+import { chaveSemPraca, pracaComDe, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semAPracaPadrao, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { NA_ANTERIOR, SUBSTITUIU, acertarNArtesUmaVez, conteudoEscrito, metaNaDeAgora, soUmTrechoAMais, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, soOTexto, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -2047,7 +2047,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const recusaNaPraca = (eu, permissao, producao) => {
     const praca = typeof producao === 'string' ? pracaDaProducao.get(producao)?.praca : '';
     const motivo = recusaDaPraca(eu, permissao, praca);
-    return motivo ? `Essa Produção é do ${praca}: mexer nela é ${motivo}.` : null;
+    return motivo ? `Essa Produção é ${pracaComDe(praca)}: mexer nela é ${motivo}.` : null;
   };
   /**
    * #395: o designer do card (o nome do cadastro de designer de quem pede entre os designers da Produção) mexe em tudo o

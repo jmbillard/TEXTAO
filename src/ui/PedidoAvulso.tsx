@@ -7,6 +7,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { dataDaClaquete } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
+import { pracaComEm } from '../modelo/pracas';
 import { AnexosDoCard } from './AnexosDoCard';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
@@ -433,7 +434,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
         {igual && (
           <p className="pedido-igual cu-aviso" role="note">
             <BolinhaDeEstado estado="falta" />
-            Já existe {igual.claquete} aberta {lido?.nomes?.[praca] ? `em ${lido.nomes[praca]}` : `no ${praca}`}: junte o pedido a ela, ou mude a claquete (ex.: {igual.claquete} CHROMA).
+            Já existe {igual.claquete} aberta {lido?.nomes?.[praca] ? `em ${lido.nomes[praca]}` : pracaComEm(praca)}: junte o pedido a ela, ou mude a claquete (ex.: {igual.claquete} CHROMA).
           </p>
         )}
         <span className="pedido-botoes">

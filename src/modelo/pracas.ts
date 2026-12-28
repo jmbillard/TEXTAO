@@ -138,10 +138,16 @@ export const pracaPadrao = (pracas: readonly Praca[]): Praca => {
 /** As siglas, na ordem das praças (o seletor da claquete): só as do Trello. */
 export const siglasDasPracas = (pracas: readonly Praca[]) => pracasDoTrello(pracas).map((p) => p.sigla);
 
-/** As siglas que se dizem com "do" ("do RJ"); as outras, com "de" ("de SP", "de G5"). */
-const COM_DO: ReadonlySet<string> = new Set(['RJ']);
-/** A sigla com a preposição, para a frase: "do RJ", "de SP". */
-export const pracaComDe = (sigla: string) => `${COM_DO.has(sigla.toUpperCase()) ? 'do' : 'de'} ${sigla}`;
+/** As praças que se dizem com artigo ("do Rio", "no G5"), e como; as outras vão pela sigla, sem artigo ("de SP", "em SP"). */
+const COM_ARTIGO: ReadonlyMap<string, string> = new Map([['RJ', 'Rio'], ['G5', 'G5']]);
+const naFrase = (sigla: string, comArtigo: string, semArtigo: string) => {
+  const nome = COM_ARTIGO.get(sigla.toUpperCase());
+  return nome ? `${comArtigo} ${nome}` : `${semArtigo} ${sigla}`;
+};
+/** A praça com o "de", para a frase: "de SP", "do Rio", "do G5". */
+export const pracaComDe = (sigla: string) => naFrase(sigla, 'do', 'de');
+/** A praça com o "em", para a frase: "em SP", "no Rio", "no G5". */
+export const pracaComEm = (sigla: string) => naFrase(sigla, 'no', 'em');
 
 /** A praça desta sigla (sem caixa), ou undefined. */
 export const pracaDaSigla = (pracas: readonly Praca[], sigla: string) => pracas.find((p) => comparavel(p.sigla) === comparavel(sigla));

@@ -1518,7 +1518,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   EscolhaDaProducao: {
     grupo: 'card',
     variacoes: [
-      v('um card escolhido', () => <EscolhaDaProducao cards={[card({ id: 'v-j1', etapa: 'entregue' }), card({ id: 'v-j2', etapa: 'entrada', designers: [] })]} escolhida="v-j1" escolher={nada} hoje={HOJE} rotulo="Os cards da mesma chamada" />, { largo: true }),
+      v('um card escolhido', () => <EscolhaDaProducao cards={[card({ id: 'v-j1', etapa: 'entregue', redator: 'Lia Prado', campanhas: [{ id: 'v-c1', nome: 'Verão' }] }), card({ id: 'v-j2', etapa: 'entrada', designers: [] })]} escolhida="v-j1" escolher={nada} hoje={HOJE} rotulo="Os cards da mesma chamada" />, { largo: true }),
     ],
   },
   DialogoRecriar: {

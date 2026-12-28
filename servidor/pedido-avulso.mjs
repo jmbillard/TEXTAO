@@ -30,7 +30,7 @@ import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
 import { executar, passoDoCardMovido, reabrir, semONadaMudou } from './etapa-da-producao.mjs';
 import { passosDoChecklist } from './card-da-producao.mjs';
-import { claqueteDaPraca, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
+import { claqueteDaPraca, pracaComEm, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { blocoDoCard } from '../src/modelo/producoesPorPraca.ts';
 
 /** Até quando quem pediu desfaz o pedido (a caixinha fica 8 s; o servidor dá folga para a rede e a releitura). */
@@ -201,7 +201,7 @@ export function criarPedidoAvulso({ db, producoes }) {
     const prazo = corpo.prazo ? new Date(corpo.prazo).toISOString() : null;
     const { lista } = candidatas(ctx.agora ?? new Date(), ctx.atracaoDaClaquete ?? (() => ''), ctx.pracas);
     const igual = claqueteIgual(lista, claquete, escolhida.sigla);
-    if (igual) return { status: 409, corpo: { erro: `Já existe ${igual.claquete} aberta ${escolhida.semOpcao ? `em ${escolhida.nome}` : `no ${escolhida.sigla}`}: junte o pedido a ela, ou mude a claquete.`, igual: { id: igual.id, claquete: igual.claquete } } };
+    if (igual) return { status: 409, corpo: { erro: `Já existe ${igual.claquete} aberta ${escolhida.semOpcao ? `em ${escolhida.nome}` : pracaComEm(escolhida.sigla)}: junte o pedido a ela, ou mude a claquete.`, igual: { id: igual.id, claquete: igual.claquete } } };
 
     let card = null;
     let registro = null;

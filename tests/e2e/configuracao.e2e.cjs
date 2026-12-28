@@ -388,7 +388,7 @@ async function noComputador(navegador, url, app, tema) {
   await p.reload();
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.equal(await resumo(p), '1 em dobro · 2 à mão');
-  assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN: duas listas de saída']);
+  assert.deepEqual(await excecoes(p), ['G5 usa as listas do Rio', 'IN: duas listas de saída']);
   assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto span`)), ['ligada à mão · dividida com RJ', '"IN ENTREGUE" e "IN ENTREGUE (2025)". Qual vale?']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.mao').count(), 1);
   await semRolagemDeLado(p, `computador ${nome}, com exceções`);
@@ -408,7 +408,7 @@ async function noComputador(navegador, url, app, tema) {
   await capturar(p, `04-ligar-a-mao-${nome}`);
   await escolher.locator('li button', { hasText: /^IN ENTREGUE$/ }).click();
   assert.equal(await escolher.count(), 0);
-  assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
+  assert.deepEqual(await excecoes(p), ['G5 usa as listas do Rio', 'IN usa "IN ENTREGUE" na saída']);
   assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.equal(await barra(p), '1 mudança');
 
@@ -1552,7 +1552,7 @@ async function noCelular(navegador, url, tema) {
   assert.equal(await p.locator('.cfg-voltar').count(), 1);
   assert.match(await p.locator(`${PRACAS} .cfg-no-computador`).textContent(), /mudar no computador/);
   assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
-  assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
+  assert.deepEqual(await excecoes(p), ['G5 usa as listas do Rio', 'IN usa "IN ENTREGUE" na saída']);
   // só consulta: nada de Escolher, desfazer, alça, regra que abre ou barra
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-alca, button.cfg-ed, .cfg-barra').count(), 0);
   assert.deepEqual(await textos(regra(p, 'SP').locator('.cfg-ed.regra')), ['termina em SP ou PAULISTA']);

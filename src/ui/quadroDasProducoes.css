@@ -177,7 +177,11 @@
 .prod-card.leve.alta { --fundo-do-card: var(--falta-fundo); background: var(--fundo-do-card); }
 /* no hover, a sombra sobe (nas Produções e no Hoje): o card avisa que abre e se arrasta (auditoria do card, F8) */
 @media (hover: hover) { .prod-card.leve:hover { box-shadow: var(--sombra-colada); } }
-.prod-card.leve.seu { background: var(--fundo-do-card); }
+/* o seu card no quadro (#171): o fundo tingido e o fio da cor de destaque em volta; o fio também separa o seu do
+   prioritário, que tem outro fundo. Nas Demandas do Hoje, onde todos são seus, nada */
+:is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu { --fio-do-seu: 0 0 0 1px color-mix(in srgb, var(--ultra) 38%, var(--regua)); box-shadow: var(--fio-do-seu), var(--sombra-leve); }
+:is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu:not(.alta) { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--cartao)); background: var(--fundo-do-card); }
+@media (hover: hover) { :is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu:hover { box-shadow: var(--fio-do-seu), var(--sombra-colada); } }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 /* a pílula mostra o nome do status na Dica (o hover e o dedo que segura): no toque, a área de pegar passa da pílula */
 @media (pointer: coarse) { .prod-leve-pilulas > .so-cor { position: relative; } .prod-leve-pilulas > .so-cor::after { content: ''; position: absolute; inset: -10px 0 -4px; } }
@@ -211,28 +215,31 @@
 /* nada se toca na lista do card leve: sem a área de toque da bolinha */
 .prod-leve-artes .artes.so-lista .b::after { content: none; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
-/* na edição, os designers ao lado da bolinha do editor (muitos nomes quebram ali, sem descer para baixo dela) e os botões
-   da etapa no fim da linha; sem lugar para os três, os botões descem inteiros */
-.prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex: 1 1 88px; }
+/* na edição, os designers ao lado da bolinha do editor, cada nome inteiro na sua linha, e os botões da etapa no fim. O
+   "Entregar" vai escrito quando cabe nessa linha, e a volta é só a seta: --precisa soma a bolinha, o nome mais
+   comprido (--letras, do CardLeve) e os botões, e o que passa da largura do card deixa só a seta */
+.prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex: 1 1 0; min-width: min-content; }
+.prod-designers.discreto > .prod-designers-nomes { display: flex; flex-wrap: wrap; gap: 0 4px; min-width: min-content; white-space: nowrap; }
 .prod-leve-pe > .prod-leve-acoes { flex: none; flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; width: auto; margin: 0 0 0 auto; }
 .prod-leve-acoes .prod-mudar { flex: none; width: auto; }
-/* com o mouse, só a seta, com o nome na dica: aberto, ele empurraria os designers */
-@media (hover: hover) and (pointer: fine) {
-  .prod-leve-acoes .prod-mudar.seta:is(:hover, :focus-visible) .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
+.prod-leve-pe:has(> .prod-leve-acoes) {
+  container-type: inline-size; --botao: 28px;
+  --precisa: calc(var(--com-bolinha) * 36px + min(1, var(--letras)) * 24px + var(--letras) * 6.2px + 2 * var(--botao) + 6px + 58px);
 }
-/* no dedo, os botões com 44 px, na mesma linha de quem está no card; no card estreito, a volta e
-   depois o Entregar ficam só com a seta, como no mouse */
+.prod-leve-acoes .prod-mudar.seta .botao-que-se-expande-texto { grid-template-columns: 1fr; max-width: clamp(0px, (100cqw - var(--precisa)) * 999, 80px); overflow: clip visible; opacity: 1; }
+.prod-leve-acoes .prod-mudar.voltar.seta .botao-que-se-expande-texto { max-width: 0; }
+/* na coluna estreita do tablet, o ícone sai para o nome caber ao lado dos botões */
+@container (max-width: 229.9px) { .prod-designers.discreto > svg { display: none; } }
+/* no dedo, os botões com 44 px, na mesma linha de quem está no card */
 @media (max-width: 600px), (pointer: coarse) {
-  .prod-leve-pe:has(> .prod-leve-acoes) { container-type: inline-size; }
-  .prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex-basis: 56px; }
+  .prod-leve-pe:has(> .prod-leve-acoes) { --botao: 44px; }
   .prod-leve-acoes .prod-mudar { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding-inline: 9px; }
-  @container (max-width: 299.9px) {
-    .prod-leve-acoes .prod-mudar.voltar.seta .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
-  }
-  @container (max-width: 239.9px) {
-    .prod-leve-acoes .prod-mudar.entregar.seta .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
-  }
 }
+/* numa escolha: os nomes das artes embaixo da barra, o redator e a campanha */
+.prod-escolha-artes { margin-top: 2px; color: var(--tinta2); font: 400 12px/1.4 var(--sans); overflow-wrap: anywhere; }
+.prod-escolha-origem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.prod-escolha-redator { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--tinta2); font: 500 11.5px/1.35 var(--sans); overflow-wrap: anywhere; }
+.prod-escolha-redator svg { flex: none; color: var(--tinta3); }
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--fundo-do-chip); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
 .prod-leve-prazo + .prod-status { margin-left: 0; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
@@ -270,17 +277,17 @@
 .barra-das-artes-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 @media (pointer: coarse) { .barra-das-artes-botao { display: flex; align-items: center; min-height: 44px; padding: 0; margin-block: 0 -8px; } }
 
-/* a densidade "linha" (a Lista no celular em pé): uma linha baixa */
+/* a densidade "linha" (a Lista no celular em pé): uma linha baixa; a claquete comprida quebra, para a data não sumir */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }
 .prod-leve-texto { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 /* na edição, quem está no card e os botões da etapa na linha de baixo */
 .prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) { flex-wrap: wrap; row-gap: 4px; }
 .prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) > .prod-leve-texto { flex-basis: 0; }
 .prod-card.leve[data-densidade='linha'] > .prod-leve-pe { flex: 1 0 100%; margin-top: 0; }
-.prod-leve-nomes { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
-.prod-leve-editor { font: 500 12px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.prod-leve-nomes { flex: 1 1 0; display: flex; flex-direction: column; min-width: min-content; }
+.prod-leve-editor { font: 500 12px/1.3 var(--sans); color: var(--tinta); white-space: nowrap; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-titulo { align-items: center; gap: 6px; }
-.prod-card.leve[data-densidade='linha'] .prod-claquete { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; font-size: 13px; line-height: 18px; }
+.prod-card.leve[data-densidade='linha'] .prod-claquete { font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
 .prod-leve-gente { flex: none; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { --bolinha: 20px; --letra: 8px; }

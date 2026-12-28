@@ -4,6 +4,7 @@ import { grupoDoCard } from '../src/modelo/duplicadas';
 import {
   MARCA_TODAS,
   pracaComDe,
+  pracaComEm,
   PRACAS_DE_FABRICA,
   comoAsPracasAparecem,
   normalizarPraca,
@@ -326,8 +327,9 @@ describe('a chave das Duplicadas tira a praça escrita', () => {
 
 describe('a praça na frase', () => {
   it('o Rio vai com "do", as outras com "de"', () => {
-    expect(pracaComDe('RJ')).toBe('do RJ');
+    expect(pracaComDe('RJ')).toBe('do Rio');
     expect(pracaComDe('SP')).toBe('de SP');
-    expect(pracaComDe('G5')).toBe('de G5');
+    expect(pracaComDe('G5')).toBe('do G5');
+    expect(['RJ', 'SP', 'G5'].map(pracaComEm)).toEqual(['no Rio', 'em SP', 'no G5']);
   });
 });

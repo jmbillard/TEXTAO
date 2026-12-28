@@ -12,7 +12,7 @@
    ponteiro parado, e parar 2 s no meio de outro card abre o Juntar (`miraDoArrasto.ts`). Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, blocoDoCard, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { mesmaPraca } from '../modelo/juntarCards';
 import { diaEscrito } from '../modelo/prazo';
@@ -476,6 +476,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     escolha.ordem.promeiro,
   );
   const conjuntos = ordemDosConjuntos.map((id) => todos.find((j) => j.id === id)!);
+  /** O selo da praça no card no ar, como no card de onde ele saiu: só quando o conjunto dele tem mais de uma praça. */
+  const variasPracas = (c: CardDaProducao) => (conjuntos.find((j) => j.blocos.includes(blocoDoCard(c)))?.blocos.length ?? 0) > 1;
   const cardsDe = (j: ConjuntoDoQuadro) => {
     const vistos = new Map<string, CardDaProducao>();
     for (const b of p.blocos) if (j.blocos.includes(b.praca)) for (const c of [...b.colunas.entrada, ...b.colunas.produzindo, ...b.colunas.entregue]) vistos.set(c.id, c);
@@ -1021,7 +1023,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       </div>
       {fantasma && (
         <div ref={fantasmaNoAr} className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura, ...doPonteiro({ x: noAr.dx, y: noAr.dy }) }} aria-hidden="true">
-          {p.card(fantasma.c, { sigla: true, densidade })}
+          {p.card(fantasma.c, { sigla: variasPracas(fantasma.c), densidade })}
           {sobre && 'recusa' in sobre.resultado && (
             <span className="quadro-fantasma-nao">
               <Icone nome="atencao" tam={13} traco={2} />
@@ -1033,7 +1035,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       {noAr?.casa && <JuntarNoArrasto ref={mudarOSinal} card={noAr.c} />}
       {volta && (
         <div className="quadro-fantasma quadro-fantasma-volta" data-encolhido={volta.encolhido || undefined} style={{ left: volta.para.x, top: volta.para.y, width: volta.largura, ['--de-x' as string]: `${volta.de.x - volta.para.x}px`, ['--de-y' as string]: `${volta.de.y - volta.para.y}px`, ...doPonteiro(volta.pegou) }} aria-hidden="true">
-          {p.card(volta.c, { sigla: true, densidade })}
+          {p.card(volta.c, { sigla: variasPracas(volta.c), densidade })}
         </div>
       )}
       {aviso && <AvisoDoArrasto texto={aviso.texto} de={aviso.de} fechar={() => setAviso(null)} />}

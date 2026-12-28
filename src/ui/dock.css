@@ -50,9 +50,11 @@
 /* a faixa do celular em pé: no topo do quadro, presa ao rolar; a caixa tem o raio e corta, e a faixa, dentro dela, rola
    de lado sem a barra. Tudo no tamanho do dedo, com a forma do seletor padrão: o trilho com o recuo de 3 px e as opções
    todas do mesmo tamanho (44 x 44, raio de 8), a escolhida preenchendo a altura do trilho. Cola no topo da área visível
-   (top: 0, sem raio em cima), para nenhum card aparecer acima dela. */
+   (top: 0); presa ali, perde o raio de cima, para nenhum card aparecer acima dela. */
 .com-dock[data-forma='faixa'] { display: block; }
-.dock-faixa-caixa { position: sticky; top: 0; z-index: 20; margin: 0 0 14px; border-radius: 0 0 14px 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; }
+.dock-faixa-caixa { position: sticky; top: 0; z-index: 20; margin: 0 0 14px; border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; transition: border-radius var(--rapido) var(--suave); }
+.dock-faixa-caixa[data-presa] { border-radius: 0 0 14px 14px; }
+@media (prefers-reduced-motion: reduce) { .dock-faixa-caixa { transition: none; } }
 .dock-faixa { display: flex; align-items: center; gap: 4px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .dock-faixa::-webkit-scrollbar { display: none; }
 .dock-faixa > * { flex: none; }

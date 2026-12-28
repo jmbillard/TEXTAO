@@ -231,7 +231,7 @@ const focoDoTeclado = (el: Element) => {
  * A Dica da página, montada uma vez: liga a troca dos `title` e a escuta global, e desenha o balão.
  * - o mouse parado `ESPERA_MS` abre; com uma Dica aberta, ou que fechou há menos de `QUENTE_MS`, a do vizinho abre na
  *   hora, seca;
- * - o foco do teclado (`:focus-visible`) abre na hora;
+ * - o foco do teclado (`:focus-visible`) abre na hora; no campo de texto, só o que chega pelo Tab;
  * - no toque, segurar o dedo (o `SEGURAR_MS` e o tremor do `gestoNaLista`) mostra a Dica em cima e engole o clique e o
  *   menu do sistema que viriam ao soltar; onde a peça trata o segurar (`data-segurar`), a peça vence;
  * - o Esc fecha a Dica e segue adiante (um Esc no × fecha a Dica e o card); a rolagem, o `resize` e o clique fecham;
@@ -249,6 +249,7 @@ export function Dica() {
     calada: null as HTMLElement | null,
     dedo: null as Dedo | null,
     engolir: false,
+    comOTab: false,
   }).current;
 
   useEffect(() => {
@@ -368,6 +369,8 @@ export function Dica() {
       // #608: o dedo que segurava abriu uma janela (o Juntar pelo arrasto): a Dica do que ficou embaixo sai
       if (s.aberta?.como === 'toque' && el?.closest('[aria-modal]')?.contains(s.aberta.alvo) === false) fechar();
       if (!el || !focoDoTeclado(el)) return;
+      // o campo de texto tem o :focus-visible também no toque e no foco por código: ali, só o Tab abre a Dica
+      if (el.matches('input, textarea, [contenteditable]') && !s.comOTab) return;
       const alvo = alvoDe(e);
       if (alvo && alvo !== s.calada) mostrar(alvo, 'foco');
       else if (s.aberta?.como === 'foco') fechar();
@@ -376,7 +379,11 @@ export function Dica() {
       if (s.aberta?.como === 'foco') fechar();
       s.calada = null;
     };
+    const soltouATecla = () => {
+      s.comOTab = false;
+    };
     const tecla = (e: KeyboardEvent) => {
+      s.comOTab = e.key === 'Tab';
       // o Esc fecha a Dica e segue adiante (o card aberto, a busca): ninguém precisa de dois Esc
       if (e.key !== 'Escape' || !s.aberta) return;
       s.calada = s.aberta.alvo;
@@ -397,6 +404,7 @@ export function Dica() {
     document.addEventListener('focusin', focou, op);
     document.addEventListener('focusout', desfocou, op);
     window.addEventListener('keydown', tecla, op);
+    window.addEventListener('keyup', soltouATecla, op);
     document.addEventListener('scroll', rolou, op);
     window.addEventListener('resize', fechar);
     // o texto que o CSS esconde no celular muda o nome do botão para o leitor de tela
@@ -421,6 +429,7 @@ export function Dica() {
       document.removeEventListener('focusin', focou, op);
       document.removeEventListener('focusout', desfocou, op);
       window.removeEventListener('keydown', tecla, op);
+      window.removeEventListener('keyup', soltouATecla, op);
       document.removeEventListener('scroll', rolou, op);
       window.removeEventListener('resize', fechar);
     };

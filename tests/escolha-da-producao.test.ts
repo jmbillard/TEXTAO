@@ -32,4 +32,24 @@ describe('a escolha de uma Produção', () => {
     act(() => raiz.unmount());
     caixa.remove();
   });
+
+  it('mostra o que diferencia as parecidas: os nomes das artes, o redator e a campanha', () => {
+    const caixa = document.createElement('div');
+    document.body.append(caixa);
+    const raiz = createRoot(caixa);
+    const cards = [card('p1', { redator: 'Lia Prado', campanhas: [{ id: 'c1', nome: 'Verão Fictício' }] }), card('p2', { artes: { aProduzir: null, entregues: 0 } })];
+    act(() => raiz.render(createElement(EscolhaDaProducao, { cards, escolhida: null, escolher: vi.fn(), hoje: '2026-12-28', rotulo: 'Os cards' })));
+    const [cheia, vazia] = [...caixa.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const artes = cheia.querySelector('.prod-escolha-artes')!;
+    expect(artes.textContent).toBe('HOJE · SELO');
+    // o leitor de tela ouve as artes na descrição da opção
+    expect(cheia.getAttribute('aria-describedby')).toBe(artes.id);
+    expect(cheia.querySelector('.prod-escolha-redator')?.textContent).toBe('Lia Prado');
+    expect(cheia.querySelector('.campanhas')?.textContent).toContain('Verão Fictício');
+    // a campanha não abre a página dela: o clique é o da escolha
+    expect(cheia.querySelectorAll('button')).toHaveLength(0);
+    expect(vazia.querySelector('.prod-escolha-artes, .prod-escolha-origem')).toBeNull();
+    act(() => raiz.unmount());
+    caixa.remove();
+  });
 });

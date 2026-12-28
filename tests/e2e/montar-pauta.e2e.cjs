@@ -1528,7 +1528,7 @@ async function pracaDoProdutor(navegador, url, api, db) {
   await celula.waitFor();
   const daRJ = celula.locator('.montar-demanda.t-claquete', { hasText: rj });
   await ate(async () => assert.ok(await daRJ.evaluate((el) => el.classList.contains('travada')), 'a do RJ fica só para ler'));
-  await daRJ.getByText('É do RJ: só para quem é do SP').waitFor();
+  await daRJ.getByText('É do Rio: só para quem é de SP').waitFor();
   assert.equal(await daRJ.locator('.montar-mover, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o botão da info');
   assert.equal(await celula.locator('textarea[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
   assert.ok(await celula.getByRole('button', { name: /^Tirar a posição de/ }).isDisabled(), 'a posição com a do RJ não sai');
@@ -1542,7 +1542,7 @@ async function pracaDoProdutor(navegador, url, api, db) {
   await p.keyboard.press('/');
   await lupa.fill('praia viva');
   const naLista = dasProducoes.locator('.coluna-producao', { hasText: rj2 });
-  await naLista.getByText('É do RJ: só para quem é do SP').waitFor();
+  await naLista.getByText('É do Rio: só para quem é de SP').waitFor();
   assert.equal(await dasProducoes.getByRole('button', { name: `Pôr ${rj2} em Para distribuir` }).count(), 0, 'sem o "+"');
   await capturar(p, '212-claquete-de-outra-praca');
   if (CAPTURAS) await celula.screenshot({ path: join(CAPTURAS, '212-posicao-com-outra-praca.png') });

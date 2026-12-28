@@ -445,9 +445,9 @@ export function escolherVerComo(id: string | null) {
 export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca);
 /** A pessoa lê os roteiros de todos (a aba Todos dos Roteiros): a mesma regra do servidor. */
 export const leRoteirosDeTodos = () => armazenamento.tipo !== 'servidor' || leOsRoteirosDeTodos({ permissoes: permissoesQueValem(), pracas: minhasPracas });
-/** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
+/** Por que a pessoa não pode mexer nesta praça ("só para quem é de SP"), ou null: o motivo da ação desabilitada. */
 export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca) : null);
-/** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
+/** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do Rio: só para quem é de SP"), pelas
     praças das Produções dela, ou null. Sem as praças (a claquete que a tela ainda não conhece), o servidor decide. */
 export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: permissoesQueValem(), pracas: minhasPracas }, pracas) : null);
 /** As praças de quem está usando (#203; null: todas, e sem servidor também). */

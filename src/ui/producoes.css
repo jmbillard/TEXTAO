@@ -97,7 +97,6 @@
   transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
 .prod-mudar.seta svg { flex: none; display: block; transition: transform var(--medio) var(--suave); }
-.prod-mudar.voltar.seta { order: -1; }
 .prod-mudar.voltar.seta svg { transform: scaleX(-1); }
 /* sozinha (no Entregue, só a volta), a volta fica à esquerda; a entrega, sempre à direita */
 .prod-mudar.entregar.seta { margin-left: auto; color: var(--tinta); }

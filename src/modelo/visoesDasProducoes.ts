@@ -8,8 +8,9 @@ import { COLUNAS_DO_BLOCO, type CardDaProducao, type TelaDeProducoes } from './p
 
 export const VISUALIZACOES = ['lista', 'kanban'] as const;
 export type Visualizacao = (typeof VISUALIZACOES)[number];
-export const AGRUPAMENTOS = ['praca', 'designer', 'atracao'] as const;
-export type Agrupamento = (typeof AGRUPAMENTOS)[number];
+/* o agrupamento dos blocos de antes: a tela não o usa mais, e as preferências guardadas ainda o trazem */
+const AGRUPAMENTOS = ['praca', 'designer', 'atracao'] as const;
+type Agrupamento = (typeof AGRUPAMENTOS)[number];
 export interface EscolhaDaVisao {
   visualizacao: Visualizacao;
   agrupamento: Agrupamento;

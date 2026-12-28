@@ -1,6 +1,6 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { contaDasArtes } from '../modelo/alteracoes';
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { TituloDaPagina } from './TituloDaPagina';
@@ -28,7 +28,7 @@ import { focarOPrimeiro } from './focoNaLista';
 import { Icone } from './icones';
 import { SeloDaPraca, iconeDoSelo } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoQueSeExpande, Conta, NadaNaBusca, NadaNoFiltro, tracoDe } from './pecas';
+import { BolinhaDeEstado, BotaoQueSeExpande, Conta, NadaNaBusca, NadaNoFiltro, Vazio, tracoDe } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -48,7 +48,7 @@ import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
 import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
-import { bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../modelo/cardDasProducoes';
+import { NOMES_NO_MAXIMO, bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../modelo/cardDasProducoes';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetaDoCard, EtiquetasDoCard, useTomDasEtiquetas } from './Etiquetas';
 import { BarraDasArtes } from './BarraDasArtes';
@@ -170,6 +170,7 @@ function BotaoDeMudar({ botao: { rotulo, classe, seta }, indo, fazer }: { botao:
         className={`botao prod-mudar ${classe} seta`}
         icone={<Icone nome="seta" tam={12} traco={2.2} />}
         texto={seta.texto}
+        nome={rotulo}
         // "← Entrada": o nome se abre depois da seta; "Entregar →", antes dela
         lado={seta.lado === 'antes' ? 'depois' : 'antes'}
         disabled={indo}
@@ -183,6 +184,9 @@ function BotaoDeMudar({ botao: { rotulo, classe, seta }, indo, fazer }: { botao:
     </button>
   );
 }
+
+/** Os botões da etapa na ordem da tela e do Tab: a volta para a Entrada à esquerda, o que leva adiante depois. */
+const voltaAntes = (para: readonly ColunaDoBloco[]) => [...para.filter((e) => e === 'entrada'), ...para.filter((e) => e !== 'entrada')];
 
 /** Os botões do card (para onde cada um leva), com a mudança a caminho. */
 interface Acoes {
@@ -474,7 +478,7 @@ function CardDoHoje({ c, hoje, acoes, abrir, extra, como, forma }: PropsDoCard) 
   const { artes: listaDeArtes, depoisDoPrazo, antesDosBotoes } = forma;
   const artes = artesEscritas(c);
   const voce = useContext(VoceNasProducoes);
-  const botoes = acoes && acoes.botoes !== false ? acoes.para : [];
+  const botoes = acoes && acoes.botoes !== false ? voltaAntes(acoes.para) : [];
   const volta = acoes && acoes.botoes !== false ? voltaDe(acoes) : null;
   return (
     <MolduraDoCard c={c} acoes={acoes} abrir={abrir} como={como} classe="item">
@@ -539,14 +543,48 @@ function focarOVizinho(id: string) {
   focarOPrimeiro(coluna, [...[...depois, ...antes].map((x) => `.prod-card.leve[data-producao="${CSS.escape(x)}"]`), '.quadro-coluna-nome']);
 }
 
-/** Os designers do card na visão da edição (#402): pequenos, só de referência. */
+/** Os designers do card na visão da edição (#402): pequenos, só de referência. Cada nome inteiro na sua linha; com 3 ou
+    mais, o primeiro e o "+N", com os outros na dica (como as bolinhas do `GenteDoCard`). */
 function DesignersDeReferencia({ nomes }: { nomes: readonly string[] }) {
   const papel = nomes.length > 1 ? 'Designers' : 'Designer';
+  const { visiveis, resto } = bolinhasDosDesigners(nomes, NOMES_NO_MAXIMO);
   return (
     <span className="prod-designers discreto" title={papel} aria-label={`${papel}: ${nomes.join(', ')}`}>
       <Icone nome="pessoa" tam={11} traco={2} />
-      <span className="prod-designers-nomes">{nomes.join(', ')}</span>
+      <span className="prod-designers-nomes">
+        {visiveis.map((n, i) => (
+          <span key={n}>
+            {n}
+            {i < visiveis.length - 1 ? ',' : resto.length > 0 && <span title={resto.join(', ')}> +{resto.length}</span>}
+          </span>
+        ))}
+      </span>
     </span>
+  );
+}
+
+/** O que ajuda a escolher a Produção certa entre as parecidas: os nomes das artes, o redator e a campanha. */
+function DaEscolha({ c, idDasArtes }: { c: CardDaProducao; idDasArtes: string }) {
+  const artes = c.artes.lista ?? [];
+  return (
+    <>
+      {artes.length > 0 && (
+        <span id={idDasArtes} className="prod-escolha-artes">
+          {artes.map((a) => a.nome).join(' · ')}
+        </span>
+      )}
+      {(c.redator || !!c.campanhas?.length) && (
+        <span className="prod-escolha-origem">
+          {c.redator && (
+            <span className="prod-escolha-redator" title="Redator" aria-label={`Redator: ${c.redator}`}>
+              <Icone nome="folha" tam={12} traco={2} />
+              {c.redator}
+            </span>
+          )}
+          <EtiquetaDaCampanha campanhas={c.campanhas} abrir={false} />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -565,7 +603,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   // na visão da edição (#402), a bolinha é a do editor da claquete; o designer fica pequeno, só de referência
   const naEdicao = useContext(EdicaoNasProducoes);
   const daBolinha = naEdicao ? (c.editor ? [c.editor] : []) : c.designers;
-  const seu = !!voce && daBolinha.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
+  const seu = !!voce && escolhida === undefined && daBolinha.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
   const total = c.artes.aProduzir ?? 0;
@@ -612,16 +650,21 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   // o nome do card para o leitor de tela: "claquete · etapa · prazo"; a dica do teclado na descrição
   const nomeLido = [tituloDoFilme || (nome ? nomeESeloNaTela(nome, c.letraEVersao).nome : 'Sem claquete'), ROTULO_DA_COLUNA[c.etapa], c.etapa !== 'entregue' && c.prazo ? `prazo ${prazoEscrito(c.prazo, hoje)}` : ''].filter(Boolean).join(' · ');
   const idDaDica = useId();
+  const idDasArtes = useId();
   // numa escolha, o card inteiro é o alvo do clique: a barra das artes não abre a lista
   const numaEscolha = escolhida !== undefined;
   const abreAsArtes = lista.length > 0 && !numaEscolha;
-  const botoes = naEdicao && acoes?.botoes ? acoes.para : [];
+  const botoes = naEdicao && acoes?.botoes ? voltaAntes(acoes.para) : [];
   const temPe = daBolinha.length > 0 || c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c) || botoes.length > 0 || numaEscolha;
   const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
   const voceNaBolinha = naEdicao ? (voce?.papel === 'editor' ? voce.nome : null) : voceDesigner;
   const papelDaBolinha = naEdicao ? 'Editor' : 'Designer';
+  // na edição, o que está à esquerda dos botões (a bolinha e o nome mais comprido, em letras): o CSS mostra o "Entregar"
+  // escrito só quando ele cabe na mesma linha
+  const letras = Math.max(0, ...c.designers.slice(0, c.designers.length > NOMES_NO_MAXIMO ? 1 : NOMES_NO_MAXIMO).map((n) => n.length + (c.designers.length > NOMES_NO_MAXIMO ? 3 : 0)), linha ? (c.editor?.length ?? 0) : 0);
+  const larguraDeQuem = botoes.length > 0 ? ({ '--com-bolinha': daBolinha.length, '--letras': letras } as CSSProperties) : undefined;
   // os botões da etapa, na edição (o design muda a etapa pelas bolinhas, pelo arrasto e no card aberto)
   const daEdicao = acoes && botoes.length > 0 && (
     <span className="prod-acoes prod-leve-acoes">
@@ -675,7 +718,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
     : {
         tabIndex: 0,
         'aria-label': nomeLido,
-        ...(numaEscolha ? { role: 'radio', 'aria-checked': escolhida } : { role: 'button', 'aria-describedby': idDaDica, 'aria-haspopup': 'dialog' as const }),
+        ...(numaEscolha ? { role: 'radio', 'aria-checked': escolhida, 'aria-describedby': lista.length ? idDasArtes : undefined } : { role: 'button', 'aria-describedby': idDaDica, 'aria-haspopup': 'dialog' as const }),
         onClick: (e: ReactMouseEvent<HTMLElement>) => cliqueDeAbrir(e) && abrir(e.currentTarget),
         ...adiantar,
         onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
@@ -742,7 +785,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           )}
           {/* na edição, a segunda linha: o editor, os designers e os botões da etapa */}
           {naEdicao && (daBolinha.length > 0 || c.designers.length > 0 || daEdicao) && (
-            <span className="prod-pe prod-leve-pe">
+            <span className="prod-pe prod-leve-pe" style={larguraDeQuem}>
               <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={null} papel={papelDaBolinha} />
               <span className="prod-leve-nomes">
                 {c.editor && <span className="prod-leve-editor">{c.editor}</span>}
@@ -770,6 +813,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             cabeca
           )}
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} etapa={c.etapa} nomes={lista.map((a) => a.nome)} alternar={abreAsArtes ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
+          {numaEscolha && <DaEscolha c={c} idDasArtes={idDasArtes} />}
           {abreAsArtes && (
             <Dobra soAberta dobrada={!verArtes} className="prod-leve-artes">
               {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas
@@ -788,7 +832,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             </Dobra>
           )}
           {temPe && (
-            <span className="prod-pe prod-leve-pe">
+            <span className="prod-pe prod-leve-pe" style={larguraDeQuem}>
               <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} papel={papelDaBolinha} />
               {naEdicao && c.designers.length > 0 && <DesignersDeReferencia nomes={c.designers} />}
               {c.semCard && (
@@ -823,7 +867,6 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
     celular não fica com cara de cancelar o Entregar ao lado) ou o Reabrir (o único do card entregue). */
 export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   if (!acoes) return null;
-  const emOrdem = [...acoes.para.filter((e) => e === 'entrada'), ...acoes.para.filter((e) => e !== 'entrada')];
   const principal = acoes.para.find((e) => e !== 'entrada');
   return (
     <span className="prod-acoes pa-acoes">
@@ -837,7 +880,7 @@ export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
           {DA_VOLTA.reabrir.rotulo}
         </button>
       )}
-      {emOrdem.map((etapa) => (
+      {voltaAntes(acoes.para).map((etapa) => (
         <button key={etapa} type="button" className={`botao prod-mudar ${DO_BOTAO[etapa].classe}${etapa === principal ? ' primario' : ''}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)}>
           {DO_BOTAO[etapa].rotulo}
         </button>
@@ -1347,6 +1390,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   // o filtro das prioridades (#285), o mesmo da Agenda da fila: a pílula "prioridades N" conta as de prioridade do que
   // os outros filtros deixaram; ligado, só elas, de estalo (sem vaga nem deslize: a troca remonta os blocos, pela `key`).
   // Não fica lembrado; sem prioridade à vista, continua ligado, com o aviso (#317)
+  // o editor sem nenhuma praça no cadastro não vê claquete nenhuma: a tela diz o que falta, no lugar do quadro vazio
+  const semPraca = edicao && !pode('pauta') && minhasPracasNoPapel()?.length === 0 && !!lido && !todosOsCards(lido).length;
   const nPrioridades = filtrada ? contaDasPrioridades(filtrada) : 0;
   const prioridades = useFiltroDasPrioridades();
   const doFiltro = prioridades.ligado ? 'prioridades' : 'todos';
@@ -1507,7 +1552,10 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                 </div>
               )}
             </Vagas>
-            {vista && vistaNasPracas && contas && (
+            {semPraca && (
+              <Vazio className="prod-sem-praca">nenhuma claquete aparece sem a sua praça no cadastro: peça a um administrador para pôr a sua em Configuração · Pessoas</Vazio>
+            )}
+            {!semPraca && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: escolherOLayout }}
                 filtros={[

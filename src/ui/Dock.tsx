@@ -135,6 +135,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   // a aberta por cima fecha com o Esc ou o clique fora dela (os menus e as listas que ela abre contam como dentro)
   useFecharPorCima(sobreposta, { dentro: (alvo) => !!eu.current?.contains(alvo), fechar: fecharPorCima, cima: 'nenhum' });
 
+  const presa = usePresaNoTopo(eu, forma === 'faixa');
   const larga = forma === 'aberta';
   // na aberta, a seção `sub` entra na de cima, com o rótulo menor
   const grupos = secoes.reduce<SecaoDaDock[][]>((g, s) => (s.sub && g.length ? (g[g.length - 1].push(s), g) : [...g, [s]]), []);
@@ -180,7 +181,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   const comForma = (no: ReactNode) => <ContextoDaForma.Provider value={forma}>{no}</ContextoDaForma.Provider>;
   if (forma === 'faixa') {
     const faixa = comForma(
-      <div ref={eu as RefObject<HTMLDivElement | null>} className={className ? `dock-faixa-caixa ${className}` : 'dock-faixa-caixa'}>
+      <div ref={eu as RefObject<HTMLDivElement | null>} className={className ? `dock-faixa-caixa ${className}` : 'dock-faixa-caixa'} data-presa={presa || undefined}>
         <div className="dock-faixa" role="toolbar" aria-label={rotulo}>
           {conteudo}
         </div>
@@ -210,6 +211,19 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
       <div className="dock-ao-lado">{children}</div>
     </div>
   );
+}
+
+/** A faixa encostou no topo da área visível ao rolar: o CSS tira o raio dos cantos de cima. */
+function usePresaNoTopo(faixa: RefObject<HTMLElement | null>, ligada: boolean) {
+  const [presa, setPresa] = useState(false);
+  useEffect(() => {
+    if (!ligada || !faixa.current || typeof IntersectionObserver !== 'function') return;
+    // a linha de 1 px no topo da tela: a faixa colada nela perde esse pixel
+    const vigia = new IntersectionObserver(([e]) => setPresa(e.intersectionRatio < 1 && e.boundingClientRect.top <= 0), { rootMargin: '-1px 0px 0px 0px', threshold: [0, 1] });
+    vigia.observe(faixa.current);
+    return () => vigia.disconnect();
+  }, [faixa, ligada]);
+  return presa;
 }
 
 function SubSecao({ rotulo, children }: { rotulo?: string; children: ReactNode }) {

@@ -7,10 +7,13 @@ import { ARRASTA_PARA, COLUNAS_DO_BLOCO, type ColunaDoBloco } from './producoesP
 /** Quantas bolinhas de designer o card mostra sem o "+N". */
 export const BOLINHAS_NO_MAXIMO = 3;
 
-/** As bolinhas dos designers: até 3, uma para cada; com 4 ou mais, 2 e o "+N" com os outros (o nome de todos na dica). */
-export function bolinhasDosDesigners(designers: readonly string[]): { visiveis: string[]; resto: string[] } {
-  if (designers.length <= BOLINHAS_NO_MAXIMO) return { visiveis: [...designers], resto: [] };
-  return { visiveis: designers.slice(0, BOLINHAS_NO_MAXIMO - 1), resto: designers.slice(BOLINHAS_NO_MAXIMO - 1) };
+/** Quantos nomes de designer o card da edição escreve sem o "+N". */
+export const NOMES_NO_MAXIMO = 2;
+
+/** Os designers à vista no card: até `maximo`, todos; com mais, um a menos e o "+N" com os outros (o nome deles na dica). */
+export function bolinhasDosDesigners(designers: readonly string[], maximo = BOLINHAS_NO_MAXIMO): { visiveis: string[]; resto: string[] } {
+  if (designers.length <= maximo) return { visiveis: [...designers], resto: [] };
+  return { visiveis: designers.slice(0, maximo - 1), resto: designers.slice(maximo - 1) };
 }
 
 /** O que o "+" do card faz: na Entrada, `pegar` (a pessoa entra como designer e o card vai para Produzindo, o mesmo do

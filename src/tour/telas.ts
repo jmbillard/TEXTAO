@@ -119,8 +119,8 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   producoes: {
     nome: 'Produções',
     passos: [
-      { id: 'visoes', etapa: 'ver', texto: 'Veja em lista ou em kanban, e agrupe do jeito que ajudar.', ancora: '.com-dock [role="radiogroup"][aria-label="Layout"]' },
-      { id: 'bloco', etapa: 'o bloco', texto: 'Cada bloco junta as Produções de um grupo, etapa por etapa.', ancora: '.quadro-conjunto' },
+      { id: 'visoes', etapa: 'ver', texto: 'Escolha como ver: em lista ou em kanban.', ancora: '.com-dock [role="radiogroup"][aria-label="Layout"]' },
+      { id: 'bloco', etapa: 'as etapas', texto: 'Cada coluna é uma etapa: o card vai da Entrada para o Produzindo e de lá para o Entregue.', ancora: '.quadro-conjunto' },
       { id: 'pegar', etapa: 'pegar', texto: 'Pegue este card: clique no + e ele vai para o Produzindo, no seu nome.', ancora: '.quadro-coluna[data-coluna="entrada"] .prod-card .prod-pegar', pode: 'producoes' },
       { id: 'abrir', etapa: 'o card', texto: 'Clique no card para abrir: o texto, as artes e a conversa estão lá dentro.', ancora: '.quadro-coluna:not([data-recolhida]) .prod-card' },
       { id: 'filtros', etapa: 'filtrar', texto: 'Os filtros de um clique, com a conta de cada um.', ancora: '.com-dock [role="group"][aria-label="Filtrar as produções"]' },

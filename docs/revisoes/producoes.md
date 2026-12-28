@@ -196,17 +196,22 @@ Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje,
 ## A escolha de uma Produção (o "Juntar a outro card" e o "Juntar a uma Produção" do + pedido)
 
 - [ ] Cada opção é o card leve, o mesmo do quadro, com a etapa no fim do pé (a bolinha e o nome). O clique em qualquer ponto do card escolhe, também na barra das artes. A escolhida fica no fundo levemente tingido (28/12/2026).
+- [ ] A opção mostra os nomes das artes e, quando houver, o redator e a campanha, para distinguir as parecidas.
 
 ## Produções da edição
 
 - [ ] É a mesma tela do design (a Dock, o quadro, a Lista e o card leve), sem os blocos por praça (pedido do usuário, 28/12/2026).
 - [ ] As três etapas ficam sempre à vista, também no dia sem claquete, e o "+ pedido" fica na Entrada; o menu ⋮ não tem o "Separar em etapas automaticamente".
 - [ ] Na Produzindo, os vencidos ficam na frente, o mais atrasado primeiro.
-- [ ] No card, a bolinha é a do editor; o designer fica pequeno ao lado; o Produzir fica escrito, e a volta e o Entregar são setas (no toque, com o nome; no card estreito, a volta e depois o Entregar ficam só com a seta). No toque, os botões têm 44 px e ficam na linha de quem está no card.
+- [ ] No card, a bolinha é a do editor; os designers ficam pequenos ao lado, cada nome inteiro na sua linha; com 3 ou mais, o primeiro e o "+N", com os outros na dica.
+- [ ] O Produzir fica escrito; o "Entregar →" fica escrito quando cabe na linha de quem está no card (sem lugar, só a seta), e a volta é só a seta, à esquerda dele e antes dele no Tab, com "Voltar para a Entrada" para o leitor de tela. No toque, os botões têm 44 px.
+- [ ] O seu card tem o fundo tingido e o fio da cor de destaque em volta, aqui e nas Produções do design (#171); o prioritário que é seu tem o fundo da prioridade e o mesmo fio.
 - [ ] Na Lista do celular, a segunda linha do card tem a bolinha e o nome do editor, os designers e os botões da etapa.
 - [ ] Depois de um botão da etapa, o foco vai ao card seguinte da coluna (ou ao anterior; sem nenhum, ao nome da coluna).
 - [ ] A coluna aberta sem nenhum card tem a altura da recolhida.
 - [ ] Quem vê uma praça só não tem o filtro das praças na Dock, o selo da praça no card nem o ícone da praça no topo das colunas.
+- [ ] O "+ pedido" abre na praça ligada quando só uma está ligada na Dock e a pessoa pede arte nela.
+- [ ] Quem não tem praça no cadastro vê, no lugar do quadro vazio, o que falta e a quem pedir.
 - [ ] O layout, os filtros, as praças desligadas, as colunas recolhidas, os subgrupos e a ordem dos cards ficam guardados à parte dos do design.
 
 ## Nesta fase

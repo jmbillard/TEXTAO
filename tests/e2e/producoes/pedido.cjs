@@ -182,7 +182,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     const parecida = painel.locator('.escolha-producao-item', { hasText: 'Festa na Praça' });
     await parecida.waitFor();
     await parecida.locator('.prod-card').click();
-    assert.equal(await parecida.getAttribute('aria-checked'), 'true');
+    assert.equal(await parecida.locator('.prod-card').getAttribute('aria-checked'), 'true');
     await painel.getByRole('button', { name: '+ alteração' }).click();
     await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(`selo ${tema}`);
     await p.keyboard.press('Enter');

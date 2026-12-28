@@ -35,6 +35,8 @@ const CHEFE = 'chefe.ficticia@exemplo.com';
 const CARLA = 'carla.duarte@exemplo.com';
 const PAULA = 'paula.prado@exemplo.com';
 const DORA = 'dora.lima@exemplo.com';
+const RENATA = 'renata.ribeiro@exemplo.com';
+const SOLTO = 'solto.silva@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
@@ -53,7 +55,7 @@ const naPauta = (id, claquete, editor, dia) => ({ id, fields: { claquete, key: c
 const PAUTA = [naPauta('recPtShow', SHOW, 'Carla', hoje), naPauta('recPtNovela', NOVELA, 'Bruno', hoje), naPauta('recPtCozinha', COZINHA, 'Carla', ontem), naPauta('recPtFesta', FESTA, 'Rui', hoje)];
 const arte = (id, claquete, extra = {}) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: sp(mais(hoje, -2), '10:00'), ...extra } });
 // a Novela (do Bruno) com a prioridade ALTA da arte: o filtro das prioridades (#285)
-const ARTE = [arte('recArShow', SHOW), arte('recArNovela', NOVELA, { prioridade: 'ALTA' }), arte('recArCozinha', COZINHA), arte('recArFesta', FESTA)];
+const ARTE = [arte('recArShow', SHOW), arte('recArNovela', NOVELA, { prioridade: 'ALTA', designers: '["Dora Lima","Nina Prates"]' }), arte('recArCozinha', COZINHA), arte('recArFesta', FESTA, { designers: '["Dora Lima","Nina Prates","Maria Fernanda Albuquerque"]' })];
 
 async function entrar(navegador, url, email, { funcao = 'editor', ...opcoes } = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
@@ -376,6 +378,7 @@ async function oCelularIgualAoDoDesign(navegador, url) {
   }
   console.log('    ', JSON.stringify(medidas));
   assert.deepEqual(medidas.editor, medidas.designer, 'o topo no celular igual ao do design');
+  assert.deepEqual(medidas.editor.cantosDeCima, ['14px', '14px'], 'a Dock parada, com os quatro cantos redondos');
   const { ctx, p } = await entrar(navegador, url, PAULA, celular);
   await escolherOLayout(p, 'lista');
   const produzir = cardDe(p, NOVELA).getByRole('button', { name: 'Produzir' });
@@ -390,7 +393,8 @@ async function oCelularIgualAoDoDesign(navegador, url) {
 
 /** O dedo pelo CDP: segura o card em `onde` ('barra' ou 'titulo') e diz se ele levantou. */
 async function levantaComODedo(p, card, onde) {
-  await card.scrollIntoViewIfNeeded();
+  // no meio da tela: perto da borda, a página rola sozinha com o card no ar e ele cai em outra etapa
+  await card.evaluate((c) => c.scrollIntoView({ block: 'center' }));
   const b = await card.locator(onde === 'barra' ? '.barra-das-artes-trilho' : '.prod-claquete-texto').boundingBox();
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
   const cdp = await p.context().newCDPSession(p);
@@ -457,19 +461,97 @@ async function oDedo(navegador, url, api) {
   console.log('ok: no dedo, a 360, 390 e 820, os botões da etapa em 44 px na linha de quem está no card, e o card levanta como no design');
 }
 
-/** O card da pessoa no quadro tem o mesmo fundo do card do designer nas Produções da arte. */
+/** O card da pessoa se destaca do comum e do prioritário (#171), igual na edição e nas Produções da arte. */
 async function oSeuCard(navegador, url) {
-  const fundo = {};
-  for (const [funcao, email] of [['editor', CARLA], ['designer', DORA]]) {
-    const { ctx, p } = await entrar(navegador, url, email, { funcao });
-    const card = cardDe(p, SHOW);
-    assert.equal(await card.evaluate((e) => e.classList.contains('seu')), true, `${funcao}: o Show é da pessoa`);
-    fundo[funcao] = await card.evaluate((e) => getComputedStyle(e).backgroundColor);
-    fundo.comum ??= await cardDe(p, NOVELA).evaluate((e) => (e.classList.remove('alta', 'seu'), getComputedStyle(e).backgroundColor));
-    await ctx.close();
+  const visto = {};
+  for (const colorScheme of ['light', 'dark']) {
+    for (const [funcao, email] of [['editor', CARLA], ['designer', DORA]]) {
+      const { ctx, p } = await entrar(navegador, url, email, { funcao, colorScheme });
+      visto[funcao] = await cardDe(p, SHOW).evaluate((card) => {
+        const como = (...classes) => {
+          card.className = ['prod-card', 'leve', ...classes].join(' ');
+          card.getAnimations().forEach((a) => a.finish());
+          const { backgroundColor, boxShadow } = getComputedStyle(card);
+          return { fundo: backgroundColor, sombra: boxShadow };
+        };
+        const eraSeu = card.classList.contains('seu');
+        return { eraSeu, seu: como('seu'), comum: como(), alta: como('alta'), seuEAlta: como('alta', 'seu') };
+      });
+      await ctx.close();
+      const { eraSeu, seu, comum, alta, seuEAlta } = visto[funcao];
+      const onde = `${funcao}, ${colorScheme}`;
+      assert.ok(eraSeu, `${onde}: o Show é da pessoa`);
+      assert.notEqual(seu.fundo, comum.fundo, `${onde}: o seu card se destaca do comum`);
+      assert.notEqual(seu.fundo, alta.fundo, `${onde}: o fundo do seu não é o da prioridade`);
+      // o prioritário seu: o fundo da prioridade com o fio do seu
+      assert.equal(seuEAlta.fundo, alta.fundo, `${onde}: a prioridade fica à vista no seu`);
+      assert.equal(alta.sombra, comum.sombra, `${onde}: o prioritário de outra pessoa sem o fio`);
+      assert.notEqual(seuEAlta.sombra, alta.sombra, `${onde}: o prioritário seu tem o fio`);
+      assert.equal(seuEAlta.sombra, seu.sombra, `${onde}: o mesmo fio nos dois`);
+    }
+    assert.deepEqual(visto.editor, visto.designer, `${colorScheme}: o seu card como no design`);
   }
-  console.log('    ', JSON.stringify(fundo));
-  assert.equal(fundo.editor, fundo.designer, 'o seu card como no design');
+  console.log('ok: o seu card se destaca do comum e do prioritário nas duas telas, no claro e no escuro');
+}
+
+/** O pé do card no computador: cada designer inteiro numa linha, com 3 o "+2"; o Entregar escrito e a volta só na seta,
+    na linha de quem está no card, na ordem do Tab e com o nome inteiro para o leitor de tela. */
+async function oPeDoCard(navegador, url, api) {
+  await mudar(api, hoje, SHOW, 'editando');
+  const { ctx, p } = await entrar(navegador, url, PAULA);
+  const nomes = (claquete) => cardDe(p, claquete).locator('.prod-designers-nomes > span').evaluateAll((es) => es.map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]));
+  assert.deepEqual(await nomes(NOVELA), [['Dora Lima,', 1], ['Nina Prates', 1]]);
+  assert.deepEqual(await nomes(FESTA), [['Dora Lima +2', 1]]);
+  assert.equal(await cardDe(p, FESTA).locator('.prod-designers-nomes [data-dica]').getAttribute('data-dica'), 'Nina Prates, Maria Fernanda Albuquerque');
+  const show = cardDe(p, SHOW);
+  const pe = await show.evaluate((c) => {
+    const r = (e) => e.getBoundingClientRect();
+    const [volta, entrega] = ['.voltar', '.entregar'].map((s) => c.querySelector(`.prod-mudar${s}`));
+    const escrito = (b) => Math.round(r(b.querySelector('.botao-que-se-expande-texto')).width);
+    return { tops: [c.querySelector('.cu-bolinha'), volta, entrega].map((e) => Math.round((r(e).top + r(e).bottom) / 2)), volta: escrito(volta), entrega: escrito(entrega), antes: r(volta).left < r(entrega).left, coluna: Math.round(r(c.closest('.quadro-coluna')).width) };
+  });
+  assert.ok(Math.max(...pe.tops) - Math.min(...pe.tops) <= 2, `na mesma linha (${JSON.stringify(pe)})`);
+  assert.ok(pe.entrega > 40 && pe.volta === 0 && pe.antes, `"Entregar →" escrito, a volta só na seta, à esquerda (${JSON.stringify(pe)})`);
+  assert.equal(pe.coluna, 300, 'a coluna na largura de sempre');
+  await show.getByRole('button', { name: 'Voltar para a Entrada', exact: true }).focus();
+  await p.keyboard.press('Tab');
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Entregar', 'o Tab segue a ordem da tela');
+  await ctx.close();
+  await mudar(api, hoje, SHOW, 'entrada');
+  console.log('ok: os designers inteiros, o "Entregar →" escrito na linha e a volta antes dele no Tab');
+}
+
+/** As praças de quem edita: o "+ pedido" abre na única ligada; o card no ar não leva o selo de quem vê uma só; sem
+    nenhuma no cadastro, a tela diz o que falta. */
+async function asPracasDeCadaUm(navegador, url) {
+  const renata = await entrar(navegador, url, RENATA);
+  for (const b of await pracasDaDock(renata.p).all()) if (!/\(RJ\)/.test(await b.getAttribute('aria-label'))) await b.click();
+  await renata.p.waitForTimeout(500);
+  await renata.p.getByRole('button', { name: '+ pedido' }).click();
+  await renata.p.waitForFunction(() => /RJ/.test(document.querySelector('.pedido-pracas-lugar')?.textContent ?? ''));
+  await renata.ctx.close();
+
+  const carla = await entrar(navegador, url, CARLA);
+  const b = await cardDe(carla.p, NOVELA).locator('.prod-leve-titulo').boundingBox();
+  await carla.p.mouse.move(b.x + 10, b.y + b.height / 2);
+  await carla.p.mouse.down();
+  await carla.p.mouse.move(b.x + 40, b.y + 40, { steps: 5 });
+  await carla.p.locator('.quadro-fantasma .prod-card').waitFor();
+  assert.equal(await carla.p.locator('.quadro-fantasma .prod-leve-sigla').count(), 0, 'uma praça só: o card no ar sem o selo');
+  await carla.p.keyboard.press('Escape');
+  await carla.p.mouse.up();
+  await carla.ctx.close();
+
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': SOLTO } });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(SOLTO), url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  await p.goto(`${url}#/editor/producoes`);
+  await p.locator('.prod-sem-praca', { hasText: 'sua praça' }).waitFor({ timeout: 15000 });
+  assert.equal(await p.locator('.quadro-coluna, .dock-das-producoes').count(), 0, 'sem o quadro vazio');
+  await capturar(p, '16-editor-sem-praca');
+  await ctx.close();
+  console.log('ok: o "+ pedido" na praça ligada, o card no ar sem o selo de uma praça só e o aviso de quem não tem praça');
 }
 
 /** Depois do botão da etapa, o foco vai ao card seguinte da coluna; sem outro card, ao nome dela. */
@@ -609,7 +691,9 @@ async function principal() {
   const em = new Date().toISOString();
   for (const [email, nome, papel] of [[CARLA, 'Carla Duarte', 'editor'], [PAULA, 'Paula Prado', 'produtor-edicao']])
     s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', ?, 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, papel, em);
-  for (const email of [CHEFE, CARLA, PAULA, DORA]) await como(email)('/eu/tour', { method: 'POST' });
+  for (const [email, nome, pracas] of [[RENATA, 'Renata Ribeiro', '["SP","RJ"]'], [SOLTO, 'Solto Silva', '[]']])
+    s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', 'editor', 'teste', ?, ?) ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, em, pracas);
+  for (const email of [CHEFE, CARLA, PAULA, DORA, RENATA, SOLTO]) await como(email)('/eu/tour', { method: 'POST' });
   // a Cozinha de ontem, editada pela Carla (o "Entregar" do #233)
   assert.equal((await como(CARLA)('/pauta/editada', { method: 'POST', body: JSON.stringify({ dia: ontem, claquete: COZINHA, estado: 'editada' }) })).status, 200);
 
@@ -627,6 +711,8 @@ async function principal() {
       await oCelularIgualAoDoDesign(navegador, s.url);
       await oDedo(navegador, s.url, s.api);
       await oSeuCard(navegador, s.url);
+      await oPeDoCard(navegador, s.url, s.api);
+      await asPracasDeCadaUm(navegador, s.url);
       await oFocoDepoisDoBotao(navegador, s.url);
       for (const c of [SHOW, NOVELA]) await mudar(s.api, hoje, c, 'entrada');
       await asCapturas(navegador, s.url);
