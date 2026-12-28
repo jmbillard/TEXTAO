@@ -340,7 +340,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
   };
 
   const chip = (ativo: boolean, rotulo: string, n: number | null, aoClicar: () => void, chave: string) => (
-    <PilulaDeFiltro key={chave} ligado={ativo} n={n} alternar={aoClicar}>
+    <PilulaDeFiltro key={chave} ligado={ativo} n={n} alternar={aoClicar} semTirar={chave === 'todos' || chave === 'qualquer'}>
       {rotulo}
     </PilulaDeFiltro>
   );

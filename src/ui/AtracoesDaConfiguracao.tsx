@@ -568,7 +568,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
             ) : (
               <>
                 <div className="cfg-filtros" data-bloco="filtros" role="group" aria-label="Filtrar por categoria">
-                  <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)}>
+                  <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)} semTirar>
                     Todas
                   </PilulaDeFiltro>
                   {contagens.map((c) => (

@@ -94,7 +94,7 @@ export function ListaDoAcervo({ nome, acervo, voltar }: { nome: string; acervo: 
         <>
           {/* #267: os filtros pela PilulaDeFiltro (a das Pessoas e das Produções: o nome e o número pequeno; ligada, preta) */}
           <div className="filtro-tipos cfg-filtros" role="group" aria-label="Filtrar por tipo">
-            <PilulaDeFiltro ligado={tipo === null} n={acervo.total} alternar={() => setTipo(null)}>
+            <PilulaDeFiltro ligado={tipo === null} n={acervo.total} alternar={() => setTipo(null)} semTirar>
               Todos
             </PilulaDeFiltro>
             {acervo.porTipo.map((t) => (
