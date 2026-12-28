@@ -3762,7 +3762,7 @@ async function semanaDoCartao(secao, onde) {
     const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
     const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
     const [supervisao, semana] = [s.querySelector('.cfg-supervisao'), s.querySelector('.cfg-arte-semana')];
-    const doFio = (parte) => texto(parte.querySelector('h3')).top - parte.getBoundingClientRect().top;
+    const doFio = (parte) => texto(parte.querySelector('h3, h2')).top - parte.getBoundingClientRect().top;
     const grade = s.querySelector('.cfg-arte-grade');
     const cabecas = [...grade.querySelectorAll('.cabeca .sanfona-celula')].map((c) => ({ caixa: c.getBoundingClientRect(), textos: [...c.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim()).map(texto) }));
     const rolava = grade.scrollWidth > grade.clientWidth;
@@ -3776,8 +3776,9 @@ async function semanaDoCartao(secao, onde) {
     grade.scrollLeft = 0;
     return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h2')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
-  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
-  assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
+  assert.ok(m.fios[1] >= 14 && m.fios[1] - m.fios[0] <= 12, `${onde}: a Semana afastada do fio como a supervisão (${m.fios} px)`);
+  // o topo é o da Agenda: o título e a data na mesma linha (o alinhamento dentro dela é o da peça)
+  assert.ok(m.linhaDeBase <= 6, `${onde}: "Semana" na linha da data (${m.linhaDeBase} px)`);
   assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
   assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);

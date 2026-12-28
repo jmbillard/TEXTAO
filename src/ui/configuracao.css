@@ -990,6 +990,21 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-escala-arte .sua-semana.cfg-parte { padding-top: 14px; }
 /* o topo da semana sem o fio dele: o da `.cfg-parte` já separa */
 .cfg-escala-arte .secao-trello-topo { border-top: 0; padding-top: 0; }
+/* no cartão estreito (o tablet), sem o vão do critério vazio, o título e as setas continuam numa linha só */
+@container corpo-do-grupo (max-width: 560px) {
+  .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { column-gap: 8px; }
+  .cfg-escala-arte .cfg-arte-nav .linha-criterio { display: none; }
+  .cfg-escala-arte .cfg-arte-nav .semana-nav .botao-texto { margin-right: 2px; }
+}
+/* e na janela de 601 px, menores */
+@container corpo-do-grupo (max-width: 340px) {
+  .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { flex-wrap: nowrap; column-gap: 4px; }
+  .cfg-escala-arte .cfg-arte-nav .secao-trello-topo h2 { gap: 6px; font-size: 19px; }
+  .cfg-escala-arte .cfg-arte-nav .semana-nav { gap: 0; }
+  .cfg-escala-arte .cfg-arte-nav .semana-setas { gap: 0; }
+  .cfg-escala-arte .cfg-arte-nav .semana-setas > .botao-icone { width: 26px; }
+  .cfg-escala-arte .cfg-arte-nav .semana-nav b { padding: 0; font-size: 12.5px; }
+}
 .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
 /* no computador, a semana que não cabe no cartão rola dentro dele, com a borda da matriz dos papéis: esmaece enquanto há
    mais dias à direita */
