@@ -220,6 +220,9 @@ async function principal() {
           await p.keyboard.press('Space');
           await p.waitForFunction(() => document.documentElement.getAttribute('data-textura') === 'sem');
           assert.equal(await textura.getAttribute('aria-checked'), 'false', `${sufixo}: a textura desligada`);
+          // no claro, o relógio parado: a volta ao Clássico chega como numa máquina rápida, logo depois de o balão fechar;
+          // no escuro, com o relógio andando
+          if (tema === 'light') await p.evaluate(() => { const agora = performance.now(); performance.now = () => agora; });
           await escolherEstiloPeloTeclado(p, sufixo, 'Gradientes');
           await p.waitForFunction(() => document.documentElement.getAttribute('data-estilo') === 'gradientes');
           await conferirPeca(p, `${sufixo}, depois da troca`);
@@ -230,6 +233,7 @@ async function principal() {
           await p.waitForFunction(() => !document.documentElement.hasAttribute('data-textura'));
           await escolherEstiloPeloTeclado(p, sufixo, 'Clássico');
           await p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
+          await p.evaluate(() => delete performance.now);
           await p.waitForTimeout(300);
         }
         assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
