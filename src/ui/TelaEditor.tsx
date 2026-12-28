@@ -576,7 +576,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
   // cortava o último cartão no pé; a mesma peça do Montar a pauta, grudada embaixo da barra do roteiro (72 px) e
   // parando acima da barra das contagens (34 px, fixa no pé) com a folga de sempre
   const lado = useRef<HTMLElement>(null);
-  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 46 });
+  // o pé é o rodapé das contagens: a lateral vai até ele, e o respiro do último cartão é o recuo dela (estilos.css)
+  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 34 });
   const arrastando = useRef(false);
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);

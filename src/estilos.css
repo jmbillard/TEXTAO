@@ -1140,7 +1140,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .lado:hover, .lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
 /* #331: a altura que cabe de onde a lateral começa até o pé (o `useColunaQueCabe`, a peça do Montar a pauta); a reserva
    na área deixa a página com a mesma altura ao rolar */
-@media (min-width: 1081px) { .pagina.editor .area { min-height: var(--coluna-reserva, 0); } }
+@media (min-width: 1081px) {
+  .pagina.editor .area { min-height: var(--coluna-reserva, 0); }
+  .pagina.editor .lado { padding-bottom: 12px; }
+}
 .cartao { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 16px 16px 12px; }
 .botao.grande { height: 44px; border-radius: 12px; font-size: 14.5px; }
 

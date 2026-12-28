@@ -195,7 +195,23 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(300);
     const pe = await p.evaluate(() => ({ base: document.querySelector('.lado').getBoundingClientRect().bottom, barra: document.querySelector('.estatisticas')?.getBoundingClientRect().top ?? innerHeight }));
-    assert.ok(pe.base <= pe.barra - 8, `${onde}: a lateral inteira à vista, acima da barra das contagens (${Math.round(pe.base)}, a barra em ${Math.round(pe.barra)})`);
+    assert.ok(pe.base <= pe.barra + 0.5, `${onde}: a lateral não passa da barra das contagens (${Math.round(pe.base)}, a barra em ${Math.round(pe.barra)})`);
+    // com a janela baixa, a lateral rola por dentro até o rodapé (sem tira de fundo cortando um cartão), e no fim dela o
+    // último cartão aparece inteiro
+    await p.setViewportSize({ width: 1440, height: 560 });
+    await p.waitForTimeout(400);
+    const baixa = await p.evaluate(() => {
+      const lado = document.querySelector('.lado');
+      const barra = document.querySelector('.estatisticas').getBoundingClientRect().top;
+      const rola = lado.scrollHeight > lado.clientHeight + 1;
+      lado.scrollTop = lado.scrollHeight;
+      return { rola, vao: barra - lado.getBoundingClientRect().bottom, ultimo: barra - lado.lastElementChild.getBoundingClientRect().bottom };
+    });
+    assert.ok(baixa.rola, `${onde}: com a janela baixa, a lateral rola`);
+    assert.ok(Math.abs(baixa.vao) <= 1, `${onde}: a lateral vai até o rodapé (${baixa.vao}px acima dele)`);
+    assert.ok(baixa.ultimo >= 8, `${onde}: o último cartão inteiro, com o vão (${baixa.ultimo}px)`);
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => window.scrollTo(0, 0));
   }
 
   // 2. o salvo na bolinha (no computador; no celular a barra fica só com o essencial)
