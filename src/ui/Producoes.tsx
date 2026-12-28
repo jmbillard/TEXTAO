@@ -187,6 +187,9 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
 
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
 export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
+/** O texto vizinho da etiqueta da campanha responde ao toque (o clique sobe e abre o card): sem um alvo próprio debaixo
+    do dedo, o navegador puxa o toque para o único botão por perto, a etiqueta. */
+const DO_CARD = { onClick: () => {} };
 /** F9: "Configuração · Pessoas" na frase do aviso vira o link para a página das Pessoas. */
 function comLinkDaConfiguracao(frase: string) {
   const [antes, depois] = frase.split('Configuração · Pessoas');
@@ -559,7 +562,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   const identidade = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
-      <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha || comoNome ? apelido || c.claquete || undefined : undefined}>
+      <span {...DO_CARD} className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha || comoNome ? apelido || c.claquete || undefined : undefined}>
         <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, apelido)} itens={itensDoMenu}>
           {claquete}
         </GrifoDaPrioridade>
@@ -574,7 +577,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {c.atracao && <span className="prod-atracao">{c.atracao}</span>}
+      {c.atracao && <span {...DO_CARD} className="prod-atracao">{c.atracao}</span>}
     </>
   );
   /** ← e → com o card em foco (#402): o card vai para a coluna do lado (só no Kanban do computador, onde ele se arrasta),
@@ -679,7 +682,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
             </span>
           )}
           {!listaNoCard && ((artes && !listaDeArtes) || temPrazoAVista(c) || depoisDoPrazo) && (
-            <span className="prod-linha">
+            <span {...DO_CARD} className="prod-linha">
               {artes && !listaDeArtes && <span className="prod-artes">{artes}</span>}
               <span className="prod-quando">
                 <PrazoDoCardNaTela c={c} hoje={hoje} />

@@ -59,8 +59,12 @@
 .campanha:has(> .campanha-abrir) { overflow: visible; }
 .campanha.chegou { overflow: hidden; }
 .campanha-abrir::after { content: ''; position: absolute; inset: -2px 0; }
-/* no toque, na etiqueta do card (a do item do Hoje e a do card), 44 px de altura */
-@media (pointer: coarse) { .prod-card .campanhas.compacta .campanha-abrir::after { inset: -12px -4px; } }
+/* no toque, na etiqueta do card (a do item do Hoje e a do card), 44 px de altura, num lugar só dela: a pílula guarda
+   12 px livres em cima e embaixo (com os vãos do card), para o alvo não cobrir a claquete nem a linha de baixo */
+@media (pointer: coarse) {
+  .prod-card .campanhas.compacta .campanha-abrir::after { inset: -12px -4px; }
+  .prod-card .campanhas.compacta .campanha:has(> .campanha-abrir) { margin-block: 10px 4px; }
+}
 .campanha-tirar { position: relative; z-index: 1; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.6; cursor: pointer; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave), transform var(--medio) var(--suave); }
 .campanha-tirar:hover { opacity: 1; background: color-mix(in srgb, var(--tom) 22%, transparent); transform: rotate(90deg); }
 .campanha-tirar:focus-visible { opacity: 1; }

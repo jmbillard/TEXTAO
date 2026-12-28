@@ -752,6 +752,30 @@ async function rodar({ soOsEstilos = false } = {}) {
     ok('o Clássico claro: as checagens de coerência e nada vaza');
 
     /* ---------- 8. o celular ---------- */
+    // a etiqueta da campanha no item não rouba o toque da claquete; no meio dela, o toque é dela
+    {
+      const comoLia = (caminho, corpo) => fetch(`${s.api}${caminho}`, { method: 'POST', headers: h(LIA), body: JSON.stringify(corpo) }).then((r) => r.json());
+      const { campanha } = await comoLia('/campanhas', { nome: 'Fim de Ano' });
+      // no Chegou, o card é o item com a etiqueta
+      const producoes = [s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Rio Verão%').id];
+      await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: true });
+      const { ctx, p, erros } = await abrir(b, s, { celular: true });
+      const item = p.locator('.prod-card.item', { has: p.locator('.campanha-abrir') }).first();
+      await item.scrollIntoViewIfNeeded();
+      await capturar(p, 'hoje-designer-celular-campanha', false);
+      // o clique só é anotado, nada abre
+      await p.evaluate(() => window.addEventListener('click', (e) => (e.preventDefault(), e.stopImmediatePropagation(), (window.tocado = e.target.closest('.campanha') ? 'campanha' : 'card')), true));
+      const tocar = async (x, y) => (await p.touchscreen.tap(x, y), p.evaluate(() => window.tocado));
+      const nome = await item.locator('.prod-claquete').boundingBox();
+      for (const fx of [0.1, 0.4, 0.7])
+        for (const fy of [0.2, 0.6, 0.95]) assert.equal(await tocar(nome.x + nome.width * fx, nome.y + nome.height * fy), 'card', `o toque em ${fx}x${fy} do nome da claquete`);
+      const pilula = await item.locator('.campanha').boundingBox();
+      assert.equal(await tocar(pilula.x + pilula.width / 2, pilula.y + pilula.height / 2), 'campanha', 'o toque na etiqueta');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: false });
+      ok('no celular, o toque no nome da claquete é do card, e o na etiqueta, da campanha');
+    }
     for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
       const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
       await noBloco(p, 'meus').first().waitFor();
