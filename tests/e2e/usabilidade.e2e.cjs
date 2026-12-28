@@ -16,7 +16,7 @@
 // 8. a proteção de erro por tela: a tela que cai deixa a barra do topo;
 // 9. o "?" abre o painel de atalhos nas Produções;
 // 10. na demonstração, as telas com dados (`naDemonstracao`): no toque, a 390 e a 820, os alvos miúdos do card aberto, da
-//    Pauta, da Configuração e da revisão com 44 px, sem cobrir o vizinho; ligar um filtro e esconder o minimapa deslizam;
+//    Pauta, do menu do perfil, da Configuração e da revisão com 44 px, sem cobrir o vizinho; ligar um filtro e esconder o minimapa deslizam;
 //    e, nos outros estilos, a claquete do Novo roteiro inteira e legível.
 // (O 5, o contraste, é conferido nos tokens: tests/contraste-dos-tokens.test.ts.)
 //
@@ -215,7 +215,12 @@ async function naDemonstracao(b) {
     }
     // no celular, a Configuração só se lê
     const tablet = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
-    await na('bento.aguiar', '#/configuracao/edicao', '.cfg-etiqueta-tom', tablet, (p) => alvosDeToque(p, 'Etiquetas, 820', '.cfg-etiquetas', [['.cfg-etiqueta-tom', 'o tom']]));
+    await na('bento.aguiar', '#/configuracao/edicao', '.cfg-etiqueta-tom', tablet, async (p) => {
+      await alvosDeToque(p, 'Etiquetas, 820', '.cfg-etiquetas', [['.cfg-etiqueta-tom', 'o tom']]);
+      await p.locator('.perfil-botao').click();
+      await p.locator('.perfil-link').first().waitFor();
+      await alvosDeToque(p, 'menu do perfil, 820', '.perfil-painel', [['.perfil-link', 'a linha']]);
+    });
     await na('bento.aguiar', '#/configuracao/design', '.cfg-dia-do-padrao', tablet, (p) => alvosDeToque(p, 'Escala do design, 820', '.cfg-tabela-padrao', [['.cfg-dia-do-padrao', 'o dia']]));
     await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-marca', tablet, (p) => alvosDeToque(p, 'Pessoas, 820', '.cfg-tabela-acesso', [['.cfg-marca-area', 'a caixinha']]));
     ok('10. no toque, os alvos miúdos têm 44 px e nenhum cobre o vizinho');

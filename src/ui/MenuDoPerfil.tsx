@@ -107,7 +107,8 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
     setEmail(identidade?.email ?? '');
   }, [identidade]);
   const fechar = useCallback(() => setAberto(false), []);
-  useFecharFora(caixa, aberto, fechar);
+  const botao = useRef<HTMLButtonElement>(null);
+  useFecharFora(caixa, aberto, fechar, { de: botao.current ?? undefined });
   const queSai = useQueSai<HTMLDivElement>();
 
   const logada = identidade?.origem === 'acesso' || identidade?.origem === 'senha' || identidade?.origem === 'demo' ? identidade : null;
@@ -125,6 +126,7 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
   return (
     <div className="perfil" ref={caixa}>
       <button
+        ref={botao}
         className={`perfil-botao ${identidade ? '' : 'falta'} ${novidade ? 'com-novidade' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={aberto}

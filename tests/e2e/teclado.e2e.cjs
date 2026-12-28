@@ -264,6 +264,14 @@ async function dialogoPrende(p, botao, nome) {
         assert.equal(await aberto.count(), saiNoTab ? 0 : 1, saiNoTab ? 'fecha quando o Tab sai' : 'o Tab dá a volta dentro dele');
       });
 
+    await passo('o menu do perfil aberto pelo mouse no Safari, que não dá foco ao botão: o Esc leva o foco de dentro ao botão', CHEFE, '#/campanhas', '.camp-nova', async (p) => {
+      await p.locator('.perfil-botao').evaluate((b) => b.click());
+      await p.locator('.perfil-link').last().focus();
+      await p.keyboard.press('Escape');
+      await p.locator('.perfil-painel').waitFor({ state: 'detached' });
+      assert.match((await foco(p)).classe ?? '', /perfil-botao/);
+    });
+
     await passo('o Enter preso na opção do "Ver como" não abre o menu de novo', CHEFE, '#/campanhas', '.camp-nova', async (p) => {
       await p.locator('.seletor-area').focus();
       await p.keyboard.press('Enter');
