@@ -692,7 +692,7 @@ module.exports.areaDeToque = areaDeToque;
  * calculada não vê: a opacidade de um pai, o filtro, o movimento que não parou. Espera os movimentos acabarem.
  */
 async function contrasteNoPixel(p, alvo) {
-  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
   const opacidade = await alvo.evaluate((e) => {
     let o = 1;
     for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);

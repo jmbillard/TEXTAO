@@ -1752,7 +1752,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .estatisticas .cx-card { align-items: center; }
 .estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; margin-top: -6px; padding: 0; border: 0; }
 .estatisticas .cx-pe > span { display: block; padding: 0; border: 0; }
-.estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--ultra); }
+.estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--titulo-de-secao); }
 .estatisticas .dir { margin-left: auto; border-left: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
 .pagina.editor .mesa { padding-bottom: 60px; }
 @media (max-width: 900px) { .estatisticas .dir { display: none; } }
@@ -2170,7 +2170,8 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .dia-sem { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .dia-num { position: relative; font: 400 28px/1 var(--serifa); font-variant-numeric: tabular-nums; }
 .dia-rel { font: 500 16px/1 var(--sans); color: var(--tinta3); display: inline-block; }
-.coluna.hoje .dia-rel, .coluna.hoje .dia-sem, .coluna.hoje .dia-num { color: var(--ultra); }
+.coluna.hoje .dia-num { color: var(--ultra); }
+.coluna.hoje :is(.dia-rel, .dia-sem) { color: var(--titulo-de-secao); }
 .coluna-corpo { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); min-height: 520px; }
 .coluna.hoje .coluna-corpo { background: color-mix(in srgb, var(--ultra) 5%, var(--mesa)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 28%, transparent); }
 .coluna.fim-de-semana .coluna-corpo { background: color-mix(in srgb, var(--tinta) 2%, var(--mesa)); }

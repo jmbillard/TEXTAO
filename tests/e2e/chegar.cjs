@@ -77,7 +77,7 @@ async function esperar(local, { estado = 'visible', timeout, onde, oQue }) {
 const assentou = (p) =>
   p.evaluate(async () => {
     const quadros = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    const correndo = () => document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running' && !a.effect?.target?.classList?.contains('desfazer-trilho'));
+    const correndo = () => document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running' && !a.effect?.target?.classList?.contains('desfazer-trilho'));
     await quadros();
     for (let i = 0; i < 20 && correndo().length; i++) {
       await Promise.all(correndo().map((a) => a.finished.catch(() => {})));
