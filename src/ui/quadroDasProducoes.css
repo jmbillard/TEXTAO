@@ -145,9 +145,11 @@
 @media (max-width: 600px) { .quadro-coluna-menu { width: 40px; height: 40px; } }
 /* no toque, o "+ pedido", a alça e o ⋮ no tamanho do dedo, sem crescer o topo (a sobra sai na margem negativa) */
 @media (pointer: coarse) {
-  .quadro-coluna-canto { align-self: stretch; }
+  /* a coluna estreita do tablet: o canto encosta no que já é recuo, para o nome ("Entrada") caber inteiro */
+  .quadro-coluna-canto { align-self: stretch; gap: 0; margin-right: -10px; }
   .quadro-pedir, .quadro-coluna-menu { min-height: 44px; margin-block: -8px; }
-  .quadro-pedir { padding-inline: 6px; }
+  .quadro-pedir { padding-inline: 2px; }
+  .quadro-coluna-menu { margin-left: -4px; }
   .quadro-coluna-menu { min-width: 44px; }
   .quadro-coluna-topo > .alca-da-ordem { min-width: 44px; min-height: 44px; margin: -8px -12px -8px -14px; }
 }
@@ -162,7 +164,7 @@
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pilulas { grid-area: pilulas; }
 .quadro-caixa[data-linhas] .prod-card.leve > :is(.prod-leve-cabeca, .prod-identidade) { grid-area: cabeca; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pe { grid-area: pe; margin-top: 0; }
-.quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-top: 0; }
+.quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-block: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-artes { grid-area: lista; }
 @media (max-width: 760px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(96px, 130px); grid-template-areas: 'pilulas pilulas' 'cabeca artes' 'pe pe' 'lista lista'; }
@@ -251,10 +253,9 @@
 .prod-card.leve[data-densidade='linha'] .prod-leve-titulo { align-items: center; gap: 6px; }
 .prod-card.leve[data-densidade='linha'] .prod-claquete { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
-.prod-leve-gente { flex: none; }
+.prod-leve-gente { flex: none; display: inline-flex; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { --bolinha: 20px; --letra: 8px; }
-.prod-card.leve[data-densidade='linha'] .prod-leve-gente { --entra: 0.3px; --anel: 0.5px; }
-.prod-card.leve[data-densidade='linha'] .prod-leve-gente > * + * { margin-left: calc(-1 * var(--entra)); }
+.prod-card.leve[data-densidade='linha'] .prod-leve-gente .prod-bolinhas { --entra: 0.3px; --anel: 0.5px; }
 /* #569: o lugar da conta "N de M" ("3 de 5"), também vazio no entregue: a bolinha na mesma coluna */
 .prod-leve-conta { min-width: 6ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
 
