@@ -1862,7 +1862,17 @@ async function oLargadoNaRecolhida(m) {
 
 /* A passada de UI nas Produções e no card aberto: a bolinha de quem usa na linha da Lista do celular, a coluna do tablet
    sem nome cortado, o filme sem a atração repetida, os balões do card para dentro dele e os alinhamentos no toque. */
-async function aPassada(m) {
+async function aPassada() {
+  // um servidor só dela: as outras mexem na etapa e nas artes dos mesmos cards
+  const m = await montar();
+  try {
+    await asTelasDaPassada(m);
+  } finally {
+    await m.descer();
+  }
+}
+
+async function asTelasDaPassada(m) {
   const TABLET = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true };
   const ajustar = (j) => {
     for (const b of j.blocos ?? j)
