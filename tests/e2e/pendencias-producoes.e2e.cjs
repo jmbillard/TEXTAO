@@ -209,7 +209,7 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await p.waitForFunction(() => location.hash === '#/pendencias/resolvidos');
   const passo = p.locator('.pd-linha', { hasText: `${BOLA}: atração ${SEM_KEY}` });
   await passo.waitFor();
-  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${BOLA}: atração ${SEM_KEY} ?Produções · \\d\\d:\\d\\d$`));
+  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${BOLA}: atração ${SEM_KEY} ?Produções · \\d{1,2}h(\\d\\d)?$`));
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos`);
   await capturar(p, `${nome}-4-resolvidos`);

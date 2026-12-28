@@ -12,17 +12,18 @@ import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { TituloDaPagina } from './TituloDaPagina';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaCurta } from '../modelo/prazo';
 import './configuracao.css';
 
 /* As peças que as páginas da Configuração dividem (#218): o topo de cada seção (o título, o "?", a linha de estado e
    o "ver tudo"), o cartão de exceção, a linha de fora do ar e a conferência antes de salvar. */
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
-/** Quando foi, curto (o Histórico, a última leitura de quem está fora do ar): "hoje, 10:12", "ontem, 16:05", "21/11, 09:30" (de outro ano, "21/11/2025, 09:30"). */
+/** Quando foi, curto (o Histórico, a última leitura de quem está fora do ar): "hoje, 10h12", "ontem, 16h05", "21/11, 9h30" (de outro ano, "21/11/2025, 9h30"). */
 export function quandoFoi(em: string, agora = new Date()): string {
   const d = new Date(em);
   if (Number.isNaN(d.getTime())) return '';
-  const hora = `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`;
+  const hora = horaCurta(`${d.getHours()}:${doisDigitos(d.getMinutes())}`);
   const dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dias = Math.round((dia(agora) - dia(d)) / 86_400_000);
   if (dias === 0) return `hoje, ${hora}`;

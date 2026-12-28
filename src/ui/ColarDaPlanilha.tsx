@@ -117,7 +117,7 @@ export function ColarDaPlanilha({ dados, posicoes, jaFora, novoId, fechar, aplic
           </button>
         </div>
         <p className="colar-ajuda">
-          Na planilha, selecione a aba do dia inteira (ou só um turno) e copie. O PROMeiro procura cada “EDITOR:” e lê a ilha em cima, o horário embaixo e as demandas na coluna. As ausências, os avisos e as ilhas que sobram são separados sozinhos.
+          Na planilha, selecione a aba do dia inteira (ou só um turno) e copie. O PROMeiro procura cada “EDITOR:” e lê a ilha em cima, o horário embaixo e as claquetes na coluna. As ausências, os avisos e as ilhas que sobram são separados sozinhos.
         </p>
         <div className="colar-grade">
           <textarea className="colar-texto" aria-label="O que foi copiado da planilha" value={texto} spellCheck={false} wrap="off" autoFocus placeholder="Ctrl+V aqui" onChange={(e) => setTexto(e.target.value)} />

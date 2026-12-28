@@ -40,7 +40,7 @@ export interface OpcaoDoSeletor<T extends string> {
  * perfil, onde tudo vai de ponta a ponta).
  * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
  */
-export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, soIcone = false, dePe = false, cheio = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; soIcone?: boolean; dePe?: boolean; cheio?: boolean }) {
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, soIcone = false, dePe = false, cheio = false, desligado = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; soIcone?: boolean; dePe?: boolean; cheio?: boolean; desligado?: boolean }) {
   const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', cheio && 'cheio', className].filter(Boolean).join(' ');
   return (
     <div
@@ -60,7 +60,7 @@ export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher
       }}
     >
       {opcoes.map((o) => (
-        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => escolher(o.id)}>
+        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} disabled={desligado} onClick={() => escolher(o.id)}>
           <IconeDoSeletor escolhido={escolhida === o.id}>{o.icone}</IconeDoSeletor>
           {!soIcone && <span className="seletor-com-icones-nome">{o.nome}</span>}
         </button>

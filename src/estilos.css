@@ -3961,6 +3961,7 @@ html.com-cursor-meu { min-height: 100%; }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
    aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */
 .seletor-com-icones button { display: inline-flex; align-items: center; gap: 6px; }
+.seletor-com-icones button:disabled { cursor: default; opacity: 0.5; }
 .seletor-com-icones button[aria-checked='false'] .seletor-com-icones-nome { display: none; }
 /* a escolhida mostra o nome em toda largura (o segmento das telas estreitas esconde o texto de todas) */
 .seletor-com-icones button[aria-checked='true'] { font-size: 13px; gap: 6px; padding: 0 12px; }

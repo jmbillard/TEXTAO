@@ -12,7 +12,7 @@ export const PERMISSOES = [
   { id: 'escrever-da-equipe', nome: 'Escrever nos roteiros da equipe', oque: 'escrever no Roteiro visível de outra pessoa' },
   { id: 'editar', nome: 'Editar chamadas', oque: 'a área Editor: os roteiros que a pessoa edita e o que sobrou na Pauta' },
   { id: 'comentar', nome: 'Comentar', oque: 'comentar nos Roteiros escritos no PROMeiro' },
-  { id: 'aprovar-roteiro', nome: 'Aprovar roteiro', oque: 'aprovar e reprovar o Roteiro escrito no PROMeiro que foi mandado para aprovação (#425)' },
+  { id: 'aprovar-roteiro', nome: 'Aprovar roteiro', oque: 'aprovar e reprovar o Roteiro escrito no PROMeiro que foi mandado para aprovação' },
   { id: 'producoes', nome: 'Atribuir arte e mudar a prioridade', oque: 'pegar, entregar e mexer no card aberto das Produções (com o designer ligado)' },
   { id: 'prazo', nome: 'Definir o prazo', oque: 'definir, mudar e tirar o prazo das Produções (quem criou a Produção também define o dela)' },
   { id: 'pedir-arte', nome: 'Pedir arte', oque: 'o pedido avulso na Entrada das Produções: juntar a uma Produção ou criar o card novo, sem roteiro' },

@@ -38,6 +38,12 @@ export const UNHAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
 /** O `SeletorComIcones` com mais de 3 opções (contadas sem rodar): nenhum hoje (o Estilo foi para a `EscolhaNoBalao`). */
 export const SELETORES_COM_MAIS_DE_TRES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
+/** A escolha de uma feita à mão, com botões de texto. */
+export const ESCOLHAS_A_MAO_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
+  'src/ui/IlhasNosCadastros.tsx': { max: 1, motivo: 'o Tipo da ilha, de antes da regra' },
+  'src/ui/TrelloEPracasDaConfiguracao.tsx': { max: 1, motivo: 'a opção da praça no Trello, de antes da regra' },
+};
+
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 

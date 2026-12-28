@@ -9,8 +9,8 @@ import { cardDaConfirmacao, ConfirmarJuntar } from './ConfirmarJuntar';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Vagas } from './vagas';
-import './comparacaoDosCards.css';
 import { horaCurta } from '../modelo/prazo';
+import './comparacaoDosCards.css';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio

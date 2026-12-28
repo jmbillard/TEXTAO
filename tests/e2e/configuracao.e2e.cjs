@@ -709,7 +709,7 @@ const ligacaoDosFilmes = (p, chave) => textos(p.locator(`${FILMES} .cfg-lig[data
 /** As sessões de cada grupo: { 'pelo nome': ['Corujão → CORUJAO', …], 'DOM. MAIOR': ['Domingo Maior'] } */
 const gruposDasSessoes = (p) =>
   p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes`).evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.dataset.grupo, [...g.querySelectorAll('.cfg-sessao')].map((x) => x.textContent.replace(/\s+/g, ' ').trim())])));
-const pracaDosFilmes = (p) => p.locator(`${FILMES} .cfg-filmes-praca [role="radio"][aria-checked="true"]`).allTextContents();
+const pracaDosFilmes = async (p) => [await valorDoBalao(p.locator(`${FILMES} .cfg-filmes-praca`))];
 
 async function secaoFilmes(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -726,7 +726,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   // ou as de fábrica. #411: o cenário roda também sozinho (SO=secaoFilmes) e não conta com o que os outros salvaram
   const salvas = app.modulos().env.PRACAS;
   const comOpcao = salvas ? JSON.parse(salvas).filter((x) => !x.semOpcao).map((x) => x.sigla) : ['G5', 'RJ', 'SP', 'IN'];
-  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), comOpcao);
+  assert.deepEqual(await opcoesDoBalao(filmes.locator('.cfg-filmes-praca')), comOpcao);
   assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();
@@ -782,7 +782,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
   await capturar(p, `33b-filmes-sessoes-agrupadas-${nome}`);
   // a praça dos cards e a pausa da leitura
-  await filmes.locator('.cfg-filmes-praca [role="radio"]', { hasText: 'SP' }).click();
+  await escolherNoBalao(filmes.locator('.cfg-filmes-praca'), 'SP');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   await p.getByLabel('Pausa entre páginas, em segundos').fill('5');
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', 's', 'padrão: 2,5 s']);
@@ -964,7 +964,7 @@ async function filmesNoCelular(navegador, url, tema) {
   assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 à mão');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   // só consulta: a praça não muda, nada de Escolher, desfazer, trocar ou número para digitar
-  assert.equal(await filmes.locator('.cfg-filmes-praca [role="radio"]:not([disabled])').count(), 0);
+  assert.equal(await filmes.locator('.cfg-filmes-praca .escolha-no-balao:not([disabled])').count(), 0);
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
   assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', '5 s', 'configurado']);
@@ -1804,6 +1804,9 @@ async function pessoas(navegador, url, app, tema) {
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
+  // a aba e o cartão contam as mesmas pessoas: quem tem papel
+  const noCartao = (await p.locator('[data-secao="pessoas"] .cabeca-que-recolhe .prod-conta, [data-secao="pessoas"] .prod-conta').first().textContent()).match(/\d+/)[0];
+  assert.equal((await abas.first().textContent()).match(/\d+/)[0], noCartao);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
   await p.locator(PRECISA).waitFor();
@@ -2410,7 +2413,7 @@ async function historico(navegador, url, app, teable, tema) {
 
   // a mais nova primeiro: quem, quando e o antigo → o novo com os nomes (não os ids)
   const ordem = linhaDoHistorico(p, 0);
-  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d\d:\d\d Lia Moraes$/);
+  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d{1,2}h(\d\d)? Lia Moraes$/);
   assert.deepEqual(await textos(ordem.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, IN → G5, FILMES, VTS, SP, RJ, IN']);
   assert.equal(await ordem.locator('.botao', { hasText: 'Voltar' }).isDisabled(), false);
   const g5 = linhaDoHistorico(p, 1);
@@ -2435,7 +2438,7 @@ async function historico(navegador, url, app, teable, tema) {
   const voltou = linhaDoHistorico(p, 0);
   assert.match(await voltou.getAttribute('class'), /\bvoltou\b/);
   assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, SP, RJ, IN → G5, FILMES, VTS, RJ, SP, IN']);
-  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d\d:\d\d$/);
+  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d{1,2}h(\d\d)?$/);
   // a linha de que voltou já é o que vale
   assert.equal((await linhaDoHistorico(p, 1).locator('.cfg-hist-acao').textContent()).trim(), 'vale agora');
   await semRolagemDeLado(p, `histórico ${nome}, voltou`);
@@ -2503,7 +2506,7 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   // cada seção do quadro: a linha de estado diz, a linha curta diz desde quando e de quando são os nomes
   const foraDoArNa = async (secao) => {
     assert.match(await resumo(p, secao), /· Trello fora do ar$/);
-    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
+    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d{1,2}h(\d\d)?\. Vale a última leitura \(hoje, \d{1,2}h(\d\d)?\)\. Mudar fica travado até ele voltar\.$/);
   };
   for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
   // a bolinha da coluna diz também (#218)
@@ -3477,7 +3480,7 @@ async function atracoes(navegador, url, tema) {
     // sem pasta no cadastro: o campo já aberto, com o convite
     for (const qual of ['saida', 'projeto']) assert.equal(await ficha(p).locator(`[data-caminho="${qual}"][data-vazio] .campo-caminho-entrada`).getAttribute('placeholder'), 'Digite ou cole o caminho da pasta');
     await capturar(p, `97-atracao-sem-categoria-${nome}`);
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Variedades' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Variedades');
     await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
     await ficha(p).locator('.cda-base[data-completo]').waitFor();
@@ -3566,7 +3569,7 @@ async function atracoes(navegador, url, tema) {
     await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
     await ficha(p).getByLabel('Keys').fill(`PISTA ${nome}`);
     await ficha(p).getByLabel('Keys').press('Enter');
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Esporte' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Esporte');
     await ficha(p).locator('.botao.primario', { hasText: 'Cadastrar' }).click();
     await linha(p, novaNome).waitFor();
     assert.equal(ATRACOES.at(-1).fields.categoria, 'Esporte');
@@ -3774,7 +3777,7 @@ async function semanaDoCartao(secao, onde) {
     const fundo = getComputedStyle(grade.querySelector('.cfg-arte-linha:not(.cabeca) .cfg-arte-quem')).backgroundColor;
     const esmaece = getComputedStyle(grade).maskImage;
     grade.scrollLeft = 0;
-    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
+    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-nav b'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
   assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
   assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
@@ -4590,6 +4593,83 @@ async function auditoriaDeUi(navegador, url) {
 }
 
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
+/** A passada de UI (28/12/2026): o que se mede no lugar certo, sem mexer em nada. */
+async function alinhamentoDaPassada(navegador, url) {
+  const em = async (largura, hash, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash });
+    await p.locator(pronto).first().waitFor();
+    await medir(p);
+    assert.deepEqual(erros, [], `passada ${hash}: erros na página`);
+    await ctx.close();
+  };
+  const centro = (l, eixo) => l.first().evaluate((e, eixo) => { const r = e.getBoundingClientRect(); return eixo === 'x' ? r.left + r.width / 2 : r.top + r.height / 2; }, eixo);
+  // no tablet, a pílula da pauta do cartão do Teams cabe inteira
+  await em(820, '#/configuracao/edicao', '.cfg-teams-h', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-teams-h .escolha-no-balao-valor').evaluateAll((vs) => vs.filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent)), []);
+  });
+  // a lixeira das Etiquetas na mesma vertical das outras listas
+  await em(1440, '#/configuracao/edicao', '.cfg-etiqueta-tirar', async (p) => {
+    const da = await centro(p.locator('.cfg-etiqueta-tirar'), 'x');
+    assert.ok(Math.abs(da - (await centro(p.locator('ul.cfg-turnos .cfg-turno button[aria-label^="Tirar"]'), 'x'))) <= 1, 'a lixeira fora da coluna');
+  });
+  // no celular, o título que cabe fica numa linha
+  await em(390, '#/configuracao/edicao', '.cfg-secao h2.titulo-da-agenda', async (p) => {
+    for (const nome of ['Turnos da edição', 'Etiquetas da edição', 'Códigos de versão']) assert.ok((await p.locator('.cfg-secao h2.titulo-da-agenda', { hasText: nome }).boundingBox()).height < 40, `${nome} em duas linhas`);
+  });
+  await em(1440, '#/configuracao/portainer', '.cfg-port .cfg-secao', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-port .cfg-secao').evaluateAll((ss) => ss.slice(1).map((s, i) => Math.round(s.getBoundingClientRect().top - ss[i].getBoundingClientRect().bottom))), [20, 20]);
+  });
+  await em(1440, '#/configuracao/pessoas', '.cfg-tp-linha input.cfg-marca', async (p) => {
+    assert.equal(await p.locator('.cfg-filtro', { hasText: 'Todos' }).evaluate((e) => getComputedStyle(e, '::after').content), 'none', 'o "Todos" não tem filtro a tirar');
+    const linha = p.locator('.cfg-tp-linha', { has: p.locator('input.cfg-marca') }).first();
+    assert.ok(Math.abs((await centro(linha.locator('input.cfg-marca'), 'y')) - (await centro(linha.locator('.c-nome b'), 'y'))) <= 0.5, 'a caixinha fora do meio do nome');
+  });
+  // os rótulos do editor da praça numa altura só
+  await em(1440, '#/configuracao/trello', 'button.cfg-nome-da-praca', async (p) => {
+    await p.locator('button.cfg-nome-da-praca').first().click();
+    await p.locator('.cfg-identidade').first().waitFor();
+    await p.waitForTimeout(500);
+    const topos = await p.locator('.cfg-identidade').first().evaluate((e) => [...e.children].map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
+    assert.equal(new Set(topos).size, 1, topos.join(', '));
+  });
+  // nome de pessoa só quebra entre palavras, na escala e nas listas, do celular ao computador
+  for (const [hash, nomes] of [['#/configuracao/arte', '.cfg-escala-arte [role="rowheader"], .cfg-escala-arte .c-nome b'], ['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/padeiros', '.cfg-padeiros-lista .item-cad b']])
+    for (const largura of [390, 601, 700, 820, 1440]) {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash: '#/configuracao/preferencias' });
+      // um nome comprido no lugar de um curto, na resposta do servidor
+      await ctx.route('**/api/**', async (r) => {
+        if (r.request().method() !== 'GET') return r.fallback();
+        // a resposta pode chegar depois de a página fechar
+        await r
+          .fetch()
+          .then(async (resposta) => r.fulfill({ response: resposta, body: (await resposta.text()).replaceAll('Bruno Teixeira', 'Ágata Menezes de Figueiredo') }))
+          .catch(() => {});
+      });
+      await p.evaluate((h) => (location.hash = h), hash);
+      await p.reload();
+      await p.waitForTimeout(1200);
+      const partidas = await p.locator(nomes).evaluateAll((es) =>
+        es.flatMap((e) => {
+          const ruins = [];
+          const textos = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          for (let t = textos.nextNode(); t; t = textos.nextNode())
+            for (const m of t.textContent.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(t, m.index);
+              r.setEnd(t, m.index + m[0].length);
+              if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) ruins.push(m[0]);
+            }
+          return ruins;
+        }),
+      );
+      assert.deepEqual(partidas, [], `${hash} a ${largura} px: nome quebrado no meio da palavra`);
+      assert.deepEqual(erros, []);
+      await ctx.unrouteAll({ behavior: 'ignoreErrors' });
+      await ctx.close();
+    }
+  console.log('ok: a passada: a pílula do Teams, a lixeira, os títulos no celular, o vão do Portainer, o "Todos", a caixinha e o editor da praça');
+}
+
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
 /* ---------- os palcos dos cenários que só consultam (#411) ---------- */
@@ -4731,6 +4811,7 @@ async function principal() {
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
     if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
+    if (rodar('alinhamentoDaPassada')) await alinhamentoDaPassada(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);

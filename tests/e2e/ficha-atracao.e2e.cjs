@@ -278,7 +278,7 @@ async function noComputador(navegador, url, tema) {
   assert.equal(await ficha.locator('h2').textContent(), PROGRAMA);
   assert.equal(await ficha.locator('.cfg-ficha-sobre').textContent(), 'atração · Programa');
   assert.deepEqual(await ficha.locator('.keys-ficha .key:not(.nova)').allTextContents(), ['PROGRAMA FICTICIO', 'PROG FICT']);
-  assert.match(await ficha.locator('.total-acervo').textContent(), /^24\s*artes prontas$/);
+  assert.match(await ficha.locator('.total-acervo').textContent(), /^24\s*artes no acervo$/);
   assert.equal(await ficha.locator('.barra-tipos i').count(), 5, 'uma faixa por tipo');
   assert.deepEqual(await ficha.locator('.legenda-tipos span').allTextContents(), ['RDP12', 'CRT6', 'LETT2', 'FOTO1', 'sem tipo3']);
   assert.equal(await ficha.locator('.legenda-tipos .sem').textContent(), 'sem tipo3', '"sem tipo" no fim e em destaque');

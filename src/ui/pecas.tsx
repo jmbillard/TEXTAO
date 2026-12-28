@@ -101,10 +101,10 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
  * sigla, sem o número e sem o ×, com o nome no title e no aria-label; ligado, preto como a pílula.
  * @param n o número (quantos o filtro mostra); null sem número
  */
-export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, dica, aberto, suave, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; /** o que o clique faz, no balão, quando o nome é fixo (sem ela, o balão diz o nome) */ dica?: string; /** o `aria-expanded` de quem, além de ligar, abre (as listas da Dock, #628) */ aberto?: boolean; /** ligada, o fundo suave do escolhido em vez da pílula preta e sem o ×: o que está à vista, não um filtro (as listas da Dock do editor, B-S4) */ suave?: boolean; children: React.ReactNode }) {
+export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, dica, aberto, suave, semTirar, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; /** o que o clique faz, no balão, quando o nome é fixo (sem ela, o balão diz o nome) */ dica?: string; /** o `aria-expanded` de quem, além de ligar, abre (as listas da Dock, #628) */ aberto?: boolean; /** ligada, o fundo suave do escolhido em vez da pílula preta e sem o ×: o que está à vista, não um filtro (as listas da Dock do editor, B-S4) */ suave?: boolean; /** o "Todos": ligada, sem o ×, porque não há filtro a tirar */ semTirar?: boolean; children: React.ReactNode }) {
   const nome = quadrado ?? rotulo;
   return (
-    <button type="button" className={`cfg-filtro${quadrado ? ' quadrado' : ''}${suave ? ' suave' : ''}`} aria-pressed={ligado} aria-expanded={aberto} aria-label={nome} title={dica ?? nome} onClick={alternar}>
+    <button type="button" className={`cfg-filtro${quadrado ? ' quadrado' : ''}${suave ? ' suave' : ''}${semTirar ? ' sem-tirar' : ''}`} aria-pressed={ligado} aria-expanded={aberto} aria-label={nome} title={dica ?? nome} onClick={alternar}>
       {children}
       {n !== null && !quadrado && <b>{n}</b>}
     </button>

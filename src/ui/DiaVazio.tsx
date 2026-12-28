@@ -84,7 +84,7 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
         {/* o colar da planilha (#130): o mesmo diálogo do botão do alto */}
         {colar && (
           <button type="button" className="dia-vazio-opcao" disabled={!!fazendo} onClick={colar}>
-            <strong>⎘ Colar da planilha</strong>
+            <strong>Colar da planilha</strong>
             <small>um bloco da aba do dia, como está hoje</small>
           </button>
         )}

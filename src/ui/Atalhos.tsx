@@ -137,7 +137,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     titulo: 'Montar a pauta',
     linhas: [
       ['Tab', 'Próximo campo'],
-      ['Enter', 'Nova linha de demanda (no editor, escolhe da lista)'],
+      ['Enter', 'Nova linha de claquete (no editor, escolhe da lista)'],
       ['↑ ↓', 'Entre as linhas (e na lista dos editores)'],
       ['⌫', 'Na linha vazia, apaga a linha'],
       ['← →', 'Semana anterior e próxima (fora dos campos)'],

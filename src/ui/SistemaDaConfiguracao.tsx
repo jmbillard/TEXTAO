@@ -20,6 +20,7 @@ import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 import { Vagas } from './vagas';
 import { usePassada } from './passadaDasTelas';
+import { horaCurta } from '../modelo/prazo';
 
 /* A página Sistema da Configuração (#218), só do administrador: as conexões, o banco e o backup, a virada da pauta,
    o Portainer, a senha da rede local e o histórico. Só chama atenção quando algo está errado. */
@@ -27,7 +28,7 @@ import { usePassada } from './passadaDasTelas';
 const AJUDA_DO_BANCO =
   'O banco do PROMeiro e o backup diário: uma cópia inteira por dia, guardada pelos dias de BACKUPS, no volume do banco e, com BACKUP_FORA (um caminho montado de fora), também fora da máquina. Os roteiros, as versões e os originais ficam para sempre; os avisos já vistos e os envios antigos do cartão do Teams saem sozinhos. O "ver tudo" mede cada tabela. Muda no Portainer.';
 const AJUDA_DA_VIRADA =
-  'A virada da pauta (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
+  'Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta do Teable (uma linha por claquete, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha.';
 
 /* ---------- as Conexões (#76) ---------- */
 
@@ -125,7 +126,7 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
             <b>Base do Teable</b>
             <small>
               {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
-              {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+              {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(/\d\d:\d\d/, horaCurta)})` : ''}`}
             </small>
           </span>
           {podeMudar && (
@@ -259,6 +260,8 @@ export function resumoDoAviso(a: AvisoDoTrelloNoSistema): { cor: 'ok' | 'tem' | 
 /** O aviso do Trello (#386): ligado sem o webhook, o que falta. O PROMeiro não volta a ler do Teable por isso. */
 export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema }) {
   const r = resumoDoAviso(aviso);
+  const variaveis = aviso.faltam.filter((f) => /^[A-Z_]+$/.test(f));
+  const outras = aviso.faltam.filter((f) => !variaveis.includes(f));
   return (
     <SecaoDaConfiguracao id="cfg-aviso-do-trello" icone="quadro"
       titulo="Aviso do Trello"
@@ -268,14 +271,18 @@ export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema })
     >
       {aviso.ligado && aviso.faltam.length > 0 && (
         <div className="cfg-aviso-falta">
-          <p className="cfg-carga-porque">Sem o webhook, as mudanças do Trello não chegam na hora; o PROMeiro não volta a ler do Teable. Falta no Portainer:</p>
-          <ul className="cfg-aviso-faltam">
-            {aviso.faltam.map((f) => (
-              <li key={f} data-falta="">
-                {f}
-              </li>
-            ))}
-          </ul>
+          <p className="cfg-carga-porque">Sem o webhook, as mudanças do Trello não chegam na hora; o PROMeiro não volta a ler do Teable.{variaveis.length > 0 && ' Falta no Portainer:'}</p>
+          {variaveis.length > 0 && (
+            <ul className="cfg-aviso-faltam">
+              {variaveis.map((f) => (
+                <li key={f} data-falta="">
+                  {f}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* o que não é variável (o quadro) se escolhe na própria Configuração */}
+          {outras.length > 0 && <p className="cfg-carga-porque">Falta {outras.join(' e ')}.</p>}
         </div>
       )}
     </SecaoDaConfiguracao>
@@ -412,7 +419,7 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
   return (
     <SecaoDaConfiguracao id="cfg-portainer" icone="chip"
       titulo="Pode apagar do Portainer"
-      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer (#388): ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
+      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer: ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
       cor={lista?.podeApagar.length ? 'tem' : 'ok'}
       resumo={lista ? `${lista.podeApagar.length ? `há ${lista.podeApagar.length} para apagar` : 'nada para apagar'} · ${lista.aindaNao.length} ainda não · ${lista.ficam.length} ${lista.ficam.length === 1 ? 'fica' : 'ficam'}` : falha ? 'não consegui ler' : 'lendo…'}
       extra={
@@ -537,7 +544,8 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
               cor={secoes.virada.ligada ? 'ok' : secoes.virada.tabela ? 'tem' : 'falta'}
               resumo={secoes.virada.ligada ? 'ligada · o PROMeiro grava' : 'desligada · o n8n grava'}
             >
-                <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />
+                {/* no celular, sem o que consultar além do topo, o cartão fica sem corpo */}
+                {(!celular || !secoes.virada.tabela) && <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />}
             </SecaoDaConfiguracao>
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}

@@ -15,8 +15,8 @@ import { partes } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
 import { TituloDaPagina } from './TituloDaPagina';
 import { dataPorExtenso, plural } from './util';
-import './conferirPauta.css';
 import { horaCurta } from '../modelo/prazo';
+import './conferirPauta.css';
 
 /* Montar a pauta, conferir e publicar (#127): a conferência antes de publicar e o dia publicado, com o voltar e o título
    no lugar das outras telas. A conferência é a regra pura de src/modelo/conferenciaDaEscala.ts, sobre o que está na tela;

@@ -94,7 +94,7 @@ export function ListaDoAcervo({ nome, acervo, voltar }: { nome: string; acervo: 
         <>
           {/* #267: os filtros pela PilulaDeFiltro (a das Pessoas e das Produções: o nome e o número pequeno; ligada, preta) */}
           <div className="filtro-tipos cfg-filtros" role="group" aria-label="Filtrar por tipo">
-            <PilulaDeFiltro ligado={tipo === null} n={acervo.total} alternar={() => setTipo(null)}>
+            <PilulaDeFiltro ligado={tipo === null} n={acervo.total} alternar={() => setTipo(null)} semTirar>
               Todos
             </PilulaDeFiltro>
             {acervo.porTipo.map((t) => (
@@ -142,7 +142,7 @@ export function SecaoAcervo({ acervo, falha, ver }: { acervo: AcervoDaFicha | nu
         <>
           <div className="total-acervo">
             {acervo.total}
-            <small>{acervo.total === 1 ? 'arte pronta' : 'artes prontas'}</small>
+            <small>{acervo.total === 1 ? 'arte no acervo' : 'artes no acervo'}</small>
           </div>
           {acervo.total > 0 ? <TiposDoAcervo acervo={acervo} /> : <p className="nota-acervo">Nenhuma arte no acervo ainda.</p>}
         </>

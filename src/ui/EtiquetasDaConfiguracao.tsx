@@ -83,7 +83,7 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
                   </span>
                   <button
                     type="button"
-                    className="botao-texto cfg-etiqueta-tirar"
+                    className="botao-icone pequeno cfg-etiqueta-tirar"
                     aria-label={`Tirar ${e.nome}`}
                     aria-disabled={e.automatica || undefined}
                     title={e.automatica ? `${e.nome} é automática: segue a regra e não se tira.` : undefined}

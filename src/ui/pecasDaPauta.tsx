@@ -33,6 +33,7 @@ import { iniciais } from '../dados/cores';
 import { TextoDaBolinha } from './TextoDaBolinha';
 import { horaCurta } from '../modelo/prazo';
 import { horarioNaTela } from '../modelo/escala';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 
 /* As peças da Pauta: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
@@ -576,7 +577,7 @@ export const entradaDaPauta = (): EnderecoDaPauta => ({});
 /** "14h20" hoje; "14h20 de 26/11" em outro dia (em São Paulo). */
 export function horaEscrita(iso: string) {
   const d = new Date(iso);
-  const hora = horaCurta(d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  const hora = horaCurta(horaEmSaoPaulo(d));
   const dia = diaEmSaoPaulo(d);
   return dia === diaEmSaoPaulo() ? hora : `${hora} de ${Number(dia.slice(8))}/${dia.slice(5, 7)}`;
 }

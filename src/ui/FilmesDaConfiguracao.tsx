@@ -10,13 +10,15 @@ import { temConector, type SecaoFilmes } from '../dados/armazenamento';
 import { type Ligacao, type QuadroLido } from '../modelo/ligarPeloNome';
 import { CHAVE_DA_ETIQUETA, CHAVE_DA_LISTA, ESPERA_PADRAO_MS, PAUSA_PADRAO_MS, duracao, etiquetasQueLigam, semEtiquetaPropria, type EstadoDosFilmes, type LigacoesDosFilmes, type NumeroDosFilmes } from '../modelo/ligarOsFilmes';
 import { type Praca } from '../modelo/pracas';
-import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
+import { iconeDoSelo } from './SeloDaPraca';
 import { BolinhaDeEstado } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { NadaNaBusca } from './pecas';
 import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, SecaoDaConfiguracao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import { horaCurta } from '../modelo/prazo';
 import './configuracao.css';
 
 /* A página Filmes da Configuração (#218; a seção de antes, #75): para onde vai o card de filme, a etiqueta de cada
@@ -110,14 +112,8 @@ export function SecaoDosFilmes(props: PropsDosFilmes) {
         {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
         {secao.erro && !secao.estado && <p className="cfg-falha">{secao.erro}</p>}
         <div className="cfg-filmes-praca">
-          <span id="cfg-filmes-praca">Praça dos cards</span>
-          <span className="cfg-editor-onde" role="radiogroup" aria-labelledby="cfg-filmes-praca">
-            {pracas.map((p) => (
-              <button key={p.sigla} type="button" role="radio" aria-checked={rascunho.praca === p.sigla} disabled={!podeMudar} onClick={() => mudar({ praca: p.sigla })}>
-                {p.sigla}
-              </button>
-            ))}
-          </span>
+          <span>Praça dos cards</span>
+          <EscolhaNoBalao rotulo="Praça dos cards" valor={rascunho.praca} opcoes={pracas.map((p) => ({ id: p.sigla, nome: p.sigla, nota: p.nome, icone: iconeDoSelo(p.icone) }))} escolher={(praca) => mudar({ praca })} disabled={!podeMudar} alvoDeToque />
         </div>
         {estado && (
           <>
@@ -371,8 +367,8 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
   );
 }
 
-/** "1/12/2026, 14:03" (em São Paulo). */
-const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+/** "1/12/2026, 14h03" (em São Paulo). */
+const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\d\d:\d\d/, horaCurta);
 
 /**
  * O espelho no Teable (#315): os dois campos de texto da tabela filmes do Teable que recebem o Projeto e o Output de cada

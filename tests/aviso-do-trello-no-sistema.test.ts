@@ -33,6 +33,13 @@ describe('o aviso do Trello no Sistema (#386)', () => {
     expect(caixa.textContent).toMatch(/não volta a ler do Teable/);
   });
 
+  it('o quadro, que não é variável, fica fora da lista do Portainer', () => {
+    montar({ ligado: true, faltam: ['o quadro do Trello (Configuração › Conexões)'] });
+    expect(caixa.querySelector('[data-falta]')).toBeNull();
+    expect(caixa.textContent).not.toMatch(/Falta no Portainer/);
+    expect(caixa.textContent).toContain('Falta o quadro do Trello (Configuração › Conexões).');
+  });
+
   it('ligado e completo: quieto, com o webhook', () => {
     montar({ ligado: true, faltam: [] });
     expect(caixa.querySelector('.cfg-estado')?.className).toMatch(/\bok\b/);
