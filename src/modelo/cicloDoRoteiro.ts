@@ -13,6 +13,7 @@ import type { Etapa } from './producao.ts';
 import type { EstadoDaAprovacao } from './aprovacao.ts';
 import { ondeProduz } from './conectores.ts';
 import { horaCurta } from './prazo.ts';
+import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 
 export type EstadoDoCiclo = 'escrevendo' | 'aprovacao' | 'corrigir' | 'aprovado' | 'revisao' | 'produzindo' | 'entregue' | 'exibido';
 
@@ -110,12 +111,15 @@ const instante = (s: string) => {
   const t = Date.parse(s);
   return Number.isNaN(t) ? null : new Date(t);
 };
-const diaEHora = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}, ${horaCurta(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`)}`;
+const diaEHora = (d: Date) => {
+  const [, mes, dia] = diaEmSaoPaulo(d).split('-').map(Number);
+  return `${dia}/${mes}, ${horaCurta(horaEmSaoPaulo(d))}`;
+};
 /** O que cada passo diz antes da data. */
 const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', aprovacao: 'mandou para aprovar', corrigir: 'para corrigir', aprovado: 'aprovado', revisao: 'chegou', entregue: 'entregue', exibido: 'foi ao ar' };
 
 /**
- * Os passos que aconteceram, em frases curtas com a data, no relógio local: "chegou 26/11, 9h40", "no Trello 26/11,
+ * Os passos que aconteceram, em frases curtas com a data, na hora de São Paulo: "chegou 26/11, 9h40", "no Trello 26/11,
  * 11h02", "entregue 27/11, 16h20", "foi ao ar 3/12" (a claquete tem só o dia). O passo sem data conhecida fica de fora.
  * Sem o Trello nesta instância (#436, ADR 0013), o passo Produzindo diz "na produção". Saem na ordem do tempo (o que
  * voltou e foi mandado de novo mostra a correção antes); o dia da exibição fica no fim.

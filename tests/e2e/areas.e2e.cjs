@@ -296,6 +296,9 @@ async function tresExibicoes(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'sem escolha, a lista é por dia');
+  // os passos pulados não encurtam a trilha
+  const trilhas = await p.locator('.ficha .trilha-ciclo').evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().width)));
+  assert.equal(new Set(trilhas).size, 1, `as trilhas na mesma largura (${trilhas})`);
   // a regra do ícone (#231): a não escolhida só com o ícone, o nome no title e no aria-label
   assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', '', '']);
   assert.deepEqual(await p.locator('.exibir button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-dica')])), [['por dia', 'por dia'], ['quadro', 'quadro'], ['por estado', 'por estado']]);
@@ -320,6 +323,11 @@ async function tresExibicoes(navegador, url) {
   await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
+  const bordas = await p.evaluate(() => [
+    document.querySelector('.barra-topo .bib-marca').getBoundingClientRect().left - document.querySelector('.coluna-meus').getBoundingClientRect().left,
+    document.querySelector('.barra-topo .perfil').getBoundingClientRect().right - document.querySelector('.lista-meus-topo').getBoundingClientRect().right,
+  ]);
+  assert.ok(bordas.every((d) => Math.abs(d) <= 0.5), `o quadro na coluna da barra do topo (${bordas})`);
   await capturar(p, '10-exibir-em-quadro-claro');
   console.log('ok: o quadro tem uma coluna por estado do ciclo, e a escolha fica guardada');
 
@@ -332,6 +340,8 @@ async function tresExibicoes(navegador, url) {
   assert.match(await p.locator('.grupo-estado[data-estado="revisao"] .linha-meu-dia').innerText(), /^\p{L}{3}, \d\d\/\d\d$/u);
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.deepEqual(await p.locator('.grupo-estado').evaluateAll((g) => g.map((x) => x.dataset.estado)), ['entregue']);
+  const comecos = await p.evaluate(() => ['.fila-titulo', '.grupo-estado .dia-topo h3', '.linha-meu b'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
+  assert.equal(new Set(comecos).size, 1, `o título, o grupo e a linha começam juntos (${comecos})`);
   await capturar(p, '11-exibir-por-estado-claro');
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.equal(await p.locator('.grupo-estado').count(), 2, 'o segundo toque mostra todos de novo');

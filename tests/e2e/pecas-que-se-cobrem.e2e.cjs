@@ -35,6 +35,7 @@ const VOCAB = { programas: [{ nome: 'Novela do Vento', chaves: ['VENTO'], catego
 const COM_A_REGUA = 'roteiro-da-regua';
 const VAZIO = 'roteiro-vazio';
 const EM_PALPITE = 'roteiro-em-palpite';
+const MUITAS = 'roteiro-de-muitas-artes';
 const CINCO = ['Dora Lima', 'Mauro Wanderley', 'Wanda Matos', 'Rui Alves', 'Gil Costa'];
 const LARGURAS = [1440, 1280, 390];
 
@@ -53,6 +54,9 @@ const DOC = {
 async function semear(s) {
   const agora = new Date().toISOString();
   const grava = s.db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em, escrito) VALUES (?, ?, 'Rita Sousa', ?, ?, ?, ?, 'sendo-escrito')");
+  const trecho = (tipo, texto) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [texto] });
+  const catorze = { type: 'doc', content: Array.from({ length: 14 }, (_, i) => [trecho('locucao', fala('NESTE SÁBADO, A FINAL.')), trecho('arte', arte(`SELO ${i + 1}`, `m${i}`))]).flat() };
+  grava.run(MUITAS, RITA, JSON.stringify({ titulo: 'VENTO 7/12', programa: 'Novela do Vento', duracaoAlvoSeg: 30, duracaoModo: 'fechar' }), JSON.stringify(catorze), agora, agora);
   grava.run(COM_A_REGUA, RITA, JSON.stringify({ titulo: 'VENTO 5/12', programa: 'Novela do Vento', praca: 'SP', duracaoAlvoSeg: 30, duracaoModo: 'fechar' }), JSON.stringify(DOC), agora, agora);
   assert.equal((await fetch(`${s.api}/roteiros-escritos`, { method: 'POST', headers: de(RITA), body: JSON.stringify({ id: VAZIO }) })).status, 201);
   grava.run(EM_PALPITE, RITA, JSON.stringify({ titulo: 'VENTO 6/12', programa: 'Novela do Vento' }), JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', attrs: { tipo: 'locucao', confirmado: false }, content: [fala('NESTE SÁBADO, A FINAL.')] }] }), agora, agora);
@@ -148,6 +152,28 @@ async function regua(navegador, s, v, nome) {
   const pinos = await r.locator('.regua-pino.arte').evaluateAll((l) => l.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; }));
   await capturar(r, `regua-${nome}`);
   confere(pinos.every((pino) => !cruzam(pino, rotulo)), `${nome}: o pino da arte em cima do rótulo da duração`);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+/** Com 14 artes, nenhum pino cobre o número do vizinho, e a escala fica entre a trilha e a legenda. */
+async function pinosDaRegua(navegador, s, v, nome) {
+  const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: RITA, hash: `#/roteiros/${MUITAS}` });
+  if (!(await abrirOTempo(p))) return void (await ctx.close());
+  const r = p.locator('.regua-do-tempo >> visible=true').first();
+  await r.scrollIntoViewIfNeeded();
+  const caixas = (seletor) => r.locator(seletor).evaluateAll((l) => l.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; }));
+  const pinos = await caixas('.regua-pino.arte');
+  const [[trilho], [marca], [partes]] = [await caixas('.regua-trilho'), await caixas('.regua-marcas'), await caixas('.regua-partes')];
+  await capturar(r, `regua-14-${nome}`);
+  const rotulo = await r.locator('.regua-alvo > span').evaluate(caixaDoTexto);
+  assert.equal(pinos.length, 14, `${nome}: os 14 pinos (${pinos.length})`);
+  confere(pinos.every((pino) => !cruzam(pino, rotulo)), `${nome}: um pino em cima do rótulo da duração`);
+  confere(pinos.every((a, i) => i === 0 || a.left >= pinos[i - 1].right - 0.5), `${nome}: os pinos das artes se cobrem`);
+  confere(marca.top - trilho.bottom <= 8 && marca.bottom <= partes.top, `${nome}: a escala longe da trilha que ela mede`);
+  // na lista das artes, a bolinha de um e de dois algarismos tem a mesma largura: o texto começa no mesmo lugar
+  const larguras = await p.locator('.escrita-lado .artes.so-lista .b').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().width * 10) / 10));
+  confere(larguras.length >= 14 && new Set(larguras).size === 1, `${nome}: as bolinhas das artes em larguras diferentes (${larguras})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -300,7 +326,7 @@ async function lapide(navegador, s, v, nome) {
         for (const largura of LARGURAS) {
           const v = { estilo, modo, largura };
           const nome = `${largura}-${estilo}-${modo}`;
-          for (const caso of [nota, regua, listaEPilula, bolinhas, menuDoPalpite, lapide].filter((c) => !SO || SO.includes(c.name))) {
+          for (const caso of [nota, regua, pinosDaRegua, listaEPilula, bolinhas, menuDoPalpite, lapide].filter((c) => !SO || SO.includes(c.name))) {
             try {
               await caso(navegador, s, v, nome);
             } catch (e) {

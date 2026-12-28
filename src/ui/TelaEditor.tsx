@@ -41,6 +41,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
+import { ExportarNoMenu } from './ForaDaFolha';
 import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
@@ -579,7 +580,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
   // cortava o último cartão no pé; a mesma peça do Montar a pauta, grudada embaixo da barra do roteiro (72 px) e
   // parando acima da barra das contagens (34 px, fixa no pé) com a folga de sempre
   const lado = useRef<HTMLElement>(null);
-  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 46 });
+  // o pé é o rodapé das contagens: a lateral vai até ele, e o respiro do último cartão é o recuo dela (estilos.css)
+  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 34 });
   const arrastando = useRef(false);
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);
@@ -1751,15 +1753,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
             </button>
           )}
           {!larga && editor && <div className="menu-sep" />}
-          <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('docx')}>
-            <Selo nome="arquivo" /><span className="menu-texto"><strong>Roteiro em Word</strong><small>Padronizado, com a lista de artes no fim</small></span>
-          </button>
-          <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('json')}>
-            <Selo nome="baixar" /><span className="menu-texto"><strong>Dados (.json)</strong><small>Metadados, artes e o roteiro para reabrir</small></span>
-          </button>
-          <div className="menu-sep" />
-          <button role="menuitem" className="menu-item" onClick={() => exportarComo('lista')}><Selo nome="copiar" /><span className="menu-texto">Copiar lista de artes</span></button>
-          <button role="menuitem" className="menu-item" onClick={() => exportarComo('pdf')}><Selo nome="imprimir" /><span className="menu-texto">Imprimir ou salvar em PDF</span></button>
+          <ExportarNoMenu nome={nomeDoArquivo(meta)} exportar={(saida) => void exportarComo(saida)} />
         </div>
       )}
     </div>

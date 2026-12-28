@@ -278,6 +278,10 @@ async function noCelular(navegador, url, id) {
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
     await capturar(p, `09-lista-celular-${sufixo}`);
     await p.click('.novo-roteiro');
+    // a linha da claquete já vem com o cursor: a dica do campo não abre sozinha por cima da claquete
+    await p.waitForSelector('.etapa-linha-campo:focus');
+    await p.waitForTimeout(900);
+    assert.equal(await p.locator('.dica-lugar').count(), 0, `a claquete sem dica por cima (${sufixo})`);
     await novoRoteiroNaEscrita(p);
     await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
     await semRolagemDeLado(p, `a folha vazia no celular (${sufixo})`);
