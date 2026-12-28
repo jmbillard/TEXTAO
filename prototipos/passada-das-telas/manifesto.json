@@ -6,7 +6,6 @@
     { "id": "sessoes", "rotulo": "Filmes por sessão" },
     { "id": "roteiros", "rotulo": "Roteiros por dia" },
     { "id": "revisao", "rotulo": "Revisão" },
-    { "id": "configuracao", "rotulo": "Configuração no celular" },
     { "id": "sistema", "rotulo": "Sistema" },
     { "id": "design", "rotulo": "Design" },
     { "id": "atalhos", "rotulo": "O \"?\" dos atalhos" }
@@ -19,7 +18,7 @@
     {
       "id": "fila",
       "rotulo": "1. Fila no celular",
-      "nota": "Muda: sem pendência, o Abrir sobe para a linha do redator e do editor. Perde: nome longo quebra em duas linhas.",
+      "nota": "Muda: sem pendência, o Abrir sobe para o lado do redator e do editor. Perde: os dois nomes ficam em duas linhas.",
       "casos": [
         { "id": "comum", "rotulo": "dia comum" },
         { "id": "cheia", "rotulo": "dia cheio, nomes longos" },
@@ -39,7 +38,7 @@
     {
       "id": "roteiros",
       "rotulo": "3. Roteiros por dia",
-      "nota": "Muda: só a data da etapa atual; as outras ficam na dica de cada bolinha. Perde: o histórico inteiro à vista; no toque, a dica pede segurar.",
+      "nota": "Muda: só a data da etapa atual; todas ficam na dica da trilha (no toque, segurando o dedo). Perde: ler o histórico sem parar o mouse nela.",
       "casos": [
         { "id": "comum", "rotulo": "semana comum" },
         { "id": "cheia", "rotulo": "semana cheia, nomes longos" }
@@ -48,25 +47,15 @@
     {
       "id": "revisao",
       "rotulo": "4. Revisão no tablet",
-      "nota": "Muda: o \"salvo\" vai para o rodapé e o voltar fica na linha do título. Perde: o \"salvo\" no alto; título muito longo ainda quebra.",
+      "nota": "Muda: o voltar, o título e o \"salvo\" ficam numa linha só. Perde: a coluna do título fica mais estreita, e ele pode quebrar antes.",
       "casos": [
         { "id": "longo", "rotulo": "título longo" },
         { "id": "curto", "rotulo": "título curto" }
       ]
     },
     {
-      "id": "configuracao",
-      "rotulo": "5. Configuração no celular",
-      "nota": "Muda: \"mudar no computador\" aparece uma vez, embaixo do título. Perde: quem rola até o meio não lê o aviso no cartão.",
-      "casos": [
-        { "id": "edicao", "rotulo": "Edição" },
-        { "id": "design", "rotulo": "Design" },
-        { "id": "filmes", "rotulo": "Filmes" }
-      ]
-    },
-    {
       "id": "sistema",
-      "rotulo": "6. Sistema",
+      "rotulo": "5. Sistema",
       "nota": "Muda: à vista, só a tabela com problema; as outras abrem no \"ver tudo\". Perde: um clique para conferir uma tabela certa.",
       "casos": [
         { "id": "tudo-certo", "rotulo": "todas as tabelas achadas" },
@@ -75,7 +64,7 @@
     },
     {
       "id": "design",
-      "rotulo": "7. Design",
+      "rotulo": "6. Design",
       "nota": "Muda: a escala vem antes dos turnos. Perde: quem monta do zero vê a escala antes de ter os turnos.",
       "casos": [
         { "id": "escala", "rotulo": "escala preenchida" },
@@ -84,14 +73,15 @@
     },
     {
       "id": "atalhos",
-      "rotulo": "8. O \"?\" dos atalhos",
+      "rotulo": "7. O \"?\" dos atalhos",
       "nota": "Muda: o \"?\" sai do canto e vai para a barra do topo, à esquerda da lupa. Perde: rolando a página, ele sai de vista (a tecla ? continua valendo).",
       "casos": [
         { "id": "fila", "rotulo": "Fila" },
         { "id": "revisao", "rotulo": "Revisão" },
+        { "id": "comparar", "rotulo": "Comparar" },
         { "id": "escrita", "rotulo": "Folha de escrita" },
         { "id": "producoes", "rotulo": "Produções" },
-        { "id": "filmes", "rotulo": "Filmes (sem busca)" },
+        { "id": "filmes", "rotulo": "Filmes" },
         { "id": "design", "rotulo": "Configuração" }
       ]
     }
@@ -107,18 +97,16 @@
     { "id": "roteiros-cheia", "tela": "roteiros/cheia", "rotulo": "3. Roteiros por dia: semana cheia, nomes longos" },
     { "id": "revisao-longo", "tela": "revisao/longo", "rotulo": "4. Revisão no tablet: título longo" },
     { "id": "revisao-curto", "tela": "revisao/curto", "rotulo": "4. Revisão no tablet: título curto" },
-    { "id": "configuracao-edicao", "tela": "configuracao/edicao", "rotulo": "5. Configuração no celular: Edição" },
-    { "id": "configuracao-design", "tela": "configuracao/design", "rotulo": "5. Configuração no celular: Design" },
-    { "id": "configuracao-filmes", "tela": "configuracao/filmes", "rotulo": "5. Configuração no celular: Filmes" },
-    { "id": "sistema-tudo-certo", "tela": "sistema/tudo-certo", "rotulo": "6. Sistema: todas as tabelas achadas" },
-    { "id": "sistema-com-problema", "tela": "sistema/com-problema", "rotulo": "6. Sistema: duas com problema" },
-    { "id": "design-escala", "tela": "design/escala", "rotulo": "7. Design: escala preenchida" },
-    { "id": "design-do-zero", "tela": "design/do-zero", "rotulo": "7. Design: sem turnos ainda" },
-    { "id": "atalhos-fila", "tela": "atalhos/fila", "rotulo": "8. O \"?\" dos atalhos: Fila" },
-    { "id": "atalhos-revisao", "tela": "atalhos/revisao", "rotulo": "8. O \"?\" dos atalhos: Revisão" },
-    { "id": "atalhos-escrita", "tela": "atalhos/escrita", "rotulo": "8. O \"?\" dos atalhos: Folha de escrita" },
-    { "id": "atalhos-producoes", "tela": "atalhos/producoes", "rotulo": "8. O \"?\" dos atalhos: Produções" },
-    { "id": "atalhos-filmes", "tela": "atalhos/filmes", "rotulo": "8. O \"?\" dos atalhos: Filmes (sem busca)" },
-    { "id": "atalhos-design", "tela": "atalhos/design", "rotulo": "8. O \"?\" dos atalhos: Configuração" }
+    { "id": "sistema-tudo-certo", "tela": "sistema/tudo-certo", "rotulo": "5. Sistema: todas as tabelas achadas" },
+    { "id": "sistema-com-problema", "tela": "sistema/com-problema", "rotulo": "5. Sistema: duas com problema" },
+    { "id": "design-escala", "tela": "design/escala", "rotulo": "6. Design: escala preenchida" },
+    { "id": "design-do-zero", "tela": "design/do-zero", "rotulo": "6. Design: sem turnos ainda" },
+    { "id": "atalhos-fila", "tela": "atalhos/fila", "rotulo": "7. O \"?\" dos atalhos: Fila" },
+    { "id": "atalhos-revisao", "tela": "atalhos/revisao", "rotulo": "7. O \"?\" dos atalhos: Revisão" },
+    { "id": "atalhos-comparar", "tela": "atalhos/comparar", "rotulo": "7. O \"?\" dos atalhos: Comparar" },
+    { "id": "atalhos-escrita", "tela": "atalhos/escrita", "rotulo": "7. O \"?\" dos atalhos: Folha de escrita" },
+    { "id": "atalhos-producoes", "tela": "atalhos/producoes", "rotulo": "7. O \"?\" dos atalhos: Produções" },
+    { "id": "atalhos-filmes", "tela": "atalhos/filmes", "rotulo": "7. O \"?\" dos atalhos: Filmes" },
+    { "id": "atalhos-design", "tela": "atalhos/design", "rotulo": "7. O \"?\" dos atalhos: Configuração" }
   ]
 }

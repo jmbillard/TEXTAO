@@ -4,23 +4,30 @@
 /* Filmes por sessão: cada faixa com a largura dos filmes dela, e as que cabem ficam na mesma linha */
 .filmes-sessoes.lado-a-lado { flex-flow: row wrap; align-items: flex-start; gap: 18px 24px; }
 .filmes-sessoes.lado-a-lado > .faixa-sessao { max-width: 100%; }
+/* o título mais largo que os filmes não alarga a faixa deles */
+.filmes-sessoes.lado-a-lado ul { width: fit-content; max-width: 100%; }
 
-/* Revisão: o voltar na linha do título, que quebra dentro da coluna dele; o "salvo" abre o rodapé */
+/* Roteiros por dia: a dica da trilha, uma data por linha */
+.dica-texto { white-space: pre-line; }
+
+/* Revisão: o voltar, o título (que quebra dentro da coluna dele) e o "salvo" na mesma linha; a marca guarda a largura do
+   "salvando", para a troca não requebrar o título */
 .topo-esq.numa-linha:has(.trilha) { flex-wrap: nowrap; }
-.topo-esq.numa-linha > .aberto-voltar { flex: none; }
-@media (max-width: 900px) { .estatisticas:has(> .salvo-no-rodape) > span { padding-inline: 9px; } }
-.estatisticas > .salvo-no-rodape { padding-left: 0; }
-.salvo-no-rodape > .marca-de-salvo { padding: 0; border: 0; align-items: center; font-size: 12px; }
+.topo-esq.numa-linha > :is(.aberto-voltar, .marca-de-salvo) { flex: none; }
+.topo-esq.numa-linha > .marca-de-salvo { min-width: 78px; }
 
-/* O "?" dos atalhos na barra do topo, à esquerda da lupa: ela e o perfil ficam onde estão */
-.lugar-dos-atalhos { flex: none; display: inline-flex; }
-.lugar-dos-atalhos > .botao-atalhos { position: relative; inset: auto; z-index: auto; }
-.cad-topo > .lugar-dos-atalhos { justify-self: end; }
+/* O "?" dos atalhos na barra do topo, à esquerda da lupa: ela e o perfil ficam onde estão. Na tela
+   sem busca, ele fica no lugar guardado da lupa */
+.lugar-dos-atalhos { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; }
+.lugar-dos-atalhos > .botao-atalhos { position: relative; inset: auto; z-index: auto; background: none; box-shadow: none; }
+.cad-topo:has(> .lugar-dos-atalhos) { max-width: none; }
+.cad-topo > .lugar-dos-atalhos { justify-self: end; margin-block: -4px; }
 
 @media (max-width: 600px) {
   /* Fila: sem pendência, o botão sobe para a linha do redator e do editor */
   .ficha.acoes-na-linha { grid-template-areas: 'marca claquete claquete' '. gente acoes'; }
   .ficha.acoes-na-linha > :is(.ficha-gente, .ficha-acoes) { align-self: center; }
+  .ficha.acoes-na-linha > .ficha-gente { flex-direction: column; }
   .ficha.acoes-na-linha > .ficha-acoes { padding-top: 0; }
   .lugar-dos-atalhos { display: none; }
 }

@@ -103,10 +103,10 @@ export function LupaDoTopo() {
   const opcoes = ctx?.opcoes;
   return (
     <>
-    <LugarDosAtalhos />
-    <span className={`lupa-do-topo${opcoes ? '' : ' sem-busca'}`} aria-hidden={opcoes ? undefined : true}>
-      {ctx && opcoes && <BuscaNaLupa className="lupa-da-barra" valor={ctx.valor} mudar={(v) => ctx.mudar(ctx.dono, v)} ativa={opcoes.ativa} dica={opcoes.dica} rotulo={opcoes.rotulo} />}
-    </span>
+      {opcoes && <LugarDosAtalhos />}
+      <span className={`lupa-do-topo${opcoes ? '' : ' sem-busca'}`}>
+        {ctx && opcoes ? <BuscaNaLupa className="lupa-da-barra" valor={ctx.valor} mudar={(v) => ctx.mudar(ctx.dono, v)} ativa={opcoes.ativa} dica={opcoes.dica} rotulo={opcoes.rotulo} /> : <LugarDosAtalhos />}
+      </span>
     </>
   );
 }

@@ -23,7 +23,7 @@ vi.mock('../src/dados/armazenamento', async (original) => ({
 }));
 vi.mock('../src/ui/VisorPdf', () => ({ VisorPdf: () => null }));
 vi.mock('../src/ui/VisorOriginal', () => ({ VisorOriginal: () => null, ehDocx: () => false }));
-vi.mock('../src/ui/Atalhos', () => ({ Atalhos: () => null }));
+vi.mock('../src/ui/Atalhos', () => ({ Atalhos: () => null, LugarDosAtalhos: () => null }));
 
 const roteiro = (id: string, meta: Partial<Meta> = {}): Roteiro => ({
   id, meta: { ...metaVazia(), claquete: 'FESTA 6/12', ...meta }, doc: { type: 'doc', content: [] }, revisao: 1, criadoEm: '2026-12-01T12:00:00Z', atualizadoEm: '2026-12-01T12:00:00Z',

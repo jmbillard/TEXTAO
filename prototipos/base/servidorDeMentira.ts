@@ -17,21 +17,20 @@ class RelogioDaCena extends DE_VERDADE {
   static override now = () => AGORA + (DE_VERDADE.now() - abriuEm);
 }
 
-/** As respostas de uma cena: "GET /api/…" (com ou sem a busca do endereço) → o corpo. */
+/** As respostas de uma cena: "GET /api/…" (com ou sem a busca do endereço) → o corpo, ou a função que o dá a partir do
+    endereço e do que foi enviado (a mudança que a tela lê de volta). */
 export type Respostas = Record<string, unknown>;
 let respostas: Respostas = {};
 export const responderCom = (novas: Respostas) => void (respostas = novas);
 
 const responder = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
 
-const buscarDeVerdade = window.fetch.bind(window);
 const buscarDeMentira: typeof fetch = async (pedido, init) => {
   const endereco = typeof pedido === 'string' ? pedido : pedido instanceof URL ? pedido.href : pedido.url;
-  if (!endereco.startsWith('/api')) return buscarDeVerdade(pedido, init);
   const metodo = init?.method ?? 'GET';
   const [caminho] = endereco.split('?');
   const corpo = respostas[`${metodo} ${endereco}`] ?? respostas[`${metodo} ${caminho}`];
-  if (corpo !== undefined) return responder(corpo);
+  if (corpo !== undefined) return responder(typeof corpo === 'function' ? corpo(new URL(endereco, 'http://cena'), init?.body ? JSON.parse(String(init.body)) : null) : corpo);
   return metodo === 'GET' ? responder({ erro: 'fora da cena' }, 404) : responder({ ok: true });
 };
 

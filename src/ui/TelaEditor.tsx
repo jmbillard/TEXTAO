@@ -567,8 +567,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
   const [medida, setMedida] = useState(0);
   // o celular (até 600px): uma página só, com a claquete e o "Para revisar" recolhíveis e o texto só de leitura
   const celular = useTelaDeCelular();
-  // a passada das telas: o "salvo" no rodapé, como na folha de escrita (no celular ele não aparece, como hoje)
-  const salvoNoRodape = usePassada('revisao') && !celular;
+  // a passada das telas: o voltar, o título e o "salvo" na mesma linha
+  const numaLinha = usePassada('revisao');
   // a claquete recolhe como a da escrita; a escolha fica neste navegador (de começo, aberta no computador e recolhida no celular)
   const [claqueteRecolhida, alternarAClaquete] = useRecolhidoNoNavegador('promeiro:revisao.claquete', !celular);
   const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
@@ -1834,14 +1834,14 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
           </>
         ) : (
           <>
-            <div className={`topo-esq${salvoNoRodape ? ' numa-linha' : ''}`}>
+            <div className={`topo-esq${numaLinha ? ' numa-linha' : ''}`}>
               <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} />
               {tituloNoTopo}
               {leitura ? (
                 <span className="salvo so-leitura">
                   <Icone nome="olho" tam={13} /> só leitura
                 </span>
-              ) : !salvoNoRodape && (
+              ) : (
                 // o salvo na bolinha (#331), o mesmo da folha de escrita: nunca um ✓
                 <MarcaDeSalvo marca={salvo ? 'salvo' : 'salvando'} />
               )}
@@ -2099,7 +2099,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
           {botaoPrincipal}
         </footer>
       ) : (
-        <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} salvo={salvoNoRodape && !leitura && <MarcaDeSalvo marca={salvo ? 'salvo' : 'salvando'} />} />
+        <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
       {resumoDoEnviar && botao.acao === 'mandar' && (
@@ -2133,7 +2133,7 @@ const quandoSubiu = (iso: string) => {
 const PALAVRAS_POR_PAGINA = 250;
 
 /** Rodapé com os números do roteiro, atualizados enquanto se edita. */
-function Estatisticas({ saida, complexidade, paginas, original, salvo }: { saida: Saida; complexidade: Complexidade; paginas?: number; original?: Roteiro['original']; /** a marca de salvo, no começo do rodapé */ salvo?: ReactNode }) {
+function Estatisticas({ saida, complexidade, paginas, original }: { saida: Saida; complexidade: Complexidade; paginas?: number; original?: Roteiro['original'] }) {
   // as artes a produzir, como o cabeçalho da lista e o checklist (a repetida conta uma vez; a que já existe e a que não
   // vai ser produzida não contam)
   const nArtes = quantasAProduzir(saida);
@@ -2145,7 +2145,6 @@ function Estatisticas({ saida, complexidade, paginas, original, salvo }: { saida
   const formato = original?.nome.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   return (
     <footer className="estatisticas" aria-label="Números do roteiro">
-      {salvo && <span className="salvo-no-rodape">{salvo}</span>}
       <span><b>{numero(total)}</b> {total === 1 ? 'palavra' : 'palavras'}</span>
       <span><b>{numero(locucao)}</b> na locução</span>
       <span className="tempo">≈ <b>{duracaoLegivel(saida.roteiro.duracaoEstimadaSeg)}</b> de leitura</span>

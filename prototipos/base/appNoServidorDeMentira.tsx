@@ -26,7 +26,8 @@ export function AppDeMentira({ hash, dados, embrulho = (app) => app }: { hash: s
     responderCom(dados);
     irAoEndereco(hash);
   }, [hash, dados]);
-  useEffect(() => scrollTo(0, 0), [hash, dados]);
+  // o scrollTo dos navegadores novos devolve uma promessa, que não pode virar a limpeza do efeito
+  useEffect(() => void scrollTo(0, 0), [hash, dados]);
   return (
     <>
       {embrulho(<App key={hash} />)}

@@ -86,19 +86,14 @@ function LixoDoRoteiro({ r, descarte }: { r: Resumo; descarte?: Descarte }) {
   );
 }
 
-/** A frase com a data de cada passo do ciclo; vazia no passo sem data. */
-const frasesDaTrilha = (ciclo: CicloDoRoteiro) => ciclo.passos.map((p) => frasesDoCiclo([p], { trello: temConector('trello') })[0] ?? '');
-
 /** Um ponto por passo do ciclo (os de antes do PROMeiro, vazados), ligados por um traço. */
-function TrilhaDoCiclo({ ciclo, comDatas = false }: { ciclo: CicloDoRoteiro; /** a data de cada passo na dica da bolinha dele (e no nome da trilha, para o leitor de tela) */ comDatas?: boolean }) {
-  const datas = comDatas ? frasesDaTrilha(ciclo) : [];
-  const ditas = datas.filter(Boolean).join(', ');
+function TrilhaDoCiclo({ ciclo }: { ciclo: CicloDoRoteiro }) {
   return (
-    <span className="trilha-ciclo" {...(ditas ? { role: 'img', 'aria-label': ditas } : { 'aria-hidden': true })}>
+    <span className="trilha-ciclo" aria-hidden="true">
       {ciclo.passos.map((p, i) => (
         <span key={p.id} className="trilha-passo">
           {i > 0 && <u className={p.situacao === 'feito' || p.situacao === 'agora' ? 'feito' : ''} />}
-          <i className={p.situacao} title={datas[i] || undefined} />
+          <i className={p.situacao} />
         </span>
       ))}
     </span>
@@ -134,11 +129,11 @@ const aprovaRoteiro = () => permissoesDeQuemUsa().includes('aprovar-roteiro');
 
 const nomeDoEstado = (id: Estado) => CICLO.find((c) => c.id === id)?.nome ?? '';
 
-/** A trilha curta do ciclo e o nome do estado. */
-function EstadoDoCiclo({ ciclo, comDatas }: { ciclo: CicloDoRoteiro; comDatas?: boolean }) {
+/** A trilha curta do ciclo e o nome do estado; `datas`, a dica dos dois (as datas que a ficha não mostra). */
+function EstadoDoCiclo({ ciclo, datas }: { ciclo: CicloDoRoteiro; datas?: string }) {
   return (
-    <span className="estado-ciclo">
-      <TrilhaDoCiclo ciclo={ciclo} comDatas={comDatas} />
+    <span className="estado-ciclo" title={datas || undefined}>
+      <TrilhaDoCiclo ciclo={ciclo} />
       <b className={`estado-nome e-${ciclo.estado}`}>{nomeDoEstado(ciclo.estado)}</b>
     </span>
   );
@@ -371,12 +366,13 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const contaDasArtes = (r: MeuRoteiro) => (r.nArtes ? plural(r.nArtes, 'arte', 'artes') : '');
   // agruparPorDia devolve os resumos; o ciclo vem do roteiro lido
   const porId = new Map(lidos.map((r) => [r.id, r]));
-  // a passada das telas: só a data da etapa atual; as outras, na dica de cada bolinha
+  // a passada das telas: só a data da etapa atual; todas, na dica da trilha
   const ficha = (resumo: Resumo) => {
     // o que está saindo (a vaga fechando, #231) já não está na lista: vale o que a vaga guardou
     const r = (porId.get(resumo.id) ?? resumo) as MeuRoteiro;
-    const osDaFicha = soAAtual ? r.ciclo?.passos.filter((p) => p.situacao === 'agora') : r.ciclo?.passos;
-    const passos = osDaFicha ? frasesDoCiclo(osDaFicha, { trello: temConector('trello') }) : [];
+    const frases = (lista: CicloDoRoteiro['passos'] = []) => frasesDoCiclo(lista, { trello: temConector('trello') });
+    const todos = frases(r.ciclo?.passos);
+    const passos = soAAtual ? frases(r.ciclo?.passos.filter((p) => p.situacao === 'agora')) : todos;
     return (
       <div className="ficha ficha-minha" data-estado={r.ciclo?.estado} {...abreCom(r)}>
         <span className="ficha-claquete">
@@ -392,7 +388,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
         </span>
         {r.ciclo && (
           <span className="ficha-ciclo">
-            <EstadoDoCiclo ciclo={r.ciclo} comDatas={soAAtual} />
+            <EstadoDoCiclo ciclo={r.ciclo} datas={soAAtual && todos.length > passos.length ? todos.join('\n') : ''} />
             {passos.length > 0 && (
               <small className="passos-ciclo com-pontos">
                 {passos.map((f) => (

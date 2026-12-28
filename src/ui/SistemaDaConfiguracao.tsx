@@ -70,7 +70,19 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
   const guardaAsCertas = usePassada('sistema');
   const [todas, setTodas] = useState(false);
   const comProblema = (nome: string) => conexoes.avisos.some((a) => a.tabela === nome);
-  const tabelas = guardaAsCertas && !todas ? conexoes.tabelas.filter((t) => comProblema(t.nome)) : conexoes.tabelas;
+  const aVista = guardaAsCertas ? conexoes.tabelas.filter((t) => comProblema(t.nome)) : conexoes.tabelas;
+  const certas = guardaAsCertas ? conexoes.tabelas.filter((t) => !comProblema(t.nome)) : [];
+  const linhas = (tabelas: typeof conexoes.tabelas) =>
+    tabelas.map((t) => {
+      const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
+      return (
+        <div className={`cfg-tudo-l ${comProblema(t.nome) ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
+          <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>
+          <span className="cfg-tudo-valor">{t.id ? <code>{t.pg || t.nomeLido}</code> : <em>{t.problema === 'dobro' ? 'em dobro' : doMapa?.opcional ? 'não há (não é usada)' : 'não achada'}</em>}</span>
+          <span className="cfg-tudo-como">{t.id ? COMO_A_TABELA[t.como] : ''}</span>
+        </div>
+      );
+    });
   const achadas = conexoes.tabelas.filter((t) => t.id).length;
   // #436: só o conector configurado tem linha, resumo e ajuda; sem nenhum, a seção nem aparece (`secoesDoSistema`)
   const tem = conectoresLidos(conexoes.conectores);
@@ -84,7 +96,7 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
       ajuda={ajudaDasConexoes(tem)}
       cor={conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}
       resumo={resumo}
-      extra={guardaAsCertas && conexoes.tabelas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
+      extra={certas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
     >
       {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
       {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
@@ -123,24 +135,19 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
           )}
         </div>
       )}
-      {tabelas.length > 0 && (
-        <div className="cfg-parte">
-          <h3>Tabelas da base</h3>
-          <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
-            {tabelas.map((t) => {
-              const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
-              const aviso = comProblema(t.nome);
-              return (
-                <div className={`cfg-tudo-l ${aviso ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
-                  <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>
-                  <span className="cfg-tudo-valor">{t.id ? <code>{t.pg || t.nomeLido}</code> : <em>{t.problema === 'dobro' ? 'em dobro' : doMapa?.opcional ? 'não há (não é usada)' : 'não achada'}</em>}</span>
-                  <span className="cfg-tudo-como">{t.id ? COMO_A_TABELA[t.como] : ''}</span>
-                </div>
-              );
-            })}
+      <Vagas itens={aVista.length || (todas && certas.length) ? ['tabelas'] : []} chave={(k) => k}>
+        {() => (
+          <div className="cfg-parte">
+            <h3>Tabelas da base</h3>
+            <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
+              {linhas(aVista)}
+              <Vagas itens={todas && certas.length ? ['certas'] : []} chave={(k) => k}>
+                {() => linhas(certas)}
+              </Vagas>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Vagas>
     </SecaoDaConfiguracao>
   );
 }
