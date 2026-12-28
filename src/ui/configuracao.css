@@ -652,6 +652,8 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-tp-linha.marcada { background: var(--ultra-suave); }
 .cfg-tp-corpo > .vaga-y:last-child .cfg-tp-linha { border-radius: 0 0 13px 13px; }
 .cfg-tp-corpo .vazio-a-mao, .cfg-tp-corpo .nada-na-busca { padding: 14px 18px; margin: 0; }
+/* o vazio solto no corpo do cartão começa na borda do conteúdo, como o resto dele */
+.cfg-secao-corpo > .vazio-a-mao { padding-inline: 0; }
 .cfg-tp-linha > span { min-width: 0; }
 .c-nome { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .c-nome b { font-weight: 600; overflow-wrap: break-word; }

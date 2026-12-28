@@ -97,6 +97,8 @@
 
 /* o fim da lista */
 .pd-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+/* o texto na borda do conteúdo, a mesma do botão embaixo */
+.pd-fim > .vazio-a-mao { padding-inline: 0; }
 
 /* o pé guarda o lugar da caixinha do desfazer: ela nunca fica por cima de um botão ou da lista */
 .pd-pe { position: sticky; bottom: 0; z-index: 15; height: var(--pd-pe); background: var(--mesa); transition: height var(--medio) var(--suave); }

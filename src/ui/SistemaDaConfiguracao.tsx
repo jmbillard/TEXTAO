@@ -267,6 +267,9 @@ export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema })
               ))}
             </ul>
           )}
+          {aviso.quadroAchado && (
+            <p className="cfg-carga-porque">O quadro {aviso.quadroAchado} foi achado pela lista de uma praça. O aviso só liga com o id dele em TRELLO_QUADRO.</p>
+          )}
           {/* o que não é variável (o quadro) se escolhe na própria Configuração */}
           {outras.length > 0 && <p className="cfg-carga-porque">Falta {outras.join(' e ')}.</p>}
         </div>

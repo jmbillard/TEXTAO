@@ -21,7 +21,7 @@ afterEach(() => {
   caixa.remove();
 });
 
-const montar = (aviso: { ligado: boolean; faltam: string[] }) => act(() => raiz.render(createElement(AvisoDoTrelloCurto, { aviso })));
+const montar = (aviso: { ligado: boolean; faltam: string[]; quadroAchado?: string }) => act(() => raiz.render(createElement(AvisoDoTrelloCurto, { aviso })));
 
 describe('o aviso do Trello no Sistema (#386)', () => {
   it('ligado sem o webhook: diz que está ligado, mas sem o webhook, e o que falta', () => {
@@ -38,6 +38,13 @@ describe('o aviso do Trello no Sistema (#386)', () => {
     expect(caixa.querySelector('[data-falta]')).toBeNull();
     expect(caixa.textContent).not.toMatch(/Falta no Portainer/);
     expect(caixa.textContent).toContain('Falta o quadro do Trello (Configuração › Conexões).');
+  });
+
+  it('o quadro achado pela lista: diz que foi achado e que o aviso só liga com TRELLO_QUADRO, sem dizer que falta o quadro', () => {
+    montar({ ligado: true, faltam: ['TRELLO_QUADRO'], quadroAchado: 'Arte · Promo' });
+    expect([...caixa.querySelectorAll('[data-falta]')].map((e) => e.textContent)).toEqual(['TRELLO_QUADRO']);
+    expect(caixa.textContent).toContain('O quadro Arte · Promo foi achado pela lista de uma praça. O aviso só liga com o id dele em TRELLO_QUADRO.');
+    expect(caixa.textContent).not.toContain('Falta o quadro');
   });
 
   it('ligado e completo: quieto, com o webhook', () => {

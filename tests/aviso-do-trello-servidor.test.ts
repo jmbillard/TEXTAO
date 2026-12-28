@@ -64,6 +64,8 @@ function trelloFalso(webhooks: Webhook[] = [], acoes: Acao[] = [], membros: { id
     pedidos.push(`${metodo} ${rota}`);
     if (metodo === 'GET' && rota === '/tokens/t/webhooks') return ok(webhooks);
     if (metodo === 'GET' && rota === `/lists/${LISTA_DO_QUADRO}`) return ok({ idBoard: QUADRO_DA_LISTA });
+    if (metodo === 'GET' && rota === `/boards/${QUADRO_DA_LISTA}`) return ok({ name: 'Quadro da lista' });
+    if (metodo === 'GET' && [`/boards/${QUADRO_DA_LISTA}/lists`, `/boards/${QUADRO_DA_LISTA}/customFields`, `/boards/${QUADRO_DA_LISTA}/labels`].includes(rota)) return ok([]);
     if (metodo === 'GET' && rota === `/boards/${QUADRO}/members`) return ok(membros);
     if (metodo === 'GET' && rota === `/boards/${QUADRO}/actions`) {
       const p = url.searchParams;
@@ -593,11 +595,13 @@ describe('ligado sem o webhook (#386): o Sistema avisa o que falta, e nada volta
     expect(await app.relerAProducao()).toBeNull();
   });
 
-  it('sem TRELLO_QUADRO, vale o quadro que as Conexões mostram (o da lista de uma praça): nada falta e o webhook é registrado nele', async () => {
+  it('sem TRELLO_QUADRO, com o quadro achado pela lista de uma praça: nada é criado no Trello, e o Sistema pede a variável', async () => {
     const { TRELLO_QUADRO: _q, ...env } = ENV as Record<string, string>;
-    const { chefe, falso } = await comServidor({ env: { ...env, TRELLO_LISTA: LISTA_DO_QUADRO } });
-    expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: [] });
-    expect(falso.webhooks.map((w) => [w.callbackURL, w.idModel])).toEqual([[CALLBACK, QUADRO_DA_LISTA]]);
+    const { app, chefe, falso } = await comServidor({ env: { ...env, TRELLO_LISTA: LISTA_DO_QUADRO } });
+    expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: ['TRELLO_QUADRO'], quadroAchado: 'Quadro da lista' });
+    expect(await app.garantirOAviso()).toBeNull();
+    expect(falso.pedidos.filter((p) => !p.startsWith('GET '))).toEqual([]);
+    expect(falso.webhooks).toEqual([]);
   });
 
   it('com tudo configurado, ligado e nada falta', async () => {
