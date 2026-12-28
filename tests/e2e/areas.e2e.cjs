@@ -667,15 +667,13 @@ async function comFilmes(navegador, url, opcoes, estado) {
 
 /* ---------- a faixa dos estados e o topo das áreas (#238) ---------- */
 
-/** A faixa dos estados (por estado) sem nada por cima de nada: os estados entre si e dentro da faixa, a frase de ajuda
-    embaixo dela, os rótulos inteiros. */
+/** A faixa dos estados (por estado) sem nada por cima de nada: os estados entre si e dentro da faixa, os rótulos inteiros. */
 const naFaixa = (p) =>
   sobreposicoes(p, [
-    { onde: 'faixa e frase', filhos: '.faixa-do-ciclo' },
     { onde: 'faixa e lista', filhos: '.meus-roteiros' },
     { onde: 'estados', bloco: '.faixa-ciclo', itens: ':scope > .seg-ciclo' },
     { onde: 'número e rótulo', bloco: '.seg-ciclo', itens: ':scope > *' },
-    { onde: 'rótulos', inteiros: '.seg-ciclo > span, .seg-ciclo > b, .faixa-nota' },
+    { onde: 'rótulos', inteiros: '.seg-ciclo > span, .seg-ciclo > b' },
   ]);
 
 /** No Redator e no Editor, em todos os tamanhos e nos dois temas: a faixa sem sobreposição e sem corte; os caminhos

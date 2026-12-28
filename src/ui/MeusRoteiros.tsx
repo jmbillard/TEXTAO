@@ -464,8 +464,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   );
   const porEstado = (
     <>
-      {/* a faixa e a frase de ajuda num bloco só (#238): a frase embaixo, com espaço, sem nada por cima */}
-      <div className="faixa-do-ciclo">
       <div className={`faixa-ciclo${area === 'redator' ? ' com-escrevendo' : ''}`}>
         {estadosDaArea.map((c) => (
           <button key={c.id} type="button" className="seg-ciclo" data-estado={c.id} aria-pressed={soEstado === c.id} onClick={() => setSoEstado((e) => (e === c.id ? null : c.id))}>
@@ -473,8 +471,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
             <span>{c.nome}</span>
           </button>
         ))}
-      </div>
-      <p className="faixa-nota">O ciclo de um roteiro, da esquerda para a direita. Toque num estado para ver só ele.</p>
       </div>
       {estadosDaArea.filter((c) => !soEstado || soEstado === c.id).map((c) => {
         const deles = doEstado(roteiros, c.id);
