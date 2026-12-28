@@ -47,7 +47,10 @@
   margin: 62px auto 12px; padding: 12px 18px; box-shadow: var(--sombra-menu);
 }
 @media (max-width: 600px) {
-  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: 62px; margin-top: 58px; max-width: calc(100% - 24px); }
+  /* no celular, sem vazio em cima: a faixa no alto, as ferramentas logo abaixo (também ao rolar) e a folha em seguida */
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: calc(6px + env(safe-area-inset-top, 0px)); margin-top: 6px; max-width: calc(100% - 24px); }
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha ~ .escrita { padding-top: 0; }
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha ~ .escrita .dock-faixa-caixa { top: calc(var(--alto-da-faixa, 0px) + 12px + env(safe-area-inset-top, 0px)); margin-inline: 12px; border-radius: 14px; }
   .faixa-mudancas { margin-left: auto; }
 }
 

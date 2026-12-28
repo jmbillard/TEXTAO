@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { agirNaAprovacao, lerAprovacao } from '../dados/armazenamento';
@@ -145,6 +145,18 @@ export function FaixaDaAprovacao({
   const [reprovando, setReprovando] = useState<DOMRect | null>(null);
   const [perguntando, setPerguntando] = useState(false);
   const estado = a?.estado;
+  const [faixa, setFaixa] = useState<HTMLDivElement | null>(null);
+  // na Folha do celular, a faixa de ferramentas para logo abaixo desta: a altura vai para a página (aprovacao.css)
+  useLayoutEffect(() => {
+    const pagina = faixa?.parentElement;
+    if (!naFolha || !faixa || !pagina) return;
+    const olho = new ResizeObserver(() => pagina.style.setProperty('--alto-da-faixa', `${faixa.offsetHeight}px`));
+    olho.observe(faixa);
+    return () => {
+      olho.disconnect();
+      pagina.style.removeProperty('--alto-da-faixa');
+    };
+  }, [faixa, naFolha]);
   // o estado que mudou (outra pessoa aprovou ou reprovou) fecha a pergunta
   useEffect(() => setPerguntando(false), [estado]);
   const botaoReprovar = useRef<HTMLButtonElement>(null);
@@ -164,7 +176,7 @@ export function FaixaDaAprovacao({
   );
   const perguntaAberta = perguntando && !!anterior;
   return (
-    <div className={`escrita-so-lendo escrita-aprovacao${naFolha ? ' na-folha' : ''}`} data-aprovacao={a.estado} role="status">
+    <div ref={setFaixa} className={`escrita-so-lendo escrita-aprovacao${naFolha ? ' na-folha' : ''}`} data-aprovacao={a.estado} role="status">
       <BolinhaDeEstado estado={BOLINHA[a.estado]} tam="ficha" />
       <span className="escrita-aprovacao-texto">
         <b>{NOME_DA_APROVACAO[a.estado]}</b>
@@ -297,6 +309,7 @@ function BalaoDeReprovar({ ancora, comentariosAbertos, agindo, reprovar, fechar 
       semLista
       busca={false}
       largura={340}
+      noPeNoCelular
       ancora={ancora}
       opcoes={[]}
       candidatos={[]}

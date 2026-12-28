@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { umEnterPorDecisao } from './ConfirmarApagar';
+import { useTecladoNaTela } from './tecladoNaTela';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
@@ -327,6 +328,8 @@ export function BalaoDeEscolha({
   const achadas = limite ? todas.slice(0, limite) : todas;
   const vistas = comLivre ? [...achadas, daBusca] : achadas;
   const folhaQueSobe = noPeNoCelular && !dentro && window.innerWidth <= 600;
+  // o teclado do aparelho cobre o pé da janela sem encolhê-la: a folha sobe o que ele cobre e cabe no que sobra
+  const coberto = useTecladoNaTela(folhaQueSobe);
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
   const noPe = !!evitar && !aoLado;
   // ao lado da faixa, o balão desce até o alto dela, sem passar do chão (a altura só se sabe depois de montar), e
@@ -406,7 +409,7 @@ export function BalaoDeEscolha({
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
   // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe
-    ? { position: 'fixed', left: FOLGA_DO_BALAO, right: FOLGA_DO_BALAO, top: 'auto', bottom: `calc(${FOLGA_DO_BALAO}px + var(--sobe-do-desfazer, 0px))`, width: 'auto', maxHeight: '70vh' }
+    ? { position: 'fixed', left: FOLGA_DO_BALAO, right: FOLGA_DO_BALAO, top: 'auto', bottom: `calc(${FOLGA_DO_BALAO + coberto}px + var(--sobe-do-desfazer, 0px))`, width: 'auto', maxHeight: coberto ? `calc(var(--altura-visivel) - ${2 * FOLGA_DO_BALAO}px)` : '70vh' }
     : dentro
     ? naCaixa
     : aoLado

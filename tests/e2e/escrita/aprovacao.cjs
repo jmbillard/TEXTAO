@@ -458,6 +458,46 @@ async function principal() {
       await cel.p.waitForSelector('.pagina-escrita.modo-folha');
       await cel.p.waitForSelector('.polegar-do-aprovador .escrita-aprovar');
       assert.equal(await faixa(cel.p).locator('.escrita-aprovar').count(), 0, 'os botões saem da faixa');
+      // sem vazio em cima da faixa nem entre ela e as ferramentas, e rolando as ferramentas seguem embaixo dela, à vista
+      const alto = () =>
+        cel.p.evaluate(() => {
+          const r = (s) => document.querySelector(s).getBoundingClientRect();
+          const [f, d] = [r('.escrita-aprovacao.na-folha'), r('.pagina-escrita .dock-faixa-caixa')];
+          return { faixa: f.top, vao: d.top - f.bottom };
+        });
+      let m = await alto();
+      assert.ok(m.faixa <= 8 && m.vao >= 0 && m.vao <= 16, `parada, sem vazios (${JSON.stringify(m)})`);
+      await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await rolagemParada(cel.p);
+      m = await alto();
+      assert.ok(m.faixa <= 8 && m.vao >= 0 && m.vao <= 16, `rolada, as ferramentas fora de baixo da faixa (${JSON.stringify(m)})`);
+      await cel.p.evaluate(() => window.scrollTo(0, 0));
+      await rolagemParada(cel.p);
+      // o Reprovar inteiro na tela, também com o teclado do aparelho aberto (ele encolhe só a parte visível)
+      const balao = () =>
+        cel.p.evaluate(() => {
+          const b = document.querySelector('.escrita-balao-reprovar').getBoundingClientRect();
+          return { topo: b.top, base: b.bottom, visivel: visualViewport.height, rolou: scrollY };
+        });
+      await cel.p.locator('.polegar-do-aprovador .escrita-reprovar').tap();
+      await cel.p.waitForSelector('.escrita-balao-reprovar textarea:focus');
+      await cel.p.waitForFunction(() => !document.querySelector('.escrita-balao-reprovar').getAnimations().length);
+      let b = await balao();
+      assert.ok(b.topo >= 0 && b.base <= b.visivel && b.rolou === 0, `o balão do Reprovar inteiro na tela (${JSON.stringify(b)})`);
+      await cel.p.evaluate(() => {
+        Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight - 320 });
+        visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await cel.p.waitForFunction(() => document.querySelector('.escrita-balao-reprovar').getBoundingClientRect().bottom <= visualViewport.height);
+      b = await balao();
+      assert.ok(b.topo >= 0, `com o teclado, o balão cabe no que se vê (${JSON.stringify(b)})`);
+      await capturar(cel.p, `10a-reprovar-com-teclado-celular-${tema === 'dark' ? 'escuro' : 'claro'}`);
+      await cel.p.evaluate(() => {
+        delete visualViewport.height;
+        visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await cel.p.locator('.escrita-reprovar-pe .botao-texto').tap();
+      await cel.p.waitForSelector('.escrita-balao-reprovar', { state: 'detached' });
       await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await rolagemParada(cel.p);
       const pe = await cel.p.evaluate(() => ({ barra: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().top, base: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom, texto: [...document.querySelectorAll('.texto-escrita > p')].at(-1).getBoundingClientRect().bottom, altura: innerHeight }));
