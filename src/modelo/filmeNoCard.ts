@@ -1,5 +1,4 @@
 import { pracaSemOpcaoDoCard, pracasRegistradas, type CardParaARegra, type Praca } from './pracas.ts';
-import { nomeComparavel } from './ligarPeloNome.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** O card do filme (#522): o criado pela prévia, ou o ligado a um filme que ainda não foi entregue. É o que o quadro
@@ -18,9 +17,8 @@ export function tituloDoFilmeNoCard(titulo: string, ano: number | null | undefin
   return new RegExp(`\\(${ano}\\)\\s*$`).test(t) ? t : `${t} (${ano})`;
 }
 
-/** A atração que o card mostra. O filme sem sessão ligada cai no título dele (o servidor usa esse valor nos caminhos e na
-    busca), e na tela a linha só repetiria o filme: sai. */
-export function atracaoAVista(c: Pick<CardDaProducao, 'atracao' | 'filmeTitulo'>): string {
-  const atracao = c.atracao ?? '';
-  return c.filmeTitulo && nomeComparavel(atracao) === nomeComparavel(c.filmeTitulo) ? '' : atracao;
+/** A atração à vista: o filme sem sessão não tem (a `atracaoDoFilme` do servidor, que usa o título nos caminhos e na
+    busca). A atração ligada com o mesmo nome do filme é escolha de alguém e aparece. */
+export function atracaoAVista(c: { atracao?: string | null; atracaoDoFilme?: boolean }): string {
+  return c.atracaoDoFilme ? '' : (c.atracao ?? '');
 }

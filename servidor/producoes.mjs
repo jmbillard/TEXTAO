@@ -2239,7 +2239,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   /** A Produção da pauta com a atração, por último: ela depende do cadastro, e o resto só do banco. */
   function comAAtracaoNaPauta(x, atracaoDaClaquete) {
     const atracao = atracaoPeloPrograma(x.atracao, x.atracao.programa, atracaoDaClaquete ?? (() => ''));
-    return { ...x.naTela, ...(atracao ? { atracao } : {}), ...(x.roteiro ? { roteiro: x.roteiro } : {}) };
+    return { ...x.naTela, ...(atracao ? { atracao } : {}), ...atracaoDoFilme(x.atracao, x.atracao.programa, atracaoDaClaquete ?? (() => '')), ...(x.roteiro ? { roteiro: x.roteiro } : {}) };
   }
 
   /**
@@ -2428,6 +2428,12 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     return programa || atracaoDaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : filme);
   }
 
+  /** A atração é só o título do filme (sem escolha no card, sem a do Roteiro e sem a da claquete): o filme sem sessão. O
+      valor segue nos caminhos e na busca; a tela não o mostra como atração. */
+  function atracaoDoFilme(l, programa, atracaoDaClaquete) {
+    return l.atracao == null && !programa && !atracaoDaClaquete(l.claquete) && !!atracaoPeloPrograma(l, programa, atracaoDaClaquete) ? { atracaoDoFilme: true } : {};
+  }
+
   /** O pedido avulso que acabou de chegar à Produção na Entrada (#211): criado ou juntado nas últimas 24 horas. */
   function pedidoNovo(l) {
     if (l.etapa !== 'entrada') return false;
@@ -2484,6 +2490,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
         id: l.id,
         claquete: l.claquete,
         atracao: atracaoDaLinha(l, atracaoDaClaquete),
+        ...atracaoDoFilme(l, programaDaLinha(l), atracaoDaClaquete),
         praca: l.praca ?? '',
         etapa: l.etapa,
         marcador: l.marcador ?? '',

@@ -654,8 +654,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const postosNoCard = new Map((lida?.anexos ?? []).flatMap((a) => (a.daConversa ? [[a.daConversa, { trelloFalhou: a.trelloFalhou }] as const] : [])));
   const ligarAtracao = (nome: string) => {
     fecharMenu();
-    if (nome === card.atracao) return;
-    mudou({ ...card, atracao: nome });
+    if (nome === atracaoAVista(card)) return;
+    mudou({ ...card, atracao: nome, atracaoDoFilme: false });
     void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => {
       if (!ok) return mudou(card);
       setTrocou('atracao');
@@ -666,7 +666,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #281: a atração cadastrada pelo seletor fica ligada; o desfazer volta à de antes (pelo card de agora)
   ligarAgora.current = ligarAtracao;
   const ligarACadastrada = (nome: string) => {
-    const antes = card.atracao;
+    const antes = atracaoAVista(card);
     ligarAtracao(nome);
     return () => ligarAgora.current(antes);
   };
@@ -911,7 +911,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       atracoes={lida?.atracoes ?? []}
       ligar={ligarAtracao}
       cadastrar={cadastro.cadastrar && ((nome, opcoes) => cadastro.cadastrar!(nome, { ...opcoes, ligar: ligarACadastrada }))}
-      desligar={card.atracao ? () => ligarAtracao('') : undefined}
+      desligar={atracaoAVista(card) ? () => ligarAtracao('') : undefined}
       fechar={fecharMenu}
       claquete={card.claquete}
     />
@@ -1586,7 +1586,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </TituloDoCard>
               <div className="cu-cab-atracao">
               <span className="cu-pessoa-lugar">
-                <ValorDoSeletor valor={semAtracao ? '' : atracaoAVista(card)} convite={podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={atracaoAVista(card) || undefined} />
+                <ValorDoSeletor valor={atracaoAVista(card)} convite={podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={atracaoAVista(card) || undefined} />
               </span>
               {menuDaAtracao(menu === 'atracao')}
               </div>

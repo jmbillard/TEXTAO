@@ -114,6 +114,17 @@ describe('o Filme no card aberto (#441)', () => {
     expect(aberta.card.poster).toBeUndefined();
   });
 
+  it('a atração que é só o título do filme vai marcada; a ligada com o mesmo nome, não', async () => {
+    const { db, abrir, ligar, novela } = await preparado();
+    db.prepare("UPDATE producoes SET claquete = 'CHAMADA ESPECIAL 26/12 SP' WHERE id = ?").run(novela);
+    expect((await ligar(novela, { titulo: 'O Farol' })).status).toBe(200);
+    expect((await abrir(novela)).card).toMatchObject({ atracao: 'O Farol', atracaoDoFilme: true });
+    db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('O Farol', novela);
+    const ligada = (await abrir(novela)).card as { atracao?: string; atracaoDoFilme?: boolean };
+    expect(ligada).toMatchObject({ atracao: 'O Farol' });
+    expect(ligada.atracaoDoFilme).toBeFalsy();
+  });
+
   it('tirar o filme (null) e o mesmo filme de novo não grava nada', async () => {
     const { abrir, ligar, sessao } = await preparado();
     await ligar(sessao, { id: 'recShrek01', titulo: 'SHREK (2001)' });

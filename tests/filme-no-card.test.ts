@@ -47,11 +47,10 @@ describe('naColunaDosFilmes', () => {
 });
 
 describe('atracaoAVista', () => {
-  it('o filme sem sessão ligada tem o título como atração: a linha sai', () => {
-    expect(atracaoAVista({ atracao: 'Expedição ao Fundo do Mar', filmeTitulo: 'Expedição ao fundo do mar' })).toBe('');
+  it('o filme sem sessão não tem atração à vista (o servidor marca quando o valor é só o título)', () => {
+    expect(atracaoAVista({ atracao: 'Expedição ao Fundo do Mar', atracaoDoFilme: true })).toBe('');
   });
-  it('a sessão do filme e o card sem filme mostram a atração', () => {
-    expect(atracaoAVista({ atracao: 'Sessão Fictícia', filmeTitulo: 'Expedição ao Fundo do Mar' })).toBe('Sessão Fictícia');
-    expect(atracaoAVista({ atracao: 'Sinfonia' })).toBe('Sinfonia');
+  it('a atração ligada com o mesmo nome do filme aparece: quem decide é o vínculo, não o nome', () => {
+    expect(atracaoAVista({ atracao: 'Expedição ao Fundo do Mar' })).toBe('Expedição ao Fundo do Mar');
   });
 });

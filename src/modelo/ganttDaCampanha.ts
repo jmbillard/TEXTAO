@@ -6,6 +6,7 @@
    navegador: só sintaxe que o Node apaga. */
 import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { atracaoAVista } from './filmeNoCard.ts';
 import { atrasou, ehDia, ehPrazo } from './prazo.ts';
 
 const DIA_MS = 86_400_000;
@@ -65,6 +66,7 @@ export interface PecaDaCampanha {
   id: string;
   claquete: string;
   atracao: string;
+  atracaoDoFilme?: boolean;
   praca: string;
   etapa: string;
   designers: string[];
@@ -252,7 +254,7 @@ export function gruposDoGantt<T extends PecaDaCampanha>(pecas: readonly T[], agr
   };
   for (const p of pecas) {
     if (agrupamento === 'praca') porNo(`praca:${p.praca}`, p.praca || 'Sem praça', p);
-    else if (agrupamento === 'atracao') porNo(`atracao:${nomeComparavel(p.atracao)}`, p.atracao.trim() || 'Sem atração', p);
+    else if (agrupamento === 'atracao') porNo(`atracao:${nomeComparavel(atracaoAVista(p))}`, atracaoAVista(p).trim() || 'Sem atração', p);
     else {
       const quem = pessoasDaPeca(p, editoresDe(p.id));
       for (const papel of PAPEIS_NO_GANTT) for (const nome of quem[papel]) porNo(`${papel}:${nomeComparavel(nome)}`, nome, p, papel);
