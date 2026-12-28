@@ -112,7 +112,7 @@ function Quem({ nome, voce = false }: { nome: string; voce?: boolean }) {
     <>
       <Bolinha p={{ nome, email: '', papel: '' }} dica={nome} />
       <span className="cfg-arte-quem-nome">
-        {nome}
+        {voce ? <span className="antes-do-voce">{nome}</span> : nome}
         {voce && <VoceAMao />}
       </span>
     </>

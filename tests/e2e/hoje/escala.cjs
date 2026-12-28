@@ -269,6 +269,33 @@ async function rodar({ soOsEstilos = false } = {}) {
       return;
     }
     /* ---------- 1. a Sua semana da Nina (#561), da Lia e da Vera ---------- */
+    /* ---------- os alinhos: a pílula que desce de linha na margem, o "você" que desce no x do nome ---------- */
+    if (!SO_ANTES) {
+      // 390 (celular) e 650: a pílula numa linha própria; 1440: o "você" embaixo do nome
+      for (const largura of [390, 650, 1440]) {
+        const { ctx, p, erros } = await abrir(b, s, NINA, { largura, celular: largura === 390 });
+        await p.locator('.hoje-cabeca .data-da-sua-semana').click();
+        await p.locator('#hoje-sua-semana .cfg-arte-divisor').waitFor();
+        await quieta(p);
+        const caixa = (q) => p.locator(`#hoje-sua-semana ${q}`).first().evaluate((e) => e.getClientRects()[0].toJSON());
+        if (largura < 1440) {
+          const [icone, pilula, lista] = [await caixa('h2 svg'), await caixa('.cfg-filtro'), await caixa('.sua-semana-lista h3')];
+          assert.ok(pilula.top > icone.bottom, `a ${largura}: a pílula embaixo do título`);
+          assert.ok(Math.abs(pilula.x - icone.x) <= 0.5 && Math.abs(pilula.x - lista.x) <= 0.5, `a ${largura}: a pílula na margem (${pilula.x}, o ícone em ${icone.x}, a lista em ${lista.x})`);
+        } else {
+          const [nome, voce] = [await caixa('.antes-do-voce'), await caixa('.voce-a-mao')];
+          assert.ok(voce.top >= nome.bottom - 1, 'o "você" embaixo do nome');
+          assert.ok(Math.abs(voce.x - nome.x) <= 0.5, `o "você" no x do nome (${voce.x} e ${nome.x})`);
+          await p.locator('#hoje-sua-semana .antes-do-voce').evaluate((e) => (e.textContent = 'Jo'));
+          const [curto, aoLado] = [await caixa('.antes-do-voce'), await caixa('.voce-a-mao')];
+          assert.ok(Math.abs(aoLado.x - curto.right - 2) <= 0.5, `ao lado do nome, os 2 px de antes (${aoLado.x - curto.right})`);
+        }
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      ok('a pílula que desce de linha começa na margem; o "você" que desce começa no x do nome, e ao lado dele fica a 2 px');
+    }
+
     /* ---------- a equipe lida depois da tela: o divisor abre a vaga ---------- */
     if (!SO_ANTES) {
       const divisor = '#hoje-sua-semana .cfg-arte-divisor';

@@ -147,7 +147,7 @@ export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mu
           <>
             <RetratoDaPauta nome={l.nome} />
             <span className="cfg-arte-quem-nome">
-              {l.nome}
+              {l.voce ? <span className="antes-do-voce">{l.nome}</span> : l.nome}
               {l.voce && <VoceAMao />}
             </span>
           </>

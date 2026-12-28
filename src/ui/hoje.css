@@ -395,6 +395,14 @@
 .sua-semana .cfg-arte-linha:not(.voce) [data-destaque='folga'] > span { border-style: dashed; border-color: var(--regua); }
 /* embaixo: as listas dos 21 dias lado a lado */
 .sua-semana-listas { display: flex; flex-wrap: wrap; gap: 0 32px; margin-top: 14px; }
+/* a pílula "só folgas e plantões" não vem depois de um resumo: o espaço até o que está antes dela é o vão do topo, que
+   some quando ela desce de linha, e ela começa na margem */
+.sua-semana-dobra .secao-trello-conta > .cfg-filtro:first-child { margin-left: 0; }
+@media (min-width: 601px) {
+  .sua-semana-dobra .secao-trello-topo { column-gap: 28px; }
+  /* até 767 px as setas vêm entre o título e a pílula: entre elas e o título o vão continua 16 */
+  .sua-semana-dobra .secao-trello-topo h2:has(+ .semana-nav) { margin-right: -12px; }
+}
 .sua-semana-lista { min-width: 0; }
 .sua-semana-lista .hoje-escala-rotulo { padding-inline: 0; }
 .sua-semana-lista .hoje-escala-plantao, .sua-semana-lista .hoje-escala-plantoes .vazio-a-mao { padding-inline: 0; }
@@ -407,6 +415,7 @@
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
   .sua-semana .cfg-arte-quem .cu-bolinha { --bolinha: 18px; --letra: 7.5px; }
   .sua-semana .cfg-arte-quem .voce-a-mao { display: none; }
+  .sua-semana .cfg-arte-quem .antes-do-voce { margin-right: 0; }
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
   /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { margin: 3px 0; padding: 4px 0; }
