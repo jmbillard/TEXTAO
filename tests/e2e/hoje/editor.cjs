@@ -30,7 +30,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { itensDoMenuDoCard, letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
-const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { conferirOArranjo, conferirOsAlinhos, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -159,6 +159,7 @@ async function coerente(p, onde) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
   await semRolagemDeLado(p, onde);
   await semUnha(p, onde, '.hoje-pagina *');
+  await conferirOsAlinhos(p, onde);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-arranjo' },
     { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido])' },
