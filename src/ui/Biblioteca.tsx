@@ -502,7 +502,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
       <DesignerNoMinicard designers={andamento?.designers} />
     </>
   );
-  // #455: o card com Produção é o card compacto das Produções (a mesma peça, `CardDaTela`): o nome, a prioridade e a
+  // #455: o card com Produção é o `CardDaTela` na forma da Agenda: o nome, a prioridade e a
   // atração vêm da Produção, o título numa linha (o inteiro no title); a etapa da Agenda na bolinha, no fim. O clique
   // abre o card completo dela. A correção da liberação (#166) fica só no card sem Produção (o resumido)
   if (daProducao) {
@@ -513,7 +513,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false
           hoje={hojeEmSaoPaulo()}
           acoes={null}
           como="div"
-          forma={{ tamanho: 'compacto', comoNome: (nome) => <NomeNaAgenda nome={nome} praca={daProducao.praca} />, itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
+          forma={{ forma: 'agenda', comoNome: (nome) => <NomeNaAgenda nome={nome} praca={daProducao.praca} />, itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
           abrir={abrir}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />

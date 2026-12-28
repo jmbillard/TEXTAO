@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde } = require('../coerencia.cjs');
-const { abrirACabeca, COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { abrirACabeca, COMPUTADOR, LIA, RUI, abrir, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #178: as campanhas ---------- */
@@ -118,7 +118,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   // Desde os papéis (#203), quem chega no e2e é Designer (que liga campanhas): o Rui passa a Convidado com o OK aqui
   // (entra uma vez antes, para ter a linha dele)
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   const papelDoRui = db.prepare('SELECT papel, ok_por, ok_em FROM usuarios WHERE email = ?').get(RUI);
   db.prepare("UPDATE usuarios SET papel = 'convidado', ok_por = 'e2e', ok_em = ? WHERE email = ?").run(new Date().toISOString(), RUI);
   await p.reload();
@@ -198,7 +198,7 @@ async function oBalaoDaCampanha(navegador, url, db, api) {
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes');
         p.setDefaultTimeout(15_000);
         const tocar = (l) => (celular ? l.tap() : l.click());
-        await abrirAsPracas(p, ['SP'], celular);
+        await p.locator('.quadro-coluna').first().waitFor();
         const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
         await festa.scrollIntoViewIfNeeded();
         await tocar(festa);

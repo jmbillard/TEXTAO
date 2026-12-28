@@ -1279,62 +1279,42 @@ export async function lembrarExibicao(area: AreaDosRoteiros, exibicao: Exibicao)
   return mudarPreferencia(chaveDaExibicao(area), exibicao);
 }
 
-/** As praças dos blocos que a pessoa recolheu na tela de produções (#113); sem escolha, nenhuma. */
-export const blocosRecolhidos = (): string[] => recolhidosDe(preferencias());
-
-/** A pessoa recolheu ou abriu um bloco da tela de produções: como a escolha da pauta, vale na hora e o servidor guarda,
-    por pessoa, para qualquer aparelho. Devolve se ficou guardada. */
-export const lembrarRecolhidos = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DOS_RECOLHIDOS, [...pracas]);
-
 /** A ordem em que a pessoa arrumou as praças da tela de produções, arrastando (#159); sem escolha, a da Configuração. */
 export const ordemDasPracas = (): string[] => ordemDe(preferencias());
 
-/** A pessoa arrumou as praças: como os recolhidos, vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
-export const lembrarOrdemDasPracas = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DA_ORDEM, [...pracas]);
+/** As preferências das Produções da tela: as da edição ficam nas chaves dela. */
+const dasProducoes = (edicao: boolean) => (edicao ? preferenciasDaEdicao(preferencias()) : preferencias());
+const chaveDasProducoes = (chave: string, edicao: boolean) => (edicao ? chaveNaEdicao(chave) : chave);
 
 /** O quadro das Produções (#520): a opção das colunas, o subgrupo, a ordem dos conjuntos e as etapas automáticas
     desligadas, por pessoa; sem escolha, o de fábrica. */
-export const quadroLembrado = (): EscolhaDoQuadro => quadroDe(preferencias());
+export const quadroLembrado = (edicao = false): EscolhaDoQuadro => quadroDe(dasProducoes(edicao));
 /** As colunas do quadro que a pessoa recolheu ou abriu (a Entregue, sobretudo); sem escolha, como cada uma começa. */
-export const colunasRecolhidasLembradas = (): ColunasRecolhidas => colunasRecolhidasDe(preferencias());
+export const colunasRecolhidasLembradas = (edicao = false): ColunasRecolhidas => colunasRecolhidasDe(dasProducoes(edicao));
 /** A pessoa recolheu ou abriu uma coluna: como o quadro, vale na hora e o servidor guarda, por pessoa. */
-export const lembrarColunasRecolhidas = (c: ColunasRecolhidas): Promise<boolean> => guardarPreferencia(CHAVE_DAS_COLUNAS_RECOLHIDAS, { ...c });
-export const lembrarOQuadro = (q: EscolhaDoQuadro): Promise<boolean> => guardarPreferencia(CHAVE_DO_QUADRO, q);
+export const lembrarColunasRecolhidas = (c: ColunasRecolhidas, edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DAS_COLUNAS_RECOLHIDAS, edicao), { ...c });
+export const lembrarOQuadro = (q: EscolhaDoQuadro, edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DO_QUADRO, edicao), q);
 /** A ordem livre dos cards de cada coluna do quadro (#520), por pessoa. */
-export const ordemDosCardsLembrada = (): OrdemDosCards => ordemDosCardsDe(preferencias());
-export const lembrarAOrdemDosCards = (o: OrdemDosCards): Promise<boolean> => guardarPreferencia(CHAVE_DA_ORDEM_DOS_CARDS, o);
-
-/** As divisórias por dia das Produções que a pessoa recolheu ou abriu (#284); sem escolha, como cada uma começa. */
-export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias());
-
-/** A pessoa recolheu ou abriu uma divisória: como os recolhidos, vale na hora e o servidor guarda, por pessoa. */
-export const lembrarOsDias = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS, { ...dias });
-
-/** O tamanho dos cards de cada coluna do Kanban das Produções, por praça (#457): as praças que a pessoa escolheu e o
-    tamanho inicial das outras (o que estava guardado antes, para todas; sem ele, a Entrada no médio, a Produzindo no
-    completo e a Entregue no compacto). */
-export const tamanhosDasPracas = (): TamanhosDasPracas => tamanhosDasPracasDe(preferencias());
-
-/** A pessoa girou o tamanho dos cards de uma coluna de uma praça: vale na hora, só nela, e o servidor guarda, por pessoa. */
-export const lembrarOsTamanhos = (tamanhos: TamanhosDasPracas): Promise<boolean> => guardarPreferencia(CHAVE_DOS_TAMANHOS_POR_PRACA, { ...tamanhos.pracas });
+export const ordemDosCardsLembrada = (edicao = false): OrdemDosCards => ordemDosCardsDe(dasProducoes(edicao));
+export const lembrarAOrdemDosCards = (o: OrdemDosCards, edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DA_ORDEM_DOS_CARDS, edicao), o);
 
 /** Os filtros "sem designer" e "meus cards" da tela de produções (#217); sem escolha, nenhum. */
-export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(preferencias());
+export const filtrosDasProducoes = (edicao = false): FiltrosDasProducoes => filtrosDe(dasProducoes(edicao));
 
 /** A pessoa ligou ou desligou um dos filtros: como a campanha, vale na hora e o servidor guarda, por pessoa. */
-export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<boolean> => guardarPreferencia(CHAVE_DOS_FILTROS, { semDesigner: f.semDesigner, meus: f.meus });
+export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes, edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DOS_FILTROS, edicao), { semDesigner: f.semDesigner, meus: f.meus });
 
 /** As praças que a pessoa desligou no filtro de praças da Dock das Produções (#607); sem escolha, todas ligadas. */
-export const pracasDesligadasLembradas = (): string[] => pracasDesligadasDe(preferencias());
+export const pracasDesligadasLembradas = (edicao = false): string[] => pracasDesligadasDe(dasProducoes(edicao));
 
 /** A pessoa ligou ou desligou uma praça no filtro: como os outros filtros, vale na hora e o servidor guarda, por pessoa. */
-export const lembrarPracasDesligadas = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DAS_PRACAS_DESLIGADAS, [...pracas]);
+export const lembrarPracasDesligadas = (pracas: readonly string[], edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DAS_PRACAS_DESLIGADAS, edicao), [...pracas]);
 
 /** A visão da tela de produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento; sem escolha, o Kanban por praça. */
-export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(preferencias());
+export const visaoDasProducoes = (edicao = false): EscolhaDaVisao => visaoDe(dasProducoes(edicao));
 
 /** A pessoa trocou a visualização ou o agrupamento: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
-export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao): Promise<boolean> => guardarPreferencia(CHAVE_DA_VISAO, { visualizacao: e.visualizacao, agrupamento: e.agrupamento });
+export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao, edicao = false): Promise<boolean> => guardarPreferencia(chaveDasProducoes(CHAVE_DA_VISAO, edicao), { visualizacao: e.visualizacao, agrupamento: e.agrupamento });
 
 /** A escala e o agrupamento do Gantt da campanha (#256); sem escolha, o dia por praça. */
 export const escolhaDoGantt = (): EscolhaDoGantt => ganttDe(preferencias());
@@ -1757,10 +1737,11 @@ import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
 import { CHAVE_DAS_COLUNAS_RECOLHIDAS, CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, colunasRecolhidasDe, ordemDosCardsDe, quadroDe, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
-import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, pracasDesligadasDe, tamanhosDasPracasDe, diasDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { CHAVE_DAS_PRACAS_DESLIGADAS, pracasDesligadasDe, ordemDe, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
+import { chaveNaEdicao, preferenciasDaEdicao } from '../modelo/preferenciasDaEdicao';
 import { CHAVE_DO_GANTT, ganttDe, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, agrupamentoDoTempoDe, type AgrupamentoDoTempo } from '../modelo/gruposDaLinhaDoTempo';
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
@@ -2142,7 +2123,7 @@ export interface AndamentoDoProjeto {
   foraDoAr: { motivo: string; desde: string } | null;
   repo: string;
 }
-/** A tela de produções (#109): as Produções abertas num bloco por praça (nada do Trello). */
+/** A tela de produções (#109): as Produções abertas, por praça (nada do Trello). */
 export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes/por-praca');
 /** As Produções da Agenda da Fila que caem entre `de` e `ate` pelo critério; `ha`: existe alguma Produção. */
 export const lerAgendaDasProducoes = (de: string, ate: string, criterio: string, sinal?: AbortSignal) =>
@@ -2418,7 +2399,9 @@ export interface RascunhoDoPedidoLido {
   /** o pedido em criação da pessoa (#289), com os anexos já enviados; null sem ele */
   rascunho: (RascunhoGuardado & { anexos: AnexoDoCard[] }) | null;
 }
-export const lerORascunhoDoPedido = () => pedir<RascunhoDoPedidoLido>('/api/producoes/pedido');
+/** A resposta sem as atrações ou sem as praças lê como a de quem não tem nenhuma: o pedido abre mesmo assim. */
+export const lerORascunhoDoPedido = () =>
+  pedir<Partial<RascunhoDoPedidoLido>>('/api/producoes/pedido').then((l): RascunhoDoPedidoLido => ({ ...l, atracoes: l.atracoes ?? [], pracas: l.pracas ?? [], praca: l.praca ?? '', rascunho: l.rascunho ?? null }));
 /** Guarda o pedido em criação (#289; o vazio apaga); `voltar`: os anexos do descarte desfeito. `keepalive` na saída da página. */
 export const guardarORascunhoDoPedido = (rascunho: RascunhoGuardado, { voltar, keepalive }: { voltar?: string[]; keepalive?: boolean } = {}) =>
   pedir<{ rascunho: RascunhoDoPedidoLido['rascunho'] }>('/api/producoes/pedido/rascunho', { method: 'PUT', body: JSON.stringify(voltar ? { rascunho, voltar } : { rascunho }), keepalive });

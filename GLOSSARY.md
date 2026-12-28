@@ -1679,15 +1679,12 @@ no "sem escala"; quem ainda está na peça entra sempre. Não fica guardada: mud
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
 **Tela de produções**:
-A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da
-praça** por praça, cada um com as colunas Entrada · Produzindo · Entregue dentro. No computador, os blocos ficam lado
-a lado na largura toda (#119); no celular, um embaixo do outro. Mudar a etapa (arrastando ou com um botão)
+A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): a coluna
+Filmes e a das praças, que se separa em Entrada, Produzindo e Entregue (#520), com a Dock ao lado (o layout Kanban ou
+Lista e os filtros, também o das praças) e a praça no selo do card. No celular, as colunas ficam uma embaixo da outra. Mudar a etapa (arrastando ou com um botão)
 move o card no Trello; ao marcar Entregue, entrega sem aviso de arte faltando (#382: Entregue vale como pronto). Se o PROMeiro e o Trello discordam,
-vale o último que aconteceu, e os dois viram evento na linha do tempo. Cada bloco se recolhe numa coluna estreita, só
-com a sigla e a contagem de cada coluna, e o PROMeiro lembra os recolhidos por pessoa (#113). No máximo 3 praças
-ficam abertas: abrir a quarta fecha a aberta há mais tempo; a fechada mostra o nome na vertical (#159). A pessoa arruma
-a ordem das praças arrastando pela faixa do nome, e o PROMeiro lembra a ordem por pessoa (#159). A Produzindo vazia
-fica fina quando falta largura na praça (com espaço, divide a largura com as outras, #167) e se abre com um card no ar; o Entregue se divide por dia da entrega (#159). Um clique no card abre a
+vale o último que aconteceu, e os dois viram evento na linha do tempo. O PROMeiro lembra por pessoa o layout, os
+filtros, as praças desligadas, as colunas recolhidas e a ordem dos cards. Um clique no card abre a
 Produção na própria tela, no **card aberto** (#160): um painel de 720 px no centro, sobre um véu leve, que cresce do card
 clicado e volta para ele ao fechar (no celular, a tela toda). Ali ficam a versão do roteiro (V1 sem versão nova, só no
 detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o **prazo** (#222, para quem tem a permissão do
@@ -1696,42 +1693,29 @@ numerada, a feita riscada, o fogo), que se marcam, apagam (com desfazer) e inclu
 e a linha do tempo, fechada num link. A atração escolhida vai ao link `atracao` da linha do card na produção da arte
 do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da Agenda (da tela da Fila), que continua, com a mesma
 linha do logo, parada entre as telas (#159).
-#210: cada praça rola sozinha (a área dos blocos só rola para o lado), e com espaço os cards de uma coluna ficam em
-grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as que a pessoa não recolheu e, com lugar
-sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
-(a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
-prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
-e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e a volta
-(o **Sair do card** ou o **Reabrir**, #567) são setas para os lados, na mesma linha; o "Produzir" continua escrito.
-#217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
-mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
-bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Produzir não muda o bloco). Os
-filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
-pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
-card, a volta e a entrega são "← Sair do card" (ou "← Reabrir", no entregue) e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
-aberto. Os designers vêm com o ícone de pessoa.
-#350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
-card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a
-categoria da atração dele. A **lupa** filtra a visualização escolhida, sem trocar a tela por uma lista: no Kanban e na
-Lista, as mesmas praças, colunas e grupos, só com os cards que batem (as entregues há mais tempo que a busca acha entram
+O **prazo** do card é só o definido (#222), com dia e hora, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem).
+#217, #282: os **Filmes** e os **VTs** são praças sem opção no Trello; os cards de filme ficam na coluna Filmes. Os
+filtros **sem designer** e **meus cards** valem na tela inteira e ficam lembrados por
+pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. O prazo só
+aparece no card quando existe, e a exibição fica só no card aberto.
+A **lupa** filtra a visualização escolhida, sem trocar a tela por uma lista: as
+mesmas colunas, só com os cards que batem (as entregues há mais tempo que a busca acha entram
 na coluna Entregue); o Esc limpa e a visualização fica.
-#363: no agrupamento **por designer** (no Kanban e na Lista), a Produção de dois ou mais designers aparece no bloco de
-**cada um** deles (o card diz "com" os outros), e a contagem de cada bloco a conta uma vez; abrir, arrastar e as vagas
-valem igual em qualquer das cópias (o arrasto solta só no bloco de onde saiu). Por praça e por atração, cada card fica
-num bloco só. Na Lista, durante a busca, o rodapé dos entregues diz "+ N entregues" (sem o "nos últimos dias": a busca
-traz as entregues de qualquer tempo).
-#236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
+#236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela (o
+quadro, a Dock e o card), com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
 um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
-editando é Produzindo, editada é Entregue (os últimos 3 dias). "Produzir", "← Entrada" e "Entregar →" mudam o estado
-(o "Entregar →" é o "Entregar" do card aberto); "meus cards" são as claquetes do próprio editor; as visões são a Lista e
-Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
+editando é Produzindo, editada é Entregue (os últimos 3 dias). As três ficam sempre à vista, e na Produzindo os vencidos
+vêm na frente. No card, a bolinha é a do editor, e "Produzir", "← Entrada" e "Entregar →" mudam o estado
+(o "Entregar →" é o "Entregar" do card aberto); "meus cards" são as claquetes do próprio editor; as escolhas (o
+layout, os filtros, as praças) ficam guardadas à parte das do design; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Subgrupo** (de uma coluna das Produções):
-O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status**, a **etapa** ou a
+O que divide os cards dentro de uma coluna da tela de produções: o **dia**, o **status**, a **etapa** ou a
 **atração** (os grupos de A a Z, o "Sem atração" no fim; no card de filme, a atração é a **sessão de filme**);
 sem subgrupo, a coluna é uma lista só, na ordem que a pessoa deixou. Cada coluna tem o dela, escolhido no menu ⋮ da
 coluna e lembrado por pessoa (pedido de 12/12/2026; antes era um só para a tela toda, na Dock, e essa escolha antiga
@@ -2586,7 +2570,7 @@ _Evitar_: configurações (a Configuração é a tela; as Preferências, uma pá
 
 **Preferências da pessoa**:
 O que o PROMeiro lembra por pessoa no servidor e vale em qualquer aparelho: a última área usada, a **exibição** de cada
-área, a visão da Pauta, os blocos recolhidos da tela de produções, a coluna da Configuração recolhida, a
+área, a visão da Pauta, o quadro e os filtros da tela de produções (a do design e a da edição, à parte), a coluna da Configuração recolhida, a
 textura do papel, o estilo e o código das versões. No SQLite, uma chave por linha, gravada pela rota de quem está
 logado. Não confundir com a página **Preferências**, onde algumas delas se escolhem.
 _Evitar_: configurações

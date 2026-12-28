@@ -1,11 +1,11 @@
 // Os botões, o arrastar e desfazer e o recolher.
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, chegouNaColuna, comAColunaAberta, contas, designersDe, diasDaPraca, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, recolhidos, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, chegouNaColuna, comAColunaAberta, contas, designersDe, diasDaPraca, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.equal(await p.locator('.prod-sem-ligacao').count(), 0, 'a Lia está ligada a um designer');
   // #402: sem as setas nem o "Produzir" (o card muda arrastando e com ← e →; #520: também no celular, segurando o dedo):
   // o "+" pega da Entrada e entra junto em Produzindo e no Entregue
@@ -76,7 +76,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
 
   // recarregada, a tela mostra o que o PROMeiro guardou
   await p.reload();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), [`Cozinha de Vó ${dm(1)} SP`, `Festa na Praça ${dm(3)} SP`]);
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
   console.log('ok: os botões: Produzir, a Entrada de Produzindo, o Reabrir do Entregue, a recusa do Trello desfeita na tela, a sem card só no PROMeiro');
@@ -116,7 +116,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
     ['editor-celular-escuro', EDU, { ...devices['iPhone 13'], colorScheme: 'dark' }],
   ]) {
     const outro = await abrir(navegador, url, opcoes, '#/designer/producoes', { email });
-    await outro.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await outro.p.locator('.quadro-coluna').first().waitFor();
     await aVista(outro.p, cardDe(outro.p, 'Festa na Praça'), quem.includes('celular'));
     await cardDe(outro.p, 'Festa na Praça').locator('.prod-claquete').click();
     await outro.p.getByRole('dialog').locator('.cu-secao, section').first().waitFor();
@@ -137,7 +137,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await capturar(p, '09-producoes-entregues');
   // recarregada, as duas ficam no Entregue
   await p.reload();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.deepEqual(await claquetes(p, 'SP', 'entregue'), [`Cozinha de Vó ${dm(1)} SP`, `Festa na Praça ${dm(3)} SP`]);
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
@@ -146,7 +146,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
 
   // no celular, os botões no tamanho do dedo (#520: sem as setas, o "+" do card)
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await cel.p.locator('.quadro-coluna').first().waitFor();
   await quieta(cel.p);
   const alturas = await cel.p.locator('.prod-pegar').evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height));
   assert.ok(alturas.length > 0 && alturas.every((h) => h >= DEDO), `no celular, os botões têm 44px (${alturas})`);
@@ -158,7 +158,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
 
   // quem não está ligado a um designer: vê a tela, sem os botões, e a explicação
   const rui = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
-  await rui.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await rui.p.locator('.quadro-coluna').first().waitFor();
   assert.match(await rui.p.locator('.prod-sem-ligacao').textContent(), /cadastro de designer.*administrador/s);
   assert.equal(await rui.p.locator('.prod-mudar, .prod-pegar').count(), 0, 'sem os botões e sem o "+"');
   await capturar(rui.p, '07-producoes-sem-ligacao');
@@ -169,7 +169,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
 
 async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   chamadasAoTrello.splice(0);
   const novela = () => cardDe(p, 'Novela Sinfonia');
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
@@ -226,7 +226,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.equal(await designersDe(novela()), 'Dora Lima, Enzo Prado');
   assert.deepEqual(chamadasAoTrello.splice(0), [`DELETE /cards/${card(4)}/idMembers/membroLia`]);
   await p.reload();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1], 'o desfeito fica depois de recarregar');
 
   // soltar na coluna de outro conjunto (a dos Filmes) não muda nada (#520: a coluna recusa, e o card volta com o aviso)
@@ -299,7 +299,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   // no celular, a caixinha de desfazer com 44px (#520: o card muda pelo "+" ou segurando o dedo, que o e2e do quadro
   // confere; aqui, o "+" pega a Novela)
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await cel.p.locator('.quadro-coluna').first().waitFor();
   await cardDe(cel.p, 'Novela Sinfonia').locator('.prod-pegar').tap();
   await coluna(cel.p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   const caixa = cel.p.locator('.desfazer');
@@ -324,7 +324,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, api) {
   const guardou = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.colunasRecolhidas': {} }) });
   assert.equal(guardou.status, 200, 'as colunas como começam');
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   chamadasAoTrello.splice(0);
   // #520 (no lugar da pilha das praças recolhidas, #284): um clique no nome recolhe os cards da coluna, com a contagem à
   // vista, e outro mostra de novo; a Entregue começa recolhida
@@ -443,7 +443,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, api) {
 
   // no celular, a Produção aberta ocupa a tela
   const celular = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await celular.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await celular.p.locator('.quadro-coluna').first().waitFor();
   await cardDe(celular.p, 'Novela Sinfonia').locator('.prod-claquete').tap();
   const noCel = celular.p.getByRole('dialog');
   await noCel.locator('.pa-arte').first().waitFor();

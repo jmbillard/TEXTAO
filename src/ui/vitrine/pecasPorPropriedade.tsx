@@ -2,8 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { AnexoDoCard, CardDaCampanha, Cadastros, CadastroDasIlhas, PessoaComPapel, PessoasDaConfiguracao } from '../../dados/armazenamento';
 import type { AprovacaoDoRoteiro } from '../../modelo/aprovacao';
 import type { FilmeDaAgenda } from '../../modelo/agendaDeFilmes';
-import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
-import type { GrupoDasProducoes } from '../../modelo/visoesDasProducoes';
+import type { CardDaProducao } from '../../modelo/producoesPorPraca';
 import type { AvisoDoHoje } from '../../modelo/avisosDoHoje';
 import type { PessoaDaEquipe, RoteiroNoHoje } from '../../modelo/hoje';
 import type { LinhaDaPauta } from '../../modelo/pauta';
@@ -20,7 +19,7 @@ import { ClaquetesDasProducoes } from '../ColunaDaPauta';
 import { FolhaComDiferencas } from '../Comparar';
 import { FilmeDoCard } from '../FilmeDoCard';
 import { GanttDaCampanha } from '../GanttDaCampanha';
-import { GruposDasProducoes } from '../GruposDasProducoes';
+import { CargaNaBarra } from '../CargaNaBarra';
 import { AvisoNoHoje, ItemDoRoteiro, LinhaCurta, PessoaNaEquipe, ResumoNoHoje } from '../Hoje';
 import { FormDaIlha } from '../IlhasNosCadastros';
 import { InformacoesDaRevisao } from '../InformacoesDaRevisao';
@@ -30,7 +29,7 @@ import { AbaDasPessoas } from '../PessoasDaConfiguracao';
 import { CabecaDaPagina } from '../pecasDaConfiguracao';
 import { IlhaDividida, ReaparicaoDaClaquete, ReaparicoesDaPauta } from '../pecasDaPauta';
 import { ArtesEmDuvida, ArtesForaDoCard, TituloDoCard } from '../pecasDoCard';
-import { BlocoRecolhido, BotaoDoTamanho, CardDaTela, SecaoEmAprovacao } from '../Producoes';
+import { CardDaTela } from '../Producoes';
 import { ProtecaoDaTela } from '../ProtecaoDaTela';
 import { AvisoDeQueRecomecou } from '../RecomecarADemo';
 import { SanfonaDaSemana } from '../SanfonaDaSemana';
@@ -78,16 +77,6 @@ const ANEXOS: AnexoDoCard[] = [
 
 // ------------------------------------------------------------------ as Produções e o Hoje
 const CARDS: CardDaProducao[] = [card({ id: 'g1' }), card({ id: 'g2', etapa: 'entrada', designers: [], claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ' })];
-const GRUPOS_DO_KANBAN: GrupoDasProducoes[] = [
-  { chave: 'ana', tipo: 'designer', nome: ANA.nome, designer: ANA.nome, secoes: [{ chave: 'produzindo', nome: 'Produzindo', cards: [CARDS[0]] }], entregues: [] },
-  { chave: 'sem', tipo: 'sem-designer', nome: 'Sem designer', secoes: [{ chave: 'entrada', nome: 'Entrada', cards: [CARDS[1]] }], entregues: [] },
-] as GrupoDasProducoes[];
-const BLOCO: BlocoDaPraca = { praca: 'SP', nome: 'SP', colunas: { entrada: [CARDS[1]], produzindo: [CARDS[0]], entregue: [] } } as unknown as BlocoDaPraca;
-const DO_BLOCO = { recolhido: true, alternar: nada, abrir: nada, levantado: false, arrastar: nada, cascata: 0, deslizam: new Set<string>(), ordenavel: true, vazio: false, diaRecolhido: () => false, alternarDia: nada, tamanhos: {} as never, girarTamanho: null, vaziasAbertas: false };
-function GruposNaVitrine() {
-  const caixa = useRef<HTMLDivElement>(null);
-  return <GruposDasProducoes grupos={GRUPOS_DO_KANBAN} voce={ANA.nome} agora={agora} deslizam={new Set()} recolhidos={new Set()} alternar={nada} entreguesAbertos={new Set()} alternarEntregues={nada} caixa={caixa} card={(c, forma) => <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={nada} forma={forma} />} />;
-}
 const ROTEIRO: RoteiroNoHoje = { id: 'r1', escrito: 'r1', claquete: 'Show da Noite 05/12 SP', titulo: 'Show da Noite', atracao: 'Show da Noite', praca: 'SP', estado: 'corrigir', quando: '2026-12-04T13:00:00-03:00' } as RoteiroNoHoje;
 const PESSOA: PessoaDaEquipe = { nome: ANA.nome, email: ANA.email, voce: true, hoje: { trabalha: true, turno: 'Tarde', inicio: '14:00', fim: '23:00' }, carga: { andamento: 3, atrasadas: 1, produzindo: 2, entrada: 1 }, trabalho: { entrada: 1, produzindo: 2, atrasadas: 1, artes: { feitas: 2, total: 7 }, divididos: 1, com: [BETO.nome] } };
 const AVISO: AvisoDoHoje = { id: 'mencao:1', tipo: 'mencao', quem: { nome: BETO.nome, email: BETO.email }, quando: '2026-12-04T09:58:00-03:00', texto: 'Confere a arte do Show da Noite?', n: 1, producao: 'g1', claquete: 'Show da Noite 05/12 SP' } as AvisoDoHoje;
@@ -180,11 +169,11 @@ export const POR_PROPRIEDADE: Record<string, NaVitrine> = {
       ), largo),
     ],
   },
-  DiaAbertoDaAgenda: { grupo: 'listas', nota: 'O dia sem card fica em branco: o "nenhum card" é só para o leitor de tela.', variacoes: [v('com um card', () => <Inteira><DiaAbertoDaAgenda chave="a" deslizam={new Set()} cards={[{ r: { id: 'x' } } as never]} card={() => <CardDaTela c={CARDS[0]} hoje={HOJE} acoes={null} abrir={nada} como="div" />} /></Inteira>, parada)] },
+  DiaAbertoDaAgenda: { grupo: 'listas', nota: 'O dia sem card fica em branco: o "nenhum card" é só para o leitor de tela.', variacoes: [v('com um card', () => <Inteira><DiaAbertoDaAgenda chave="a" deslizam={new Set()} cards={[{ r: { id: 'x' } } as never]} card={() => <CardDaTela c={CARDS[0]} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'agenda' }} />} /></Inteira>, parada)] },
   SanfonaDaSemana: { grupo: 'listas', variacoes: [v('um dia aberto', () => <Inteira><Estado inicial={HOJE}>{(aberto, escolher) => <SanfonaDaSemana dias={DIAS} aberto={aberto} hoje={HOJE} escolher={escolher} conta={(dia) => ({ n: dia === HOJE ? 2 : 0, rotulo: 'claquetes' })} corpoAberto={() => <p>Show da Noite · Festa na Praça</p>} vazio="nada ainda" rotulo="Dias da semana" />}</Estado></Inteira>, largo)] },
   VersoesDaClaquete: { grupo: 'card', variacoes: [v('quem marca', () => <VersoesDaClaquete versoes={[{ letra: 'A', montada: true, arte: 'pronta' }, { letra: 'H', montada: false, arte: 'falta' }]} rotulos={{ A: 'hoje', H: 'nesta sex' }} estado="editando" faltam={['H']} producao="p1" dia={HOJE} claquete="Show da Noite 05/12 SP" nome="Show da Noite" podeMarcar />, parada)] },
   ClaquetesDasProducoes: { grupo: 'listas', variacoes: [v('as claquetes perto do dia', () => <ClaquetesDasProducoes claquetes={CLAQUETES as never} erro="" escolher={nada} destinos={[]} porEm={nada} arraste={ARRASTE} />, parada)] },
-  GruposDasProducoes: { grupo: 'listas', variacoes: [v('por designer', () => <div className="vitrine-janela"><GruposNaVitrine /></div>, parada)] },
+  CargaNaBarra: { grupo: 'listas', variacoes: [v('de um designer', () => <CargaNaBarra carga={PESSOA.carga} trabalho={PESSOA.trabalho!} />), v('o total da equipe', () => <CargaNaBarra trabalho={PESSOA.trabalho!} />)] },
   BasesDaEdicao: { grupo: 'card', variacoes: [v('o caminho completo', () => <Inteira><BasesDaEdicao praca="SP" atracao="Show da Noite" claquete="Show da Noite 05/12 SP" categoria="SHOWS" /></Inteira>, largo), v('sem a atração', () => <Inteira><BasesDaEdicao praca="RJ" atracao="" claquete="Show da Noite 05/12 RJ" categoria="" /></Inteira>, largo)] },
   FolhaComDiferencas: {
     grupo: 'card',
@@ -210,9 +199,6 @@ export const POR_PROPRIEDADE: Record<string, NaVitrine> = {
   QuadroDoTour: { grupo: 'topo', variacoes: [v('o passo com o buraco e o balão', () => <div className="vitrine-tela"><QuadroDoTourNaVitrine /></div>, parada)] },
   PaginaDasAtracoes: { grupo: 'configuracao', variacoes: [v('a página', () => <Inteira><PaginaDasAtracoes a={ATRACOES} resumo={RESUMO_DAS_ATRACOES} abrirOBanco={nada} /></Inteira>, parada)] },
   TextoDoRoteiroNoCard: { grupo: 'card', variacoes: [v('o texto no card', () => <Inteira><TextoDoRoteiroNoCard producao="p1" texto={{ roteiro: 'r1', doc: DOCUMENTO }} /></Inteira>, parada), v('lendo', () => <Inteira><TextoDoRoteiroNoCard producao="p1" texto={{ roteiro: 'r1' }} /></Inteira>, parada)] },
-  BotaoDoTamanho: { grupo: 'botoes', variacoes: [v('gira o tamanho', () => <Estado inicial={'medio' as never}>{(t, mudar) => <BotaoDoTamanho k="entrada" tamanho={t} girar={() => mudar(t)} />}</Estado>)] },
-  SecaoEmAprovacao: { grupo: 'card', variacoes: [v('aberta e recolhida', () => <><SecaoEmAprovacao n={2} recolhida={false} alternar={nada} /><SecaoEmAprovacao n={2} recolhida alternar={nada} /></>, parada)] },
-  BlocoRecolhido: { grupo: 'listas', variacoes: [v('o bloco na pilha', () => <BlocoRecolhido b={BLOCO} id="vitrine-bloco" bloco={DO_BLOCO} />, parada)] },
   LinhaCurta: { grupo: 'listas', variacoes: [v('na linha', () => <div className="vitrine-hoje"><LinhaCurta c={CARDS[0]} onde="meus" ir={nada} /></div>, largo)] },
   ResumoNoHoje: { grupo: 'listas', variacoes: [v('o resumo', () => <div className="vitrine-hoje"><ResumoNoHoje id="filmes" titulo="Filmes da semana" estado="falta">2 sem card</ResumoNoHoje></div>, largo)] },
   PessoaNaEquipe: { grupo: 'listas', variacoes: [v('com a carga', () => <div className="vitrine-hoje"><PessoaNaEquipe p={PESSOA} /></div>, largo)] },

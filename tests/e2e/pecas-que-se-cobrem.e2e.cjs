@@ -203,8 +203,8 @@ const paresDeBolinhas = (p) =>
     });
   });
 
-/** Os tamanhos de card, com o CSS do app: a coluna, Produzindo, uma linha, o do quadro e a linha da Lista no celular. */
-const CASOS = { coluna: ['', 'prod-card'], produzindo: ['produzindo', 'prod-card'], uma: ['', 'prod-card uma'], leve: ['', 'prod-card leve'], linha: ['', 'prod-card leve', 'linha'] };
+/** As formas do card, com o CSS do app: a da Agenda da fila, a do quadro e a linha da Lista no celular. */
+const CASOS = { uma: ['prod-card uma'], leve: ['prod-card leve'], linha: ['prod-card leve', 'linha'] };
 
 async function bolinhas(navegador, s, v, nome) {
   const { ctx, p, erros } = await abrir(navegador, s, { ...v, email: LIA, hash: '#/designer/producoes' });
@@ -212,18 +212,18 @@ async function bolinhas(navegador, s, v, nome) {
   await p.evaluate((casos) => {
     const bolinha = (t, mais = '') => `<span class="cu-bolinha ${mais}" style="--cor:#a16207"><span class="texto-da-bolinha">${t}</span></span>`;
     const caixa = document.createElement('div');
-    caixa.innerHTML = Object.entries(casos).map(([caso, [coluna, classe, densidade]]) => `<div class="prod-coluna" data-coluna="${coluna}" style="width:236px"><div class="${classe}" data-caso="${caso}" ${densidade ? `data-densidade="${densidade}"` : ''}><span class="prod-pe"><span class="prod-gente"><span class="prod-bolinhas ${densidade ? 'prod-leve-gente' : ''}">${bolinha('DL')}${bolinha('MW')}${densidade ? '' : bolinha('+3', 'prod-bolinha-resto')}</span></span></span></div></div>`).join('');
+    caixa.innerHTML = Object.entries(casos).map(([caso, [classe, densidade]]) => `<div style="width:236px"><div class="${classe}" data-caso="${caso}" ${densidade ? `data-densidade="${densidade}"` : ''}><span class="prod-pe"><span class="prod-gente"><span class="prod-bolinhas ${densidade ? 'prod-leve-gente' : ''}">${bolinha('DL')}${bolinha('MW')}${densidade ? '' : bolinha('+3', 'prod-bolinha-resto')}</span></span></span></div></div>`).join('');
     document.querySelector('.prod-card').closest('main, body').append(caixa);
   }, CASOS);
   await p.waitForTimeout(500);
   const pares = await paresDeBolinhas(p);
   await capturar(p.locator('.prod-card:has(.prod-bolinhas .cu-bolinha + .cu-bolinha) >> visible=true').first(), `bolinhas-${nome}`);
-  assert.deepEqual([...new Set(pares.map((x) => x.onde))].sort(), ['app', ...Object.keys(CASOS)].sort(), `${nome}: o app e os cinco tamanhos`);
+  assert.deepEqual([...new Set(pares.map((x) => x.onde))].sort(), ['app', ...Object.keys(CASOS)].sort(), `${nome}: o app e as três formas`);
   const ruins = pares.filter((x) => x.folga < 1 || x.fora || (!x.solta && x.entra <= 0));
   confere(!ruins.length, `${nome}: iniciais sem 1 px de folga, bolinha fora do card ou sem sobreposição: ${JSON.stringify(ruins)}`);
   // no hover, afastam-se (a linha da Lista não tem o que afastar)
   if (v.largura > 600)
-    for (const caso of ['coluna', 'produzindo', 'uma', 'leve']) {
+    for (const caso of ['uma', 'leve']) {
       await p.locator(`[data-caso="${caso}"] .prod-bolinhas`).hover();
       await p.waitForTimeout(400);
       const [par] = (await paresDeBolinhas(p)).filter((x) => x.onde === caso);

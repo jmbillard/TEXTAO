@@ -2,9 +2,8 @@
    ponteiro (o mouse ou o dedo) na alça, o item sobe e segue o ponteiro no eixo da lista; a ordem muda na hora em que
    ele passa do lugar do vizinho (`mudar`), e os vizinhos deslizam pelo useDeslize de quem usa. Solto, ele assenta no
    lugar e `fim` guarda; o Esc volta a ordem de antes. Perto da borda da área que rola (ou da janela), ela rola. No
-   teclado, as setas mudam um lugar, e o foco fica na alça. A mesma ideia do useReordenar das praças (#159), para os
-   itens nas Vagas. O item é o elemento com o `atributo` igual ao id; o que se move é o filho direto da lista que o
-   contém (a vaga). */
+   teclado, as setas mudam um lugar, e o foco fica na alça. O item é o elemento com o `atributo` igual ao id;
+   o que se move é o filho direto da lista que o contém (a vaga). */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as PointerDoReact } from 'react';
 import { semMovimento } from './util';
 import { SUAVE } from './cena';

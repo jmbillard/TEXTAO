@@ -28,7 +28,7 @@ import { Bolinha, FaltaRevisar } from './pecasDoCard';
 import { Icone } from './icones';
 import { BolinhaDeEstado, FalhaDaLeitura, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { CargaNaBarra } from './GruposDasProducoes';
+import { CargaNaBarra } from './CargaNaBarra';
 import type { FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
@@ -70,7 +70,7 @@ import './hoje.css';
    que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
    `item`, com o `ItemDoRoteiro`. Os do Produtor do design (#274): o Panorama (os números da equipe inteira e as
    atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva às Demandas), A equipe hoje (pela escala da
-   arte: o turno, a folga e a `CargaNaBarra` dos grupos das Produções) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
+   arte: o turno, a folga e a `CargaNaBarra`) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
    do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). Os do
    Produtor da edição (#275): o Para escalar (#585, só na demonstração: as chamadas sem dia, o "Pôr em…" os editores
    de hoje e o que ficou no rascunho, com o Publicar no Montar daquele dia; sem nada esperando, o grupo fecha a vaga),
@@ -720,7 +720,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const acoesDaDemanda = (c: CardDaProducao) => {
     if (!designer) return null;
     const mais = maisDoCard({ etapa: c.etapa, designers: c.designers, voce: designer, mexe: true });
-    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sairDoCard(c) };
+    return { ...etapa.acoes(c), botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sairDoCard(c) };
   };
 
   /** Abrir o card limpa a marca "mudou" na hora (#271); o card aberto guarda no servidor que a pessoa o viu. */

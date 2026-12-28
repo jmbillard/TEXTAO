@@ -67,13 +67,10 @@ describe('o useDeslize na troca', () => {
     const raiz = createRoot(no);
     function Lista({ itens }: { itens: Item[] }) {
       const ref = useRef<HTMLDivElement>(null);
-      useDeslize(ref, '.item', 'data-id', itens.map((i) => i.id).join(','), { maximo: Infinity, semCorte: '.coluna' });
-      return createElement('div', { ref }, createElement('div', { className: 'coluna' }, itens.map((i) => createElement('div', { key: i.id, className: 'item', 'data-id': i.id, 'data-y': i.y }))));
+      useDeslize(ref, '.item', 'data-id', itens.map((i) => i.id).join(','), { maximo: Infinity });
+      return createElement('div', { ref }, itens.map((i) => createElement('div', { key: i.id, className: 'item', 'data-id': i.id, 'data-y': i.y })));
     }
-    return {
-      mostrar: (itens: Item[]) => act(() => raiz.render(createElement(Lista, { itens }))),
-      coluna: () => no.querySelector('.coluna')!,
-    };
+    return { mostrar: (itens: Item[]) => act(() => raiz.render(createElement(Lista, { itens }))) };
   }
 
   it('o que fica fora da tela troca direto; o que passa por ela desliza', () => {
@@ -82,16 +79,5 @@ describe('o useDeslize na troca', () => {
     t.mostrar([{ id: 'c', y: 200 }, { id: 'b', y: 2500 }, { id: 'a', y: 400 }]);
     expect(animados.map((x) => x.id).sort()).toEqual(['a', 'c']);
     expect(animados.find((x) => x.id === 'c')!.quadros[0]).toEqual({ transform: 'translate(0px, 2800px)' });
-  });
-
-  it('enquanto um item desliza, o ancestral do semCorte deixa de cortar; quando o último acaba, volta a cortar', () => {
-    const t = montar();
-    t.mostrar([{ id: 'a', y: 100 }, { id: 'b', y: 200 }]);
-    t.mostrar([{ id: 'b', y: 100 }, { id: 'a', y: 200 }]);
-    expect(t.coluna().classList.contains('sem-corte')).toBe(true);
-    animados[0].animacao.onfinish?.();
-    expect(t.coluna().classList.contains('sem-corte')).toBe(true);
-    animados[1].animacao.onfinish?.();
-    expect(t.coluna().classList.contains('sem-corte')).toBe(false);
   });
 });

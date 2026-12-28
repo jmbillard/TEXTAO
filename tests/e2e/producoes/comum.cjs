@@ -255,35 +255,16 @@ const visualizacao = (p, id) => p.locator(`.dock-visualizacao [role="radio"][dat
 /** O card da claquete, como no quadro das Produções (o mesmo seletor em toda tela que tem o card das Produções). */
 const cardDe = (p, claquete) => cardNaTela({ nome: 'producoes', p }, { claquete });
 
-/** Onde estão os blocos e a área deles (em px da janela), e quanto a área rola. */
-const medidasDosBlocos = (p) =>
-  p.locator('.prod-blocos').evaluate((a) => {
-    const r = a.getBoundingClientRect();
-    const estilo = getComputedStyle(a);
-    return {
-      area: { left: r.left + parseFloat(estilo.paddingLeft), right: r.left + a.clientWidth - parseFloat(estilo.paddingRight), top: r.top },
-      largura: a.clientWidth,
-      rolaDeLado: a.scrollWidth - a.clientWidth,
-      // #284: as abertas (as recolhidas ficam na pilha, à esquerda, que começa a área)
-      blocos: [...a.querySelectorAll(':scope > .prod-bloco')].map((b) => {
-        const c = b.getBoundingClientRect();
-        return { praca: b.dataset.praca, left: c.left, right: c.right, top: Math.round(c.top), width: c.width };
-      }),
-      inicio: a.firstElementChild?.getBoundingClientRect().left ?? r.left,
-      pilha: [...a.querySelectorAll(':scope > .prod-pilha > .prod-bloco')].map((b) => b.dataset.praca),
-    };
-  });
-
 /** Os elementos do card que passam da borda dele (nada deveria). */
 const passamDaBorda = (p) =>
   p.locator('.prod-card').evaluateAll((cs) =>
     cs.flatMap((c) => {
       const r = c.getBoundingClientRect();
       // (o nome do botão que se expande, #239, fica recortado de propósito até o hover)
-      // (#412: o título de uma linha corta o que passa dele com as reticências, de propósito: conta só a caixa dele; o da
-      // linha da Lista, na densidade `linha`, também, com a sigla da praça ao lado)
-      const deLinha = (e) => e.classList.contains('numa-linha') || (c.dataset.densidade === 'linha' && e.classList.contains('prod-claquete'));
-      return [...c.querySelectorAll('*')].filter((e) => !e.closest('.botao-que-se-expande-texto') && !e.parentElement.closest('.numa-linha')).filter((e) => {
+      // (o título da linha da Lista, na densidade `linha`, corta o que passa dele com as reticências, de propósito, com a
+      // sigla da praça ao lado: conta só a caixa dele)
+      const deLinha = (e) => c.dataset.densidade === 'linha' && e.classList.contains('prod-claquete');
+      return [...c.querySelectorAll('*')].filter((e) => !e.closest('.botao-que-se-expande-texto') ).filter((e) => {
         const q = e.getBoundingClientRect();
         return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || (e.scrollWidth > e.clientWidth + 1 && !deLinha(e)));
       }).map((e) => `${c.querySelector('.prod-claquete').textContent} · ${e.className} ${JSON.stringify([r.left, r.right, e.getBoundingClientRect().left, e.getBoundingClientRect().right, e.scrollWidth, e.clientWidth])}`);
@@ -314,7 +295,7 @@ async function versoesNosCards(p, onde, ligado = true) {
 /**
  * O movimento que começou (#159), gravado pela página enquanto acontece (a medida depois do clique chega tarde numa
  * máquina ocupada): as transições de largura (o elemento e a propriedade) e as animações do deslize (o card pela
- * data-producao, o bloco pela data-praca). `gravarMovimento` zera e começa; `movimento` devolve o que houve.
+ * data-producao). `gravarMovimento` zera e começa; `movimento` devolve o que houve.
  */
 const gravarMovimento = (p) =>
   p.evaluate(() => {
@@ -325,7 +306,7 @@ const gravarMovimento = (p) =>
     const doCard = (e) => (e.classList?.contains('quadro-lugar') ? (e.querySelector('.prod-card') ?? e) : e);
     const nome = (x) => {
       const e = doCard(x);
-      return e.dataset?.producao ? `card ${e.querySelector('.prod-claquete-texto')?.textContent.trim()}` : e.dataset?.praca !== undefined && e.classList.contains('prod-bloco') ? `bloco ${e.dataset.praca}` : e.className;
+      return e.dataset?.producao ? `card ${e.querySelector('.prod-claquete-texto')?.textContent.trim()}` : e.className;
     };
     document.addEventListener('transitionrun', (ev) => window.__movimento.push(`transição ${ev.propertyName} ${nome(ev.target)}`), true);
     const animar = Element.prototype.animate;
@@ -355,14 +336,14 @@ const designersDe = async (c) => {
   return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.dataset.dica.split(', ') : [(b.getAttribute('aria-label') ?? b.closest('.prod-sair')?.dataset.dica ?? '').replace(/ \(você\).*$/, '')])))).join(', ');
 };
 
-/** A conta das artes do card (#569, "1 de 2 artes"): no card leve (#520), a da barra ("1 de 2") com a palavra; senão,
-    a linha ou, em Produzindo (#402), o rótulo da lista das artes. */
+/** A conta das artes do card (#569, "1 de 2 artes"): no card leve (#520), a da barra ("1 de 2") com a palavra; no do
+    Hoje, a linha. */
 const artesDoCard = async (c) => {
   if (await c.locator('.barra-das-artes-conta').count()) {
     const conta = (await c.locator('.barra-das-artes-conta').first().textContent()).trim();
     return `${conta} ${/ de 1$/.test(conta) ? 'arte' : 'artes'}`;
   }
-  return (await c.locator('.prod-lista-artes ul').count()) ? c.locator('.prod-lista-artes ul').getAttribute('aria-label') : (await c.locator('.prod-artes').textContent()).trim();
+  return (await c.locator('.prod-artes').textContent()).trim();
 };
 
 const INDO = '.prod-mudar:disabled, .prod-pegar:disabled, .prod-card[aria-busy="true"]';
@@ -425,17 +406,6 @@ async function arrastar(p, cardLoc, destino, antes = async () => {}) {
 
 const calmo = (p) => p.waitForFunction((s) => !document.querySelector(s), INDO);
 
-/** Os blocos recolhidos, na ordem da tela. */
-/** As praças recolhidas (os blocos dos filmes e dos VTs, #217, ficam de fora: são conferidos à parte). */
-const recolhidos = (p) => p.locator('.prod-bloco.recolhido:not([data-sem-opcao])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
-
-/** As contagens do bloco recolhido: Entrada, Produzindo e Entregue. */
-const contasRecolhido = async (p, praca) => (await textos(p.locator(`.prod-bloco[data-praca="${praca}"] .prod-contas-recolhido .prod-conta`))).map(Number);
-
-/** As praças na ordem da tela. */
-/** A ordem das praças na tela (sem os blocos dos filmes e dos VTs, #217, que ficam no fim). */
-const ordemNaTela = (p) => p.locator('.prod-bloco:not([data-sem-opcao])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
-
 /**
  * #160, o card aberto: a Produção abre no centro (720 px, sobre o véu), crescendo do card clicado, e volta para ele ao
  * fechar. A versão V1 fica no detalhe (não no título), com o lápis do apelido; "dar as versões" escondido. A linha do
@@ -475,17 +445,6 @@ async function capturarOCard(p, nome) {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
   await p.setViewportSize({ width, height: antes });
-}
-
-/** Abre as praças recolhidas (o que não cabe) e espera cada uma abrir. */
-async function abrirAsPracas(p, pracas, tocar = false) {
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  for (const praca of pracas) {
-    const b = p.locator(`.prod-bloco.recolhido[data-praca="${praca}"]`);
-    if (!(await b.count())) continue;
-    await (tocar ? b.tap() : b.click());
-    await p.locator(`.prod-bloco:not(.recolhido)[data-praca="${praca}"]`).waitFor();
-  }
 }
 
 /** Segurar o dedo (o toque de verdade, pelo protocolo do Chrome) no meio do elemento por 700 ms. */
@@ -687,4 +646,4 @@ async function umCalendarioSoNaLinhaDoPrazo(painel, nome) {
   assert.ok(calendarios <= 1, `${nome}: a linha das datas tem um calendário só (${calendarios} à vista)`);
 }
 
-module.exports = { abrirACabeca, umCalendarioSoNaLinhaDoPrazo, filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, cardsDaPraca, comAColunaAberta, chegouNaColuna, conjuntoDaPraca, claquetes, contas, daPraca, diasDaPraca, pedirNaPraca, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { abrirACabeca, umCalendarioSoNaLinhaDoPrazo, filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, cardsDaPraca, comAColunaAberta, chegouNaColuna, conjuntoDaPraca, claquetes, contas, daPraca, diasDaPraca, pedirNaPraca, abrirOTempo, frasesDoTempo, cardDe, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, segurar, ladoALado, capturarOCardEm, chromium, devices };

@@ -150,7 +150,7 @@ import { veAsPendencias } from '../src/modelo/pendencias.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DAS_COLUNAS_RECOLHIDAS, CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDasColunasRecolhidas, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
-import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_ORDEM, CHAVES_DOS_BLOCOS_POR_PRACA, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
 import { criarFilaDasArtes } from './fila-das-artes.mjs';
@@ -161,6 +161,7 @@ import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoC
 import { redesConhecidas } from '../src/modelo/caminhosDaArte.ts';
 import { caminhosDigitados, caminhosDoCard, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
+import { chaveQueValida } from '../src/modelo/preferenciasDaEdicao.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, recusaDoAgrupamentoDoTempo } from '../src/modelo/gruposDaLinhaDoTempo.ts';
 import { CHAVE_DO_TEMPO_DA_REVISAO, recusaDoTempoDaRevisao } from '../src/modelo/tempoDaRevisao.ts';
@@ -7187,8 +7188,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/eu/preferencias') {
       // as preferências da pessoa (#101), uma chave por vez ou várias: { area: 'redator' } ou a exibição de uma área dos
       // roteiros (#103): { 'exibicao.redator': 'quadro' }, ou a visão e os arranjos da Pauta (#98), que é de
-      // todo mundo: { 'pauta.visao': 'dia' }, ou os blocos recolhidos da tela de produções (#113), também de todo mundo:
-      // { 'producoes.recolhidos': ['RJ'] }, a ordem das praças arrumada arrastando (#159): { 'producoes.ordem': ['SP', 'RJ'] },
+      // todo mundo: { 'pauta.visao': 'dia' }, ou as praças desligadas nas Produções (#607), também de todo mundo:
+      // { 'producoes.pracasDesligadas': ['RJ'] },
       // a forma de ver a agenda de filmes (#169): { 'filmes.agenda': 'sessao' }, e a lista das artes recolhida ao lado do
       // texto: { 'artes.recolhida': true }.
       // Cada chave é conferida aqui; uma ruim recusa o pedido inteiro
@@ -7197,7 +7198,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const entradas = Object.entries(typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {});
       if (!entradas.length) return json(res, 400, { erro: 'Nenhuma preferência para guardar.' });
       const minhas = daPessoa(eu).areas;
-      for (const [chave, valor] of entradas) {
+      for (const [recebida, valor] of entradas) {
+        // os blocos por praça das Produções, que saíram: a aba aberta antes da troca ainda manda as escolhas deles
+        if (CHAVES_DOS_BLOCOS_POR_PRACA.has(recebida)) continue;
+        // as das Produções da edição ('producoes.edicao.*') têm o formato das da arte
+        const chave = chaveQueValida(recebida);
         if (ehChaveDaPauta(chave)) {
           const recusa = recusaDaPreferenciaDaPauta(chave, valor);
           if (recusa) return json(res, 400, { erro: recusa });
@@ -7291,33 +7296,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
-        if (chave === CHAVE_DOS_DIAS) {
-          // as divisórias por dia das Produções (#284), de todo mundo: { 'producoes.dias': { 'SP/entregue/2026-11-27': true } }
-          const recusa = recusaDosDias(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
-        if (chave === CHAVE_DOS_TAMANHOS) {
-          // o tamanho dos cards de cada coluna do Kanban das Produções (#440), de antes do #457 (em todas as praças): a tela
-          // de agora só o lê, como o inicial de cada praça; a aba aberta antes da troca ainda o manda
-          // { 'producoes.tamanhos': { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } }
-          const recusa = recusaDosTamanhos(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
-        if (chave === CHAVE_DOS_TAMANHOS_POR_PRACA) {
-          // o tamanho dos cards de cada coluna, por praça (#457), de todo mundo:
-          // { 'producoes.tamanhosPorPraca': { SP: { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } } }
-          const recusa = recusaDosTamanhosPorPraca(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
-        if (chave === CHAVE_DAS_COMPACTAS) {
-          // a chave antiga (#412), que a tela de agora só lê (vira os tamanhos): a aba aberta antes da troca ainda a manda
-          const recusa = recusaDasCompactas(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
         if (chave === CHAVE_DOS_DIAS_DA_AGENDA) {
           // a chave antiga dos dias da Agenda abertos ou fechados (#413), que a tela de agora (#455, as colunas) não usa:
           // a aba aberta antes da troca ainda a manda
@@ -7338,9 +7316,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
-        if (chave === CHAVE_DOS_RECOLHIDOS || chave === CHAVE_DA_ORDEM || chave === CHAVE_DAS_PRACAS_DESLIGADAS) {
-          // #607: as praças desligadas no filtro da Dock, por pessoa, como os recolhidos: a lista das siglas
-          const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : chave === CHAVE_DAS_PRACAS_DESLIGADAS ? recusaDasPracasDesligadas(valor) : recusaDosRecolhidos(valor);
+        if (chave === CHAVE_DA_ORDEM || chave === CHAVE_DAS_PRACAS_DESLIGADAS) {
+          // a ordem das praças arrumada arrastando os blocos de antes (#159) e as praças desligadas no filtro da Dock (#607): a
+          // lista das siglas
+          const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : recusaDasPracasDesligadas(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
@@ -7356,7 +7335,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!minhas.includes(valor)) return json(res, 400, { erro: `Você não tem a área ${valor}.` });
       }
       q.verUsuario.run(eu.email, eu.nome, new Date().toISOString());
-      for (const [chave, valor] of entradas) preferencias.gravar(eu.email, chave, valor);
+      for (const [chave, valor] of entradas) if (!CHAVES_DOS_BLOCOS_POR_PRACA.has(chave)) preferencias.gravar(eu.email, chave, valor);
       return json(res, 200, { ok: true, preferencias: preferencias.ler(eu.email) });
     }
     const daAprovacao = /^\/api\/roteiros-escritos\/([^/]+)\/aprovacao$/.exec(caminho);

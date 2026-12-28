@@ -40,7 +40,7 @@ const CARD_DO_QUADRO = '.prod-card:not(.saindo .prod-card)';
 const TELAS = {
   producoes: { rotulo: 'Produções', endereco: () => '#/designer/producoes', casa: /^#\/designer\/producoes\b/, pronta: '.quadro-coluna', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
   // a tela da edição ainda tem os blocos das praças
-  'producoes-da-edicao': { rotulo: 'Produções da edição', endereco: () => '#/editor/producoes', casa: /^#\/editor\/producoes\b/, pronta: '.prod-bloco', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
+  'producoes-da-edicao': { rotulo: 'Produções da edição', endereco: () => '#/editor/producoes', casa: /^#\/editor\/producoes\b/, pronta: '.quadro-coluna', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
   hoje: { rotulo: 'Hoje', endereco: () => '#/', casa: /^#?\/?$/, pronta: '.hoje-grupo', card: '.hoje-lista .prod-card, .grade-de-cards .prod-card', claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
   // a Agenda da Fila: o card compacto (a Produção nas Produções) ou o minicard (a Produção arquivada)
   agenda: { rotulo: 'Agenda da Fila', endereco: () => '#/designer', casa: /^#\/designer\/?$/, pronta: '.secao-trello .sanfona', card: '.secao-trello .sanfona [data-card]', claquete: null, alvo: '.prod-card, .card-semana-abrir' },
@@ -220,8 +220,8 @@ async function abrirOQueEstaRecolhido(p, c) {
 }
 
 /**
- * Abre o card de uma Produção na tela (`{ claquete }` ou `{ producao }`): acha o card, abre a coluna ou o bloco
- * recolhido em que ele está, clica onde a tela abre o card e espera o painel sair do "Lendo a Produção…" com a claquete
+ * Abre o card de uma Produção na tela (`{ claquete }` ou `{ producao }`): acha o card, abre a coluna
+ * recolhida em que ele está, clica onde a tela abre o card e espera o painel sair do "Lendo a Produção…" com a claquete
  * no título. Aceita a tela do `abrirTela` ou a página (a tela sai do endereço). Devolve o painel.
  */
 async function abrirCard(telaOuPagina, alvo, { timeout = 30000 } = {}) {
@@ -233,14 +233,12 @@ async function abrirCard(telaOuPagina, alvo, { timeout = 30000 } = {}) {
   if (tela.nome === 'producoes') await abrirOQueEstaRecolhido(p, c);
   await esperar(c, { estado: 'attached', timeout, onde: rotulo, oQue: `o card de ${quem} não apareceu (esperava ${seletor})` });
   if (!(await c.isVisible())) {
-    // a coluna e o dia recolhidos do quadro (a Entregue começa assim) ou, na tela da edição, o bloco recolhido da praça
+    // a coluna e o dia recolhidos do quadro (a Entregue começa assim)
     const coluna = c.locator('xpath=ancestor::section[contains(@class,"quadro-coluna")]');
-    if (await coluna.count()) {
-      if ((await coluna.getAttribute('data-recolhida')) !== null) await coluna.locator('.quadro-coluna-nome').click();
-      // o dia recolhido do subgrupo (na Entregue, os dias de mais de dois dias atrás começam assim)
-      const dia = c.locator('xpath=ancestor::div[contains(@class,"quadro-subgrupo")]/div[contains(@class,"prod-dia")][@data-recolhido]');
-      if (await dia.count()) await dia.locator('.prod-dia-botao').click();
-    } else await c.locator('xpath=ancestor::*[contains(@class,"prod-bloco") and contains(@class,"recolhido")]').click();
+    if ((await coluna.getAttribute('data-recolhida')) !== null) await coluna.locator('.quadro-coluna-nome').click();
+    // o dia recolhido do subgrupo (na Entregue, os dias de mais de dois dias atrás começam assim)
+    const dia = c.locator('xpath=ancestor::div[contains(@class,"quadro-subgrupo")]/div[contains(@class,"prod-dia")][@data-recolhido]');
+    if (await dia.count()) await dia.locator('.prod-dia-botao').click();
     await esperar(c, { timeout, onde: rotulo, oQue: `o card de ${quem} não ficou à vista` });
   }
   await c.scrollIntoViewIfNeeded();

@@ -27,11 +27,10 @@ async function passaPelaVaga(p, estado, item, texto, acao) {
   await p.evaluate(() => window.__olhoDaVaga.disconnect());
 }
 
-/** Espera a contagem das artes do card (a linha ou o rótulo da lista, #402). */
+/** Espera a contagem das artes do card. */
 const esperarAsArtes = (c, texto) =>
   c
-    .locator(`.prod-lista-artes ul[aria-label="${texto}"]`)
-    .or(c.locator('.prod-artes', { hasText: texto }))
+    .locator('.prod-artes', { hasText: texto })
     // #520: no card leve, a conta da barra ("1 de 2", #569)
     .or(c.locator('.barra-das-artes-conta', { hasText: new RegExp(`^${texto.replace(/ artes?$/, '')}$`) }))
     .waitFor();
@@ -732,12 +731,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
           const tocar = (l) => (celular ? l.tap() : l.click());
           // nada espera para sempre: a regra que falha diz onde
           p.setDefaultTimeout(15_000);
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-          if (await sp.count()) {
-            await tocar(sp);
-            await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-          }
+          await p.locator('.quadro-coluna').first().waitFor();
           const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
           await festa.scrollIntoViewIfNeeded();
           await tocar(festa);

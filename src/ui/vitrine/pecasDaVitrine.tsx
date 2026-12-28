@@ -1874,20 +1874,15 @@ export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- o card
   CardDaTela: {
     grupo: 'card',
-    nota: 'O card das Produções com dados fictícios, em cada etapa e forma.',
+    nota: 'O card das Produções com dados fictícios, em cada forma.',
     variacoes: [
-      v('Entrada', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ etapa: 'entrada', designers: [], artes: { aProduzir: 2, entregues: 0 } })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
-      v('Produzindo, com prioridade', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ alta: true, campanhas: [{ id: 'camp-1', nome: 'Verão de Exemplo' }], etiquetas: [{ nome: 'Atrasou', automatica: true }] })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
-      v('Produzindo, com o marcador', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ marcador: 'Aguardando material', designers: [ANA.nome, CLARA.nome], claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ' })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
-      v('Entregue', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ etapa: 'entregue', entregaEm: '2026-12-03T18:00:00-03:00', artes: { aProduzir: 3, entregues: 3 } })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
-      v('a linha', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'linha' }} /></ul>, { largo: true }),
-      v('o item do Hoje', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>, { largo: true }),
       v('leve (o quadro, #520)', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ alta: true, etiquetas: [{ nome: 'Aguardando material', automatica: false }] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true, densidade: 'card' }} /></ul>),
       v('leve, a linha da Lista no celular', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true, densidade: 'linha' }} /></ul>, { largo: true }),
+      v('o item do Hoje', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>, { largo: true }),
+      v('a linha da Agenda da fila', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ designers: [ANA.nome, CLARA.nome] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'agenda' }} /></ul>, { largo: true }),
     ],
   },
   GenteDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
-  ArtesDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
   BarraDasArtes: {
     grupo: 'card',
     variacoes: [v('nenhuma feita', () => <BarraNaVitrine feitas={0} total={3} />), v('2 de 3', () => <BarraNaVitrine feitas={2} total={3} />), v('todas', () => <BarraNaVitrine feitas={3} total={3} />)],
@@ -2084,9 +2079,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   IconeDaCampanha: { grupo: 'card', variacoes: [v('na lista', () => <IconeDaCampanha id="camp-1" tam="lista" />), v('na página', () => <IconeDaCampanha id="camp-2" />)] },
 
   // ---------------------------------------------------------------- listas, agenda e tempo
-  DivisoriaDoDia: {
+  DivisoriaRecolhivel: {
     grupo: 'listas',
-    variacoes: [v('a DivisoriaRecolhivel', () => <ComAlternar>{(r, alt) => <DivisoriaRecolhivel nome="sexta, 5 de dezembro" mao="mao" n={3} conta="3 cards" recolhida={r} alternar={alt} />}</ComAlternar>, { largo: true })],
+    variacoes: [v('o dia', () => <ComAlternar>{(r, alt) => <DivisoriaRecolhivel nome="sexta, 5 de dezembro" mao="mao" n={3} conta="3 cards" recolhida={r} alternar={alt} />}</ComAlternar>, { largo: true })],
   },
   Periodo: {
     grupo: 'listas',

@@ -29,7 +29,7 @@ const TELAS = {
   },
   producoes: {
     fontes: ui(
-      'Producoes', 'tabDaPilha', 'QuadroDasProducoes', 'JuntarNoArrasto', 'miraDoArrasto', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'Producoes', 'QuadroDasProducoes', 'JuntarNoArrasto', 'miraDoArrasto', 'Dock', 'porCima', 'DockDasProducoes', 'CargaNaBarra', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),

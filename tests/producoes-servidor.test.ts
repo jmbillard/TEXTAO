@@ -1091,49 +1091,8 @@ describe('a tela de produções: pegar, voltar para a Entrada (o Sair do card e 
   });
 });
 
-/* Os blocos recolhidos (#113): as praças que cada pessoa recolheu na tela de produções ficam nas preferências dela
-   (no SQLite, pela rota de quem está logado), com a chave `producoes.recolhidos`, e valem em qualquer aparelho. */
-describe('a tela de produções: os blocos recolhidos, lembrados por pessoa', () => {
-  const CHAVE = 'producoes.recolhidos';
-  type Servidor = Awaited<ReturnType<typeof comServidor>>;
-  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
-  const recolher = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
-
-  it('grava e lê as praças recolhidas; vale de novo com o servidor reiniciado, e a outra pessoa não é afetada', async () => {
-    const db = abrirBanco(':memory:');
-    let s = await comServidor({ db });
-    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
-    const r = await recolher(s, 'ana', { [CHAVE]: ['RJ', 'IN'] });
-    expect(r.status).toBe(200);
-    expect((await r.json()).preferencias).toMatchObject({ [CHAVE]: ['RJ', 'IN'] });
-    // a outra pessoa continua com todos os blocos abertos, e recolhe os dela
-    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
-    expect((await recolher(s, 'chefe', { [CHAVE]: ['SP'] })).status).toBe(200);
-    // com o servidor de novo, no mesmo SQLite: em qualquer aparelho
-    await parar?.();
-    s = await comServidor({ db });
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['RJ', 'IN'] });
-    expect(await lembradas(s, 'chefe')).toMatchObject({ [CHAVE]: ['SP'] });
-    // mostrar todos de novo: a lista vazia
-    expect((await recolher(s, 'ana', { [CHAVE]: [] })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: [] });
-    expect(await lembradas(s, 'chefe')).toMatchObject({ [CHAVE]: ['SP'] });
-  });
-
-  it('recusa o que não é uma lista de praças, e uma ruim recusa o pedido inteiro', async () => {
-    const s = await comServidor();
-    for (const valor of ['RJ', null, [1], [''.padEnd(41, 'X')], Array.from({ length: 101 }, (_, i) => `P${i}`)]) {
-      const r = await recolher(s, 'ana', { [CHAVE]: valor });
-      expect(r.status).toBe(400);
-      expect((await r.json()).erro).toBe('Blocos recolhidos inválidos: mande a lista das siglas das praças.');
-    }
-    expect((await recolher(s, 'ana', { [CHAVE]: ['RJ'], 'pauta.visao': 'mes' })).status).toBe(400);
-    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
-  });
-});
-
-/* A ordem das praças (#159): a pessoa arruma os blocos arrastando, e a ordem fica nas preferências dela, com a chave
-   `producoes.ordem`, como os recolhidos. */
+/* A ordem das praças (#159): a que a pessoa arrumou arrastando os blocos de antes fica nas preferências dela, com a chave
+   `producoes.ordem`. */
 describe('a tela de produções: a ordem das praças, lembrada por pessoa', () => {
   const CHAVE = 'producoes.ordem';
   type Servidor = Awaited<ReturnType<typeof comServidor>>;
@@ -1204,85 +1163,34 @@ describe('a tela de produções: o quadro e a ordem dos cards, lembrados por pes
   });
 });
 
-/* As colunas compactas (#412): a chave antiga, que a tela de agora só lê (vira os tamanhos do #440); o servidor ainda a
-   aceita, da aba aberta antes da troca. */
-describe('a tela de produções: as colunas compactas, lembradas por pessoa', () => {
-  const CHAVE = 'producoes.compactas';
+/* As Produções da edição (#236) guardam as escolhas em chaves próprias, com o formato das da arte. */
+describe('as Produções da edição: as escolhas em chaves próprias', () => {
   type Servidor = Awaited<ReturnType<typeof comServidor>>;
-  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
-  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+  const lembradas = async (s: Servidor) => ((await (await s.ana('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const guardar = (s: Servidor, corpo: unknown) => s.ana('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
 
-  it('grava e lê as compactas de cada pessoa (também a lista vazia, todas grandes)', async () => {
+  it('a escolha de uma tela não muda a da outra', async () => {
     const s = await comServidor();
-    expect((await guardar(s, 'ana', { [CHAVE]: ['entrada', 'entregue'] })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['entrada', 'entregue'] });
-    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
-    expect((await guardar(s, 'ana', { [CHAVE]: [] })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: [] });
+    expect((await guardar(s, { 'producoes.pracasDesligadas': ['RJ'] })).status).toBe(200);
+    expect((await guardar(s, { 'producoes.edicao.pracasDesligadas': ['SP'], 'producoes.edicao.visao': { visualizacao: 'lista', agrupamento: 'praca' } })).status).toBe(200);
+    const p = await lembradas(s);
+    expect(p).toMatchObject({ 'producoes.pracasDesligadas': ['RJ'], 'producoes.edicao.pracasDesligadas': ['SP'], 'producoes.edicao.visao': { visualizacao: 'lista', agrupamento: 'praca' } });
+    expect(p).not.toHaveProperty(['producoes.visao']);
   });
 
-  it('recusa o que não é uma lista das colunas', async () => {
+  it('recusa nas da edição o que recusa nas da arte, e a chave que não existe', async () => {
     const s = await comServidor();
-    for (const valor of ['entregue', null, ['saida'], ['entregue', 'entregue'], [1]]) {
-      const r = await guardar(s, 'ana', { [CHAVE]: valor });
-      expect(r.status).toBe(400);
-      expect((await r.json()).erro).toBe('Colunas compactas inválidas: mande a lista das colunas (entrada, produzindo, entregue).');
-    }
-    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
-  });
-});
-
-/* Os tamanhos dos cards (#440): o botão de cada coluna gira o tamanho (compacto, médio, completo), em todas as praças;
-   fica nas preferências da pessoa, com a chave `producoes.tamanhos` (o tamanho de cada coluna). */
-describe('a tela de produções: os tamanhos dos cards, lembrados por pessoa', () => {
-  const CHAVE = 'producoes.tamanhos';
-  type Servidor = Awaited<ReturnType<typeof comServidor>>;
-  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
-  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
-
-  it('grava e lê os tamanhos de cada pessoa', async () => {
-    const s = await comServidor();
-    const tamanhos = { entrada: 'completo', produzindo: 'compacto', entregue: 'medio' };
-    expect((await guardar(s, 'ana', { [CHAVE]: tamanhos })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: tamanhos });
-    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    for (const corpo of [{ 'producoes.edicao.pracasDesligadas': 'SP' }, { 'producoes.edicao.visao': 'lista' }, { 'producoes.edicao.filtros': { meus: true } }, { 'producoes.edicao.quadro': null }, { 'producoes.edicao.ordem': ['SP'] }])
+      expect((await guardar(s, corpo)).status, JSON.stringify(corpo)).toBe(400);
   });
 
-  it('recusa o que não é o tamanho de cada coluna', async () => {
+  it('as escolhas dos blocos por praça, que saíram, são aceitas da aba aberta antes da troca, sem guardar', async () => {
     const s = await comServidor();
-    for (const valor of ['medio', null, ['medio'], { saida: 'medio' }, { entrada: 'grande' }]) {
-      const r = await guardar(s, 'ana', { [CHAVE]: valor });
-      expect(r.status).toBe(400);
-      expect((await r.json()).erro).toBe('Tamanhos dos cards inválidos: mande o tamanho (compacto, medio, completo) de cada coluna (entrada, produzindo, entregue).');
-    }
-    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
-  });
-});
-
-/* Os tamanhos dos cards por praça (#457): o botão de uma coluna gira o tamanho só naquela praça; fica nas preferências
-   da pessoa, com a chave `producoes.tamanhosPorPraca` (as praças escolhidas, cada uma com o tamanho de cada coluna). */
-describe('a tela de produções: os tamanhos dos cards por praça, lembrados por pessoa', () => {
-  const CHAVE = 'producoes.tamanhosPorPraca';
-  type Servidor = Awaited<ReturnType<typeof comServidor>>;
-  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
-  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
-
-  it('grava e lê os tamanhos de cada praça, de cada pessoa', async () => {
-    const s = await comServidor();
-    const tamanhos = { SP: { entrada: 'completo', produzindo: 'compacto', entregue: 'medio' }, G5: { entrada: 'compacto', produzindo: 'completo', entregue: 'compacto' } };
-    expect((await guardar(s, 'ana', { [CHAVE]: tamanhos })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: tamanhos });
-    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
-  });
-
-  it('recusa o que não é o mapa das praças com o tamanho de cada coluna', async () => {
-    const s = await comServidor();
-    for (const valor of ['medio', null, ['medio'], { SP: 'medio' }, { SP: { saida: 'medio' } }, { SP: { entrada: 'grande' } }]) {
-      const r = await guardar(s, 'ana', { [CHAVE]: valor });
-      expect(r.status).toBe(400);
-      expect((await r.json()).erro).toMatch(/^Tamanhos dos cards por praça inválidos/);
-    }
-    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+    const antigas = { 'producoes.recolhidos': ['RJ'], 'producoes.compactas': ['entregue'], 'producoes.tamanhos': { entrada: 'medio' }, 'producoes.tamanhosPorPraca': { SP: { entrada: 'medio' } }, 'producoes.dias': { 'SP/entregue/2026-11-27': true } };
+    expect((await guardar(s, { ...antigas, 'producoes.ordem': ['SP', 'RJ'] })).status).toBe(200);
+    const p = await lembradas(s);
+    expect(p).toMatchObject({ 'producoes.ordem': ['SP', 'RJ'] });
+    for (const chave of Object.keys(antigas)) expect(p).not.toHaveProperty([chave]);
   });
 });
 

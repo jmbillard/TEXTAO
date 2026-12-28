@@ -309,12 +309,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entregue', '[]', ?, ?, 1, ?, ?)");
   for (const n of [1, 2, 3]) inserir.run(`historico-293-${n}`, `Antiga ${n}`, `${diaSP(-20 - n)}T15:00:00.000Z`, diaSP(-18 - n), em, em);
   const abrirAFesta = async (p, tocar) => {
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) {
-      await tocar(sp);
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-    }
+    await p.locator('.quadro-coluna').first().waitFor();
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
     await festa.scrollIntoViewIfNeeded();
     await tocar(festa);
@@ -409,14 +404,9 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   for (const tema of esquemasDaRodada()) {
     const n = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) {
-      await sp.click();
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-    }
     await p.waitForLoadState('networkidle');
     const painel = await pedirNaPraca(p, 'SP');
     assert.equal(await valorDoBalao(painel.locator('.pedido-pracas-lugar')), 'SP');

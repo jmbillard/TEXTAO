@@ -24,9 +24,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
   const vazamentos = (secao) => secao.evaluate((raiz) => [...raiz.querySelectorAll('.cda-caminho, .cdc-subpasta')].flatMap((c) => { const b = c.getBoundingClientRect(); return [...c.querySelectorAll('.cdc-linha .cdc-parte, .cdc-texto, .cdc-acoes, .cdc-subpasta-nome')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > b.right + 0.5 || r.left < b.left - 0.5; }).map((x) => `${c.dataset.caminho}: ${x.textContent.slice(0, 40)}`).concat(c.scrollWidth > c.clientWidth + 1 ? [`${c.dataset.caminho}: rola de lado`] : []); }));
   const abrirOsCaminhos = async (p, opcoes = {}) => {
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    if (await sp.count()) await sp.click();
+    await p.locator('.quadro-coluna').first().waitFor();
     await festa.scrollIntoViewIfNeeded();
     await (opcoes.tocar ? festa.tap() : festa.click());
     const painel = p.getByRole('dialog');
@@ -364,12 +362,7 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   const antesNoTrello = chamadasAoTrello.length;
   const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const abrirAFesta = async (p, tocar = (l) => l.click()) => {
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) {
-      await tocar(sp);
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-    }
+    await p.locator('.quadro-coluna').first().waitFor();
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
     await festa.scrollIntoViewIfNeeded();
     await tocar(festa);
@@ -555,9 +548,7 @@ async function oCaminhoNoSistema(navegador, url, db) {
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     await p.goto(`${url}?sistema=${sistema}#/designer/producoes`);
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) await sp.click();
+    await p.locator('.quadro-coluna').first().waitFor();
     await festa.click();
     const secao = p.getByRole('dialog').locator('.cu-secao[data-secao="caminhos"]');
     await secao.waitFor();

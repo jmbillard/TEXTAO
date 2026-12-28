@@ -256,30 +256,6 @@ async function oFocoNosDiasDoMontar(navegador, url) {
   await ctx.close();
 }
 
-/** #643: a pilha das praças vazias só recebe o Tab com praça escondida para rolar, e aí o contorno aparece inteiro. */
-async function oFocoNaPilha(navegador, url) {
-  const { ctx, p } = await entrar(navegador, url, '#/editor/producoes', PAULA, { viewport: { width: 1024, height: 900 } });
-  await p.locator('.prod-pilha .prod-bloco').first().waitFor();
-  const oTabChega = async () => {
-    await p.locator('.prod-cabeca button').last().focus();
-    await p.keyboard.press('Tab');
-    return p.evaluate(() => document.activeElement.matches('.prod-pilha'));
-  };
-  // só a folga da sombra fica fora da vista: as praças cabem
-  const altura = await p.evaluate(() => Math.ceil(document.querySelector('.prod-pilha').lastElementChild.getBoundingClientRect().bottom) + 12);
-  await p.setViewportSize({ width: 1024, height: altura });
-  await p.waitForTimeout(300);
-  assert.ok(await p.locator('.prod-pilha').evaluate((e) => e.scrollHeight > e.clientHeight), 'a pilha rola só a folga');
-  assert.equal(await oTabChega(), false, 'com as praças à vista, a pilha não recebe o Tab');
-  await p.setViewportSize({ width: 1024, height: 700 });
-  await p.waitForTimeout(300);
-  assert.equal(await oTabChega(), true, 'com praça escondida, a pilha recebe o Tab');
-  assert.deepEqual(await contornoCortado(p), [], 'o contorno da pilha inteiro');
-  await p.keyboard.press('End');
-  await p.waitForFunction(() => document.querySelector('.prod-pilha').scrollTop > 0);
-  await ctx.close();
-}
-
 async function principal() {
   const servidor = await subirADemonstracao();
   const vite = await subirOVite(servidor.porta);
@@ -297,7 +273,6 @@ async function principal() {
     ['a Decupagem com nome de arquivo comprido', () => aDecupagemDeNomeComprido(navegador, vite.url)],
     ['a data da Fila numa linha, no celular', () => aDataDaFilaInteira(navegador, vite.url)],
     ['o contorno do foco nos dias do Montar', () => oFocoNosDiasDoMontar(navegador, vite.url)],
-    ['o foco na pilha das praças recolhidas', () => oFocoNaPilha(navegador, vite.url)],
   ];
   try {
     for (const [nome, rodar] of partes) {

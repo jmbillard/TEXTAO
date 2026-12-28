@@ -25,11 +25,9 @@ async function asFotosDo296(navegador, url, db) {
     db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
     p.setDefaultTimeout(20_000);
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     const kanban = visualizacao(p, 'kanban');
     if (await kanban.count() && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) await sp.click();
     await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).scrollIntoViewIfNeeded();
     const painel = await pedirNaPraca(p, 'SP');
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -55,7 +53,7 @@ async function asFotosDo296(navegador, url, db) {
       db.prepare('DELETE FROM rascunhos_do_pedido').run();
       const { ctx: c2, p: p2 } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
       p2.setDefaultTimeout(20_000);
-      await p2.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+      await p2.locator('.quadro-coluna').first().waitFor();
       const claquete = coluna(p2, 'SP', 'entrada').locator('.prod-claquete').first();
       await claquete.scrollIntoViewIfNeeded();
       await claquete.click();
@@ -103,15 +101,10 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const festa = `Festa na Praça ${dm(3)} SP`;
   const abrirOSP = async (p) => {
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     // o Kanban, onde a Entrada tem o "+ pedido"
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) {
-      await sp.click();
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-    }
   };
   /** Abre o rascunho pelo "+ pedido" da Entrada do SP e espera o painel parar (o crescer do card e a leitura). */
   const abrirOPedido = async (p) => {
@@ -249,7 +242,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   semRascunho();
   {
     const { ctx, p } = await abrir(navegador, url, { ...devices['iPhone 13'] });
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     const botao = p.getByRole('button', { name: '+ pedido' }).first();
     await botao.scrollIntoViewIfNeeded();
     await botao.click();
@@ -322,14 +315,9 @@ async function oRascunhoDoPedido(navegador, url, db) {
   const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
   const abrirOSP = async () => {
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) {
-      await sp.click();
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-    }
   };
   const painel = p.getByRole('dialog');
   const claquete = painel.getByRole('textbox', { name: 'A claquete do pedido' });
@@ -457,9 +445,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
   for (const [email, botao, campo, nomes] of [[LIA, '+ arte', 'O nome da arte nova', ['abertura um', 'abertura dois', 'abertura tres']], [EDU, '+ alteração', 'O texto da alteração nova', ['ajuste um', 'ajuste dois', 'ajuste tres']]]) {
     const o = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email });
-    await o.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const sp = o.p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) await sp.click();
+    await o.p.locator('.quadro-coluna').first().waitFor();
     await cardDe(o.p, 'Festa na Praça').locator('.prod-claquete').click();
     const card = o.p.getByRole('dialog');
     await card.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
@@ -526,7 +512,7 @@ async function asFotosDo289(navegador, url, db) {
         // o Pedido avulso
         {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna').first().waitFor();
           const kanban = visualizacao(p, 'kanban');
           if (tela === 'computador' && (await kanban.count()) && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
           // um pedido que tenha ficado de outra captura sai (o rascunho por pessoa)
@@ -556,9 +542,7 @@ async function asFotosDo289(navegador, url, db) {
         // o card aberto
         {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-          if (await sp.count()) await sp.click();
+          await p.locator('.quadro-coluna').first().waitFor();
           const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
           await festa.scrollIntoViewIfNeeded();
           await festa.click();

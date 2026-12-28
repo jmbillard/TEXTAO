@@ -50,6 +50,9 @@ export interface PropsDoQuadro {
   mudarEscolha: (e: EscolhaDoQuadro, guardar: boolean) => void;
   ordem: OrdemDosCards;
   mudarOrdem: (o: OrdemDosCards) => void;
+  /** as Produções da edição (#236): as três etapas (o estado da claquete) sempre à vista, também sem card nenhum e sem o
+      "Separar em etapas"; na Produzindo, os dias vencidos na frente; com uma praça só, sem o ícone dela nas colunas */
+  edicao?: boolean;
   /** a Lista: as mesmas colunas, uma embaixo da outra, com o card em linha */
   linhas?: boolean;
   /** quem vê os associados lado a lado: o associado embaixo do primeiro, um bloco só */
@@ -779,7 +782,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   /* ---------- as colunas à vista ---------- */
   const conjuntoNoAr = noAr ? noAr.de.slice(0, noAr.de.lastIndexOf('/')) : null;
-  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
+  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(cardsDe(j), { semSeparar: !p.edicao && escolha.semSeparar.includes(j.id), noAr: p.edicao || conjuntoNoAr === j.id });
   const vistos = p.aviso ? [] : conjuntos.map((j) => ({ j, colunas: colunasDe(j) })).filter((x) => x.colunas.length);
   const idsVistos = vistos.map((x) => x.j.id);
   const precisaMontar = (cards: readonly CardDaProducao[]) => cards.some((c) => c.id === p.revelar || c.id === p.cardAberto);
@@ -863,7 +866,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     // a marcada que já não tem card nesta coluna: o nome vem de outro card do quadro
     const nomesMarcados = marcadas?.map((id) => nomeDaAtracao(id, [...col.cards, ...p.blocos.flatMap((b) => Object.values(b.colunas).flat())])).join(', ');
     const doFiltro = comAsAtracoes(col.cards, marcadas).filter((c) => !saiuDaColuna(k, c));
-    const ordem = ordemDe(k);
+    const vencidosNaFrente = p.edicao && col.etapa === 'produzindo';
+    const ordem = { ...ordemDe(k), vencidosNaFrente };
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
     const chegaAqui = noAr && sobre && aceita && !emCasa && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
     const livre = naOrdemLivre(doFiltro, ordem, hoje);
@@ -917,7 +921,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const etapa = col.etapa;
     const daEtapa = comONomeDaEtapa(col, !!p.buscando);
     const nome = daEtapa ? ROTULO_DA_COLUNA[etapa] : j.nome;
-    const origem = daEtapa ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
+    const origem = daEtapa && !(p.edicao && j.blocos.length === 1) ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
     const icone = daEtapa ? null : j.filmes ? 'filme' : 'pino';
     const pos = idsVistos.indexOf(j.id);
     const pedirAqui = p.pedir && (etapa === 'entrada') && !j.filmes ? p.pedir : undefined;
@@ -964,10 +968,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             )}
             <MenuDaColuna
               nome={nome}
-              separar={{ ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
+              separar={p.edicao ? undefined : { ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
               subgrupo={{ opcoes: subgruposDoMenu(escolha, j.id), escolhida: subgrupo, escolher: (s) => p.mudarEscolha(escolherOSubgrupo(escolha, j.id, col.id, s), true) }}
               sentido={ordem.sentido}
-              ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje))}
+              ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje, vencidosNaFrente))}
               atracoes={atracoesDaColuna(col.cards)}
               marcadas={marcadas}
               filtrar={(ids) =>

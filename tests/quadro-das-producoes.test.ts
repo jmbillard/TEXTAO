@@ -14,6 +14,7 @@ import {
   naOrdemDosConjuntos,
   naOrdemLivre,
   ordemDosCardsDe,
+  naOrdemDaData,
   ordenarPelaData,
   podarAOrdemDosCards,
   porDia,
@@ -121,6 +122,21 @@ describe('a ordem livre dos cards de uma coluna', () => {
     const e1 = card('e1', { etapa: 'entregue', entregaEm: '2026-12-05T10:00:00-03:00' });
     const e2 = card('e2', { etapa: 'entregue', entregaEm: '2026-12-07T10:00:00-03:00' });
     expect(naOrdemLivre([e1, e2], {}, HOJE).map((x) => x.id)).toEqual(['e2', 'e1']);
+  });
+});
+
+describe('os vencidos na Produzindo da edição', () => {
+  const produzindo = (id: string, prazo: string) => card(id, { etapa: 'produzindo', prazo });
+  const cards = [produzindo('ontem', '2026-12-07T15:00:00Z'), produzindo('amanha', '2026-12-09T15:00:00Z'), produzindo('hoje', '2026-12-08T15:00:00Z'), produzindo('antes', '2026-12-05T15:00:00Z')];
+
+  it('ficam na frente, o mais atrasado primeiro; sem a opção (na arte), depois dos que vêm', () => {
+    expect(naOrdemDaData(cards, undefined, HOJE, true).map((c) => c.id)).toEqual(['antes', 'ontem', 'hoje', 'amanha']);
+    expect(naOrdemDaData(cards, undefined, HOJE).map((c) => c.id)).toEqual(['hoje', 'amanha', 'ontem', 'antes']);
+  });
+
+  it('também nos dias e no "Ordenar" do menu', () => {
+    expect(porDia(cards, { vencidosNaFrente: true }, HOJE).map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-07', '2026-12-08', '2026-12-09']);
+    expect(ordenarPelaData(cards, 'decresc', HOJE, true).livre).toEqual(['antes', 'ontem', 'hoje', 'amanha']);
   });
 });
 

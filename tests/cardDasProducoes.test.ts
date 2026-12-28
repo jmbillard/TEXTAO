@@ -1,35 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITE_DE_ARTES, artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna, separarEmAprovacao } from '../src/modelo/cardDasProducoes';
-import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
+import { bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../src/modelo/cardDasProducoes';
 
-/* O card das Produções na C3 (#402): a lista das artes com limite, as bolinhas dos designers, o "+" de pegar e as setas
+/* O card das Produções na C3 (#402): as bolinhas dos designers, o "+" de pegar e as setas
    do teclado. Regras puras; nomes inventados. */
-
-describe('as artes no card (#402)', () => {
-  const artes = (n: number) => Array.from({ length: n }, (_, i) => `ARTE ${i + 1}`);
-
-  it('até o limite, todas à vista e nada no "+N"', () => {
-    expect(LIMITE_DE_ARTES).toBe(5);
-    expect(artesAVista(artes(3), false)).toEqual({ visiveis: artes(3), resto: 0 });
-    expect(artesAVista(artes(5), false)).toEqual({ visiveis: artes(5), resto: 0 });
-  });
-
-  it('passou do limite, as 5 primeiras e o "+N" com o resto', () => {
-    expect(artesAVista(artes(8), false)).toEqual({ visiveis: artes(5), resto: 3 });
-  });
-
-  it('uma só a mais não vira "+1": cabe no lugar do botão', () => {
-    expect(artesAVista(artes(6), false)).toEqual({ visiveis: artes(6), resto: 0 });
-  });
-
-  it('aberta, todas', () => {
-    expect(artesAVista(artes(8), true)).toEqual({ visiveis: artes(8), resto: 0 });
-  });
-
-  it('sem artes, nada', () => {
-    expect(artesAVista([], false)).toEqual({ visiveis: [], resto: 0 });
-  });
-});
 
 describe('as bolinhas dos designers (#402)', () => {
   it('até 3, uma bolinha para cada', () => {
@@ -94,38 +67,5 @@ describe('as setas do teclado (#402)', () => {
 
   it('do Entregue, ← volta para a Entrada (o card entregue não volta para Produzindo, como no arrasto)', () => {
     expect(destinoPelaSeta('entregue', 'esquerda')).toBe('entrada');
-  });
-});
-
-describe('a seção "Em aprovação" da Produzindo (#402)', () => {
-  const card = (claquete: string, etiquetas: string[] = [], prazo: string | null = null) =>
-    ({ id: claquete, claquete, atracao: '', praca: 'SP', etapa: 'produzindo', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo, semCard: false, entregaEm: null, etiquetas: etiquetas.map((nome) => ({ nome, automatica: false })) }) as CardDaProducao;
-
-  it('os cards com a etiqueta "Em aprovação" (sem caixa nem acento) vão para a seção; os outros ficam embaixo', () => {
-    const a = card('A', ['Em aprovação']);
-    const b = card('B', ['Aguardando material']);
-    const c = card('C', ['EM APROVACAO']);
-    const d = card('D');
-    const { emAprovacao, outros } = separarEmAprovacao([a, b, c, d]);
-    expect(emAprovacao.map((x) => x.claquete)).toEqual(['A', 'C']);
-    expect(outros.map((x) => x.claquete)).toEqual(['B', 'D']);
-  });
-
-  it('dentro da seção, a mesma ordem dos cards (o prazo primeiro)', () => {
-    const tarde = card('Tarde', ['Em aprovação'], '2026-12-05T20:00:00Z');
-    const cedo = card('Cedo', ['Em aprovação'], '2026-12-04T12:00:00Z');
-    expect(separarEmAprovacao([tarde, cedo]).emAprovacao.map((x) => x.claquete)).toEqual(['Cedo', 'Tarde']);
-  });
-
-  it('sem card em aprovação, a seção fica vazia (e não aparece)', () => {
-    expect(separarEmAprovacao([card('A'), card('B', ['Caiu'])]).emAprovacao).toEqual([]);
-  });
-});
-
-describe('a seção na coluna (#402)', () => {
-  it('só a Produzindo separa; nas outras, todos os cards seguem para os dias', () => {
-    const c = { id: 'x', claquete: 'X', atracao: '', praca: 'SP', etapa: 'entrada', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo: null, semCard: false, entregaEm: null, etiquetas: [{ nome: 'Em aprovação', automatica: true }] } as CardDaProducao;
-    expect(secaoDaColuna('entrada', [c])).toEqual({ emAprovacao: [], outros: [c] });
-    expect(secaoDaColuna('produzindo', [c])).toEqual({ emAprovacao: [c], outros: [] });
   });
 });

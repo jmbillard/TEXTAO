@@ -348,13 +348,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
         const tocar = (l) => (celular || tela === 'tablet' ? l.tap() : l.click());
         const abrirAFesta = async () => {
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          // a praça SP recolhida (o que não cabe) abre antes
-          const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-          if (await sp.count()) {
-            await tocar(sp);
-            await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-          }
+          await p.locator('.quadro-coluna').first().waitFor();
           const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
           await festa.scrollIntoViewIfNeeded();
           await tocar(festa);

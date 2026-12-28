@@ -76,6 +76,8 @@
 /* o corpo da coluna na Dobra: a altura dobra; a sombra do card cabe inteira (o recuo de baixo, devolvido na margem) */
 .quadro-coluna-corpo > div { margin: 0 calc(-1 * var(--pad-da-coluna)) -12px; padding: 14px var(--pad-da-coluna) 12px; transition: padding var(--dobra) var(--suave); }
 .quadro-coluna[data-recolhida] > .quadro-coluna-corpo > div { padding-block: 0; }
+/* sem nada dentro, a coluna aberta tem a altura da recolhida ao lado */
+.quadro-coluna-corpo > div:has(> .quadro-coluna-dentro:empty) { margin-bottom: 0; padding-block: 0; }
 .quadro-coluna-dentro { --vaga-gap: 10px; display: flex; flex-direction: column; gap: var(--vaga-gap); min-width: 0; }
 .quadro-coluna-dentro:empty { display: none; }
 .quadro-nada { margin: 4px 6px; }
@@ -209,7 +211,30 @@
 /* nada se toca na lista do card leve: sem a área de toque da bolinha */
 .prod-leve-artes .artes.so-lista .b::after { content: none; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
+/* na edição, os designers ao lado da bolinha do editor (muitos nomes quebram ali, sem descer para baixo dela) e os botões
+   da etapa no fim da linha; sem lugar para os três, os botões descem inteiros */
+.prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex: 1 1 88px; }
+.prod-leve-pe > .prod-leve-acoes { flex: none; flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; width: auto; margin: 0 0 0 auto; }
+.prod-leve-acoes .prod-mudar { flex: none; width: auto; }
+/* com o mouse, só a seta, com o nome na dica: aberto, ele empurraria os designers */
+@media (hover: hover) and (pointer: fine) {
+  .prod-leve-acoes .prod-mudar.seta:is(:hover, :focus-visible) .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
+}
+/* no dedo, os botões com 44 px, na mesma linha de quem está no card; no card estreito, a volta e
+   depois o Entregar ficam só com a seta, como no mouse */
+@media (max-width: 600px), (pointer: coarse) {
+  .prod-leve-pe:has(> .prod-leve-acoes) { container-type: inline-size; }
+  .prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex-basis: 56px; }
+  .prod-leve-acoes .prod-mudar { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding-inline: 9px; }
+  @container (max-width: 299.9px) {
+    .prod-leve-acoes .prod-mudar.voltar.seta .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
+  }
+  @container (max-width: 239.9px) {
+    .prod-leve-acoes .prod-mudar.entregar.seta .botao-que-se-expande-texto { grid-template-columns: 0fr; margin: 0; opacity: 0; }
+  }
+}
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--fundo-do-chip); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
+.prod-leve-prazo + .prod-status { margin-left: 0; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
 /* no chip tingido, a --tinta3 fica abaixo de 4,5:1: o texto todo na --tinta2 */
 .prod-leve-prazo .prod-prazo, .prod-leve-prazo button.prod-prazo.definir:not(:hover, [aria-expanded='true']) { color: var(--tinta2); }
@@ -248,6 +273,12 @@
 /* a densidade "linha" (a Lista no celular em pé): uma linha baixa */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }
 .prod-leve-texto { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+/* na edição, quem está no card e os botões da etapa na linha de baixo */
+.prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) { flex-wrap: wrap; row-gap: 4px; }
+.prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) > .prod-leve-texto { flex-basis: 0; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-pe { flex: 1 0 100%; margin-top: 0; }
+.prod-leve-nomes { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+.prod-leve-editor { font: 500 12px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-titulo { align-items: center; gap: 6px; }
 .prod-card.leve[data-densidade='linha'] .prod-claquete { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
@@ -260,8 +291,3 @@
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* o controle provisório do topo (até a Dock, #521): com as praças, as ferramentas quebram a linha em vez de passar da
-   largura da página */
-.prod-ferramentas:has(.prod-pracas-do-quadro) { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
-.prod-filtros.prod-pracas-do-quadro { flex-wrap: wrap; row-gap: 8px; }

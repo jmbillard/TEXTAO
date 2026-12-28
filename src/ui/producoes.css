@@ -1,248 +1,23 @@
-/* A tela de produções (#109): um bloco por praça (#119), com as colunas Entrada · Produzindo · Entregue dentro. A
-   moldura é a do app (a linha do logo, a mesa e os cartões); o card segue o da Agenda (a claquete em mono, o
-   marca-texto da prioridade ALTA, as artes à mão). Claro e escuro pelas variáveis do tema.
-   No computador e no tablet, a página tem a altura da janela e os blocos ficam lado a lado, cada um com a largura da soma
-   das colunas dele (#454: a coluna tem largura fixa pelo tamanho dos cards; a sobra fica à direita, sem esticar). Quando
-   não cabem, a área dos blocos rola para o lado (e
-   para baixo, por dentro), e o topo de cada bloco e o das colunas ficam presos em cima. No celular, como antes: as
-   praças e as etapas uma embaixo da outra, a página rolando inteira.
-   #113: o bloco recolhido é uma coluna estreita (--bloco-recolhido) com a sigla e as contagens, e a largura dele fica
-   para os outros (a lista das larguras vem da tela, no estilo da área dos blocos); no celular, uma linha. A Produção
-   aberta é um painel à direita, por cima da tela (no celular, a tela toda).
-   #159: o topo é o da fila, no mesmo lugar em todas as telas. O movimento: a largura dos blocos e a das colunas deslizam
-   (a lista das larguras tem sempre o mesmo jeito, o mínimo e a fração, para o navegador interpolar), o nome da praça
-   gira para a vertical ao fechar, a Produzindo vazia fica fina e se abre com fôlego, as colunas chegam em cascata, o card
-   muda a borda no hover como o da agenda (#167: sem subir), e a caixinha sobe. Tudo de 150 a 250 ms, na curva --suave; com prefers-reduced-motion, só
-   esmaecer. Os cantos: o bloco e a coluna cortam o que passa da borda arredondada (overflow: clip, que não cria rolagem
-   e deixa o topo preso); o contorno da coluna-alvo é uma camada por cima do nome dela.
-   #167, o acabamento: os topos presos têm o canto arredondado do bloco e da coluna (com a área rolada, a quina não fica
-   pontuda); as contagens são números à mão, circulados à caneta; "hoje" e "ontem" nas divisórias. Com a área rolada, o cabeçalho da coluna baixa, e uma sombra bem leve embaixo
-   dele (a fenda) aparece onde há card passando por baixo.
-   #210: cada praça rola sozinha: a área dos blocos só rola para o lado, e quem rola para baixo são as colunas de cada
-   bloco (.prod-colunas), com o nome de cada coluna preso em cima. A quina: o nome preso é quadrado, no fundo do bloco,
-   com a parte da coluna arredondada por cima (::before), e assim os cards que passam por baixo nunca aparecem no canto. Com
-   espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
-   vazias, sem esticar). O "Entregar" e a volta (o Sair do card ou o Reabrir, #567) são setas na mesma linha, e o nome se abre ao lado no
-   hover e no foco (no celular, sempre à vista, com 44 px).
-   #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima), cada uma com o visual de sempre; as colunas bem mais largas;
-   as divisórias de data em todas as colunas, cada uma um item da lista, que recolhe e abre o grupo.
-   #309: a coluna aberta sem a bolinha, com o fundo tingido da cor da etapa; os cards com a sombra colada. */
+/* A tela de Produções: a moldura da página, o card das outras telas (o do Hoje, o compacto da Agenda da fila e o da escolha
+   de uma produção), a busca no histórico e o miolo do card aberto. O quadro, a lista e o card leve ficam no
+   quadroDasProducoes.css. Claro e escuro pelas variáveis do tema.
+   No computador e no tablet, a página tem a altura da janela e quem rola é o miolo; no celular, a página rola inteira. */
 
-.pagina.producoes {
-  /* #239, #454: a largura fixa de cada coluna pelo tamanho dos cards (compacta, média e completa: as que cada tamanho tinha
-     na tela de 1440) e a da fina; a largura da praça aberta é a soma delas, e passou da largura, a área rola para o lado.
-     O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210).
-     #284: bem mais largas, para a claquete, a atração e o pôster caberem sem quebrar em quatro linhas */
-  --coluna-compacta: 170px; --coluna-media: 260px; --coluna-completa: 340px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
+.pagina.producoes { --card-min: 236px; --dur: 240ms; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
 /* a linha do logo é a da fila (#159): a mesma largura e as mesmas margens, para nada pular ao trocar de tela */
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
 .prod-pagina > * { flex: none; }
 .prod-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
-/* nas Produções da arte, a cabeça só guarda o título para o leitor de tela (a lupa mora no topo): nenhuma faixa vazia
-   entre o topo e o quadro (auditoria, 12/12/2026) */
+/* nas Produções, a cabeça só guarda o título para o leitor de tela (a lupa mora no topo): nenhuma faixa vazia entre o topo
+   e o quadro (auditoria, 12/12/2026) */
 .prod-cabeca.so-leitor { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 /* o título e as ferramentas da linha de cima */
 .prod-titulo { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .prod-ferramentas { flex: none; display: flex; align-items: center; gap: 6px; }
-/* o card de fora da campanha escolhida esmaece antes de o filtro valer; os que ficam deslizam (o FLIP) */
-/* os filtros "sem designer" e "meus cards" (#217): as pílulas das Pessoas (a PilulaDeFiltro), ao lado da campanha */
-.prod-filtros { display: flex; align-items: center; gap: 6px; margin-right: 4px; }
 .prod-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
 
-/* ---------- os blocos lado a lado ---------- */
-.prod-pagina > .prod-blocos {
-  flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
-  display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
-  /* A-F4 (#629): a folga de baixo é o alcance da --sombra-folha das praças (12 px de deslocamento e 32 de desfoque), para
-     a sombra terminar no desfoque e não no corte da área */
-  --alcance-da-sombra: 44px;
-  margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) var(--alcance-da-sombra); scroll-padding-inline: var(--margem);
-  /* #284: sem a transição da lista das larguras: quem desliza ao abrir e fechar é o bloco (o FLIP da tela), da pilha para a
-     frente das abertas e de volta */
-  position: relative;
-}
-/* #284: as praças recolhidas, empilhadas numa coluna só à esquerda, na ordem das praças. A pilha rola por dentro quando
-   não cabe na altura (sem a barra, que passaria sobre os cantos dos blocos); a recolhida no ar sai dela sem ser cortada */
-/* (a folga por dentro, devolvida na margem, deixa a sombra e o contorno dos estilos, como o degrau do retrô, sem corte.
-   A-F4, #629: do lado, a margem da página (a sombra vai até a borda da janela) e o desfoque inteiro no vão da direita;
-   embaixo, o alcance da sombra, como a área dos blocos) */
-.prod-pilha { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
-.prod-pilha::-webkit-scrollbar { display: none; }
-@media (min-width: 601px) { .prod-pilha { margin: -3px -32px calc(-1 * var(--alcance-da-sombra)) calc(-1 * var(--margem)); padding: 3px 32px var(--alcance-da-sombra) var(--margem); } }
-/* #643: com o foco, as folgas de cima e dos lados encolhem até o contorno, que fica inteiro por dentro do corte da área */
-.prod-pilha:focus-visible { outline-offset: -2px; }
-@media (min-width: 601px) { .prod-pilha:focus-visible { margin-top: 0; margin-inline: -5px; padding-top: 0; padding-inline: 5px; } }
-.prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
-/* (na pilha, cada recolhida tem a largura da coluna, a mesma de antes: --bloco-recolhido) */
-.prod-pilha > .prod-bloco, .prod-pilha > .prod-bloco.recolhido { flex: none; align-self: stretch; }
-/* com a busca aberta (#161), a lista dos achados fica no lugar dos blocos; fechada, eles voltam subindo de leve */
-.prod-pagina > .prod-blocos[hidden] { display: none; }
-.prod-pagina > .prod-blocos.voltando { animation: voltar-blocos 0.3s var(--suave) both; }
-@keyframes voltar-blocos { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
-/* arrumando as praças, a largura muda junto com a ordem, sem deslizar: quem desliza é o bloco */
-.prod-pagina > .prod-blocos.reordenando { transition: none; scroll-snap-type: none; }
-
-/* ---------- o bloco da praça ---------- */
-.prod-bloco { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); transition: box-shadow var(--dur) var(--suave), border-color var(--medio) var(--suave); }
-/* a praça no ar (#159): por cima das outras, levantada */
-.prod-bloco.levantado { position: relative; z-index: 5; box-shadow: var(--sombra-menu); border-color: var(--regua-forte); }
-/* no computador, o miolo do bloco aberto não encolhe com a largura que desliza: ele se revela, sem quebrar as linhas */
-.prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: calc(var(--largura-da-praca, var(--bloco-min)) - 2px); }
-/* #452: na troca do tamanho dos cards (a área leva data-troca enquanto dura), a largura de cada praça e a lista das larguras
-   dos blocos deslizam na mesma duração e curva das colunas, em vez de pular */
-.prod-blocos[data-troca] { transition: grid-template-columns var(--dur) var(--suave); }
-.prod-blocos[data-troca] .prod-bloco:not(.recolhido) > :is(.prod-bloco-topo, .prod-colunas) { transition: min-width var(--dur) var(--suave), grid-template-columns var(--dur) var(--suave); }
-/* o topo do bloco fica parado: quem rola são as colunas, embaixo dele (#210) */
-.prod-bloco-topo {
-  position: relative; z-index: 2; flex: none; box-sizing: border-box; height: var(--topo-do-bloco);
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 14px 0;
-  background: var(--cartao); cursor: grab; user-select: none; -webkit-user-select: none;
-  /* preso em cima com a área rolada, o topo leva o canto do bloco (#167) */
-  border-radius: 13px 13px 0 0;
-}
-.prod-bloco-topo button { cursor: pointer; }
-/* o bloco de um grupo (#239) não se arrasta: a ordem é a dos grupos */
-.prod-bloco-topo.fixo { cursor: default; }
-body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
-/* a alça (⠿): no dedo, a praça se arrasta por ela; no mouse, a faixa toda */
-.prod-alca { flex: none; align-self: center; width: 14px; margin: 0 -6px 0 -4px; color: var(--tinta3); font-size: 13px; line-height: 20px; text-align: center; cursor: grab; touch-action: none; opacity: 0.45; transition: opacity var(--rapido) var(--suave); }
-.prod-bloco-topo:hover .prod-alca, .prod-recolhido:hover .prod-alca, .prod-bloco.levantado .prod-alca { opacity: 1; }
-@media (hover: none) { .prod-alca { opacity: 0.8; width: 24px; font-size: 16px; } }
-/* o nome da praça aberta chega deitando, de onde estava em pé na fechada */
-/* o nome chega esmaecendo, aberto ou fechado: deitado nos dois (#267) */
-.prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation: surgir-recolhido var(--dur) var(--suave) both; }
-.prod-bloco-topo h2 { display: flex; align-items: baseline; gap: 10px; flex: 0 1 auto; min-width: 0; margin: 0; }
-.prod-sigla { font: 400 28px/1 var(--serifa); color: var(--tinta); }
-/* #350: o nome do bloco numa linha só, com reticências (o title tem o inteiro): o nome longo do designer não quebra nem
-   passa por cima das colunas. A folga embaixo guarda a perna das letras */
-.prod-bloco-topo .prod-sigla { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 0.16em; margin-bottom: -0.16em; }
-.prod-bloco-topo .prod-nome { flex: 0 1000 auto; min-width: 0; }
-/* a carga do bloco (#350), a mesma da cabeça do grupo: depois das produções; no bloco estreito, só a barrinha */
-.prod-bloco-topo { container: topo-do-bloco / inline-size; }
-.prod-bloco-topo .prod-carga { flex: 0 0 auto; margin-left: 0; }
-.prod-bloco-topo .prod-total { flex: none; }
-/* (o nome do bloco vem primeiro: no bloco estreito, sai antes o texto da carga e depois a barrinha) */
-@container topo-do-bloco (max-width: 560px) { .prod-bloco-topo .prod-carga > span:not(.prod-barra) { display: none; } }
-@container topo-do-bloco (max-width: 440px) { .prod-bloco-topo .prod-carga { display: none; } }
-.prod-nome { font: 500 13px var(--sans); color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prod-total { margin-left: auto; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
-
-/* ---------- recolher o bloco (#113) ---------- */
-.prod-recolher, .prod-mostrar {
-  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -4px 0 0; padding: 0;
-  border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; align-self: center;
-}
-.prod-recolher:hover, .prod-mostrar:hover { background: var(--neutro); color: var(--tinta); }
-.prod-bloco.recolhido { cursor: pointer; }
-/* #267: fechada, a praça tem a altura do que mostra (a sigla e as contagens), e não um cartão vazio até o pé */
-@media (min-width: 601px) { .prod-bloco.recolhido { align-self: flex-start; } }
-.prod-bloco.recolhido:hover { border-color: var(--regua-forte); background: color-mix(in srgb, var(--cartao) 70%, var(--neutro)); }
-.prod-recolhido { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 6px 14px; user-select: none; -webkit-user-select: none; }
-.prod-recolhido .prod-alca { margin: 0 0 -6px; }
-.prod-recolhido .prod-mostrar { margin: 0; }
-/* #284: na pilha, cada recolhida é a tira de sempre (a alça e a seta no topo, uma embaixo da outra, a sigla e as
-   contagens), só com a alça na altura da alça das abertas: o meio do que fica abaixo do respiro de 14 px do topo do
-   bloco aberto (--topo-do-bloco); a alça tem 20 px de linha */
-@media (min-width: 601px) { .prod-recolhido { padding-top: calc(var(--topo-do-bloco) / 2 + 7px - 10px); } }
-/* #284 reaberto: no computador, o nome da recolhida na vertical, lido de baixo para cima, centrado na tira (o mesmo giro do
-   nome da coluna fina); no celular, a linha deitada de sempre */
-@media (min-width: 601px) { .prod-recolhido h2 { writing-mode: vertical-rl; transform: rotate(180deg); max-width: none; max-height: 220px; } }
-/* a vazia (#284): não abre nem se arrasta; a alça e a seta ficam como nas outras (o mesmo visual), sem reagir */
-.prod-bloco.recolhido[data-vazio], .prod-bloco.recolhido[data-vazio] :is(.prod-alca, .prod-mostrar) { cursor: default; }
-.prod-bloco.recolhido[data-vazio]:hover { border-color: var(--regua); background: var(--cartao); }
-.prod-bloco.recolhido[data-vazio] .prod-mostrar:hover { background: none; color: var(--tinta3); }
-/* fechada, a sigla fica deitada no topo do bloco, menor (#267: nada de nome na vertical); o nome inteiro vai no title e
-   no leitor de tela. Chega esmaecendo */
-.prod-recolhido h2 { display: block; max-width: 100%; margin: 0; text-align: center; }
-.prod-bloco.chegando .prod-recolhido h2 { animation: surgir-recolhido var(--dur) var(--suave) both; }
-.prod-recolhido .prod-sigla { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 16px; white-space: nowrap; }
-.prod-recolhido .prod-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@keyframes surgir-recolhido { from { opacity: 0; } }
-.prod-contas-recolhido { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.prod-contas-recolhido li { display: flex; align-items: center; gap: 5px; }
-.prod-contas-recolhido i { width: 7px; height: 7px; border-radius: 50%; background: var(--tinta3); flex: none; }
-.prod-contas-recolhido [data-coluna='produzindo'] i { background: var(--ultra); }
-.prod-contas-recolhido [data-coluna='entregue'] i { background: var(--ok); }
-
-.prod-colunas {
-  flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px;
-  /* o respiro de baixo fica fora da rolagem (#307): a barra de quem rola para no recuo do raio do bloco (14 px, 1 de
-     borda), sem passar pela curva do canto de baixo */
-  margin-bottom: 7px;
-  transition: grid-template-columns var(--dur) var(--suave);
-  /* cada praça rola sozinha (#210): a rolagem não passa para a área nem para a página */
-  min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent;
-}
-/* a coluna vazia fica fina (#159; #239: as três): a mesma lista de larguras (o --colunas, da tela), com a fração zerada na
-   fina, para deslizar ao abrir e fechar */
-.prod-coluna {
-  position: relative; min-width: 0; overflow: clip; border-radius: 10px; background: var(--fundo-da-coluna); padding: 0 6px 8px;
-  --fundo-da-coluna: var(--neutro);
-}
-/* #309: a coluna aberta tingida pela etapa (a cor da BolinhaDeEstado de cada tema, a --tinta-da-etapa por cima do
-   --neutro), no fundo e na parte arredondada da cabeça presa; a recolhida fica no neutro, com a bolinha */
-.prod-coluna[data-coluna='entrada'] { --etapa: var(--etapa-entrada); }
-.prod-coluna[data-coluna='produzindo'] { --etapa: var(--etapa-produzindo); }
-.prod-coluna[data-coluna='entregue'] { --etapa: var(--etapa-entregue); }
-.prod-coluna:not(.fina) { --fundo-da-coluna: color-mix(in srgb, var(--etapa) var(--tinta-da-etapa), var(--neutro)); }
-/* as colunas do bloco que chegou surgem em cascata (a classe da chegada sai logo: a praça arrastada não surge de novo) */
-.prod-bloco.chegando .prod-coluna { animation: surgir-coluna var(--dur) var(--suave) backwards; animation-delay: var(--atraso, 0ms); }
-/* o card que chega deslizando de outra coluna aparece no caminho todo, sem ser cortado pela coluna nova (a classe vem do
-   useDeslize, #535: um :has(.deslizando) aqui recalculava o estilo da tela inteira a cada card que começava ou acabava) */
-.prod-coluna.sem-corte { overflow: visible; }
-@keyframes surgir-coluna { from { opacity: 0; transform: translateY(8px); } }
-.prod-coluna.fina { padding: 0; }
-/* #267: a coluna vazia não é um painel cinza até o pé: o fundo fica só no cabeçalho (o nome e o zero); o resto da altura
-   continua sendo dela (o alvo do arrasto), sem pintar. Aberta, o fundo volta deslizando */
-@media (min-width: 601px) {
-  .prod-coluna { transition: background-color var(--medio) var(--suave); }
-  .prod-coluna.fina { background: transparent; }
-  .prod-coluna.fina h3::before { border-radius: 10px; }
-  /* A-S3 (#629): a vazia aberta pela largura que sobra segue a mesma regra: o fundo da etapa só no cabeçalho, com o "nada
-     aqui" embaixo; como alvo do arrasto, pinta inteira */
-  .prod-coluna.vazia:not(.aceita) { background: transparent; }
-  .prod-coluna.vazia:not(.aceita) h3::before { border-radius: 10px; }
-}
-.prod-coluna.fina h3 { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 0; }
-.prod-coluna.fina .prod-conta { order: -1; --folga: 4px; }
-.prod-coluna.fina h3 i { order: -2; }
-.prod-coluna.fina .prod-coluna-nome { writing-mode: vertical-rl; transform: rotate(180deg); overflow: visible; }
-.prod-coluna.fina .prod-nada { display: none; }
-/* o nome da coluna fica em cima, ao rolar a praça */
-.prod-coluna h3 {
-  position: sticky; top: 0; z-index: 1;
-  /* o nome e a contagem sempre na mesma linha (o nome encolhe com reticências se faltar lugar) */
-  display: grid; grid-template-columns: 7px minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 2px 6px;
-  /* #217: o nome começa onde começa o texto do card (6 px da coluna, a borda de 1 px e os 9 px de dentro do card): a
-     bolinha fica antes, pendurada */
-  margin: 0 -6px; padding: 9px 6px 8px 3px;
-  font: 600 11.5px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2);
-  /* a quina (#167, #210): o nome é quadrado, no fundo do bloco, e a parte da coluna (o ::before) é arredondada por cima.
-     Preso em cima, com os cards passando por baixo, o canto continua redondo: nada aparece nele */
-  background: var(--cartao); transition: padding var(--medio) var(--suave);
-}
-.prod-coluna h3::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 10px 10px 0 0; background: var(--fundo-da-coluna); transition: background-color var(--rapido) var(--suave); }
-/* a fenda (#167): uma sombra bem leve embaixo do cabeçalho preso, só onde há card passando por baixo dele */
-/* #217: só na largura dos cards (o cabeçalho passa 6 px de cada lado), afinando nas pontas, sem chegar às bordas */
-.prod-coluna h3::after {
-  content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 10px; pointer-events: none;
-  /* #450: o token --sombra-fenda: o degradê de 10 px de antes do #267, que a sombra de 2 px apagou */
-  background: var(--sombra-fenda); opacity: 0; transition: opacity var(--medio) var(--suave);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
-}
-.prod-coluna[data-coberta] h3::after { opacity: 1; }
-/* com a área rolada, o cabeçalho baixa */
-.prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
-.prod-coluna-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* #309: a coluna aberta sem a bolinha (o fundo já diz a etapa): o nome começa onde começa o texto do card (16 px da
-   borda da coluna: os 6 px dela, a borda de 1 px e os 9 px de dentro do card) */
-.prod-coluna:not(.fina) h3 > .bolinha-estado { display: none; }
-@media (min-width: 601px) {
-  .prod-coluna:not(.fina) h3 { grid-template-columns: minmax(0, max-content) auto; padding-left: 16px; }
-}
-.prod-coluna[data-coluna='entregue'] h3 i { background: var(--ok); }
+/* ---------- a contagem e as divisórias por dia ---------- */
 .prod-conta { display: inline-block; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 var(--letra, 11.5px)/1 var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
 .prod-nada { margin: 2px 4px; }
 /* o "nada aqui" na vaga da lista (#217) ocupa a linha toda da grade */
@@ -266,17 +41,13 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-conta.mudou { animation: pular-conta 0.24s var(--suave); }
 @keyframes pular-conta { 40% { transform: scale(1.22); background: var(--ultra-suave); color: var(--ultra-tinta); } }
 
-/* ---------- o card (como o da agenda), estreito para caber três colunas por bloco ---------- */
+/* ---------- o card (como o da agenda) ---------- */
 /* #210: com espaço, em grade: cada card entre --card-min e o dobro; as vagas que sobram ficam vazias (auto-fill) */
 .prod-cards { isolation: isolate; /* #450: nada de dentro dos cards (a bolinha, o "+", o grifo) passa por cima do topo preso da coluna */ list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; --vaga-gap: 6px; }
-/* o card que chega na Produzindo enquanto ela se abre (#159) não se espreme na coluna fina: tem a largura de um card */
-.prod-coluna .prod-cards { min-width: 116px; }
 .prod-card {
   display: flex; flex-direction: column; gap: 3px; padding: 8px 9px 8px; border-radius: 9px; background: var(--papel); border: 1px solid var(--regua);
   transition: border-color var(--medio) var(--suave), background-color var(--medio) var(--suave);
 }
-/* #309: nas colunas, a sombra bem colada (no Retrô, junto do contorno de pixel; no Cyberpunk, no item: estilosVisuais.css) */
-.prod-coluna .prod-card { box-shadow: var(--sombra-colada); }
 /* o hover é o da agenda (#167): só a borda, sem subir */
 .prod-card:hover { border-color: var(--regua-forte); }
 .prod-card.deslizando { position: relative; z-index: 1; }
@@ -295,8 +66,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
    prioridade (#247), que pode envolvê-lo: a folga vale com ele também (#307) */
 .prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { padding-inline: 4px; margin-inline: -4px; }
 .prod-atracao { font: 500 12px/1.3 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-/* a etiqueta da campanha (#178), embaixo da atração */
-.prod-card > .campanhas { display: flex; min-width: 0; }
 .prod-linha { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: 11.5px; color: var(--tinta3); }
 .prod-artes { font: 500 12px/1.1 var(--sans); color: var(--tinta2); letter-spacing: 0.01em; }
 .prod-prazo b { font-weight: 600; color: var(--tinta2); white-space: nowrap; }
@@ -307,10 +76,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-designers { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-weight: 500; }
 .prod-designers svg { flex: none; color: var(--tinta3); }
 .prod-designers-nomes { min-width: 0; overflow-wrap: anywhere; }
-/* o redator e o editor do Roteiro ligado (#210): o lápis e a ilha, discretos, antes do nome */
-.prod-quem { display: flex; flex-wrap: wrap; gap: 1px 10px; font: 500 11.5px/1.35 var(--sans); color: var(--tinta2); }
-.prod-quem > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.prod-quem svg { flex: none; color: var(--tinta3); }
 .prod-marcador, .prod-sem-card { padding: 1px 6px; border-radius: 6px; font: 500 10.5px/15px var(--sans); }
 .prod-marcador { background: var(--ultra-suave); color: var(--ultra-tinta); }
 .prod-sem-card { box-shadow: inset 0 0 0 1px var(--regua-forte); color: var(--tinta3); white-space: nowrap; }
@@ -342,23 +107,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
-/* #317: o aviso dos filtros que escondem tudo, no lugar das praças abertas (no Kanban, ao lado da pilha; na Lista,
-   antes dos grupos); no celular, na largura toda e antes da pilha */
+/* #317: o aviso dos filtros que escondem tudo, antes do quadro; no celular, na largura toda */
 .prod-nada-no-filtro { align-self: start; justify-self: start; }
 @media (max-width: 600px) { .prod-nada-no-filtro { order: -1; align-self: stretch; } }
 .prod-recusa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; background: var(--falta-fundo); color: var(--falta); }
 .prod-recusa .botao-texto { color: inherit; flex: none; }
-
-/* ---------- arrastar e desfazer (#112) ---------- */
-.prod-card.arrastavel { cursor: grab; }
-.prod-card.arrastavel:active { cursor: grabbing; }
-/* com um card no ar, as colunas do bloco para onde ele pode ir ficam marcadas; a de baixo do cursor, mais forte. O
-   contorno é uma camada por cima de tudo da coluna (também do nome preso em cima), para não ser cortado (#159) */
-.prod-coluna, .prod-coluna h3 { transition: background-color var(--rapido) var(--suave); }
-.prod-coluna::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 0 transparent; transition: box-shadow var(--rapido) var(--suave); }
-.prod-coluna.aceita::after { box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
-.prod-coluna.sobre::after { box-shadow: inset 0 0 0 2px var(--ultra); }
-.prod-coluna.sobre, .prod-coluna.sobre h3::before { background: var(--ultra-suave); }
 
 /* ---------- #350: a busca filtra a visualização escolhida; em cima, a linha do que achou (o topo dos achados) ---------- */
 .prod-na-busca { position: relative; margin-top: -6px; }
@@ -369,7 +122,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-na-busca .prod-busca-topo h2 { font-size: 20px; }
 .prod-na-busca .prod-busca-mais { margin: 0; align-self: baseline; font-size: 12px; animation: none; }
 
-/* ---------- a busca no histórico (#161): a lista dos achados, no lugar dos blocos ---------- */
+/* ---------- a busca no histórico (#161): a lista dos achados, no lugar do quadro ---------- */
 .prod-pagina > .prod-busca {
   flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px;
   margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 28px;
@@ -588,7 +341,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-campo.campanhas-do-card { grid-column: 1 / -1; }
 .pa-campo.campanhas-do-card .pa-chips { gap: 4px; }
 .pa-campo.campanhas-do-card .campanha { height: 24px; font-size: 12px; }
-@keyframes pa-menu-campanha-abre { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
 
 @media (prefers-reduced-motion: reduce) {
   .pa-valor.trocou, .pa-valor.trocou > span, .pa-artes li.marcada .b svg, .pa-artes > .vaga-y .pa-arte, .pa-recusa, .pa-nova-arte-campo, .pa-menu-campanha { animation: none; }
@@ -610,36 +362,13 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 }
 
 /* ---------- as visões (#223, #239): a visualização (Lista ou Kanban) e o agrupamento (praça, designer, atração) ---------- */
-/* os dois seletores, a visualização e o agrupamento: o SeletorComIcones (a que não está escolhida mostra só o ícone) */
-.prod-visoes { display: flex; align-items: center; gap: 6px; margin-right: 6px; }
-.prod-visoes .segmento button { height: 30px; }
-.prod-pagina > .prod-grupos { flex: 1 1 auto; min-height: 0; margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem); }
-.prod-pagina > .prod-grupos[hidden] { display: none; }
-.prod-pagina > .prod-grupos.voltando { animation: voltar-blocos 0.3s var(--suave) both; }
-.prod-grupos { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior-y: contain; }
-.prod-grupo { flex: none; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
-/* o Sem designer pede atenção (o fundo levemente tingido de --falta); os VTs, à parte, no neutro. Nada de unha */
-.prod-grupo.tom-sem-designer { background: color-mix(in srgb, var(--falta-fundo) 55%, var(--cartao)); }
-.prod-grupo.tom-sem-opcao { background: color-mix(in srgb, var(--neutro) 55%, var(--cartao)); }
 /* a cabeça: o retrato, o nome, a contagem à mão e, na ponta, a carga */
-.prod-grupo-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-width: 0; }
-.prod-grupo-topo.recolhe { cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
-.prod-grupo-topo.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .prod-grupo-chev { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -4px 0 -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
 /* P25 (teste de uso, 19/12/2026): o alvo do clique com 30 px (a seta continua com 26) */
 .prod-grupo-chev::after { content: ''; position: absolute; inset: -2px; }
 .prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
 .prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
-.prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
-.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11.5px)/1 var(--sans); }
-.prod-grupo-retrato.sem-designer { background: var(--falta-fundo); color: var(--falta); }
-.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) { border-radius: 8px; --letra: 10.5px; --entre-letras: 0.04; }
-.prod-grupo-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 400 22px/1.15 var(--serifa); color: var(--tinta); }
-.prod-grupo-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a nota (a dos VTs) cede o lugar ao nome: ela é que se corta */
-.prod-grupo-nome small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
-.prod-grupo-nome:has(small) > span { flex: none; }
-.prod-grupo-nome .voce-a-mao { font-size: 17px; }
 .prod-carga { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font: 400 12px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .prod-carga > span { display: inline-flex; align-items: center; gap: 5px; }
 .prod-carga b { font-weight: 600; color: var(--tinta2); font-variant-numeric: tabular-nums; }
@@ -651,100 +380,39 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-barra .produzindo { background: var(--ultra); }
 .prod-barra .entrada { background: var(--tinta3); opacity: 0.55; }
 /* o corpo: a dobra do cartão que recolhe (a mesma), sem a folga de lado dele */
-.prod-grupo .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
-.prod-grupos .prod-grupo-corpo { border-top: 1px solid var(--regua); }
-.prod-grupo-parte h3 { margin: 0; padding: 10px 14px 4px; font: 600 12px var(--sans); color: var(--tinta2); }
-.prod-grupo-parte h3 span { font-weight: 500; color: var(--tinta3); }
-.prod-grupo-cards { list-style: none; margin: 0; padding: 0; }
-.prod-grupo .prod-nada { padding: 10px 14px; }
 .prod-mais { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px 9px; border: 0; background: none; color: var(--tinta3); font: 400 12px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
 .prod-mais:hover { color: var(--tinta); }
 .prod-mais svg { transform: rotate(-90deg); transition: transform var(--medio) var(--suave); }
 .prod-mais[aria-expanded='true'] svg { transform: none; }
-
-/* a linha densa (a Lista): a claquete (com o pôster do filme) primeiro, os designers, as artes e o prazo, os botões
-   e o status por último. Sem a moldura do card: as linhas se separam por um fio, e o seu fica tingido */
-/* (#350: as colunas da linha, as mesmas dos títulos das colunas em cima de cada grupo; os botões numa coluna de largura
-   firme, para as colunas ficarem no mesmo lugar em todas as linhas) */
-.prod-grupos { --colunas-da-linha: minmax(0, 1fr) minmax(110px, 200px) minmax(120px, 170px) minmax(96px, max-content) 108px; }
-.prod-card.linha {
-  display: grid; grid-template-columns: var(--colunas-da-linha);
-  grid-template-areas: 'id pe linha acoes status' 'id quem linha acoes status'; align-items: center; gap: 2px 14px;
-  padding: 8px 14px; border: 0; border-radius: 0; background: transparent;
-}
-.prod-grupo-cards > li + li .prod-card.linha { box-shadow: 0 -1px 0 var(--regua); }
-.prod-card.linha:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
-.prod-card.linha.seu { background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
-.prod-card.linha > .prod-identidade { grid-area: id; }
-.prod-card.linha > .prod-pe { grid-area: pe; margin: 0; }
-.prod-card.linha > .prod-quem { grid-area: quem; }
-.prod-card.linha > .prod-linha { grid-area: linha; flex-direction: column; align-items: flex-end; gap: 1px; }
-.prod-card.linha > .prod-acoes { grid-area: acoes; margin: 0; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
-.prod-card.linha > .prod-acoes .prod-mudar { width: auto; }
-.prod-card.linha > .prod-status { grid-area: status; justify-self: end; margin: 0; }
-/* #350: tudo pelo meio da linha: sozinhos, os designers (ou o redator) ocupam as duas linhas da grade; juntos, o par
-   fica no meio (os designers em cima do meio, o redator embaixo) */
-@media (min-width: 901px) {
-  .prod-card.linha:not(:has(> .prod-quem)) > .prod-pe { grid-row: 1 / span 2; }
-  .prod-card.linha:not(:has(> .prod-pe)) > .prod-quem { grid-row: 1 / span 2; }
-  .prod-card.linha:has(> .prod-quem) > .prod-pe { align-self: end; }
-  .prod-card.linha:has(> .prod-pe) > .prod-quem { align-self: start; }
-}
-/* #350: os títulos das colunas da Lista, no estilo dos da lista das artes (o .pa-titulo), alinhados às colunas */
-.prod-lista-titulos { display: grid; grid-template-columns: var(--colunas-da-linha); column-gap: 14px; padding: 8px 14px 2px; }
-.prod-lista-titulos .pa-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.prod-lista-titulos .direita { justify-content: flex-end; }
-@media (max-width: 900px) { .prod-lista-titulos { display: none; } }
 /* a claquete e a atração juntas, à direita do mini-pôster (a linha, e o card do filme) */
 /* #283: o pôster alinhado pelo topo do texto da claquete (a meia entrelinha dela) */
 .prod-identidade { display: flex; align-items: flex-start; gap: 9px; min-width: 0; --topo-do-texto: 4px; }
 .prod-identidade-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 4px; }
 /* (a folga à direita é a do pincel do marca-texto da ALTA, que passa 4 px do nome) */
 .prod-identidade-texto > .campanhas { display: flex; min-width: 0; }
-/* o status por último (a bolinha da etapa e o rótulo) */
-.prod-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 10.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); white-space: nowrap; }
+/* no card de uma escolha, a etapa no fim do pé (a bolinha e o rótulo) */
+.prod-status { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 600 10.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); white-space: nowrap; }
 
-/* ---------- tablet: ao menos um bloco inteiro, e a área rola para o lado de praça em praça ---------- */
+/* ---------- tablet ---------- */
 @media (max-width: 900px) {
   .pagina.producoes { --margem: 16px; }
   .prod-pagina { padding-top: 12px; }
   .prod-achado-abrir { grid-template-columns: 104px minmax(0, 1fr) 44px 120px; }
   .prod-achado-designers { display: none; }
-  .prod-pagina > .prod-blocos { scroll-snap-type: x proximity; }
-  .prod-bloco { scroll-snap-align: start; }
-  /* #412: com todas as praças abertas, a área quase sempre rola: a pilha das recolhidas também é um ponto de parada, para o
-     começo da área (a pilha) não pular para a primeira aberta */
-  .prod-pilha { scroll-snap-align: start; }
   /* #223: as ferramentas descem quando não cabem; a linha densa em duas linhas */
   .prod-cabeca { flex-wrap: wrap; row-gap: 8px; }
   /* #307: as ferramentas podem encolher até a largura da página e quebram por dentro (as pílulas do #285 entram na fila,
      como no celular), sem passar da tela nem rolar a página de lado */
   .prod-ferramentas { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
   .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
-  .prod-filtros { display: contents; }
-  .prod-card.linha { grid-template-columns: minmax(0, 1fr) auto 100px; grid-template-areas: 'id linha status' 'pe pe acoes' 'quem quem acoes'; }
-  .prod-grupo-topo .prod-barra { display: none; }
 }
 
-/* ---------- celular: como antes, as praças e as etapas uma embaixo da outra ---------- */
+/* ---------- celular: a página rola inteira ---------- */
 @media (max-width: 600px) {
   .pagina.producoes { display: block; height: auto; min-height: 100vh; }
   .prod-pagina { gap: 22px; padding: 14px var(--margem-do-logo) 80px; }
-  .prod-pagina > .prod-blocos { display: flex; flex-direction: column; gap: 22px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
-  .prod-bloco { padding: 12px 12px 14px; }
-  .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
-  .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; margin-bottom: 0; }
-  .prod-coluna { padding: 10px 10px 12px; }
-  /* #217: o nome alinhado com o texto do card (10 px da coluna, a borda e os 12 px de dentro do card) */
-  .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px -1px; font-size: 12px; letter-spacing: 0.06em; background: none; }
-  /* #309: sem a bolinha, o nome da coluna aberta alinhado com o texto do card do mesmo jeito */
-  .prod-coluna:not(.fina) h3 { padding-left: 14px; }
   .prod-dia-nome { margin-left: 7px; }
   .prod-dia-botao { height: 44px; }
-  .prod-coluna h3::before { display: none; }
-  /* no celular, a página rola inteira: as colunas não rolam por dentro */
-  .prod-bloco { min-height: auto; }
-  .prod-colunas { overflow: visible; }
   /* as setas no tamanho do dedo, com o nome sempre à vista */
   .prod-mudar.seta { flex: 1 1 0; height: 44px; justify-content: center; }
   .prod-mudar.entregar.seta { margin-left: 0; }
@@ -758,26 +426,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-acoes { flex-direction: row; justify-content: flex-end; gap: 8px; }
   .prod-acoes { margin-top: 6px; }
   .prod-mudar { flex: 1 1 0; height: 44px; font-size: 14px; }
-  /* o bloco recolhido (#113): uma linha só, com a sigla e as contagens */
-  .prod-bloco.recolhido { padding: 0; }
-  .prod-recolhido { position: static; flex-direction: row; gap: 12px; padding: 10px 12px; }
-  .prod-recolhido .prod-alca { margin: 0; }
-  .prod-recolhido h2 { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: left; }
-  .prod-bloco.chegando .prod-recolhido h2 { animation-name: surgir-recolhido; }
-  .prod-recolhido .prod-sigla { flex: none; font-size: 22px; text-align: left; }
-  .prod-recolhido .prod-nome { min-width: 0; }
-  .prod-recolhido .prod-nome { position: static; width: auto; height: auto; overflow: hidden; text-overflow: ellipsis; clip-path: none; font-size: 13px; }
-  .prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation-name: surgir-recolhido; }
-  .prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: 0; }
-  .prod-colunas, .prod-colunas.fina { grid-template-columns: minmax(0, 1fr); }
-  .prod-coluna.fina { padding: 8px 10px; }
-  .prod-coluna.fina h3 { flex-direction: row; padding: 0; margin: 0 2px; }
-  .prod-coluna.fina .prod-coluna-nome { writing-mode: horizontal-tb; transform: none; }
-  .prod-coluna.fina .prod-conta, .prod-coluna.fina h3 i { order: 0; }
-  .prod-contas-recolhido { flex-direction: row; gap: 12px; }
-  .prod-recolher, .prod-mostrar { width: 44px; height: 44px; margin: -10px -10px -10px 0; }
-  .prod-recolher svg, .prod-mostrar svg { transform: rotate(90deg); }
-  .prod-recolhido .prod-mostrar { order: 3; margin: -10px -10px -10px 0; }
   /* a busca (#161): cada achado em duas linhas */
   /* #179: no celular, o botão da campanha é só o sinal, no tamanho do dedo; o nome da campanha quebra a linha do título */
   .prod-cabeca { gap: 8px; }
@@ -787,11 +435,9 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-titulo { flex: 0 0 auto; max-width: 100%; }
   .prod-ferramentas { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
   .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
-  .prod-filtros .cfg-filtro { height: 44px; }
   /* #285: as três pílulas entram na fila das ferramentas: a que não cabe desce junto com a campanha, sem abrir uma
      linha só para ela */
   .prod-ferramentas { column-gap: 6px; }
-  .prod-filtros { display: contents; }
   .prod-pagina > .prod-busca { overflow: visible; margin: 0; padding: 0; }
   .prod-busca-topo { position: relative; }
   .prod-achado-abrir { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px; }
@@ -801,25 +447,13 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-achado-designers { display: block; grid-column: 1 / -1; }
   .prod-achado-quando { grid-column: 1 / -1; text-align: left; }
   /* #223: os seletores no tamanho do dedo; os grupos uma embaixo do outro, a página rolando inteira */
-  .prod-visoes { flex: 1 1 100%; flex-wrap: wrap; margin-right: 0; }
-  .prod-visoes .segmento button { height: 44px; min-width: 44px; justify-content: center; }
-  .prod-pagina > .prod-grupos { margin: 0; padding: 0; overflow: visible; }
-  .prod-grupo-topo { flex-wrap: wrap; row-gap: 4px; padding: 10px 12px; }
-  .prod-grupo-topo .prod-carga { width: 100%; margin-left: 28px; }
   .prod-grupo-chev { width: 44px; height: 44px; margin: -10px -10px -10px -12px; }
-  .prod-card.linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'id linha' 'pe status' 'quem quem' 'acoes acoes'; gap: 4px 10px; padding: 10px 12px; }
-  .prod-card.linha > .prod-acoes .prod-mudar { flex: 1 1 0; }
-  .prod-grupo-parte h3 { padding: 10px 12px 4px; }
 }
-
 
 /* ---------- prefers-reduced-motion (#159): nada desliza nem gira; o que muda só esmaece ---------- */
 @media (prefers-reduced-motion: reduce) {
-  /* #454: o topo do bloco também (o mínimo dele muda a cada troca de tamanho; sem isto, a regra geral dava uma transição de
-     0,01 ms) */
-  .prod-pagina > .prod-blocos, .prod-colunas, .prod-bloco-topo, .prod-card { transition: none !important; }
-  .pagina.producoes .prod-bloco.chegando .prod-coluna, .pagina.producoes .prod-bloco.chegando .prod-recolhido h2, .pagina.producoes .prod-bloco.chegando .prod-bloco-topo h2,
-  .pagina.producoes .prod-busca, .pagina.producoes .prod-achado, .pagina.producoes .prod-busca-mais, .pagina.producoes .prod-blocos.voltando {
+  .prod-card { transition: none !important; }
+  .pagina.producoes .prod-busca, .pagina.producoes .prod-achado, .pagina.producoes .prod-busca-mais {
     animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important;
   }
   .pagina.producoes .prod-busca.saindo { animation: sumir 0.18s ease-out both !important; }
@@ -828,31 +462,16 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .pagina.producoes .prod-conta.mudou { animation: none !important; }
   .prod-card:hover { transform: none; }
   /* #167: o cabeçalho só esmaece, não baixa; o círculo não se escreve */
-  .prod-coluna h3 { transition: opacity 0.18s ease-out !important; }
-  .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 9px; padding-bottom: 8px; }
   .prod-mudar.seta svg { transition: none !important; }
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
   /* #223: nas visões, nada anima: nem a volta da busca, nem a barrinha, nem as setas */
-  .pagina.producoes .prod-grupos.voltando { animation: none !important; }
-  .prod-barra i, .prod-grupo-chev svg, .prod-mais svg, .prod-grupo-topo.recolhe { transition: none !important; }
+  .prod-barra i, .prod-grupo-chev svg, .prod-mais svg { transition: none !important; }
 }
 @keyframes esmaecer { from { opacity: 0; } }
 @keyframes sumir { to { opacity: 0; } }
-
-/* o Pedido avulso (#211): o "+ pedido" na Entrada de cada bloco (no fim do cabeçalho da coluna) e, na Lista, no topo */
-.prod-coluna h3:has(.prod-pedir) { grid-template-columns: 7px minmax(0, max-content) auto minmax(0, 1fr); }
-/* #309: sem a bolinha na aberta, o "+ pedido" continua na mesma linha */
-.prod-coluna:not(.fina) h3:has(.prod-pedir) { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); }
-.prod-pedir { justify-self: end; padding: 2px 6px; border-radius: 6px; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta2); white-space: nowrap; }
-.prod-pedir:hover { background: var(--regua); color: var(--tinta); }
-.prod-coluna.fina .prod-pedir { order: 1; writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 2px; }
-.prod-pedir-topo { white-space: nowrap; }
 /* o "novo" do pedido que acabou de chegar à Entrada: a etiqueta dos novos da conversa, ao lado da claquete */
 .prod-card .prod-pedido-novo { justify-self: start; align-self: flex-start; width: max-content; margin: 2px 0 0; }
-@media (max-width: 600px) {
-  .prod-coluna.fina .prod-pedir { writing-mode: horizontal-tb; transform: none; padding: 2px 6px; }
-}
 
 /* o aviso de uma arte na lista (#343, `AvisoNaArte`): a bolinha da falta e o texto, embaixo do nome, sem faixa */
 .aviso-na-arte { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 500 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--falta); }
@@ -869,42 +488,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .artes li > .aviso-sob-a-arte > .aviso-na-arte { margin-top: 0; }
 
 /* ---------- #402: as Produções na C3 (o protótipo do #398, "cores fortes") ---------- */
-/* as colunas: a Entrada num fundo claro (o --neutro meio a meio com o --papel); a Produzindo e a Entregue com a tinta da
-   etapa a 24%. Nas duas, o nome da coluna e o dia na --tinta (com a --tinta2 ou a --tinta3, o contraste ficava abaixo de
-   4,5:1); na Entrada, o dia na --tinta2. A largura (a Produzindo 1,5 vez) vem do --colunas da tela */
-.prod-coluna[data-coluna='entrada']:not(.fina) { --fundo-da-coluna: color-mix(in srgb, var(--neutro) 50%, var(--papel)); }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) { --tinta-da-etapa: 24%; }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) :is(h3, .prod-dia-nome, .prod-dia-nome.mao) { color: var(--tinta); }
-.prod-coluna[data-coluna='entrada'] .prod-dia-nome { color: var(--tinta2); }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) .prod-conta { color: var(--tinta); }
-
-/* o card: a letra maior (a claquete em 15 px), as etiquetas no topo, no lugar em que são atribuídas */
-.prod-coluna .prod-card:not(.uma) { gap: 4px; padding: 11px 12px 10px; border-radius: 11px; }
-.prod-coluna .prod-card:not(.uma) .prod-claquete { font-size: 15px; line-height: 1.3; }
-.prod-coluna .prod-card:not(.uma) .prod-atracao { font-size: 13px; }
-.prod-coluna .prod-card:not(.uma) .prod-linha { font-size: 12px; }
-.prod-coluna .prod-card:not(.uma) .prod-artes { font-size: 12.5px; }
-.prod-coluna .prod-card:not(.uma) .prod-quem { font-size: 12.5px; margin-top: 2px; gap: 2px 12px; }
-.prod-etiquetas-topo { display: flex; flex-wrap: wrap; gap: 4px; margin: -1px 0 3px; min-width: 0; }
-.prod-etiquetas-topo .etiqueta-do-card { white-space: normal; overflow-wrap: anywhere; }
-/* #440: no card completo, o prazo embaixo da lista das artes, à direita (onde fica no médio) */
-.prod-linha-prazo { justify-content: flex-end; margin-top: 2px; }
-
-/* a lista das artes: num fundo tingido, até 5 e o "+N"; a feita, riscada à mão. No seu card, o --papel com o fio */
-.prod-lista-artes { display: flex; flex-direction: column; margin-top: 5px; padding: 7px 10px 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--neutro) 70%, var(--papel)); }
-.prod-card.seu .prod-lista-artes { background: var(--papel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 22%, var(--regua)); }
-.prod-lista-artes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font: 500 13.5px/1.3 var(--sans); color: var(--tinta); }
-.prod-lista-artes li { position: relative; padding-left: 13px; min-width: 0; overflow-wrap: anywhere; }
-.prod-lista-artes li::before { content: ''; position: absolute; left: 2px; top: 0.58em; width: 5px; height: 5px; border-radius: 50%; background: var(--tinta3); }
-.prod-lista-artes li.feita { color: var(--tinta3); }
-.prod-lista-artes li.feita::before { background: var(--regua-forte); }
-.prod-lista-artes .riscado-mao path { stroke: var(--ultra); }
-.prod-mais-artes { align-self: flex-start; margin: 3px 0 0 7px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font: 600 12.5px var(--sans); color: var(--tinta2); cursor: pointer; }
-.prod-mais-artes:hover, .prod-mais-artes:focus-visible { background: var(--papel); color: var(--tinta); }
-.prod-card.seu .prod-mais-artes:hover { background: var(--neutro); }
 
 /* o pé: as bolinhas dos designers (a Bolinha do card aberto), sobrepostas, que se afastam no hover e no foco; o "+" */
-.prod-card:not(.linha):not(.item) > .prod-pe { gap: 4px 8px; margin-top: 6px; min-height: 30px; }
 .prod-gente { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 /* `--entra`: quanto a segunda bolinha entra embaixo da primeira; `--anel`: o anel de quem está por cima. Os dois juntos
    deixam 1 px de folga até as iniciais mais largas ("MW"), em cada tamanho: o `e2e:pecas-que-se-cobrem` mede */
@@ -927,20 +512,11 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-pegar:is(:hover, :focus-visible):not(:disabled) { border-style: solid; border-color: var(--tinta); background: var(--neutro); color: var(--tinta); }
 .prod-pegar:disabled { opacity: 0.5; cursor: default; }
 .prod-pegar svg { display: block; }
-.prod-coluna[data-coluna='produzindo'] .prod-bolinhas { --entra: 2px; }
-.prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 30px; }
-.prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
-
-/* a seção "Em aprovação" no topo da Produzindo: a divisória que recolhe (a dos dias, #408), com o nome no rótulo de grupo
-   da Pauta (caixa-alta, discreto); na Produzindo tingida, na --tinta (o contraste) */
-.prod-cards > .vaga-y:has(> .vaga-dentro > .prod-secao) { grid-column: 1 / -1; }
-.prod-secao .prod-dia-nome { letter-spacing: 0.13em; text-transform: uppercase; }
-.prod-secao .prod-dia-nome .prod-conta { letter-spacing: 0; text-transform: none; }
 
 /* na visão da edição, o designer pequeno, só de referência (o editor é a bolinha) */
 .prod-designers.discreto { gap: 3px; font: 500 11.5px/1.3 var(--sans); color: var(--tinta2); }
 
-/* o Entregue numa linha: as bolinhas, a claquete e, embaixo, a atração */
+/* o card da Agenda da fila, numa linha: as bolinhas, a claquete e, embaixo, a atração */
 .prod-card.uma { flex-direction: row; align-items: center; gap: 8px; padding: 7px 8px 7px 9px; }
 .prod-uma-texto { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .prod-uma-texto .prod-claquete { font-size: 13px; }
@@ -948,48 +524,22 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-card.uma .prod-bolinhas .cu-bolinha { --bolinha: 22px; --letra: 9px; }
 .prod-card.uma .prod-bolinhas { --entra: 0.75px; --anel: 0.5px; }
 .prod-card.uma .prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card.uma:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 2px; }
-.prod-card.uma > .prod-acoes { margin: 0; flex: none; }
 /* o "+N" (por baixo das bolinhas) encosta menos, para o número se ler inteiro */
 .prod-bolinhas .cu-bolinha + .prod-bolinha-resto, .prod-card.uma .prod-bolinhas .cu-bolinha + .prod-bolinha-resto { margin-left: -2px; }
 
-/* #412: o card da coluna compacta é o de uma linha (o do Entregue): o "+" do tamanho das bolinhas, e a atração também
-   numa linha, cortada no fim */
+/* #412: a atração numa linha só, cortada no fim */
 .prod-card.uma .prod-atracao { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
-.prod-card.uma .prod-pegar { width: 22px; height: 22px; }
-.prod-card.uma .prod-pegar svg { width: 12px; height: 12px; }
-/* #412: o título numa linha só, cortado no fim com reticências (o inteiro no title): no card de uma linha (a coluna
-   compacta) e no Entregue, também com a coluna grande. Corta só de lado (#348): a perna das letras e o marca-texto ficam */
-.prod-claquete.numa-linha { min-width: 0; max-width: 100%; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; overflow: hidden; overflow: clip visible; }
-/* #440: o tamanho dos cards da coluna (#412: antes, expandir e contrair), no canto direito do topo dela (só o ícone, a
-   peça `botao-icone pequeno`) */
-.prod-coluna:not(.fina) h3:has(.prod-tamanho) { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto; }
-.prod-tamanho { grid-column: -2 / -1; grid-row: 1; justify-self: end; align-self: center; margin: -4px -2px -4px 0; letter-spacing: 0; }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']) .prod-tamanho { color: var(--tinta); }
-.prod-tamanho:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); }
-
-/* as praças recolhidas, todas do mesmo tamanho; a sigla deitada corta no fim com reticências (o nome inteiro no title) */
-@media (min-width: 601px) {
-  .prod-pilha > .prod-bloco.recolhido { height: 236px; align-self: stretch; }
-  .prod-pilha .prod-recolhido { height: 100%; box-sizing: border-box; gap: 8px; }
-  .prod-pilha .prod-contas-recolhido { gap: 5px; }
-  .prod-pilha .prod-recolhido h2 { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; }
-  .prod-pilha .prod-recolhido .prod-sigla { max-height: 100%; }
-}
 
 @media (max-width: 600px) {
-  .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { --bolinha: 32px; --letra: 12px; }
+  .prod-bolinhas .cu-bolinha { --bolinha: 32px; --letra: 12px; }
   .prod-bolinhas { --entra: 2px; }
-  .prod-coluna[data-coluna='entregue'] .prod-cards { --card-min: 100%; }
   /* o "+" no tamanho do dedo, com o círculo tracejado dentro */
-  .prod-pegar, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 44px; height: 44px; margin: -7px 0 -7px -4px; border: 0; background: none; }
+  .prod-pegar { width: 44px; height: 44px; margin: -7px 0 -7px -4px; border: 0; background: none; }
   .prod-pegar::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px dashed var(--regua-forte); }
   .prod-pegar:is(:hover, :focus-visible):not(:disabled) { background: none; }
   .prod-pegar:is(:hover, :focus-visible):not(:disabled)::before { border-style: solid; border-color: var(--tinta); background: var(--neutro); }
   .prod-pegar svg { position: relative; }
-  .prod-coluna .prod-card:not(.uma) .prod-claquete { font-size: 16px; }
-  .prod-lista-artes ul { font-size: 15px; }
-  .prod-card.uma > .prod-acoes .prod-mudar.seta { flex: none; width: 44px; }
 }
 
-/* nas Produções da edição, com o título à vista, a margem do logo e a altura do título das outras telas (#634) */
+/* nas Campanhas, com o título à vista, a margem do logo e a altura do título das outras telas (#634) */
 @media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: var(--margem-do-logo); padding-top: 14px; } }

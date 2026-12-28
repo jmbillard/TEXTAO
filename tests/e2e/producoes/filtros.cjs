@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
-const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** O espaço pega o card e a busca no histórico (#161). */
@@ -11,7 +11,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Novela Sinfonia%'").run();
   await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [] }) });
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   await quieta(p);
   chamadasAoTrello.splice(0);
   const novela = cardDe(p, 'Novela Sinfonia');
@@ -127,7 +127,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
 
   // no celular: a busca filtra a visualização e cabe sem rolar para o lado
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await cel.p.locator('.quadro-coluna').first().waitFor();
   await cel.p.locator('.lupa-do-topo .busca.lupa').click();
   await cel.p.keyboard.type('jogo');
   await cardDe(cel.p, 'Jogo Antigo').waitFor();
@@ -356,7 +356,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
 
     // lembrado por pessoa: recarregada, a tela volta com o filtro
     await p.reload();
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     await pilula(p, 'sem designer').waitFor();
     assert.deepEqual([await ligado(p, 'sem designer'), await ligado(p, 'meus cards')], [true, false]);
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 0, 'depois de recarregar, o filtro continua');
@@ -381,7 +381,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
     await cardDe(p, 'Festa na Praça').waitFor();
-    await abrirAsPracas(p, ['FILMES']);
+    await p.locator('.quadro-coluna').first().waitFor();
     await quieta(p);
     await mudarNoCard(p, cardDe(p, 'Filme da Tarde'));
     await coluna(p, 'FILMES', 'produzindo').locator('.prod-card[data-etapa="produzindo"]', { hasText: 'Filme da Tarde' }).waitFor();
