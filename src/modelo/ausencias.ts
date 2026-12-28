@@ -28,6 +28,19 @@ export interface Ausencia {
   observacao: string;
 }
 
+/**
+ * O editor que o nome escrito quer dizer: o da lista com esse nome ou o único com esse primeiro nome (as telas mostram
+ * só o primeiro). '' quando não é de ninguém ou é de mais de um: quem marca escolhe na lista. Sem lista, vale o escrito.
+ */
+export function editorDoNome(escrito: string, editores: readonly string[]): string {
+  const alvo = nomeComparavel(escrito);
+  if (!alvo || !editores.length) return escrito.trim();
+  const igual = editores.find((e) => nomeComparavel(e) === alvo);
+  if (igual) return igual;
+  const doPrimeiro = editores.filter((e) => nomeComparavel(e).startsWith(`${alvo} `) && !alvo.includes(' '));
+  return doPrimeiro.length === 1 ? doPrimeiro[0] : '';
+}
+
 /** A ausência vale no dia (o período inclui as duas pontas). */
 export const valeNoDia = (a: Pick<Ausencia, 'de' | 'ate'>, dia: string) => a.de <= dia && dia <= a.ate;
 
