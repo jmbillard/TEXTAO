@@ -83,7 +83,10 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
   useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: DA_SEMANA_NA_ESCALA });
   const dias = diasDaEscalaDesde(diaDoNumero(troca.mostrada));
   const linhas = linhasDosDias(dias, linhasDe);
-  const voltar = <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />;
+  // numa sequência de toques que passa por hoje, o "voltar para hoje" não some e volta (como na Pauta): vale a semana
+  // que está na tela
+  const foraDeCasa = inicio !== casa || troca.mostrada !== numeroDoDia(casa);
+  const voltar = <VoltarParaHoje ver={foraDeCasa} sentido={sentido} voltar={() => irPara(casa)} />;
   return (
     <div className={`cfg-arte-semana sua-semana${className ? ` ${className}` : ''}`} ref={raiz} aria-busy={!lida}>
       {/* o topo e as setas da Agenda e da Sua semana */}
@@ -95,7 +98,7 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
           // no celular o "voltar para hoje" vai numa linha embaixo, que só abre fora de hoje
           conta={
             celular && (
-              <Dobra id={idDoVoltar} dobrada={inicio === casa}>
+              <Dobra id={idDoVoltar} dobrada={!foraDeCasa}>
                 {voltar}
               </Dobra>
             )
