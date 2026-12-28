@@ -190,6 +190,28 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const largura = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(largura <= 0, `${onde}: a página não rola para o lado (${largura})`);
 
+  // a barra do roteiro na coluna da barra do app (o último botão acaba onde o perfil acaba), e o voltar, o título e o
+  // salvo na mesma linha de base
+  if (!celular) {
+    const linha = await p.evaluate(() => {
+      const base = (el) => {
+        const no = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, (n) => (n.textContent.trim() ? 1 : 3)).nextNode();
+        const r = document.createRange();
+        r.selectNodeContents(no);
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = getComputedStyle(no.parentElement).font;
+        return r.getClientRects()[0].top + c.measureText('x').fontBoundingBoxAscent;
+      };
+      const q = (s) => document.querySelector(s);
+      return {
+        fim: q('.pagina.editor > .topo .topo-dir').lastElementChild.getBoundingClientRect().right - q('.pagina.editor > .barra-topo .perfil').getBoundingClientRect().right,
+        bases: ['.topo .aberto-voltar', '.topo .trilha strong', '.topo .marca-de-salvo'].map((s) => base(q(s))),
+      };
+    });
+    assert.ok(Math.abs(linha.fim) <= 0.5, `${onde}: a barra do roteiro acaba onde a do app acaba (${linha.fim}px)`);
+    assert.ok(Math.max(...linha.bases) - Math.min(...linha.bases) <= 1, `${onde}: o voltar, o título e o salvo na mesma linha (${linha.bases})`);
+  }
+
   // a lateral cabe na janela (o `useColunaQueCabe`): embaixo da barra do topo do app, o pé dela não passa da janela
   if (!celular) {
     await p.evaluate(() => window.scrollTo(0, 0));
