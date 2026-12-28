@@ -11,6 +11,7 @@ import type { Ilha } from './ilhas.ts';
 import type { DemandaParaDistribuir } from './ausencias.ts';
 import type { OpcoesDoRepetir, RepeticaoDoDia, VagaDoRepetir } from './repetir.ts';
 import type { ClaqueteDistribuida } from './distribuir.ts';
+import { horaCurta } from './prazo.ts';
 
 /** O id de um turno: os de fábrica (madrugada, manha, tarde, noite) e os criados na Configuração (#124). */
 export type IdDoTurno = string;
@@ -156,6 +157,12 @@ export const horarioEntendido = (h: ReturnType<typeof lerHorario>): h is Horario
 export function horarioNoPadrao(texto: string): string {
   const h = lerHorario(texto);
   return horarioEntendido(h) ? h.padrao : String(texto ?? '').trim();
+}
+
+/** O horário como a tela escreve: "8h–17h"; o que não se entende aparece como foi escrito. O guardado não muda. */
+export function horarioNaTela(texto: string): string {
+  const h = lerHorario(texto);
+  return horarioEntendido(h) ? `${horaCurta(h.inicio)}–${horaCurta(h.fim)}` : String(texto ?? '').trim();
 }
 
 /* ---------- a demanda ---------- */
