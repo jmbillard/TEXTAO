@@ -18,6 +18,7 @@ import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCA
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
+import { horaCurta } from '../modelo/prazo';
 
 /* A página Filmes da Configuração (#218; a seção de antes, #75): para onde vai o card de filme, a etiqueta de cada
    sessão e a leitura da prévia. */
@@ -371,8 +372,8 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
   );
 }
 
-/** "1/12/2026, 14:03" (em São Paulo). */
-const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+/** "1/12/2026, 14h03" (em São Paulo). */
+const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\d\d:\d\d/, horaCurta);
 
 /**
  * O espelho no Teable (#315): os dois campos de texto da tabela filmes do Teable que recebem o Projeto e o Output de cada

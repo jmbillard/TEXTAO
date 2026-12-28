@@ -4,7 +4,7 @@ import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, juntarPelas
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
-import { hojeEmSaoPaulo } from '../modelo/prazo';
+import { hojeEmSaoPaulo, horaCurta } from '../modelo/prazo';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, quantasPendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
@@ -156,7 +156,7 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
         <p className="pd-passo-texto">
           {passo.texto}
           <span className="pd-passo-sub">
-            {LISTAS_A_RESOLVER[passo.lista].nome} · {horaEmSaoPaulo(new Date(passo.em))}
+            {LISTAS_A_RESOLVER[passo.lista].nome} · {horaCurta(horaEmSaoPaulo(new Date(passo.em)))}
           </span>
         </p>
         {varios && (

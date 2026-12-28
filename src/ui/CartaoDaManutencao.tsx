@@ -10,6 +10,7 @@ import { Icone } from './icones';
 import type { usePassoDasPendencias } from './passoDasPendencias';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { SeloDaPraca } from './SeloDaPraca';
+import { horaCurta } from '../modelo/prazo';
 import './cartaoDaManutencao.css';
 
 /* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas. A casca é a mesma nos três tipos:
@@ -53,12 +54,12 @@ const TIPOS = {
   juntar: { nome: 'juntar que parou', icone: 'importar' },
 } as const;
 
-/** " em 14/12, às 18:40", em São Paulo. */
+/** " em 14/12, às 18h40", em São Paulo. */
 function quando(iso: string | null) {
   if (!iso) return '';
   const { dia, hora } = diaEHoraEmSaoPaulo(iso);
   const [, mes, d] = dia.split('-');
-  return ` em ${d}/${mes}, às ${hora}`;
+  return ` em ${d}/${mes}, às ${horaCurta(hora)}`;
 }
 const oCard = (codigos: readonly string[]) => (codigos.length === 1 ? `o card ${codigos[0]}` : `os cards ${textoDaMistura([...codigos])}`);
 

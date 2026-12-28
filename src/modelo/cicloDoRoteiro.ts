@@ -12,6 +12,7 @@
 import type { Etapa } from './producao.ts';
 import type { EstadoDaAprovacao } from './aprovacao.ts';
 import { ondeProduz } from './conectores.ts';
+import { horaCurta } from './prazo.ts';
 
 export type EstadoDoCiclo = 'escrevendo' | 'aprovacao' | 'corrigir' | 'aprovado' | 'revisao' | 'produzindo' | 'entregue' | 'exibido';
 
@@ -109,7 +110,7 @@ const instante = (s: string) => {
   const t = Date.parse(s);
   return Number.isNaN(t) ? null : new Date(t);
 };
-const diaEHora = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}, ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+const diaEHora = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}, ${horaCurta(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`)}`;
 /** O que cada passo diz antes da data. */
 const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', aprovacao: 'mandou para aprovar', corrigir: 'para corrigir', aprovado: 'aprovado', revisao: 'chegou', entregue: 'entregue', exibido: 'foi ao ar' };
 

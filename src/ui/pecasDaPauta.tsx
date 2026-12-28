@@ -31,6 +31,8 @@ import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVe
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaCurta } from '../modelo/prazo';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 
 /* As peças da Pauta: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
@@ -571,10 +573,10 @@ export const entradaDaPauta = (): EnderecoDaPauta => ({});
 
 /* ---------- os filtros pessoais, a cópia de reserva, o resumo do administrador e a releitura (#99) ---------- */
 
-/** "14:20" hoje; "14:20 de 26/11" em outro dia (em São Paulo). */
+/** "14h20" hoje; "14h20 de 26/11" em outro dia (em São Paulo). */
 export function horaEscrita(iso: string) {
   const d = new Date(iso);
-  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hora = horaCurta(horaEmSaoPaulo(d));
   const dia = diaEmSaoPaulo(d);
   return dia === diaEmSaoPaulo() ? hora : `${hora} de ${Number(dia.slice(8))}/${dia.slice(5, 7)}`;
 }

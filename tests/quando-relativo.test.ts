@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { quandoEscrito } from '../src/modelo/prazo';
+import type { DiaNaEscala } from '../src/modelo/minhaEscala';
+import { quandoFoi } from '../src/ui/pecasDaConfiguracao';
+import { turnoDoDia } from '../src/ui/SuaSemana';
+import { instanteDaAgenda, quandoFoiAprovado } from '../src/ui/util';
 
 /* O quando da linha do tempo do card aberto (#295): relativo, pelo relógio de São Paulo ("hoje 12:18", "ontem 17:40",
    o dia da semana até seis dias atrás, depois a data), com a data e a hora completas à parte (o `title`). */
@@ -44,5 +48,21 @@ describe('o quando relativo da linha do tempo (#295)', () => {
 
   it('o que não é um instante fica como veio', () => {
     expect(quandoEscrito('amanhã', agora)).toEqual({ curto: 'amanhã', completo: 'amanhã' });
+  });
+});
+
+describe('a hora escrita na tela', () => {
+  it('é sempre a do app, "9h40" e "8h"', () => {
+    const ontem = new Date(2026, 11, 1, 8, 0);
+    expect(quandoFoi(ontem.toISOString(), new Date(2026, 11, 2, 12, 0))).toBe('ontem, 8h');
+    expect(instanteDaAgenda(new Date(2026, 10, 27, 23, 5).toISOString())).toBe('sex 27/11 23h05');
+    expect(instanteDaAgenda(ontem.toISOString())).toBe('ter 01/12 8h');
+    expect(quandoFoiAprovado('2026-12-02T12:05:00.000Z', new Date('2026-12-02T15:00:00.000Z'))).toBe('de hoje às 9h05');
+  });
+
+  it('o turno da Sua semana não dobra o "h" na meia hora', () => {
+    const dia = { estado: 'trabalha', inicio: '09:30', fim: '18:00', turno: '' } as DiaNaEscala;
+    expect(turnoDoDia(dia, true)).toBe('9h30–18h');
+    expect(turnoDoDia(dia)).toBe('9h30–18');
   });
 });

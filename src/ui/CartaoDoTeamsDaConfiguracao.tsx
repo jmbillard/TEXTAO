@@ -4,6 +4,7 @@ import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BotaoDeIncluir } from './pecas';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaCurta } from '../modelo/prazo';
 import './cartaoDoTeamsDaConfiguracao.css';
 
 /* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o endereço que falta na Configuração › Teams,
@@ -23,7 +24,7 @@ const PAUTAS_DO_CARTAO = [
 function quando(iso: string) {
   const d = new Date(iso);
   const dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hora = horaCurta(d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   return `${dia} às ${hora}`;
 }
 

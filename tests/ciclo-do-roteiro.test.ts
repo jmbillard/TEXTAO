@@ -102,7 +102,7 @@ describe('o ciclo com a aprovação do roteiro (#425)', () => {
     const c = cicloDoRoteiro(escrito(ap('em-aprovacao')), HOJE);
     expect(c.estado).toBe('aprovacao');
     expect(situacoes(escrito(ap('em-aprovacao')))).toMatchObject({ escrevendo: 'feito', aprovacao: 'agora', corrigir: 'depois', aprovado: 'depois' });
-    expect(frasesDoCiclo(c.passos)).toContain('mandou para aprovar 26/11, 10h00');
+    expect(frasesDoCiclo(c.passos)).toContain('mandou para aprovar 26/11, 10h');
   });
 
   it('reprovado, está Para corrigir; aprovado de primeira pula o Para corrigir', () => {

@@ -2,6 +2,8 @@ import { flushSync } from 'react-dom';
 import type { Sistema } from '../modelo/caminhosDoCard';
 import type { Meta } from '../modelo/tipos';
 import { periodoDaClaquete, semAcento } from '../modelo/vocabularios';
+import { horaCurta } from '../modelo/prazo';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 
 /** A troca de um caminho para o sistema de quem vê (Windows ou Mac), para as peças que mostram ou sugerem caminho. */
 export { caminhoNoSistema, servidoresDosCaminhos } from '../modelo/caminhosDaArte';
@@ -17,10 +19,10 @@ export function dataPorExtenso(iso: string, comAno = false): string {
   return `${DIAS[d.getDay()]}, ${+m[3]} de ${MESES[+m[2] - 1]}${comAno ? ` de ${m[1]}` : ''}`;
 }
 
-/** "de hoje às 14:20", "de ontem às 09:05", "de sexta, 11 de dezembro às 18:00": quando o último aprovado foi para a fila. */
+/** "de hoje às 14h20", "de ontem às 9h05", "de sexta, 11 de dezembro às 18h": quando o último aprovado foi para a fila. */
 export function quandoFoiAprovado(em: string, agora = new Date()): string {
   const diaEmSP = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const hora = new Date(em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hora = horaCurta(horaEmSaoPaulo(new Date(em)));
   const dia = diaEmSP(new Date(em));
   const ontem = diaEmSP(new Date(agora.getTime() - 86_400_000));
   const qual = dia === diaEmSP(agora) ? 'hoje' : dia === ontem ? 'ontem' : dataPorExtenso(dia);
@@ -45,7 +47,7 @@ export const instanteDaAgenda = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p2 = (n: number) => String(n).padStart(2, '0');
-  return `${SEMANA_CURTA[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${d.getHours()}h${p2(d.getMinutes())}`;
+  return `${SEMANA_CURTA[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${horaCurta(`${d.getHours()}:${p2(d.getMinutes())}`)}`;
 };
 
 export const dataCurtaComDia = (iso: string) => {
