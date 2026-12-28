@@ -583,7 +583,7 @@ O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, c
 O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes dele na pauta do dia (na ordem da pauta)
 com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligado), sem repetir o card. A Produção só com o
 nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
-Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
+Na cabeça, o turno e a ilha de hoje ("14h–22h · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
 ("Arte OK", "Produzindo") e, na arte pronta, o copiar do **output** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
 Não confundir com a "Minha pauta" da Pauta (a mesma ideia, só com a pauta, dia a dia).
 

@@ -218,7 +218,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['recado', 'pauta'], chegou: ['proximos'], lado: [] });
       assert.match(await p.locator('.pauta-recado').innerText(), new RegExp(`RECADO DO DIA · HOJE\\s+${RECADO}\\s+da coordenação`, 'i'));
       const cabeca = p.locator('.hoje-grupo[data-bloco="pauta"] .hoje-bloco-cabeca');
-      assert.match(await cabeca.innerText(), /Minha pauta\s+14:00–22:00 · AVID 3\s+2/);
+      assert.match(await cabeca.innerText(), /Minha pauta\s+14h–22h · AVID 3\s+2/);
       assert.deepEqual(await claquetes(p, 'pauta'), [COZINHA, SHOW]);
       assert.deepEqual(await claquetes(p, 'proximos'), [RIO]);
       assert.match(await item(p, 'pauta', 'Cozinha').innerText(), /Arte OK/);

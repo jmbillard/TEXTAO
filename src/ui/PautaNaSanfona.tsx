@@ -3,12 +3,13 @@ import { andamentoDoTurno, artesDoDesigner, claquetesDaColuna, comoChamar, desig
 import { comOsEscalados, turnosDoDia, type TurnoNaSanfona } from '../modelo/pautaNaSanfona';
 import { naEscala } from '../modelo/escalaNaPauta';
 import { horarioNoPadrao } from '../modelo/escala';
+import { turnoEscrito } from '../modelo/entradasDaEdicao';
 import { souAdministrador, souCoordenacao } from '../dados/armazenamento';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { CartaoComFios } from './CartaoComFios';
 import { ClaqueteParaEscalar } from './ListaParaEscalar';
 import { ContaDoDia, RecadoDoDia } from './MesaDaPauta';
-import { Avisos, IlhaDividida, ItemDaPauta, nomeNaLinhaFina, RetratoDaPauta, turnoEscrito, useAdiantarAClaquete, type AbrirClaquete } from './pecasDaPauta';
+import { Avisos, IlhaDividida, ItemDaPauta, nomeNaLinhaFina, RetratoDaPauta, useAdiantarAClaquete, type AbrirClaquete } from './pecasDaPauta';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { Bolinha, PessoaNoCard } from './pecasDoCard';
 import { BlocoDaPessoa, ClaqueteFina, ColunaDaEquipe, PainelDeApoio } from './pecasDoDiaDaPauta';
