@@ -1,9 +1,10 @@
-import { Fragment, useContext, useEffect, useState, useRef, type Ref } from 'react';
+import { Fragment, useContext, useEffect, useState, useRef, useSyncExternalStore, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
 import { TextoDaBolinha } from './TextoDaBolinha';
 import { prenderOTab } from './prenderOTab';
+import { usePassada } from './passadaDasTelas';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 
 type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes' | 'campanhas' | 'pendencias';
@@ -163,6 +164,29 @@ const DA_DECUPAGEM: Linha[] = [
 ];
 const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
 
+/* O lugar do "?" na barra do topo (a passada das telas): a barra (e a cabeça do Comparar, que abre por cima dela) põe o
+   `LugarDosAtalhos`, e o "?" da tela vai para o último que apareceu. Sem lugar, fica no canto. */
+let lugares: HTMLElement[] = [];
+const ouvintesDoLugar = new Set<() => void>();
+const mudarOsLugares = (novos: HTMLElement[]) => {
+  lugares = novos;
+  ouvintesDoLugar.forEach((f) => f());
+};
+const assinarOLugar = (f: () => void) => {
+  ouvintesDoLugar.add(f);
+  return () => void ouvintesDoLugar.delete(f);
+};
+const useLugarDosAtalhos = () => useSyncExternalStore(assinarOLugar, () => lugares.at(-1) ?? null);
+const registrarOLugar = (el: HTMLElement) => {
+  mudarOsLugares([...lugares, el]);
+  return () => mudarOsLugares(lugares.filter((x) => x !== el));
+};
+
+/** Onde o "?" dos atalhos mora: à esquerda da lupa. */
+export function LugarDosAtalhos() {
+  return usePassada('atalhos') ? <span className="lugar-dos-atalhos" ref={registrarOLugar} /> : null;
+}
+
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
@@ -212,11 +236,15 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
+  const lugar = useLugarDosAtalhos();
+  const botao = (
+    <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
+      <TextoDaBolinha texto="?" />
+    </button>
+  );
   return (
     <>
-      <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
-        <TextoDaBolinha texto="?" />
-      </button>
+      {lugar ? createPortal(botao, lugar) : botao}
       {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
       {aberto &&
         createPortal(

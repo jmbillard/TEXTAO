@@ -17,6 +17,7 @@ import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pe
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { NomeIcone } from './icones';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import { usePassada } from './passadaDasTelas';
 import './configuracao.css';
 
 /* As páginas Edição e Design da Configuração (#368, eram a Pauta e escala do #218; a Arte virou Design, pedido do
@@ -265,6 +266,8 @@ export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: E
   const turnos = e.veSecao.turnosDaArte;
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos do design');
   // os turnos de plantão (#384): da escala da arte, como os turnos da arte
+  const escalaPrimeiro = usePassada('design');
+  const escala = <SecaoDaEscalaDaArte key="escala" busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />;
   const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
   return (
     <>
@@ -274,9 +277,10 @@ export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: E
         <p className="cfg-lendo">Lendo…</p>
       ) : (
         <div className="cfg-grade">
+          {escalaPrimeiro && escala}
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarSecao.turnosDaArte} mudar={e.setRascunhoDaArte} />}
           {vePlantao && p && e.rascunhoDePlantao && <SecaoDosTurnos qual="plantao" secao={p.turnosDePlantao} rascunho={e.rascunhoDePlantao} podeMudar={e.podeMudarSecao.turnosDePlantao} mudar={e.setRascunhoDePlantao} />}
-          <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />
+          {!escalaPrimeiro && escala}
           {busca && !achouNaArte && !veArte && !vePlantao && <NadaNaBusca termo={busca} onde="no Design" />}
         </div>
       )}

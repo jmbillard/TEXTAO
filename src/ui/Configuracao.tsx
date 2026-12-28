@@ -13,7 +13,7 @@ import { BotaoDeVoltar, FalhaDaLeitura } from './pecas';
 import { useIlhas } from './IlhasNosCadastros';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
-import { DialogoDeConferir, plural } from './pecasDaConfiguracao';
+import { DialogoDeConferir, plural, PaginaNoComputador } from './pecasDaConfiguracao';
 import { PaginaDaEdicao, PaginaDoDesign } from './PautaEEscalaDaConfiguracao';
 import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
@@ -27,6 +27,7 @@ import { PaginaDosPadeiros, resumoDosPadeiros, usePadeiros } from './PadeirosDaC
 import { PaginaDoPortainer } from './PortainerDaConfiguracao';
 import { PaginaDasPreferencias } from './PaginaDasPreferencias';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
+import { usePassada } from './passadaDasTelas';
 import './configuracao.css';
 
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
@@ -38,6 +39,9 @@ import './configuracao.css';
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. As Pendências (#/pendencias) abrem
    aqui, no lugar da página, com a coluna à vista: a tela continua montada, e os rascunhos são descartados na entrada,
    como ao sair dela. */
+
+/** As páginas em que todo grupo com o que mudar se muda no computador. */
+const MUDAM_NO_COMPUTADOR = new Set<string>(['pessoas', 'edicao', 'design', 'filmes', 'trello', 'teams']);
 
 interface Props {
   /** a página pedida no endereço (#/configuracao/edicao; o antigo #/configuracao/pauta leva à Edição, #368); sem ela, a primeira que a pessoa vê. O Andamento (#242,
@@ -92,6 +96,7 @@ function useQuantasPendencias(le: boolean, abertas: boolean) {
 
 export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias, nasPendencias, email }: Props) {
   const celular = useTelaDeCelular();
+  const umaVezSo = usePassada('configuracao');
   const admin = souAdministrador();
   // sem servidor, nenhuma: só as Preferências
   const permissoes = useMemo(() => permissoesDaConfiguracao(), []);
@@ -192,6 +197,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             {nasPendencias(contouAsPendencias)}
           </div>
         ) : !naLista && (
+        <PaginaNoComputador.Provider value={umaVezSo && celular && !naGrafia && MUDAM_NO_COMPUTADOR.has(aberta)}>
         <main className="cfg" data-pagina={vista} ref={principal}>
           {celular && voltarALista}
           {noAndamento ? (
@@ -228,6 +234,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             <PaginaDoSistema e={e} resumo={resumos.sistema} celular={celular} historico={historico} portainer={portainer} andamento={andamento} />
           )}
         </main>
+        </PaginaNoComputador.Provider>
         )}
       </div>
 

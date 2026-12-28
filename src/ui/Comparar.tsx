@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
-import { Atalhos } from './Atalhos';
+import { Atalhos, LugarDosAtalhos } from './Atalhos';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
 import { exportar, pendencias } from '../modelo/exportar';
@@ -231,7 +231,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
           <Icone nome="voltar" tam={16} /> Fila
         </button>
         <span />
-        <span />
+        <LugarDosAtalhos />
       </header>
       <main className="comparar-corpo">
         {roteiro === null && falha && <LinkQuebrado caso={falha} voltar={voltar} destino="Fila" buscar={buscar} abrir={revisar} tentar={() => setTentativa((n) => n + 1)} />}

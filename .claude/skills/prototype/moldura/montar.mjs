@@ -40,7 +40,7 @@ export function montar(conteudo) {
     const ids = lista.map((x) => x.id);
     if (ids.some((id) => !id || typeof id !== 'string') || new Set(ids).size !== ids.length) throw new Error('manifesto: ids vazios ou repetidos em ' + JSON.stringify(ids));
   }
-  for (const c of manifesto.cenas || []) if (!manifesto.telas.some((t) => t.id === c.tela)) throw new Error(`manifesto: a cena "${c.id}" aponta para a tela "${c.tela}", que não existe`);
+  for (const c of manifesto.cenas || []) if (!manifesto.telas.some((t) => t.id === c.tela.split('/')[0])) throw new Error(`manifesto: a cena "${c.id}" aponta para a tela "${c.tela}", que não existe`);
   const cabeca = conteudo.match(/<head[^>]*>/i);
   if (!cabeca) throw new Error('o conteúdo precisa ser um documento com <head>');
   const injetar = `\n<!--MOLDURA-PARAMS-->\n<script>${readFileSync(resolve(AQUI, 'runtime.js'), 'utf8')}</script>\n<style>\n${fontes}\n${css}\n</style>\n`;

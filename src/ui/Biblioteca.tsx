@@ -60,6 +60,7 @@ import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { Presentes } from './Presentes';
+import { usePassada } from './passadaDasTelas';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
     #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
@@ -239,10 +240,11 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const celular = useTelaDeCelular();
   const conta = <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />;
   const comPendencias = revisar.length > 0 || (!r.meta.programa && !!cadastrarAtracao) || avisoTrello;
+  const acoesNaLinha = usePassada('fila') && !comPendencias;
   const linhasDaFolha = 1 + (versao ? 1 : 0) + (np && producao && !versao ? 1 : 0) + (comPendencias ? 1 : 0);
   return (
     <div
-      className={`ficha ${alerta ? 'revisar' : 'pronta'} ${nova ? 'nova' : ''} ${terminou ? 'montada' : 'digitando'} ${ocupada ? 'ocupada' : ''} ${revisada ? 'revisada' : ''}`}
+      className={`ficha ${alerta ? 'revisar' : 'pronta'} ${nova ? 'nova' : ''} ${terminou ? 'montada' : 'digitando'} ${ocupada ? 'ocupada' : ''} ${revisada ? 'revisada' : ''} ${acoesNaLinha ? 'acoes-na-linha' : ''}`}
       data-ancora={`ficha:${r.id}`}
       style={quem ? ({ '--cor': corDe(quem.email), '--fim-folha': linhasDaFolha + 1 } as React.CSSProperties) : undefined}
     >

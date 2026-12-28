@@ -1,4 +1,4 @@
-import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useContext, createContext, Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Riscado } from './Riscado';
 import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
@@ -49,8 +49,12 @@ export function LinhaForaDoAr({ f, travado = 'Mudar fica travado' }: { f: { serv
   );
 }
 
+/** A página em que tudo se muda no computador: no celular, a cabeça dela diz isso uma vez, e os grupos não repetem. */
+export const PaginaNoComputador = createContext(false);
+
 /** A linha de estado de um grupo (a bolinha e o texto); no celular, o grupo que se muda no computador diz isso nela. */
-function EstadoDoGrupo({ cor, resumo, noComputador }: { cor: 'ok' | 'tem' | 'falta'; resumo: string; noComputador: boolean }) {
+function EstadoDoGrupo({ cor, resumo, noComputador: esteNoComputador }: { cor: 'ok' | 'tem' | 'falta'; resumo: string; noComputador: boolean }) {
+  const noComputador = esteNoComputador && !useContext(PaginaNoComputador);
   if (!resumo && !noComputador) return null;
   return (
     <span className={`cfg-estado ${cor}`}>
@@ -287,12 +291,13 @@ export function DialogoDeConferir({
 /** O topo de cada página (#218): o título, quem a vê e a linha do resumo: o que pede atenção (em negrito) e o resto
     ("12 pessoas · 10 papéis"). Vazia, a linha não aparece. */
 export function CabecaDaPagina({ titulo, quem, resumo, children }: { titulo: string; quem: string; resumo?: ResumoDaPagina; children?: ReactNode }) {
+  const noComputador = useContext(PaginaNoComputador);
   return (
     <>
       <div className="cfg-cabeca">
         <TituloDaPagina>{titulo}</TituloDaPagina>
         <span className="cfg-so-admin">
-          <Icone nome="cadeado" tam={13} /> {quem}
+          <Icone nome="cadeado" tam={13} /> {quem}{noComputador && ' · mudar no computador'}
         </span>
         <span className="espaco" />
         {children}

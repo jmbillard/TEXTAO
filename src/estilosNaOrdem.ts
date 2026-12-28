@@ -118,3 +118,4 @@ import './ui/folha/barraDaSelecao.css';
 import './ui/folha/buscarNaFolha.css';
 import './ui/folha/atalhosDoRodape.css';
 import './ui/folha/decupagemDoZero.css';
+import './ui/passadaDasTelas.css';

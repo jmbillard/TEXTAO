@@ -26,6 +26,7 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { CaminhosDoFilme } from './CaminhosDaArte';
 import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import { Vagas } from './vagas';
+import { usePassada } from './passadaDasTelas';
 import './agendaDeFilmes.css';
 
 /* A agenda de filmes da aba Filmes (#169), embaixo das prévias, no padrão da Agenda (as colunas dos dias, o
@@ -114,6 +115,7 @@ function DiaDosFilmes({ dia: iso, k, eixo, hoje, children }: { dia: string; k: n
 /** `calarDesligada` (#638): a tela já disse (ou ainda vai dizer, quando a leitura das prévias voltar) que a aba Filmes está
     desligada; desligada também, a agenda não repete. */
 export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t: string) => void; calarDesligada?: boolean }) {
+  const ladoALado = usePassada('sessoes');
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [falha, setFalha] = useState<FalhaDosFilmes | null>(null);
   const [forma, setForma] = useState<FormaDaAgenda>(formaDaAgendaDeFilmes);
@@ -367,7 +369,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
         ) : !sessoes.length ? (
           <Vazio className="nada agenda-filmes-nada">nenhum filme na grade dos próximos dias</Vazio>
         ) : (
-          <div className="filmes-sessoes" key="sessao">
+          <div className={`filmes-sessoes${ladoALado ? ' lado-a-lado' : ''}`} key="sessao">
             {sessoes.map((s) => (
               <section key={s.sessao} className="faixa-sessao" aria-label={s.sessao}>
                 <h3>

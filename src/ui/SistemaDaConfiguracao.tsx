@@ -19,6 +19,7 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 import { Vagas } from './vagas';
+import { usePassada } from './passadaDasTelas';
 
 /* A página Sistema da Configuração (#218), só do administrador: as conexões, o banco e o backup, a virada da pauta,
    o Portainer, a senha da rede local e o histórico. Só chama atenção quando algo está errado. */
@@ -65,6 +66,11 @@ const ajudaDasConexoes = ({ trello, teable }: { trello: boolean; teable: boolean
 const COMO_A_TABELA: Record<string, string> = { variavel: 'pelo id do Portainer', lembrado: 'pelo id (renomeada no Teable)', nome: 'achada pelo nome' };
 
 export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
+  // a passada das telas: à vista, só a tabela com problema; as outras abrem no "ver tudo"
+  const guardaAsCertas = usePassada('sistema');
+  const [todas, setTodas] = useState(false);
+  const comProblema = (nome: string) => conexoes.avisos.some((a) => a.tabela === nome);
+  const tabelas = guardaAsCertas && !todas ? conexoes.tabelas.filter((t) => comProblema(t.nome)) : conexoes.tabelas;
   const achadas = conexoes.tabelas.filter((t) => t.id).length;
   // #436: só o conector configurado tem linha, resumo e ajuda; sem nenhum, a seção nem aparece (`secoesDoSistema`)
   const tem = conectoresLidos(conexoes.conectores);
@@ -78,6 +84,7 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
       ajuda={ajudaDasConexoes(tem)}
       cor={conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}
       resumo={resumo}
+      extra={guardaAsCertas && conexoes.tabelas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
     >
       {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
       {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
@@ -116,13 +123,13 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
           )}
         </div>
       )}
-      {conexoes.tabelas.length > 0 && (
+      {tabelas.length > 0 && (
         <div className="cfg-parte">
           <h3>Tabelas da base</h3>
           <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
-            {conexoes.tabelas.map((t) => {
+            {tabelas.map((t) => {
               const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
-              const aviso = conexoes.avisos.some((a) => a.tabela === t.nome);
+              const aviso = comProblema(t.nome);
               return (
                 <div className={`cfg-tudo-l ${aviso ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
                   <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>

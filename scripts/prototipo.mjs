@@ -29,10 +29,13 @@ if (problemas.length) {
 
 // O que o app carrega sob demanda (os import() dinâmicos: o visor do .docx, o PDF, o OCR, o exportar) fica fora do
 // protótipo: são megabytes que nenhuma tela de protótipo abre. Usar um deles rejeita o import() com o aviso.
+// Com `"appInteiro": true` no manifesto (o protótipo que monta o `AppDeMentira`), as telas do app entram; o resto não.
+const TELAS_DO_APP = /^\.\/(Configuracao|MontarPauta|TelaDeEscrita|TelaEditor|Campanhas|Pendencias|Comparar|Filmes|MeusRoteiros|DescricaoDoCard|TextoParaLer)$/;
+const appInteiro = JSON.parse(readFileSync(join(pasta, 'manifesto.json'), 'utf8')).appInteiro === true;
 const SOB_DEMANDA = '\0prototipo-sob-demanda';
 const foraDoPrototipo = {
   name: 'prototipo-sem-sob-demanda',
-  resolveDynamicImport: () => SOB_DEMANDA,
+  resolveDynamicImport: (alvo, quem) => (appInteiro && TELAS_DO_APP.test(alvo) && quem.endsWith('telasSobDemanda.tsx') ? null : SOB_DEMANDA),
   resolveId: (id) => (id === SOB_DEMANDA ? id : null),
   load: (id) => (id === SOB_DEMANDA ? 'throw new Error("O que o app carrega sob demanda fica fora do protótipo (#446).");' : null),
 };

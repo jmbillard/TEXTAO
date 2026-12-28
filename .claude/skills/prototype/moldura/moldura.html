@@ -53,6 +53,18 @@ button, select { font: inherit; color: inherit; }
 .mb-mais[aria-expanded='true'] { background: var(--ciano); color: var(--fundo); }
 @media (max-width: 1100px) { .mb-alt-rot { display: none; } }
 
+/* ---------- as propostas (manifesto.propostas): a escolha da proposta e do caso, e a frase dela ---------- */
+html.com-propostas { --barra: 70px; }
+.com-propostas .mb { flex-wrap: wrap; gap: 0 12px; align-content: center; }
+.mb-propostas { order: 9; flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-width: 0; height: 30px; }
+.mb-propostas select { flex: none; max-width: 46vw; border: 1px solid var(--borda2); background: var(--painel); color: var(--texto); border-radius: 5px; padding: 2px 6px; font-size: 11px; }
+.mb-nota { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 11.5px; }
+@media (max-width: 760px) {
+  html.com-propostas { --barra: 124px; }
+  .mb-propostas { height: auto; flex-wrap: wrap; gap: 6px 8px; padding: 4px 0; }
+  .mb-nota { flex: 1 0 100%; white-space: normal; font-size: 11px; line-height: 1.35; }
+}
+
 /* ---------- bancada ---------- */
 .bancada { padding: 22px 16px 48px; display: grid; justify-content: center; align-items: start; gap: 14px 24px; }
 .faixa-tema { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
@@ -103,6 +115,7 @@ html.este .bancada { padding: 0; display: block; }
 <header class="mb" id="barra" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos, com o Alt: [ ] alternativas · T tema · N peças novas · R girar 90° · 0 este aparelho · 1–3 celular, tablet, computador · 4 os três · Esc este aparelho">
   <div class="mb-nome"><span class="mb-selo">PROTÓTIPO</span><h1 id="nome"></h1></div>
   <div class="mb-grupo" id="grupo-alt" role="group" aria-label="Alternativas" hidden><div class="chips" id="alts"></div><span class="mb-alt-rot" id="alt-rot"></span></div>
+  <div class="mb-propostas" id="propostas" role="group" aria-label="Proposta" hidden><select id="proposta" aria-label="Proposta"></select><select id="caso" aria-label="Caso"></select><span class="mb-nota" id="nota"></span></div>
   <button class="mb-mais" id="mais" aria-expanded="false" aria-controls="extras" aria-label="Tema e aparelho" title="Tema e aparelho">⋯</button>
   <div id="extras">
     <div class="mb-grupo" role="group" aria-label="Tema"><span class="seg" id="seg-tema"><button data-tema="claro">claro</button><button data-tema="escuro">escuro</button><button data-tema="ambos">ambos</button></span></div>
@@ -122,14 +135,14 @@ const APS = [
 ];
 // telas: as rotas do app (a navegação por dentro); cenas: uma tela com um estado local já preparado (menu aberto,
 // balão…), só para o hash e as capturas. Um clique no protótipo nunca vira cena.
-const TELAS = MANIFESTO.telas, CENAS = MANIFESTO.cenas || [], ALTS = MANIFESTO.alternativas || [];
+const TELAS = MANIFESTO.telas, CENAS = MANIFESTO.cenas || [], ALTS = MANIFESTO.alternativas || [], PROPOSTAS = MANIFESTO.propostas || [];
 // uma tela pode levar um parâmetro depois da barra ("roteiro/r3"): vale a parte antes da barra
 const telaValida = (t) => typeof t === 'string' && TELAS.some((x) => x.id === t.split('/')[0]);
 const estreita = matchMedia('(max-width: 760px)');
 const ESTE = { id: 'este', rot: 'Este aparelho' };
 // foco: 'este' (padrão: tela cheia, sem moldura), 'todos' (os três com moldura) ou o id de um aparelho
 const FOCOS = ['este', 'todos', 'celular', 'tablet', 'computador'];
-const M = { tela: TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: 'este', marcar: true, girar: false, captura: false };
+const M = { tela: PROPOSTAS[0] ? `${PROPOSTAS[0].id}/${PROPOSTAS[0].casos[0].id}` : TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: 'este', marcar: true, girar: false, captura: false };
 let temaUnico = 'claro'; // o último tema de um só (o "este aparelho" não tem "ambos")
 
 /* Num contexto restrito (iframe com sandbox, srcdoc, origem opaca, file:// no WebKit) history, storage e o acesso
@@ -193,6 +206,13 @@ function iniciar() {
     document.getElementById('grupo-alt').hidden = false;
     document.getElementById('alts').innerHTML = ALTS.map((a) => `<button data-alt="${a.id}" title="${esc(a.rotulo)}">${esc(a.id)}</button>`).join('');
   }
+  if (PROPOSTAS.length) {
+    document.documentElement.classList.add('com-propostas');
+    document.getElementById('propostas').hidden = false;
+    document.getElementById('proposta').innerHTML = PROPOSTAS.map((p) => `<option value="${p.id}">${esc(p.rotulo)}</option>`).join('');
+    document.getElementById('proposta').addEventListener('change', (e) => { const p = PROPOSTAS.find((x) => x.id === e.target.value); mudar({ tela: `${p.id}/${p.casos[0].id}`, cena: null }); });
+    document.getElementById('caso').addEventListener('change', (e) => mudar({ tela: e.target.value, cena: null }));
+  }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, .casco');
     if (!b) return;
@@ -226,7 +246,7 @@ function mudar(o) {
   if (o.tema === 'ambos' && !('foco' in o) && M.foco === 'este') o = Object.assign({ foco: 'todos' }, o);
   if (o.foco === 'este' && !('tema' in o) && M.tema === 'ambos') o = Object.assign({ tema: temaUnico }, o);
   if (o.tema && o.tema !== 'ambos') temaUnico = o.tema;
-  const conteudo = 'alt' in o && o.alt !== M.alt;
+  const conteudo = ('alt' in o && o.alt !== M.alt) || ('tela' in o && o.tela !== M.tela);
   Object.assign(M, o);
   gravarHash();
   desenhar();
@@ -349,7 +369,19 @@ function desenhar() {
   });
   rotular();
 }
+/* A proposta e o caso da tela atual ("proposta/caso"), com a frase curta do que muda e do que se perde. */
+function rotularPropostas() {
+  const p = PROPOSTAS.find((x) => x.id === M.tela.split('/')[0]);
+  if (!p) return;
+  document.getElementById('proposta').value = p.id;
+  const caso = document.getElementById('caso');
+  caso.innerHTML = p.casos.map((c) => `<option value="${p.id}/${c.id}">${esc(c.rotulo)}</option>`).join('');
+  caso.value = M.tela.includes('/') ? M.tela : `${p.id}/${p.casos[0].id}`;
+  const nota = document.getElementById('nota');
+  nota.textContent = nota.title = p.nota || '';
+}
 function rotular() {
+  rotularPropostas();
   document.querySelectorAll('[data-alt]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.alt === M.alt));
   const altAtual = ALTS.find((a) => a.id === M.alt);
   document.getElementById('alt-rot').textContent = altAtual ? altAtual.rotulo : '';

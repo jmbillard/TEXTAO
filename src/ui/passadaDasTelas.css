@@ -1,0 +1,26 @@
+/* O "depois" da passada das telas (protótipo `passada-das-telas`): só vale com a classe que a peça põe quando a
+   proposta está ligada (`usePassada`). */
+
+/* Filmes por sessão: cada faixa com a largura dos filmes dela, e as que cabem ficam na mesma linha */
+.filmes-sessoes.lado-a-lado { flex-flow: row wrap; align-items: flex-start; gap: 18px 24px; }
+.filmes-sessoes.lado-a-lado > .faixa-sessao { max-width: 100%; }
+
+/* Revisão: o voltar na linha do título, que quebra dentro da coluna dele; o "salvo" abre o rodapé */
+.topo-esq.numa-linha:has(.trilha) { flex-wrap: nowrap; }
+.topo-esq.numa-linha > .aberto-voltar { flex: none; }
+@media (max-width: 900px) { .estatisticas:has(> .salvo-no-rodape) > span { padding-inline: 9px; } }
+.estatisticas > .salvo-no-rodape { padding-left: 0; }
+.salvo-no-rodape > .marca-de-salvo { padding: 0; border: 0; align-items: center; font-size: 12px; }
+
+/* O "?" dos atalhos na barra do topo, à esquerda da lupa: ela e o perfil ficam onde estão */
+.lugar-dos-atalhos { flex: none; display: inline-flex; }
+.lugar-dos-atalhos > .botao-atalhos { position: relative; inset: auto; z-index: auto; }
+.cad-topo > .lugar-dos-atalhos { justify-self: end; }
+
+@media (max-width: 600px) {
+  /* Fila: sem pendência, o botão sobe para a linha do redator e do editor */
+  .ficha.acoes-na-linha { grid-template-areas: 'marca claquete claquete' '. gente acoes'; }
+  .ficha.acoes-na-linha > :is(.ficha-gente, .ficha-acoes) { align-self: center; }
+  .ficha.acoes-na-linha > .ficha-acoes { padding-top: 0; }
+  .lugar-dos-atalhos { display: none; }
+}
