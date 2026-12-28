@@ -142,6 +142,8 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
       await p.keyboard.type(t.busca);
       assert.equal(await campo.inputValue(), t.busca, `${sufixo}, ${t.nome}: o texto fica no campo`);
       assert.ok(await p.locator('.lupa-do-topo .busca.lupa.aberta').count(), `${sufixo}, ${t.nome}: a lupa aberta`);
+      // a dica "Buscar /" é da lupa fechada: aberta pelo "/", não fica nada por cima da tela
+      await p.locator('.dica-lugar').waitFor({ state: 'detached', timeout: 2000 }).catch(() => assert.fail(`${sufixo}, ${t.nome}: a dica ficou com a busca aberta`));
       if (sufixo === 'celular') {
         const cobre = await p.evaluate(() => {
           const b = document.querySelector('.barra-topo').getBoundingClientRect();
