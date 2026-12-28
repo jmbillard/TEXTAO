@@ -654,7 +654,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-tp-corpo .vazio-a-mao, .cfg-tp-corpo .nada-na-busca { padding: 14px 18px; margin: 0; }
 .cfg-tp-linha > span { min-width: 0; }
 .c-nome { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.c-nome b { font-weight: 600; overflow-wrap: anywhere; }
+.c-nome b { font-weight: 600; overflow-wrap: break-word; }
 /* quem já entrou, em preto; quem ainda não, em cinza mais claro */
 .c-nome b.entrou { color: var(--tinta); }
 .c-nome b.ainda-nao { color: var(--tinta3); font-weight: 500; }
@@ -997,11 +997,14 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-escala-arte .cfg-arte-nav .voltar-hoje { margin-block: -4px; }
 .cfg-escala-arte .cfg-arte-nav h3 { font: 600 14.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
 .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
+/* o nome quebra só entre palavras: a coluna das pessoas cresce até a palavra mais comprida caber (`--quem-min`, medido na grade) */
+.cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: max(var(--sua-semana-pessoas), var(--quem-min, 0px)) repeat(var(--dias), minmax(0, 1fr)); }
+.cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-quem, .cfg-arte-quem-nome) { overflow-wrap: break-word; }
 /* no computador, a semana que não cabe no cartão rola dentro dele, com a borda da matriz dos papéis: esmaece enquanto há
    mais dias à direita */
 @media (min-width: 601px) {
-  .cfg-escala-arte .sua-semana .cfg-arte-grade.em-colunas { overflow-x: auto; overflow-y: hidden; scroll-padding-inline: calc(var(--sua-semana-pessoas) + var(--sua-semana-vao)) 52px; -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
-  .cfg-escala-arte .sua-semana .em-colunas > :is(.cfg-arte-linha, .cfg-arte-corpo) { min-width: calc(var(--sua-semana-pessoas) + 7 * (60px + var(--sua-semana-vao))); }
+  .cfg-escala-arte .sua-semana .cfg-arte-grade.em-colunas { overflow-x: auto; overflow-y: hidden; scroll-padding-inline: calc(max(var(--sua-semana-pessoas), var(--quem-min, 0px)) + var(--sua-semana-vao)) 52px; -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
+  .cfg-escala-arte .sua-semana .em-colunas > :is(.cfg-arte-linha, .cfg-arte-corpo) { min-width: calc(max(var(--sua-semana-pessoas), var(--quem-min, 0px)) + 7 * (60px + var(--sua-semana-vao))); }
   /* a pessoa fica à esquerda, por cima dos dias que passam: o fundo do cartão cobre também o vão até o primeiro dia */
   .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-quem, .cfg-arte-fundos > :first-child) { position: sticky; left: 0; z-index: 1; margin-right: calc(-1 * var(--sua-semana-vao)); background: var(--cartao); }
 }

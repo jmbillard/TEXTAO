@@ -4632,6 +4632,41 @@ async function alinhamentoDaPassada(navegador, url) {
     const topos = await p.locator('.cfg-identidade').first().evaluate((e) => [...e.children].map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
     assert.equal(new Set(topos).size, 1, topos.join(', '));
   });
+  // nome de pessoa só quebra entre palavras, na escala e nas listas, do celular ao computador
+  for (const [hash, nomes] of [['#/configuracao/arte', '.cfg-escala-arte [role="rowheader"], .cfg-escala-arte .c-nome b'], ['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/padeiros', '.cfg-padeiros-lista .item-cad b']])
+    for (const largura of [390, 601, 700, 820, 1440]) {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash: '#/configuracao/preferencias' });
+      // um nome comprido no lugar de um curto, na resposta do servidor
+      await ctx.route('**/api/**', async (r) => {
+        if (r.request().method() !== 'GET') return r.fallback();
+        // a resposta pode chegar depois de a página fechar
+        await r
+          .fetch()
+          .then(async (resposta) => r.fulfill({ response: resposta, body: (await resposta.text()).replaceAll('Bruno Teixeira', 'Ágata Menezes de Figueiredo') }))
+          .catch(() => {});
+      });
+      await p.evaluate((h) => (location.hash = h), hash);
+      await p.reload();
+      await p.waitForTimeout(1200);
+      const partidas = await p.locator(nomes).evaluateAll((es) =>
+        es.flatMap((e) => {
+          const ruins = [];
+          const textos = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          for (let t = textos.nextNode(); t; t = textos.nextNode())
+            for (const m of t.textContent.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(t, m.index);
+              r.setEnd(t, m.index + m[0].length);
+              if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) ruins.push(m[0]);
+            }
+          return ruins;
+        }),
+      );
+      assert.deepEqual(partidas, [], `${hash} a ${largura} px: nome quebrado no meio da palavra`);
+      assert.deepEqual(erros, []);
+      await ctx.unrouteAll({ behavior: 'ignoreErrors' });
+      await ctx.close();
+    }
   console.log('ok: a passada: a pílula do Teams, a lixeira, os títulos no celular, o vão do Portainer, o "Todos", a caixinha e o editor da praça');
 }
 
