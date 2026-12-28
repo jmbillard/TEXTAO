@@ -213,7 +213,11 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-do-campo { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; min-width: 0; }
 .cfg-do-campo svg { flex: none; }
 .cfg-dobra-da-praca > div { margin-inline: 0; padding-inline: 0; }
-.cfg-identidade { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding-bottom: 6px; }
+.cfg-identidade { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding-bottom: 6px; }
+/* os rótulos numa linha só: todo controle da identidade na caixa de 32px */
+.cfg-identidade .escolha-no-balao { height: 32px; }
+.cfg-identidade .seletor-com-icones { box-sizing: border-box; height: 32px; padding-block: 2px; }
+.cfg-identidade .seletor-com-icones button { height: 28px; }
 .cfg-letras { position: relative; }
 .cfg-editor-campo.cfg-letras input { width: 64px; text-align: center; }
 /* #560: as palavras da regra e o "também lida como" em chips ("VT", "RIO VT"), na altura dos campos do editor */
@@ -353,6 +357,8 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 
 /* ---------- "Pode apagar do Portainer" (#79) ---------- */
 .cfg-port-grupo { display: contents; }
+/* o cartão dentro do grupo não é filho direto da grade: sem a margem própria, fica o vão das outras páginas */
+.cfg-port-grupo > .cfg-secao { margin: 0; }
 .cfg-port-copiar { height: 32px; display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0; text-transform: none; }
 .cfg-vars { display: flex; flex-wrap: wrap; gap: 6px; }
 .cfg-vars code { font: 500 12px var(--mono); padding: 3px 8px; border-radius: 6px; background: var(--cartao); border: 1px solid var(--regua-forte); color: var(--tinta2); display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
@@ -490,7 +496,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-casca .cfg-cabeca { justify-content: flex-start; align-items: baseline; margin-bottom: 10px; flex-wrap: wrap; }
 .cfg-cabeca .espaco { flex: 1; }
 .cfg-cabeca .cfg-so-admin { background: none; padding: 0; color: var(--tinta3); }
-.cfg-resumo { margin: 0 0 22px; font: 400 15.5px/1.5 var(--sans); color: var(--tinta2); }
+.cfg-resumo { margin: 0 0 22px; padding-left: 18px; text-indent: -18px; font: 400 15.5px/1.5 var(--sans); color: var(--tinta2); }
 .cfg-resumo::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); vertical-align: 0.08em; margin-right: 10px; }
 .cfg-resumo.tem::before { background: var(--ultra); }
 .cfg-resumo.falta::before { background: var(--falta); }
@@ -1139,7 +1145,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 }
 /* a medida é a da cabeça, não a da janela: com a coluna da Configuração aberta, o cartão é estreito também no tablet */
 @container cabeca-do-grupo (max-width: 620px) {
-  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: 0 1 auto; order: 1; max-width: calc(100% - 140px); }
+  /* o título toma o que a conta, o "?" e a seta deixam livre, e só quebra quando não cabe */
+  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: 1 1 0; order: 1; max-width: max-content; }
   .cfg-secao > .hoje-bloco-cabeca > .prod-conta { order: 2; }
   .cfg-secao > .hoje-bloco-cabeca > .cabeca-ajuda { order: 3; }
   /* a seta e o "?" nunca saem da primeira linha; a ação desce para a linha do estado */
