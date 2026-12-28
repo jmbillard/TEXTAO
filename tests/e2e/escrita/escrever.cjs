@@ -334,6 +334,17 @@ async function aLateralParada(navegador, url, id) {
   await p.waitForSelector('.claquete-da-escrita');
   assert.equal(await p.locator('.claquete-da-escrita').getAttribute('data-recolhida'), null, 'a escolha lembrada');
   assert.match(await p.locator('.rodape-da-escrita .tempo-em-numero').innerText(), /de 37''/, 'a duração guardada');
+  // a 1024, a escrita na largura da barra do topo; com a barra colorida, o botão da ponta não encosta nela
+  await p.setViewportSize({ width: 1024, height: 768 });
+  const ponta = await p.evaluate(() => document.querySelector('.escrita-barra > :last-child').getBoundingClientRect().right - document.querySelector('.barra-topo .perfil').getBoundingClientRect().right);
+  assert.ok(Math.abs(ponta) <= 0.5, `a 1024, a escrita acaba onde a barra do topo acaba (${ponta}px)`);
+  const vao = await p.evaluate(() => {
+    document.documentElement.setAttribute('data-estilo', 'gradientes');
+    const v = document.querySelector('.escrita-barra > :last-child').getBoundingClientRect().top - document.querySelector('.barra-topo').getBoundingClientRect().bottom;
+    document.documentElement.removeAttribute('data-estilo');
+    return v;
+  });
+  assert.ok(vao >= 8, `no Gradientes, o botão solto da barra do topo (${vao}px)`);
   // no tablet, sem os atalhos de teclado (como o rodapé da revisão), e nada do rodapé passa da tela
   await p.setViewportSize({ width: 820, height: 1180 });
   const fim = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.rodape-da-escrita *')].map((e) => e.getBoundingClientRect().right)));
@@ -343,6 +354,8 @@ async function aLateralParada(navegador, url, id) {
   await p.click('.claquete-cabeca');
   await p.waitForSelector('.claquete-da-escrita[data-recolhida]');
   assert.match(await p.locator('.claquete-resumo').innerText(), /37''/, 'recolhida, o resumo com a duração');
+  // recolhida, a seta para a direita, como as das listas
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.claquete-da-escrita .claquete-cabeca > svg')).transform === 'matrix(0, -1, 1, 0, 0, 0)');
   assert.deepEqual(erros, []);
   await ctx.close();
 }

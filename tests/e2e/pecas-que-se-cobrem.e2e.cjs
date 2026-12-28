@@ -171,6 +171,9 @@ async function pinosDaRegua(navegador, s, v, nome) {
   confere(pinos.every((pino) => !cruzam(pino, rotulo)), `${nome}: um pino em cima do rótulo da duração`);
   confere(pinos.every((a, i) => i === 0 || a.left >= pinos[i - 1].right - 0.5), `${nome}: os pinos das artes se cobrem`);
   confere(marca.top - trilho.bottom <= 8 && marca.bottom <= partes.top, `${nome}: a escala longe da trilha que ela mede`);
+  // na lista das artes, a bolinha de um e de dois algarismos tem a mesma largura: o texto começa no mesmo lugar
+  const larguras = await p.locator('.escrita-lado .artes.so-lista .b').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().width * 10) / 10));
+  confere(larguras.length >= 14 && new Set(larguras).size === 1, `${nome}: as bolinhas das artes em larguras diferentes (${larguras})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }

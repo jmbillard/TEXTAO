@@ -190,6 +190,24 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const largura = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(largura <= 0, `${onde}: a página não rola para o lado (${largura})`);
 
+  // a gota da complexidade no meio da palavra, no rodapé
+  if (!celular) {
+    const gota = await p.evaluate(() => {
+      const meio = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      return meio(document.querySelector('.estatisticas .cx-card .cx-pe svg path')) - meio(document.querySelector('.estatisticas .cx-card b'));
+    });
+    assert.ok(Math.abs(gota) <= 1.2, `${onde}: a gota no meio da palavra (${gota}px)`);
+  }
+
+  // os três pontos no meio do botão
+  if (!celular) {
+    const pontos = await p.locator('#roteiro-mais').evaluate((b) => {
+      const meio = (r) => r.top + r.height / 2;
+      return meio(b.querySelector('span').getBoundingClientRect()) - meio(b.getBoundingClientRect());
+    });
+    assert.ok(Math.abs(pontos) <= 1, `${onde}: os pontos do "···" no meio do botão (${pontos}px)`);
+  }
+
   // a barra do roteiro na coluna da barra do app (o último botão acaba onde o perfil acaba), e o voltar, o título e o
   // salvo na mesma linha de base
   if (!celular) {

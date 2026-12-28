@@ -1590,7 +1590,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* fila por dia de exibição */
 .dia { margin-top: 22px; }
-.dia-topo { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 0 4px 10px; border-bottom: 1px solid var(--regua); margin-bottom: 10px; }
+.dia-topo { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 0 0 10px; border-bottom: 1px solid var(--regua); margin-bottom: 10px; }
 .dia-topo h3 { font: 400 22px/1.2 var(--serifa); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .dia-topo h3 span { font: 400 13.5px var(--sans); color: var(--tinta3); }
 .dia-conta { font-size: 12.5px; color: var(--tinta3); }
@@ -1748,7 +1748,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .estatisticas .tempo b { color: var(--ultra-tinta); }
 /* o card leva a maior complexidade: o fogo e o nome */
 .estatisticas .cx-card { align-items: center; }
-.estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; margin-top: -6px; padding: 0; border: 0; }
+.estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; padding: 0; border: 0; }
 .estatisticas .cx-pe > span { display: block; padding: 0; border: 0; }
 .estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--ultra); }
 .estatisticas .dir { margin-left: auto; border-left: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2078,7 +2078,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* lista das artes sem tipos: índice na frente e um x para tirar a arte */
 .artes.so-lista li { gap: 4px; padding: 0; }
 .artes.so-lista .arte-linha { gap: 12px; padding: 9px 6px; }
-.artes.so-lista .b { order: -1; flex: none; }
+.artes.so-lista .b { order: -1; flex: none; --folga: 3px; font-variant-numeric: tabular-nums; }
 .artes.so-lista li { border-radius: 10px; transition: background var(--rapido) var(--suave); }
 .artes.so-lista li.realcada, .artes.so-lista li:hover { background: var(--neutro); }
 .artes.so-lista .arte-linha:hover { background: none; }
@@ -2505,7 +2505,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .acao-principal { position: relative; }
 .acao-principal > .botao { height: 36px; gap: 7px; padding: 0 16px; }
 .acao-principal > .botao.erro { background: var(--perigo); border-color: var(--perigo); }
-.mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; transform: translateY(-3px); display: inline-block; }
+.mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; display: inline-block; }
 .pular { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
 /* o texto começa no alto da folha, sem cabeçalho */
 .folha > .corpo:first-child, .folha > .faixa-ocr + .corpo { padding-top: 40px; }
@@ -3430,7 +3430,7 @@ html.com-cursor-meu { min-height: 100%; }
   .colar-form input { font-size: 16px; }
 
   /* ---- a fila de revisão: as fichas em uma coluna, a claquete em destaque, o resto discreto, o Revisar embaixo ---- */
-  .dia-topo { padding: 0 2px 8px; gap: 2px 10px; }
+  .dia-topo { padding: 0 0 8px; gap: 2px 10px; }
   .dia-topo h3 { font-size: 21px; gap: 8px; }
   .dia-topo h3 span { font-size: 13px; }
   .ficha { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: 'marca claquete claquete' '. gente gente' '. pend acoes'; align-items: start; gap: 4px 10px; padding: 14px 12px 12px 14px; }

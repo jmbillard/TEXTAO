@@ -6,6 +6,8 @@
 .pagina-escrita { --largura-da-escrita: 1320px; --recuo-da-escrita: 32px; }
 .escrita-barra { display: flex; align-items: center; gap: 12px; max-width: var(--largura-da-escrita, 980px); margin: 0 auto; padding: 0 var(--recuo-da-escrita, 32px) 10px; min-height: 40px; }
 .escrita-barra .espaco { flex: 1; }
+/* nos estilos com a barra do topo colorida, o botão não encosta nela */
+:root:is([data-estilo='gradientes'], [data-estilo='retro'], [data-estilo='cyber']) .escrita-barra { padding-top: 10px; }
 /* o voltar é o `BotaoDeVoltar` da revisão (#345), com o desenho dele */
 .escrita-voltar { flex: none; }
 .escrita-so-lendo-curto { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--tinta3); }
@@ -200,6 +202,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .pagina-escrita:not(.modo-folha) .escrita:not([data-gaveta]) > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) { display: contents; }
   .escrita > .escrita-lado > .vaga-y:has(> .vaga-dentro > .claquete-da-escrita) { order: -1; }
 }
+/* mais estreita que a coluna de 980 px e as margens, a escrita vai na largura da barra do topo */
+@media (max-width: 1044px) { .pagina-escrita { --largura-da-escrita: 100%; } }
 
 /* a cor de cada tipo: o rótulo da margem, o selo dos menus e o texto do trecho */
 :where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo] { --c: var(--tinta3); }
