@@ -224,7 +224,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   const passo = p.locator('.pd-linha', { hasText: 'apagado o card 0002' });
   await passo.waitFor();
   assert.equal(await linhas.count(), 1, 'um passo');
-  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${SP}: apagado o card 0002\\. Fica o card 0001 ?Duplicadas · \\d\\d:\\d\\d$`));
+  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${SP}: apagado o card 0002\\. Fica o card 0001 ?Duplicadas · \\d{1,2}h(\\d\\d)?$`));
   assert.equal(await texto(abaResolvidos), 'Resolvidos 1', 'a aba escolhida com o nome e o número');
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos`);
