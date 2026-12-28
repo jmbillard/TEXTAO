@@ -776,3 +776,19 @@ async function irAsPreferencias(p) {
   return 2;
 }
 module.exports.irAsPreferencias = irAsPreferencias;
+
+/** A caixinha do desfazer fecha sozinha em 8 s de relógio (PRAZO_DO_DESFAZER): quem clica nela depois de conferir o resto
+    perdia a corrida na máquina cheia. Aqui a página não conta esse prazo. Antes do `goto`; onde se confere que a
+    caixinha fecha sozinha, não se chama. */
+module.exports.segurarOPrazoDoDesfazer = (ctx) =>
+  ctx.addInitScript(() => {
+    const original = window.setTimeout.bind(window);
+    window.__prazosSegurados = 0;
+    window.setTimeout = (f, ms, ...resto) => (ms === 8000 ? (window.__prazosSegurados++, 0) : original(f, ms, ...resto));
+  });
+
+/** O Desfazer da caixinha, numa página com o prazo segurado. */
+module.exports.desfazerNaCaixinha = async (p) => {
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  if (!(await p.evaluate(() => window.__prazosSegurados))) throw new Error('o prazo da caixinha não foi segurado (se o PRAZO_DO_DESFAZER mudar, mude no coerencia.cjs)');
+};

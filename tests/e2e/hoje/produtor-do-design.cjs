@@ -34,7 +34,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, semUnha, semRolagemDeLado, segurarOPrazoDoDesfazer, desfazerNaCaixinha } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
@@ -151,9 +151,10 @@ async function montar() {
   return { s, como, id };
 }
 
-async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, largura = celular ? 390 : 1440, semEsperar = false } = {}) {
+async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, largura = celular ? 390 : 1440, semEsperar = false, segurarOPrazo = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  if (segurarOPrazo) await segurarOPrazoDoDesfazer(ctx);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -237,7 +238,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     }
     /* ---------- 1. os blocos, o Panorama e as linhas curtas ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s);
+      const { ctx, p, erros } = await abrir(b, s, { segurarOPrazo: true });
       // o arranjo em colunas (hoje-colunas): as Demandas na primeira; o Panorama, A equipe hoje e o Sem designer na segunda
       assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['meus'], chegou: ['panorama', 'equipe', 'semdesigner'], lado: [] });
       assert.equal(await p.locator('.hoje-grupo[data-bloco="chegou"]').count(), 0, 'o Sem designer no lugar do Chegou');
@@ -299,7 +300,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => / 2 na Entrada /.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ')));
       ok('o Atribuir: o balão de sempre com o dia e a carga; o card sai do Sem designer e a carga da Nina sobe');
       await coerente(p, 'depois do Atribuir');
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
       await p.waitForFunction(() => / 1 na Entrada /.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ')));
       const dela = await (await como(CHEFE)(`/producoes/aberta?producao=${seletor}`)).json();
@@ -309,7 +310,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       /* ---------- 5. o Produzir, com o desfazer ---------- */
       await item(p, 'semdesigner', 'Viagem').getByRole('button', { name: 'Produzir' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
       ok('o Produzir leva o card às Demandas; o desfazer devolve');
 

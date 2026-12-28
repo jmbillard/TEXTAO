@@ -249,8 +249,8 @@ async function conferirOsColegas(b, s) {
 
 /**
  * A letra que só chega depois da troca de tela: a barra que saiu já não mede. Desmontada, ela media 0 px de espaço e
- * guardava "só o aberto", e a barra à vista, com lugar para todos, perdia os nomes. A 1212 px os nomes cabem sem folga
- * para voltar (a histerese).
+ * guardava "só o aberto", e a barra à vista, com lugar para todos, perdia os nomes. O defeito só aparece onde os nomes
+ * ficam ao estreitar e não têm folga para voltar (a histerese): abre largo e estreita até lá, com a letra segurada.
  */
 async function conferirALetraAtrasada(b, s) {
   const { ctx, p, erros } = await abrirContexto(b, s, CHEFE, { modo: 'claro' });
@@ -260,10 +260,13 @@ async function conferirALetraAtrasada(b, s) {
     await presa;
     await r.continue();
   });
-  await p.setViewportSize({ width: 1212, height: 900 });
+  await p.setViewportSize({ width: 1400, height: 900 });
   await p.goto(`${s.url}#/`, { waitUntil: 'domcontentloaded' });
   const nav = p.locator('.barra-topo nav.caminhos-do-topo');
   await p.locator('.barra-topo nav.caminhos-do-topo[data-nomes="todos"]').waitFor({ timeout: 20000 });
+  await p.setViewportSize({ width: 1200, height: 900 });
+  await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  assert.equal(await nav.getAttribute('data-nomes'), 'todos', 'a 1200 px, estreitando, os nomes ficam');
   await nav.locator('.topo-pauta').click();
   await p.locator('.barra-topo nav.caminhos-do-topo > a.topo-pauta.aberto').waitFor({ timeout: 20000 });
   assert.equal(await p.evaluate(() => document.fonts.status), 'loading', 'a letra ainda não chegou na troca de tela');

@@ -55,7 +55,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
+const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, segurarOPrazoDoDesfazer, desfazerNaCaixinha } = require('../coerencia.cjs');
 const { variantes } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
@@ -167,14 +167,7 @@ async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro', largu
   const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: largura, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
-  // a caixinha do desfazer fecha sozinha em 8 s de relógio (PRAZO_DO_DESFAZER): quem clica nela depois de conferir o resto
-  // perdia a corrida na máquina cheia. O fim do prazo não é o que se confere aqui, e a página não o conta
-  if (segurarOPrazo)
-    await ctx.addInitScript(() => {
-      const original = window.setTimeout.bind(window);
-      window.__prazosSegurados = 0;
-      window.setTimeout = (f, ms, ...resto) => (ms === 8000 ? (window.__prazosSegurados++, 0) : original(f, ms, ...resto));
-    });
+  if (segurarOPrazo) await segurarOPrazoDoDesfazer(ctx);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -539,7 +532,7 @@ async function rodar({ soOsEstilos = false } = {}) {
 
     /* ---------- 2. o Produzir no Chegou, com as Vagas e o desfazer ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s);
+      const { ctx, p, erros } = await abrir(b, s, { segurarOPrazo: true });
       await noBloco(p, 'chegou').first().waitFor();
       const show = await doCard(p, 'chegou', 'Show da Noite');
       const showId = await p.locator(show).getAttribute('data-producao');
@@ -550,7 +543,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
       assert.deepEqual(await titulos(p), ['Demandas 2', 'Chegou 1', 'Avisos 2']);
       ok('o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha do desfazer');
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(400);
       assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
@@ -560,7 +553,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const abre = await movimentoDaVaga(p, { item: naDemanda, acao: () => p.locator(show).getByRole('button', { name: 'Produzir' }).click() });
       assert.deepEqual(vagaSemSalto(abre), [], 'as Demandas abrem a vaga do card que chega');
       ok('as Demandas abrem a vaga do card que chega do Chegou');
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(600);
       assert.deepEqual(erros, []);
@@ -787,7 +780,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     }
     /* ---------- 9b. o × dos Avisos, com o desfazer, lembrado ao recarregar (no tablet, com o Chegou embaixo) ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s, { largura: 1024 });
+      const { ctx, p, erros } = await abrir(b, s, { largura: 1024, segurarOPrazo: true });
       const avisos = '[data-bloco="avisos"]';
       const alteracao = `${avisos} .aviso-curto[data-tipo="alteracao"]`;
       await p.locator(alteracao).waitFor();
@@ -795,7 +788,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const medida = await movimentoDaVaga(p, { item: alteracao, acao: () => p.locator(`${alteracao} .hoje-aviso-tirar`).click() });
       assert.deepEqual(vagaSemSalto(medida), [], 'o × fecha a vaga do aviso');
       assert.match(await p.locator('.desfazer').innerText(), /Você tirou o aviso de Dora Lima/);
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.locator(`${alteracao}`).waitFor();
       ok('o × tira o aviso (a vaga fecha), com a caixinha do desfazer; o desfazer devolve');
       await p.locator(`${alteracao} .hoje-aviso-tirar`).click();

@@ -20,7 +20,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { letraAMao, riscosRetos, rolagemNosCantos, semCheckVerde, semUnha } = require('../coerencia.cjs');
+const { letraAMao, riscosRetos, rolagemNosCantos, semCheckVerde, semUnha, segurarOPrazoDoDesfazer, desfazerNaCaixinha } = require('../coerencia.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const { montar: montarODesigner } = require('./designer.cjs');
 
@@ -59,6 +59,7 @@ async function montar() {
 async function abrir(b, s, email, { celular = false, modo = 'claro', reduzido = false } = {}) {
   const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', reducedMotion: reduzido ? 'reduce' : 'no-preference', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  await segurarOPrazoDoDesfazer(ctx);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -105,7 +106,7 @@ async function produzir(p) {
   return {
     frase,
     desfazer: async () => {
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await desfazerNaCaixinha(p);
       await p.locator(`[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card[data-producao="${id}"]`).waitFor();
       await quieta(p);
     },

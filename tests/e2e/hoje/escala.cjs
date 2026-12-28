@@ -268,7 +268,6 @@ async function rodar({ soOsEstilos = false } = {}) {
       await estilos(b, s, como, true);
       return;
     }
-    /* ---------- 1. a Sua semana da Nina (#561), da Lia e da Vera ---------- */
     /* ---------- os alinhos: a pílula que desce de linha na margem, o "você" que desce no x do nome ---------- */
     if (!SO_ANTES) {
       // 390 (celular) e 650: a pílula numa linha própria; 1440: o "você" embaixo do nome
@@ -324,6 +323,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       ok('a equipe lida depois abre a vaga do divisor, e o que está embaixo desliza; com o movimento reduzido, entra direto');
     }
+    /* ---------- 1. a Sua semana da Nina (#561), da Lia e da Vera ---------- */
     if (!SO_ANTES) {
       const { ctx, p, erros } = await abrir(b, s, NINA);
       assert.equal(await p.locator('.hoje-grupo[data-bloco="escala"]').count(), 0, 'sem o bloco Minha escala');
