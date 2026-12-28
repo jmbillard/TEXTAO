@@ -16,11 +16,11 @@
   ],
   "propostas": [
     { "nome": "A primeira coluna usada", "telas": ["colunas-design", "colunas-edicao"], "frase": "A equipe hoje e as Ausências vão para a primeira coluna. Perde a separação entre o seu trabalho e o da equipe. No celular, nada muda." },
-    { "nome": "Cada claquete uma vez", "telas": ["claquete-comum", "claquete-em-dia"], "frase": "A claquete atrasada e sem editor sai do Sobrou, e fica um Distribuir só. Perde o total das sem editor num lugar só." },
-    { "nome": "A carga na mesma escala", "telas": ["equipe-comum", "equipe-livre"], "frase": "A barra mais comprida é a de quem tem mais cards; quem está livre não tem barra. Perde a proporção de cada pessoa ocupando a largura toda." },
-    { "nome": "O botão ao lado do texto", "telas": ["botao-pendencias", "botao-redator"], "aparelho": "celular", "frase": "Só no celular: o mesmo botão sobe para a direita do texto. Perde largura no texto; nome longo quebra uma linha a mais." },
+    { "nome": "Cada claquete uma vez", "telas": ["claquete-comum", "claquete-em-dia"], "frase": "A claquete atrasada e sem editor não se repete no Sobrou, mas segue na conta do que falta distribuir. Perde o nome dela nessa linha." },
+    { "nome": "A carga na mesma escala", "telas": ["equipe-comum", "equipe-livre"], "frase": "Todas as barras começam no mesmo ponto, e a mais comprida é a de quem tem mais cards; o bloco fica da mesma altura. Perde a proporção de cada pessoa na largura toda." },
+    { "nome": "O botão ao lado do texto", "telas": ["botao-pendencias", "botao-redator"], "aparelho": "celular", "frase": "Só no celular: o mesmo botão sobe para a direita, e o nome não ganha linha. Perde largura no resto do texto." },
     { "nome": "A claquete em cima da barra", "telas": ["campanha"], "aparelho": "celular", "frase": "Só no celular: a grade passa de 234 para 358 px, e o nome fica numa faixa sobre a barra. A peça de nome curto fica um pouco mais alta." },
-    { "nome": "O vencido na frente", "telas": ["vencidos-comum", "vencidos-muitos", "vencidos-nenhum"], "frase": "Na Produzindo, os dias vencidos vêm primeiro, depois hoje e os seguintes. Com muitos vencidos, hoje fica fora da primeira tela." }
+    { "nome": "O vencido na frente", "telas": ["vencidos-comum", "vencidos-muitos", "vencidos-nenhum"], "frase": "Os dias vencidos vêm primeiro; os de mais de uma semana ficam recolhidos em “dias anteriores”. No computador, hoje desce 451 px no dia comum e 493 px com muitos vencidos." }
   ],
   "alternativas": [
     { "id": "Antes", "rotulo": "" },

@@ -143,6 +143,28 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
   );
 }
 
+/** O botão ao lado do texto (a proposta 'botao-ao-lado'): ao lado do nome quando ele não ganha linha com isso; senão,
+    embaixo dele, ao lado do resto. Marca o item com `data-ao-lado`, e o hoje.css faz os dois desenhos. */
+function useAoLadoDoNome() {
+  const item = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = item.current;
+    const nome = el?.querySelector<HTMLElement>(':scope > .prod-identidade');
+    if (!el || !nome) return;
+    const medir = () => {
+      el.removeAttribute('data-ao-lado');
+      const naLarguraToda = nome.offsetHeight;
+      el.setAttribute('data-ao-lado', '');
+      if (nome.offsetHeight > naLarguraToda) el.removeAttribute('data-ao-lado');
+    };
+    medir();
+    const olho = new ResizeObserver(medir);
+    olho.observe(el);
+    return () => olho.disconnect();
+  });
+  return item;
+}
+
 /**
  * O roteiro do Redator no Hoje (#273): o mesmo desenho do item do `CardDaTela` (a bolinha do estado à esquerda, a
  * claquete ou o título e a atração numa linha, o estado do ciclo e o quando embaixo, a marca "mudou" no lugar dela e o
@@ -151,6 +173,7 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
  */
 export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode; /** o que o item pede embaixo (#425: quem mandou para aprovar) */ pedido?: ReactNode }) {
   useApelidos();
+  const item = useAoLadoDoNome();
   const apelido = apelidoDoRoteiro(r.id);
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
@@ -160,6 +183,7 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const atracao = [atracaoAlemDoNome(r.atracao, titulo), titulo.split(/\s+/).includes(r.praca) || semPracaNoComeco(titulo) !== titulo ? '' : r.praca].filter(Boolean).join(' · ');
   return (
     <div
+      ref={item}
       className="prod-card item hoje-roteiro"
       data-roteiro={r.id}
       data-estado={r.estado}
@@ -408,8 +432,9 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
  * embaixo e o botão à direita), para o que não é um card.
  */
 export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
+  const item = useAoLadoDoNome();
   return (
-    <div className="prod-card item hoje-resumo-item" data-resumo={id}>
+    <div ref={item} className="prod-card item hoje-resumo-item" data-resumo={id}>
       <BolinhaDeEstado estado={estado} />
       <span className="prod-identidade">
         <span className="prod-identidade-texto">
@@ -423,8 +448,8 @@ export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: 
   );
 }
 
-/** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais. */
-function ClaquetesDoResumo({ nomes, versoesDe }: { nomes: readonly string[]; versoesDe?: (nome: string) => VersoesDaChamada | undefined }) {
+/** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais (do `total`, quando nem todas vêm com o nome). */
+function ClaquetesDoResumo({ nomes, total = nomes.length, versoesDe }: { nomes: readonly string[]; total?: number; versoesDe?: (nome: string) => VersoesDaChamada | undefined }) {
   if (!nomes.length) return null;
   return (
     <span className="hoje-resumo-claquetes">
@@ -433,7 +458,7 @@ function ClaquetesDoResumo({ nomes, versoesDe }: { nomes: readonly string[]; ver
           <NomeDaClaquete naPauta nome={n} versoes={versoesDe?.(n)} />
         </span>
       ))}
-      {nomes.length > 2 && <span className="hoje-chegou">e mais {nomes.length - 2}</span>}
+      {total > Math.min(nomes.length, 2) && <span className="hoje-chegou">e mais {total - Math.min(nomes.length, 2)}</span>}
     </span>
   );
 }
@@ -921,12 +946,11 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   // os do Produtor da edição (#275)
   const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
-  // a claquete atrasada que já diz "sem editor" na linha dela sai do Sobrou; o Distribuir, um só, fica no Sobrou ou, sem
-  // ele, na primeira dessas linhas
+  // a claquete atrasada que já diz "sem editor" na linha dela não se escreve de novo no Sobrou: entra só na conta
   const umaVez = propostas.includes('claquete-uma-vez');
   const jaDizSemEditor = new Set(umaVez ? daEdicao.filter((a) => !a.curta && !a.editor).map((a) => a.card.id) : []);
-  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao) && !jaDizSemEditor.has(x.producao));
-  const comDistribuir = sobrou.length ? undefined : [...jaDizSemEditor][0];
+  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao));
+  const sobrouSemLinha = sobrou.filter((x) => !jaDizSemEditor.has(x.producao));
   const amanha = lido?.amanha ?? null;
   const ausencias = (lido?.ausencias ?? []).filter((a) => casaAAusencia(a, busca));
   // o No ar hoje do Convidado liberado (#276), sem o card apagado no card aberto
@@ -953,7 +977,6 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {a.noAr && <span className="hoje-noar">no ar hoje</span>}
           </>
         ),
-        antesDosBotoes: montar && comDistribuir === a.card.id && <IrAoAtalho rotulo="Distribuir" descricao="Distribuir as claquetes sem editor no Montar a pauta de hoje" ir={() => montar(hojeDaPauta)} />,
       }}
     />
   );
@@ -1170,15 +1193,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     }
     if (id === 'edicao') {
-      const semEditor = sobrou.length + jaDizSemEditor.size;
-      const nomesQueSobraram = sobrou.map((x) => apelidoDaProducao(x.producao) || x.claquete);
-      const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
+      const nomesQueSobraram = sobrouSemLinha.map((x) => apelidoDaProducao(x.producao) || x.claquete);
+      const sobrouNaBusca = buscando ? sobrouSemLinha.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
       // a linha do que sobrou abre e fecha a vaga dela junto com as atrasadas
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
-      // cada claquete uma vez, a atrasada e a que sobrou
-      const n = new Set([...daEdicao.map((a) => a.card.id), ...sobrou.map((x) => x.producao)]).size;
+      const n = daEdicao.length + (umaVez ? sobrouSemLinha.length : sobrou.length ? 1 : 0);
       return (
-        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${semEditor ? `, ${semEditor} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas
               itens={linhas}
@@ -1199,7 +1220,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     <span className="hoje-resumo-n">
                       <NumeroQueConta valor={sobrou.length} um="hoje" varios="hoje" />
                     </span>
-                    <ClaquetesDoResumo nomes={nomesQueSobraram} />
+                    <ClaquetesDoResumo nomes={nomesQueSobraram} total={sobrou.length} />
                   </ResumoNoHoje>
                 )
               }

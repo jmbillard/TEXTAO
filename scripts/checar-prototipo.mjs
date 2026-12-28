@@ -2,8 +2,8 @@
 // A checagem do protótipo (#446): o protótipo é montado com as peças reais do app, e o que ainda não existe é peça
 // nova, marcada. Falha quando:
 // - um arquivo fora de `novas/` importa de fora de `src/ui`, da base (`prototipos/base`) e do próprio protótipo (o
-//   `import type` pode vir de qualquer canto de `src`; os pacotes, só o React). Com um servidor.ts (o servidor de mentira), os `.ts` do protótipo também usam as funções de
-//   `src/modelo`: os dados inventados saem das mesmas regras do app; a tela (`.tsx`) continua só com as peças;
+//   `import type` pode vir de qualquer canto de `src`; os pacotes, só o React). Com um servidor.ts, os `.ts` também
+//   importam de `src/modelo`;
 // - um arquivo fora de `novas/` desenha à mão: `style`, `<svg>`, `<style>`, CSS próprio, `className` montado numa
 //   expressão ou com uma classe que não existe no CSS do app (`src/**/*.css`);
 // - um arquivo de `novas/` exporta algo que não passa por `pecaNova(...)` (a peça sem a marca), ou o CSS dele tem

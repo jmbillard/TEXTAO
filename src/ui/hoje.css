@@ -132,7 +132,7 @@
 .hoje-numero-leva:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 /* a linha curta: a bolinha, a claquete, a marca ("seu") e "atrasada", e a seta que leva ao bloco do card */
 .hoje-curta {
-  display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 12px; width: 100%; min-width: 0;
+  display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 10px; width: 100%; min-width: 0;
   padding: 10px 18px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   transition: background-color var(--rapido) var(--suave);
 }
@@ -442,13 +442,12 @@
 }
 
 /* ---------- as propostas do protótipo passada-do-dia (cada uma à parte, no data-propostas da página) ---------- */
-/* A equipe hoje: a barrinha numa linha dela, embaixo da conta, na escala da pessoa mais carregada; todas começam no mesmo
-   ponto. O zero na cor apagada */
-[data-propostas~='mesma-escala'] .prod-carga [data-zero] b { font-weight: 400; color: var(--tinta3); }
-[data-propostas~='mesma-escala'] .hoje-pessoa .prod-carga { row-gap: 7px; }
-[data-propostas~='mesma-escala'] .hoje-pessoa .prod-barra { flex: 0 0 100%; box-sizing: border-box; padding-right: max(0px, 100% - 300px); gap: 0; height: 6px; border-radius: 0; background: transparent; }
+/* A equipe hoje: a barrinha encostada à direita, para todas começarem no mesmo ponto */
+[data-propostas~='mesma-escala'] .hoje-pessoa .prod-barra { margin-left: auto; }
 @media (max-width: 700px) {
-  /* o botão sozinho no item fica à direita do texto, centrado, no mesmo tamanho do dedo */
-  [data-propostas~='botao-ao-lado'] .prod-card.item:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar):only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes'; }
-  [data-propostas~='botao-ao-lado'] .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar):only-child) { align-self: center; margin-top: 0; }
+  /* o botão sozinho no item fica à direita, no mesmo tamanho do dedo: ao lado das linhas de baixo, com o nome na largura
+     toda, ou ao lado do nome também quando ele não quebra por isso (o `data-ao-lado`, do useAoLadoDoNome) */
+  [data-propostas~='botao-ao-lado'] .prod-card.item:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id id' '. artes acoes' '. linha acoes' '. pe acoes'; }
+  [data-propostas~='botao-ao-lado'] .prod-card.item[data-ao-lado]:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar):only-child) { grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes'; }
+  [data-propostas~='botao-ao-lado'] .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child) { align-self: center; margin-top: 0; }
 }

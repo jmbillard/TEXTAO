@@ -13,7 +13,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, juntarOsAnteriores, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { mesmaPraca } from '../modelo/juntarCards';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
@@ -50,7 +50,8 @@ export interface PropsDoQuadro {
   mudarEscolha: (e: EscolhaDoQuadro, guardar: boolean) => void;
   ordem: OrdemDosCards;
   mudarOrdem: (o: OrdemDosCards) => void;
-  /** na Produzindo, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes */
+  /** na Produzindo, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes; os dias de mais de uma semana,
+      recolhidos numa divisória só ("dias anteriores") */
   vencidosNaFrente?: boolean;
   /** a Lista: as mesmas colunas, uma embaixo da outra, com o card em linha */
   linhas?: boolean;
@@ -804,14 +805,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     if (!card) return;
     p.aoRevelar?.();
     const coluna = card.closest<HTMLElement>('.quadro-coluna');
-    const subgrupo = card.closest<HTMLElement>('.quadro-subgrupo');
     const k = coluna?.dataset.alvo;
     if (!k) return;
     const colunaRecolhida = coluna.hasAttribute('data-recolhida');
-    const dia = subgrupo?.querySelector('.prod-dia[data-recolhido]') ? subgrupo.dataset.sub : undefined;
+    // os subgrupos fechados em volta do card: o dia e, em volta dele, os "dias anteriores"
+    const fechados = [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter((s) => s.contains(card) && s.querySelector(':scope > .prod-dia[data-recolhido]')).map((s) => `${k}|${s.dataset.sub}`);
     if (colunaRecolhida) setRecolhidas((r) => ({ ...r, [k]: false }));
-    if (dia) setSubEscolhidos((r) => ({ ...r, [`${k}|${dia}`]: false }));
-    if (!colunaRecolhida && !dia) return;
+    if (fechados.length) setSubEscolhidos((r) => ({ ...r, ...Object.fromEntries(fechados.map((ks) => [ks, false])) }));
+    if (!colunaRecolhida && !fechados.length) return;
     revelando.current = setTimeout(() => {
       const r = card.getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) card.scrollIntoView({ block: 'center' });
@@ -890,13 +891,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     } else {
       const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;
       const porSubgrupo = { dia: porDia, status: porStatus, etapa: porEtapa, atracao: porAtracao }[subgrupo];
-      const subs: SubgrupoNaColuna[] = porSubgrupo(comChegada, ordem, hoje);
-      corpo = (
-        <Vagas itens={subs} chave={(s) => s.id}>
+      const todos: SubgrupoNaColuna[] = porSubgrupo(comChegada, ordem, hoje);
+      const subs = vencidosNaFrente && subgrupo === 'dia' ? juntarOsAnteriores(todos, hoje) : todos;
+      const emSubgrupos = (lista: SubgrupoNaColuna[]): ReactNode => (
+        <Vagas itens={lista} chave={(s) => s.id}>
           {(s) => {
             const ks = `${k}|${s.id}`;
             // o subgrupo recolhido abre enquanto a vaga de chegada estiver nele
-            const fechado = (subEscolhidos[ks] ?? (!p.buscando && col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje))) && !s.cards.some((c) => ehChegada(c.id));
+            const fechado = (subEscolhidos[ks] ?? (!p.buscando && (!!s.dias || (col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje))))) && !s.cards.some((c) => ehChegada(c.id));
             const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
             return (
               <div className="quadro-subgrupo" data-sub={s.id}>
@@ -910,13 +912,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                 />
                 {fechado && <GrifosRecolhidos cards={s.cards} />}
                 <Dobra soAberta={!precisaMontar(s.cards)} dobrada={fechado}>
-                  {cards(k, blocos(s.cards), sigla, misturada)}
+                  {s.dias ? <div className="quadro-coluna-dentro">{emSubgrupos(s.dias)}</div> : cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
               </div>
             );
           }}
         </Vagas>
       );
+      corpo = emSubgrupos(subs);
     }
     const n = col.cards.length;
     const fechada = recolhida(k, col);

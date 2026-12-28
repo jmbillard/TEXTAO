@@ -7,7 +7,7 @@
    subgrupo de cada coluna, a ordem dos conjuntos, as etapas automáticas desligadas e a ordem dos cards). A tela só
    desenha. */
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
+import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, passouDaSemana, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
 import { ehCardDeFilme } from './filmeNoCard.ts';
 
 /** Os subgrupos de antes do menu da coluna, os do quadro todo (o padrão das colunas). */
@@ -137,6 +137,8 @@ export interface SubgrupoNaColuna {
   /** o dia (AAAA-MM-DD) do subgrupo do dia; null no "sem data" e nos outros subgrupos */
   dia: string | null;
   cards: CardDaProducao[];
+  /** os dias dentro dos "dias anteriores" */
+  dias?: SubgrupoNaColuna[];
 }
 
 /** O subgrupo do dia: os cards de cada dia (o da data do card), os dias na ordem do sentido e, em cada dia, a ordem
@@ -151,6 +153,15 @@ export function porDia(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, h
     dias.set(dia, [...(dias.get(dia) ?? []), c]);
   }
   return [...dias.entries()].map(([dia, lista]) => ({ id: dia ?? 'sem-data', nome: dia ?? 'sem data', dia, cards: naOrdemLivre(lista, ordem, hoje) }));
+}
+
+/** Os dias de mais de uma semana juntos num subgrupo só, os "dias anteriores", no lugar do primeiro deles. */
+export function juntarOsAnteriores(dias: readonly SubgrupoNaColuna[], hoje: string): SubgrupoNaColuna[] {
+  const antigo = (s: SubgrupoNaColuna) => passouDaSemana(s.dia, hoje);
+  const antigos = dias.filter(antigo);
+  if (!antigos.length) return [...dias];
+  const juntos: SubgrupoNaColuna = { id: 'anteriores', nome: 'dias anteriores', dia: null, cards: antigos.flatMap((s) => s.cards), dias: antigos };
+  return dias.flatMap((s) => (s === antigos[0] ? [juntos] : antigo(s) ? [] : [s]));
 }
 
 export const SEM_STATUS = 'Sem status';

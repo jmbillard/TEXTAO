@@ -566,6 +566,9 @@ const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:
 /** A divisória começa recolhida? Só os dias mais antigos do Entregue (fora os `DIAS_ABERTOS_DO_ENTREGUE` mais novos). */
 export const diaRecolhidoDeInicio = (k: ColunaDoBloco, dia: string | null, hoje: string) => k === 'entregue' && !!dia && dia < somarDias(hoje, -(DIAS_ABERTOS_DO_ENTREGUE - 1));
 
+/** O dia vencido há mais de uma semana (a janela que a Entregue mostra). */
+export const passouDaSemana = (dia: string | null, hoje: string) => !!dia && dia < somarDias(hoje, -DIAS_DO_ENTREGUE);
+
 /** A divisória está recolhida: como a pessoa deixou, ou, sem escolha, como começa. */
 export function diaRecolhido(bloco: string, k: ColunaDoBloco, dia: string | null, hoje: string, lembrados: Readonly<Record<string, boolean>>): boolean {
   return lembrados[chaveDoDia(bloco, k, dia)] ?? diaRecolhidoDeInicio(k, dia, hoje);

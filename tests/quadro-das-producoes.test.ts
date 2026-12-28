@@ -16,6 +16,7 @@ import {
   ordemDosCardsDe,
   ordenarPelaData,
   podarAOrdemDosCards,
+  juntarOsAnteriores,
   porDia,
   porEtapa,
   atracoesDaColuna,
@@ -134,6 +135,16 @@ describe('os subgrupos', () => {
       ['2026-12-07', ['b']],
     ]);
     expect(porDia([a, b, c], { sentido: 'cresc' }, HOJE).map((d) => d.dia)).toEqual(['2026-12-07', '2026-12-08']);
+  });
+
+  it('os "dias anteriores": os de mais de uma semana num subgrupo só; os da última semana, hoje e os seguintes ficam', () => {
+    const p = (id: string, dia: string) => card(id, { etapa: 'produzindo', prazo: `${dia}T18:00:00-03:00` });
+    const dias = porDia([p('hoje', HOJE), p('a', '2026-11-20'), p('b', '2026-11-30'), p('semana', '2026-12-01'), p('depois', '2026-12-10')], { vencidosNaFrente: true }, HOJE);
+    const juntos = juntarOsAnteriores(dias, HOJE);
+    expect(juntos.map((d) => d.id)).toEqual(['anteriores', '2026-12-01', HOJE, '2026-12-10']);
+    expect(juntos[0].cards.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(juntos[0].dias?.map((d) => d.id)).toEqual(['2026-11-20', '2026-11-30']);
+    expect(juntarOsAnteriores(dias.slice(2), HOJE)).toEqual(dias.slice(2));
   });
 
   it('o dia sem data: na Entrada e no Entregue, hoje (o que acabou de chegar); em Produzindo, o "sem data"', () => {

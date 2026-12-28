@@ -90,6 +90,9 @@ function Cabeca({
   );
 }
 
+/** O vão entre as partes da barrinha (o `gap` do producoes.css), em px. */
+const VAO_DA_BARRA = 5;
+
 /** A carga (#223): "N em andamento", as atrasadas em vermelho e a barrinha (as atrasadas, as de Produzindo e as da
     Entrada, nessa ordem), na cabeça do grupo das Produções. Com o `trabalho` (A equipe hoje do Hoje, #573), no lugar do
     "N em andamento", a Entrada à parte de Produzindo e a conta das artes ("2 de 5 artes", a escrita do card); sem a
@@ -97,15 +100,20 @@ function Cabeca({
     carga da equipe), o tamanho dela é a carga, e dá para comparar as pessoas. */
 export function CargaNaBarra({ carga, trabalho, escala }: { carga?: CargaDosCards; trabalho?: TrabalhoNaEquipe; escala?: number }) {
   const atrasadas = trabalho?.atrasadas ?? carga?.atrasadas ?? 0;
-  const parte = (n: number) => `${(100 * n) / Math.max(1, escala ?? carga?.andamento ?? 0)}%`;
+  const partes = carga ? (['atrasadas', 'produzindo', 'entrada'] as const).map((parte) => ({ parte, n: carga[parte] })).filter((p) => !escala || p.n > 0) : [];
+  const largura = (n: number) => {
+    const cheia = (100 * n) / Math.max(1, escala ?? carga?.andamento ?? 0);
+    // na escala comum, os vãos saem das partes: o comprimento inteiro é a carga, com uma parte ou com três
+    return escala && carga ? `calc(${cheia}% - ${((partes.length - 1) * VAO_DA_BARRA * n) / carga.andamento}px)` : `${cheia}%`;
+  };
   return (
     <span className="prod-carga">
       {trabalho ? (
         <>
-          <span data-parte="entrada" data-zero={!trabalho.entrada || undefined}>
+          <span data-parte="entrada">
             <b>{trabalho.entrada}</b> na Entrada
           </span>
-          <span data-parte="produzindo" data-zero={!trabalho.produzindo || undefined}>
+          <span data-parte="produzindo">
             <b>{trabalho.produzindo}</b> produzindo
           </span>
         </>
@@ -132,15 +140,9 @@ export function CargaNaBarra({ carga, trabalho, escala }: { carga?: CargaDosCard
           role="img"
           aria-label={`${plural(carga.atrasadas, "atrasada", "atrasadas")}, ${carga.produzindo} produzindo, ${carga.entrada} na Entrada`}
         >
-          <i
-            className="atrasadas"
-            style={{ width: parte(carga.atrasadas) }}
-          />
-          <i
-            className="produzindo"
-            style={{ width: parte(carga.produzindo) }}
-          />
-          <i className="entrada" style={{ width: parte(carga.entrada) }} />
+          {partes.map((p) => (
+            <i key={p.parte} className={p.parte} style={{ width: largura(p.n) }} />
+          ))}
         </span>
       )}
     </span>
