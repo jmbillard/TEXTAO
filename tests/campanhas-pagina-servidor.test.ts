@@ -142,6 +142,15 @@ describe('a página da campanha (#180)', () => {
     expect(aoTrello).toEqual([]);
   });
 
+  it('traz quem os cards mostram, com o e-mail (a cor da bolinha): o cadastro e as contas que não estão nele', async () => {
+    const { p, criada, pagina } = await preparado();
+    const c = await criada('Lançamento Sinfonia', [p.novela]);
+    const { pessoas } = (await pagina(c.id)) as unknown as { pessoas: { nome: string; email: string }[] };
+    expect(pessoas.find((x) => x.nome === 'Ana Souza')?.email).toBe('ana@empresa.com');
+    // quem só tem a conta (o Davi, que abriu a página) também vem com o e-mail
+    expect(pessoas.map((x) => x.email)).toContain('davi@empresa.com');
+  });
+
   it('sem a Pauta ligada, a página abre do mesmo jeito, com o motivo; a campanha que não existe é 404', async () => {
     const { p, criada, pagina, davi } = await preparado({ comPauta: false });
     const c = await criada('Sem pauta', [p.novela]);

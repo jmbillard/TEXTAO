@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../src/modelo/filmeNoCard.ts';
+import { atracaoAVista, ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../src/modelo/filmeNoCard.ts';
 import { PRACAS_DE_FABRICA } from '../src/modelo/pracas.ts';
 
 /* #522: o card do filme na coluna Filmes escreve "Título (ano)". */
@@ -43,5 +43,15 @@ describe('naColunaDosFilmes', () => {
   it('o card da sessão de filme, ligado ao filme pelo anexo, fica na praça dele', () => {
     expect(naColunaDosFilmes({ claquete: 'Sessão Fictícia 14/12 (P)', etiquetasDoTrello: ['PRODUZINDO'] }, PRACAS_DE_FABRICA)).toBe(false);
     expect(naColunaDosFilmes({ claquete: 'Sessão Fictícia 14/12 (P)' }, PRACAS_DE_FABRICA)).toBe(false);
+  });
+});
+
+describe('atracaoAVista', () => {
+  it('o filme sem sessão ligada tem o título como atração: a linha sai', () => {
+    expect(atracaoAVista({ atracao: 'Expedição ao Fundo do Mar', filmeTitulo: 'Expedição ao fundo do mar' })).toBe('');
+  });
+  it('a sessão do filme e o card sem filme mostram a atração', () => {
+    expect(atracaoAVista({ atracao: 'Sessão Fictícia', filmeTitulo: 'Expedição ao Fundo do Mar' })).toBe('Sessão Fictícia');
+    expect(atracaoAVista({ atracao: 'Sinfonia' })).toBe('Sinfonia');
   });
 });

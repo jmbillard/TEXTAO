@@ -939,6 +939,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return itens;
   };
   const nomeDoUsuario = db.prepare('SELECT nome FROM usuarios WHERE email = ?');
+  const nomesDasContas = db.prepare("SELECT email, nome FROM usuarios WHERE nome <> ''");
   /** O nome de quem já entrou no PROMeiro ou, senão, o da tabela designers (a última verificação); ou o e-mail. */
   const nomeDaPessoa = (email) => {
     const e = String(email ?? '').trim().toLowerCase();
@@ -1283,6 +1284,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cardDe: (pid) => comAsVersoes(producoes.daCampanha(pid, atracaoDaClaquete)),
       candidatas: () => comAsVersoesDeTodos(producoes.naTela(new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString(), atracaoDaClaquete)),
       pautaDe: pautaDasProducoes,
+      pessoas: pessoasDosCards,
     };
     if (acao === 'poster' && req.method === 'GET') {
       // o pôster da campanha (#256), para qualquer pessoa logada; sem ele, 404 (a tela mostra o megafone)
@@ -9872,13 +9874,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * da Produção, todas as que existem (para ligar) e se quem pede (`eu`) pode criar, ligar e tirar. null sem a Produção.
    */
   /** As pessoas que um card mostra (#233): o nome, o e-mail (a cor da bolinha) e o papel do balão de cada uma. A lista
-      única das cores (#402, 19/12/2026): a mesma nas Produções, no Hoje, na Pauta, no card aberto e nas Pendências. */
+      única das cores (#402, 19/12/2026): a mesma nas Produções, no Hoje, na Pauta, na campanha, no card aberto e nas
+      Pendências. Quem não está no cadastro, ou está sem e-mail nele, leva o e-mail da conta com o mesmo nome (o que a
+      conversa usa), sem papel. */
   async function pessoasDosCards() {
     const lidos = await cadastros.ler().catch(() => null);
-    return [
+    const doCadastro = [
       ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
       ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
       ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
+    ];
+    const contas = new Map(nomesDasContas.all().map((u) => [nomeComparavel(u.nome), u]));
+    const noCadastro = new Set(doCadastro.map((p) => nomeComparavel(p.nome)));
+    return [
+      ...doCadastro.map((p) => (p.email ? p : { ...p, email: contas.get(nomeComparavel(p.nome))?.email ?? '' })),
+      ...[...contas].filter(([chave]) => !noCadastro.has(chave)).map(([, u]) => ({ nome: u.nome, email: u.email, papel: '' })),
     ];
   }
   /** O Roteiro ligado como o card aberto mostra (#233, #255, #391): a versão, quando chegou, as artes do texto, o selo

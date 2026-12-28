@@ -54,7 +54,7 @@ const ARTE = [
   linha('recGantt1', { card_ID: card(1), claquete: `VEM PRO SHOW ABERTURA ${dm(-2)} SP`, status: '["FINALIZADO"]', entregue: true, designers: '["Lia Moraes"]', artes: 'HOJE | AMANHÃ', data_entrada: as(-6, '10:00'), data_entrega: as(-3, '16:00') }),
   linha('recGantt2', { card_ID: card(2), claquete: `VT REGULAMENTO 15S ${dm(3)} SP`, status: '["PRODUZINDO"]', designers: '["Lia Moraes","Caio Prates"]', artes: 'VINHETA | HOJE | AMANHÃ', data_entrada: as(-5, '10:00') }),
   linha('recGantt3', { card_ID: card(3), claquete: `VEM PRO SHOW FINAL ${dm(7)}`, status: '["PRODUZINDO"]', designers: '["Caio Prates"]', artes: 'HOJE', prioridade: 'ALTA', data_entrada: as(-3, '10:00') }),
-  linha('recGantt4', { card_ID: card(4), claquete: `SHOW DA VIRADA SORTEIO ${dm(12)}`, artes: 'VINHETA', data_entrada: as(-1, '10:00') }),
+  linha('recGantt4', { card_ID: card(4), claquete: `SHOW DA VIRADA SORTEIO ${dm(12)} (HA)`, artes: 'VINHETA', data_entrada: as(-1, '10:00') }),
   linha('recGantt5', { card_ID: card(5), claquete: `SHOW DA VIRADA ELENCO ${dm(-4)} SP`, status: '["FINALIZADO"]', entregue: true, designers: '["Caio Prates"]', artes: 'HOJE', data_entrada: as(-9, '10:00'), data_entrega: as(-7, '12:00') }),
 ];
 /** A Pauta (fictícia): o Final com a Carla daqui a seis dias. */
@@ -146,6 +146,12 @@ async function noComputador(navegador, url, id) {
     assert.deepEqual(nomesAVista, [['praca', true], ['atracao', false], ['pessoa', false]], 'só a escolhida com o nome');
     assert.deepEqual(await p.locator('.gantt-grupo b').allTextContents(), ['G5', 'SP']);
     await regrasDeUI(p, 'por praça');
+    // a claquete como nos cards (o código das versões no padrão) e a conta das artes uma vez em cada linha
+    assert.match((await linhaDe(p, 'SHOW DA VIRADA SORTEIO').locator('.gantt-claq').textContent()).trim(), /\(AH\)$/);
+    const duasContas = await p.locator('.gantt-peca').evaluateAll((ls) => ls.filter((l) => l.querySelector('.gantt-rotulo') && /arte|\d de \d/.test(l.querySelector('.gantt-sub').textContent)).map((l) => l.textContent));
+    assert.deepEqual(duasContas, [], 'as artes aparecem uma vez por linha');
+    // o ponto que separa as partes vem depois delas: a linha que quebra não começa com ele
+    assert.deepEqual(await p.locator('.gantt-sub > :not(.bolinha-estado)').evaluateAll((es) => es.filter((e) => getComputedStyle(e, '::before').content !== 'none').map((e) => e.textContent)), []);
     await p.locator('.lupa-do-topo').waitFor();
     await capturar(p, 'computador-praca-claro');
 
@@ -175,6 +181,25 @@ async function noComputador(navegador, url, id) {
     assert.ok((await p.locator('.gantt-raia-cab[data-grupo="designer:CAIO PRATES"] .gantt-carga').count()) > 0, 'a carga do dia');
     assert.ok((await p.locator('.gantt-carga.n2').count()) > 0, 'a Lia e o Caio com duas peças no mesmo dia');
     await regrasDeUI(p, 'por pessoa');
+    const corDoCaio = await p.locator('.gantt-raia-cab[data-grupo="designer:CAIO PRATES"] .cu-bolinha').getAttribute('style');
+    // a carga e a exibição de hoje ficam por cima da linha de hoje
+    const cobertos = await p.evaluate(() => {
+      const camada = document.querySelector('.gantt-hoje-camada > span');
+      const x = camada.getBoundingClientRect().left + camada.getBoundingClientRect().width / 2;
+      const marcas = [...document.querySelectorAll('.gantt-carga, .gantt-exibe')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < x && r.right > x; });
+      const estilo = document.head.appendChild(document.createElement('style'));
+      estilo.textContent = '.gantt-hoje-camada > span, .gantt-exibe { pointer-events: auto !important; }';
+      const fora = marcas.filter((e) => {
+        e.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const r = e.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== e;
+      }).map((e) => e.className);
+      estilo.remove();
+      scrollTo(0, 0);
+      return { marcas: marcas.length, fora };
+    });
+    assert.ok(cobertos.marcas > 0, 'há carga ou exibição hoje');
+    assert.deepEqual(cobertos.fora, []);
     await capturar(p, 'computador-pessoa-claro');
 
     // a escala da semana e o minimapa: a janela se arrasta, e a grade rola junto
@@ -206,6 +231,9 @@ async function noComputador(navegador, url, id) {
     await linhaDe(p, 'VEM PRO SHOW FINAL').locator('.gantt-barra').click();
     await p.locator('.card-aberto').waitFor();
     assert.match(await p.locator('.card-aberto').textContent(), /VEM PRO SHOW FINAL/);
+    // a pessoa com a mesma cor no Gantt e no card
+    await p.locator('.card-aberto .cu-bolinha', { hasText: 'CP' }).first().waitFor();
+    assert.equal(await p.locator('.card-aberto .cu-bolinha', { hasText: 'CP' }).first().getAttribute('style'), corDoCaio);
     // na linha da arte sem ninguém, o ícone de pessoas fica no mesmo centro que o da complexidade e o da IA
     await p.locator('.card-aberto .pa-arte .pa-bolinhas-da-arte svg').first().waitFor();
     for (const width of [390, 1440]) {

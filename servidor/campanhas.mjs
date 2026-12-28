@@ -301,6 +301,7 @@ export function criarCampanhas(db, { producoes }) {
       producoes: cards,
       sugestoes,
       pauta,
+      pessoas: await ctx.pessoas(),
       voce: { podeMudar: !!ctx.podeMudar, podeApagar: podeApagar(c, ctx), designer: ctx.designer ?? null },
     };
   }

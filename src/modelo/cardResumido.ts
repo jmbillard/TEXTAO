@@ -81,5 +81,5 @@ export interface PessoaPeloNome {
 export function pessoaPeloNome(pessoas: readonly PessoaPeloNome[], nome: string, papel: string): PessoaPeloNome {
   const mesmo = (x: PessoaPeloNome) => nomeComparavel(x.nome) === nomeComparavel(nome);
   const p = pessoas.find((x) => mesmo(x) && (!x.papel || x.papel === papel)) ?? pessoas.find(mesmo);
-  return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
+  return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel || papel };
 }

@@ -605,6 +605,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
             {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
             {noGantt.length > 0 ? (
               <GanttDaCampanha
+                pessoas={pagina.pessoas}
                 pecas={noGantt}
                 hoje={hoje}
                 agora={agora}

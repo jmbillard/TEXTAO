@@ -1,4 +1,5 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
+import type { PessoaPeloNome } from '../modelo/cardResumido';
 import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
@@ -2801,6 +2802,8 @@ export interface PaginaDaCampanha {
   producoes: CardDaCampanha[];
   sugestoes: CardDaCampanha[];
   pauta: { linhas: ClaqueteNaPautaDaCampanha[]; erro?: string };
+  /** quem os cards mostram, com o e-mail (a cor da bolinha, a mesma das outras telas) */
+  pessoas: readonly PessoaPeloNome[];
   voce: { podeMudar: boolean; podeApagar: boolean; designer: string | null };
 }
 const daCampanha = (id: string, acao = '') => `/api/campanhas/${encodeURIComponent(id)}${acao ? `/${acao}` : ''}`;
