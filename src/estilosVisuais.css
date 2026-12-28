@@ -170,6 +170,7 @@
   /* a cor da etapa é a da bolinha de lá (#309): produzindo cheia na tinta, a entregue no cinza */
   --etapa-produzindo: var(--tinta);
   --etapa-entregue: var(--tinta3);
+  --ok-tinta: var(--tinta2);
   --mesa: #f4f4f3;
   --papel: #ffffff;
   --cartao: #ffffff;

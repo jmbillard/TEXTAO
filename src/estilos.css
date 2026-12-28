@@ -55,6 +55,8 @@
   --falta-fundo: #fbefe2;
   --ok: #2f6b47;
   --ok-fundo: #e4efe7;
+  /* o --ok escrito em texto pequeno (o estado Entregue): no Careta, em que o --ok é claro demais, o cinza do apoio */
+  --ok-tinta: var(--ok);
   /* o azul do Trello (#240): o botão do Trello, em todo o app */
   --trello: #0c66e4;
   /* a marca do PROMeiro em tamanho de ícone (#520, a `Marca` com `icone`): as cores do favicon, as mesmas nos dois temas */
@@ -2248,6 +2250,10 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* "erro": o que deu errado e pede a pessoa (a página da prévia que a leitura não leu) */
 .bolinha-estado.erro { background: var(--perigo); }
 .bolinha-estado.tam-ficha { width: 8px; height: 8px; }
+/* a cor do estado escrito, num lugar só: o ciclo do roteiro (`.estado-nome`) e a etapa da arte como a Pauta escreve
+   (`.pauta-etapa`, na Pauta e no Hoje) */
+.estado-nome.e-produzindo, .pauta-producao[data-etapa='produzindo'] > .pauta-etapa { color: var(--ultra-tinta); }
+.estado-nome:is(.e-entregue, .e-aprovado), .pauta-producao[data-etapa='entregue'] > .pauta-etapa { color: var(--ok-tinta); }
 .bolinha-estado.tam-ficha.card, .bolinha-estado.tam-ficha.sem-card { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
 /* #460: o palpite (o "?" que ainda pede confirmação) é a bolinha vazada */
 .bolinha-estado.palpite { display: inline-block; background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
