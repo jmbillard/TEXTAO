@@ -93,10 +93,11 @@ function Cabeca({
 /** A carga (#223): "N em andamento", as atrasadas em vermelho e a barrinha (as atrasadas, as de Produzindo e as da
     Entrada, nessa ordem), na cabeça do grupo das Produções. Com o `trabalho` (A equipe hoje do Hoje, #573), no lugar do
     "N em andamento", a Entrada à parte de Produzindo e a conta das artes ("2 de 5 artes", a escrita do card); sem a
-    `carga`, sem a barrinha (o total da equipe). */
-export function CargaNaBarra({ carga, trabalho }: { carga?: CargaDosCards; trabalho?: TrabalhoNaEquipe }) {
+    `carga`, sem a barrinha (o total da equipe). A barrinha cheia é a carga da própria pessoa; com a `escala` (a maior
+    carga da equipe), o tamanho dela é a carga, e dá para comparar as pessoas. */
+export function CargaNaBarra({ carga, trabalho, escala }: { carga?: CargaDosCards; trabalho?: TrabalhoNaEquipe; escala?: number }) {
   const atrasadas = trabalho?.atrasadas ?? carga?.atrasadas ?? 0;
-  const parte = (n: number) => `${(100 * n) / Math.max(1, carga?.andamento ?? 0)}%`;
+  const parte = (n: number) => `${(100 * n) / Math.max(1, escala ?? carga?.andamento ?? 0)}%`;
   return (
     <span className="prod-carga">
       {trabalho ? (

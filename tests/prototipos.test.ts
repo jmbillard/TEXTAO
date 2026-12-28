@@ -67,6 +67,14 @@ describe('a checagem do protótipo (#446)', () => {
     expect(t).toMatch(/importa o pacote "lodash"/);
   });
 
+  it('com o servidor de mentira, os dados usam as regras de src/modelo; a tela, não', () => {
+    const regra = `import { atrasou } from '../../src/modelo/prazo';\n`;
+    expect(prototipo({ 'servidor.ts': regra })).toEqual([]);
+    expect(prototipo({ 'dados.ts': regra }).join('\n')).toMatch(/dados\.ts: importa/);
+    expect(prototipo({ 'servidor.ts': '', 'main.tsx': `${regra}${MAIN_BOM}` }).join('\n')).toMatch(/main\.tsx: importa/);
+    expect(prototipo({ 'servidor.ts': `import { lerRoteiros } from '../../src/dados/armazenamento';\n` }).join('\n')).toMatch(/servidor\.ts: importa/);
+  });
+
   it('falha com a peça nova sem a marca (sem pecaNova)', () => {
     const p = prototipo({ 'novas/Resumo.tsx': `export function Resumo() { return <p>oi</p>; }\nexport default Resumo;\n` });
     expect(p).toHaveLength(2);

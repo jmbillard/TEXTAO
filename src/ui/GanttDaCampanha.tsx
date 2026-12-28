@@ -8,11 +8,11 @@ import { diaComASemana } from '../modelo/prazo';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { BolinhaDeEstado, tracoDe } from './pecas';
 import { Bolinha } from './pecasDoCard';
 import { plural, semMovimento, trocarComTransicao } from './util';
 import { Vagas, useDeslize } from './vagas';
-import { repeteAClaquete } from './Producoes';
 import './ganttDaCampanha.css';
 
 /* O Gantt das peças da campanha (#256; o protótipo aprovado é a alternativa C, com os agrupamentos da A e da B): cada
@@ -57,7 +57,8 @@ interface Props {
   vazio: ReactNode;
   /** os filtros do Gantt, ao lado das escolhas (as arquivadas) */
   filtros?: ReactNode;
-  /** no celular, a claquete e a etapa numa faixa em cima da barra, em vez da coluna do nome */
+  /** no celular, a claquete e a etapa numa faixa em cima da barra, em vez da coluna do nome; por pessoa, o título da coluna
+      vira uma faixa em cima dos dias */
   nomeEmCima?: boolean;
 }
 
@@ -76,9 +77,10 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
   const [janela, setJanela] = useState({ ini: 0, fim: 1 });
   const medir = useCallback(() => {
     const r = rolo.current;
-    const canto = r?.querySelector<HTMLElement>('.gantt-canto');
-    if (!r || !canto) return null;
-    const nome = canto.offsetWidth;
+    const trilho = r?.querySelector<HTMLElement>('.gantt-trilho');
+    if (!r || !trilho) return null;
+    // a coluna do nome; com o nome em cima da barra, ela não tem largura
+    const nome = parseFloat(getComputedStyle(trilho).getPropertyValue('--nome')) || 0;
     const tw = Math.max(1, r.scrollWidth - nome);
     return { r, nome, tw, dia: tw / n };
   }, [n]);
@@ -174,7 +176,8 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
 function subDaPeca(p: CardDaCampanha, g: GrupoDoGantt<CardDaCampanha>, agrupamento: AgrupamentoDoGantt): string[] {
   const partes: string[] = [];
   if (agrupamento !== 'praca' && p.praca) partes.push(p.praca);
-  if (agrupamento !== 'atracao' && p.atracao && !repeteAClaquete(p.atracao, p.claquete) && g.papel === undefined) partes.push(p.atracao);
+  const atracao = atracaoAlemDoNome(p.atracao, p.claquete);
+  if (agrupamento !== 'atracao' && atracao && g.papel === undefined) partes.push(atracao);
   if (p.artes.aProduzir) partes.push(plural(p.artes.aProduzir, 'arte', 'artes'));
   return partes;
 }

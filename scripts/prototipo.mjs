@@ -28,11 +28,13 @@ if (problemas.length) {
 }
 
 // O que o app carrega sob demanda (os import() dinâmicos: o visor do .docx, o PDF, o OCR, o exportar) fica fora do
-// protótipo: são megabytes que nenhuma tela de protótipo abre. Usar um deles rejeita o import() com o aviso.
+// protótipo: são megabytes que nenhuma tela de protótipo abre. Usar um deles rejeita o import() com o aviso. A Descrição
+// do card aberto entra quando a tela inteira do app está no protótipo (o servidor.ts): lá, ela se abre com um clique.
 const SOB_DEMANDA = '\0prototipo-sob-demanda';
+const SERVIDOR = join(pasta, 'servidor.ts');
 const foraDoPrototipo = {
   name: 'prototipo-sem-sob-demanda',
-  resolveDynamicImport: () => SOB_DEMANDA,
+  resolveDynamicImport: (alvo) => (alvo === './DescricaoDoCard' && existsSync(SERVIDOR) ? null : SOB_DEMANDA),
   resolveId: (id) => (id === SOB_DEMANDA ? id : null),
   load: (id) => (id === SOB_DEMANDA ? 'throw new Error("O que o app carrega sob demanda fica fora do protótipo (#446).");' : null),
 };
@@ -45,7 +47,6 @@ const ENTRADA = '\0prototipo-entrada';
 const VOCABULARIO = '\0prototipo-vocabulario';
 // A tela inteira do app no protótipo: com um servidor.ts na pasta (o servidor de mentira: responde o fetch com os dados
 // inventados, antes de qualquer peça carregar), o main.tsx exporta uma função que recebe o `conectar` do app e monta a tela.
-const SERVIDOR = join(pasta, 'servidor.ts');
 const naOrdemDoApp = {
   name: 'prototipo-css-na-ordem-do-app',
   resolveId: (id) => (id === ENTRADA || id === VOCABULARIO ? id : null),

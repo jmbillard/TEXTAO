@@ -1,423 +1,341 @@
-/* Os dados inventados do protótipo: a semana de uma equipe fictícia, com nomes longos, listas cheias e um dia vazio. */
-import type { CardDaCampanha, LeituraDoHoje, PaginaDaCampanha, ProducaoAberta } from '../../src/dados/armazenamento';
-import type { AusenciaMarcada, LinhaDoBlocoPendencias, PessoaDaEquipe, RoteiroNoHoje } from '../../src/modelo/hoje';
-import type { DiaDaEscala, PosicaoDaEscala } from '../../src/modelo/escala';
-import type { DiaNaEscala } from '../../src/modelo/minhaEscala';
-import type { LinhaDaPauta, SemanaDaPauta } from '../../src/modelo/pauta';
+/* O mundo inventado do protótipo: uma lista só de Produções e uma pauta só, de uma equipe fictícia numa quarta-feira. O
+   Hoje, a Minha pauta, o Montar, as Produções e a campanha saem daqui pelas funções do app, para uma tela não contradizer
+   a outra; as variações (tudo em dia, sem cards, muitos vencidos) mudam esta lista, nunca uma tela. */
+import type { AnexoDoCard, ArteDoCard, PaginaDaCampanha, ProducaoAberta } from '../../src/dados/armazenamento';
+import { comOPrefixo } from '../../src/modelo/alteracoes';
+import type { AusenciaMarcada } from '../../src/modelo/hoje';
+import type { ComentarioDoCard } from '../../src/modelo/comentariosDoCard';
+import type { EscalaDaArte } from '../../src/modelo/escalaDaArte';
 import type { BlocoDaPraca, CardDaProducao, ColunaDoBloco, TelaDeProducoes } from '../../src/modelo/producoesPorPraca';
+import { atrasou } from '../../src/modelo/prazo';
+import { nomeComparavel } from '../../src/modelo/ligarPeloNome';
 
 /** O dia do protótipo: uma quarta-feira comum, às 10h20. */
 export const HOJE = '2027-03-10';
 export const AGORA = Date.parse(`${HOJE}T10:20:00-03:00`);
 
-const diaMais = (n: number) => new Date(Date.parse(`${HOJE}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const as = (n: number, hora: string) => `${diaMais(n)}T${hora}:00-03:00`;
+export const diaMais = (n: number, de = HOJE) => new Date(Date.parse(`${de}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const as = (n: number, hora: string) => `${diaMais(n)}T${hora}:00-03:00`;
 const dm = (n: number) => `${diaMais(n).slice(8)}/${diaMais(n).slice(5, 7)}`;
+export const claqueteDe = (atracao: string, praca: string, dia: number) => (praca === 'RJ' ? `RIO ${atracao} ${dm(dia)}` : praca === 'SP' ? `${atracao} ${dm(dia)} SP` : `${atracao} ${dm(dia)}`);
 
 /* ---------- as pessoas ---------- */
 
-const EMAIL = (nome: string) => `${nome.normalize('NFD').replace(/[^A-Za-z ]/g, '').toLowerCase().replace(/ /g, '.')}@exemplo.com`;
-const DESIGNERS = ['Vera Castro', 'Duda Lima', 'Nino Prates', 'Edu Pontes', 'Lia Monteiro', 'Caio Bastos', 'Maria Antônia Albuquerque'];
-const EDITORES = ['Téo Barreto', 'Bruno Regis', 'Carla Duarte', 'Lia Moraes', 'Otávio Nóbrega', 'Rui Paiva', 'Maria Fernanda Vasconcelos'];
-export const PESSOAS = [...DESIGNERS.map((nome) => ({ nome, email: EMAIL(nome), papel: 'designer' })), ...EDITORES.map((nome) => ({ nome, email: EMAIL(nome), papel: 'editor' }))];
-
-/* ---------- a pauta da edição (a proposta 1) ---------- */
-
-type Estado = 'entrada' | 'editando' | 'editada';
-/** [atração, praça, dia, editor, estado, artes, prontas, designers, prioridade] */
-type NaPauta = [string, string, number, string, Estado, number, number, string[], boolean?];
-const PAUTA: NaPauta[] = [
-  ['Show da Tarde', 'SP', 0, 'Téo Barreto', 'editando', 4, 3, ['Duda Lima']],
-  ['Cozinha de Vó', 'SP', 0, 'Téo Barreto', 'entrada', 3, 1, ['Vera Castro'], true],
-  ['Novela Sinfonia', 'SP', 0, 'Bruno Regis', 'editando', 2, 2, ['Nino Prates', 'Edu Pontes']],
-  ['Viagem Sonora', 'SP', 0, '', 'entrada', 3, 0, []],
-  ['Jornal do Meio-Dia', 'SP', 0, 'Carla Duarte', 'editada', 2, 2, ['Duda Lima']],
-  ['Clube do Riso', 'SP', 1, 'Carla Duarte', 'entrada', 5, 2, ['Lia Monteiro']],
-  ['O Grande Encontro das Bandas do Interior Paulista', 'SP', 1, 'Maria Fernanda Vasconcelos', 'entrada', 6, 1, ['Maria Antônia Albuquerque']],
-  ['Auditório', 'SP', 1, 'Téo Barreto', 'entrada', 2, 0, ['Vera Castro']],
-  ['Bola Rolando', 'SP', 2, 'Bruno Regis', 'entrada', 4, 0, ['Duda Lima'], true],
-  ['Manhã Boa', 'SP', 2, 'Maria Fernanda Vasconcelos', 'entrada', 1, 0, []],
-  ['Show da Tarde', 'SP', -1, 'Téo Barreto', 'editada', 4, 4, ['Duda Lima']],
-  ['Cozinha de Vó', 'SP', -1, 'Bruno Regis', 'editada', 3, 3, ['Vera Castro']],
-  ['Clube do Riso', 'SP', -1, 'Carla Duarte', 'editando', 5, 5, ['Lia Monteiro']],
-  ['Festa da Vila', 'RJ', 0, 'Rui Paiva', 'editando', 3, 2, ['Caio Bastos']],
-  ['Rio Verão', 'RJ', 0, 'Otávio Nóbrega', 'entrada', 4, 4, ['Edu Pontes']],
-  ['Roda de Samba', 'RJ', 1, 'Rui Paiva', 'entrada', 2, 1, ['Caio Bastos']],
-  ['Bola Rolando', 'RJ', 1, 'Otávio Nóbrega', 'entrada', 4, 0, ['Nino Prates'], true],
-  ['Praia de Domingo', 'RJ', 2, '', 'entrada', 3, 0, []],
-  ['Festa da Vila', 'RJ', -1, 'Rui Paiva', 'editada', 3, 3, ['Caio Bastos']],
-  ['Copa dos Campeões', 'G5', 0, 'Lia Moraes', 'editando', 8, 5, ['Duda Lima', 'Nino Prates', 'Edu Pontes'], true],
-  ['Noite de Prêmios', 'G5', 0, 'Lia Moraes', 'entrada', 6, 6, ['Maria Antônia Albuquerque']],
-  ['Domingo de Estrelas', 'G5', 1, 'Lia Moraes', 'entrada', 5, 2, ['Vera Castro']],
-  ['Cidade em Foco', 'G5', 1, 'Otávio Nóbrega', 'entrada', 2, 0, ['Lia Monteiro']],
-  ['Copa dos Campeões', 'G5', 2, 'Lia Moraes', 'entrada', 8, 0, ['Nino Prates']],
-  ['Noite de Prêmios', 'G5', -1, 'Lia Moraes', 'editada', 6, 6, ['Maria Antônia Albuquerque']],
-  ['Cidade em Foco', 'G5', -1, 'Otávio Nóbrega', 'editada', 2, 2, ['Lia Monteiro']],
+export const EMAIL = (nome: string) => `${nome.normalize('NFD').replace(/[^A-Za-z ]/g, '').toLowerCase().replace(/ /g, '.')}@exemplo.com`;
+/** Quem é da arte e o turno de cada um; a Lia Monteiro está de férias. */
+const DA_ARTE = { 'Vera Castro': 'manha', 'Duda Lima': 'manha', 'Nino Prates': 'tarde', 'Edu Pontes': 'tarde', 'Lia Monteiro': 'manha', 'Caio Bastos': 'manha', 'Maria Antônia Albuquerque': 'tarde' };
+export const DESIGNERS = Object.keys(DA_ARTE);
+/** Quem é da edição, com o turno e a ilha. */
+export const DA_EDICAO: [nome: string, turno: string, ilha: string][] = [
+  ['Rui Paiva', 'manha', 'avid3'],
+  ['Téo Barreto', 'manha', 'avid1'],
+  ['Carla Duarte', 'manha', 'avid2'],
+  ['Maria Fernanda Vasconcelos', 'manha', 'avid4'],
+  ['Otávio Nóbrega', 'tarde', 'avid1'],
+  ['Bruno Regis', 'tarde', 'avid2'],
+  ['Lia Moraes', 'tarde', 'avid3'],
 ];
-const claqueteDe = (atracao: string, praca: string, dia: number, resto = '') => (praca === 'RJ' ? `RIO ${atracao}${resto} ${dm(dia)}` : praca === 'SP' ? `${atracao}${resto} ${dm(dia)} SP` : `${atracao}${resto} ${dm(dia)}`);
-
-const LINHAS: LinhaDaPauta[] = PAUTA.map(([atracao, praca, dia, editor, estado, artes, prontas, designers, alta], i) => {
-  const texto = claqueteDe(atracao, praca, dia);
-  return {
-    id: `linha-${i}`,
-    dia: diaMais(dia),
-    editor,
-    tipo: 'claquete',
-    texto,
-    semVersao: texto,
-    turno: null,
-    versoes: [],
-    ...(estado === 'editada' ? { editada: true as const } : estado === 'editando' ? { editando: true as const } : {}),
-    producoes: [{ id: `pauta-${i}`, claquete: texto, praca, etapa: prontas === artes ? 'entregue' : designers.length ? 'produzindo' : 'entrada', artes, prontas, designers, alta: !!alta, entradaEm: as(dia - 4, '11:00'), entregaEm: null, atracao }],
-  } satisfies LinhaDaPauta;
-});
-export const semanaDaPauta = (inicio: string, editor: string | null, vazia: boolean): SemanaDaPauta & { voce: { editor: string | null; designer: null }; pessoas: typeof PESSOAS; filtro: null; origem: 'promeiro'; copiaEm: null } => {
-  const dias = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${inicio}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
-  return { inicio, dias, editores: EDITORES, linhas: vazia ? [] : LINHAS.filter((l) => dias.includes(l.dia)), alteradoEm: null, voce: { editor, designer: null }, pessoas: PESSOAS, filtro: null, origem: 'promeiro', copiaEm: null };
+export const EDITORES = DA_EDICAO.map(([nome]) => nome);
+export const PESSOAS = [...DESIGNERS.map((nome) => ({ nome, email: EMAIL(nome), papel: 'designer' })), ...EDITORES.map((nome) => ({ nome, email: EMAIL(nome), papel: 'editor' }))];
+export const TURNOS = [
+  { id: 'manha', nome: 'Manhã', horario: '8h às 17h' },
+  { id: 'tarde', nome: 'Tarde', horario: '14h às 23h' },
+];
+export const ESCALA_DA_ARTE: EscalaDaArte = {
+  padroes: DESIGNERS.map((nome) => ({ email: EMAIL(nome), turno: DA_ARTE[nome as keyof typeof DA_ARTE], dias: [1, 2, 3, 4, 5] })),
+  excecoes: [{ id: 'f1', email: EMAIL('Lia Monteiro'), tipo: 'ferias', de: diaMais(-6), ate: diaMais(8), turno: null, observacao: '' }],
 };
-/** O estado da edição mudado na tela (o arrasto, as setas): a releitura traz o mesmo. */
-export function mudarNaPauta(producao: string, estado: Estado) {
-  const l = LINHAS.find((x) => x.producoes?.[0].id === producao);
-  if (!l) return;
-  delete l.editada;
-  delete l.editando;
-  if (estado === 'editada') l.editada = true;
-  if (estado === 'editando') l.editando = true;
-}
+const ausencia = (id: string, editor: string, tipo: AusenciaMarcada['tipo'], de: number, ate: number, observacao: string, em: string): AusenciaMarcada => ({ id, editor, tipo, de: diaMais(de), ate: diaMais(ate), observacao, por: 'Bia Nunes', em, apagadaEm: null });
 
-/* ---------- os cards da arte ---------- */
+/* ---------- as Produções ---------- */
 
 const NOMES_DAS_ARTES = ['VINHETA DE ABERTURA', 'HOJE', 'AMANHÃ', 'CARTELA DO ELENCO', 'GC DO APRESENTADOR', 'PASSAGEM', 'SELO', 'ENCERRAMENTO'];
-let vez = 0;
-const CARDS = new Map<string, CardDaProducao>();
-/** Como cada card mexido na tela estava: a troca de tela volta tudo ao começo. */
-const ANTES = new Map<string, Pick<CardDaProducao, 'etapa' | 'artes' | 'entregaEm'>>();
-const guardar = (c: CardDaProducao) => void (ANTES.has(c.id) || ANTES.set(c.id, { etapa: c.etapa, artes: structuredClone(c.artes), entregaEm: c.entregaEm }));
-/** Um card da arte; o prazo e a exibição em dias a partir de hoje. */
-function card(atracao: string, praca: string, exibe: number, etapa: ColunaDoBloco, { prazo, hora = '18:00', designers = [], artes = 3, feitas = 0, alta = false, resto = '', ...mais }: { prazo?: number; hora?: string; designers?: string[]; artes?: number; feitas?: number; alta?: boolean; resto?: string } & Partial<Omit<CardDaProducao, 'prazo' | 'designers' | 'artes' | 'alta'>> = {}): CardDaProducao {
-  const c: CardDaProducao = {
-    id: `card-${++vez}`,
-    claquete: claqueteDe(atracao, praca, exibe, resto),
-    atracao,
-    praca,
-    etapa,
-    marcador: '',
-    designers,
-    artes: { aProduzir: artes, entregues: feitas, lista: NOMES_DAS_ARTES.slice(0, artes).map((nome, i) => ({ nome, feita: i < feitas })) },
-    alta,
-    prazo: prazo === undefined ? null : as(prazo, hora),
-    exibe: diaMais(exibe),
-    semCard: false,
-    entregaEm: etapa === 'entregue' ? as(prazo ?? 0, '09:10') : null,
-    entradaEm: as(Math.min(exibe - 5, 0), '09:30'),
-    ...mais,
-  };
-  CARDS.set(c.id, c);
-  return c;
-}
-
-/* ---------- o Hoje dos produtores (as propostas 2, 3 e 4) ---------- */
-
-const VERA = 'Vera Castro';
-const meusDaVera = [card('Cozinha de Vó', 'SP', 1, 'produzindo', { prazo: 0, designers: [VERA], artes: 3, feitas: 1, alta: true }), card('Domingo de Estrelas', 'G5', 4, 'produzindo', { prazo: 2, designers: [VERA, 'Duda Lima'], artes: 5, feitas: 2 })];
-const semDesigner = [
-  card('Viagem Sonora', 'SP', 2, 'entrada', { prazo: -1, artes: 3 }),
-  card('Praia de Domingo', 'RJ', 4, 'entrada', { artes: 3 }),
-  card('Manhã Boa', 'SP', 3, 'entrada', { artes: 1 }),
-  card('O Grande Encontro das Bandas do Interior Paulista', 'SP', 5, 'entrada', { artes: 6, resto: ' Especial de Aniversário' }),
-];
-const atrasadasDaArte = [
-  card('Festa da Vila', 'RJ', 0, 'produzindo', { prazo: -2, designers: ['Caio Bastos'], artes: 3, feitas: 2 }),
-  card('Copa dos Campeões', 'G5', 0, 'produzindo', { prazo: -1, designers: ['Duda Lima', 'Nino Prates'], artes: 8, feitas: 5, alta: true }),
-];
-
-/** [nome, o dia, na Entrada, produzindo, atrasadas, artes feitas, artes, com quem] */
-type NaEquipe = [string, PessoaDaEquipe['hoje'], number, number, number, number, number, string[]];
-const manha: PessoaDaEquipe['hoje'] = { trabalha: true, turno: 'Manhã', inicio: '7h', fim: '16h' };
-const tarde: PessoaDaEquipe['hoje'] = { trabalha: true, turno: 'Tarde', inicio: '13h', fim: '22h' };
-const pessoa = ([nome, hoje, entrada, produzindo, atrasadas, feitas, total, com]: NaEquipe, voce: string | null): PessoaDaEquipe => ({
-  nome,
-  email: EMAIL(nome),
-  voce: nome === voce,
-  hoje,
-  carga: { andamento: entrada + produzindo, atrasadas, produzindo: produzindo - atrasadas, entrada },
-  trabalho: { entrada, produzindo, atrasadas, artes: { feitas, total }, divididos: com.length, com },
-});
-const EQUIPE: NaEquipe[] = [
-  ['Vera Castro', manha, 0, 2, 0, 3, 8, ['Duda Lima']],
-  ['Duda Lima', manha, 1, 4, 1, 9, 21, ['Vera Castro', 'Nino Prates']],
-  ['Nino Prates', tarde, 0, 2, 1, 5, 10, ['Duda Lima']],
-  ['Edu Pontes', tarde, 2, 1, 0, 0, 9, []],
-  ['Lia Monteiro', { trabalha: false, motivo: 'ferias' }, 0, 0, 0, 0, 0, []],
-  ['Caio Bastos', manha, 0, 1, 1, 2, 3, []],
-  ['Maria Antônia Albuquerque', tarde, 0, 0, 0, 0, 0, []],
-];
-const EQUIPE_LIVRE: NaEquipe[] = EQUIPE.map(([nome, hoje]) => [nome, hoje, 0, 0, 0, 0, 0, []]);
-
-const diasDaSemana = (inicio: string, fim: string, ilha: string): DiaNaEscala[] =>
-  Array.from({ length: 19 }, (_, i) => {
-    const dia = diaMais(i);
-    const s = new Date(`${dia}T12:00:00Z`).getUTCDay();
-    return s === 0 || s === 6 ? { dia, estado: 'folga', motivo: 'folga' } : { dia, estado: 'trabalha', turno: 'Manhã', inicio, fim, ilha, marca: '', plantao: false };
-  });
-const escalaDe = (equipe: 'arte' | 'edicao', ilha = ''): LeituraDoHoje['escala'] => ({ equipes: [equipe], minhas: [{ equipe, hoje: HOJE, dias: diasDaSemana('08:00', '17:00', ilha), plantoes: [] }] });
-
-const RAIZES = { saida: '', projeto: '' };
-const SEM_NADA: LeituraDoHoje = { voce: { designer: null }, meus: [], chegou: [], extras: {}, pessoas: PESSOAS, raizes: RAIZES };
-
-export function hojeDoDesign(livre: boolean): LeituraDoHoje {
-  const equipe = (livre ? EQUIPE_LIVRE : EQUIPE).map((p) => pessoa(p, VERA));
-  return {
-    ...SEM_NADA,
-    voce: { designer: VERA },
-    meus: livre ? [] : meusDaVera,
-    chegou: livre ? [] : semDesigner,
-    extras: Object.fromEntries(semDesigner.map((c, i) => [c.id, { entradaEm: as(-(i % 3), '09:30') }])),
-    panorama: livre
-      ? { numeros: { atrasadas: 0, semDesigner: 0, produzindo: 0, entreguesHoje: 6 }, atrasadas: [] }
-      : { numeros: { atrasadas: 3, semDesigner: 4, produzindo: 8, entreguesHoje: 2 }, atrasadas: [...atrasadasDaArte.map((c) => ({ card: c, curta: null })), { card: semDesigner[0], curta: 'semdesigner' }] },
-    equipe,
-    totalDaEquipe: livre ? { entrada: 0, produzindo: 0, atrasadas: 0, artes: { feitas: 0, total: 0 }, divididos: 0 } : { entrada: 3, produzindo: 8, atrasadas: 2, artes: { feitas: 14, total: 43 }, divididos: 2 },
-    designers: DESIGNERS,
-    escala: escalaDe('arte'),
-  };
-}
-
-const ausencia = (id: string, editor: string, tipo: AusenciaMarcada['tipo'], de: number, ate: number, observacao: string, por: string, em: string): AusenciaMarcada => ({ id, editor, tipo, de: diaMais(de), ate: diaMais(ate), observacao, por, em, apagadaEm: null });
-const AUSENCIAS = [
-  ausencia('a1', 'Lia Moraes', 'folga', 1, 1, 'troca com o Otávio no sábado', 'Bia Nunes', as(0, '09:05')),
-  ausencia('a2', 'Bruno Regis', 'ferias', 5, 19, '', 'Bia Nunes', as(-1, '17:40')),
-  ausencia('a3', 'Maria Fernanda Vasconcelos', 'dm', 0, 1, 'atestado entregue', 'Paulo Reis', as(0, '08:20')),
-];
-const atrasada = (c: CardDaProducao, editor: string, noAr: boolean, curta: 'pauta' | null = null) => ({ card: c, editor, noAr, curta });
-const daRui = [card('Show da Tarde', 'SP', 0, 'produzindo', { prazo: -1, designers: ['Duda Lima'], artes: 4, feitas: 3 }), card('Jornal do Meio-Dia', 'SP', 0, 'entregue', { prazo: 0, designers: ['Duda Lima'], artes: 2, feitas: 2 })];
-const cozinha = card('Cozinha de Vó', 'SP', 0, 'produzindo', { prazo: -1, hora: '20:00', designers: [VERA], artes: 3, feitas: 1 });
-const viagem = card('Viagem Sonora', 'SP', 0, 'entrada', { prazo: 0, hora: '09:00', artes: 3 });
-const praia = card('Praia de Domingo', 'RJ', 4, 'entrada', { artes: 3 });
-const roda = card('Roda de Samba', 'RJ', 1, 'produzindo', { prazo: 1, designers: ['Caio Bastos'], artes: 2, feitas: 1 });
-const noite = card('Noite de Prêmios', 'G5', 3, 'produzindo', { prazo: 2, designers: ['Maria Antônia Albuquerque'], artes: 6, feitas: 6 });
-const auditorio = card('Auditório', 'SP', 1, 'entrada', { artes: 2 });
-
-/* o Montar a pauta: a escala de hoje e o que sobrou, à espera de ir para um editor */
-const SOBROU = [viagem, praia, auditorio];
-const LEVADAS = new Map<string, string>();
-const TURNOS = [
-  { id: 'manha' as const, nome: 'Manhã', horario: '8h às 17h' },
-  { id: 'tarde' as const, nome: 'Tarde', horario: '14h às 23h' },
-];
-const posicao = (id: string, turno: 'manha' | 'tarde', editor: string, ilha: string, textos: string[]): PosicaoDaEscala => ({ id, turno, editor, ilha, horario: turno === 'manha' ? '8h às 17h' : '14h às 23h', demandas: textos.map((texto, i) => ({ id: `${id}-${i}`, texto })), avisos: [] });
-const EDITORES_DO_DIA: [string, 'manha' | 'tarde', string, number][] = [['Rui Paiva', 'manha', 'avid3', 0], ['Téo Barreto', 'manha', 'avid1', 0], ['Carla Duarte', 'manha', 'avid2', 0], ['Otávio Nóbrega', 'tarde', 'avid1', 0], ['Bruno Regis', 'tarde', 'avid2', 0]];
-export function diaDoMontar(dia: string): DiaDaEscala {
-  const eHoje = dia === HOJE;
-  const doDia = (editor: string) => PAUTA.filter((x) => diaMais(x[2]) === dia && x[3] === editor).map(([atracao, praca, d]) => claqueteDe(atracao, praca, d));
-  return {
-    dia,
-    estado: eHoje ? 'publicado' : 'rascunho',
-    posicoes: EDITORES_DO_DIA.map(([editor, turno, ilha], i) => {
-      const p = posicao(`pos-${i}`, turno, editor, ilha, doDia(editor));
-      const levadas = eHoje ? SOBROU.filter((c) => LEVADAS.get(c.id) === p.id) : [];
-      return { ...p, demandas: [...p.demandas, ...levadas.map((c) => ({ id: c.id, texto: c.claquete }))] };
-    }),
-    recado: '',
-    semana: [-2, -1, 0, 1, 2, 3, 4].map((n) => ({ dia: diaMais(n), estado: n <= 0 ? 'publicado' : n === 1 ? 'rascunho' : 'vazio' })),
-    turnos: TURNOS,
-    editores: EDITORES,
-    ilhas: ['1', '2', '3'].map((numero) => ({ id: `avid${numero}`, tipo: 'AVID', numero, nome: '' })),
-    costume: {},
-    ocupadas: [],
-    gravadoEm: as(0, '09:40'),
-    gravadoPor: 'Rui Paiva',
-    publicacao: eHoje ? { em: as(-1, '18:10'), por: 'Rui Paiva', pendencias: 0 } : null,
-    historico: eHoje ? [{ em: as(-1, '18:10'), por: 'Rui Paiva', pendencias: 0, desfeitaEm: null }] : [],
-    dispensadas: [],
-    paraDistribuir: eHoje ? SOBROU.filter((c) => !LEVADAS.has(c.id)).map((c) => ({ id: c.id, texto: c.claquete, deQuem: '' })) : [],
-    versao: LEVADAS.size,
-  };
-}
-export const levarNoMontar = (id: string, para: string) => void LEVADAS.set(id, para);
-export const distribuirNoMontar = (dia: string): DiaDaEscala => {
-  const faltam = SOBROU.filter((c) => !LEVADAS.has(c.id));
-  const distribuidas = faltam.map((c, i) => {
-    LEVADAS.set(c.id, `pos-${i}`);
-    return { id: c.id, texto: c.claquete, deQuem: '', posicao: `pos-${i}`, editor: EDITORES_DO_DIA[i][0], motivo: 'menos demandas' };
-  });
-  return { ...diaDoMontar(dia), distribuidas };
-};
-export const ausenciasDoMontar = (dia: string) => ({ dia, ausencias: AUSENCIAS, fora: AUSENCIAS.filter((a) => a.de <= dia && dia <= a.ate), noPublicado: [], paraDistribuir: diaDoMontar(dia).paraDistribuir });
-const editorDe = (c: CardDaProducao) => EDITORES_DO_DIA[Number(LEVADAS.get(c.id)?.slice(4))]?.[0] ?? '';
-
-export const hojeDaEdicao = (emDia: boolean): LeituraDoHoje => ({
-  ...SEM_NADA,
-  voce: { designer: null, editor: 'Rui Paiva' },
-  pauta: {
-    editor: 'Rui Paiva',
-    hoje: daRui.map((c) => ({ card: c })),
-    proximos: [
-      { card: roda, dia: diaMais(1), de: 'pauta' },
-      { card: noite, dia: diaMais(3), de: 'exibe' },
-    ],
-    turno: { inicio: '08:00', fim: '17:00' },
-    ilha: 'AVID 3',
-    recado: [],
-  },
-  edicao: emDia ? { atrasadas: [], sobrou: [] } : { atrasadas: [atrasada(cozinha, 'Téo Barreto', true), atrasada(daRui[0], 'Rui Paiva', true, 'pauta'), atrasada(viagem, editorDe(viagem), true)], sobrou: SOBROU.filter((c) => !LEVADAS.has(c.id)).map((c) => ({ producao: c.id, claquete: c.claquete })) },
-  amanha: { dia: diaMais(1), estado: 'rascunho', claquetes: 11, semEditor: 2, ausencias: 2, semProducao: [`Feira do Livro ${dm(1)} SP`, `Manhã Boa ${dm(1)} SP`] },
-  ausencias: emDia ? [] : AUSENCIAS,
-  escala: escalaDe('edicao', 'AVID 3'),
-});
-
-/* ---------- o botão no celular (a proposta 5) ---------- */
-
-const pendencia = (id: LinhaDoBlocoPendencias['id'], titulo: string, n: number, unidade: LinhaDoBlocoPendencias['unidade'], nomes: string[], claquetes = false, estado: LinhaDoBlocoPendencias['estado'] = 'entrada'): LinhaDoBlocoPendencias => ({ id, titulo, estado, n, unidade, nomes, claquetes, desde: nomes.length ? null : as(-1, '16:12'), ir: { t: 'configuracao', pagina: 'pessoas' }, ver: `Ver ${titulo}` });
-export const hojeDoAdministrador = (): LeituraDoHoje => ({
-  ...SEM_NADA,
-  pendencias: [
-    pendencia('esperando', 'Esperando o OK', 2, { um: 'pessoa', varios: 'pessoas' }, ['Sônia Tavares', 'Joaquim Pereira de Albuquerque']),
-    pendencia('duplicadas' as LinhaDoBlocoPendencias['id'], 'Duplicadas', 3, { um: 'caso', varios: 'casos' }, [`Show da Tarde ${dm(1)} SP`, `RIO Festa da Vila ${dm(2)}`, `Auditório ${dm(3)} SP`], true),
-    pendencia('semfuncao', 'Sem função', 1, { um: 'pessoa', varios: 'pessoas' }, ['Marcos Vieira']),
-    pendencia('novidades', 'Novidades nas Pessoas', 4, { um: 'novidade', varios: 'novidades' }, []),
-    pendencia('trello', 'O Trello não respondeu', 1, null, [], false, 'falta'),
-  ],
-  amanha: hojeDaEdicao(false).amanha,
-  edicao: { atrasadas: [], sobrou: [{ producao: viagem.id, claquete: viagem.claquete }, { producao: praia.id, claquete: praia.claquete }] },
-  panorama: { numeros: { atrasadas: 0, semDesigner: 0, produzindo: 8, entreguesHoje: 2 }, atrasadas: [] },
-  equipe: [],
-  roteiros: { redator: null, escrevendo: [], voltou: [], ciclo: [] },
-});
-const roteiro = (id: string, atracao: string, praca: string, dia: number, estado: RoteiroNoHoje['estado'], quando: string, resto = ''): RoteiroNoHoje => ({ id, escrito: id, claquete: claqueteDe(atracao, praca, dia, resto), titulo: atracao, atracao, praca, estado, quando, producao: null });
-export const hojeDoRedator = (): LeituraDoHoje => ({
-  ...SEM_NADA,
-  roteiros: {
-    redator: 'Rita Sales',
-    escrevendo: [
-      roteiro('r1', 'Clube do Riso', 'SP', 2, 'escrevendo', as(0, '09:48')),
-      roteiro('r2', 'O Grande Encontro das Bandas do Interior Paulista', 'SP', 5, 'escrevendo', as(-1, '18:20'), ' Especial de Aniversário'),
-      roteiro('r3', 'Roda de Samba', 'RJ', 3, 'escrevendo', as(-2, '15:00')),
-    ],
-    voltou: [{ ...roteiro('r4', 'Auditório', 'SP', 2, 'produzindo', as(-1, '11:00')), alteracao: { quem: { nome: 'Duda Lima', email: EMAIL('Duda Lima') }, texto: 'falta o nome do convidado', quando: as(0, '09:15'), n: 1 } }],
-    ciclo: [roteiro('r5', 'Show da Tarde', 'SP', 1, 'produzindo', as(-1, '10:00')), roteiro('r6', 'Manhã Boa', 'SP', 1, 'entregue', as(0, '08:40'))],
-  },
-});
-
-/* ---------- a campanha (a proposta 6) ---------- */
-
 const CAMPANHA = { id: 'verao', nome: 'Verão de Todos' };
-const naCampanha = (c: CardDaProducao, entrou: number): CardDaCampanha => Object.assign(c, { entradaEm: as(entrou, '11:00'), campanhas: [CAMPANHA] });
-const DA_CAMPANHA = [
-  naCampanha(card('O Grande Encontro das Bandas do Interior Paulista', 'SP', 5, 'produzindo', { prazo: 3, designers: ['Maria Antônia Albuquerque'], artes: 6, feitas: 1, resto: ' Especial de Verão' }), -4),
-  naCampanha(card('Show da Tarde', 'SP', 1, 'produzindo', { prazo: -1, designers: ['Duda Lima'], artes: 4, feitas: 3 }), -6),
-  naCampanha(card('Clube do Riso', 'SP', 6, 'entrada', { artes: 5 }), -1),
-  naCampanha(card('Auditório', 'SP', -1, 'entregue', { prazo: -2, designers: ['Vera Castro'], artes: 2, feitas: 2 }), -8),
-  naCampanha(card('Rio Verão', 'RJ', 2, 'produzindo', { prazo: 1, designers: ['Caio Bastos'], artes: 4, feitas: 2, alta: true }), -3),
-  naCampanha(card('Praia de Domingo', 'RJ', 4, 'entrada', { artes: 3 }), 0),
-  naCampanha(card('Copa dos Campeões', 'G5', 7, 'produzindo', { prazo: 5, designers: ['Nino Prates', 'Edu Pontes'], artes: 8, feitas: 2, resto: ' Semifinal' }), -2),
-  naCampanha(card('Domingo de Estrelas', 'G5', -3, 'entregue', { prazo: -4, designers: ['Lia Monteiro'], artes: 5, feitas: 5 }), -9),
+
+export interface Producao {
+  card: CardDaProducao;
+  artes: ArteDoCard[];
+  descricao: string;
+  anexos: AnexoDoCard[];
+  notas: NonNullable<ProducaoAberta['notas']>;
+  conversa: ComentarioDoCard[];
+}
+interface Linha {
+  designers?: string[];
+  /** o prazo em dias a partir de hoje */
+  prazo?: number;
+  hora?: string;
+  /** as feitas e o total */
+  artes: [feitas: number, total: number];
+  editor?: string;
+  alta?: boolean;
+  campanha?: boolean;
+  /** entregue: quando, em dias a partir de hoje */
+  entregue?: number;
+  /** com designer, e ainda na Entrada */
+  naEntrada?: boolean;
+  alteracao?: string;
+}
+const DUDA = 'Duda Lima';
+const VERA = 'Vera Castro';
+const NINO = 'Nino Prates';
+const EDU = 'Edu Pontes';
+const CAIO = 'Caio Bastos';
+const MARIA = 'Maria Antônia Albuquerque';
+/** [atração, praça, o dia em que vai ao ar, o resto] */
+type NaLista = [string, string, number, Linha];
+const COMUM: NaLista[] = [
+  // hoje
+  ['Show da Tarde', 'SP', 0, { designers: [DUDA], prazo: -1, artes: [3, 4], editor: 'Rui Paiva', campanha: true }],
+  ['Cozinha de Vó', 'SP', 0, { designers: [VERA], prazo: -1, hora: '20:00', artes: [1, 3], editor: 'Téo Barreto' }],
+  ['Viagem Sonora', 'SP', 0, { prazo: 0, hora: '09:00', artes: [0, 3] }],
+  ['Copa dos Campeões', 'G5', 0, { designers: [DUDA, NINO], prazo: 0, artes: [5, 8], editor: 'Bruno Regis', alta: true, campanha: true }],
+  ['Jornal do Meio-Dia', 'SP', 0, { designers: [DUDA], prazo: 0, hora: '10:00', artes: [2, 2], editor: 'Rui Paiva', entregue: 0 }],
+  ['Rio Verão', 'RJ', 0, { designers: [CAIO], prazo: 0, hora: '11:00', artes: [4, 4], editor: 'Otávio Nóbrega', entregue: 0, campanha: true }],
+  ['Novela Sinfonia', 'SP', 0, { designers: [EDU], prazo: -1, artes: [2, 2], editor: 'Carla Duarte', entregue: -1 }],
+  ['Festa da Vila', 'RJ', 0, { designers: [CAIO], prazo: -1, artes: [3, 3], entregue: -1 }],
+  ['Noite de Prêmios', 'G5', 0, { designers: [MARIA], prazo: -1, artes: [6, 6], entregue: -1 }],
+  // amanhã
+  ['Clube do Riso', 'SP', 1, { designers: [EDU], prazo: 0, hora: '19:00', artes: [2, 5], editor: 'Carla Duarte', campanha: true }],
+  ['Auditório', 'SP', 1, { designers: [NINO], prazo: 1, hora: '12:00', artes: [1, 2], editor: 'Téo Barreto', alteracao: 'NOME DO CONVIDADO', campanha: true }],
+  ['Roda de Samba', 'RJ', 1, { designers: [EDU], prazo: 1, artes: [1, 2], editor: 'Rui Paiva' }],
+  ['Novela Sinfonia', 'SP', 1, { designers: [EDU], prazo: 1, hora: '15:00', artes: [0, 2], naEntrada: true }],
+  // os dias seguintes
+  ['Bola Rolando', 'SP', 2, { designers: [DUDA], prazo: 1, hora: '20:00', artes: [0, 4], editor: 'Rui Paiva' }],
+  ['Cidade em Foco', 'G5', 2, { designers: [NINO], prazo: -5, artes: [1, 2] }],
+  ['Jornal do Meio-Dia', 'SP', 2, { designers: [EDU], prazo: 2, hora: '10:00', artes: [0, 2], naEntrada: true }],
+  ['Show da Tarde', 'SP', 2, { designers: [DUDA], prazo: 2, artes: [0, 4], naEntrada: true }],
+  ['Manhã Boa', 'SP', 3, { artes: [0, 1] }],
+  ['Domingo de Estrelas', 'G5', 4, { designers: [VERA, DUDA], prazo: 2, artes: [2, 5], campanha: true }],
+  ['Praia de Domingo', 'RJ', 4, { artes: [0, 3], campanha: true }],
+  ['O Grande Encontro das Bandas do Interior Paulista', 'SP', 5, { artes: [0, 6], campanha: true }],
+  ['Semana da Moda', 'SP', 10, { designers: [MARIA], prazo: 5, artes: [0, 6], campanha: true }],
+  // os que já foram ao ar
+  ['Auditório', 'SP', -1, { designers: [NINO], prazo: -2, artes: [2, 2], editor: 'Téo Barreto', entregue: -2 }],
+  ['Clube do Riso', 'SP', -1, { designers: [EDU], prazo: -2, artes: [5, 5], editor: 'Carla Duarte', entregue: -2 }],
+  ['Jornal do Meio-Dia', 'SP', -2, { designers: [DUDA], prazo: -5, artes: [2, 2], editor: 'Rui Paiva', entregue: -5 }],
 ];
-export const paginaDaCampanha = (): PaginaDaCampanha => {
-  const producoes = DA_CAMPANHA;
+/** Os que venceram há semanas e ninguém entregou, para o caso da coluna com muitos vencidos. */
+const ESQUECIDOS: NaLista[] = [
+  ['Bola Rolando', 'SP', -26, { designers: [DUDA], prazo: -27, artes: [3, 4] }],
+  ['Cidade em Foco', 'G5', -23, { designers: [NINO], prazo: -24, artes: [1, 2] }],
+  ['Festa da Vila', 'RJ', -20, { designers: [CAIO], prazo: -21, artes: [2, 3] }],
+  ['Manhã Boa', 'SP', -18, { designers: [EDU], prazo: -19, artes: [0, 1] }],
+  ['Semana da Moda', 'SP', -14, { designers: [MARIA], prazo: -16, artes: [4, 6] }],
+  ['Roda de Samba', 'RJ', -13, { designers: [CAIO], prazo: -14, artes: [1, 2] }],
+  ['Domingo de Estrelas', 'G5', -10, { designers: [VERA], prazo: -12, artes: [4, 5] }],
+  ['Praia de Domingo', 'RJ', -9, { designers: [CAIO], prazo: -11, artes: [2, 3] }],
+  ['Viagem Sonora', 'SP', -8, { designers: [EDU], prazo: -9, artes: [2, 3] }],
+];
+
+let vez = 0;
+const arteDoCard = (nome: string, feita = false): ArteDoCard => ({ nome, itens: [nome], feita, fogo: 1 });
+function producaoDe([atracao, praca, exibe, l]: NaLista): Producao {
+  const etapa: ColunaDoBloco = l.entregue !== undefined ? 'entregue' : !l.designers || l.naEntrada ? 'entrada' : 'produzindo';
+  const artes = NOMES_DAS_ARTES.slice(0, l.artes[1]).map((nome, i) => arteDoCard(nome, i < l.artes[0]));
+  if (l.alteracao) artes.push(arteDoCard(comOPrefixo(l.alteracao)));
+  const p: Producao = {
+    card: {
+      id: `card-${++vez}`,
+      claquete: claqueteDe(atracao, praca, exibe),
+      atracao,
+      praca,
+      etapa,
+      marcador: '',
+      designers: [...(l.designers ?? [])],
+      artes: { aProduzir: 0, entregues: 0 },
+      alta: !!l.alta,
+      prazo: l.prazo === undefined ? null : as(l.prazo, l.hora ?? '18:00'),
+      exibe: diaMais(exibe),
+      editor: l.editor ?? '',
+      redator: 'Rita Sales',
+      semCard: false,
+      entregaEm: l.entregue === undefined ? null : as(l.entregue, l.entregue ? '16:40' : '09:10'),
+      entradaEm: as(Math.min(exibe - 5, (l.prazo ?? 0) - 3, -(vez % 3)), '09:30'),
+      ...(l.campanha && { campanhas: [CAMPANHA] }),
+    },
+    artes,
+    descricao: '',
+    anexos: [],
+    notas: {},
+    conversa: [],
+  };
+  return contar(p);
+}
+/** A conta das artes do card, pela lista delas. */
+function contar(p: Producao): Producao {
+  p.card.artes = { aProduzir: p.artes.length, entregues: p.artes.filter((a) => a.feita).length, lista: p.artes.map((a) => ({ nome: a.nome, feita: a.feita, ...(a.designers?.length ? { designers: a.designers } : {}) })) };
+  return p;
+}
+
+/** As variações do dia: a comum, a com tudo entregue e com editor, a sem card por entregar e a com vencidos antigos. */
+export type Dia = 'comum' | 'em-dia' | 'livre' | 'muitos-vencidos';
+
+/* ---------- o estado: o que a pessoa muda na tela ---------- */
+
+interface Mundo {
+  producoes: Producao[];
+  ausencias: AusenciaMarcada[];
+  pedido: { rascunho: Record<string, unknown> | null; anexos: AnexoDoCard[] };
+}
+export const mundo: Mundo = { producoes: [], ausencias: [], pedido: { rascunho: null, anexos: [] } };
+/** Como estava antes de cada mudança que tem desfazer, pelo id dela. */
+const antes = new Map<string, Producao[]>();
+export const guardar = (id: string) => void antes.set(id, structuredClone(mundo.producoes));
+export const voltar = (id: string) => {
+  const lista = antes.get(id);
+  if (lista) mundo.producoes = lista;
+  antes.delete(id);
+};
+
+/** O dia do começo, na variação pedida. */
+export function comecarODia(dia: Dia) {
+  vez = 0;
+  antes.clear();
+  mundo.producoes = [...COMUM, ...(dia === 'muitos-vencidos' ? ESQUECIDOS : [])].map(producaoDe);
+  mundo.ausencias = [
+    ausencia('a1', 'Lia Moraes', 'folga', 1, 1, 'troca com o Otávio no sábado', as(0, '09:05')),
+    ausencia('a2', 'Bruno Regis', 'ferias', 5, 19, '', as(-1, '17:40')),
+    ausencia('a3', 'Maria Fernanda Vasconcelos', 'licenca', 0, 1, 'atestado entregue', as(0, '08:20')),
+  ];
+  mundo.pedido = { rascunho: null, anexos: [] };
+  if (dia === 'livre') mundo.producoes = mundo.producoes.filter((p) => p.card.etapa === 'entregue');
+  if (dia === 'em-dia') {
+    for (const p of mundo.producoes) {
+      if (!atrasou(p.card, AGORA)) continue;
+      if (!p.card.designers.length) p.card.designers = [CAIO];
+      p.artes.forEach((a) => (a.feita = true));
+      Object.assign(contar(p).card, { etapa: 'entregue', entregaEm: p.card.prazo });
+    }
+    const semEditor = mundo.producoes.filter((p) => p.card.exibe === HOJE && !p.card.editor);
+    semEditor.forEach((p, i) => (p.card.editor = ['Carla Duarte', 'Otávio Nóbrega', 'Lia Moraes'][i]));
+  }
+}
+
+export const cards = () => mundo.producoes.map((p) => p.card);
+export const uma = (id: unknown) => mundo.producoes.find((p) => p.card.id === id);
+export const pelaClaquete = (texto: string) => cards().find((c) => nomeComparavel(c.claquete) === nomeComparavel(texto));
+
+/* ---------- as Produções e a campanha ---------- */
+
+const PRACAS: Record<string, [nome: string, letras: string]> = { G5: ['G5', 'G5'], RJ: ['Rio', 'RJ'], SP: ['São Paulo', 'SP'] };
+export const producoesPorPraca = (designer: string | null): TelaDeProducoes => {
+  const blocos: BlocoDaPraca[] = Object.entries(PRACAS).map(([praca, [nome, letras]]) => {
+    const da = (etapa: ColunaDoBloco) => cards().filter((c) => c.praca === praca && c.etapa === etapa);
+    return { praca, nome, letras, colunas: { entrada: da('entrada'), produzindo: da('produzindo'), entregue: da('entregue') } };
+  });
+  return { entregueDias: 7, blocos, voce: { designer }, pessoas: PESSOAS };
+};
+export const ATRACOES = [...new Set(COMUM.map(([a]) => a))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+export const doPedido = () => ({ atracoes: ATRACOES.map((nome) => ({ nome, chaves: [nome] })), pracas: Object.keys(PRACAS), nomes: {}, praca: '', rascunho: mundo.pedido.rascunho && { ...mundo.pedido.rascunho, anexos: mundo.pedido.anexos } });
+
+export function paginaDaCampanha(designer: string | null, linhas: PaginaDaCampanha['pauta']['linhas']): PaginaDaCampanha {
+  const producoes = cards().filter((c) => c.campanhas?.length);
   const n = (e: ColunaDoBloco) => producoes.filter((c) => c.etapa === e).length;
   return {
     campanha: { ...CAMPANHA, criadaEm: as(-20, '10:00'), mexidaEm: as(0, '09:00'), poster: null },
     contagens: { entrada: n('entrada'), produzindo: n('produzindo'), entregue: n('entregue') },
     producoes,
     sugestoes: [],
-    pauta: { linhas: [] },
-    voce: { podeMudar: false, podeApagar: false, designer: 'Duda Lima' },
+    pauta: { linhas: linhas.filter((l) => producoes.some((c) => c.id === l.producao)) },
+    voce: { podeMudar: false, podeApagar: false, designer },
   };
-};
+}
 
-/* ---------- as Produções da arte (a proposta 7) ---------- */
+/* ---------- o card aberto e o que se faz nele ---------- */
 
-const NOMES_DAS_PRACAS: Record<string, [string, string]> = { G5: ['G5', 'G5'], RJ: ['Rio', 'RJ'], SP: ['São Paulo', 'SP'] };
-const DUDA = 'Duda Lima';
-const DA_ARTE = [
-  card('Show da Tarde', 'SP', 0, 'produzindo', { prazo: -4, designers: [DUDA], artes: 4, feitas: 3 }),
-  card('Festa da Vila', 'RJ', 1, 'produzindo', { prazo: -2, designers: ['Caio Bastos'], artes: 3, feitas: 2 }),
-  card('Copa dos Campeões', 'G5', 1, 'produzindo', { prazo: -2, hora: '12:00', designers: [DUDA, 'Nino Prates'], artes: 8, feitas: 5, alta: true }),
-  card('Cozinha de Vó', 'SP', 1, 'produzindo', { prazo: 0, designers: ['Vera Castro'], artes: 3, feitas: 1 }),
-  card('Novela Sinfonia', 'SP', 1, 'produzindo', { prazo: 0, hora: '16:00', designers: [DUDA], artes: 2, feitas: 0 }),
-  card('Rio Verão', 'RJ', 2, 'produzindo', { prazo: 1, designers: ['Edu Pontes'], artes: 4, feitas: 2 }),
-  card('Domingo de Estrelas', 'G5', 4, 'produzindo', { prazo: 2, designers: ['Vera Castro', DUDA], artes: 5, feitas: 2 }),
-  card('Noite de Prêmios', 'G5', 6, 'produzindo', { prazo: 5, designers: ['Maria Antônia Albuquerque'], artes: 6, feitas: 0 }),
-  card('Viagem Sonora', 'SP', 3, 'entrada', { artes: 3 }),
-  card('Praia de Domingo', 'RJ', 4, 'entrada', { artes: 3 }),
-  card('O Grande Encontro das Bandas do Interior Paulista', 'SP', 5, 'entrada', { artes: 6, resto: ' Especial de Aniversário' }),
-  card('Jornal do Meio-Dia', 'SP', 0, 'entregue', { prazo: 0, designers: [DUDA], artes: 2, feitas: 2 }),
-  card('Manhã Boa', 'SP', 0, 'entregue', { prazo: -1, designers: ['Edu Pontes'], artes: 1, feitas: 1 }),
-];
-export const producoesDaArte = (semVencidos: boolean): TelaDeProducoes => {
-  const cards = DA_ARTE.filter((c) => !semVencidos || c.etapa !== 'produzindo' || c.prazo! >= as(0, '00:00'));
-  const blocos: BlocoDaPraca[] = Object.entries(NOMES_DAS_PRACAS).map(([praca, [nome, letras]]) => {
-    const da = (etapa: ColunaDoBloco) => cards.filter((c) => c.praca === praca && c.etapa === etapa);
-    return { praca, nome, letras, colunas: { entrada: da('entrada'), produzindo: da('produzindo'), entregue: da('entregue') } };
-  });
-  return { entregueDias: 7, blocos, voce: { designer: DUDA }, pessoas: PESSOAS };
-};
-
-/* ---------- o que a pessoa faz na tela ---------- */
-
-/** O card de uma Produção, o da pauta também. */
-const cardDaProducao = (id: string): CardDaProducao | null => {
-  const c = CARDS.get(id);
-  const l = LINHAS.find((x) => x.producoes?.[0].id === id);
-  const p = l?.producoes?.[0];
-  if (c || !l || !p) return c ?? null;
-  const feitas = p.prontas ?? 0;
-  return { id, claquete: l.texto, atracao: p.atracao ?? '', praca: p.praca, etapa: p.etapa as ColunaDoBloco, marcador: '', designers: p.designers, artes: { aProduzir: p.artes ?? 0, entregues: feitas, lista: NOMES_DAS_ARTES.slice(0, p.artes ?? 0).map((nome, i) => ({ nome, feita: i < feitas })) }, alta: p.alta, prazo: `${l.dia}T18:00:00-03:00`, exibe: l.dia, semCard: false, entregaEm: null, entradaEm: p.entradaEm ?? null };
-};
-export function producaoAberta(id: string, designer: string | null, editor: string | null): ProducaoAberta | undefined {
-  const c = cardDaProducao(id);
-  if (!c) return undefined;
-  const lista = c.artes.lista ?? [];
-  const l = LINHAS.find((x) => x.producoes?.[0].id === id);
+export function producaoAberta(id: string, voce: string | null, voceEditor: string | null, naPauta: ProducaoAberta['naPauta']): ProducaoAberta | undefined {
+  const p = uma(id);
+  if (!p) return undefined;
+  const { card: c, artes } = p;
   return {
-    producao: { id, claquete: c.claquete, etapa: c.etapa, entradaEm: c.entradaEm ?? null, entregaEm: c.entregaEm, artes: lista.map((a) => a.nome), artesQuantidade: lista.length, arquivada: false },
+    producao: { id, claquete: c.claquete, etapa: c.etapa, entradaEm: c.entradaEm ?? null, entregaEm: c.entregaEm, artes: artes.map((a) => a.nome), artesQuantidade: artes.length, arquivada: false },
     eventos: [],
-    artes: lista.map((a) => ({ nome: a.nome, marcada: a.feita })),
-    artesDoCard: lista.map((a) => ({ nome: a.nome, itens: [a.nome], feita: a.feita, fogo: 1 })),
+    artes: artes.map((a) => ({ nome: a.nome, marcada: a.feita })),
+    artesDoCard: artes,
     trello: null,
     roteiro: null,
     designersAtivos: DESIGNERS,
-    atracoes: [],
+    atracoes: ATRACOES,
     campanhas: c.campanhas ?? [],
     todasAsCampanhas: [CAMPANHA],
-    card: { ...c, redator: 'Rita Sales' },
+    card: c,
     pastas: null,
     raizes: { saida: '', projeto: '' },
-    descricao: '',
-    naPauta: l ? [{ dia: l.dia, editor: l.editor, claquete: l.texto, turno: null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}) }] : [],
+    descricao: p.descricao,
+    naPauta,
     pessoas: PESSOAS,
-    anexos: [],
-    voce: designer,
-    voceEditor: editor,
+    notas: p.notas,
+    anexos: p.anexos,
+    voce,
+    voceEditor,
   };
 }
-export function mudarAEtapa(id: string, etapa: ColunaDoBloco) {
-  const c = CARDS.get(id);
-  if (!c) return undefined;
-  guardar(c);
-  const antes = c.etapa;
-  c.etapa = etapa;
-  c.entregaEm = etapa === 'entregue' ? as(0, '10:20') : null;
-  return { feito: { antes, depois: etapa, semCard: false }, producao: structuredClone(c) };
+
+const semEle = (lista: readonly string[], nome: string) => lista.filter((d) => nomeComparavel(d) !== nomeComparavel(nome));
+/** A mudança de etapa: quem produz um card sem ninguém entra nele. */
+export function mudarAEtapa(p: Producao, etapa: ColunaDoBloco, eu: string | null) {
+  guardar(`etapa:${p.card.id}`);
+  const de = p.card.etapa;
+  if (etapa === 'produzindo' && !p.card.designers.length && eu) p.card.designers = [eu];
+  p.card.etapa = etapa;
+  p.card.entregaEm = etapa === 'entregue' ? as(0, '10:20') : null;
+  return { antes: de, depois: etapa, semCard: false };
 }
-export function mudarAArte(id: string, nome: string, feita: boolean) {
-  const c = CARDS.get(id);
-  const arte = c?.artes.lista?.find((a) => a.nome === nome);
-  if (!c || !arte) return;
-  guardar(c);
-  arte.feita = feita;
-  c.artes.entregues = c.artes.lista!.filter((a) => a.feita).length;
+/** As ações do card aberto, pelo fim da rota. */
+export const NO_CARD: Record<string, (p: Producao, corpo: Record<string, never>) => void> = {
+  prazo: (p, { prazo }) => void (p.card.prazo = prazo),
+  descricao: (p, { descricao }) => void (p.descricao = descricao),
+  atracao: (p, { atracao }) => void (p.card.atracao = atracao),
+  designer: (p, { designer, entra }) => void (p.card.designers = entra ? [...semEle(p.card.designers, designer), designer] : semEle(p.card.designers, designer)),
+  campanha: (p, { campanha, liga }) => void (p.card.campanhas = [CAMPANHA].filter((c) => liga && c.id === campanha)),
+  arte: (p, { arte, acao, alteracao }) => {
+    const nome = alteracao ? comOPrefixo(arte) : arte;
+    if (acao === 'apagar') p.artes = p.artes.filter((a) => a.nome !== nome);
+    else if (acao === 'incluir' || acao === 'voltar') p.artes.push(arteDoCard(nome));
+    else for (const a of p.artes) if (a.nome === nome) a.feita = acao === 'marcar';
+  },
+  'renomear-arte': (p, { arte, nome }) => p.artes.forEach((a) => a.nome === arte && Object.assign(a, { nome, itens: [nome] })),
+  'designer-da-arte': (p, { arte, designer, entra }) => p.artes.forEach((a) => a.nome === arte && (a.designers = [...semEle(a.designers ?? [], designer), ...(entra ? [designer] : [])])),
+  fogo: (p, { arte, nivel }) => p.artes.forEach((a) => a.nome === arte && (a.fogo = nivel)),
+  ia: (p, { arte, nivel }) => p.artes.forEach((a) => a.nome === arte && (a.ia = nivel)),
+};
+export function fazerNoCard(acao: string, corpo: Record<string, unknown>): boolean {
+  const p = uma(corpo.producao);
+  if (!p || !NO_CARD[acao]) return false;
+  NO_CARD[acao](p, corpo as Record<string, never>);
+  contar(p);
+  return true;
 }
-const PAUTA_DO_COMECO = LINHAS.map((l) => [l, l.editada, l.editando] as const);
-/** Tudo como no começo do dia. */
-export function recomecar() {
-  for (const [id, antes] of ANTES) Object.assign(CARDS.get(id)!, structuredClone(antes));
-  ANTES.clear();
-  LEVADAS.clear();
-  for (const [l, editada, editando] of PAUTA_DO_COMECO) {
-    delete l.editada;
-    delete l.editando;
-    Object.assign(l, editada && { editada }, editando && { editando });
+
+/** O pedido avulso: o card novo na Entrada, ou as artes num card que já existe. */
+export function salvarOPedido(corpo: Record<string, unknown>) {
+  const pedido = `pedido-${++vez}`;
+  guardar(pedido);
+  mundo.pedido = { rascunho: null, anexos: [] };
+  const nomes = (corpo.artes as string[]).map((a) => (corpo.classificacao === 'alteracao' ? comOPrefixo(a) : a));
+  let p = uma(corpo.producao);
+  if (p) p.artes.push(...nomes.map((n) => arteDoCard(n)));
+  else {
+    p = producaoDe([String(corpo.atracao ?? ''), String(corpo.praca), 0, { artes: [0, 0] }]);
+    Object.assign(p.card, { claquete: String(corpo.claquete), exibe: null, prazo: corpo.prazo ?? null, entradaEm: as(0, '10:20'), pedidoNovo: true, redator: '' });
+    p.artes = nomes.map((n) => arteDoCard(n));
+    mundo.producoes.push(p);
   }
+  contar(p);
+  return { pedido, producao: p.card, frase: corpo.acao === 'juntar' ? `Juntado a ${p.card.claquete}.` : `${p.card.claquete} está na Entrada.` };
+}
+
+/** Juntar dois cards: o que sai deixa as artes e os designers no que fica. */
+export function juntar(sai: Producao, fica: Producao) {
+  guardar(`juntar:${sai.card.id}`);
+  // a mesma arte, uma vez: feita num dos cards, fica feita
+  for (const a of sai.artes) {
+    const igual = fica.artes.find((x) => x.nome === a.nome);
+    if (igual) igual.feita ||= a.feita;
+    else fica.artes.push(a);
+  }
+  fica.card.designers = [...new Set([...fica.card.designers, ...sai.card.designers])];
+  contar(fica);
+  mundo.producoes = mundo.producoes.filter((p) => p !== sai);
 }

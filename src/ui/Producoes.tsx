@@ -19,6 +19,7 @@ import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS
 import { contaAsProntas, oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
@@ -153,9 +154,7 @@ interface Props {
   /** as Produções da edição (#236): a mesma tela, com as claquetes da pauta da praça de quem edita e o estado da edição
       (src/modelo/producoesDaEdicao.ts); o card abre o card aberto universal da Pauta, no ponto de vista do editor */
   edicao?: boolean;
-  /** a edição na Dock e no quadro dos conjuntos, como a arte (o protótipo `passada-do-dia`); sem ele, os blocos por praça */
-  edicaoNoQuadro?: boolean;
-  /** na Produzindo, os dias vencidos primeiro e depois hoje, amanhã e os seguintes (o protótipo `passada-do-dia`) */
+  /** na Produzindo, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes (o protótipo `passada-do-dia`) */
   vencidosNaFrente?: boolean;
   /** a volta da tela do roteiro aberta pelo card (#252): a rolagem de antes e o card aberto de novo */
   volta?: Volta | null;
@@ -578,7 +577,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {c.atracao && !repeteAClaquete(c.atracao, c.claquete) && <span className="prod-atracao">{c.atracao}</span>}
+      {atracaoAlemDoNome(c.atracao, apelido || c.claquete) && <span className="prod-atracao">{c.atracao}</span>}
     </>
   );
   /** ← e → com o card em foco (#402): o card vai para a coluna do lado (só no Kanban do computador, onde ele se arrasta),
@@ -715,7 +714,12 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
             <span className="prod-pe">
               <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} papel={papelDaBolinha} />
               {/* na visão da edição, o designer pequeno, só de referência */}
-              {naEdicao && designers.length > 0 && <DesignersDeReferencia nomes={designers} />}
+              {naEdicao && designers.length > 0 && (
+                <span className="prod-designers discreto" title={designers.length > 1 ? 'Designers' : 'Designer'} aria-label={`${designers.length > 1 ? 'Designers' : 'Designer'}: ${designers.join(', ')}`}>
+                  <Icone nome="pessoa" tam={11} traco={2} />
+                  <span className="prod-designers-nomes">{designers.join(', ')}</span>
+                </span>
+              )}
               {c.semCard && <span className="prod-sem-card">sem card</span>}
             </span>
           )}
@@ -751,20 +755,6 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
   );
 }
 
-/** Os designers do card na visão da edição (#402): pequenos, só de referência. */
-function DesignersDeReferencia({ nomes }: { nomes: readonly string[] }) {
-  const papel = nomes.length > 1 ? 'Designers' : 'Designer';
-  return (
-    <span className="prod-designers discreto" title={papel} aria-label={`${papel}: ${nomes.join(', ')}`}>
-      <Icone nome="pessoa" tam={11} traco={2} />
-      <span className="prod-designers-nomes">{nomes.join(', ')}</span>
-    </span>
-  );
-}
-
-/** A atração já está escrita na claquete: a linha dela só repetiria. */
-export const repeteAClaquete = (atracao: string, claquete: string) => !!atracao && nomeComparavel(claquete).includes(nomeComparavel(atracao));
-
 /** O card leve do quadro das Produções (#520): no topo, a pílula só de cor de cada status; a claquete (sem A e sem V1,
     com o grifo da prioridade) e a etiqueta da praça quando a coluna não é só dela; a atração com o ícone; a barra das
     artes, que mostra a lista ali mesmo; no pé, as pessoas (a sua primeiro; o clique nela tira você) com o "+", e o
@@ -777,10 +767,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const adiantar = useMemo(() => adiantarNoCard(c.producao ?? c.id, cliqueDeAbrir), [c.producao, c.id]);
   const voce = useContext(VoceNasProducoes);
   const pessoas = useContext(PessoasNasProducoes);
-  // na visão da edição (#402), a bolinha é a do editor da claquete; o designer fica pequeno, só de referência
-  const naEdicao = useContext(EdicaoNasProducoes);
-  const daBolinha = naEdicao ? (c.editor ? [c.editor] : []) : c.designers;
-  const seu = !!voce && daBolinha.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
+  const seu = !!voce && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
   const total = c.artes.aProduzir ?? 0;
@@ -827,14 +814,11 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   // o nome do card para o leitor de tela: "claquete · etapa · prazo"; a dica do teclado na descrição
   const nomeLido = [tituloDoFilme || (nome ? nomeESeloNaTela(nome, c.letraEVersao).nome : 'Sem claquete'), ROTULO_DA_COLUNA[c.etapa], c.etapa !== 'entregue' && c.prazo ? `prazo ${prazoEscrito(c.prazo, hoje)}` : ''].filter(Boolean).join(' · ');
   const idDaDica = useId();
-  const botoes = naEdicao && acoes?.botoes ? acoes.para : [];
-  const temPe = daBolinha.length > 0 || c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c) || botoes.length > 0;
+  const temPe = c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c);
   const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
-  const voceNaBolinha = naEdicao ? (voce?.papel === 'editor' ? voce.nome : null) : voceDesigner;
-  const papelDaBolinha = naEdicao ? 'Editor' : 'Designer';
-  const atracao = repeteAClaquete(c.atracao, c.claquete) ? '' : c.atracao;
+  const atracao = atracaoAlemDoNome(c.atracao, tituloDoFilme || nome);
   const cabeca = (
     <span className="prod-leve-cabeca">
       <span className="prod-leve-titulo">
@@ -924,10 +908,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             </span>
             {atracao && <span className="prod-leve-atracao">{atracao}</span>}
           </span>
-          {daBolinha.length > 0 && (
+          {c.designers.length > 0 && (
             <span className="prod-bolinhas prod-leve-gente">
-              {daBolinha.slice(0, 2).map((n) => (
-                <Bolinha key={n} p={{ ...designerPeloNome(n), papel: papelDaBolinha }} dica={n} />
+              {c.designers.slice(0, 2).map((n) => (
+                <Bolinha key={n} p={designerPeloNome(n)} dica={n} />
               ))}
             </span>
           )}
@@ -977,8 +961,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           )}
           {temPe && (
             <span className="prod-pe prod-leve-pe">
-              <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} papel={papelDaBolinha} />
-              {naEdicao && c.designers.length > 0 && <DesignersDeReferencia nomes={c.designers} />}
+              <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={acoes} />
               {c.semCard && (
                 <span className="prod-leve-sem-card" title="sem card no Trello" role="img" aria-label="sem card no Trello">
                   <Icone nome="semCard" tam={14} traco={1.9} />
@@ -988,13 +971,6 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
                 <span className="prod-leve-prazo">
                   <Icone nome="calendario" tam={13} traco={1.9} />
                   <PrazoDoCardNaTela c={c} hoje={hoje} />
-                </span>
-              )}
-              {acoes && botoes.length > 0 && (
-                <span className="prod-acoes prod-leve-acoes">
-                  {botoes.map((etapa) => (
-                    <BotaoDeMudar key={etapa} botao={DO_BOTAO[etapa]} indo={acoes.indo} fazer={() => acoes.fazer(etapa)} />
-                  ))}
                 </span>
               )}
             </span>
@@ -1435,9 +1411,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
   return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, noArrasto, juntar, sairDoCard, reabrir, desfazer, acoes, caixinha };
 }
 
-export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencidosNaFrente = false, volta = null, filtros: filtrosDaChegada }: Props) {
-  // a Dock e o quadro dos conjuntos (#520): a arte sempre; a edição, com o `edicaoNoQuadro`
-  const noQuadro = !edicao || edicaoNoQuadro;
+export function Producoes({ topo, edicao = false, vencidosNaFrente = false, volta = null, filtros: filtrosDaChegada }: Props) {
   // #507: a tela que já estava lida nesta aba (a tela começa com ela); na volta da revisão, também como estava (as praças
   // abertas, a medida delas e a rolagem, sem a cascada da chegada)
   const [lembrada] = useState(() => telasLembradas.get(edicao) ?? null);
@@ -1789,7 +1763,6 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
   };
   /** #520: por que a pessoa não muda a etapa deste card pelo arrasto do quadro (null: muda). */
   const recusaDeMudar = (c: CardDaProducao): string | null => {
-    if (edicao) return !mexe ? 'Você não muda a etapa dos cards desta praça.' : etapa.acoes(c).indo ? 'O card ainda está mudando: espere um instante.' : null;
     if (!designer) return lido?.voce.porQue ?? 'Para mudar a etapa, o seu e-mail precisa estar no seu cadastro de designer.';
     const a = acoes(c);
     if (!a) return 'Você não muda a etapa dos cards desta praça.';
@@ -1816,8 +1789,7 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
     const daVez = a && {
       ...a,
       arrastar: null,
-      // nas Produções da edição, os botões da etapa continuam no card (o card aberto não tem o Produzir)
-      botoes: edicao,
+      botoes: false,
       fazer: (para: ColunaDoBloco) => agora()?.fazer(para),
       juntar: () => agora()?.juntar?.(),
       ...(a.sair && { sair: () => agora()?.sair?.() }),
@@ -1888,7 +1860,7 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
   // A-S3 (#629): a largura da área dos blocos e as medidas das colunas (os tokens do CSS), relidas quando a área muda de
   // largura (a área existe só no Kanban da edição)
   const [medidasDaArea, setMedidasDaArea] = useState<(Omit<MedidasDaArea, 'pilha'> & { largura: number; recolhido: number }) | null>(null);
-  const temArea = !noQuadro && escolha.visualizacao === 'kanban' && !!lido && !erro;
+  const temArea = edicao && escolha.visualizacao === 'kanban' && !!lido && !erro;
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
@@ -1913,7 +1885,7 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
   const rolou = useRef(!comoEstava);
   useLayoutEffect(() => {
     // só a edição, com os blocos das praças, espera a medida das praças abertas (o quadro não mede)
-    if (rolou.current || !lido || (edicao && !pauta) || (!noQuadro && porPraca && cabem === null)) return;
+    if (rolou.current || !lido || (edicao && !pauta) || (edicao && porPraca && cabem === null)) return;
     rolou.current = true;
     window.scrollTo(0, volta?.rolagem ?? 0);
     // o quadro acaba de abrir as colunas (a altura da página cresce depois): rola de novo assim que a página couber
@@ -1942,7 +1914,7 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
   const recolhidoNoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => !buscando && diaRecolhido(bloco, k, dia, hoje, diasEscolhidos);
   const nNaBusca = buscando && vista ? todosOsCards(vista).length : 0;
   // S7 (auditoria, 12/12/2026): na arte, a busca que não achou nada fica no lugar do quadro, com o NadaNaBusca
-  const nadaNaBusca = noQuadro && buscando && !nNaBusca && !naBusca.erro;
+  const nadaNaBusca = !edicao && buscando && !nNaBusca && !naBusca.erro;
   const topoDaBusca = buscaAtiva && !(nadaNaBusca && !naBusca.buscando);
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. No celular, abrir a
       quarta fecha a aberta há mais tempo (#159; #412: no computador, não há limite); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
@@ -2150,15 +2122,15 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
     <div className="pagina producoes">
       {topo}
       <main ref={pagina} className="prod-pagina">
-        <div className={noQuadro ? 'prod-cabeca so-leitor' : 'prod-cabeca'}>
+        <div className={edicao ? 'prod-cabeca' : 'prod-cabeca so-leitor'}>
           <div className="prod-titulo">
             {/* #520: nas Produções da arte, o título fica só para o leitor de tela */}
-            <TituloDaPagina className={noQuadro ? 'prod-titulo-leitor' : undefined}>Produções</TituloDaPagina>
+            <TituloDaPagina className={edicao ? undefined : 'prod-titulo-leitor'}>Produções</TituloDaPagina>
           </div>
           {lido && (
             <span className="prod-ferramentas">
               {/* na edição, a visão, o agrupamento e os filtros ficam aqui; na arte, na Dock (#521) */}
-              {!noQuadro && (
+              {edicao && (
                 <>
                   {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
                   <span className="prod-visoes">
@@ -2256,12 +2228,12 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
                 </div>
               )}
             </Vagas>
-            {noQuadro && vista && vistaNasPracas && contas && (
+            {!edicao && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
                 filtros={[
-                  ...(edicao ? [] : [{ id: 'semDesigner', nome: 'sem designer', icone: 'pessoas' as const, n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') }]),
-                  ...((edicao ? editor : designer) ? [{ id: 'meus', nome: 'meus cards', icone: 'estrela' as const, n: contas.meus, ligado: filtros.meus, alternar: () => alternarFiltro('meus') }] : []),
+                  { id: 'semDesigner', nome: 'sem designer', icone: 'pessoas', n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') },
+                  ...(designer ? [{ id: 'meus', nome: 'meus cards', icone: 'estrela' as const, n: contas.meus, ligado: filtros.meus, alternar: () => alternarFiltro('meus') }] : []),
                   { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
                 ]}
                 pracas={{
@@ -2288,14 +2260,13 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
                   linhas={!kanban}
                   card={cardDoQuadro}
                   recusaDeMudar={recusaDeMudar}
-                  mudar={(c, para) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para, { arrasto: true }))}
-                  naEtapa={edicao ? (c, para) => ({ ...c, etapa: para }) : etapa.noArrasto}
+                  mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
+                  naEtapa={etapa.noArrasto}
                   vencidosNaFrente={vencidosNaFrente}
-                  sempreAsTres={edicao}
                   abrir={abrirAProducao}
-                  juntar={edicao ? undefined : { pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
+                  juntar={{ pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
                   pedir={pedir}
-                  aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde={edicao ? 'nas claquetes da pauta destes dias' : 'nem nas entregues há mais tempo'} className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
+                  aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
                   revelar={revelar}
                   cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
@@ -2303,8 +2274,8 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
                 />
               </DockDasProducoes>
             )}
-            {!noQuadro && !kanban && avisoDosFiltros}
-            {!noQuadro && !kanban && (
+            {edicao && !kanban && avisoDosFiltros}
+            {edicao && !kanban && (
               <GruposDasProducoes
                 key={doFiltro}
                 caixa={caixaDosGrupos}
@@ -2321,7 +2292,7 @@ export function Producoes({ topo, edicao = false, edicaoNoQuadro = false, vencid
                 card={(c, forma) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesNosGrupos(c)} abrir={(el) => abrirAProducao(c, el)} forma={forma} />}
               />
             )}
-            {!noQuadro && kanban && (
+            {edicao && kanban && (
             <div
               ref={area}
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}`}

@@ -1,4 +1,4 @@
-/* Protótipo `passada-do-dia` (rascunho com dados inventados): sete mudanças de layout, cada uma com o antes (as telas de
+/* Protótipo `passada-do-dia` (rascunho com dados inventados): seis mudanças de layout, cada uma com o antes (as telas de
    hoje) e o depois (as mesmas telas com a opção nova ligada). As telas são as do app, com o servidor de mentira do
    `servidor.ts`; a troca do antes e depois e das propostas fica na moldura (o manifesto).
    Montar: npm run prototipo -- passada-do-dia */
@@ -20,7 +20,7 @@ import { PAPEIS, TELAS, responderPor } from './servidor';
 const nada = () => {};
 const ROTEIROS = { abrirEscrito: nada, comecarNovo: nada, abrirRoteiro: nada };
 /** A mudança do Hoje de cada proposta. */
-const NO_HOJE: Record<string, PropostaDoHoje> = { colunas: 'primeira-coluna', claquete: 'claquete-uma-vez', equipe: 'barra-na-coluna', botao: 'botao-ao-lado' };
+const NO_HOJE: Record<string, PropostaDoHoje> = { colunas: 'primeira-coluna', claquete: 'claquete-uma-vez', equipe: 'mesma-escala', botao: 'botao-ao-lado' };
 
 /** Só quem cuida da pauta vai ao Montar. */
 const noMontarDaPessoa = (tela: string) => (PAPEIS[TELAS[tela].quem].permissoes as string[]).includes('pauta');
@@ -45,7 +45,6 @@ function Tela({ tela, depois, identidade }: { tela: string; depois: boolean; ide
   const [montando, setMontando] = useState<string | null>(null);
   const irAoHoje = () => setMontando(null);
   const topo = (atual: IdDoCaminho): ReactNode => <Topo tela={tela} atual={atual} identidade={identidade} irAoHoje={irAoHoje} />;
-  if (proposta === 'edicao') return <Producoes edicao edicaoNoQuadro={depois} topo={topo('producoes')} />;
   if (proposta === 'vencidos') return <Producoes vencidosNaFrente={depois} topo={topo('producoes')} />;
   if (proposta === 'campanha') return <PaginaDaCampanha id="verao" nomeEmCima={depois} topo={topo('campanhas')} voltar={nada} />;
   if (montando !== null) return <MontarPauta topo={topo('pauta')} dia={montando} irPara={setMontando} voltar={irAoHoje} pessoa={identidade ?? undefined} />;

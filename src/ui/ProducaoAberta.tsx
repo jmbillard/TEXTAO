@@ -71,6 +71,7 @@ import { ValorDoSeletor } from './ValorDoSeletor';
 import { SeloDaPraca } from './SeloDaPraca';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
@@ -873,6 +874,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const ler = lida?.ler ?? null;
   const hashDoRoteiro = ler?.escrito ? hashDoEnvio(ler.escrito) : ler?.roteiro ? hashDoRoteiroAnexado(ler.roteiro) : '';
   const semAtracao = !card.atracao;
+  const atracaoNaClaquete = !semAtracao && !atracaoAlemDoNome(card.atracao, apelido || card.claquete);
   const tempo = tempoDoRoteiro({ alvo: lida?.roteiro?.duracaoAlvoSeg, modo: lida?.roteiro?.duracaoModo, estimada: lida?.roteiro?.duracaoEstimadaSeg });
   const selo = lida?.roteiro?.selo ?? '';
   const caminhosAbertos = abertas.has('caminhos') || semAtracao;
@@ -1581,12 +1583,15 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                   {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} comSelo={false} /> : 'Sem claquete'}
                 </GrifoDaPrioridade>
               </TituloDoCard>
+              {/* a atração que a claquete já diz não se repete: quem muda vê o convite, e quem só vê, nada */}
+              {(podeNoCard || !atracaoNaClaquete) && (
               <div className="cu-cab-atracao">
               <span className="cu-pessoa-lugar">
-                <ValorDoSeletor valor={semAtracao ? '' : card.atracao} convite={podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={card.atracao || undefined} />
+                <ValorDoSeletor valor={semAtracao || atracaoNaClaquete ? '' : card.atracao} convite={atracaoNaClaquete ? 'mudar a atração' : podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={card.atracao || undefined} />
               </span>
               {menuDaAtracao(menu === 'atracao')}
               </div>
+              )}
             </ComPosterDoFilme>
             {/* #441: o Filme, só na sessão de filme: embaixo do pôster, e some ao rolar */}
             {lida?.sessaoDeFilme && (

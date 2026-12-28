@@ -162,8 +162,6 @@
 @media (max-width: 700px) {
   .hoje-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hoje-numero { padding: 10px 16px 12px; }
-  .hoje-numero:nth-child(3) { box-shadow: 0 -1px 0 var(--regua); }
-  .hoje-numero:nth-child(4) { box-shadow: -1px 0 0 var(--regua), 0 -1px 0 var(--regua); }
   .hoje-curta { padding: 12px 16px; min-height: 44px; }
   .hoje-pessoa { padding: 10px 16px; }
   .hoje-equipe-total { padding: 10px 16px 12px; }
@@ -444,19 +442,12 @@
 }
 
 /* ---------- as propostas do protótipo passada-do-dia (cada uma à parte, no data-propostas da página) ---------- */
-/* a barrinha d'A equipe hoje numa coluna só, à direita, na altura do nome, para comparar as pessoas de uma olhada; o zero
-   na cor apagada */
-[data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra i[style*='width: 0%'] { display: none; }
-[data-propostas~='barra-na-coluna'] .prod-carga [data-zero] b { font-weight: 400; color: var(--tinta3); }
-@media (min-width: 701px) {
-  [data-propostas~='barra-na-coluna'] .hoje-pessoa { position: relative; }
-  [data-propostas~='barra-na-coluna'] .hoje-pessoa-nome { padding-right: 132px; }
-  /* 10 de recuo e metade da linha do nome (14px/1.35), menos metade da barra */
-  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra { position: absolute; top: calc(10px + (14px * 1.35 - 6px) / 2); right: var(--recuo-do-cartao); width: 120px; height: 6px; }
-}
+/* A equipe hoje: a barrinha numa linha dela, embaixo da conta, na escala da pessoa mais carregada; todas começam no mesmo
+   ponto. O zero na cor apagada */
+[data-propostas~='mesma-escala'] .prod-carga [data-zero] b { font-weight: 400; color: var(--tinta3); }
+[data-propostas~='mesma-escala'] .hoje-pessoa .prod-carga { row-gap: 7px; }
+[data-propostas~='mesma-escala'] .hoje-pessoa .prod-barra { flex: 0 0 100%; box-sizing: border-box; padding-right: max(0px, 100% - 300px); gap: 0; height: 6px; border-radius: 0; background: transparent; }
 @media (max-width: 700px) {
-  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-carga { row-gap: 6px; }
-  [data-propostas~='barra-na-coluna'] .hoje-pessoa .prod-barra { flex: 0 0 100%; height: 6px; }
   /* o botão sozinho no item fica à direita do texto, centrado, no mesmo tamanho do dedo */
   [data-propostas~='botao-ao-lado'] .prod-card.item:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar):only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes'; }
   [data-propostas~='botao-ao-lado'] .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar):only-child) { align-self: center; margin-top: 0; }

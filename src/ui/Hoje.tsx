@@ -12,12 +12,14 @@ import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { atracaoAlemDoNome } from '../modelo/claquete';
+import { semPracaNoComeco } from '../modelo/pracas';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo, horaCurta } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
-import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, repeteAClaquete, useEtapaDoCard } from './Producoes';
+import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
@@ -153,7 +155,9 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
   const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${agoraSemRodeio(mexido)}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
-  const atracao = repeteAClaquete(r.atracao, r.claquete) ? '' : [r.atracao, r.praca].filter(Boolean).join(' · ');
+  // a atração e a praça só quando o título do item não as diz
+  const titulo = nome || r.titulo;
+  const atracao = [atracaoAlemDoNome(r.atracao, titulo), titulo.split(/\s+/).includes(r.praca) || semPracaNoComeco(titulo) !== titulo ? '' : r.praca].filter(Boolean).join(' · ');
   return (
     <div
       className="prod-card item hoje-roteiro"
@@ -303,8 +307,9 @@ function comQuem(t: PessoaDaEquipe['trabalho']): string {
 
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
     (de folga, na cor do atraso) com quem ela divide cards, e a carga, a mesma peça da cabeça dos grupos das
-    Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). */
-export function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
+    Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). Com a `escala`, a barrinha compara a carga
+    com a da pessoa mais carregada. */
+export function PessoaNaEquipe({ p, escala }: { p: PessoaDaEquipe; escala?: number }) {
   const fora = foraHoje(p.hoje);
   const com = comQuem(p.trabalho);
   return (
@@ -320,7 +325,7 @@ export function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
           {com && <span className="hoje-pessoa-com">· {com}</span>}
         </small>
       </span>
-      <CargaNaBarra carga={p.carga} trabalho={p.trabalho} />
+      <CargaNaBarra carga={p.carga} trabalho={p.trabalho} escala={escala} />
     </div>
   );
 }
@@ -386,7 +391,8 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
       id={i.id}
       titulo={i.titulo}
       estado={i.estado}
-      etiqueta={i.unidade && <span className="hoje-chegou">{plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
+      // o título que já diz o que se conta ("Produções", "Novidades nas Pessoas") leva só o número
+      etiqueta={i.unidade && <span className="hoje-chegou">{[i.unidade.um, i.unidade.varios].some((u) => nomeComparavel(i.titulo).split(' ').includes(nomeComparavel(u))) ? i.n : plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
       botao={ir && <IrAoAtalho rotulo="Ver" descricao={i.ver} ir={() => ir(i.ir)} />}
     >
       {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-pendencias-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
@@ -587,9 +593,9 @@ export interface RoteirosNoHoje {
 }
 
 /** As mudanças de layout do protótipo `passada-do-dia`, cada uma à parte: A equipe hoje e as Ausências dos produtores na
-    primeira coluna; em Hoje na edição, a claquete uma vez só; a barrinha da equipe numa coluna; e, no celular, o botão
-    ao lado do texto do item. */
-export type PropostaDoHoje = 'primeira-coluna' | 'claquete-uma-vez' | 'barra-na-coluna' | 'botao-ao-lado';
+    primeira coluna; em Hoje na edição, a claquete uma vez só; a barrinha da equipe na mesma escala para todos; e, no
+    celular, o botão ao lado do texto do item. */
+export type PropostaDoHoje = 'primeira-coluna' | 'claquete-uma-vez' | 'mesma-escala' | 'botao-ao-lado';
 const SEM_PROPOSTAS: readonly PropostaDoHoje[] = [];
 /** O arranjo numa coluna só (hoje.css). */
 const NUMA_COLUNA = '(max-width: 767px)';
@@ -892,6 +898,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   // os do Produtor do design (#274)
   const equipe = lido?.equipe ?? [];
+  // a escala das barrinhas: a maior carga da equipe inteira, a mesma com a busca ligada
+  const maiorCarga = propostas.includes('mesma-escala') ? Math.max(1, ...equipe.map((p) => p.carga.andamento)) : undefined;
   const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
   const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
   /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está de folga. */
@@ -913,9 +921,12 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   // os do Produtor da edição (#275)
   const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
-  // a claquete atrasada e sem editor já tem o Distribuir na linha dela: sai do Sobrou
-  const comDistribuir = new Set(propostas.includes('claquete-uma-vez') ? daEdicao.filter((a) => !a.curta && !a.editor).map((a) => a.card.id) : []);
-  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao) && !comDistribuir.has(x.producao));
+  // a claquete atrasada que já diz "sem editor" na linha dela sai do Sobrou; o Distribuir, um só, fica no Sobrou ou, sem
+  // ele, na primeira dessas linhas
+  const umaVez = propostas.includes('claquete-uma-vez');
+  const jaDizSemEditor = new Set(umaVez ? daEdicao.filter((a) => !a.curta && !a.editor).map((a) => a.card.id) : []);
+  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao) && !jaDizSemEditor.has(x.producao));
+  const comDistribuir = sobrou.length ? undefined : [...jaDizSemEditor][0];
   const amanha = lido?.amanha ?? null;
   const ausencias = (lido?.ausencias ?? []).filter((a) => casaAAusencia(a, busca));
   // o No ar hoje do Convidado liberado (#276), sem o card apagado no card aberto
@@ -942,13 +953,11 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {a.noAr && <span className="hoje-noar">no ar hoje</span>}
           </>
         ),
-        antesDosBotoes: montar && comDistribuir.has(a.card.id) && <IrAoAtalho rotulo="Distribuir" descricao={`Distribuir ${a.card.claquete} no Montar a pauta de hoje`} ir={() => montar(hojeDaPauta)} />,
+        antesDosBotoes: montar && comDistribuir === a.card.id && <IrAoAtalho rotulo="Distribuir" descricao="Distribuir as claquetes sem editor no Montar a pauta de hoje" ir={() => montar(hojeDaPauta)} />,
       }}
     />
   );
-  const umaVez = propostas.includes('claquete-uma-vez');
-  const atrasadaNaEdicao = (a: AtrasadaNaEdicao) =>
-    !a.curta ? itemDaEdicao(a) : umaVez ? <LinhaCurta c={a.card} onde={a.curta} abre ir={(el) => abrir(a.card, el)} /> : <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} />;
+  const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
 
   const chegouEm = (c: CardDaProducao) => quandoChegou(extras[c.id]?.entradaEm, hoje);
   const item = (c: CardDaProducao) => (
@@ -1161,13 +1170,15 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     }
     if (id === 'edicao') {
+      const semEditor = sobrou.length + jaDizSemEditor.size;
       const nomesQueSobraram = sobrou.map((x) => apelidoDaProducao(x.producao) || x.claquete);
       const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
       // a linha do que sobrou abre e fecha a vaga dela junto com as atrasadas
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
-      const n = umaVez ? new Set([...daEdicao.map((a) => a.card.id), ...sobrou.map((x) => x.producao)]).size : daEdicao.length + (sobrou.length ? 1 : 0);
+      // cada claquete uma vez, a atrasada e a que sobrou
+      const n = new Set([...daEdicao.map((a) => a.card.id), ...sobrou.map((x) => x.producao)]).size;
       return (
-        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length + comDistribuir.size ? `, ${sobrou.length + comDistribuir.size} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${semEditor ? `, ${semEditor} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas
               itens={linhas}
@@ -1356,7 +1367,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           )}
           <ul className="hoje-lista">
             <Vagas itens={daEquipe} chave={(p) => p.email} como="li" vazio={!lido ? null : !contouAEquipe ? naoContou : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>ninguém na escala da arte</Vazio>}>
-              {(p) => <PessoaNaEquipe p={p} />}
+              {(p) => <PessoaNaEquipe p={p} escala={maiorCarga} />}
             </Vagas>
           </ul>
         </GrupoDoHoje>

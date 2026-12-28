@@ -2,7 +2,8 @@
 // A checagem do protótipo (#446): o protótipo é montado com as peças reais do app, e o que ainda não existe é peça
 // nova, marcada. Falha quando:
 // - um arquivo fora de `novas/` importa de fora de `src/ui`, da base (`prototipos/base`) e do próprio protótipo (o
-//   `import type` pode vir de qualquer canto de `src`; os pacotes, só o React);
+//   `import type` pode vir de qualquer canto de `src`; os pacotes, só o React). Com um servidor.ts (o servidor de mentira), os `.ts` do protótipo também usam as funções de
+//   `src/modelo`: os dados inventados saem das mesmas regras do app; a tela (`.tsx`) continua só com as peças;
 // - um arquivo fora de `novas/` desenha à mão: `style`, `<svg>`, `<style>`, CSS próprio, `className` montado numa
 //   expressão ou com uma classe que não existe no CSS do app (`src/**/*.css`);
 // - um arquivo de `novas/` exporta algo que não passa por `pecaNova(...)` (a peça sem a marca), ou o CSS dele tem
@@ -48,6 +49,7 @@ export function checarPrototipo(dir, { raiz = RAIZ, classes = classesDoApp(raiz)
   const problemas = [];
   const srcUi = join(raiz, 'src', 'ui');
   const src = join(raiz, 'src');
+  const comServidor = existsSync(join(dir, 'servidor.ts'));
   const base = join(raiz, 'prototipos', 'base');
   const novas = join(dir, 'novas');
   for (const precisa of ['main.tsx', 'manifesto.json']) if (!existsSync(join(dir, precisa))) problemas.push(`falta o ${precisa} do protótipo`);
@@ -74,7 +76,7 @@ export function checarPrototipo(dir, { raiz = RAIZ, classes = classesDoApp(raiz)
         if (!nova || !dentro(alvo, novas)) problemas.push(`${rel}: importa o CSS "${de}" (só a peça nova traz CSS, de dentro de novas/)`);
         continue;
       }
-      const ok = dentro(alvo, srcUi) || dentro(alvo, dir) || dentro(alvo, base) || (tipo && dentro(alvo, src));
+      const ok = dentro(alvo, srcUi) || dentro(alvo, dir) || dentro(alvo, base) || (tipo && dentro(alvo, src)) || (comServidor && ext === '.ts' && dentro(alvo, join(src, 'modelo')));
       if (!ok) problemas.push(`${rel}: importa "${de}", fora de src/ui, da base e do protótipo`);
     }
     if (nova) {

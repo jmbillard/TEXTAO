@@ -50,10 +50,8 @@ export interface PropsDoQuadro {
   mudarEscolha: (e: EscolhaDoQuadro, guardar: boolean) => void;
   ordem: OrdemDosCards;
   mudarOrdem: (o: OrdemDosCards) => void;
-  /** na Produzindo, os dias vencidos primeiro e depois hoje, amanhã e os seguintes */
+  /** na Produzindo, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes */
   vencidosNaFrente?: boolean;
-  /** as três etapas sempre à vista, também sem card nenhum (a edição: são o estado dela), sem o "Separar em etapas" */
-  sempreAsTres?: boolean;
   /** a Lista: as mesmas colunas, uma embaixo da outra, com o card em linha */
   linhas?: boolean;
   /** quem vê os associados lado a lado: o associado embaixo do primeiro, um bloco só */
@@ -236,8 +234,9 @@ const SETA_QUE_SOBE = (
 );
 
 /** Ordenar pela data (#520): a ação do menu ⋮ que põe os cards da coluna na ordem da data uma vez (a ordem continua
-    livre), crescente ou decrescente. */
-export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string }) {
+    livre), crescente ou decrescente. Com os `vencidosNaFrente` (a Produzindo), o sentido é o do calendário, e quem não
+    escolheu está no crescente. */
+export function OrdenarPelaData({ sentido, ordenar, rotulo, vencidosNaFrente = false }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string; vencidosNaFrente?: boolean }) {
   return (
     <SeletorComIcones
       className="quadro-ordenar"
@@ -245,10 +244,10 @@ export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentid
       rotulo={rotulo}
       dado="sentido"
       opcoes={[
-        { id: 'decresc', nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} />, dica: 'Decrescente: o mais perto de hoje primeiro' },
-        { id: 'cresc', nome: 'Crescente', icone: SETA_QUE_SOBE, dica: 'Crescente: o mais longe primeiro' },
+        { id: 'decresc', nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} />, dica: vencidosNaFrente ? 'Decrescente: o prazo mais longe primeiro' : 'Decrescente: o mais perto de hoje primeiro' },
+        { id: 'cresc', nome: 'Crescente', icone: SETA_QUE_SOBE, dica: vencidosNaFrente ? 'Crescente: o prazo mais antigo primeiro' : 'Crescente: o mais longe primeiro' },
       ]}
-      escolhida={sentido ?? 'decresc'}
+      escolhida={sentido ?? (vencidosNaFrente ? 'cresc' : 'decresc')}
       escolher={ordenar}
     />
   );
@@ -271,6 +270,7 @@ interface MenuDaColunaProps {
   /** o subgrupo desta coluna: as opções (a Etapa só sem as etapas automáticas) e a escolhida (null: nenhum) */
   subgrupo?: { opcoes: readonly SubgrupoDoMenu[]; escolhida: Subgrupo; escolher: (s: Subgrupo) => void };
   sentido?: Sentido;
+  vencidosNaFrente?: boolean;
   ordenar: (s: Sentido) => void;
   atracoes: { id: string; nome: string; n: number }[];
   /** as atrações marcadas; ausente, todas */
@@ -281,7 +281,7 @@ interface MenuDaColunaProps {
 /** O menu ⋮ da coluna (#520, substitui o botão do tamanho): o `BalaoDeEscolha` do app com o "Separar em etapas
     automaticamente" (o `Interruptor`), o subgrupo da coluna (a `EscolhaNoBalao` com ícones; "Nenhum" desliga), a
     ordem pela data e as atrações da coluna para marcar e desmarcar; no pé, "Todas as atrações". */
-export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
+export function MenuDaColuna({ nome, separar, subgrupo, sentido, vencidosNaFrente, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const todas = atracoes.map((a) => a.id);
   const agora = marcadas ?? todas;
@@ -337,6 +337,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
                   <OrdenarPelaData
                     rotulo={`Ordenar ${nome} pela data`}
                     sentido={sentido}
+                    vencidosNaFrente={vencidosNaFrente}
                     ordenar={(s) => {
                       setAncora(null);
                       ordenar(s);
@@ -783,7 +784,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   /* ---------- as colunas à vista ---------- */
   const conjuntoNoAr = noAr ? noAr.de.slice(0, noAr.de.lastIndexOf('/')) : null;
-  const colunasDe = (j: ConjuntoDoQuadro) => (p.sempreAsTres ? colunasDoConjunto(cardsDe(j), { noAr: true }) : colunasDoConjunto(cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id }));
+  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
   const vistos = p.aviso ? [] : conjuntos.map((j) => ({ j, colunas: colunasDe(j) })).filter((x) => x.colunas.length);
   const idsVistos = vistos.map((x) => x.j.id);
   const precisaMontar = (cards: readonly CardDaProducao[]) => cards.some((c) => c.id === p.revelar || c.id === p.cardAberto);
@@ -969,9 +970,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             )}
             <MenuDaColuna
               nome={nome}
-              separar={p.sempreAsTres ? undefined : { ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
+              separar={{ ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
               subgrupo={{ opcoes: subgruposDoMenu(escolha, j.id), escolhida: subgrupo, escolher: (s) => p.mudarEscolha(escolherOSubgrupo(escolha, j.id, col.id, s), true) }}
               sentido={ordem.sentido}
+              vencidosNaFrente={vencidosNaFrente}
               ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje, vencidosNaFrente))}
               atracoes={atracoesDaColuna(col.cards)}
               marcadas={marcadas}

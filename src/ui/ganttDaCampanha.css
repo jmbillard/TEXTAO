@@ -161,7 +161,12 @@
   .gantt[data-nome='em-cima'] .gantt-rolo { container: gantt-rolo / inline-size; }
   .gantt[data-nome='em-cima'] .gantt-trilho { --nome: 0px; }
   .gantt[data-nome='em-cima'] .gantt-grade > span:first-child { box-shadow: none; }
-  .gantt[data-nome='em-cima'] .gantt-canto { width: 0; padding: 0; overflow: hidden; box-shadow: none; }
+  .gantt[data-nome='em-cima'] .gantt-canto { display: none; }
+  /* por pessoa, a faixa do nome também tem a carga do dia: o título dela fica numa faixa em cima dos meses */
+  .gantt[data-nome='em-cima'] [data-agrupamento='pessoa'] .gantt-canto { display: flex; grid-row: 1; grid-column: 1 / -1; justify-self: start; box-sizing: border-box; width: 100cqi; padding: 8px 12px 0; box-shadow: none; }
+  .gantt[data-nome='em-cima'] [data-agrupamento='pessoa'] .gantt-dias { grid-template-rows: auto auto auto; }
+  .gantt[data-nome='em-cima'] [data-agrupamento='pessoa'] .gantt-mes { grid-row: 2; }
+  .gantt[data-nome='em-cima'] [data-agrupamento='pessoa'] :is(.gantt-dia, .gantt-semana) { grid-row: 3; }
   /* a faixa do nome fica por cima da linha de hoje, que só corre pelas barras */
   .gantt[data-nome='em-cima'] .gantt-linha { z-index: auto; grid-template-rows: auto auto; padding-bottom: 8px; }
   .gantt[data-nome='em-cima'] .gantt-linha > * { grid-row: 2; }

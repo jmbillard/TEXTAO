@@ -72,7 +72,8 @@ export const comONomeDaEtapa = (col: ColunaDoQuadro, buscando: boolean): boolean
 export interface OrdemDaColuna {
   livre?: string[];
   sentido?: Sentido;
-  /** a data mais antiga primeiro: os dias vencidos, hoje, amanhã e os seguintes (não se guarda: vem da coluna) */
+  /** a ordem pela data de verdade, a mais antiga primeiro: os dias vencidos, hoje, amanhã e os seguintes (não se guarda:
+      vem da coluna) */
   vencidosNaFrente?: boolean;
 }
 
@@ -90,21 +91,22 @@ const instante = (iso: string) => Date.parse(SO_O_DIA.test(iso) ? `${iso}T12:00:
 /** Os cards na ordem da data. O decrescente vai do mais perto de hoje ao mais longe, dos dois lados (o que entrou por
     último primeiro; o prazo mais perto primeiro); o crescente, o contrário. Sem data, sempre no fim. Na mesma data, a
     ordem dos cards (`ordemDosCards`), e não a da lista que chegou: a vaga de chegada do arrasto (o card posto no fim da
-    lista) fica no lugar em que o card fica depois de largado. */
+    lista) fica no lugar em que o card fica depois de largado. Com os `vencidosNaFrente`, o sentido é o do calendário: o
+    crescente (o de quem não escolheu) começa na data mais antiga, e o decrescente, na mais longe. */
 export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido | undefined, hoje: string, vencidosNaFrente = false): CardDaProducao[] {
   const agora = Date.parse(`${hoje}T23:59:59-03:00`);
   const perto = (c: CardDaProducao) => {
     const d = dataDoCard(c);
     if (!d) return null;
     const t = instante(d);
-    // com os vencidos na frente, a data mais antiga primeiro: os vencidos, hoje, amanhã e os seguintes
-    return !vencidosNaFrente && t <= agora ? t : 2 * agora - t;
+    return vencidosNaFrente || t <= agora ? t : 2 * agora - t;
   };
+  const crescente = vencidosNaFrente ? sentido !== 'decresc' : sentido === 'cresc';
   return [...cards].sort((a, b) => {
     const x = perto(a);
     const y = perto(b);
     if (x === null || y === null) return x === null ? (y === null ? ordemDosCards(a, b) : 1) : -1;
-    return (sentido === 'cresc' ? x - y : y - x) || ordemDosCards(a, b);
+    return (crescente ? x - y : y - x) || ordemDosCards(a, b);
   });
 }
 
