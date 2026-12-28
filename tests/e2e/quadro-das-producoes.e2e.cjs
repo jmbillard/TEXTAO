@@ -1997,18 +1997,19 @@ async function osAcertosDaRevisao() {
   try {
     const CLAQUETE = 'Copa dos Campeões de Bairro e Convidados Especiais 20/12';
     const ARTE = 'VINHETA DE ABERTURA DA GRANDE FINAL DA COPA DOS CAMPEÕES DE BAIRRO COM OS CONVIDADOS ESPECIAIS DA NOITE';
-    const ajustar = (v) => {
+    // no quadro o Show leva o pôster (`filme`); no card aberto, não, para a atração seguir editável
+    const ajustar = (v, comPoster) => {
       if (!v || typeof v !== 'object') return v;
       if (v.claquete?.startsWith?.('Festa na Praça')) v.claquete = CLAQUETE;
-      if (v.claquete?.startsWith?.('Show da Noite') && 'etapa' in v) Object.assign(v, { filme: true, atracao: 'O Farol', atracaoDoFilme: true });
-      Object.values(v).forEach(ajustar);
+      if (v.claquete?.startsWith?.('Show da Noite') && 'etapa' in v) Object.assign(v, { filme: comPoster, atracao: 'O Farol', atracaoDoFilme: true });
+      Object.values(v).forEach((x) => ajustar(x, comPoster));
       return v;
     };
     const abrirAjustado = async (contexto, quem) => {
       const t = await abrir(m.navegador, m.url, { colorScheme: 'light', ...contexto }, undefined, quem);
       await t.ctx.route((u) => u.pathname === '/api/producoes/por-praca' || u.pathname === '/api/producoes/aberta', async (r) => {
         const res = await r.fetch();
-        await r.fulfill({ response: res, json: ajustar(await res.json()) });
+        await r.fulfill({ response: res, json: ajustar(await res.json(), r.request().url().includes('por-praca')) });
       });
       await t.p.reload();
       await pronto(t.p);
@@ -2073,7 +2074,7 @@ async function osAcertosDaRevisao() {
       assert.deepEqual(cortados, [], 'o nome das colunas inteiro');
       await p.locator('.prod-card', { hasText: 'Show da Noite' }).locator('.prod-claquete').tap();
       const painel = p.getByRole('dialog');
-      await painel.locator('.cu-texto-revisao').waitFor();
+      await painel.locator('.cu-cab-atracao button:not([disabled])').first().waitFor();
       await assentou(p);
       await painel.locator('.cu-cab-atracao button').first().tap();
       await p.locator('input:focus, [role="listbox"]').first().waitFor();

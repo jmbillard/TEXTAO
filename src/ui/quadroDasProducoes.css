@@ -167,13 +167,9 @@
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pe { grid-area: pe; margin-top: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-block: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-artes { grid-area: lista; }
-/* na Lista, o selo da praça na sua coluna, no meio da altura da claquete com a atração: a mesma linha da bolinha e da barra */
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-titulo { display: contents; }
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-etapa { grid-column: 1; margin-right: 8px; }
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-claquete { grid-column: 2; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-sigla { grid-column: 3; grid-row: 1 / span 4; align-self: center; margin-left: 8px; }
-.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca > :not(.prod-leve-titulo, :empty) { grid-column: 1 / 3; justify-self: start; margin-top: 4px; }
+/* na Lista, o selo da praça no canto direito da claquete com a atração, no meio da altura: a mesma linha da barra */
+.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca:has(.prod-leve-sigla) { position: relative; justify-content: center; padding-right: 52px; }
+.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-sigla { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 @media (max-width: 760px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(96px, 130px); grid-template-areas: 'pilulas pilulas' 'cabeca artes' 'pe pe' 'lista lista'; }
 }
