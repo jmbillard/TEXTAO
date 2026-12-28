@@ -54,15 +54,16 @@ button, select { font: inherit; color: inherit; }
 @media (max-width: 1100px) { .mb-alt-rot { display: none; } }
 
 /* ---------- as propostas (manifesto.propostas): a escolha da proposta e do caso, e a frase dela ---------- */
-html.com-propostas { --barra: 70px; }
-.com-propostas .mb { flex-wrap: wrap; gap: 0 12px; align-content: center; }
-.mb-propostas { order: 9; flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-width: 0; height: 30px; }
+/* a barra tem a altura do que está nela (`medirBarra`): a frase aparece inteira em qualquer janela */
+.com-propostas .mb { height: auto; min-height: 38px; flex-wrap: wrap; gap: 4px 12px; padding-block: 5px; }
+.mb-propostas { order: 9; flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mb-propostas select { flex: none; max-width: 46vw; border: 1px solid var(--borda2); background: var(--painel); color: var(--texto); border-radius: 5px; padding: 2px 6px; font-size: 11px; }
-.mb-nota { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 11.5px; }
-@media (max-width: 760px) {
-  html.com-propostas { --barra: 124px; }
-  .mb-propostas { height: auto; flex-wrap: wrap; gap: 6px 8px; padding: 4px 0; }
-  .mb-nota { flex: 1 0 100%; white-space: normal; font-size: 11px; line-height: 1.35; }
+.mb-nota { min-width: 0; color: var(--texto); font-size: 11.5px; line-height: 1.4; }
+.mb-nota-geral { display: block; color: var(--suave); }
+.mb-nota-geral:empty { display: none; }
+@media (max-width: 1100px) {
+  .mb-propostas { flex-wrap: wrap; gap: 6px 8px; }
+  .mb-nota { flex: 1 0 100%; font-size: 11px; line-height: 1.35; }
 }
 
 /* ---------- bancada ---------- */
@@ -115,7 +116,7 @@ html.este .bancada { padding: 0; display: block; }
 <header class="mb" id="barra" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos, com o Alt: [ ] alternativas · T tema · N peças novas · R girar 90° · 0 este aparelho · 1–3 celular, tablet, computador · 4 os três · Esc este aparelho">
   <div class="mb-nome"><span class="mb-selo">PROTÓTIPO</span><h1 id="nome"></h1></div>
   <div class="mb-grupo" id="grupo-alt" role="group" aria-label="Alternativas" hidden><div class="chips" id="alts"></div><span class="mb-alt-rot" id="alt-rot"></span></div>
-  <div class="mb-propostas" id="propostas" role="group" aria-label="Proposta" hidden><select id="proposta" aria-label="Proposta"></select><select id="caso" aria-label="Caso"></select><span class="mb-nota" id="nota"></span></div>
+  <div class="mb-propostas" id="propostas" role="group" aria-label="Proposta" hidden><select id="proposta" aria-label="Proposta"></select><select id="caso" aria-label="Caso"></select><span class="mb-nota"><span id="nota"></span><span class="mb-nota-geral" id="nota-geral"></span></span></div>
   <button class="mb-mais" id="mais" aria-expanded="false" aria-controls="extras" aria-label="Tema e aparelho" title="Tema e aparelho">⋯</button>
   <div id="extras">
     <div class="mb-grupo" role="group" aria-label="Tema"><span class="seg" id="seg-tema"><button data-tema="claro">claro</button><button data-tema="escuro">escuro</button><button data-tema="ambos">ambos</button></span></div>
@@ -209,6 +210,9 @@ function iniciar() {
   if (PROPOSTAS.length) {
     document.documentElement.classList.add('com-propostas');
     document.getElementById('propostas').hidden = false;
+    const medirBarra = () => document.documentElement.style.setProperty('--barra', document.getElementById('barra').offsetHeight + 'px');
+    new ResizeObserver(medirBarra).observe(document.getElementById('barra'));
+    medirBarra();
     document.getElementById('proposta').innerHTML = PROPOSTAS.map((p) => `<option value="${p.id}">${esc(p.rotulo)}</option>`).join('');
     document.getElementById('proposta').addEventListener('change', (e) => { const p = PROPOSTAS.find((x) => x.id === e.target.value); mudar({ tela: `${p.id}/${p.casos[0].id}`, cena: null }); });
     document.getElementById('caso').addEventListener('change', (e) => mudar({ tela: e.target.value, cena: null }));
@@ -377,8 +381,9 @@ function rotularPropostas() {
   const caso = document.getElementById('caso');
   caso.innerHTML = p.casos.map((c) => `<option value="${p.id}/${c.id}">${esc(c.rotulo)}</option>`).join('');
   caso.value = M.tela.includes('/') ? M.tela : `${p.id}/${p.casos[0].id}`;
-  const nota = document.getElementById('nota');
-  nota.textContent = nota.title = p.nota || '';
+  document.getElementById('nota').textContent = p.nota || '';
+  // o que o "antes" tem de diferente do app de hoje, só com ele na tela
+  document.getElementById('nota-geral').textContent = ALTS[0] && M.alt === ALTS[0].id ? MANIFESTO.notaGeral || '' : '';
 }
 function rotular() {
   rotularPropostas();

@@ -64,15 +64,17 @@ const ajudaDasConexoes = ({ trello, teable }: { trello: boolean; teable: boolean
   ]
     .filter(Boolean)
     .join(' ');
+const comoSeBusca = (tabela: string) => [tabela, TABELAS_DO_TEABLE.find((x) => x.nome === tabela)?.titulo];
 const COMO_A_TABELA: Record<string, string> = { variavel: 'pelo id do Portainer', lembrado: 'pelo id (renomeada no Teable)', nome: 'achada pelo nome' };
 
-export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
-  // a passada das telas: à vista, só a tabela com problema; as outras abrem no "ver tudo"
-  const guardaAsCertas = usePassada('sistema');
+export function SecaoDasConexoes({ conexoes, busca = '', podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; busca?: string; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
+  // a passada das telas: as tabelas abrem no "ver tudo" (as com problema primeiro; o que há com elas, o aviso do topo já
+  // diz), e a busca mostra a que ela acha
+  const guardadas = usePassada('sistema');
   const [todas, setTodas] = useState(false);
   const comProblema = (nome: string) => conexoes.avisos.some((a) => a.tabela === nome);
-  const aVista = guardaAsCertas ? conexoes.tabelas.filter((t) => comProblema(t.nome)) : conexoes.tabelas;
-  const certas = guardaAsCertas ? conexoes.tabelas.filter((t) => !comProblema(t.nome)) : [];
+  const emOrdem = [...conexoes.tabelas].sort((a, b) => Number(comProblema(b.nome)) - Number(comProblema(a.nome)));
+  const aVista = !guardadas ? conexoes.tabelas : todas ? emOrdem : busca.trim() ? emOrdem.filter((t) => casaComABusca(busca, ...comoSeBusca(t.nome))) : [];
   const linhas = (tabelas: typeof conexoes.tabelas) =>
     tabelas.map((t) => {
       const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
@@ -97,7 +99,7 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
       ajuda={ajudaDasConexoes(tem)}
       cor={conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}
       resumo={resumo}
-      extra={certas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
+      extra={guardadas && conexoes.tabelas.length > 0 && <VerTudo aberto={todas} alternar={() => setTodas((v) => !v)} />}
     >
       {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
       {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
@@ -136,15 +138,12 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
           )}
         </div>
       )}
-      <Vagas itens={aVista.length || (todas && certas.length) ? ['tabelas'] : []} chave={(k) => k}>
+      <Vagas itens={aVista.length ? ['tabelas'] : []} chave={(k) => k}>
         {() => (
           <div className="cfg-parte">
             <h3>Tabelas da base</h3>
             <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
               {linhas(aVista)}
-              <Vagas itens={todas && certas.length ? ['certas'] : []} chave={(k) => k}>
-                {() => linhas(certas)}
-              </Vagas>
             </div>
           </div>
         )}
@@ -490,12 +489,13 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
   const [verTudoBanco, setVerTudoBanco] = useState(false);
   const [busca, setBusca] = useBuscaDaTela();
   const { secoes } = e;
-  const ve = (...t: string[]) => casaComABusca(busca, ...t);
+  const ve = (...t: (string | undefined)[]) => casaComABusca(busca, ...t);
+  const proposta = usePassada('sistema');
   // #436: as seções de um conector só existem com ele configurado
   const tem = secoes ? secoesDoSistema(secoes, { demonstracao: ehDemonstracao() }) : null;
   const vistas = secoes && tem
     ? {
-        conexoes: tem.conexoes && ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),
+        conexoes: tem.conexoes && ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.flatMap((t) => (proposta ? comoSeBusca(t.nome) : [t.nome]))),
         banco: !!secoes.banco && ve('banco e backup'),
         virada: tem.virada && ve('pauta no teable virada'),
         // #437: a demonstração ignora as variáveis do stack (não há o que apagar de lá) e não fala de onde elas moram
@@ -509,9 +509,11 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         copia: !!secoes.copiaDosCadastros && ve('cópia dos cadastros teable fila reenvio presa'),
       }
     : null;
+  // a passada das telas: o problema das tabelas é dito uma vez só, no aviso do topo, com o nome de cada uma
+  const outros = proposta && secoes?.conexoes.avisos.length ? errosDoSistema({ ...secoes, conexoes: { ...secoes.conexoes, avisos: [] } }) : null;
   return (
     <>
-      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={resumo} />
+      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={outros ? { ...resumo, destaque: outros.join(' · ') } : resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.trocando} dica="Buscar no sistema ou no histórico" rotulo="Buscar no Sistema" />
       {secoes && <AvisoDoTopo conexoes={secoes.conexoes} />}
       {!secoes || !vistas ? (
@@ -519,7 +521,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
       ) : (
         <div className="cfg-grade">
           {vistas.demo && <DemonstracaoCurta />}
-          {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} podeMudar={!celular} trocar={e.setTrocando} />}
+          {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} busca={busca} podeMudar={!celular} trocar={e.setTrocando} />}
           {vistas.banco && secoes.banco && (
             <SecaoDaConfiguracao
               id="cfg-banco"

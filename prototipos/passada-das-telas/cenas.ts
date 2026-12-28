@@ -1,16 +1,17 @@
 /* As cenas do protótipo: o endereço, quem está usando e as respostas da API, por proposta e caso. */
-import type { Respostas } from '../base/appNoServidorDeMentira';
+import type { PessoaNaSala, Respostas } from '../base/appNoServidorDeMentira';
 import atalhos from './dados/atalhos.json';
 import comum from './dados/comum.json';
 import configuracao from './dados/configuracao.json';
 import fila from './dados/fila.json';
 import revisao from './dados/revisao.json';
-import roteiros from './dados/roteiros.json';
 import sessoes from './dados/sessoes.json';
 
 interface Cena {
   hash: string;
   dados: Respostas;
+  /** quem mais está no roteiro, além de quem usa */
+  naSala?: PessoaNaSala[];
 }
 const cena = (hash: string, quem: keyof typeof comum.pessoas, dados: Respostas): Cena => ({ hash, dados: { ...comum.respostas, 'GET /api/eu': comum.pessoas[quem], ...dados } });
 
@@ -39,8 +40,6 @@ const abertos = (lista: NaLista[]): Respostas => {
 };
 const naFila = (lista: NaLista[]) => cena('#/designer', 'designer', { ...abertos(lista), 'GET /api/roteiros': lista, 'GET /api/roteiros?soSemCard=1': lista, 'GET /api/andamento': fila.andamento, 'GET /api/producoes/agenda': fila.agenda });
 const nosFilmes = (agenda: unknown) => cena('#/filmes', 'nosFilmes', { 'GET /api/filmes/agenda': agenda, 'GET /api/filmes/previas': [] });
-const nosRoteiros = (todos: { roteiros: NaLista[] }) =>
-  cena('#/roteiros', 'admin', { ...abertos(todos.roteiros), 'GET /api/meus-roteiros?area=redator&de=todos': todos, 'GET /api/meus-roteiros': { area: 'redator', nome: 'Bento Aguiar', roteiros: [] }, 'GET /api/roteiros-escritos': roteiros.escritos });
 const naRevisao = (r: typeof revisao.longo) =>
   cena(`#/r/${r.id}`, 'designer', {
     [`GET /api/roteiros/${r.id}`]: r,
@@ -81,9 +80,8 @@ export const CENAS: Record<string, Cena> = {
   'sessoes/comum': nosFilmes(sessoes.comum),
   'sessoes/cheia': nosFilmes(sessoes.cheia),
   'sessoes/vazia': nosFilmes({ ...sessoes.comum, filmes: [] }),
-  'roteiros/comum': nosRoteiros(roteiros.comum),
-  'roteiros/cheia': nosRoteiros(roteiros.cheia),
   'revisao/longo': naRevisao(revisao.longo),
+  'revisao/gente': { ...naRevisao({ ...revisao.longo, aberto: false }), naSala: revisao.naSala },
   'revisao/curto': naRevisao(revisao.curto),
   'sistema/tudo-certo': naConfiguracao('sistema', 'admin'),
   'sistema/com-problema': naConfiguracao('sistema', 'admin', { 'GET /api/configuracao': { ...secoes, conexoes: configuracao.comProblema } }),

@@ -164,34 +164,32 @@ const DA_DECUPAGEM: Linha[] = [
 ];
 const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
 
-/* O lugar do "?" na barra do topo (a passada das telas): a barra (e a cabeça do Comparar, que abre por cima dela) põe o
-   `LugarDosAtalhos`, e o "?" da tela vai para o último que apareceu. Sem lugar, fica no canto. */
-let lugares: HTMLElement[] = [];
-const ouvintesDoLugar = new Set<() => void>();
-const mudarOsLugares = (novos: HTMLElement[]) => {
-  lugares = novos;
-  ouvintesDoLugar.forEach((f) => f());
+/* Quem abre o cartão da tela de fora dela (o menu do perfil): o `Atalhos` que está na tela, o último que entrou. */
+let abridores: (() => void)[] = [];
+const ouvintes = new Set<() => void>();
+const mudarOsAbridores = (novos: (() => void)[]) => {
+  abridores = novos;
+  ouvintes.forEach((f) => f());
 };
-const assinarOLugar = (f: () => void) => {
-  ouvintesDoLugar.add(f);
-  return () => void ouvintesDoLugar.delete(f);
+const ouvirOsAbridores = (f: () => void) => {
+  ouvintes.add(f);
+  return () => void ouvintes.delete(f);
 };
-const useLugarDosAtalhos = () => useSyncExternalStore(assinarOLugar, () => lugares.at(-1) ?? null);
-const registrarOLugar = (el: HTMLElement) => {
-  mudarOsLugares([...lugares, el]);
-  return () => mudarOsLugares(lugares.filter((x) => x !== el));
-};
-
-/** Onde o "?" dos atalhos mora: à esquerda da lupa. */
-export function LugarDosAtalhos() {
-  return usePassada('atalhos') ? <span className="lugar-dos-atalhos" ref={registrarOLugar} /> : null;
-}
+/** Abre os atalhos da tela em que a pessoa está; sem atalhos nela, nada. */
+export const useAbrirOsAtalhos = () => useSyncExternalStore(ouvirOsAbridores, () => abridores.at(-1));
 
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
 export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean; /** o workspace da folha de escrita: o dele vem primeiro */ workspace?: string }) {
   const [aberto, setAberto] = useState(false);
+  // a passada das telas: sem o botão no canto, a linha "Atalhos" do menu do perfil abre o cartão
+  const noMenu = usePassada('atalhos');
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    mudarOsAbridores([...abridores, abrir]);
+    return () => mudarOsAbridores(abridores.filter((x) => x !== abrir));
+  }, []);
   // #628: o cartão leva o foco e, ao fechar, devolve a onde estava
   const cartao = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -236,15 +234,13 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
-  const lugar = useLugarDosAtalhos();
-  const botao = (
-    <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
-      <TextoDaBolinha texto="?" />
-    </button>
-  );
   return (
     <>
-      {lugar ? createPortal(botao, lugar) : botao}
+      {!noMenu && (
+        <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
+          <TextoDaBolinha texto="?" />
+        </button>
+      )}
       {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
       {aberto &&
         createPortal(

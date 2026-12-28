@@ -20,7 +20,6 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BotaoNovoRoteiro } from './BotaoNovoRoteiro';
 import { fraseDoLendo, useComecoDeFora, type ComecoLido } from './ComecarDeFora';
 import { useAoMudar } from './aoVivo';
-import { usePassada } from './passadaDasTelas';
 
 /* "Meus roteiros" do Redator e do Editor (#101): a lista simples, por dia, dos roteiros guardados no PROMeiro em que a
    pessoa é o redator (ou o editor), pelo nome do cadastro ligado ao e-mail dela. Cada roteiro mostra o seu estado no
@@ -129,10 +128,10 @@ const aprovaRoteiro = () => permissoesDeQuemUsa().includes('aprovar-roteiro');
 
 const nomeDoEstado = (id: Estado) => CICLO.find((c) => c.id === id)?.nome ?? '';
 
-/** A trilha curta do ciclo e o nome do estado; `datas`, a dica dos dois (as datas que a ficha não mostra). */
-function EstadoDoCiclo({ ciclo, datas }: { ciclo: CicloDoRoteiro; datas?: string }) {
+/** A trilha curta do ciclo e o nome do estado. */
+function EstadoDoCiclo({ ciclo }: { ciclo: CicloDoRoteiro }) {
   return (
-    <span className="estado-ciclo" title={datas || undefined}>
+    <span className="estado-ciclo">
       <TrilhaDoCiclo ciclo={ciclo} />
       <b className={`estado-nome e-${ciclo.estado}`}>{nomeDoEstado(ciclo.estado)}</b>
     </span>
@@ -244,7 +243,6 @@ const oDeAntesSeIgual = <T,>(antes: T, lido: T): T => (JSON.stringify(antes) ===
 export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false, escrita, descarte }: Props) {
   // o apelido da claquete (#120) aparece no lugar dela: redesenha quando ele muda
   useApelidos();
-  const soAAtual = usePassada('roteiros');
   // "Roteiros" (#189, #231): a aba Meus (só os da pessoa) e a aba Todos (o ciclo de todo mundo, com o "de quem"), só
   // para quem vê os roteiros de todos
   const comEscrita = !!escrita;
@@ -366,13 +364,10 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const contaDasArtes = (r: MeuRoteiro) => (r.nArtes ? plural(r.nArtes, 'arte', 'artes') : '');
   // agruparPorDia devolve os resumos; o ciclo vem do roteiro lido
   const porId = new Map(lidos.map((r) => [r.id, r]));
-  // a passada das telas: só a data da etapa atual; todas, na dica da trilha
   const ficha = (resumo: Resumo) => {
     // o que está saindo (a vaga fechando, #231) já não está na lista: vale o que a vaga guardou
     const r = (porId.get(resumo.id) ?? resumo) as MeuRoteiro;
-    const frases = (lista: CicloDoRoteiro['passos'] = []) => frasesDoCiclo(lista, { trello: temConector('trello') });
-    const todos = frases(r.ciclo?.passos);
-    const passos = soAAtual ? frases(r.ciclo?.passos.filter((p) => p.situacao === 'agora')) : todos;
+    const passos = r.ciclo ? frasesDoCiclo(r.ciclo.passos, { trello: temConector('trello') }) : [];
     return (
       <div className="ficha ficha-minha" data-estado={r.ciclo?.estado} {...abreCom(r)}>
         <span className="ficha-claquete">
@@ -388,7 +383,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
         </span>
         {r.ciclo && (
           <span className="ficha-ciclo">
-            <EstadoDoCiclo ciclo={r.ciclo} datas={soAAtual && todos.length > passos.length ? todos.join('\n') : ''} />
+            <EstadoDoCiclo ciclo={r.ciclo} />
             {passos.length > 0 && (
               <small className="passos-ciclo com-pontos">
                 {passos.map((f) => (

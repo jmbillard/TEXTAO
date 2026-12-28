@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useState } from 'react';
-import { LugarDosAtalhos } from './Atalhos';
 import { BuscaNaLupa } from './BuscaNaLupa';
 
 /*
@@ -102,11 +101,8 @@ export function LupaDoTopo() {
   const ctx = useContext(BuscaCtx);
   const opcoes = ctx?.opcoes;
   return (
-    <>
-      {opcoes && <LugarDosAtalhos />}
-      <span className={`lupa-do-topo${opcoes ? '' : ' sem-busca'}`}>
-        {ctx && opcoes ? <BuscaNaLupa className="lupa-da-barra" valor={ctx.valor} mudar={(v) => ctx.mudar(ctx.dono, v)} ativa={opcoes.ativa} dica={opcoes.dica} rotulo={opcoes.rotulo} /> : <LugarDosAtalhos />}
-      </span>
-    </>
+    <span className={`lupa-do-topo${opcoes ? '' : ' sem-busca'}`} aria-hidden={opcoes ? undefined : true}>
+      {ctx && opcoes && <BuscaNaLupa className="lupa-da-barra" valor={ctx.valor} mudar={(v) => ctx.mudar(ctx.dono, v)} ativa={opcoes.ativa} dica={opcoes.dica} rotulo={opcoes.rotulo} />}
+    </span>
   );
 }

@@ -266,7 +266,13 @@ export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: E
   const turnos = e.veSecao.turnosDaArte;
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos do design');
   // os turnos de plantão (#384): da escala da arte, como os turnos da arte
-  const escalaPrimeiro = usePassada('design');
+  // a passada das telas: a escala antes dos turnos, menos na equipe sem nenhum turno, que começa por eles; decide ao
+  // abrir a página, e o primeiro turno que entra não muda nada de lugar
+  const proposta = usePassada('design');
+  const nTurnos = p?.turnosDaArte.salvo.length;
+  const [semTurnosAoAbrir, setSemTurnosAoAbrir] = useState<boolean | null>(null);
+  if (semTurnosAoAbrir === null && nTurnos !== undefined) setSemTurnosAoAbrir(nTurnos === 0);
+  const escalaPrimeiro = proposta && !semTurnosAoAbrir;
   const escala = <SecaoDaEscalaDaArte key="escala" busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />;
   const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
   return (

@@ -1,33 +1,41 @@
 /* O "depois" da passada das telas (protótipo `passada-das-telas`): só vale com a classe que a peça põe quando a
    proposta está ligada (`usePassada`). */
 
-/* Filmes por sessão: cada faixa com a largura dos filmes dela, e as que cabem ficam na mesma linha */
-.filmes-sessoes.lado-a-lado { flex-flow: row wrap; align-items: flex-start; gap: 18px 24px; }
+/* Filmes por sessão: cada faixa com a largura dos filmes dela, e as que cabem ficam na mesma linha, com os filmes na
+   mesma altura */
+.filmes-sessoes.lado-a-lado { flex-flow: row wrap; align-items: flex-end; gap: 18px 24px; }
 .filmes-sessoes.lado-a-lado > .faixa-sessao { max-width: 100%; }
-/* o título mais largo que os filmes não alarga a faixa deles */
-.filmes-sessoes.lado-a-lado ul { width: fit-content; max-width: 100%; }
+/* o nome da sessão quebra dentro da largura dos filmes, nunca a alarga; a conta fica junto da última palavra */
+.filmes-sessoes.lado-a-lado h3 { display: block; width: 0; min-width: calc(100% - 6px); overflow-wrap: anywhere; }
+.filmes-sessoes.lado-a-lado .faixa-sessao-conta { margin-left: 8px; }
+/* na tela em que só cabe uma sessão pequena por linha, cada uma volta à largura toda, e o nome não quebra à toa */
+@media (max-width: 359px) {
+  .filmes-sessoes.lado-a-lado > .faixa-sessao { width: 100%; }
+  .filmes-sessoes.lado-a-lado h3 { width: auto; }
+}
 
-/* Roteiros por dia: a dica da trilha, uma data por linha */
-.dica-texto { white-space: pre-line; }
-
-/* Revisão: o voltar, o título (que quebra dentro da coluna dele) e o "salvo" na mesma linha; a marca guarda a largura do
-   "salvando", para a troca não requebrar o título */
+/* Revisão: o voltar e o título na mesma linha (ele quebra dentro da coluna dele), e o "salvo" no rodapé, depois do tempo */
 .topo-esq.numa-linha:has(.trilha) { flex-wrap: nowrap; }
-.topo-esq.numa-linha > :is(.aberto-voltar, .marca-de-salvo) { flex: none; }
-.topo-esq.numa-linha > .marca-de-salvo { min-width: 78px; }
+.topo-esq.numa-linha > :is(.aberto-voltar, .salvo, .nota-exemplo) { flex: none; }
+/* a marca guarda a largura do "salvando": a troca não empurra os números */
+.estatisticas .salvo-no-rodape .marca-de-salvo { min-width: 68px; padding: 0; border: 0; gap: 7px; }
+/* com a marca, os números apertam no tablet, e na faixa mais estreita sai a conta de caracteres, para nada ser cortado */
+@media (max-width: 860px) { .estatisticas:has(> .salvo-no-rodape) > span { padding-inline: 8px; } .estatisticas:has(> .salvo-no-rodape) > span:first-child { padding-left: 0; } }
+@media (max-width: 760px) { .estatisticas > .salvo-no-rodape + span { display: none; } }
+@media (max-width: 640px) { .estatisticas:has(> .salvo-no-rodape) > .salvo-no-rodape { display: inline-flex; } }
 
-/* O "?" dos atalhos na barra do topo, à esquerda da lupa: ela e o perfil ficam onde estão. Na tela
-   sem busca, ele fica no lugar guardado da lupa */
-.lugar-dos-atalhos { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; }
-.lugar-dos-atalhos > .botao-atalhos { position: relative; inset: auto; z-index: auto; background: none; box-shadow: none; }
-.cad-topo:has(> .lugar-dos-atalhos) { max-width: none; }
-.cad-topo > .lugar-dos-atalhos { justify-self: end; margin-block: -4px; }
+/* Os atalhos no menu do perfil: a tecla na ponta da linha; no toque não há tecla a mostrar */
+.perfil-link .perfil-tecla { margin-left: auto; padding: 0 6px; border-radius: 5px; background: var(--neutro); font: 500 12px/1.5 var(--teclas); }
+.perfil-link:is(:hover, :focus-visible) .perfil-tecla { background: var(--cartao); }
+@media (pointer: coarse) { .perfil-link .perfil-tecla { display: none; } }
+/* no Comparar, que cobre o perfil, na linha do voltar; no celular, sem ele, como o "?" de hoje */
+.cad-topo > .comparar-atalhos { grid-column: 3; grid-row: 1; justify-self: end; font-size: 14px; }
+@media (max-width: 600px) { .cad-topo > .comparar-atalhos { display: none; } }
 
 @media (max-width: 600px) {
-  /* Fila: sem pendência, o botão sobe para a linha do redator e do editor */
+  /* Fila: sem pendência, o botão sobe para a linha do redator e do editor; o nome longo quebra em duas linhas, e o
+     botão fica no pé, com o recuo dos outros cartões */
   .ficha.acoes-na-linha { grid-template-areas: 'marca claquete claquete' '. gente acoes'; }
-  .ficha.acoes-na-linha > :is(.ficha-gente, .ficha-acoes) { align-self: center; }
-  .ficha.acoes-na-linha > .ficha-gente { flex-direction: column; }
-  .ficha.acoes-na-linha > .ficha-acoes { padding-top: 0; }
-  .lugar-dos-atalhos { display: none; }
+  .ficha.acoes-na-linha > .ficha-gente { flex-direction: column; align-self: center; }
+  .ficha.acoes-na-linha > .ficha-acoes { align-self: end; padding-top: 0; }
 }

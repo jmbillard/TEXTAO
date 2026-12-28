@@ -4,6 +4,7 @@
 import * as Y from 'yjs';
 import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
+import { Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { readSyncMessage, writeSyncStep1 } from 'y-protocols/sync';
 
 const AGORA = Date.parse('2026-12-28T15:00:00Z');
@@ -21,7 +22,17 @@ class RelogioDaCena extends DE_VERDADE {
     endereço e do que foi enviado (a mudança que a tela lê de volta). */
 export type Respostas = Record<string, unknown>;
 let respostas: Respostas = {};
-export const responderCom = (novas: Respostas) => void (respostas = novas);
+/** Quem mais está na sala do roteiro (as bolinhas do topo), além de quem usa. */
+export interface PessoaNaSala {
+  name: string;
+  email: string;
+  color: string;
+}
+let naSala: PessoaNaSala[] = [];
+export const responderCom = (novas: Respostas, pessoas: PessoaNaSala[] = []) => {
+  respostas = novas;
+  naSala = pessoas;
+};
 
 const responder = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
 
@@ -36,6 +47,15 @@ const buscarDeMentira: typeof fetch = async (pedido, init) => {
 
 /** A mensagem da sala que diz o que foi gravado (veja `MSG_GRAVADO` em src/dados/colaboracao.ts). */
 const MSG_GRAVADO = 4;
+const MSG_PRESENCA = 1;
+
+const presencaDe = (user: PessoaNaSala) => {
+  const dela = new Awareness(new Y.Doc());
+  dela.setLocalState({ user });
+  const aviso = encodeAwarenessUpdate(dela, [dela.clientID]);
+  dela.destroy();
+  return aviso;
+};
 
 class ConexaoDeMentira extends EventTarget {
   static readonly CONNECTING = 0;
@@ -58,7 +78,9 @@ class ConexaoDeMentira extends EventTarget {
       if (this.readyState !== 0) return;
       this.readyState = 1;
       this.onopen?.();
-      if (this.doc) this.mandar((m) => writeSyncStep1(m, this.doc!));
+      if (!this.doc) return;
+      this.mandar((m) => writeSyncStep1(m, this.doc!));
+      for (const pessoa of naSala) this.mandar((m) => cod.writeVarUint8Array(m, presencaDe(pessoa)), MSG_PRESENCA);
     });
   }
   private mandar(escrever: (m: cod.Encoder) => void, tipo = 0) {

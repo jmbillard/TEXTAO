@@ -154,6 +154,7 @@ const D = {
   // o Tema do perfil (#329): o sol (Claro), a lua (Escuro) e a tela do computador (Sistema, o que o aparelho diz)
   sol: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
   lua: 'M20.35 14.15A8.5 8.5 0 1 1 9.85 3.65a6.5 6.5 0 0 0 10.5 10.5z',
+  teclado: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M7 10h.01 M10.33 10h.01 M13.67 10h.01 M17 10h.01 M8 14h8',
   tela: 'M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z M9 19.5h6 M12 16.5v3',
   // a Textura do papel do perfil (#329): a folha com os pontos (Com, #460) e a mesma folha lisa (Sem)
   // a mesma caixa do minimapa, ao lado dele na Dock (6,5 a 17,5 por 3 a 21): a página estreita com quatro pontos

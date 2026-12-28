@@ -1,14 +1,14 @@
 {
   "nome": "Passada das telas",
   "appInteiro": true,
+  "notaGeral": "O \"antes\" difere do app de hoje em duas coisas, já prontas em outras branches: a hora sai como \"22h30\", e os defeitos já corrigidos nessas telas não aparecem.",
   "telas": [
-    { "id": "fila", "rotulo": "Fila" },
+    { "id": "fila", "rotulo": "Fila no celular" },
     { "id": "sessoes", "rotulo": "Filmes por sessão" },
-    { "id": "roteiros", "rotulo": "Roteiros por dia" },
-    { "id": "revisao", "rotulo": "Revisão" },
+    { "id": "revisao", "rotulo": "Revisão no tablet" },
     { "id": "sistema", "rotulo": "Sistema" },
     { "id": "design", "rotulo": "Design" },
-    { "id": "atalhos", "rotulo": "O \"?\" dos atalhos" }
+    { "id": "atalhos", "rotulo": "Atalhos no menu do perfil" }
   ],
   "alternativas": [
     { "id": "antes", "rotulo": "como é hoje" },
@@ -18,7 +18,7 @@
     {
       "id": "fila",
       "rotulo": "1. Fila no celular",
-      "nota": "Muda: sem pendência, o Abrir sobe para o lado do redator e do editor. Perde: os dois nomes ficam em duas linhas.",
+      "nota": "Muda: sem pendência, o Abrir sobe para o lado do redator e do editor. Perde: os dois nomes ficam um embaixo do outro, e o longo quebra em duas linhas.",
       "casos": [
         { "id": "comum", "rotulo": "dia comum" },
         { "id": "cheia", "rotulo": "dia cheio, nomes longos" },
@@ -28,7 +28,7 @@
     {
       "id": "sessoes",
       "rotulo": "2. Filmes por sessão",
-      "nota": "Muda: cada sessão fica com a largura dos filmes dela, e as pequenas dividem a linha. Perde: uma sessão por linha, lida de cima a baixo.",
+      "nota": "Muda: cada sessão fica com a largura dos filmes dela, e as pequenas dividem a linha. Perde: uma sessão por linha, lida de cima a baixo; o nome comprido quebra sobre os filmes.",
       "casos": [
         { "id": "comum", "rotulo": "semana comum" },
         { "id": "cheia", "rotulo": "semana cheia" },
@@ -36,27 +36,19 @@
       ]
     },
     {
-      "id": "roteiros",
-      "rotulo": "3. Roteiros por dia",
-      "nota": "Muda: só a data da etapa atual; todas ficam na dica da trilha (no toque, segurando o dedo). Perde: ler o histórico sem parar o mouse nela.",
-      "casos": [
-        { "id": "comum", "rotulo": "semana comum" },
-        { "id": "cheia", "rotulo": "semana cheia, nomes longos" }
-      ]
-    },
-    {
       "id": "revisao",
-      "rotulo": "4. Revisão no tablet",
-      "nota": "Muda: o voltar, o título e o \"salvo\" ficam numa linha só. Perde: a coluna do título fica mais estreita, e ele pode quebrar antes.",
+      "rotulo": "3. Revisão no tablet",
+      "nota": "Muda: o voltar e o título ficam numa linha só, e o \"salvo\" vai para o rodapé, como na folha de escrita. Perde: o \"salvo\" sai do alto, e abaixo de 760 px o rodapé fica sem a conta de caracteres.",
       "casos": [
         { "id": "longo", "rotulo": "título longo" },
+        { "id": "gente", "rotulo": "título longo, mais gente no roteiro" },
         { "id": "curto", "rotulo": "título curto" }
       ]
     },
     {
       "id": "sistema",
-      "rotulo": "5. Sistema",
-      "nota": "Muda: à vista, só a tabela com problema; as outras abrem no \"ver tudo\". Perde: um clique para conferir uma tabela certa.",
+      "rotulo": "4. Sistema",
+      "nota": "Muda: as tabelas abrem no \"ver tudo\" ou pela busca, e o problema delas é dito uma vez, no aviso do alto. Perde: um clique para conferir uma tabela.",
       "casos": [
         { "id": "tudo-certo", "rotulo": "todas as tabelas achadas" },
         { "id": "com-problema", "rotulo": "duas com problema" }
@@ -64,8 +56,8 @@
     },
     {
       "id": "design",
-      "rotulo": "6. Design",
-      "nota": "Muda: a escala vem antes dos turnos. Perde: quem monta do zero vê a escala antes de ter os turnos.",
+      "rotulo": "5. Design",
+      "nota": "Muda: a escala vem antes dos turnos, que continuam primeiro enquanto não há nenhum. Perde: para mexer num turno, é preciso rolar.",
       "casos": [
         { "id": "escala", "rotulo": "escala preenchida" },
         { "id": "do-zero", "rotulo": "sem turnos ainda" }
@@ -73,8 +65,8 @@
     },
     {
       "id": "atalhos",
-      "rotulo": "7. O \"?\" dos atalhos",
-      "nota": "Muda: o \"?\" sai do canto e vai para a barra do topo, à esquerda da lupa. Perde: rolando a página, ele sai de vista (a tecla ? continua valendo).",
+      "rotulo": "6. Atalhos no menu do perfil",
+      "nota": "Muda: o botão \"?\" sai do canto da tela e vira a linha Atalhos no menu do perfil; a tecla ? e Ctrl+/ continuam. Perde: um clique a mais com o mouse e no toque.",
       "casos": [
         { "id": "fila", "rotulo": "Fila" },
         { "id": "revisao", "rotulo": "Revisão" },
@@ -93,20 +85,19 @@
     { "id": "sessoes-comum", "tela": "sessoes/comum", "rotulo": "2. Filmes por sessão: semana comum" },
     { "id": "sessoes-cheia", "tela": "sessoes/cheia", "rotulo": "2. Filmes por sessão: semana cheia" },
     { "id": "sessoes-vazia", "tela": "sessoes/vazia", "rotulo": "2. Filmes por sessão: sem filme" },
-    { "id": "roteiros-comum", "tela": "roteiros/comum", "rotulo": "3. Roteiros por dia: semana comum" },
-    { "id": "roteiros-cheia", "tela": "roteiros/cheia", "rotulo": "3. Roteiros por dia: semana cheia, nomes longos" },
-    { "id": "revisao-longo", "tela": "revisao/longo", "rotulo": "4. Revisão no tablet: título longo" },
-    { "id": "revisao-curto", "tela": "revisao/curto", "rotulo": "4. Revisão no tablet: título curto" },
-    { "id": "sistema-tudo-certo", "tela": "sistema/tudo-certo", "rotulo": "5. Sistema: todas as tabelas achadas" },
-    { "id": "sistema-com-problema", "tela": "sistema/com-problema", "rotulo": "5. Sistema: duas com problema" },
-    { "id": "design-escala", "tela": "design/escala", "rotulo": "6. Design: escala preenchida" },
-    { "id": "design-do-zero", "tela": "design/do-zero", "rotulo": "6. Design: sem turnos ainda" },
-    { "id": "atalhos-fila", "tela": "atalhos/fila", "rotulo": "7. O \"?\" dos atalhos: Fila" },
-    { "id": "atalhos-revisao", "tela": "atalhos/revisao", "rotulo": "7. O \"?\" dos atalhos: Revisão" },
-    { "id": "atalhos-comparar", "tela": "atalhos/comparar", "rotulo": "7. O \"?\" dos atalhos: Comparar" },
-    { "id": "atalhos-escrita", "tela": "atalhos/escrita", "rotulo": "7. O \"?\" dos atalhos: Folha de escrita" },
-    { "id": "atalhos-producoes", "tela": "atalhos/producoes", "rotulo": "7. O \"?\" dos atalhos: Produções" },
-    { "id": "atalhos-filmes", "tela": "atalhos/filmes", "rotulo": "7. O \"?\" dos atalhos: Filmes" },
-    { "id": "atalhos-design", "tela": "atalhos/design", "rotulo": "7. O \"?\" dos atalhos: Configuração" }
+    { "id": "revisao-longo", "tela": "revisao/longo", "rotulo": "3. Revisão no tablet: título longo" },
+    { "id": "revisao-gente", "tela": "revisao/gente", "rotulo": "3. Revisão no tablet: título longo, mais gente no roteiro" },
+    { "id": "revisao-curto", "tela": "revisao/curto", "rotulo": "3. Revisão no tablet: título curto" },
+    { "id": "sistema-tudo-certo", "tela": "sistema/tudo-certo", "rotulo": "4. Sistema: todas as tabelas achadas" },
+    { "id": "sistema-com-problema", "tela": "sistema/com-problema", "rotulo": "4. Sistema: duas com problema" },
+    { "id": "design-escala", "tela": "design/escala", "rotulo": "5. Design: escala preenchida" },
+    { "id": "design-do-zero", "tela": "design/do-zero", "rotulo": "5. Design: sem turnos ainda" },
+    { "id": "atalhos-fila", "tela": "atalhos/fila", "rotulo": "6. Atalhos no menu do perfil: Fila" },
+    { "id": "atalhos-revisao", "tela": "atalhos/revisao", "rotulo": "6. Atalhos no menu do perfil: Revisão" },
+    { "id": "atalhos-comparar", "tela": "atalhos/comparar", "rotulo": "6. Atalhos no menu do perfil: Comparar" },
+    { "id": "atalhos-escrita", "tela": "atalhos/escrita", "rotulo": "6. Atalhos no menu do perfil: Folha de escrita" },
+    { "id": "atalhos-producoes", "tela": "atalhos/producoes", "rotulo": "6. Atalhos no menu do perfil: Produções" },
+    { "id": "atalhos-filmes", "tela": "atalhos/filmes", "rotulo": "6. Atalhos no menu do perfil: Filmes" },
+    { "id": "atalhos-design", "tela": "atalhos/design", "rotulo": "6. Atalhos no menu do perfil: Configuração" }
   ]
 }

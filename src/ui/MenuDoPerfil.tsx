@@ -13,6 +13,8 @@ import { Icone } from './icones';
 import { EscolhaDoTema } from './EscolhaDoTema';
 import { RecomecarADemo } from './RecomecarADemo';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { useAbrirOsAtalhos } from './Atalhos';
+import { usePassada } from './passadaDasTelas';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
@@ -54,6 +56,7 @@ export function MenuDoPerfil({ pessoa, sair, areas = [], papel, caminhos, aoIr, 
             <>
               <Icone nome={c.icone} tam={16} />
               {c.nome}
+              {c.tecla && <kbd className="menu-atalho perfil-tecla">{c.tecla}</kbd>}
               {c.ponto && <i className="ponto tem perfil-ponto" role="img" aria-label={c.ponto} />}
             </>
           );
@@ -96,6 +99,8 @@ function areasEPapel(): { areas: string[]; papel?: string } {
 export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { identidade: Identidade | null; definirPerfil: (p: Pessoa) => void; filmes?: () => void; configuracao: (pagina?: IdDaPagina) => void }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
+  const abrirOsAtalhos = useAbrirOsAtalhos();
+  const atalhosNoMenu = usePassada('atalhos');
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -113,6 +118,14 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
   const sairDoPerfil = logada ? () => void sair(logada.origem) : undefined;
   const caminhos = caminhosDoMenu({
     tour: tourDestaTela ?? undefined,
+    atalhos:
+      atalhosNoMenu && abrirOsAtalhos
+        ? () => {
+            // o menu fecha com a linha: o cartão devolve o foco ao botão do perfil
+            caixa.current?.querySelector<HTMLElement>('.perfil-botao')?.focus({ preventScroll: true });
+            abrirOsAtalhos();
+          }
+        : undefined,
     filmes,
     configuracao,
     paginas: minhasPaginasDaConfiguracao(),

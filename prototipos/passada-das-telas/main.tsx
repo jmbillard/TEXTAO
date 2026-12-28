@@ -13,7 +13,7 @@ function Prototipo() {
   const ligadas = useMemo(() => new Set(alt === 'depois' ? [proposta] : []), [alt, proposta]);
   const cena = CENAS[tela];
   if (!cena) return null;
-  return <AppDeMentira key={tela} hash={cena.hash} dados={cena.dados} embrulho={(app) => <PassadaDasTelas.Provider value={ligadas}>{app}</PassadaDasTelas.Provider>} />;
+  return <AppDeMentira key={tela} hash={cena.hash} dados={cena.dados} naSala={cena.naSala} embrulho={(app) => <PassadaDasTelas.Provider value={ligadas}>{app}</PassadaDasTelas.Provider>} />;
 }
 
 createRoot(document.getElementById('raiz')!).render(<Prototipo />);
