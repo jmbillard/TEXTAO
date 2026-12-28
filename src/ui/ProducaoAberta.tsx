@@ -880,7 +880,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const semCaminhos = caminhosVazios({ atracao: card.atracao ?? '', pastas: lida?.pastas ?? null, ajuste: lida?.ajusteDosCaminhos }).length === 3;
   /** O Esc fecha primeiro o balão ou o campo aberto, depois o card. */
   const escDoMenu = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Escape' || !menu) return;
+    // o Esc de um balão no corpo da página (a Categoria do cadastro) chega pelo portal do React: fecha só ele
+    if (e.key !== 'Escape' || !menu || !e.currentTarget.contains(e.target as Node)) return;
     e.preventDefault();
     e.stopPropagation();
     fecharMenu();

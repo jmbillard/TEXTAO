@@ -74,7 +74,7 @@ import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { chaveSemPraca, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semAPracaPadrao, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { NA_ANTERIOR, SUBSTITUIU, acertarNArtesUmaVez, conteudoEscrito, metaNaDeAgora, soUmTrechoAMais, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, soOTexto, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
-import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
+import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerIdDoQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
 import { criarAcessoDaDemo } from './demonstracao.mjs';
@@ -2356,6 +2356,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /* ---------- o aviso do Trello (#87): o webhook do quadro e a fila do que chegou ---------- */
   let garantindo = null;
   let faltasAvisadas = '';
+  // o quadro do aviso é o mesmo que as Conexões mostram: o de TRELLO_QUADRO ou, sem ele, o da lista de uma praça
+  let quadroAchado = '';
+  const envDoAviso = () => (String(env.TRELLO_QUADRO ?? '').trim() || !quadroAchado ? env : { ...env, TRELLO_QUADRO: quadroAchado });
+  async function acharOQuadroDoAviso() {
+    if (String(env.TRELLO_QUADRO ?? '').trim() || !trello.lerSeExistir || !trello.config?.chave || !trello.config?.token) return;
+    try {
+      quadroAchado = await lerIdDoQuadro(trello, env, pracasSalvas(env).pracas);
+    } catch (e) {
+      console.warn(`[aviso do trello] não consegui achar o quadro pela lista de uma praça: ${e instanceof Error ? e.message : e}`);
+    }
+  }
   /** Confere o webhook do PROMeiro no quadro (registra, liga de novo, tira o do quadro antigo). Nunca lança. */
   function garantirOAviso() {
     garantindo ??= (async () => {
@@ -2365,7 +2376,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         faltasAvisadas = 'desligado';
         return null;
       }
-      const faltam = faltasDoAviso(env);
+      await acharOQuadroDoAviso();
+      const faltam = faltasDoAviso(envDoAviso());
       if (faltam.length) {
         // o log diz o que falta uma vez (e de novo se mudar), não a cada hora
         if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] ligado, sem o webhook: falta ${faltam.join(', ')}`);
@@ -2374,7 +2386,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       faltasAvisadas = '';
       try {
-        const r = await garantirWebhook(trello.webhooks, { callbackURL: enderecoDoAviso(env), quadro: listasDoQuadro(env).quadro });
+        const r = await garantirWebhook(trello.webhooks, { callbackURL: enderecoDoAviso(env), quadro: listasDoQuadro(envDoAviso()).quadro });
         if (r.feito !== 'existe') console.log(`[aviso do trello] webhook do quadro ${r.feito === 'criado' ? 'registrado' : 'ligado de novo'}`);
         return r;
       } catch (e) {
@@ -2399,7 +2411,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (membroDoToken.token === token && membroDoToken.id) return;
       membroDoToken = { token, id: null };
       // sem o aviso do Trello (ou sem o quadro), nenhuma ação do quadro chega: nada a perguntar
-      if (!avisoLigado(env) || !listasDoQuadro(env).quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return;
+      if (!avisoLigado(env) || !listasDoQuadro(envDoAviso()).quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return;
       try {
         const eu = await trello.ler('/members/me', { fields: 'id' });
         const id = typeof eu?.id === 'string' ? eu.id.trim().slice(0, 100) : '';
@@ -2424,7 +2436,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /* ---------- o que a tradução lê do quadro (#88): as listas, os campos ligados e os designers ---------- */
   // os campos personalizados do quadro lidos por último (o nome de cada opção); sem eles, os nomes de fábrica
   let camposDoQuadro = [];
-  const quadroDeAgora = () => quadroDoAviso(env, { camposDoQuadro, designers: pessoas.guardada()?.designers ?? [] });
+  const quadroDeAgora = () => quadroDoAviso(envDoAviso(), { camposDoQuadro, designers: pessoas.guardada()?.designers ?? [] });
 
   /* ---------- o aviso em dia com as Produções (#322): a leitura do card e as telas avisadas ---------- */
   /**
@@ -2657,7 +2669,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function recuperarOQueFaltou() {
     recuperando ??= (async () => {
-      const quadro = listasDoQuadro(env).quadro;
+      const quadro = listasDoQuadro(envDoAviso()).quadro;
       if (!avisoLigado(env)) return null;
       if (!quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return null;
       const inicio = Date.now();
@@ -5956,7 +5968,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDosMembrosDoTrello(req, res, eu) {
     if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
     if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não escolhe o membro do Trello.' });
-    const quadro = listasDoQuadro(env).quadro;
+    const quadro = listasDoQuadro(envDoAviso()).quadro;
     if (!quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return json(res, 200, { ligado: false, membros: [] });
     try {
       const lidos = await trello.ler(`/boards/${encodeURIComponent(quadro)}/members`, { fields: 'fullName,username' });
@@ -6254,7 +6266,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
       banco: secaoDoBanco(),
       // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
-      avisoDoTrello: estadoDoAviso(env),
+      avisoDoTrello: estadoDoAviso(String(env.TRELLO_QUADRO ?? '').trim() || !lido.quadro ? envDoAviso() : { ...env, TRELLO_QUADRO: lido.quadro.id }),
       // o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou)
       plantao: { aviso: cartaoDoPlantao.secao().aviso },
       // a fila de reenvio da cópia dos cadastros (#432): o Sistema avisa quando ela fica presa

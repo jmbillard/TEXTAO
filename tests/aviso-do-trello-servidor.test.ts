@@ -47,6 +47,10 @@ const ENV = {
 
 type Webhook = { id: string; callbackURL: string; idModel: string; active: boolean; description?: string };
 type Acao = { id: string; type: string; date: string; [k: string]: unknown };
+/** Uma lista do quadro, para achar o quadro sem TRELLO_QUADRO (como as Conexões fazem). */
+const LISTA_DO_QUADRO = 'abcdefabcdefabcdefabcdef';
+const QUADRO_DA_LISTA = '0123456789abcdef01234567';
+
 /** O Trello de mentira: os webhooks do token, as ações do quadro (da mais nova à mais velha, com since, before, limit
     e filter, como o Trello) e os membros do quadro. */
 function trelloFalso(webhooks: Webhook[] = [], acoes: Acao[] = [], membros: { id: string; fullName: string }[] = []) {
@@ -59,6 +63,7 @@ function trelloFalso(webhooks: Webhook[] = [], acoes: Acao[] = [], membros: { id
     const rota = url.pathname.replace(/^\/1/, '');
     pedidos.push(`${metodo} ${rota}`);
     if (metodo === 'GET' && rota === '/tokens/t/webhooks') return ok(webhooks);
+    if (metodo === 'GET' && rota === `/lists/${LISTA_DO_QUADRO}`) return ok({ idBoard: QUADRO_DA_LISTA });
     if (metodo === 'GET' && rota === `/boards/${QUADRO}/members`) return ok(membros);
     if (metodo === 'GET' && rota === `/boards/${QUADRO}/actions`) {
       const p = url.searchParams;
@@ -586,6 +591,13 @@ describe('ligado sem o webhook (#386): o Sistema avisa o que falta, e nada volta
     expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: [falta] });
     await app.releituraPronta;
     expect(await app.relerAProducao()).toBeNull();
+  });
+
+  it('sem TRELLO_QUADRO, vale o quadro que as Conexões mostram (o da lista de uma praça): nada falta e o webhook é registrado nele', async () => {
+    const { TRELLO_QUADRO: _q, ...env } = ENV as Record<string, string>;
+    const { chefe, falso } = await comServidor({ env: { ...env, TRELLO_LISTA: LISTA_DO_QUADRO } });
+    expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: [] });
+    expect(falso.webhooks.map((w) => [w.callbackURL, w.idModel])).toEqual([[CALLBACK, QUADRO_DA_LISTA]]);
   });
 
   it('com tudo configurado, ligado e nada falta', async () => {

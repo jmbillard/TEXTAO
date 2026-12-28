@@ -192,6 +192,9 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     if (dentro) return; // dentro de um balão, quem fecha com o clique fora é o balão
     const fora = (e: MouseEvent) => {
       if (caixa.current?.contains(e.target as Node)) return;
+      // o balão aberto de dentro do menu (a Categoria do cadastro) vem depois, no corpo da página: escolher nele não fecha
+      const balao = e.target instanceof Element ? e.target.closest('.cfg-escolher') : null;
+      if (balao && caixa.current && caixa.current.compareDocumentPosition(balao) & Node.DOCUMENT_POSITION_FOLLOWING) return;
       /* #459: no `SeletorFlutuante`, o toque no botão que o abriu (o do lado dele, com o `aria-expanded`) não conta como
          fora: o clique nesse botão é que fecha. Senão, o mousedown fechava e o clique abria de novo */
       const gatilho = e.target instanceof Element ? e.target.closest('[aria-expanded]') : null;
