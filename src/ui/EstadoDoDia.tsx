@@ -7,6 +7,7 @@ import { diaEHoraEmSaoPaulo } from '../modelo/pauta';
 import { useFecharFora } from './BalaoDeEscolha';
 import { BolinhaDeEstado } from './pecas';
 import { partes } from './pecasDaPauta';
+import { useQueSai } from './porCima';
 import { Riscado } from './Riscado';
 import { BOLINHA_DO_DIA } from './SeletorDeDias';
 import './estadoDoDia.css';
@@ -27,6 +28,7 @@ export function EstadoDoDia({ dados, gravacao, desfazer }: { dados: DiaDaEscala;
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = useCallback(() => setAberto(false), []);
   useFecharFora(caixa, aberto, fechar);
+  const queSai = useQueSai<HTMLDivElement>();
   // o dia sem posição que já foi publicado e desfeito continua com o histórico à mão
   const palavra = { vazio: historico.length ? 'Sem pauta' : '', rascunho: 'Rascunho', publicado: 'Publicada', alterado: 'Alterada' }[estado];
   if (!palavra) return null;
@@ -65,7 +67,7 @@ export function EstadoDoDia({ dados, gravacao, desfazer }: { dados: DiaDaEscala;
         {indo ? 'gravando' : ''}
       </span>
       {aberto && (
-        <div className="menu estado-balao" role="dialog" aria-label="As publicações do dia">
+        <div ref={queSai} className="menu estado-balao" role="dialog" aria-label="As publicações do dia">
           <ol>
             {historico.map((h) => (
               <li key={h.em}>

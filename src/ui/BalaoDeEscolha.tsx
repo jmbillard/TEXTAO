@@ -4,6 +4,7 @@ import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
+import { BALAO_DE_ESCOLHER, useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from './porCima';
 import { focaveis, prenderOTab } from './prenderOTab';
 import './configuracao.css';
 
@@ -16,23 +17,28 @@ import './configuracao.css';
    (#216), o cadastro inteiro: só as primeiras `limite` à vista, e o vazio diz `vazio`. Com `pessoa` (os designers do card
    e da arte), cada linha mostra a bolinha da pessoa e o escolhido fica no fundo tingido, no lugar da caixa. */
 
-/** Fecha o que está aberto ao tocar fora dele ou com o Esc. Com `ancora` (o retângulo do botão que abriu), o toque nesse
+/** Fecha o que está aberto ao tocar fora dele, com o Esc ou quando o Tab sai dele, e devolve o foco a quem abriu (`de`, ou
+    quem tinha o foco, que ele devolve no `ref`). Com `ancora` (o retângulo do botão que abriu), o toque nesse
     botão fecha e engole o clique que vem dele (#509): senão, o pointerdown fechava e o clique abria de novo. Vale para
     todo uso, sem cada botão precisar alternar. Com `ancoraFica` (o resumo do Mandar, P28 do teste de uso de 19/12/2026),
     o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora).
     Com `umPorVez` (o balão do prazo no card aberto, com a lista de horas por cima), o toque fora fecha só o de cima, como o Esc. */
-export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false, umPorVez = false) {
+export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, { ancora, ancoraFica = false, umPorVez = false, de }: { ancora?: DOMRect | null; ancoraFica?: boolean; umPorVez?: boolean; de?: HTMLElement } = {}) {
   // o `fechar` novo a cada render não refaz a escuta: refeita, ela passaria para depois da do balão de dentro, que some
   // no Esc antes de este olhar, e o mesmo Esc fecharia os dois
   const fecharAgora = useRef(fechar);
   fecharAgora.current = fechar;
+  const abriuEm = useFocoDeQuemAbriu(aberto, { de });
+  // o balão aberto de dentro deste (a sessão na ficha do filme, V3) é dele: ele veio depois, no corpo da página
+  const daqui = (alvo: Element) => {
+    const [eu, outro] = [caixa.current, alvo.closest(BALAO_DE_ESCOLHER)];
+    return !!eu && (eu.contains(alvo) || (!!outro && !!(eu.compareDocumentPosition(outro) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  };
+  useFecharNoTab(aberto, (alvo) => daqui(alvo) || alvo === abriuEm.current, fechar);
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
-      if (caixa.current?.contains(e.target as Node)) return;
-      // o balão aberto de dentro deste (a sessão na ficha do filme, V3) não o fecha: ele veio depois, no corpo da página
-      const outro = e.target instanceof Element ? e.target.closest('.cfg-escolher') : null;
-      if (outro && caixa.current && caixa.current.compareDocumentPosition(outro) & Node.DOCUMENT_POSITION_FOLLOWING) return;
+      if (e.target instanceof Element && daqui(e.target)) return;
       if (umPorVez && temBalaoPorCima(caixa.current)) return;
       const gatilho = ancora && e.target instanceof Element ? e.target.closest('button, [role="button"], a') : null;
       if (gatilho && ancora) {
@@ -65,6 +71,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       window.removeEventListener('keydown', tecla);
     };
   }, [caixa, aberto, ancora, ancoraFica, umPorVez]);
+  return abriuEm;
 }
 
 /** Havia um balão ou um menu aberto quando o toque começou? Para o véu que fecha no clique fora (o diálogo, o card
@@ -72,7 +79,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
 export function useComBalaoNoToque() {
   const comBalao = useRef(false);
   useEffect(() => {
-    const toque = () => (comBalao.current = !!document.querySelector('.cfg-escolher, [role="menu"], [role="listbox"]'));
+    const toque = () => (comBalao.current = !!document.querySelector(`${BALAO_DE_ESCOLHER}, [role="menu"], [role="listbox"]`));
     window.addEventListener('pointerdown', toque, true);
     return () => window.removeEventListener('pointerdown', toque, true);
   }, []);
@@ -81,7 +88,7 @@ export function useComBalaoNoToque() {
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
 export const temBalaoPorCima = (caixa: HTMLElement | null) =>
-  !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  !!caixa && [...document.querySelectorAll(BALAO_DE_ESCOLHER)].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
 
 // #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,
 // que ganharia o anel do foco
@@ -239,20 +246,11 @@ export function BalaoDeEscolha({
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
+  const queSai = useQueSai(caixa);
   // dentro de outra caixa, a pílula se mexe com ela: o retângulo de quando abriu não serve para engolir o clique (a
-  // `EscolhaNoBalao` já não reabre no clique que fechou)
-  useFecharFora(caixa, !emLinha, fechar, dentro ? null : ancora, ancoraFica, umPorVez);
-  // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar; dentro de
-  // outra caixa, quem abriu é a pílula (a `EscolhaNoBalao` devolve o foco a ela)
-  const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : dentro ? dentro.de : document.activeElement);
-  useEffect(
-    () => () => {
-      const botao = abriuEm.current;
-      const foco = document.activeElement;
-      if (botao instanceof HTMLElement && botao.isConnected && (!foco || foco === document.body)) botao.focus({ preventScroll: true });
-    },
-    [],
-  );
+  // `EscolhaNoBalao` já não reabre no clique que fechou). #509: ao fechar, o foco (que a busca levou) volta ao botão que
+  // abriu; dentro de outra caixa, quem abriu é a pílula
+  const abriuEm = useFecharFora(caixa, !emLinha, fechar, { ancora: dentro ? null : ancora, ancoraFica, umPorVez, de: dentro?.de });
   // pelo teclado (#343): sem a busca, o foco abre na opção escolhida (ou na primeira); as setas andam pelas opções e,
   // da busca, a seta para baixo desce para elas
   useEffect(() => {
@@ -479,7 +477,7 @@ export function BalaoDeEscolha({
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   const balao = (
-    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={emLinha ? { position: 'relative', width: largura, maxWidth: '100%' } : lugar}>
+    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={emLinha ? caixa : queSai} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={emLinha ? { position: 'relative', width: largura, maxWidth: '100%' } : lugar}>
       {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>
   );

@@ -3,6 +3,7 @@ import { Riscado } from './Riscado';
 import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
+import { useQueSai } from './porCima';
 import { Icone, type NomeIcone } from './icones';
 import { CabecaQueRecolhe } from './ArtesQueRecolhem';
 import { useTelaDeCelular } from './faixa';
@@ -171,13 +172,14 @@ export function Ajuda({ nome, texto }: { /** o nome da seção, no nome do botã
   const caixa = useRef<HTMLSpanElement>(null);
   const fechar = useCallback(() => setAberta(false), []);
   useFecharFora(caixa, aberta, fechar);
+  const queSai = useQueSai<HTMLSpanElement>();
   return (
     <span className="cfg-ajuda" ref={caixa}>
       <button type="button" aria-label={`O que é ${nome}?`} aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
         <TextoDaBolinha texto="?" />
       </button>
       {aberta && (
-        <span className="cfg-ajuda-texto" role="note">
+        <span ref={queSai} className="cfg-ajuda-texto" role="note">
           {texto}
         </span>
       )}

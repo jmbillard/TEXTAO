@@ -581,7 +581,8 @@ export function CampoDoCadastro({
         onBlur={() => void salvar()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
-          if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setTexto(valor));
+          // sem nada a desfazer, o Esc é da ficha
+          if (e.key === 'Escape' && texto !== valor) (e.preventDefault(), e.stopPropagation(), setTexto(valor));
         }}
       />
       {erro && (

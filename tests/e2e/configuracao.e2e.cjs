@@ -407,7 +407,7 @@ async function noComputador(navegador, url, app, tema) {
   assert.equal(await escolher.locator('li button').count(), 3);
   await capturar(p, `04-ligar-a-mao-${nome}`);
   await escolher.locator('li button', { hasText: /^IN ENTREGUE$/ }).click();
-  assert.equal(await escolher.count(), 0);
+  await escolher.waitFor({ state: 'detached' });
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
   assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.equal(await barra(p), '1 mudança');

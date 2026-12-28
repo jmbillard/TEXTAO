@@ -15,6 +15,8 @@ import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { haQuantoTempo } from './util';
 import { Icone, type NomeIcone } from './icones';
 import type { LugarDasBolinhas } from './Presentes';
+import { useFecharFora } from './BalaoDeEscolha';
+import { useQueSai } from './porCima';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { adiantarTela, telaDoCaminho } from './telasSobDemanda';
 import './areas.css';
@@ -47,17 +49,8 @@ const EU = { id: 'admin', nome: 'Administrador' };
 export function SeletorDeArea({ papeis, atual, trocar }: { papeis: readonly PapelParaVer[]; atual: PapelParaVer | null; trocar: (papel: PapelParaVer | null) => void }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberto(false);
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [aberto]);
+  useFecharFora(caixa, aberto, () => setAberto(false));
+  const queSai = useQueSai<HTMLDivElement>();
   if (!papeis.length) return null;
   const nome = (atual ?? EU).nome;
   const icone = iconeDoPapel(atual?.permissoes ?? TODAS);
@@ -72,7 +65,7 @@ export function SeletorDeArea({ papeis, atual, trocar }: { papeis: readonly Pape
         <Icone nome="baixo" tam={14} traco={2.2} />
       </button>
       {aberto && (
-        <div className="areas-menu" role="menu" aria-label="Ver o PROMeiro como">
+        <div ref={queSai} className="areas-menu" role="menu" aria-label="Ver o PROMeiro como">
           {opcoes.map((o) => {
             const escolhido = o.id === (atual?.id ?? EU.id);
             return (

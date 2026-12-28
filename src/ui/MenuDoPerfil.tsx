@@ -8,6 +8,7 @@ import type { Pessoa } from '../modelo/tipos';
 import { AREAS } from '../modelo/areas';
 import { podeVerAVitrine } from '../modelo/vitrine';
 import { useFecharFora } from './BalaoDeEscolha';
+import { useQueSai } from './porCima';
 import { caminhosDoMenu, type CaminhoDoMenu } from './caminhosDoMenu';
 import { Icone } from './icones';
 import { EscolhaDoTema } from './EscolhaDoTema';
@@ -107,6 +108,7 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
   }, [identidade]);
   const fechar = useCallback(() => setAberto(false), []);
   useFecharFora(caixa, aberto, fechar);
+  const queSai = useQueSai<HTMLDivElement>();
 
   const logada = identidade?.origem === 'acesso' || identidade?.origem === 'senha' || identidade?.origem === 'demo' ? identidade : null;
   const demo = logada?.origem === 'demo';
@@ -140,7 +142,7 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
         )}
       </button>
       {aberto && (
-        <div className="perfil-painel" role="dialog" aria-label="Seu perfil">
+        <div ref={queSai} className="perfil-painel" role="dialog" aria-label="Seu perfil">
           {/* a área que rola fica dentro do raio do painel (#254) */}
           <div className="perfil-painel-rolar">
             <MenuDoPerfil

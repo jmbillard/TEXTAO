@@ -17,7 +17,9 @@ import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecup
 import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
 import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
+import { useFecharFora } from './BalaoDeEscolha';
 import { Compartilhar, type Convite } from './Compartilhar';
+import { useQueSai } from './porCima';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { useComentariosDoRoteiro } from './comentariosDoRoteiro';
 import { ComentariosNoTexto } from '../editor/comentarios';
@@ -509,17 +511,8 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
   const lida = useDecupagem(editor);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const caixaDoMenu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menuAberto) return;
-    const fora = (e: PointerEvent) => !caixaDoMenu.current?.contains(e.target as Node) && setMenuAberto(false);
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setMenuAberto(false);
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [menuAberto]);
+  useFecharFora(caixaDoMenu, menuAberto, () => setMenuAberto(false));
+  const menuQueSai = useQueSai<HTMLDivElement>();
   const descartado = useRef(false);
   const descartarAgora = () => {
     if (!descartar || !comoDescarta) return;
@@ -556,20 +549,9 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
     };
   }, [inicial.id]);
 
-  // o painel de quem vê fecha no clique fora e no Esc
+  // o painel de quem vê (o balão de escolher do acesso, #264, mora no corpo da página e conta como dentro)
   const caixaDoPainel = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!compartilhando) return;
-    // o balão de escolher (a EscolhaNoBalao do acesso, #264) mora no corpo da página, fora do painel
-    const fora = (e: PointerEvent) => !caixaDoPainel.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.cfg-escolher') && setCompartilhando(false);
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setCompartilhando(false);
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [compartilhando]);
+  useFecharFora(caixaDoPainel, compartilhando, () => setCompartilhando(false));
 
   const autor = inicial.criadoPor?.nome ?? meta.redator;
   // o título, do campo da folha ou da claquete (19/12/2026: os dois o mesmo texto)
@@ -723,7 +705,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
             <span aria-hidden="true">···</span>
           </button>
           {menuAberto && (
-            <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+            <div ref={menuQueSai} className="menu menu-exportar" role="menu" aria-label="O roteiro">
               {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
               {!decupagemNaLateral && editor && (
                 <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>

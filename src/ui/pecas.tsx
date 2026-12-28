@@ -15,6 +15,7 @@ import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
 import { EscolhaNoBalao, useFecharFora } from './BalaoDeEscolha';
+import { useQueSai } from './porCima';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
 import { TextoDaBolinha } from './TextoDaBolinha';
 
@@ -657,12 +658,9 @@ export function EtiquetaDaDemo({ comTroca = true, atual = meuEmail(), trocar = t
   const [trocando, setTrocando] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  // o foco que estava na lista volta à etiqueta, para o teclado não se perder
-  const fechar = useCallback(() => {
-    if (caixa.current?.contains(document.activeElement)) botao.current?.focus();
-    setAberta(false);
-  }, []);
-  useFecharFora(caixa, aberta, fechar);
+  const fechar = useCallback(() => setAberta(false), []);
+  useFecharFora(caixa, aberta, fechar, { de: botao.current ?? undefined });
+  const queSai = useQueSai<HTMLDivElement>();
   const pessoas = demonstracao()?.pessoas ?? [];
   if (!ehDemonstracao()) return null;
   const texto = (
@@ -683,7 +681,7 @@ export function EtiquetaDaDemo({ comTroca = true, atual = meuEmail(), trocar = t
         {texto}
       </button>
       {aberta && (
-        <div className="troca-da-demo-lista" role="dialog" aria-label="Trocar de pessoa">
+        <div ref={queSai} className="troca-da-demo-lista" role="dialog" aria-label="Trocar de pessoa">
           <span className="rotulo">Trocar de pessoa</span>
           <PessoasDaDemo
             pessoas={pessoas}

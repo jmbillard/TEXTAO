@@ -9,6 +9,7 @@ import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
 import { plural, semMovimento } from './util';
 import { usePresenca } from './BuscaDasProducoes';
+import { useFecharNoTab, useFocoDeQuemAbriu } from './porCima';
 import { linhaDoTotal } from './regrasDaComemoracao';
 // o balão do `SeletorFlutuante` (`.seletor-atracao`) mora no CSS do card: quem usa o seletor fora dele o traz junto
 import './cardUniversal.css';
@@ -199,6 +200,12 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, [fechar, dentro]);
+  // do balão é também o pé dele e o botão que o abriu
+  const doBalao = (alvo: Element) => {
+    const balao = caixa.current?.closest('.seletor-atracao') ?? caixa.current;
+    return !!balao && (balao.contains(alvo) || (alvo.matches('[aria-expanded]') && !!balao.parentElement?.contains(alvo)));
+  };
+  useFecharNoTab(!dentro, doBalao, fechar);
   // o foco no campo sem rolar a página: quem abre a lista arruma o lugar dela antes (#281)
   useEffect(() => {
     if (!cadastro) campo.current?.focus({ preventScroll: true });
@@ -467,6 +474,7 @@ export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe 
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
+  useFocoDeQuemAbriu(aberto, { caixa });
   // cada abertura começa da lista vazia (#351: reaberto ainda saindo, o miniformulário de antes não volta)
   const [vez, setVez] = useState(0);
   useEffect(() => {

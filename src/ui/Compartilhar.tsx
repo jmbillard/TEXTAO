@@ -3,6 +3,7 @@ import { armazenamento } from '../dados/armazenamento';
 import type { Pessoa } from '../modelo/tipos';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone, Selo } from './icones';
+import { useQueSai } from './porCima';
 
 export type Convite = { email: string; editar: boolean };
 
@@ -39,6 +40,7 @@ export function Compartilhar({ publico, pessoas, mudar, escrito = false }: { pub
     armazenamento.usuarios().then(setUsuarios, () => setUsuarios([]));
   }, []);
   const t = TEXTOS[escrito ? 'escrito' : 'revisao'];
+  const queSai = useQueSai<HTMLDivElement>();
 
   const papel = (email: string) => pessoas.find((p) => p.email === email);
   const definir = (email: string, valor: 'nao' | 'ver' | 'editar') =>
@@ -51,7 +53,7 @@ export function Compartilhar({ publico, pessoas, mudar, escrito = false }: { pub
   const fechado = escrito ? !publico : !publico && !pessoas.length;
 
   return (
-    <div className="painel-compartilhar" role="dialog" aria-label="Quem tem acesso a este roteiro">
+    <div ref={queSai} className="painel-compartilhar" role="dialog" aria-label="Quem tem acesso a este roteiro">
       <div className="rotulo">Quem tem acesso</div>
       <div className="modos">
         <button className="modo" role="switch" aria-checked={fechado} onClick={() => mudar(false, escrito ? pessoas : [])}>

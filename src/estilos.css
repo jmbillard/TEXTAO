@@ -808,6 +808,12 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   animation: abrir 0.14s var(--suave); transform-origin: top left;
 }
 @keyframes abrir { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+/* o balão ou o menu que fechou (`useQueSai`): a cópia parada esmaece na volta de onde veio */
+.que-sai { pointer-events: none !important; animation: fechar var(--rapido) var(--suave) both !important; }
+.que-sai * { animation: none !important; transition: none !important; }
+.que-sai.para-cima { --sai-para: 4px; }
+.que-sai:is(.folha-que-sobe, .folha-de-baixo) { --sai-para: 24px; }
+@keyframes fechar { to { opacity: 0; transform: translateY(var(--sai-para, -4px)); } }
 .menu-grupo { position: relative; }
 .menu-item {
   width: 100%; min-height: 36px; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; gap: 10px;

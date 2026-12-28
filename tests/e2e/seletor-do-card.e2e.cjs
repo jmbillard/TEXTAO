@@ -112,7 +112,7 @@ const { abrirCard } = require('./chegar.cjs');
       await mais.click();
       await m.p.locator('.cfg-escolher').waitFor({ state: 'detached', timeout: 3000 });
       await m.p.waitForTimeout(400);
-      assert.equal(await m.p.locator('.cfg-escolher').count(), 0, 'celular: o clique no "…" fecha o Status');
+      assert.equal(await m.p.locator('.cfg-escolher:not([inert])').count(), 0, 'celular: o clique no "…" fecha o Status');
       await m.ctx.close();
       console.log('ok o Status pelo "…" no celular');
     }
