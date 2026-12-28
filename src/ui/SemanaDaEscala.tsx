@@ -171,13 +171,16 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
   ) : equipe ? (
     <>
       <LinhaDaGrade l={primeira} hoje={hoje} />
-      {resto.length > 0 && (
-        <div className="cfg-arte-linha cfg-arte-divisor" role="row">
-          <span role="cell">
-            <DivisoriaRecolhivel nome={equipe.nome} n={resto.length} conta={`${resto.length} ${resto.length === 1 ? 'pessoa' : 'pessoas'}`} recolhida={!equipe.aberta} alternar={equipe.alternar} />
-          </span>
-        </div>
-      )}
+      {/* a equipe é lida depois da tela: o divisor abre a vaga dele, e o que está embaixo desliza */}
+      <Vagas itens={resto.length ? [resto.length] : []} chave={() => 'divisor'}>
+        {(n) => (
+          <div className="cfg-arte-linha cfg-arte-divisor" role="row">
+            <span role="cell">
+              <DivisoriaRecolhivel nome={equipe.nome} n={n} conta={`${n} ${n === 1 ? 'pessoa' : 'pessoas'}`} recolhida={!equipe.aberta} alternar={equipe.alternar} />
+            </span>
+          </div>
+        )}
+      </Vagas>
       <Vagas itens={equipe.aberta ? resto : []} chave={(l) => l.chave}>
         {(l) => <LinhaDaGrade l={l} hoje={hoje} />}
       </Vagas>

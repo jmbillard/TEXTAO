@@ -14,7 +14,8 @@
 //    (a borda de destaque) e as férias; o divisor abre a equipe (a bolinha e o nome), com a mesma marcação; o filtro "só
 //    folgas e plantões" esvazia os outros turnos e volta; embaixo, os próximos plantões, as próximas folgas e as férias;
 //    14 dias por tela a 1440 px e 7 no tablet e no celular, as setas passam de 7 em 7, sem rolar de lado; clicar de novo
-//    fecha. Em toda vista, sem o bloco Minha escala: a Lia (das duas equipes) vê na Sua semana a primeira escala dela (a
+//    fecha. A equipe, lida depois da tela, abre a vaga do divisor e o que está embaixo desliza (com o movimento
+//    reduzido, entra direto); já lida, abrir a Sua semana não anima a vaga. Em toda vista, sem o bloco Minha escala: a Lia (das duas equipes) vê na Sua semana a primeira escala dela (a
 //    da arte), com a folga de amanhã, o plantão do sábado e a supervisão (#384) nos próximos plantões; a Vera, as férias;
 // 2. o Escala da equipe da Sua semana abre a escala da equipe por cima do Hoje (o painel do card aberto): a semana
 //    pessoa × dia com a Nina primeiro, em destaque; as setas andam a semana e o "voltar para hoje" volta; a busca filtra
@@ -36,7 +37,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { letraAMao, movimentoDaVaga, vagaSemSalto, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
@@ -143,12 +144,13 @@ async function montar() {
   return { s, como };
 }
 
-async function abrir(b, s, email, { celular = false, modo = 'claro', bloco = !SO_ANTES, largura = celular ? 390 : 1440 } = {}) {
+async function abrir(b, s, email, { celular = false, modo = 'claro', bloco = !SO_ANTES, largura = celular ? 390 : 1440, antes } = {}) {
   const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
+  await antes?.(p);
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
   // a data que abre a Sua semana (#561)
@@ -267,6 +269,34 @@ async function rodar({ soOsEstilos = false } = {}) {
       return;
     }
     /* ---------- 1. a Sua semana da Nina (#561), da Lia e da Vera ---------- */
+    /* ---------- a equipe lida depois da tela: o divisor abre a vaga ---------- */
+    if (!SO_ANTES) {
+      const divisor = '#hoje-sua-semana .cfg-arte-divisor';
+      for (const reduzido of [false, true]) {
+        let soltar;
+        const segurada = new Promise((r) => (soltar = r));
+        const { ctx, p, erros } = await abrir(b, s, NINA, {
+          antes: async (p) => {
+            await p.emulateMedia({ reducedMotion: reduzido ? 'reduce' : 'no-preference' });
+            await p.route((u) => u.pathname === '/api/inicio/escala' && u.searchParams.has('equipe'), async (r) => (await segurada, r.continue()));
+          },
+        });
+        const data = p.locator('.hoje-cabeca .data-da-sua-semana');
+        await data.click();
+        await quieta(p);
+        assert.equal(await p.locator(divisor).count(), 0, 'a equipe ainda não chegou');
+        const medida = await movimentoDaVaga(p, { item: divisor, vizinho: '#hoje-sua-semana .sua-semana-listas', acao: soltar });
+        assert.deepEqual(vagaSemSalto(medida, { reduzido }), [], `o divisor da equipe${reduzido ? ', com o movimento reduzido' : ''}`);
+        await data.click();
+        await quieta(p);
+        await data.click();
+        const reabrindo = await p.locator(divisor).evaluate((el) => el.closest('.vaga-y').getAnimations().filter((a) => a.playState === 'running').length);
+        assert.equal(reabrindo, 0, 'com a equipe já lida, a vaga não anima de novo');
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      ok('a equipe lida depois abre a vaga do divisor, e o que está embaixo desliza; com o movimento reduzido, entra direto');
+    }
     if (!SO_ANTES) {
       const { ctx, p, erros } = await abrir(b, s, NINA);
       assert.equal(await p.locator('.hoje-grupo[data-bloco="escala"]').count(), 0, 'sem o bloco Minha escala');
