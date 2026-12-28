@@ -2072,6 +2072,11 @@ async function osAcertosDaRevisao() {
       assert.ok(sobras.every((x) => x <= 0.5), `os toques do "+ pedido" e do ⋮ não se sobrepõem (${sobras})`);
       const cortados = await p.locator('.quadro-coluna-texto').evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
       assert.deepEqual(cortados, [], 'o nome das colunas inteiro');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    {
+      const { ctx, p, erros } = await abrirAjustado({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true });
       await p.locator('.prod-card', { hasText: 'Show da Noite' }).locator('.prod-claquete').tap();
       const painel = p.getByRole('dialog');
       await painel.locator('.cu-cab-atracao button:not([disabled])').first().waitFor();

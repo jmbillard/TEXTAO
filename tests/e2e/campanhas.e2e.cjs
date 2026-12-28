@@ -238,6 +238,20 @@ async function naPagina(navegador, url, ids, video = '') {
     await semUnha(p, 'a página');
     await capturar(p, '03-pagina-claro');
 
+    // a Pauta fora do ar: a frase do servidor, uma vez só
+    {
+      const outra = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' }, `#/campanhas/${ids.aurora}`);
+      await outra.ctx.route((u) => u.pathname === `/api/campanhas/${ids.aurora}`, async (r) => {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: { ...(await res.json()), pauta: { linhas: [], erro: 'A Pauta não respondeu.' } } });
+      });
+      await outra.p.reload();
+      const nota = outra.p.locator('.camp-pagina .prod-sem-ligacao');
+      await nota.waitFor();
+      assert.equal((await nota.textContent()).trim(), 'A Pauta não respondeu.');
+      await outra.ctx.close();
+    }
+
     // ligar pelo "+ Ligar Produções": a sugerida da mesma atração no alto, sem buscar; e várias pela busca
     await p.getByRole('button', { name: 'Ligar Produções' }).click();
     const painel = p.locator('.camp-ligar.aberto');

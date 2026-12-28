@@ -585,7 +585,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
             <NumerosDaPagina pecas={abertas} hoje={hoje} agora={agora} />
             {pagina.pauta.erro && (
               <p className="prod-sem-ligacao" role="note">
-                A Pauta não respondeu agora: {pagina.pauta.erro}
+                {pagina.pauta.erro}
               </p>
             )}
             {(recusa || prazo.recusa) && (
