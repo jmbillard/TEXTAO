@@ -405,7 +405,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await linhasAVista(), ['você'], 'só a sua linha');
       assert.equal(await grade.locator('.cfg-arte-divisor button').getAttribute('aria-expanded'), 'false');
       const minha = (dia) => grade.locator(`.cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7–16/);
+      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7h–16h/);
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
       assert.equal(await minha(sabado).getAttribute('data-destaque'), 'plantao', 'o plantão do sábado');
       // a página seguinte (de 7 em 7) chega ao fim dos 21 dias, com as férias; o "voltar para hoje" volta
@@ -574,7 +574,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       await quieta(p);
       const minha = (dia) => p.locator(`#hoje-sua-semana .cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7–16/);
+      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7h–16h/);
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
       assert.equal(await minha(sabado).getAttribute('data-destaque'), 'plantao', 'o plantão do sábado');
       // #384: nos próximos plantões, os dias em que ela supervisiona o plantão (o domingo, só a supervisão), com a etiqueta
@@ -605,7 +605,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       await quieta(p);
       const minha = (dia) => p.locator(`#hoje-sua-semana .cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), /14–22/);
+      assert.match(await minha(hoje).innerText(), /14h–22h/);
       // a ilha fica fora da célula curta, no nome que o leitor de tela lê (e no sub da Minha pauta)
       assert.match(await minha(hoje).locator(':scope > span').getAttribute('aria-label'), /AVID 3/);
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');

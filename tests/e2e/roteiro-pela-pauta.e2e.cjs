@@ -226,7 +226,7 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await p.waitForSelector('.cabeca-das-colunas');
   assert.equal(await p.locator('.texto-escrita').getAttribute('contenteditable'), 'false', 'só de leitura');
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('readonly'), '');
-  assert.match(await p.locator('.escrita-do-envio').innerText(), /lendo o último aprovado, de hoje às \d\d:\d\d: a versão que vale para a edição\.[\s\S]*Há um texto novo em aprovação/);
+  assert.match(await p.locator('.escrita-do-envio').innerText(), /lendo o último aprovado, de hoje às \d{1,2}h(\d\d)?: a versão que vale para a edição\.[\s\S]*Há um texto novo em aprovação/);
   assert.match(await p.locator('.folha-escrita-sobre').textContent(), /Roteiro · aprovado$/i);
   const texto = await p.locator('.texto-escrita').innerText();
   assert.match(texto, /A CIDADE VIRA ORQUESTRA/, 'o texto do envio');

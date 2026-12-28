@@ -357,7 +357,7 @@ async function noComputador(navegador, url, tema) {
   assert.deepEqual(await textos(hojeAberto.locator('.pauta-equipe-titulo')), ['Edição8', 'Design3']);
   assert.deepEqual(await cabecasDe(hojeAberto, 'edicao'), [['Manhã', '2'], ['Tarde', '5'], ['Madrugada', '1']]);
   assert.deepEqual(await editoresDoDia(p), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte'], 'a Lia não vê o que sobrou');
-  assert.deepEqual(await textos(hojeAberto.locator('[data-equipe="edicao"] .pauta-horario')), ['6h às 15h, no turno agora', '14h às 22h53', '22h às 6h'], 'ao meio-dia, a Ana está no turno');
+  assert.deepEqual(await textos(hojeAberto.locator('[data-equipe="edicao"] .pauta-horario')), ['6h–15h, no turno agora', '14h–22h53', '22h–6h'], 'ao meio-dia, a Ana está no turno');
   // a Lia não é editora: nenhum "você", sem "Minha pauta"
   assert.equal(await p.locator('.pauta-sanfona .cu-pessoa.voce, .pauta-minha').count(), 0);
   // a ilha do dia (da planilha) ao lado da pílula

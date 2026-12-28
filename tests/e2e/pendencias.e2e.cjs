@@ -224,7 +224,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   const passo = p.locator('.pd-linha', { hasText: 'apagado o card 0002' });
   await passo.waitFor();
   assert.equal(await linhas.count(), 1, 'um passo');
-  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${SP}: apagado o card 0002\\. Fica o card 0001 ?Duplicadas · \\d\\d:\\d\\d$`));
+  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${SP}: apagado o card 0002\\. Fica o card 0001 ?Duplicadas · \\d{1,2}h(\\d\\d)?$`));
   assert.equal(await texto(abaResolvidos), 'Resolvidos 1', 'a aba escolhida com o nome e o número');
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos`);
@@ -392,7 +392,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   assert.deepEqual(await avisos.evaluateAll((l) => l.map((x) => x.getAttribute('data-linha'))), [`fora:${movida}`, `apagar:${parada}`]);
   const fora = aviso(`fora:${movida}`);
   assert.match(await texto(fora.locator('.am-tipo')), /^fora do Trello$/);
-  assert.match((await fora.locator('.am-fatos li').allTextContents()).join(' '), /^O card 0002 foi movido para outro quadro em \d\d\/\d\d, às \d\d:\d\d\. A Produção continua no PROMeiro, com 0 de 2 artes entregues\.$/);
+  assert.match((await fora.locator('.am-fatos li').allTextContents()).join(' '), /^O card 0002 foi movido para outro quadro em \d\d\/\d\d, às \d{1,2}h(\d\d)?\. A Produção continua no PROMeiro, com 0 de 2 artes entregues\.$/);
   assert.equal(await texto(fora.locator('.am-tambem')), 'Também: duplicada com o card 0001 ver');
   const parado = aviso(`apagar:${parada}`);
   assert.match((await parado.locator('.am-fatos li').allTextContents()).join(' '), /^Designer Fictícia apagou a Produção em .+\. A linha continua no Teable: ele não respondeu\. \(tempo esgotado\)$/);
@@ -482,7 +482,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   await p.locator('.pd-abas [role="tab"]').last().click();
   const passo = p.locator('.pd-linha', { hasText: 'a linha fica no Teable' });
   await passo.waitFor();
-  assert.match(await texto(passo.locator('.pd-passo-texto')), /Manutenção · \d\d:\d\d$/);
+  assert.match(await texto(passo.locator('.pd-passo-texto')), /Manutenção · \d{1,2}h(\d\d)?$/);
   assert.equal(await texto(passo.locator('.pd-passo-desfazer')), 'Voltar a avisar');
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos`);

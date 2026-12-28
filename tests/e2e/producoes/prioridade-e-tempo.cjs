@@ -339,7 +339,7 @@ async function aLinhaDoTempo(navegador, url, db) {
           if (compacta) assert.equal(await resumo.getAttribute('data-dica'), 'criou o card pelo pedido avulso (arte nova)', `${nome}: compacta, a ação inteira no title`);
           else {
             assert.match(await resumo.locator('.lt-nome').innerText(), /^Lia Moraes$/, `${nome}: quem fez, à esquerda`);
-            assert.match(await resumo.locator('time').innerText(), /^(hoje|ontem) \d\d:\d\d$/, `${nome}: o quando embaixo do nome`);
+            assert.match(await resumo.locator('time').innerText(), /^(hoje|ontem) \d{1,2}h(\d\d)?$/, `${nome}: o quando embaixo do nome`);
             const cortado = await resumo.evaluate((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('*')].some((f) => f.scrollWidth > f.clientWidth + 1 && getComputedStyle(f).overflow === 'hidden'));
             assert.equal(cortado, false, `${nome}: a última ação inteira, sem "…"`);
           }
