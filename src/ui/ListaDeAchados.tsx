@@ -56,7 +56,7 @@ interface Props<T> {
   dados?: (x: T) => Record<string, string>;
   /** o que foi achado, no título ("3 produções com «festa»"), ou a falha */
   titulo: ReactNode;
-  dica: ReactNode;
+  dica?: ReactNode;
   /** o que escrever quando nada foi achado, à mão (o Vazio); null enquanto não há resposta ou quando há achados */
   nada: ReactNode | null;
   saindo: boolean;
@@ -101,11 +101,11 @@ export function ListaDeAchados<T>({ itens, chave, linha, dados, titulo, dica, na
 /** O topo do que a lupa achou (#161): o título ("3 produções com «festa»", ou a falha), a dica e o fio que corre
     enquanto busca (o `.buscando` de quem está em volta). O mesmo na lista dos achados e em cima da visualização das
     Produções na busca (#350). */
-export function TopoDosAchados({ titulo, dica, depois }: { titulo: ReactNode; dica: ReactNode; depois?: ReactNode }) {
+export function TopoDosAchados({ titulo, dica, depois }: { titulo: ReactNode; dica?: ReactNode; depois?: ReactNode }) {
   return (
     <header className="prod-busca-topo">
       <h2 aria-live="polite">{titulo}</h2>
-      <span className="prod-busca-dica">{dica}</span>
+      {dica && <span className="prod-busca-dica">{dica}</span>}
       {depois}
       <i className="prod-busca-fio" aria-hidden="true" />
     </header>

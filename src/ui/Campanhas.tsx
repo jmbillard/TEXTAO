@@ -730,9 +730,6 @@ function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { ab
           <button type="button" className="botao primario" disabled={!n || indo} onClick={() => (setIndo(true), void ligar([...escolhidas.keys()]).finally(() => setIndo(false)))}>
             {n ? `Ligar ${plural(n, 'Produção', 'Produções')}` : 'Ligar'}
           </button>
-          <button type="button" className="botao-texto" onClick={fechar}>
-            Fechar
-          </button>
         </div>
         {limpo || sugeridas.length ? (
           <ListaDeAchados
@@ -759,13 +756,10 @@ function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { ab
                 </>
               )
             }
-            dica="um clique escolhe · escolha quantas quiser, de várias buscas"
             nada={limpo && achados && !achados.total && !sugeridas.length && !erro ? 'nenhuma Produção com isso' : null}
             linha={(c) => <AchadoDaProducao c={c} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} escolhida={escolhidas.has(c.id)} jaEsta={dentro.has(c.id)} aoClicar={() => alternar(c)} />}
           />
-        ) : (
-          <Vazio className="prod-nada camp-ligar-dica">busque pela claquete ou pela atração e escolha quantas quiser</Vazio>
-        )}
+        ) : null}
       </div>
     </section>
   );
