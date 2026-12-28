@@ -4,7 +4,7 @@ import { claquetePadrao } from '../modelo/vocabularios';
 import { pendenciasGuardadas } from '../modelo/exportar';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
-import { diaDeBrasilia, diaEHoraDoPrazo, mesDoPeriodo, mesFaladoDoPeriodo } from '../modelo/prazo';
+import { diaDeBrasilia, diaEHoraDoPrazo, mesDoPeriodo, mesFaladoDoPeriodo, horaCurta } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
 import { contaDasArtes, type ContaDasArtes } from '../modelo/alteracoes';
 import { diaDoInstante, diaNaAgenda, type CriterioDaAgenda } from '../modelo/agendaDaProducao';
@@ -330,11 +330,8 @@ function diaCurto(iso: string, agora: Date): string {
   const d = dataDoIso(iso);
   return `${DIAS_CURTOS[d.getDay()]} ${d.getDate()}`;
 }
-/** A hora de um instante ISO em Brasília (#448), como o pé do card escreve: "9h05", "22h30". */
-const horaDoInstante = (s: string) => {
-  const [h, m] = diaEHoraDoPrazo(s).hora.split(':');
-  return `${Number(h)}h${m}`;
-};
+/** A hora de um instante ISO em Brasília (#448), como o pé do card escreve: "9h05", "22h30", "8h". */
+const horaDoInstante = (s: string) => horaCurta(diaEHoraDoPrazo(s).hora);
 
 export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda, agora = diaDeBrasilia()): PeDoCard | null {
   const exibicao = ehData(c.r.meta.dataExibicao) ? c.r.meta.dataExibicao : '';

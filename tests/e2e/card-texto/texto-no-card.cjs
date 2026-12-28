@@ -107,7 +107,7 @@ async function noComputador(nav, s, tema, visao, email) {
   // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
   assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
   // #459: a linha da versão curta, a versão e o quando (quem mudou e o quê ficam na revisão e na linha do tempo)
-  assert.match((await painel.locator('.cu-texto-sobre').innerText()).replace(/\s+/g, ' '), /^V2 · \S+ \d{2}:\d{2}( · .*)?$/, `${nome}: a linha curta da versão (#508: a do roteiro, não a cópia 3)`);
+  assert.match((await painel.locator('.cu-texto-sobre').innerText()).replace(/\s+/g, ' '), /^V2 · \S+ \d{1,2}h(\d\d)?( · .*)?$/, `${nome}: a linha curta da versão (#508: a do roteiro, não a cópia 3)`);
   assert.equal((await painel.locator('.cu-titulo .selo-da-versao').innerText()).trim(), 'V2', `${nome}: o selo da versão do título diz a mesma (#508)`);
   assert.doesNotMatch(await painel.locator('.cu-texto-sobre').innerText(), /exportou|Lia Moraes/, `${nome}: sem quem mudou nem o quê`);
   // embaixo do texto: o redator e o "abrir a revisão", sem "N artes no texto"; o "Roteiro · Ver" sai da ficha
