@@ -24,6 +24,12 @@ let caixa: HTMLElement;
 let agora = 1000;
 /** O `detail` separa o clique do ponteiro (1 ou mais) do que o teclado gera com o Enter ou o Espaço (0). */
 const clicar = (el: Element, detail: number) => act(() => void el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
+/** O Enter num botão, como no navegador: a tecla gera o clique, a não ser que alguém a segure (o jsdom não gera). */
+const enter = (el: Element, repeat = false) => {
+  const tecla = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat });
+  act(() => void el.dispatchEvent(tecla));
+  if (!tecla.defaultPrevented) clicar(el, 0);
+};
 const esc = () => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
 
 beforeEach(() => {
@@ -70,12 +76,43 @@ const comEsc = (botao: () => Element, balao: () => Element | null) => () => {
 describe('a pílula da EscolhaNoBalao', () => {
   const pilula = () => caixa.querySelector('.escolha-no-balao')!;
   const balao = () => document.querySelector('.escolha-no-balao-lista');
-  beforeEach(() => act(() => raiz.render(createElement(EscolhaNoBalao, { rotulo: 'Estilo', valor: 'a', opcoes: [{ id: 'a', nome: 'Clássico' }, { id: 'b', nome: 'Careta' }], escolher: () => {} }))));
+  const opcoes = [{ id: 'a', nome: 'Clássico' }, { id: 'b', nome: 'Careta' }];
+  const escolher = vi.fn();
+  beforeEach(() => {
+    escolher.mockClear();
+    act(() => raiz.render(createElement(EscolhaNoBalao, { rotulo: 'Estilo', valor: 'a', opcoes, escolher })));
+  });
   reabre(pilula, balao, () => {
     agora += 1000;
     clicar(pilula(), 0);
     clicar(balao()!.querySelector('button[data-valor="b"]')!, 0);
     expect(balao()).toBeNull();
+  });
+
+  it('o Enter segurado numa opção não reabre o balão', () => {
+    enter(pilula());
+    enter(balao()!.querySelector('button[data-valor="b"]')!);
+    for (let i = 0; i < 3; i++) enter(pilula(), true);
+    expect(balao()).toBeNull();
+  });
+
+  it('o Enter segurado na pílula abre uma vez e não escolhe', () => {
+    enter(pilula());
+    for (let i = 0; i < 3; i++) enter(balao()!.querySelector('button[data-valor="b"]')!, true);
+    expect(balao()).not.toBeNull();
+    expect(escolher).not.toHaveBeenCalled();
+  });
+
+  it('na pílula fixa, o Enter segurado faz a ação uma vez só', () => {
+    act(() => raiz.render(createElement(EscolhaNoBalao, { rotulo: 'Mover para…', valor: '', fixo: true, opcoes, escolher })));
+    enter(pilula());
+    enter(balao()!.querySelector('button[data-valor="b"]')!);
+    for (let i = 0; i < 3; i++) {
+      enter(pilula(), true);
+      const opcao = balao()?.querySelector('button[data-valor="b"]');
+      if (opcao) enter(opcao, true);
+    }
+    expect(escolher).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -84,6 +121,15 @@ describe('a bolinha do designer', () => {
   const balao = () => document.querySelector('.cu-balao-pessoa');
   beforeEach(() => act(() => raiz.render(createElement(BolinhasQueAbrem, { designers: ['Ana Ficticia'] }))));
   reabre(bolinha, balao, comEsc(bolinha, balao));
+
+  it('o Enter segurado abre uma vez, e depois do Esc não reabre', () => {
+    enter(bolinha());
+    for (let i = 0; i < 3; i++) enter(bolinha(), true);
+    expect(balao()).not.toBeNull();
+    esc();
+    for (let i = 0; i < 3; i++) enter(bolinha(), true);
+    expect(balao()).toBeNull();
+  });
 });
 
 describe('o lápis do filme na prévia', () => {

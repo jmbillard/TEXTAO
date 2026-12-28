@@ -617,7 +617,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
   const caixaEmVolta = ancora && dentro ? botao.current?.closest<HTMLElement>(dentro) : null;
   const naCaixa = caixaEmVolta && botao.current ? { caixa: caixaEmVolta, de: botao.current } : undefined;
   return (
-    <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar}>
+    <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar} onKeyDown={umEnterPorDecisao}>
       <button
         ref={botao}
         type="button"

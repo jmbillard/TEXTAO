@@ -172,6 +172,42 @@ async function escolherEstiloPeloTeclado(p, sufixo, nome) {
   await p.waitForFunction((n) => document.querySelector('.cfg .escolha-estilo .escolha-no-balao-valor')?.textContent.trim() === n, nome);
 }
 
+/** Segura o Enter (a primeira descida e 20 repetições, uma a cada 33 ms) e conta os balões que abriram e as opções que
+    levaram clique. */
+async function segurarOEnter(p) {
+  await p.evaluate(() => {
+    const vistos = (window.__enter = { aberturas: 0, escolhas: 0 });
+    const balao = '.escolha-no-balao-lista';
+    const olho = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.matches?.(balao) && vistos.aberturas++)));
+    olho.observe(document.body, { childList: true });
+    const clique = (e) => e.target.closest?.(`${balao} li button`) && vistos.escolhas++;
+    window.addEventListener('click', clique, true);
+    vistos.parar = () => (olho.disconnect(), window.removeEventListener('click', clique, true));
+  });
+  for (let i = 0; i <= 20; i++) {
+    await p.keyboard.down('Enter');
+    await p.waitForTimeout(33);
+  }
+  await p.keyboard.up('Enter');
+  return p.evaluate(() => (window.__enter.parar(), { aberturas: window.__enter.aberturas, escolhas: window.__enter.escolhas }));
+}
+
+/** O Enter segurado vale por uma decisão: numa opção, escolhe e não reabre; na pílula fechada, abre e não escolhe. */
+async function enterSeguradoNoEstilo(p, sufixo) {
+  const pilula = p.locator('.cfg .escolha-estilo .escolha-no-balao');
+  const balao = p.locator('.escolha-no-balao-lista');
+  await pilula.focus();
+  await p.keyboard.press('Enter');
+  await balao.waitFor();
+  await p.keyboard.press('ArrowDown');
+  assert.deepEqual(await segurarOEnter(p), { aberturas: 0, escolhas: 1 }, `${sufixo}: o Enter segurado numa opção escolhe uma vez e não reabre o balão`);
+  await p.waitForFunction(() => document.documentElement.getAttribute('data-estilo') === 'gradientes');
+  await pilula.focus();
+  assert.deepEqual(await segurarOEnter(p), { aberturas: 1, escolhas: 0 }, `${sufixo}: o Enter segurado na pílula abre o balão uma vez e não escolhe`);
+  await p.keyboard.press('Escape');
+  await balao.waitFor({ state: 'detached' });
+}
+
 /** Pelo teclado: Tab até a opção pelo nome e Enter; confere que ela virou a escolhida. */
 async function escolherPeloTeclado(p, rotulo, nome) {
   const grupo = p.getByRole('radiogroup', { name: rotulo, exact: true });
@@ -234,6 +270,8 @@ async function principal() {
           await escolherEstiloPeloTeclado(p, sufixo, 'Clássico');
           await p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
           await p.evaluate(() => delete performance.now);
+          await enterSeguradoNoEstilo(p, sufixo);
+          await escolherEstiloPeloTeclado(p, sufixo, 'Clássico');
           await p.waitForTimeout(300);
         }
         assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);

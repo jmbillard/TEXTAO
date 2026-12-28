@@ -3,6 +3,7 @@ import { bolinhasDosDesigners } from '../modelo/cardDasProducoes';
 import { opcoesDaArte } from '../modelo/designerDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone } from './icones';
 import { BalaoDaPessoa, Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Vagas } from './vagas';
@@ -89,7 +90,7 @@ function BolinhaQueAbre({ p }: { p: PessoaDoCard }) {
   };
   return (
     <>
-      <button ref={botao} type="button" className="pa-bolinha-que-abre" aria-label={p.nome} aria-expanded={aberto} aria-haspopup="dialog" title={p.nome} onClick={(e) => (aberto ? fechar() : (!e.detail || performance.now() - fechouEm.current > ACABOU_DE_FECHAR_MS) && setAberto(true))}>
+      <button ref={botao} type="button" className="pa-bolinha-que-abre" aria-label={p.nome} aria-expanded={aberto} aria-haspopup="dialog" title={p.nome} onKeyDown={umEnterPorDecisao} onClick={(e) => (aberto ? fechar() : (!e.detail || performance.now() - fechouEm.current > ACABOU_DE_FECHAR_MS) && setAberto(true))}>
         <Bolinha p={p} neutra />
       </button>
       {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} fechar={fechar} />}
