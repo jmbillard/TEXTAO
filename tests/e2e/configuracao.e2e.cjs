@@ -1246,7 +1246,9 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await p.getByRole('switch', { name: 'Textura do papel' }).getAttribute('aria-checked'), 'true');
     assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"]').count(), 16, 'os 16 cursores');
     assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"] span').evaluateAll((ns) => ns.filter((n) => n.textContent.trim()).length), 16, 'cada cursor com o nome');
-    assert.equal(await p.locator('.cfg .no-mouse input[type="checkbox"]').count(), 2);
+    // o mesmo ligar e desligar na mesma peça: nada de caixinha nas Preferências
+    assert.equal(await p.locator('.cfg input[type="checkbox"]').count(), 0);
+    for (const nome of ['Usar também no meu mouse', 'Ver os ponteiros dos colegas']) await p.getByRole('switch', { name: nome }).waitFor();
     assert.equal(await p.locator('.lupa-do-topo.sem-busca').count(), 1, 'sem a lupa: as Preferências não são lista');
     // o código das versões, no Interruptor, guardado nas preferências da pessoa, como antes
     const codigo = p.getByRole('switch', { name: /Mostrar o código das versões/ });

@@ -107,14 +107,14 @@ function CorECursor({ email, escolherCor, avisar }: { email: string; escolherCor
             </button>
           ))}
         </div>
-        <label className="no-mouse">
-          <input type="checkbox" checked={noMouse} onChange={(e) => { setNoMouse(e.target.checked); usarCursorNoMouse(e.target.checked); }} />
-          <span>Usar também no meu mouse</span>
-        </label>
-        <label className="no-mouse">
-          <input type="checkbox" checked={ver} onChange={(e) => { setVer(e.target.checked); usarVerPonteiros(e.target.checked); }} />
-          <span>Ver os ponteiros dos colegas</span>
-        </label>
+        <div className="preferencias-interruptores do-cursor">
+          <Interruptor className="preferencia-no-mouse" ligado={noMouse} mudar={(v) => { setNoMouse(v); usarCursorNoMouse(v); }}>
+            Usar também no meu mouse
+          </Interruptor>
+          <Interruptor className="preferencia-ponteiros" ligado={ver} mudar={(v) => { setVer(v); usarVerPonteiros(v); }}>
+            Ver os ponteiros dos colegas
+          </Interruptor>
+        </div>
       </div>
     </SecaoDaConfiguracao>
   );

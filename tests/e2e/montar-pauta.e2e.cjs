@@ -1420,7 +1420,7 @@ async function repetir(navegador, url, api) {
   // #630 (A-S2): o que dá para usar vem primeiro; ontem (domingo), vazio, não vira botão: o motivo fica na dica
   assert.equal(await opcao(new RegExp(`A escala de ${curto(mais(nova, -1))}`)).count(), 0, 'ontem (domingo) está vazio: sem botão');
   assert.equal(await vazio.locator('.dia-vazio-sub').getAttribute('data-dica'), `nada montado em ${curto(mais(nova, -1))}.`, 'a dica diz o que não dá para repetir');
-  assert.deepEqual(await vazio.locator('.dia-vazio-opcao strong').allInnerTexts(), [`↻ A escala de ${curto(antes)}`, '↻ A semana passada inteira', '⎘ Colar da planilha', 'Começar do zero'], 'as opções que funcionam, na ordem');
+  assert.deepEqual(await vazio.locator('.dia-vazio-opcao strong').allInnerTexts(), [`↻ A escala de ${curto(antes)}`, '↻ A semana passada inteira', 'Colar da planilha', 'Começar do zero'], 'as opções que funcionam, na ordem');
   assert.match(await opcao(/A semana passada inteira/).innerText(), new RegExp(`preenche os dias vazios: ${curto(nova)}, ${curto(mais(nova, 1))}$`, 'm'));
   assert.ok(!(await opcao(/Colar da planilha/).isDisabled()), 'o colar da planilha (#130) está ligado');
   // o colar mora num lugar só: no dia vazio, o botão do alto sai
