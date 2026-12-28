@@ -1879,7 +1879,7 @@ async function asTelasDaPassada(m) {
       for (const k of ['entrada', 'produzindo', 'entregue'])
         for (const c of b.colunas?.[k] ?? []) {
           if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { designers: ['Dora Lima', 'Enzo Prado', 'Caio Prates', 'Bia Queiroz', 'Lia Moraes'], prazo: null, prazoSugerido: new Date(Date.now() + 2 * 864e5).toISOString() });
-          if (c.claquete.startsWith('Show da Noite')) Object.assign(c, { filme: true, atracao: 'Filme sem Sessão', filmeTitulo: 'Filme sem Sessão' });
+          if (c.claquete.startsWith('Show da Noite')) Object.assign(c, { filme: true, atracao: 'Filme sem Sessão', atracaoDoFilme: true, filmeTitulo: 'Filme sem Sessão' });
         }
     return j;
   };
@@ -1921,7 +1921,7 @@ async function asTelasDaPassada(m) {
     await nome.waitFor();
     await assentou(p);
     const linhas = await nome.evaluate((e) => ({ n: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollWidth > e.clientWidth + 1 }));
-    assert.deepEqual(linhas, { n: 2, corta: false }, 'no celular, o nome da arte em duas linhas');
+    assert.ok(linhas.n >= 2 && !linhas.corta, `no celular, o nome da arte quebra (${JSON.stringify(linhas)})`);
     assert.deepEqual(erros, []);
     await ctx.close();
   }
@@ -1990,11 +1990,109 @@ async function asTelasDaPassada(m) {
   ok('a passada de UI: a Lista do celular, a coluna do tablet, o filme, os balões do card e os alinhamentos');
 }
 
+/** Os acertos da revisão independente: a Lista (o selo, a claquete comprida, o esmaecido), o nome comprido da arte, o
+    "+ pedido" junto do ⋮ e o balão da atração do filme sem sessão. */
+async function osAcertosDaRevisao() {
+  const m = await montar();
+  try {
+    const CLAQUETE = 'Copa dos Campeões de Bairro e Convidados Especiais 20/12';
+    const ARTE = 'VINHETA DE ABERTURA DA GRANDE FINAL DA COPA DOS CAMPEÕES DE BAIRRO COM OS CONVIDADOS ESPECIAIS DA NOITE';
+    const ajustar = (v) => {
+      if (!v || typeof v !== 'object') return v;
+      if (v.claquete?.startsWith?.('Festa na Praça')) v.claquete = CLAQUETE;
+      if (v.claquete?.startsWith?.('Show da Noite') && 'etapa' in v) Object.assign(v, { filme: true, atracao: 'O Farol', atracaoDoFilme: true });
+      Object.values(v).forEach(ajustar);
+      return v;
+    };
+    const abrirAjustado = async (contexto, quem) => {
+      const t = await abrir(m.navegador, m.url, { colorScheme: 'light', ...contexto }, undefined, quem);
+      await t.ctx.route((u) => u.pathname === '/api/producoes/por-praca' || u.pathname === '/api/producoes/aberta', async (r) => {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: ajustar(await res.json()) });
+      });
+      await t.p.reload();
+      await pronto(t.p);
+      return t;
+    };
+    const lista = async (p, clicar) => {
+      await clicar(p.getByRole('radio', { name: 'Lista' }));
+      await assentou(p);
+      await p.locator('.quadro-caixa[data-linhas] .prod-card.leve').first().waitFor();
+    };
+    const linhasDaLista = (p) => p.locator('.prod-card.leve').evaluateAll((es) => es.filter((e) => e.getClientRects().length && e.querySelector('.prod-leve-sigla')).map((e) => {
+      const meio = (q) => { const r = e.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; };
+      const claq = e.querySelector('.prod-claquete');
+      // no celular, a linha é o card inteiro; com a grade, é a fileira da claquete (e da barra, quando ela está ao lado)
+      const fileira = (e.dataset.densidade === 'linha' ? e : e.querySelector('.prod-leve-cabeca')).getBoundingClientRect();
+      const barra = e.querySelector('.barra-das-artes-trilho')?.getBoundingClientRect();
+      const daBarra = barra && barra.top < fileira.bottom && barra.bottom > fileira.top ? +(meio('.prod-leve-sigla') - (barra.top + barra.height / 2)).toFixed(1) : 0;
+      return { t: claq.textContent.slice(0, 20), selo: +(meio('.prod-leve-sigla') - (fileira.top + fileira.height / 2)).toFixed(1), daBarra, corta: claq.scrollWidth > claq.clientWidth + 1 };
+    }));
+    for (const [nome, contexto, clicar] of [['celular', CELULAR, (l) => l.tap()], ['tablet', { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, (l) => l.tap()], ['computador', COMPUTADOR, (l) => l.click()]]) {
+      const { ctx, p, erros } = await abrirAjustado(contexto);
+      await lista(p, clicar);
+      const linhas = await linhasDaLista(p);
+      assert.ok(linhas.length > 1, `${nome}: há linhas com o selo da praça`);
+      assert.deepEqual(linhas.filter((l) => Math.abs(l.selo) > 1.5 || Math.abs(l.daBarra) > 1.5), [], `${nome}: o selo da praça no meio da linha`);
+      assert.deepEqual(linhas.filter((l) => l.corta), [], `${nome}: a claquete inteira (a data não some)`);
+      await p.evaluate(() => {
+        for (const g of document.querySelectorAll('.quadro-grade > *')) g.style.minWidth = '3000px';
+        window.dispatchEvent(new Event('resize'));
+      });
+      await p.waitForTimeout(300);
+      assert.equal(await p.locator('[data-mais-a-direita], [data-mais-a-esquerda], [data-mais-embaixo]').count(), 0, `${nome}: a Lista não esmaece de lado`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    {
+      const { ctx, p, erros } = await abrirAjustado(CELULAR);
+      await p.locator('.prod-card', { hasText: 'Copa dos Campeões' }).locator('.prod-claquete').tap();
+      const painel = p.getByRole('dialog');
+      await painel.locator('.botao-de-incluir', { hasText: '+ arte' }).tap();
+      await painel.locator('.pa-nova-arte-campo input').fill(ARTE);
+      await painel.locator('.pa-nova-arte-campo input').press('Enter');
+      const texto = painel.locator('.pa-arte .txt b', { hasText: 'GRANDE FINAL' });
+      await texto.waitFor();
+      await assentou(p);
+      const medida = await texto.evaluate((e) => ({ inteiro: e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1, alvo: e.closest('li').getBoundingClientRect().height }));
+      assert.ok(medida.inteiro && medida.alvo >= 44, `o nome comprido da arte inteiro no celular (${JSON.stringify(medida)})`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    {
+      const { ctx, p, erros } = await abrirAjustado({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, { email: CHEFE });
+      await p.getByRole('radio', { name: 'Kanban' }).first().tap();
+      await assentou(p);
+      const sobras = await p.locator('.quadro-coluna-menu').evaluateAll((es) => es.filter((e) => e.getClientRects().length).map((menu) => {
+        const pedir = menu.parentElement.querySelector('.quadro-pedir');
+        return pedir ? pedir.getBoundingClientRect().right - menu.getBoundingClientRect().left : null;
+      }).filter((x) => x !== null));
+      assert.ok(sobras.length, 'há coluna com o "+ pedido" e o ⋮');
+      assert.ok(sobras.every((x) => x <= 0.5), `os toques do "+ pedido" e do ⋮ não se sobrepõem (${sobras})`);
+      const cortados = await p.locator('.quadro-coluna-texto').evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+      assert.deepEqual(cortados, [], 'o nome das colunas inteiro');
+      await p.locator('.prod-card', { hasText: 'Show da Noite' }).locator('.prod-claquete').tap();
+      const painel = p.getByRole('dialog');
+      await painel.locator('.cu-texto-revisao').waitFor();
+      await assentou(p);
+      await painel.locator('.cu-cab-atracao button').first().tap();
+      await p.locator('input:focus, [role="listbox"]').first().waitFor();
+      await assentou(p);
+      assert.equal(await p.getByRole('button', { name: 'Desligar a atração' }).count() + (await p.getByText('Desligar a atração').count()), 0, 'o filme sem sessão não oferece desligar a atração que ele não tem');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    ok('os acertos da revisão: a Lista, o nome da arte, a coluna no tablet e a atração do filme');
+  } finally {
+    await m.descer();
+  }
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada, osAcertosDaRevisao]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

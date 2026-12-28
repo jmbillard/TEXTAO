@@ -1828,7 +1828,7 @@ export const VITRINE: Record<string, NaVitrine> = {
           saindo={false}
         />
       ), { largo: true }),
-      v('nada achado', () => <ListaDeAchados itens={[]} chave={(x: string) => x} linha={(x) => x} titulo="Nenhuma produção" dica="" nada="Nada com «xyz»." saindo={false} />, { largo: true }),
+      v('nada achado', () => <ListaDeAchados itens={[]} chave={(x: string) => x} linha={(x) => x} titulo="Nenhuma produção" nada="Nada com «xyz»." saindo={false} />, { largo: true }),
     ],
   },
   NadaNaBusca: { grupo: 'busca', variacoes: [v('sem achados', () => <NadaNaBusca termo="xyz" onde="nas produções" />)] },

@@ -901,10 +901,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             <span className="prod-leve-titulo">
               {daEtapa}
               {claquete}
-              {daPraca}
             </span>
             {atracao && <span className="prod-leve-atracao">{atracao}</span>}
           </span>
+          {daPraca}
           {c.designers.length > 0 && (
             <span className="prod-leve-gente">
               <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={null} />

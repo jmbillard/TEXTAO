@@ -379,6 +379,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const fecharONome = () => ((voltarAoLapis.current = true), setRenomeando(false));
   const [indo, setIndo] = useState(false);
   const [ligando, setLigando] = useState(false);
+  const botaoDeLigar = useRef<HTMLButtonElement>(null);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const desfazer = useCaixinha();
   // o Gantt (#256): a escala e o agrupamento, lembrados por pessoa; as arquivadas entram pelo filtro, só nesta visita
@@ -569,7 +570,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
               )}
               <span className="camp-cabeca-acoes">
                 {voce?.podeMudar && (
-                  <button type="button" className={`botao camp-abrir-ligar${ligando ? ' aberto' : ''}`} aria-expanded={ligando} onClick={() => setLigando((l) => !l)}>
+                  <button ref={botaoDeLigar} type="button" className={`botao camp-abrir-ligar${ligando ? ' aberto' : ''}`} aria-expanded={ligando} onClick={() => setLigando((l) => !l)}>
                     <Icone nome="mais" tam={14} traco={2.2} /> Ligar Produções
                   </button>
                 )}
@@ -602,7 +603,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 </button>
               </p>
             )}
-            {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
+            {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => (setLigando(false), botaoDeLigar.current?.focus())} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
             {noGantt.length > 0 ? (
               <GanttDaCampanha
                 pessoas={pagina.pessoas}

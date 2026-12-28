@@ -150,8 +150,29 @@ async function noComputador(navegador, url, id) {
     assert.match((await linhaDe(p, 'SHOW DA VIRADA SORTEIO').locator('.gantt-claq').textContent()).trim(), /\(AH\)$/);
     const duasContas = await p.locator('.gantt-peca').evaluateAll((ls) => ls.filter((l) => l.querySelector('.gantt-rotulo') && /arte|\d de \d/.test(l.querySelector('.gantt-sub').textContent)).map((l) => l.textContent));
     assert.deepEqual(duasContas, [], 'as artes aparecem uma vez por linha');
-    // o ponto que separa as partes vem depois delas: a linha que quebra não começa com ele
-    assert.deepEqual(await p.locator('.gantt-sub > :not(.bolinha-estado)').evaluateAll((es) => es.filter((e) => getComputedStyle(e, '::before').content !== 'none').map((e) => e.textContent)), []);
+    // o ponto que separa as partes: nunca no fim de uma linha nem no começo (o da parte que desce fica fora da caixa,
+    // que corta), no computador e no celular
+    const pontosSoltos = () => p.locator('.gantt-sub').evaluateAll((subs) => subs.filter((s) => s.getClientRects().length).flatMap((s) => {
+      const caixa = s.getBoundingClientRect();
+      const partes = [...s.children];
+      return partes.flatMap((e, i) => {
+        const solto = [];
+        if (getComputedStyle(e, '::after').content !== 'none') solto.push('depois: ' + e.textContent);
+        if (getComputedStyle(e, '::before').content === 'none') return solto;
+        const r = e.getBoundingClientRect();
+        const a = partes[i - 1].getBoundingClientRect();
+        const naLinhaDoAnterior = Math.abs(a.top + a.height / 2 - r.top - r.height / 2) < r.height / 2;
+        if (!naLinhaDoAnterior && (r.left - caixa.left > 1 || getComputedStyle(s).overflowX !== 'hidden')) solto.push('no começo: ' + e.textContent);
+        return solto;
+      });
+    }));
+    assert.deepEqual(await pontosSoltos(), [], 'nenhum ponto solto no computador');
+    const antesDeEstreitar = p.viewportSize();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(400);
+    assert.deepEqual(await pontosSoltos(), [], 'nenhum ponto solto a 390');
+    await p.setViewportSize(antesDeEstreitar);
+    await p.waitForTimeout(400);
     await p.locator('.lupa-do-topo').waitFor();
     await capturar(p, 'computador-praca-claro');
 

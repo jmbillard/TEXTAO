@@ -268,6 +268,11 @@ async function naPagina(navegador, url, ids, video = '') {
     // o Desfazer tira as três
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length === 3);
+    // o Esc no campo vazio fecha, e o foco volta ao botão que abre
+    await p.getByRole('button', { name: 'Ligar Produções' }).click();
+    await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).press('Escape');
+    await p.locator('.camp-ligar:not(.aberto)').waitFor({ state: 'attached' });
+    assert.ok(await p.evaluate(() => document.activeElement?.classList.contains('camp-abrir-ligar')), 'o foco volta ao "Ligar Produções"');
     // e ligar de novo a Cozinha e o Show (o resto do teste conta com elas)
     await p.getByRole('button', { name: 'Ligar Produções' }).click();
     await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).fill('cozinha');

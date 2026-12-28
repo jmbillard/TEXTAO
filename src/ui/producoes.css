@@ -495,10 +495,9 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* #565: no toque, o texto longo da alteração quebra dentro da caixa, sem reticências (#605: o lápis abre o campo, como na arte) */
 .pa-artes li.toque.alteracao .txt b { white-space: normal; overflow-wrap: anywhere; }
-/* no celular, o nome da arte quebra em até duas linhas, como no computador (cortado na primeira, "VINHETA DE ABE…"
-   não diz qual é) */
+/* no celular, o nome da arte quebra quantas linhas precisar, como a alteração (cortado, "VINHETA DE ABE…" não diz qual é) */
 @media (max-width: 600px) {
-  .pa-artes li.toque:not(.editando):not(.alteracao) .txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .pa-artes li.toque:not(.editando) .txt b { white-space: normal; overflow-wrap: anywhere; }
 }
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
