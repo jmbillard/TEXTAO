@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Riscado } from './Riscado';
-import { temConector, lerPadeiros, ligarPadeiro, revogarPadeiro, type DesignerDoPadeiro, type EstadoDaChave, type Padeiro } from '../dados/armazenamento';
+import { lerPadeiros, ligarPadeiro, revogarPadeiro, type DesignerDoPadeiro, type EstadoDaChave, type Padeiro } from '../dados/armazenamento';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import './padeiros.css';
@@ -71,7 +71,7 @@ export function ListaDePadeiros({ lista, designers, falha, ligar, revogar, busca
       {lista && !lista.length && <p className="cad-vazio">Nenhum Padeiro pediu a chave ainda. Ele pede sozinho, na primeira vez que abre com o endereço do PROMeiro.</p>}
       {lista && !!lista.length && !vistos.length && <NadaNaBusca termo={busca} className="cad-nada" />}
       {lista && !!lista.length && !designers.length && (
-        <p className="cad-falha">Nenhum designer ativo {temConector('teable') ? 'na tabela designers do Teable (a da Configuração · Pessoas)' : 'na Configuração · Pessoas'}: sem ele, não há a quem ligar a chave.</p>
+        <p className="cad-falha">Nenhum designer ativo na Configuração · Pessoas: sem ele, não há a quem ligar a chave.</p>
       )}
       {/* a busca e o pedido novo: o Padeiro que entra abre a vaga e o que sai fecha (#261) */}
       <Vagas itens={vistos} chave={(p) => p.id}>
@@ -177,7 +177,7 @@ export function PainelDosPadeiros() {
       <p className="dica">
         Cada Padeiro (um usuário num computador) pede a chave sozinho, com a sigla do designer. Ela chega <b>pendente</b> e só passa a avisar o PROMeiro depois de <b>ligada</b> a um designer cadastrado. Revogada, não volta: o Padeiro pede outra.
       </p>
-      <p className="dica">O designer vem {temConector('teable') ? 'da tabela designers do Teable (a mesma da Configuração · Pessoas)' : 'da Configuração · Pessoas'}. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.</p>
+      <p className="dica">O designer vem da Configuração · Pessoas. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.</p>
     </aside>
   );
 }

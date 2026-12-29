@@ -97,7 +97,7 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
       id="cfg-ilhas"
       icone="tela"
       titulo="Ilhas"
-      ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
+      ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Trello. Remover não tira a ilha das posições que já a tinham."
       conta={dados ? { n: dados.ilhas.length, rotulo: plural(dados.ilhas.length, 'sala', 'salas') } : undefined}
       cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
       resumo={dados ? '' : falha ? 'não consegui ler' : 'lendo…'}
@@ -144,7 +144,7 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
 }
 
 /** Os nomes que a pauta não reconhece (#220): os editores escritos na pauta que não estão no cadastro do Teable. As keys
-    e os apelidos das pessoas ficam só no Teable: aqui só o aviso, com "Abrir no Teable" (a tabela dos editores) e, para
+    e os apelidos das pessoas ficam só no Teable: aqui só o aviso, com "Abrir a tabela" (a dos editores) e, para
     quem cuida dos cadastros, o ignorar. As mesmas peças do "Precisa de você" das Pessoas. */
 export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }) {
   const diaCurto = (dia: string) => `${Number(dia.slice(8, 10))}/${Number(dia.slice(5, 7))}`;
@@ -154,7 +154,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
         <div className="cfg-precisa cfg-nomes-novos" role="region" aria-label="Nomes que a pauta não reconhece">
           <div className="cfg-precisa-topo">
             <h2>Nomes que a pauta não reconhece</h2>
-            <span>os editores e as keys ficam no Teable</span>
+            <span>os editores e as keys se mudam na tabela dos editores</span>
           </div>
           <ul className="cfg-precisa-lista">
             <Vagas como="li" itens={nomes} chave={(n) => n.nome}>
@@ -167,11 +167,11 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
                   <span className="cfg-exc-acoes">
                     {teable ? (
                       <a className="botao cfg-no-teable" href={teable} target="_blank" rel="noreferrer">
-                        Abrir no Teable <Icone nome="seta" tam={12} />
+                        Abrir a tabela <Icone nome="seta" tam={12} />
                       </a>
                     ) : (
-                      <span className="cfg-no-teable-sem" title={souAdministrador() ? 'Sem o endereço do Teable (TEABLE_LINK)' : 'Sem o endereço do Teable'}>
-                        na tabela dos editores do Teable
+                      <span className="cfg-no-teable-sem" title={souAdministrador() ? 'Sem o endereço da tabela (TEABLE_LINK)' : 'Sem o endereço da tabela'}>
+                        na tabela dos editores
                       </span>
                     )}
                     {ignorar && (

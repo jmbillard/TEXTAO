@@ -13,7 +13,7 @@ import { ContaDaColuna } from './pecasDaPauta';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { PessoaNoCard } from './pecasDoCard';
-import { motivoDaClaquete, temConector, type DaProducao } from '../dados/armazenamento';
+import { motivoDaClaquete, type DaProducao } from '../dados/armazenamento';
 import { nomeCurto } from '../modelo/cardResumido';
 import { Vagas } from './vagas';
 
@@ -347,22 +347,20 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
 }
 
 /**
- * "De fora" (#199), só para quem monta a pauta: o que o Teable tem no dia e não aparece na Pauta (as tarefas e as
+ * "De fora" (#199), só para quem monta a pauta: o que a pauta da planilha tem no dia e não aparece na Pauta (as tarefas e as
  * claquetes sem Produção, com as infos delas), para conferir. Nada disso é apagado ao publicar. A lista abre e fecha.
  */
 export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[] | null | undefined; erro: string }) {
   const versoesDoTexto = useContext(VersoesNoMontar);
   const [aberta, setAberta] = useState(false);
   const itens = deFora ?? [];
-  // sem o Teable (a demonstração), nenhum texto o cita
-  const teable = temConector('teable');
   return (
     <GrupoDaColuna
       titulo="De fora"
       rotulo="De fora da Pauta"
       n={deFora ? itens.length : null}
       className="coluna-de-fora"
-      dica={`${teable ? 'No Teable neste dia' : 'Neste dia'}, fora da Pauta: as tarefas e as claquetes sem Produção. Publicar não apaga nada disso`}
+      dica={"Neste dia, fora da Pauta: as tarefas e as claquetes sem Produção. Publicar não apaga nada disso"}
       acao={
         itens.length > 0 && (
           <button type="button" className="botao-texto" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>
@@ -371,8 +369,8 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
         )
       }
     >
-      {erro && <p className="aus-erro">Não li {teable ? 'o Teable deste dia' : 'este dia'}: {erro}</p>}
-      {deFora === undefined && !erro && <p className="coluna-ninguem">lendo {teable ? 'o Teable' : 'o dia'}…</p>}
+      {erro && <p className="aus-erro">Não li este dia: {erro}</p>}
+      {deFora === undefined && !erro && <p className="coluna-ninguem">lendo o dia…</p>}
       <ul className="coluna-itens">
         <Vagas como="li" itens={aberta ? itens : []} chave={(d) => d.id}>
           {(d) => (
@@ -381,7 +379,7 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
                 <span className="mono">{d.tipo === 'claquete' ? <NomeDaClaquete naPauta nome={d.texto} versoes={versoesDoTexto(d.texto)} /> : d.texto}</span>
                 <span className="coluna-leitura">{[d.tipo === 'tarefa' ? 'tarefa' : 'sem Produção', d.editor ? '' : 'sem editor', ...d.infos].filter(Boolean).join(' · ')}</span>
               </span>
-              {d.editor && <PessoaNoCard p={{ nome: d.editor, email: '', papel: teable ? 'Editor · no Teable' : 'Editor' }} neutra />}
+              {d.editor && <PessoaNoCard p={{ nome: d.editor, email: '', papel: 'Editor' }} neutra />}
             </div>
           )}
         </Vagas>

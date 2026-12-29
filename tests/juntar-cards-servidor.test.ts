@@ -591,6 +591,85 @@ describe('juntar cards com as escolhas (#608)', () => {
     igualAoDeAntes(tudo(), antes);
   });
 
+  /* O filme sem sessão: a atração é só o título, que não está à vista nem gravado. Juntar sem escolher a atração não a
+     grava (vazia, ela ficaria desligada para sempre). */
+  const comFilmes = async (atracoes: ReturnType<typeof registro>[] = []) => {
+    const x = await preparado({ atracoes });
+    x.db.prepare("UPDATE producoes SET filme_titulo = 'DUNA (2021)', filme_por = 'mao' WHERE id = ?").run(x.c);
+    x.db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES ('rotFilme', 'ana@empresa.com', 'Ana Souza', ?, ?, ?, ?)").run(JSON.stringify({ claquete: 'NOVELA SINFONIA 20-12 SP' }), JSON.stringify({ type: 'doc', content: [] }), ha(2), ha(2));
+    x.db.prepare("UPDATE producoes SET roteiro_id = 'rotFilme' WHERE id = ?").run(x.b);
+    const gravada = () => (x.db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(x.c) as { atracao: string | null }).atracao;
+    const trocas = () => (x.db.prepare("SELECT antes, depois FROM eventos WHERE producao_id = ? AND campo = 'atracao'").all(x.c) as { antes: string | null; depois: string | null }[]);
+    const naBusca = async () => ((await (await x.ana('/api/producoes/busca?q=duna')).json()) as { cards: { id: string; atracao: string; atracaoDoFilme?: boolean }[] }).cards.map((k) => [k.id, k.atracao, k.atracaoDoFilme]);
+    return { ...x, gravada, trocas, naBusca };
+  };
+  it.each<[string, Record<string, string>]>([
+    ['o nome', { nome: 'sai' }],
+    ['o roteiro', { roteiro: 'sai' }],
+    ['o nome e o roteiro', { nome: 'sai', roteiro: 'sai' }],
+  ])('num filme sem sessão, ficar com %s do outro card não mexe na atração', async (_, escolhas) => {
+    const { juntarCom, aberta, b, c, gravada, trocas, naBusca } = await comFilmes();
+    expect((await juntarCom(b, c, escolhas)).status).toBe(200);
+    expect(gravada()).toBeNull();
+    expect(trocas()).toEqual([]);
+    // a busca e os caminhos seguem pelo título
+    expect(await naBusca()).toEqual([[c, 'DUNA (2021)', true]]);
+    expect((await aberta(c)) as unknown).toMatchObject({ card: { atracao: 'DUNA (2021)', atracaoDoFilme: true } });
+  });
+
+  /* As 64 combinações: de quem vêm o nome, o roteiro e a atração × o card que fica ser filme × qual dos dois a claquete
+     liga a uma atração do cadastro. Vale a atração que a pessoa escolheu; o filme nunca fica com '', que tiraria o título
+     dos caminhos e da busca; o desfazer devolve a coluna como estava. */
+  const lados = ['fica', 'sai'] as const;
+  const combinacoes = lados.flatMap((nome) => lados.flatMap((roteiro) => lados.flatMap((atracao) => [false, true].flatMap((filme) => [[], [NOVELA], [JORNAL], [NOVELA, JORNAL]].map((cadastro) => ({ nome, roteiro, atracao, filme, cadastro, ligados: cadastro.length === 2 ? 'os dois' : cadastro[0] === NOVELA ? 'o que sai' : cadastro.length ? 'o que fica' : 'nenhum' }))))));
+  it.each(combinacoes)('nome do $nome, roteiro do $roteiro, atração do $atracao, filme $filme, ligados pela claquete: $ligados', async ({ nome, roteiro, atracao, filme, cadastro }) => {
+    const { db, partes, juntarCom, desfazer, aberta, b, c } = await preparado({ atracoes: cadastro });
+    if (filme) db.prepare("UPDATE producoes SET filme_titulo = 'DUNA (2021)', filme_por = 'mao' WHERE id = ?").run(c);
+    for (const [id, doc, claquete] of [['rotB', b, 'NOVELA SINFONIA 20-12 SP'], ['rotC', c, 'Jornal da Noite 21/12 SP']]) {
+      db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'ana@empresa.com', 'Ana Souza', ?, ?, ?, ?)").run(id, JSON.stringify({ claquete }), JSON.stringify({ type: 'doc', content: [] }), ha(2), ha(2));
+      db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(id, doc);
+    }
+    const gravada = () => (db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(c) as { atracao: string | null }).atracao;
+    const aVista = async () => {
+      const { card } = (await aberta(c)) as unknown as { card: { atracao?: string; atracaoDoFilme?: boolean } };
+      return card.atracaoDoFilme ? '' : (card.atracao ?? '');
+    };
+    const trocas = () => db.prepare("SELECT antes, depois FROM eventos WHERE producao_id = ? AND campo = 'atracao' ORDER BY rowid").all(c) as { antes: string | null; depois: string | null }[];
+    const lidas = (await partes(b, c)).corpo;
+    const escolhida = (atracao === 'sai' ? lidas.sai : lidas.fica).atracao;
+    const [antes, aVistaAntes] = [gravada(), await aVista()];
+
+    expect((await juntarCom(b, c, { nome, roteiro, atracao })).status).toBe(200);
+    const depois = await aVista();
+    if (escolhida || !filme) expect(depois).toBe(escolhida);
+    if (filme) expect(gravada()).not.toBe('');
+    // no filme sem o que gravar, a atração lida do nome novo aparece como em qualquer troca de nome, sem evento
+    if (depois !== aVistaAntes && (escolhida || !filme)) expect(trocas().at(-1)?.depois || '').toBe(depois);
+
+    expect((await desfazer(b)).status).toBe(200);
+    expect(gravada()).toBe(antes);
+    expect(await aVista()).toBe(aVistaAntes);
+    if (trocas().length) expect(trocas().at(-1)?.depois || '').toBe(aVistaAntes);
+  });
+
+  it('no filme com a atração lida do nome, o "sem atração" do outro card não tira o vínculo nem escreve que ela saiu', async () => {
+    const producaoDaArte = linhas();
+    producaoDaArte[2].fields.atracao = [{ id: 'recAtrJornal', title: 'Jornal da Noite' }];
+    const { db, juntarCom, aberta, b, c } = await preparado({ producaoDaArte, atracoes: [JORNAL] });
+    db.prepare("UPDATE producoes SET filme_titulo = 'DUNA (2021)', filme_por = 'mao' WHERE id = ?").run(c);
+    expect((await juntarCom(b, c, { atracao: 'sai' })).status).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND campo = 'atracao'").get(c)).toEqual({ n: 0 });
+    expect(producaoDaArte[2].fields.atracao).toEqual([{ id: 'recAtrJornal', title: 'Jornal da Noite' }]);
+    expect((await aberta(c)) as unknown).toMatchObject({ card: { atracao: 'Jornal da Noite' } });
+  });
+
+  it('num filme sem sessão, a atração escolhida do outro card é gravada e entra na linha do tempo', async () => {
+    const { juntarCom, b, c, gravada, trocas } = await comFilmes([NOVELA]);
+    expect((await juntarCom(b, c, { nome: 'sai', atracao: 'sai' })).status).toBe(200);
+    expect(gravada()).toBe('Novela Sinfonia');
+    expect(trocas()).toEqual([{ antes: null, depois: 'Novela Sinfonia' }]);
+  });
+
   it('a atração escolhida não muda com o nome e o roteiro do outro card', async () => {
     const { juntarCom, desfazer, partes, a, b, c, tudo, ana } = await cheio();
     const antes = tudo();
@@ -660,7 +739,7 @@ describe('juntar cards com as escolhas (#608)', () => {
     }
     trello.estado.recusar = null;
     teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
-    expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O Teable recusou/);
+    expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O banco de dados não respondeu, tente de novo em instantes\. /);
     // o Teable que falhou pode ter gravado: a volta espera ele responder
     teable.estado.falhar = null;
     await retomar();
@@ -1070,7 +1149,7 @@ describe('a volta que para no meio não perde conteúdo (#608)', () => {
     let n = 0;
     trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n >= ate;
     const parou = await desfazer(b);
-    expect([parou.status, parou.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não terminou.*voltam sozinhos/)]);
+    expect([parou.status, parou.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não terminou.*Manutenção das Pendências/)]);
     // o checklist pela metade não muda o card que fica, nem pela leitura nem pelas ações
     await avisar('addChecklistToCard', { ...doCard(53, 'Jornal'), checklist: { id: trello.estado.checklists.find((l) => l.card === card(53))?.id ?? 'x', name: 'ARTES' } });
     await avisar('deleteCheckItem', { ...doCard(53, 'Jornal'), checklist: { id: 'x', name: 'ARTES' }, checkItem: { id: 'y', name: 'CHROMA', state: 'incomplete' } });
@@ -1210,6 +1289,39 @@ describe('a volta que para no meio não perde conteúdo (#608)', () => {
     expect(trello.cardDe(card(53)).nome).toBe('Jornal da Noite 21/12 SP');
     expect((await manutencao()).manutencao).toEqual([]);
     expect((await juntar(b, a)).status).toBe(200);
+  });
+
+  it('o banco que recusa a atração no desfazer conta as recusas, termina na 5ª e avisa na Manutenção', async () => {
+    const { juntarCom, desfazer, b, c, db, teable, retomar, como, linha, post } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 422 : false);
+    const parou = await desfazer(b);
+    expect(parou.status).toBe(502);
+    expect(parou.corpo.erro).toMatch(/não aceitou a gravação.*Manutenção das Pendências/);
+    expect(parou.corpo.erro).not.toMatch(/voltam sozinhos/);
+    expect(db.prepare('SELECT estado, tentativas FROM juntadas').get()).toEqual({ estado: 'desfazendo', tentativas: 1 });
+    for (let i = 0; i < 4; i++) await retomar();
+    expect([estadoDe(db), linha(b).apagada]).toEqual(['desfeita', null]);
+    const { itens } = (await (await como('chefe@empresa.com')('/api/pendencias')).json()) as EntradaDasPendencias;
+    expect(itens.manutencao).toEqual([expect.objectContaining({ tipo: 'juntar', producao: c, desfeita: true, erro: expect.stringMatching(/banco de dados não aceitou/) })]);
+    const outra = await (await post(como('chefe@empresa.com'), '/api/pendencias/voltar-o-trello', { producao: c })).json();
+    expect(outra).toEqual({ erro: 'O banco de dados não aceitou a gravação, fale com o administrador.' });
+  });
+
+  it('o banco que recusa a atração no juntar diz a recusa uma vez e não deixa volta pendurada', async () => {
+    const { juntarCom, b, c, db, teable } = await cheio();
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 422 : false);
+    const r = await juntarCom(b, c, TUDO);
+    expect(r.corpo.erro).toBe('O banco de dados não aceitou a gravação, fale com o administrador. Nada mudou.');
+    expect(estadoDe(db)).toBe('falhou');
+  });
+
+  it('o desfazer com o banco sem permissão espera, sem contar recusa', async () => {
+    const { juntarCom, desfazer, b, c, db, teable } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 401 : false);
+    expect((await desfazer(b)).corpo.erro).toMatch(/voltam sozinhos/);
+    expect(db.prepare('SELECT estado, tentativas FROM juntadas').get()).toEqual({ estado: 'desfazendo', tentativas: 0 });
   });
 
   it('o desfazer que o Trello nunca aceita termina no PROMeiro, com o aviso', async () => {

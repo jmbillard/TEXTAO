@@ -77,7 +77,7 @@ import './configuracao.css';
    consulta. */
 
 /** O aviso do servidor sem o Teable: o administrador lê o que falta; os outros, o que fazer (#643). */
-export const semOTeable = () => `As atrações vêm do Teable, e este servidor ainda não está ligado a ele${souAdministrador() ? ' (TEABLE_URL, TEABLE_TOKEN e as tabelas).' : '. Fale com o administrador.'}`;
+export const semOTeable = () => souAdministrador() ? 'As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).' : 'As atrações ainda não estão ligadas neste servidor. Fale com o administrador.';
 
 /** O que a página lê: os cadastros (com o conflito e as pastas), as claquetes sem atração e o total do acervo. */
 export interface EstadoDasAtracoes {
@@ -836,7 +836,7 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             icone="etiqueta"
             titulo="Categorias"
             conta={{ n: dados.categorias.length, rotulo: plural(dados.categorias.length, 'categoria', 'categorias') }}
-            ajuda="As categorias são as opções do campo categoria da tabela de atrações do Teable. A base da edição usa a categoria no caminho: sem ela, a atração fica sem base."
+            ajuda="As categorias são as opções do campo categoria da tabela de atrações. A base da edição usa a categoria no caminho: sem ela, a atração fica sem base."
             cor={semCategoria ? 'tem' : 'ok'}
             resumo={semCategoria ? plural(semCategoria, 'atração sem categoria', 'atrações sem categoria') : 'toda atração tem categoria'}
           >
@@ -1377,7 +1377,7 @@ function NovaAtracao({ dados, comeco, pastas, avisar, reler, criada }: { dados: 
             )}
           </label>
         ))}
-      <p className="efeito">Cria a atração e as keys no Teable. Os roteiros da fila que começam com essas keys são reconhecidos na hora.</p>
+      <p className="efeito">Cria a atração e as keys. Os roteiros da fila que começam com essas keys são reconhecidos na hora.</p>
       <div className="acoes">
         <button className="botao primario" disabled={!pronto || salvando}>
           <Icone nome="mais" tam={15} traco={2.2} /> {salvando ? 'Cadastrando…' : 'Cadastrar'}

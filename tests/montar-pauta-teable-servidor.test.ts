@@ -233,7 +233,7 @@ describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
     let d = await publicar(SABADO);
     teable.estado.fora = false;
     expect(d.estado).toBe('publicado');
-    expect(d.noTeable.erro).toMatch(/Teable/);
+    expect(d.noTeable.erro).toMatch(/o banco de dados não respondeu/);
     // a Pauta mostra o publicado mesmo assim: o PROMeiro vale
     const p: { linhas: Linha[] } = await (await lia(`/api/pauta/dia?dia=${SABADO}`)).json();
     expect(p.linhas.map((l) => l.texto)).toEqual(['Noite de Gala 27/11 (DP)', 'VEM PRONTA', 'Corujão 28/11 (A)']);
@@ -243,6 +243,22 @@ describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
     // e o GET do dia diz quando foi gravado
     const lido = await (await bia(`/api/montar-pauta?dia=${SABADO}`)).json();
     expect(lido.noTeable).toEqual({ ligada: true, gravadoEm: d.noTeable.gravadoEm, erro: null });
+  });
+
+  it('a recusa do banco não manda publicar de novo; a falta de resposta, sim', async () => {
+    // um recado novo: publicar tem o que gravar
+    const publicarComRecado = async (recado: string) => {
+      expect((await gravar(DO_SABADO, SABADO, recado)).status).toBe(200);
+      return (await publicar(SABADO)).noTeable.erro;
+    };
+    teable.estado.falhar = (metodo: string) => (metodo !== 'GET' ? 422 : false);
+    expect(await publicarComRecado('Reunião às 10h')).toBe('Não gravei o dia: o banco de dados não aceitou a gravação, fale com o administrador.');
+    teable.estado.falhar = null;
+    teable.estado.fora = true;
+    expect(await publicarComRecado('Reunião às 11h')).toBe('Não gravei o dia: o banco de dados não respondeu, tente de novo em instantes. Publique de novo para tentar.');
+    teable.estado.fora = false;
+    // e o dia volta a ser o de antes, gravado
+    expect(await publicarComRecado('')).toBeNull();
   });
 
   it('desligar a chave volta a antes da virada: publicar não grava, e o Teable fica como estava', async () => {

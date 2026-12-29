@@ -218,13 +218,13 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   /** A entrada da tela. `contar`: só o que as portas contam (as Atrações sem palpites nem o Sem cadastro). */
   async function ler(eu, { contar = false } = {}) {
     await lerOVocabulario();
-    const [dasDuplicadas, cadastro, sem, quem] = await Promise.all([casosDasDuplicadas(), lerCadastro(), contar || !deAtracoes.cadastros()?.ligado ? [] : deAtracoes.semCadastro(), contar ? [] : pessoas()]);
+    const [dasDuplicadas, cadastro, sem] = await Promise.all([casosDasDuplicadas(), lerCadastro(), contar || !deAtracoes.cadastros()?.ligado ? [] : deAtracoes.semCadastro()]);
     const casos = dasDuplicadas ?? [];
     const comFalta = daJanela().filter((p) => faltasDaProducao(p).length);
     const producoesSemAtracao = comFalta.filter(falta('atracao'));
     const daProducao = producoes.dasVarias(casos.flatMap((k) => k.linhas.map((l) => l.producao).filter(Boolean)));
     const daAtracao = !cadastro ? [] : contar ? atracoes.contar(cadastro) : atracoes.ler({ cadastro, semCadastro: sem, producoesSemAtracao: producoesSemAtracao.map(({ id, claquete, praca }) => ({ id, claquete, praca })) });
-    return {
+    const resposta = {
       itens: {
         atracoes: daAtracao,
         producoes: comFalta.map(producaoDaLista),
@@ -242,8 +242,8 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
       atracoes: (cadastro?.atracoes ?? []).map((a) => a.nome),
       categorias: cadastro?.categorias ?? [],
       caminhos: cadastro && !contar ? caminhosDasAtracoes(cadastro) : [],
-      pessoas: quem,
     };
+    return { ...resposta, pessoas: contar ? [] : await pessoas(resposta.itens) };
   }
 
   /**

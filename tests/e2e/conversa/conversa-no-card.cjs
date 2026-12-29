@@ -60,6 +60,9 @@ async function principal() {
       await ctx.close();
     }
     // #459: a janela estreita do computador: a gaveta, como a da linha do tempo (não o painel por cima da metade da tela)
+    // a linha do tempo sem evento não abre (7a8ee592): a Festa leva um, para a gaveta dela existir
+    const agora = new Date().toISOString();
+    c.db.prepare("INSERT INTO eventos (id, producao_id, tipo, depois, quem_id, quem_nome, quando, origem, anotado_em) SELECT 'ev-conversa-no-card', id, 'arte-incluida', 'HOJE', ?, 'Lia Moraes', ?, 'PROMeiro', ? FROM producoes WHERE claquete LIKE 'Festa na Praça%'").run(LIA, agora, agora);
     for (const [w, h] of [[900, 800], [700, 800]])
     for (const esquema of esquemasDaRodada()) {
       const nome = `${w}px ${esquema}`;
@@ -92,6 +95,26 @@ async function principal() {
       await conv.getByRole('button', { name: 'Fechar a conversa' }).click();
       await conv.waitFor({ state: 'detached' });
       console.log(`ok janela estreita ${nome}`);
+      await ctx.close();
+    }
+    // no toque, o nome dos seus comentários na mesma altura dos outros: os botões de 44 px não engordam a linha
+    {
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'producoes', { email: LIA });
+      await abrirCard(p, { claquete: 'Festa na Praça' });
+      await p.getByRole('dialog').locator('.cu-area').waitFor();
+      await p.locator('.cu-conversa').tap();
+      const campo = p.locator('.conversa-pe textarea');
+      await campo.fill('Recebi.');
+      await campo.press('Control+Enter');
+      const meu = p.locator('.conversa-lista .comentario-item', { has: p.locator('.conversa-acoes') }).first();
+      await meu.waitFor();
+      await assentou(p);
+      const passo = await meu.evaluate((i) => {
+        const meio = (s) => { const r = i.querySelector(s).getBoundingClientRect(); return r.top + r.height / 2; };
+        return meio('.comentario-papel') - meio('.comentario-quem b');
+      });
+      assert.ok(passo <= 21, `toque: o nome junto da linha de baixo (${passo} px)`);
+      console.log('ok o nome do comentário no toque');
       await ctx.close();
     }
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }

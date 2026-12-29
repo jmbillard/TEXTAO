@@ -114,6 +114,38 @@ describe('o Filme no card aberto (#441)', () => {
     expect(aberta.card.poster).toBeUndefined();
   });
 
+  it('a atração que é só o título do filme vai marcada; a ligada com o mesmo nome, não', async () => {
+    const { db, abrir, ligar, novela } = await preparado();
+    db.prepare("UPDATE producoes SET claquete = 'CHAMADA ESPECIAL 26/12 SP' WHERE id = ?").run(novela);
+    expect((await ligar(novela, { titulo: 'O Farol' })).status).toBe(200);
+    expect((await abrir(novela)).card).toMatchObject({ atracao: 'O Farol', atracaoDoFilme: true });
+    db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('O Farol', novela);
+    const ligada = (await abrir(novela)).card as { atracao?: string; atracaoDoFilme?: boolean };
+    expect(ligada).toMatchObject({ atracao: 'O Farol' });
+    expect(ligada.atracaoDoFilme).toBeFalsy();
+  });
+
+  it('no filme sem sessão, ligar uma atração não põe o título como a de antes, e o `null` volta a como estava', async () => {
+    const { db, ana, abrir, ligar, novela } = await preparado();
+    db.prepare("UPDATE producoes SET claquete = 'CHAMADA ESPECIAL 26/12 SP' WHERE id = ?").run(novela);
+    await ligar(novela, { titulo: 'O Farol' });
+    const atracao = (nome: string | null) => ana('/api/producoes/atracao', { method: 'POST', body: JSON.stringify({ producao: novela, atracao: nome }) });
+    const trocas = async () => (await abrir(novela)).eventos.filter((e) => e.campo === 'atracao').map((e) => [e.antes, e.depois]);
+    expect((await atracao('Novela das Nove')).status).toBe(200);
+    expect(await trocas()).toEqual([[null, 'Novela das Nove']]);
+    expect((await atracao(null)).status).toBe(200);
+    expect((await abrir(novela)).card).toMatchObject({ atracao: 'O Farol', atracaoDoFilme: true });
+    expect(db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(novela)).toEqual({ atracao: null });
+  });
+
+  it('ligar a atração responde o valor exato de antes, para o desfazer: nulo, desligada ou o nome', async () => {
+    const { ana, novela } = await preparado();
+    const antes = async (atracao: string | null) => ((await (await ana('/api/producoes/atracao', { method: 'POST', body: JSON.stringify({ producao: novela, atracao }) })).json()) as { antes?: string | null }).antes;
+    expect(await antes('Novela das Nove')).toBeNull();
+    expect(await antes('')).toBe('Novela das Nove');
+    expect(await antes('Novela das Nove')).toBe('');
+  });
+
   it('tirar o filme (null) e o mesmo filme de novo não grava nada', async () => {
     const { abrir, ligar, sessao } = await preparado();
     await ligar(sessao, { id: 'recShrek01', titulo: 'SHREK (2001)' });

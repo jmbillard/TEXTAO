@@ -17,6 +17,7 @@
    Desde o #432 (ADR 0013), com o cadastro do PROMeiro (`cadastro`), as fichas e as keys das atrações são gravadas
    nele, que copia para o Teable conectado; sem o Teable, juntar funciona só com elas (e as regras). O acervo, os
    roteiros e os filmes continuam no Teable, ligados pelo id da ficha lá. */
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { vinculos } from './acervo.mjs';
 // os campos que não se gravam ao recriar a ficha: os calculados, os vínculos (religados à parte) e os anexos
 import { NAO_EDITAVEIS as NAO_GRAVAVEIS } from './cadastros.mjs';
@@ -37,9 +38,9 @@ const TABELAS = ['atracoes', 'ARTES_acervo', ...LIGACOES.map((l) => l.nome)];
 /** Por que uma junção (ou o desfazer dela) não foi feita, na tela. */
 export const TEXTOS = {
   base: 'As tabelas das atrações não estão todas na base do PROMeiro: a junção não grava.',
-  teable: 'O Teable não está configurado para gravar (o endereço e o token).',
-  sumiu: 'A ficha que ficou não existe mais no Teable.',
-  mudou: 'A ficha que ficou mudou de nome desde então no Teable: a junção não foi desfeita.',
+  teable: 'O PROMeiro não está configurado para gravar as atrações. Fale com o administrador.',
+  sumiu: 'A ficha que ficou não existe mais no banco de dados.',
+  mudou: 'A ficha que ficou mudou de nome desde então no banco de dados: a junção não foi desfeita.',
 };
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -100,14 +101,14 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
 
   /** Um pedido à API do Teable numa tabela; null é 404 (o registro não existe). */
   async function pedir(metodo, tabela, caminho = '', corpo) {
-    const r = await buscar(`${url}/api/table/${encodeURIComponent(idDa(tabela))}/${caminho}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api/table/${encodeURIComponent(idDa(tabela))}/${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: AbortSignal.timeout(20_000),
-    });
+    }, `[juntar] em ${tabela}:`);
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `o token do Teable não tem permissão para gravar em ${tabela}` : `o Teable respondeu ${r.status} em ${tabela}`);
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar no banco de dados, fale com o administrador') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
   /** Um registro como a API do Teable devolve ({ id, fields }); null quando não existe. */
@@ -129,7 +130,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
   /** 1. A cópia da ficha: os campos como o Teable tem, e os que se gravam de volta ao recriar. */
   async function copiaDa(ficha) {
     const lida = await registroDe('atracoes', ficha.id);
-    if (!lida) throw new Error(`a ficha ${ficha.nome} não existe mais ${cadastro ? 'no cadastro' : 'no Teable'}`);
+    if (!lida) throw new Error(`a ficha ${ficha.nome} não existe mais ${cadastro ? 'no cadastro' : 'no banco de dados'}`);
     if (cadastro) {
       noTeable.set(ficha.id, idNoTeable(ficha.id));
       return { id: ficha.id, nome: ficha.nome, campos: { ...lida.fields }, fields: lida.fields };
@@ -145,7 +146,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
     if (cadastro) return (await cadastro.criar('atracoes', copia.campos)).id;
     const r = await pedir('POST', 'atracoes', 'record', { fieldKeyType: 'name', typecast: true, records: [{ fields: copia.campos }] });
     const id = r?.records?.[0]?.id;
-    if (!id) throw new Error(`o Teable não devolveu a ficha ${copia.nome} recriada`);
+    if (!id) throw new Error(`o banco de dados não devolveu a ficha ${copia.nome} recriada`);
     return id;
   }
 

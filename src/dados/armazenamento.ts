@@ -1,4 +1,5 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
+import type { PessoaPeloNome } from '../modelo/cardResumido';
 import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
@@ -2483,8 +2484,8 @@ export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };
     ALTA ou vazio (a falha dele vem no `aviso`). */
 export const mudarPrioridade = (alvo: AlvoDaPrioridade, com: boolean) =>
   pedir<{ alta: boolean; feito: { producoes: string[]; trello: string[] }; aviso?: string }>('/api/prioridade', { method: 'POST', body: JSON.stringify({ ...alvo, com }) });
-/** A atração (#160): o nome no cadastro, ou '' para desligar. */
-export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });
+/** A atração (#160): o nome no cadastro, '' para desligar, ou null para ficar sem escolha. `antes` é o valor gravado. */
+export const mudarAtracaoDaProducao = (producao: string, atracao: string | null) => noCardAberto('atracao', { producao, atracao }) as Promise<RespostaDoCardAberto & { antes: string | null }>;
 /** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. #541: `artes`, no
     desfazer do tirar, as artes a que a pessoa volta. */
 export const mudarDesignerDaProducao = (producao: string, designer: string, entra: boolean, artes: readonly string[] = []) => noCardAberto('designer', { producao, designer, entra, ...(artes.length ? { artes } : {}) });
@@ -2594,13 +2595,18 @@ const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) 
 export const lerSemanaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<SemanaDaPauta & LeituraDaPauta>(`/api/pauta/semana${comFiltro({ inicio: dia }, filtro)}`);
 /** O Dia da Pauta (#97): um dia (AAAA-MM-DD; sem ele, hoje), com cada editor numa coluna. */
 export const lerDiaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<DiaDaPauta & LeituraDaPauta>(`/api/pauta/dia${comFiltro({ dia }, filtro)}`);
+/** As pessoas de várias respostas, sem repetir: cada uma traz só as contas que aparecem nela. */
+export function juntarPessoas<T extends { nome: string; email: string }>(...listas: (readonly T[] | null | undefined)[]): T[] {
+  return [...new Map(listas.flatMap((l) => l ?? []).map((p) => [`${p.nome}|${p.email}`, p])).values()];
+}
 /** A pauta que as Produções da edição olham (#236): as semanas que cobrem os dias da tela (`semanasDaEdicao`), juntas,
     com quem a pessoa é na pauta e a escala (a ilha dividida do card aberto). */
 export async function lerPautaDaEdicao(semanas: readonly string[]) {
   const lidas = await Promise.all(semanas.map((s) => lerSemanaDaPauta(s)));
   const linhas = [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()];
   // #402: as pessoas com o e-mail (a cor da bolinha do editor no card)
-  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []), pessoas: lidas[0]?.pessoas ?? [] };
+  const pessoas = juntarPessoas(...lidas.map((l) => l.pessoas));
+  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []), pessoas };
 }
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);
@@ -2801,6 +2807,8 @@ export interface PaginaDaCampanha {
   producoes: CardDaCampanha[];
   sugestoes: CardDaCampanha[];
   pauta: { linhas: ClaqueteNaPautaDaCampanha[]; erro?: string };
+  /** quem os cards mostram, com o e-mail (a cor da bolinha, a mesma das outras telas) */
+  pessoas: readonly PessoaPeloNome[];
   voce: { podeMudar: boolean; podeApagar: boolean; designer: string | null };
 }
 const daCampanha = (id: string, acao = '') => `/api/campanhas/${encodeURIComponent(id)}${acao ? `/${acao}` : ''}`;

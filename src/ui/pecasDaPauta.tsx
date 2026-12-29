@@ -586,7 +586,7 @@ export function CopiaDeReserva({ leitura }: { leitura: Pick<LeituraDaPauta, 'ori
   if (leitura.origem !== 'copia' || !leitura.copiaEm) return null;
   return (
     <p className="pauta-copia" role="status">
-      O banco do Teable não respondeu: esta é a cópia da pauta das {horaEscrita(leitura.copiaEm)}. A página tenta de novo a cada minuto.
+      O banco de dados não respondeu: esta é a cópia da pauta das {horaEscrita(leitura.copiaEm)}. A página tenta de novo a cada minuto.
     </p>
   );
 }

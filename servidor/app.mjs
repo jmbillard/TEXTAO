@@ -939,6 +939,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return itens;
   };
   const nomeDoUsuario = db.prepare('SELECT nome FROM usuarios WHERE email = ?');
+  const nomesDasContas = db.prepare("SELECT email, nome FROM usuarios WHERE nome <> ''");
   /** O nome de quem já entrou no PROMeiro ou, senão, o da tabela designers (a última verificação); ou o e-mail. */
   const nomeDaPessoa = (email) => {
     const e = String(email ?? '').trim().toLowerCase();
@@ -1027,7 +1028,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (corpo && !ids) return json(res, 400, { erro: 'Quais fichas do grupo?' });
     if (juntar) return juntarAtracoes(res, eu, ids, corpo);
     const lido = await cadastros.ler();
-    if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações não estão ligados ao Teable.' });
+    if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações ainda não estão ligados. Fale com o administrador.' });
     const fichas = lido.atracoes.map(({ id, nome, categoria }) => ({ id, nome, categoria }));
     if (marcar) {
       const grupo = atracoesParecidas.naoSaoAMesma(fichas, ids, eu.email);
@@ -1069,7 +1070,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ids.forEach((id) => juntando.add(id));
     try {
       const lido = await cadastros.ler(true);
-      if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações não estão ligados ao Teable.' });
+      if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações ainda não estão ligados. Fale com o administrador.' });
       const fichas = lido.atracoes.map(({ id, nome: n, categoria }) => ({ id, nome: n, categoria }));
       if (!atracoesParecidas.grupoAtual(fichas, ids)) return json(res, 409, { erro: 'O grupo mudou desde que a tela leu as atrações. Leia de novo.' });
       const outra = lido.atracoes.find((a) => !ids.includes(a.id) && a.nome.toLowerCase() === nome.toLowerCase());
@@ -1283,6 +1284,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cardDe: (pid) => comAsVersoes(producoes.daCampanha(pid, atracaoDaClaquete)),
       candidatas: () => comAsVersoesDeTodos(producoes.naTela(new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString(), atracaoDaClaquete)),
       pautaDe: pautaDasProducoes,
+      pessoas: pessoasDosCards,
     };
     if (acao === 'poster' && req.method === 'GET') {
       // o pôster da campanha (#256), para qualquer pessoa logada; sem ele, 404 (a tela mostra o megafone)
@@ -2232,7 +2234,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
       cards: (cards) => comAsVersoesDeTodos(cards),
-      pessoas: () => pessoasDosCards(),
+      pessoas: pessoasDosCards,
       mudou: () => avisarAsTelas(),
     },
   });
@@ -2271,7 +2273,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
-    pessoas: () => pessoasDosCards(),
+    pessoas: pessoasDosCards,
     atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas },
   });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
@@ -6180,7 +6182,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       return json(res, 405, { erro: 'Método não permitido.' });
     } catch (e) {
-      return json(res, e.status && e.status < 600 ? e.status : 422, { erro: e instanceof Error ? e.message : 'Não consegui falar com o Teable.' });
+      return json(res, e.status && e.status < 600 ? e.status : 422, { erro: e instanceof Error ? e.message : 'Não consegui falar com o banco de dados. Tente de novo em instantes.' });
     }
   }
 
@@ -6427,7 +6429,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDoEspelhoDosFilmes(req, res, eu) {
     if (req.method === 'GET') return json(res, 200, secaoDoEspelho());
     if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não liga o espelho dos filmes no Teable.' });
+    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não liga o espelho dos filmes.' });
     const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
     const nomes = {};
     for (const c of CAMPOS_DO_ESPELHO) {
@@ -7490,7 +7492,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Só administradores (CADASTRO_ADMINS) e só atração de acervo próprio.
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'acervo')) return json(res, 403, { erro: 'Quem não tem a permissão do acervo não importa o acervo.' });
-      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
+      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar. Fale com o administrador.' });
       const corpo = (await lerCorpo(req, LIMITE_CORPO, 'CSV')) ?? {};
       const atracao = typeof corpo.atracao === 'string' ? corpo.atracao.trim().slice(0, 200) : '';
       if (!atracao) return json(res, 400, { erro: 'Qual atração?' });
@@ -7562,7 +7564,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const desfazer = caminho.endsWith('desfazer');
       if (!pode(eu, 'acervo')) return json(res, 403, { erro: `Quem não tem a permissão do acervo não ${desfazer ? 'desfaz' : 'retoma'} a importação.` });
-      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
+      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar. Fale com o administrador.' });
       const corpo = (await lerCorpo(req)) ?? {};
       const linha = typeof corpo.id === 'string' ? importacoes.uma(corpo.id) : null;
       if (!linha) return json(res, 404, { erro: 'Essa importação não está no histórico.' });
@@ -7824,7 +7826,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
-      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: await pessoasDosCards() });
+      const blocos = blocosDasProducoes(cards, pracas);
+      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos, voce, pessoas: await pessoasDosCards(blocos) });
     }
     if (caminho === '/api/producoes/agenda') {
       // a Agenda da Fila: todas as Produções que caem entre `de` e `ate` pelo critério (src/modelo/agendaDaProducao.ts),
@@ -7916,7 +7919,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #636: o Chegou também vem pela permissão; sem o nome de designer (a Designer recém-chegada, o "ver como"), a
       // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
       const atribuiArte = pode(eu, 'producoes');
-      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, caminhosDeRede, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
+      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, caminhosDeRede, mudou: [], pessoas: await pessoasDosCards([escalaNoHoje, doBlocoPendencias, noAr]), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho do output pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7956,7 +7959,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, caminhosDeRede, mudou, pessoas: await pessoasDosCards(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, caminhosDeRede, mudou, pessoas: await pessoasDosCards([meus, chegou, extras, daPauta, roteiros, coordena, daEdicao, escalaNoHoje, doBlocoPendencias, aprovar]), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -8453,7 +8456,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const design = designNaPauta(dias, doDesign, escalaDaArteComPonto(dias[0], dias.at(-1)), turnosDaConfiguracao(configuracao.valores(), 'arte'), { comMotivo: pode(eu, 'configuracao') });
       // #402: as pessoas com o e-mail do cadastro (a cor da bolinha do editor no card das Produções da edição, a mesma do
       // card aberto)
-      const pessoasDaPauta = await pessoasDosCards();
+      const pessoasDaPauta = await pessoasDosCards([vistas, editores, naTela]);
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, design, turnos, pessoas: pessoasDaPauta, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello|da-conversa))?$/.exec(caminho);
@@ -8937,7 +8940,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         categoria: daAtracao?.categoria ?? '',
         raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
         caminhosDeRede: await redesDasPastas(cadastro),
-        pessoas: await pessoasDosCards(),
+        pessoas: await pessoasDosCards(JSON.parse(linha.meta)),
       });
     }
     // os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; só para quem lê
@@ -9872,14 +9875,47 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * da Produção, todas as que existem (para ligar) e se quem pede (`eu`) pode criar, ligar e tirar. null sem a Produção.
    */
   /** As pessoas que um card mostra (#233): o nome, o e-mail (a cor da bolinha) e o papel do balão de cada uma. A lista
-      única das cores (#402, 19/12/2026): a mesma nas Produções, no Hoje, na Pauta, no card aberto e nas Pendências. */
-  async function pessoasDosCards() {
+      única das cores (#402, 19/12/2026): a mesma nas Produções, no Hoje, na Pauta, na campanha, no card aberto e nas
+      Pendências. Quem não está no cadastro, ou está sem e-mail nele, leva o e-mail da conta com o mesmo nome (o que a
+      conversa usa), sem papel; o nome de mais de uma conta fica sem e-mail. Das contas fora do cadastro, só vão as que
+      aparecem no `daResposta` (os cards e o que mais vai junto). */
+  async function pessoasDosCards(daResposta) {
     const lidos = await cadastros.ler().catch(() => null);
-    return [
+    const doCadastro = [
       ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
       ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
       ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
     ];
+    const contas = new Map();
+    for (const u of nomesDasContas.all()) {
+      const chave = nomeComparavel(u.nome);
+      contas.set(chave, contas.has(chave) ? null : u);
+    }
+    const noCadastro = new Set(doCadastro.map((p) => nomeComparavel(p.nome)));
+    const foraDoCadastro = new Map([...contas].filter(([chave, u]) => u && !noCadastro.has(chave)));
+    const citados = citadas(daResposta, foraDoCadastro);
+    return [
+      ...doCadastro.map((p) => (p.email ? p : { ...p, email: contas.get(nomeComparavel(p.nome))?.email ?? '' })),
+      ...[...foraDoCadastro.values()].filter((u) => citados.has(u)).map((u) => ({ nome: u.nome, email: u.email, papel: '' })),
+    ];
+  }
+  // quase tudo o que o `nomeComparavel` custa numa resposta grande: cada texto é normalizado uma vez só
+  const comparados = new Map();
+  /** As contas (`nome comparável` → conta) que algum texto da resposta cita. Um nome de pessoa cabe em 120 letras. */
+  function citadas(valor, contas, achadas = new Set()) {
+    if (!contas.size) return achadas;
+    if (typeof valor === 'string') {
+      if (valor.length <= 120) {
+        let chave = comparados.get(valor);
+        if (chave === undefined) {
+          if (comparados.size >= 100_000) comparados.clear();
+          comparados.set(valor, (chave = nomeComparavel(valor)));
+        }
+        const conta = contas.get(chave);
+        if (conta) achadas.add(conta);
+      }
+    } else if (valor && typeof valor === 'object') for (const chave in valor) citadas(valor[chave], contas, achadas);
+    return achadas;
   }
   /** O Roteiro ligado como o card aberto mostra (#233, #255, #391): a versão, quando chegou, as artes do texto, o selo
       e o tempo. null sem Roteiro. @param roteiro producoes.roteiroDe */
@@ -9941,11 +9977,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
-    const [caminhosDosCards, programasLidos, cadastro, pessoasDoCard, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
+    const [caminhosDosCards, programasLidos, cadastro, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
       card ? medir('caminhos', geracao.caminhosDaArte.dosCards([card])) : null,
       medir('vocabulario', vocabulario.ler().catch(() => null)),
       medir('atracoes', atracoesDoCadastro()),
-      medir('pessoas', pessoasDosCards()),
       eu?.email ? medir('quemE', areas.quemE(eu.email, cadastros).catch(() => null)) : null,
       medir('pastasConhecidas', geracao.caminhosDaArte.pastasConhecidas()),
       eu ? medir('campanhas', papelNasCampanhas(eu)) : null,
@@ -9984,7 +10019,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const contadas = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
     // #366: sem a escala dos designers, "sem escala" e os nomes deles
     const diarias = contadas == null ? null : { ...contadas, ateAgora: !tempos.entregueEm };
-    return {
+    const resposta = {
       ...aberta,
       // #427: a linha inteira, desde a primeira letra: a escrita e a aprovação do roteiro escrito, antes dos eventos dela
       eventos: [...eventosDoEscritoDaProducao(id), ...(aberta.eventos ?? [])],
@@ -10017,7 +10052,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       anexos: anexos.doCard(id),
       // a lista das etiquetas da edição (#237); as escolhas da arte são lidas do quadro só quando o balão abre
       etiquetasDaEdicao: etiquetas.listaDaEdicao(),
-      pessoas: pessoasDoCard,
       // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
       voceEditor: quemE?.editor?.nome ?? null,
@@ -10038,6 +10072,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       todasAsCampanhas: campanhas.lista().map((c) => ({ id: c.id, nome: c.nome })),
       podeLigarCampanhas: papelNasCampanhasDeQuem ? papelNasCampanhasDeQuem.podeMudar : false,
     };
+    return { ...resposta, pessoas: await medir('pessoas', pessoasDosCards(resposta)) };
   }
 
   /** O fogo da arte pelo card aberto (#160): como o da janela do After (fogoDaArte, com ou sem Roteiro), com a origem
@@ -10193,7 +10228,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[padeiro] não li os filmes recentes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
       }
-      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.' });
+      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem a agenda dos filmes. Fale com o administrador.' });
       // #312: as pastas gravadas na tabela dos filmes, pelo mesmo campo de sempre (projeto e output)
       const filmes = filmesRecentes({ ...comAsPastasGravadas(linhas), hoje, poster: posterDoPadeiro });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), filmes });
@@ -10209,7 +10244,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[padeiro] não li os projetos recentes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os projetos recentes agora.' });
       }
-      if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable.' });
+      if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem o registro dos projetos. Fale com o administrador.' });
       const chaves = chavesDosDesigners(keys);
       return json(res, 200, { atualizado_em: horaDeBrasilia(), designers: mapaDeNomes(chaves), projetos: projetosRecentes(registros, { chaves }) });
     }
@@ -10221,7 +10256,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!aep || aep.length > 1000 || !/\.aep$/i.test(aep) || /[\u0000-\u001f]/.test(aep)) return json(res, 400, { erro: 'Mande o caminho do .aep.' });
       try {
         const feito = await geracao.projetosRecentes.apagarDoAep(aep);
-        if (!feito) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable, ou sem escrita nela.' });
+        if (!feito) return json(res, 503, { erro: 'O PROMeiro está sem o registro dos projetos, ou sem permissão para gravar nele. Fale com o administrador.' });
         console.log(`[padeiro] .aep que sumiu do disco: ${feito.apagados} registro(s) apagado(s)`);
         return json(res, 200, feito);
       } catch (e) {
@@ -10418,10 +10453,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const lido = await cadastros.ler().catch((e) => {
       throw indisponivel(e instanceof Error ? e.message : String(e));
     });
-    if (!lido?.ligado) throw indisponivel('falta o cadastro das atrações (o Teable).');
+    if (!lido?.ligado) throw indisponivel('falta o cadastro das atrações.');
     const doTeable = await geracao.indiceDoBuscar.doTeable().catch((e) => {
       console.warn(`[padeiro] não li o Postgres do Teable para o índice do buscar: ${e instanceof Error ? e.message : e}`);
-      throw indisponivel('o Teable não respondeu.');
+      throw indisponivel('o banco de dados não respondeu.');
     });
     const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
     const desde = new Date(Date.now() - DIAS_DO_TRELLO * 86_400_000).toISOString();

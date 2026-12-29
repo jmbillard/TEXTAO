@@ -153,7 +153,7 @@ describe('editar o filme pela ficha (#216)', () => {
     teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
     const r = await pedir('/api/filmes/cadastro/recGrinch00', 'PATCH', { titulo: 'Outro Grinch' });
     expect(r.status).toBe(502);
-    expect(r.corpo.erro).toMatch(/Teable/);
+    expect(r.corpo.erro).toMatch(/^O banco de dados não recebeu /);
     expect(daProducao('prod-grinch')).toMatchObject({ filme_titulo: 'O Grinch' });
     expect((await pedir('/api/filmes/cadastro/recGrinch00')).corpo.historico).toEqual([]);
   });

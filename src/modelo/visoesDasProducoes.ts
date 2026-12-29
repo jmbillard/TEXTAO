@@ -7,6 +7,7 @@
    para o grupo do designer ou da atração, como os outros. O mesmo módulo serve ao servidor (a recusa da
    preferência) e ao navegador: só sintaxe que o Node apaga. */
 import { semDesigner } from './filmesEVts.ts';
+import { atracaoAVista } from './filmeNoCard.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { SEM_ATRACAO } from './quadroDasProducoes.ts';
 import { atrasou } from './prazo.ts';
@@ -152,7 +153,7 @@ export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: 
   const semCategoria: CardDaProducao[] = [];
   // #350: os Filmes e os VTs são praças: o card deles vai para a categoria da atração dele, como os outros
   for (const c of cards) {
-    const categoria = c.atracao ? categoriaDe(c.atracao).trim() : '';
+    const categoria = atracaoAVista(c) ? categoriaDe(c.atracao).trim() : '';
     const chave = nomeComparavel(categoria);
     if (!chave) semCategoria.push(c);
     else {
@@ -160,7 +161,7 @@ export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: 
       categorias.get(chave)!.cards.push(c);
     }
   }
-  const pelaAtracao = (c: CardDaProducao) => ({ chave: c.atracao ? nomeComparavel(c.atracao) : '', nome: c.atracao || SEM_ATRACAO });
+  const pelaAtracao = (c: CardDaProducao) => ({ chave: nomeComparavel(atracaoAVista(c)), nome: atracaoAVista(c) || SEM_ATRACAO });
   // as atrações pelo nome; a parte "Sem atração" no fim
   const emOrdem = (g: GrupoDasProducoes): GrupoDasProducoes => ({ ...g, secoes: [...g.secoes].sort((a, b) => Number(!a.chave) - Number(!b.chave) || comparaNome(a.nome, b.nome)) });
   const comCards = (g: GrupoDasProducoes) => g.secoes.length > 0 || g.entregues.length > 0;

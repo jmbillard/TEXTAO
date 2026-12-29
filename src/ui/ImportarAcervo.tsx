@@ -540,7 +540,7 @@ export function NaoVoltaram({ linhas }: { linhas: LinhaQueNaoVoltou[] }) {
   if (!linhas.length) return null;
   return (
     <div className="nao-voltaram" role="note">
-      <b>{linhas.length === 1 ? '1 linha não voltou' : `${linhas.length} linhas não voltaram`}</b>: alguém mexeu {linhas.length === 1 ? 'nela' : 'nelas'} no Teable depois da importação. Confira à mão.
+      <b>{linhas.length === 1 ? '1 linha não voltou' : `${linhas.length} linhas não voltaram`}</b>: alguém mexeu {linhas.length === 1 ? 'nela' : 'nelas'} depois da importação. Confira à mão.
       <ul>
         {linhas.map((l) => (
           <li key={l.id}>
@@ -642,7 +642,7 @@ export function ResultadoDaImportacaoNaTela({
       {resultado.importacao && (
         <p className="nota-desfazer">
           Desfazer apaga as {plural(resultado.novas, 'linha criada', 'linhas criadas')} e devolve o tipo e o nome antigos das que mudaram. Fica na ficha da atração, em “Importações”, por 7 dias. Só não volta a linha que alguém mexeu
-          depois no Teable: essa fica, e o aviso diz qual.
+          depois: essa fica, e o aviso diz qual.
         </p>
       )}
     </section>

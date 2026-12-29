@@ -120,7 +120,7 @@ const SEM_ACERVO_PROPRIO = {
 function AvisoDoAcervo({ acervo, falha }: { acervo: AcervoDaFicha | null; falha: string }) {
   if (falha) return <p className="cad-falha">{falha}</p>;
   if (!acervo) return <p className="nota-acervo">Lendo o acervo…</p>;
-  if (!acervo.ligado) return <p className="nota-acervo">O acervo vem do Teable, e este servidor ainda não está ligado a ele.</p>;
+  if (!acervo.ligado) return <p className="nota-acervo">O acervo ainda não está ligado neste servidor. Fale com o administrador.</p>;
   if (acervo.acervo !== 'proprio') return <p className="nota-acervo">{SEM_ACERVO_PROPRIO[acervo.acervo]}</p>;
   return null;
 }

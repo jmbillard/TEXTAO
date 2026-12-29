@@ -220,3 +220,10 @@ describe('a carga de cada grupo', () => {
     expect(cargaDoGrupo(g, AGORA)).toEqual({ total: 5, andamento: 4, atrasadas: 2, produzindo: 1, entrada: 1 });
   });
 });
+
+describe('o filme sem sessão não tem atração à vista', () => {
+  it('no agrupamento por atração, vai para o "Sem atração"', () => {
+    const grupos = gruposPorAtracao([card('filme', { atracao: 'O Farol', atracaoDoFilme: true }), card('sem')], () => 'Cinema');
+    expect(grupos.flatMap((g) => g.secoes.map((s) => [s.nome, s.cards.map((c) => c.id).sort()]))).toEqual([['Sem atração', ['filme', 'sem']]]);
+  });
+});

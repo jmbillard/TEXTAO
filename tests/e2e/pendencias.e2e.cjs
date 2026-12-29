@@ -395,8 +395,8 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   assert.match((await fora.locator('.am-fatos li').allTextContents()).join(' '), /^O card 0002 foi movido para outro quadro em \d\d\/\d\d, às \d{1,2}h(\d\d)?\. A Produção continua no PROMeiro, com 0 de 2 artes entregues\.$/);
   assert.equal(await texto(fora.locator('.am-tambem')), 'Também: duplicada com o card 0001 ver');
   const parado = aviso(`apagar:${parada}`);
-  assert.match((await parado.locator('.am-fatos li').allTextContents()).join(' '), /^Designer Fictícia apagou a Produção em .+\. A linha continua no Teable: ele não respondeu\. \(tempo esgotado\)$/);
-  assert.deepEqual(await parado.locator('.am-acoes button').allTextContents(), ['Tentar de novo', 'Deixar no Teable']);
+  assert.match((await parado.locator('.am-fatos li').allTextContents()).join(' '), /^Designer Fictícia apagou a Produção em .+\. A linha continua no banco de dados: ele não respondeu\. \(tempo esgotado\)$/);
+  assert.deepEqual(await parado.locator('.am-acoes button').allTextContents(), ['Tentar de novo', 'Deixar no banco']);
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, a lista`);
   await capturar(p, `${nome}-1-lista`);
@@ -443,7 +443,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   const confirma = fora.locator('.confirmar-apagar');
   await confirma.waitFor();
   assert.equal(await foco(p), 'Cancelar', 'o foco no Cancelar');
-  assert.equal(await texto(confirma.locator('.confirmar-apagar-texto')), `Apaga a Produção ${SP} só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. O card continua no outro quadro.`);
+  assert.equal(await texto(confirma.locator('.confirmar-apagar-texto')), `Apaga a Produção ${SP} só no PROMeiro: a linha dela e as artes do acervo ficam no banco de dados. O card continua no outro quadro.`);
   const apagar = confirma.getByRole('button', { name: 'Apagar a Produção' });
   assert.equal(await apagar.isDisabled(), true, 'a conferência antes do apagar');
   await confirma.locator('.confirmar-apagar-visto input').check();
@@ -460,9 +460,9 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
 
   // "Deixar no Teable": o aviso sai e o Desfazer o devolve
-  await parado.getByRole('button', { name: 'Deixar no Teable' }).click();
+  await parado.getByRole('button', { name: 'Deixar no banco' }).click();
   await contar(1);
-  const deixada = p.locator('.desfazer:not(.saindo)').filter({ hasText: 'fica no Teable' });
+  const deixada = p.locator('.desfazer:not(.saindo)').filter({ hasText: 'fica no banco de dados' });
   await deixada.waitFor();
   await deixada.locator('.desfazer-botao').click();
   await contar(2);
@@ -470,17 +470,17 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   // "Tentar de novo": aqui o servidor não tem o Teable para apagar a linha, e a recusa fica no aviso, que continua
   await parado.getByRole('button', { name: 'Tentar de novo' }).click();
   await parado.locator('[role="alert"]').waitFor({ timeout: 10000 });
-  assert.equal(await texto(parado.locator('[role="alert"]')), 'Parou de novo: o Teable não está configurado.');
+  assert.equal(await texto(parado.locator('[role="alert"]')), 'Parou de novo: o banco de dados não está configurado.');
   assert.equal(await avisos.count(), 2);
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, a recusa`);
   await capturar(p, `${nome}-4-recusa`);
 
   // deixado no Teable de vez: o passo vai aos Resolvidos, com a lista
-  await parado.getByRole('button', { name: 'Deixar no Teable' }).click();
+  await parado.getByRole('button', { name: 'Deixar no banco' }).click();
   await contar(1);
   await p.locator('.pd-abas [role="tab"]').last().click();
-  const passo = p.locator('.pd-linha', { hasText: 'a linha fica no Teable' });
+  const passo = p.locator('.pd-linha', { hasText: 'a linha fica no banco de dados' });
   await passo.waitFor();
   assert.match(await texto(passo.locator('.pd-passo-texto')), /Manutenção · \d{1,2}h(\d\d)?$/);
   assert.equal(await texto(passo.locator('.pd-passo-desfazer')), 'Voltar a avisar');

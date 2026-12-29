@@ -546,7 +546,7 @@ describe('o card aberto da tela de produções (#160)', () => {
       teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
       const r = await pedir('atracao', { producao: novela, atracao: 'Novela das Nove' });
       expect(r.status).toBe(502);
-      expect((await r.json()).erro).toMatch(/Teable recusou.*Nada mudou no PROMeiro/s);
+      expect((await r.json()).erro).toMatch(/O banco de dados recusou.*Nada mudou no PROMeiro/s);
       expect((await daClaquete('Novela Sinfonia')).atracao).not.toBe('Novela das Nove');
       expect(linkDa(producaoDaArte)).toBeUndefined();
       expect(await doPROMeiro(novela)).toEqual([]);

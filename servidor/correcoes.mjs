@@ -8,6 +8,7 @@
    correção aplicada (o que era e o que ficou) fica no SQLite (registro-de-correcoes.mjs); o desfazer daqui confere
    "mudou desde então" e grava o valor antigo de volta. */
 
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { ForaDaPauta, motivoSemOPostgres, nomesDoPg } from './pauta.mjs';
 import { linhaDaPauta } from '../src/modelo/pauta.ts';
@@ -35,11 +36,11 @@ const mudouDepois = (atual, vista) => !!(hora(atual) && hora(vista) && Date.pars
 /** Por que uma correção não foi aplicada ou desfeita, na tela. */
 export const TEXTOS = {
   mudou: 'A linha mudou desde a proposta: leia a pauta de novo.',
-  'mudou-desde-entao': 'A linha mudou desde então no Teable: o valor antigo não foi gravado de volta.',
-  sumiu: 'A linha não existe mais na pauta do Teable.',
-  key: 'Espera a fórmula nova da key no Teable, que ainda não entende o (M).',
+  'mudou-desde-entao': 'A linha mudou desde então na pauta: o valor antigo não foi gravado de volta.',
+  sumiu: 'A linha não existe mais na pauta.',
+  key: 'Espera a fórmula nova da key na pauta, que ainda não entende o (M).',
   base: 'A tabela da pauta não está na base do PROMeiro: a correção só mostra as propostas.',
-  teable: 'O Teable não está configurado para gravar (o endereço e o token).',
+  teable: 'O PROMeiro não está configurado para gravar na pauta. Fale com o administrador.',
 };
 /** As letras com acento e sem ele, na mesma ordem (o Postgres do Teable pode não ter a extensão unaccent). */
 const ACENTOS = 'áàâãäéèêëíìîïóòôõöúùûüÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜ';
@@ -132,14 +133,14 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
   /** Um pedido à API do Teable, na tabela da pauta; null é 404 (a linha não existe). */
   async function pedir(metodo, registro, corpo) {
     const { url, token, tabela } = doTeable();
-    const r = await buscar(`${url}/api/table/${encodeURIComponent(tabela.id)}/record/${encodeURIComponent(registro)}${metodo === 'GET' ? '?fieldKeyType=name' : ''}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api/table/${encodeURIComponent(tabela.id)}/record/${encodeURIComponent(registro)}${metodo === 'GET' ? '?fieldKeyType=name' : ''}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: AbortSignal.timeout(15_000),
-    });
+    }, '[correcoes]');
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta' : `o Teable respondeu ${r.status}`);
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar na pauta, fale com o administrador') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
   const gravarClaquete = (registro, claquete) => pedir('PATCH', registro, { fieldKeyType: 'name', typecast: true, record: { fields: { claquete } } });
@@ -188,7 +189,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
         certas.push({ id: pedida.id, registro: id, de: p.de, para: p.para });
       } catch (e) {
         console.warn(`[correcoes] não gravei ${pedida.id}: ${e instanceof Error ? e.message : e}`);
-        falha('erro', `Não gravei no Teable: ${e instanceof Error ? e.message : e}.`);
+        falha('erro', `Não gravei na pauta: ${e instanceof Error ? e.message : e}.`);
       }
     }
     return { certas, falhas };
@@ -223,7 +224,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
       ({ rows } = await banco.query(sqlDaPagina, [grupo, POR_PAGINA, (pagina - 1) * POR_PAGINA, termo]));
     } catch (e) {
       console.error('[correcoes] o Postgres não respondeu às propostas da pauta:', e.message);
-      throw new ForaDaPauta('O Postgres do Teable não respondeu. Tente de novo em instantes.');
+      throw new ForaDaPauta('A Pauta não respondeu. Tente de novo em instantes.');
     }
     // o Postgres de mentira dos testes não olha o WHERE, a página nem a contagem: a regra confirma cada linha aqui, e
     // a contagem, sem a do banco, sai das linhas

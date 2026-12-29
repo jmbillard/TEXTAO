@@ -129,7 +129,7 @@ export function criarManutencao({ db, producoes, apagarDoCard, juntarCards, porD
       desfazer: ({ alvo }) => (q.tirar.run(alvo, q.marca.get(alvo)?.em ?? '').changes ? {} : { erro: 'A Produção já voltou a avisar.' }),
     },
     [DEIXAR_NO_TEABLE]: {
-      rotulo: ({ contexto: c }) => `${c.claquete}: a linha fica no Teable`,
+      rotulo: ({ contexto: c }) => `${c.claquete}: a linha fica no banco de dados`,
       verbo: () => 'Voltar a avisar',
       voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca || apagadaDe(alvo)?.teable !== 'deixada',
       conferir: () => null,

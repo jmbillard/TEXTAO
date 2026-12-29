@@ -129,3 +129,10 @@ describe('a escolha lembrada (#256)', () => {
     expect(recusaDoGantt({ escala: 'dia' })).not.toBe('');
   });
 });
+
+describe('o filme sem sessão no Gantt por atração', () => {
+  it('vai para o "Sem atração"', () => {
+    const grupos = gruposDoGantt([peca('filme', { atracao: 'O Farol', atracaoDoFilme: true }), peca('sem', { atracao: '' })], 'atracao', HOJE);
+    expect(grupos.map((g) => [g.nome, g.pecas.map((p) => p.id).sort()])).toEqual([['Sem atração', ['filme', 'sem']]]);
+  });
+});

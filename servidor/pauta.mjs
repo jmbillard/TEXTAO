@@ -56,9 +56,12 @@ export class ForaDaPauta extends Error {
 export const teableNaPauta = (env) => !!(String(env?.TEABLE_URL ?? '').trim() || String(env?.TEABLE_PG_URL ?? '').trim());
 
 /** Por que a pauta da edição não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
-    Postgres dele é que falta. Nunca o nome da variável: quem lê é a tela. */
-export const motivoSemOPostgres = (env) =>
-  teableNaPauta(env) ? 'A pauta da edição é lida do Postgres do Teable, que não está ligado.' : 'A Pauta da edição não está ligada nesta instância.';
+    Postgres dele é que falta. A frase é para quem usa a tela; o que falta ligar vai para o log. */
+export function motivoSemOPostgres(env) {
+  if (!teableNaPauta(env)) return 'A Pauta da edição não está ligada nesta instância.';
+  console.warn('[pauta] sem o Postgres do Teable (TEABLE_PG_URL): a pauta da edição não tem de onde ser lida');
+  return 'A Pauta não respondeu.';
+}
 
 /** @param carga a carga inicial da pauta do Teable no PROMeiro (criarCargaDaPauta), ou null */
 export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null, carga = null) {
@@ -218,7 +221,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     } catch (e) {
       console.error('[pauta] o Postgres não respondeu à pauta:', e.message);
       const guardada = linhasDaCopia(dias);
-      if (!guardada) throw new ForaDaPauta('O Postgres do Teable não respondeu, e não há cópia local destes dias. Tente de novo em instantes.');
+      if (!guardada) throw new ForaDaPauta('A Pauta não respondeu. Tente de novo em instantes.');
       ({ rows, copiaEm } = guardada);
     }
     if (!copiaEm) renovarACopia(dias, rows);

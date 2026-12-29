@@ -34,7 +34,6 @@
 .cu-sobre .cu-botao-icone { flex: none; margin-block: -4px; }
 .cu-etiquetas-edicao { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .cu-etiquetas-de { font: 500 11px var(--sans); letter-spacing: 0.04em; text-transform: none; color: var(--tinta3); }
-.cu-balao-nota { margin: 4px 10px 8px; font: 400 12px var(--sans); color: var(--tinta3); }
 @media (max-width: 600px) {
   .cu-botao-icone { height: 44px; min-width: 44px; }
   .cu-botao-icone:not(:has(> :not(svg))) { width: 44px; }
@@ -717,7 +716,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* sem o respiro de cima e de baixo da linha do tempo: com ele, o pé passava dos 64 px e não alinhava com o pé da conversa */
 .cu-pe-tempo .cu-resumo .lt-quem { padding-block: 0; align-self: center; }
 .cu-pe-acoes { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-left: auto; }
-.cu-pe-acoes > .prod-acoes { flex-wrap: nowrap; }
+.cu-pe-acoes > .prod-acoes { flex-wrap: nowrap; align-items: center; }
 /* o pé recolhido sem espaço (e sempre no celular): a bolinha e o que fez, numa linha, com reticências no fim (a única
    exceção à regra de nada cortar; o texto inteiro vai no title). "medindo" é o teste: cabe numa linha? */
 .cu-pe-tempo.medindo .cu-resumo .cu-tempo-texto,
@@ -807,7 +806,8 @@ button.cu-titulo:hover { background: var(--neutro); }
   /* lado a lado, cada um com os 44 px dele; o último não sai do lugar */
   .card-aberto .cdc-acoes { position: relative; z-index: 1; gap: 12px; }
   .card-aberto .cu-rotulo h3 :is(button, .lt-sem-abrir) { min-height: 44px; margin-block: -9px; }
-  .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; }
+  /* o texto encostado na borda: centrado nos 44 px, o "+ arte" (o mais curto) saía da linha do "+ alteração" */
+  .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; text-align: left; }
   /* z-index: o riscado da feita, por cima do texto, não come a borda da área */
   :is(.card-aberto, .artes-da-revisao) .pa-arte button.b { position: relative; z-index: 1; }
   :is(.card-aberto, .artes-da-revisao) .pa-arte button.b::after { content: ''; position: absolute; inset: -13px; }
@@ -874,12 +874,15 @@ button.cu-titulo:hover { background: var(--neutro); }
    uma linha própria cada um: o Design cabe inteiro acima do rodapé fixo, num card com até 5 artes. O alvo continua de 44 px. */
 @media (max-width: 600px) {
   .cu-secao[data-secao='artes'] .cu-corpo .cu-dobra > div, .cu-secao[data-secao='artes'] .cu-sub-alteracoes { position: relative; }
-  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { position: absolute; right: 0; top: -12px; margin: 0; z-index: 2; text-align: end; }
+  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { position: absolute; right: 0; top: -12px; margin: 0; z-index: 2; }
+  .card-aberto .cu-secao[data-secao='artes'] :is(.pa-nova-arte, .cu-nova-alteracao) { text-align: right; }
   .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -14px; }
   /* o Roteiro recolhido e os rótulos do Design com o respiro menor */
   .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }
   .cu-secao[data-secao='artes'] .cu-sub-rotulo { margin-top: 6px; }
 }
+/* no tablet, os 44 px do "outro dia" não descem a linha do PRAZO, que desalinhava do rótulo */
+@media (pointer: coarse) and (min-width: 601px) { .cu-cab-ficha .prazo-outro-texto { margin-block: -7px; } }
 /* a área do "+ alteração" desce sem mudar o texto de lugar (o recuo de baixo compensa): subindo mais, ela cobria a IA da
    última arte */
 @media (pointer: coarse) and (max-width: 600px) {

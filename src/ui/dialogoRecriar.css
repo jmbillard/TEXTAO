@@ -3,7 +3,7 @@
 .recriar-dialogo .dica { font: 400 13.5px/1.55 var(--sans); color: var(--tinta2); margin: 0 0 16px; }
 .recriar-dialogo .dica a { color: var(--ultra); font-weight: 600; }
 .recriar-dialogo code { font: 600 12.5px var(--mono); }
-.recriar-claquete { font: 600 12px/1.35 var(--mono); text-transform: uppercase; color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
+.recriar-claquete { font: 600 12px/1.35 var(--mono); color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
 .recriar-praca { font: 600 11px var(--mono); color: var(--tinta3); background: var(--neutro); border-radius: 999px; padding: 3px 9px; }
 .recriar-rodape { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--regua); }
 .recriar-aviso { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--perigo); background: color-mix(in srgb, var(--perigo) 10%, var(--papel)); color: var(--perigo); font: 400 13.5px/1.5 var(--sans); }

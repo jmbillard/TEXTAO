@@ -145,9 +145,10 @@
 @media (max-width: 600px) { .quadro-coluna-menu { width: 40px; height: 40px; } }
 /* no toque, o "+ pedido", a alça e o ⋮ no tamanho do dedo, sem crescer o topo (a sobra sai na margem negativa) */
 @media (pointer: coarse) {
-  .quadro-coluna-canto { align-self: stretch; }
+  /* a coluna estreita do tablet: o canto encosta no que já é recuo, para o nome ("Entrada") caber inteiro */
+  .quadro-coluna-canto { align-self: stretch; gap: 0; margin-right: -10px; }
   .quadro-pedir, .quadro-coluna-menu { min-height: 44px; margin-block: -8px; }
-  .quadro-pedir { padding-inline: 6px; }
+  .quadro-pedir { padding-inline: 0; }
   .quadro-coluna-menu { min-width: 44px; }
   .quadro-coluna-topo > .alca-da-ordem { min-width: 44px; min-height: 44px; margin: -8px -12px -8px -14px; }
 }
@@ -161,9 +162,18 @@
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 240px) minmax(120px, 180px); grid-template-areas: 'pilulas pilulas pilulas' 'cabeca pe artes' 'lista lista lista'; align-items: center; column-gap: 18px; row-gap: 2px; padding: 10px 16px; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pilulas { grid-area: pilulas; }
 .quadro-caixa[data-linhas] .prod-card.leve > :is(.prod-leve-cabeca, .prod-identidade) { grid-area: cabeca; }
+/* com o pôster, a claquete fica no meio da altura dele, na linha do resto */
+.quadro-caixa[data-linhas] .prod-card.leve > .prod-identidade { align-items: center; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pe { grid-area: pe; margin-top: 0; }
-.quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-top: 0; }
+.quadro-caixa[data-linhas] .prod-card.leve > .barra-das-artes { grid-area: artes; margin-block: 0; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-artes { grid-area: lista; }
+/* na Lista, o selo da praça no canto direito da claquete com a atração, no meio da altura: a mesma linha da barra */
+.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca:has(.prod-leve-sigla) { position: relative; justify-content: center; padding-right: 52px; }
+.quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-sigla { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+/* no tablet e na janela estreita, o resto cede largura à claquete: com o pôster, o nome comprido ia a sete linhas */
+@media (max-width: 1024px) {
+  .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(0, 150px) minmax(96px, 130px); column-gap: 12px; }
+}
 @media (max-width: 760px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(96px, 130px); grid-template-areas: 'pilulas pilulas' 'cabeca artes' 'pe pe' 'lista lista'; }
 }
@@ -245,18 +255,21 @@
 .barra-das-artes-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 @media (pointer: coarse) { .barra-das-artes-botao { display: flex; align-items: center; min-height: 44px; padding: 0; margin-block: 0 -8px; } }
 
-/* a densidade "linha" (a Lista no celular em pé): uma linha baixa */
+/* a densidade "linha" (a Lista no celular em pé): uma linha baixa; a claquete comprida quebra, para a data não sumir */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }
 .prod-leve-texto { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-titulo { align-items: center; gap: 6px; }
-.prod-card.leve[data-densidade='linha'] .prod-claquete { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; font-size: 13px; line-height: 18px; }
+.prod-card.leve[data-densidade='linha'] .prod-claquete { font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
-.prod-leve-gente { flex: none; }
+.prod-leve-gente { flex: none; display: inline-flex; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { --bolinha: 20px; --letra: 8px; }
-.prod-card.leve[data-densidade='linha'] .prod-leve-gente { --entra: 0.3px; --anel: 0.5px; }
-.prod-card.leve[data-densidade='linha'] .prod-leve-gente > * + * { margin-left: calc(-1 * var(--entra)); }
+.prod-card.leve[data-densidade='linha'] .prod-leve-gente .prod-bolinhas { --entra: 0.3px; --anel: 0.5px; }
 /* #569: o lugar da conta "N de M" ("3 de 5"), também vazio no entregue: a bolinha na mesma coluna */
-.prod-leve-conta { min-width: 6ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+.prod-leve-conta { min-width: 8ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+/* o selo da praça vem depois das bolinhas (só na ordem da tela): assim fica na mesma coluna com zero, três ou "+N" */
+.prod-card.leve[data-densidade='linha'] > .prod-leve-sigla { order: 1; justify-content: center; min-width: 34px; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-conta { order: 2; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-pe { order: 3; }
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

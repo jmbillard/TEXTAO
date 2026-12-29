@@ -55,7 +55,8 @@
 .conversa-bolinha { position: relative; }
 .conversa-pessoa { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .conversa-pessoa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.conversa-acoes { display: inline-flex; gap: 2px; margin-left: auto; }
+/* na altura da linha do nome: os botões (e os 44 px do toque) passam dela sem afastar o nome da bolinha */
+.conversa-acoes { display: inline-flex; align-items: center; gap: 2px; height: 1lh; margin-left: auto; }
 .conversa-acoes .botao-texto { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 7px; color: var(--tinta3); }
 .conversa-acoes .botao-texto:hover { background: var(--neutro); color: var(--tinta); }
 .comentario-editado { color: var(--tinta3); font-style: italic; }

@@ -379,7 +379,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-achado-nome { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .prod-achado-claquete { font: 600 13px/1.3 var(--mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .prod-achado-atracao { font: 500 12px/1.3 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-.prod-achado-praca { font: 400 17px/1 var(--serifa); color: var(--tinta); }
+.prod-achado-praca { display: flex; }
 .prod-achado-designers { font: 500 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .prod-achado-quando { font: 500 12px/1.35 var(--sans); color: var(--tinta3); text-align: right; }
 .prod-achado-quando.entregue { color: var(--tinta2); }
@@ -490,11 +490,16 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes .tirar-arte { opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .pa-artes li:hover .tirar-arte, .pa-artes .tirar-arte:focus-visible { opacity: 1; }
 @media (hover: none) { .pa-artes .tirar-arte { opacity: 1; } }
-/* #501: no toque, o item fechado numa linha só (o nome inteiro no campo do lápis); tocar no item marca */
+/* #501: no toque, o item fechado não se estica: o nome da arte vai até duas linhas (numa só, "VINHETA DE AB…" não dizia
+   qual é na coluna estreita do tablet) e o inteiro fica na dica e no campo do lápis */
 .pa-artes li.toque:not(.editando) .txt { min-width: 0; overflow: hidden; }
-.pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-artes li.toque:not(.editando) .txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* #565: no toque, o texto longo da alteração quebra dentro da caixa, sem reticências (#605: o lápis abre o campo, como na arte) */
-.pa-artes li.toque.alteracao .txt b { white-space: normal; overflow-wrap: anywhere; }
+.pa-artes li.toque.alteracao .txt b { display: block; }
+/* no celular, o nome da arte quebra quantas linhas precisar, como a alteração */
+@media (max-width: 600px) {
+  .pa-artes li.toque:not(.editando) .txt b { display: block; }
+}
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
 /* #548: o fogo e a IA de cada arte com o número do nível ao lado. Quem não muda vê o nível na cor, sem clique.
@@ -798,7 +803,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-achado-abrir { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px; }
   .prod-achado-nome { grid-column: 1 / -1; order: -1; }
   .prod-achado-claquete { font-size: 14px; }
-  .prod-achado-praca { font-size: 15px; text-align: right; }
+  .prod-achado-praca { justify-content: flex-end; }
   .prod-achado-designers { display: block; grid-column: 1 / -1; }
   .prod-achado-quando { grid-column: 1 / -1; text-align: left; }
   /* #223: os seletores no tamanho do dedo; os grupos uma embaixo do outro, a página rolando inteira */

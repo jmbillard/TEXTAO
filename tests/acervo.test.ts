@@ -600,7 +600,7 @@ describe('o acervo pela ficha do cadastro, com outro nome no Teable', () => {
 
   it('a ficha nova com o nome antigo de outra não grava no registro da outra: espera chegar ao Teable', async () => {
     const { a, pedidos } = comFichas([{ nome: 'Encontro Novo', noTeable: 'recEnc' }, { nome: 'Encontro', noTeable: '' }], { atracoes: [{ id: 'recEnc', atracao: 'Encontro' }] });
-    await expect(a.registrar(nova)).rejects.toMatchObject({ status: 422, message: 'A atração Encontro ainda não chegou ao Teable, onde o acervo fica.' });
+    await expect(a.registrar(nova)).rejects.toMatchObject({ status: 422, message: 'A atração Encontro ainda não chegou ao banco de dados, onde o acervo fica. Tente de novo em instantes.' });
     expect(gravadas(pedidos)).toEqual([]);
   });
 

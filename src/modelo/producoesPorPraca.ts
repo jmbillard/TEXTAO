@@ -27,6 +27,8 @@ export interface CardDaProducao {
   claquete: string;
   /** a atração ('' quando o PROMeiro não sabe) */
   atracao: string;
+  /** a `atracao` é só o título do filme (sem sessão): os caminhos a usam, a tela não a mostra (`atracaoAVista`) */
+  atracaoDoFilme?: boolean;
   praca: string;
   etapa: ColunaDoBloco;
   /** o status dentro de Produzindo (aguardando material…), '' sem ele */

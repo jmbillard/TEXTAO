@@ -137,7 +137,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, no
       else if (r !== 'fora') console.warn(`[arte] as artes de ${id} não foram ao Teable: ${r}`);
     } catch (e) {
       const motivo = e instanceof Error ? e.message : String(e);
-      avisos.push(`As artes mudaram só no PROMeiro: o Teable recusou (${motivo}).`);
+      avisos.push('As artes mudaram só no PROMeiro: o banco de dados não aceitou. Fale com o administrador.');
       console.warn(`[arte] as artes de ${id} não foram ao Teable: ${motivo}`);
     }
     return avisos;

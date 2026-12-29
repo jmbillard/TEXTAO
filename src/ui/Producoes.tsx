@@ -8,7 +8,7 @@ import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { JanelaDoJuntar } from './EntreCards';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
-import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, juntarPessoas, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
@@ -49,7 +49,7 @@ import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
-import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
+import { atracaoAVista, ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
@@ -574,7 +574,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {c.atracao && <span className="prod-atracao">{c.atracao}</span>}
+      {atracaoAVista(c) && <span className="prod-atracao">{atracaoAVista(c)}</span>}
     </>
   );
   /** ← e → com o card em foco (#402): o card vai para a coluna do lado (só no Kanban do computador, onde ele se arrasta),
@@ -767,6 +767,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const seu = !!voce && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
+  const atracao = atracaoAVista(c);
   const total = c.artes.aProduzir ?? 0;
   const feitas = c.artes.entregues;
   // #569: a conta de toda tela ("2 de 3"); no card entregue, nenhuma (#382)
@@ -838,10 +839,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           }
         </Vagas>
       </span>
-      {c.atracao && (
+      {atracao && (
         <span className="prod-leve-atracao">
           <Icone nome="atracao" tam={13} traco={1.9} />
-          <span>{c.atracao}</span>
+          <span>{atracao}</span>
         </span>
       )}
     </span>
@@ -900,15 +901,13 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             <span className="prod-leve-titulo">
               {daEtapa}
               {claquete}
-              {daPraca}
             </span>
-            {c.atracao && <span className="prod-leve-atracao">{c.atracao}</span>}
+            {atracao && <span className="prod-leve-atracao">{atracao}</span>}
           </span>
+          {daPraca}
           {c.designers.length > 0 && (
-            <span className="prod-bolinhas prod-leve-gente">
-              {c.designers.slice(0, 2).map((n) => (
-                <Bolinha key={n} p={designerPeloNome(n)} dica={n} />
-              ))}
+            <span className="prod-leve-gente">
+              <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={null} />
             </span>
           )}
           {/* sem a conta (o entregue), o lugar dela fica vazio: a bolinha na mesma coluna das outras linhas */}
@@ -1432,6 +1431,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   // as Produções da edição (#236): a pauta lida e a claquete aberta (o card aberto da Pauta, que lê a Produção dela)
   const [pauta, setPauta] = useState<PautaDaEdicao | null>(lembrada?.pauta ?? null);
+  // a edição junta cards de várias praças: a escalada da pauta pode não estar entre as pessoas do quadro
+  const pessoasDaEdicao = useMemo(() => juntarPessoas(pauta?.pessoas, lido?.pessoas), [pauta, lido]);
   const [naPauta, setNaPauta] = useState<ClaqueteNaTela | null>(null);
   const pautaAgora = useRef(pauta);
   pautaAgora.current = pauta;
@@ -2112,7 +2113,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   return (
     <VoceNasProducoes.Provider value={voce || null}>
       {/* a cor das bolinhas: os designers da tela; na edição (#402), as pessoas da pauta (os editores com o e-mail) */}
-      <PessoasNasProducoes.Provider value={(edicao ? pauta?.pessoas : lido?.pessoas) ?? SEM_PESSOAS}>
+      <PessoasNasProducoes.Provider value={(edicao ? pessoasDaEdicao : lido?.pessoas) ?? SEM_PESSOAS}>
       <EdicaoNasProducoes.Provider value={edicao}>
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">

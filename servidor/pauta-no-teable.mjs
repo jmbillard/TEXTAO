@@ -16,6 +16,7 @@
      na Pauta (juntarAPublicada, `vale`). Com o Teable fora do ar, a publicação fica no PROMeiro e o erro é guardado:
      publicar de novo termina o que faltou, sem duplicar (cada registro criado entra no vínculo na hora).
    - Um dia por vez: duas publicações do mesmo dia esperam uma pela outra. */
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { registrosDoDia } from '../src/modelo/pautaPublicada.ts';
 
@@ -77,14 +78,14 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
   }
   async function pedir(metodo, caminho, corpo) {
     const { url, token } = doTeable();
-    const r = await buscar(`${url}/api${caminho}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: AbortSignal.timeout(15_000),
-    });
+    }, '[pauta]');
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta' : `o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? Object.assign(new Error('o PROMeiro não tem permissão para gravar na pauta, fale com o administrador'), { recusa: true }) : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
 
@@ -102,7 +103,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
   /** Deixa o dia no Teable igual à publicação (null: sem publicação, o dia sai). Lança no primeiro erro do Teable. */
   async function espelhar(dia, publicada) {
     const { tabela } = doTeable();
-    if (!tabela) throw new Error('a tabela da pauta (EDICAO_producao) não foi achada na base do Teable');
+    if (!tabela) throw new Error('a tabela da pauta não foi achada, fale com o administrador');
     const caminho = `/table/${encodeURIComponent(tabela)}/record`;
     const agora = new Date().toISOString();
     const desejados = publicada ? await camposDoDia(publicada) : [];
@@ -131,7 +132,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       const lote = novos.slice(i, i + POR_POST);
       const r = await pedir('POST', caminho, { fieldKeyType: 'name', typecast: true, records: lote.map((n) => ({ fields: n.fields })) });
       const criados = r?.records ?? [];
-      if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o Teable não devolveu as linhas criadas na pauta');
+      if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o banco de dados não devolveu as linhas criadas na pauta');
       lote.forEach((n, j) => q.ligar.run(dia, n.item, criados[j].id, JSON.stringify(n.campos), agora));
     }
     // o que saiu da publicação
@@ -144,7 +145,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     // o dia publicado é do PROMeiro: o que o n8n tinha gravado da planilha e a publicação substitui
     // sai; sem publicação, o dia deixa de ser dele, e só as linhas que ele gravou saem
     if (!publicada) return null;
-    if (!saem) return 'não li o Postgres do Teable: as linhas do dia que não são do PROMeiro ficaram lá';
+    if (!saem) return 'não consegui ler o dia no banco de dados: as linhas que não são do PROMeiro ficaram lá';
     const nossos = new Set(q.vinculos.all(dia).map((v) => v.registro));
     for (const id of saem) if (!nossos.has(id)) await pedir('DELETE', `${caminho}/${encodeURIComponent(id)}`);
     q.esquecerMostradas.run(dia);
@@ -204,7 +205,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
           if (aviso) console.warn(`[pauta-no-teable] ${dia}: ${aviso}`);
           console.log(`[pauta-no-teable] ${publicada ? 'gravei' : 'tirei'} ${dia} no Teable`);
         } catch (e) {
-          const erro = `Não gravei no Teable: ${e instanceof Error ? e.message : e}. Publique de novo para tentar.`;
+          const erro = `Não gravei o dia: ${e instanceof Error ? e.message : e}.${e?.recusa ? '' : ' Publique de novo para tentar.'}`;
           q.anotar.run(dia, null, erro);
           console.warn(`[pauta-no-teable] ${dia}: ${erro}`);
         }

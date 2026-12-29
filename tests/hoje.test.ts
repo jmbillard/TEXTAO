@@ -639,7 +639,7 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
     ]);
     expect(itens[0]).toMatchObject({ titulo: 'Duplicadas', estado: 'entrada', unidade: { um: 'caso', varios: 'casos' }, claquetes: true, ver: 'Abrir a aba Duplicadas das Pendências' });
     expect(itens.at(-1)).toMatchObject({ titulo: 'Trello fora do ar', estado: 'falta', desde: '2026-12-01T08:00:00Z', unidade: null });
-    expect(blocoPendencias({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Teable fora do ar', estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
+    expect(blocoPendencias({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Banco de dados fora do ar', estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
     expect(blocoPendencias({ pessoas: pessoas.slice(3), novidades: 0, pendencias: [] })).toEqual([]);
   });
 
@@ -655,7 +655,7 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
     const show = { item: 'a key SHOW, da atração Show Inventado' };
     const rui = { item: 'o redator Rui Campos' };
     expect(blocoPendencias({ pessoas: [], recusados: [] })).toEqual([]);
-    expect(blocoPendencias({ pessoas: [], recusados: [show] })).toEqual([{ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: 1, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: [show.item], claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
+    expect(blocoPendencias({ pessoas: [], recusados: [show] })).toEqual([{ id: 'recusados', titulo: 'Cadastros recusados', estado: 'falta', n: 1, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: [show.item], claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
     expect(blocoPendencias({ pessoas: [], recusados: [show, rui] })[0]).toMatchObject({ n: 2, nomes: [show.item, rui.item] });
     expect(blocoPendencias({ pessoas: [], novidades: 1, recusados: [show], foraDoAr: [{ servico: 'Teable', desde: '2026-12-04T10:00:00Z' }] }).map((i) => i.id)).toEqual(['novidades', 'teable', 'recusados']);
   });

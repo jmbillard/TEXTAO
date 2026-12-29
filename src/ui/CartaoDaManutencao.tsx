@@ -72,13 +72,13 @@ function fatosDaSaida(a: ForaDoTrello) {
 }
 
 function fatosDoApagar(a: ApagarQueParou) {
-  const parou = a.teable && a.trello ? 'O acervo não passou para o card que fica, e o card continua no Trello.' : a.teable ? 'A linha continua no Teable: ele não respondeu.' : 'O card continua no Trello: ele não respondeu.';
+  const parou = a.teable && a.trello ? 'O acervo não passou para o card que fica, e o card continua no Trello.' : a.teable ? 'A linha continua no banco de dados: ele não respondeu.' : 'O card continua no Trello: ele não respondeu.';
   return [`${a.por || 'Alguém'} apagou a Produção${quando(a.em)}.`, a.erro ? `${parou} (${a.erro})` : parou];
 }
 
 function fatosDoJuntar(a: JuntarQueParou) {
   const outro = `${a.outro.titulo || 'outro card'}${a.outro.codigo ? ` (${a.outro.codigo})` : ''}`;
-  const parou = 'O Trello não aceitou voltar tudo: confira os dois cards lá.';
+  const parou = a.erro?.includes('banco de dados') ? 'O banco de dados não aceitou voltar a atração: confira o card que ficou.' : 'O Trello não aceitou voltar tudo: confira os dois cards lá.';
   return [a.desfeita ? `O juntar com ${outro} foi desfeito${quando(a.em)}. No PROMeiro, os dois cards estão como antes.` : `O juntar com ${outro} não valeu${quando(a.em)}. No PROMeiro, nada mudou.`, a.erro ? `${parou} (${a.erro})` : parou];
 }
 
@@ -108,7 +108,7 @@ function SaidasDoForaDoTrello({ aviso: a, acoes, ocupado }: { aviso: ForaDoTrell
       <Dobra dobrada={!confirmando}>
         {confirmando && (
           <ConfirmarApagar rotulo="Apagar a Produção" visto={a.tambem || a.apagadaHoje !== null ? 'Conferi nas Duplicadas qual card deve ficar' : undefined} apagar={() => (setConfirmando(false), acoes.apagar(a))} cancelar={cancelar}>
-            Apaga a Produção <b>{a.titulo}</b> só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
+            Apaga a Produção <b>{a.titulo}</b> só no PROMeiro: a linha dela e as artes do acervo ficam no banco de dados. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
             {a.apagadaHoje !== null ? ' Sem ela, não sobra nenhuma Produção desta claquete.' : ''}
           </ConfirmarApagar>
         )}
@@ -126,7 +126,7 @@ function SaidasDoApagarQueParou({ aviso: a, acoes, ocupado }: { aviso: ApagarQue
       </button>
       {podeDeixarNoTeable(a) && (
         <button type="button" className="botao quebra" disabled={ocupado} onClick={() => acoes.deixar(a)}>
-          Deixar no Teable
+          Deixar no banco
         </button>
       )}
     </div>
@@ -243,7 +243,7 @@ export function useManutencao({ passo, casos, focarDepois, verOCaso, abrir }: {
     },
     apagar: {
       tentarDeNovo: (a) => agir(a, 'tentar-de-novo'),
-      deixar: (a) => agir(a, 'deixar-no-teable', <>A linha de <b>{a.titulo}</b> fica no Teable.</>),
+      deixar: (a) => agir(a, 'deixar-no-teable', <>A linha de <b>{a.titulo}</b> fica no banco de dados.</>),
     },
     juntar: {
       tentarDeNovo: (a) => agir(a, 'voltar-o-trello'),

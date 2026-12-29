@@ -70,7 +70,7 @@
 .camp-resumo { margin: 0; font: 500 13px var(--sans); color: var(--tinta3); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .camp-resumo .ct-num { font-variant-numeric: tabular-nums; color: var(--tinta2); font-weight: 600; }
 .camp-resumo q { font-style: italic; }
-.camp-nada { margin: 8px 2px; }
+.camp-nada { margin: 8px 0; padding-inline: 0; }
 
 /* ---------- as contagens por etapa, à mão, com a bolinha (as do bloco recolhido, deitadas) ---------- */
 .camp-contas { flex-direction: row; flex-wrap: wrap; gap: 6px 16px; }
@@ -133,7 +133,8 @@
 .camp-ligar.aberto { grid-template-rows: 1fr; opacity: 1; margin: 0; }
 .camp-ligar-dentro { min-height: 0; overflow: hidden; }
 .camp-ligar.aberto .camp-ligar-dentro { padding: 14px; border-radius: 14px; border: 1px solid var(--regua); background: var(--cartao); box-shadow: var(--sombra-folha); }
-.camp-ligar-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.camp-ligar-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.camp-ligar-topo:not(:last-child) { margin-bottom: 12px; }
 .camp-ligar-busca { flex: 1 1 300px; max-width: 420px; }
 .camp-ligar-escolhidas { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 200px; min-width: 0; }
 .camp-escolhida {
@@ -141,7 +142,6 @@
   background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 11.5px var(--sans); cursor: pointer; animation: pingar 0.32s var(--suave) backwards;
 }
 .camp-escolhida:hover { filter: brightness(0.96); }
-.camp-ligar-dica { margin: 4px 2px; }
 .camp-ligar-achados { max-height: 46vh; overflow-y: auto; }
 .camp-ligar-achados .prod-busca-topo { background: var(--cartao); }
 /* a escolhida: o fundo tingido e a bolinha que acende (nada de check verde) */

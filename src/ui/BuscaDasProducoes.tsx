@@ -6,6 +6,8 @@ import { atrasou } from '../modelo/prazo';
 import './prazoDaProducao.css';
 import { semMovimento } from './util';
 import { BolinhaDeEstado } from './pecas';
+import { SeloDaPraca } from './SeloDaPraca';
+import { atracaoAVista } from '../modelo/filmeNoCard';
 
 /* A busca da tela de produções (#161): o que a lupa do topo acha no histórico todo (também os entregues de mais de 3
    dias, que os blocos não mostram), pela claquete, pela atração e pelas pessoas. #350: o achado fica na visualização
@@ -152,10 +154,10 @@ export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolh
         <span className="prod-achado-claquete" title={apelido ? `Claquete: ${c.claquete}` : undefined}>
           {apelido || c.claquete || 'Sem claquete'}
         </span>
-        <span className="prod-achado-atracao">{c.atracao || 'sem atração'}</span>
+        {(!c.atracao || atracaoAVista(c)) && <span className="prod-achado-atracao">{c.atracao || 'sem atração'}</span>}
       </span>
-      <span className="prod-achado-praca">{c.praca || '—'}</span>
-      <span className="prod-achado-designers">{naPauta ? c.editor || 'sem editor' : c.designers.length ? c.designers.join(', ') : 'ninguém pegou'}</span>
+      <span className="prod-achado-praca">{c.praca && <SeloDaPraca praca={c.praca} />}</span>
+      <span className="prod-achado-designers">{naPauta ? c.editor || 'sem editor' : c.designers.length ? c.designers.join(', ') : 'sem designer'}</span>
       <span className={`prod-achado-quando${c.etapa === 'entregue' ? ' entregue' : ''}${atrasou(c) ? ' passou' : ''}${!naPauta && !jaEsta && !c.prazo && c.etapa !== 'entregue' ? ' sem' : ''}`}>
         {jaEsta ? 'já está na campanha' : quando}
         {exibe && <small className="prazo-exibe">{exibe}</small>}

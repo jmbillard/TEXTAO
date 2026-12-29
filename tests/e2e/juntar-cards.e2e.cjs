@@ -103,6 +103,8 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   // a escolha do destino: a mesma chamada sugerida; a busca acha qualquer card da praça
   const dialogo = p.locator('.entre-dialogo');
   await dialogo.locator('.entre-grupo').first().waitFor();
+  // a claquete escrita como nos cards, sem caixa alta
+  assert.deepEqual(await dialogo.locator('.entre-claquete').evaluateAll((es) => [...new Set(es.map((e) => getComputedStyle(e).textTransform))]), ['none']);
   assert.equal(await texto(dialogo.locator('.entre-grupo').first().locator('h3')), 'Da mesma chamada');
   assert.match(await texto(dialogo.locator('.entre-grupo').first()), new RegExp(NOVELA.replace(/[/]/g, '\\/')), 'a Novela sugerida');
   await coerente(p, `${nome}, a escolha`);

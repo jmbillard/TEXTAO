@@ -2,6 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { MinimapaComJanela } from './Minimapa';
 import type { CardDaCampanha } from '../dados/armazenamento';
 import { contaDasArtes } from '../modelo/alteracoes';
+import { pessoaPeloNome, type PessoaPeloNome } from '../modelo/cardResumido';
+import { atracaoAVista } from '../modelo/filmeNoCard';
+import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
+import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
+import { ehAClaquete, NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
 import { barraDaPeca, cargaPorDia, diaDaSemana, diaMais, diasDaLinhaDoTempo, ehAtrasada, gruposDoGantt, type AgrupamentoDoGantt, type BarraDaPeca, type EscalaDoGantt, type EscolhaDoGantt, type GrupoDoGantt, type PapelNoGantt } from '../modelo/ganttDaCampanha';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { diaComASemana } from '../modelo/prazo';
@@ -50,6 +55,8 @@ interface Props {
   escolher: (e: Partial<EscolhaDoGantt>) => void;
   /** os editores da Pauta de cada peça */
   editoresDe: (id: string) => readonly string[];
+  /** quem as bolinhas mostram, com o e-mail: a cor é a mesma das outras telas */
+  pessoas?: readonly PessoaPeloNome[];
   abrir: (c: CardDaCampanha, origem: HTMLElement) => void;
   /** a busca da página: o que fica de fora não aparece (a linha do tempo não muda) */
   combina: (c: CardDaCampanha) => boolean;
@@ -58,7 +65,7 @@ interface Props {
   filtros?: ReactNode;
 }
 
-export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, abrir, combina, vazio, filtros = null }: Props) {
+export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, pessoas = [], abrir, combina, vazio, filtros = null }: Props) {
   const semana = escolha.escala === 'semana';
   // a linha do tempo é da campanha inteira (a busca não a encolhe); os grupos, do que a busca deixou
   const { inicio, n } = useMemo(() => diasDaLinhaDoTempo(pecas, hoje), [pecas, hoje]);
@@ -152,9 +159,9 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
                 agrupamento, o deslize das peças (a key do agrupamento: os grupos novos não contam como vagas) */}
             <Vagas key={escolha.agrupamento} itens={grupos} chave={(g) => g.chave} vazio={<div className="gantt-vazio">{vazio}</div>}>
               {(g) => (
-                <Grupo g={g} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
+                <Grupo g={g} pessoas={pessoas} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
                   <Vagas itens={g.pecas.map((p) => ({ p, i: ordem.get(`${g.chave}|${p.id}`) ?? 0 }))} chave={(x) => x.p.id}>
-                    {({ p, i }) => <LinhaDaPeca p={p} b={barras.get(p.id) ?? barraDaPeca(p, inicio, hoje)} i={i} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />}
+                    {({ p, i }) => <LinhaDaPeca p={p} b={barras.get(p.id) ?? barraDaPeca(p, inicio, hoje)} i={i} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} semana={semana} pessoas={pessoas} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />}
                   </Vagas>
                 </Grupo>
               )}
@@ -167,12 +174,12 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
   );
 }
 
-/** O que vai embaixo da claquete: a praça ou a atração (o que o grupo ainda não diz) e as artes. */
+/** O que vai embaixo da claquete: a praça ou a atração, o que o grupo ainda não diz. */
 function subDaPeca(p: CardDaCampanha, g: GrupoDoGantt<CardDaCampanha>, agrupamento: AgrupamentoDoGantt): string[] {
   const partes: string[] = [];
   if (agrupamento !== 'praca' && p.praca) partes.push(p.praca);
-  if (agrupamento !== 'atracao' && p.atracao && g.papel === undefined) partes.push(p.atracao);
-  if (p.artes.aProduzir) partes.push(plural(p.artes.aProduzir, 'arte', 'artes'));
+  const atracao = atracaoAVista(p);
+  if (agrupamento !== 'atracao' && atracao && g.papel === undefined) partes.push(atracao);
   return partes;
 }
 
@@ -239,7 +246,7 @@ function Fundo({ dias, hoje }: { dias: string[]; hoje: number }) {
 
 /* ---------- os grupos e as linhas ---------- */
 
-function Grupo({ g, dias, hoje, agora, inicio, semana, children }: { g: GrupoDoGantt<CardDaCampanha>; dias: string[]; hoje: string; agora: number; inicio: string; semana: boolean; children: ReactNode }) {
+function Grupo({ g, pessoas, dias, hoje, agora, inicio, semana, children }: { g: GrupoDoGantt<CardDaCampanha>; pessoas: readonly PessoaPeloNome[]; dias: string[]; hoje: string; agora: number; inicio: string; semana: boolean; children: ReactNode }) {
   const atrasadas = g.pecas.filter((p) => ehAtrasada(p, agora)).length;
   const emAberto = g.pecas.filter((p) => p.etapa !== 'entregue').length;
   const atrasoEscrito = atrasadas > 0 && <em className="gantt-atrasou">{plural(atrasadas, 'atrasada', 'atrasadas')}</em>;
@@ -263,7 +270,7 @@ function Grupo({ g, dias, hoje, agora, inicio, semana, children }: { g: GrupoDoG
     <>
       <div className="gantt-grid gantt-linha gantt-raia-cab" data-grupo={g.chave}>
         <div className="gantt-nome">
-          <Bolinha p={{ nome: g.nome, email: '', papel: NOME_DO_PAPEL[g.papel] }} />
+          <Bolinha p={pessoaPeloNome(pessoas, g.nome, NOME_DO_PAPEL[g.papel])} />
           <span className="gantt-quem">
             <b>{g.nome}</b>
             <small>
@@ -289,12 +296,16 @@ const etapaDaBarra = (p: CardDaCampanha) => (p.etapa === 'entregue' ? 'entregue'
 /** O estado escrito embaixo da claquete: a etapa, ou "Arquivada" (a que entra pelo filtro). */
 const estadoDaPeca = (p: CardDaCampanha) => (p.arquivada ? { bolinha: 'arquivada', nome: 'Arquivada' } : { bolinha: etapaDaBarra(p), nome: ROTULO_DA_COLUNA[etapaDaBarra(p)] });
 
-function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCampanha; b: BarraDaPeca; i: number; n: number; agora: number; sub: string[]; comAvatar: boolean; abrir: (c: CardDaCampanha, origem: HTMLElement) => void }) {
+function LinhaDaPeca({ p, b, i, n, agora, sub, semana, pessoas, comAvatar, abrir }: { p: CardDaCampanha; b: BarraDaPeca; i: number; n: number; agora: number; sub: string[]; semana: boolean; pessoas: readonly PessoaPeloNome[]; comAvatar: boolean; abrir: (c: CardDaCampanha, origem: HTMLElement) => void }) {
+  useApelidos();
+  const apelido = apelidoDaProducao(p.producao ?? p.id);
   const atrasada = ehAtrasada(p, agora);
   const etapa = etapaDaBarra(p);
-  const nome = p.claquete || 'Sem claquete';
+  // a claquete como nos cards: o apelido, o código das versões no padrão e a letra e a versão só no selo
+  const nome = apelido || p.claquete;
+  const { nome: nomeNaTela, selo } = nome ? nomeESeloNaTela(nome, p.letraEVersao) : { nome: 'Sem claquete', selo: '' };
   const estado = estadoDaPeca(p);
-  const resumo = [nome, estado.nome, atrasada ? 'atrasada' : '', p.designers.join(', ')].filter(Boolean).join(' · ');
+  const resumo = [nomeNaTela, estado.nome, atrasada ? 'atrasada' : '', p.designers.join(', ')].filter(Boolean).join(' · ');
   const atraso = Math.min(i, NA_CASCATA);
   const st = (a: number, z: number, extra: CSSProperties = {}): CSSProperties => ({ gridColumn: `${col(a)} / ${col(z) + 1}`, '--i': atraso, ...extra }) as CSSProperties;
   // a aberta para na linha de hoje (o meio do dia): meio dia a menos, na fração da área que ela ocupa
@@ -303,19 +314,23 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
   const designer = p.designers[0];
   const longe = Math.max(b.ate, b.prazo ?? -1, b.exibe ?? -1);
   const dirOuEsq = longe + 4 <= n - 1 ? { gridColumn: `${col(longe + 1)} / span 4` } : b.ent >= 4 ? { gridColumn: `${col(b.ent - 4)} / ${col(b.ent)}` } : null;
+  // a conta das artes aparece uma vez: ao lado da barra; sem lugar lá (ou na escala da semana), embaixo da claquete
+  const artes = p.artes.aProduzir ?? 0;
+  const contaAoLado = !semana && !!dirOuEsq && artes > 0;
+  const partes = contaAoLado || !artes ? sub : [...sub, contaDasArtes(p.artes.entregues, artes, p.etapa, { palavra: true }).texto];
   return (
     <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} data-card={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
       <div className="gantt-nome">
         <b className="gantt-claq">
-          <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nome} ehClaquete={!!p.claquete}>
-            {nome}
+          <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nomeNaTela} ehClaquete={ehAClaquete(p.claquete, apelido)} depois={<SeloDaVersao marca={selo} />}>
+            <span title={apelido ? `Claquete: ${p.claquete}` : undefined}>{nome ? <NomeDaClaquete nome={nome} versoes={versoesDoCard(p)} marca={p.letraEVersao} comSelo={false} /> : 'Sem claquete'}</span>
           </GrifoDaPrioridade>
         </b>
         <span className="gantt-sub">
           <BolinhaDeEstado estado={estado.bolinha} />
           <span>{estado.nome}</span>
           {atrasada && <em className="gantt-atrasou">atrasada</em>}
-          {sub.map((s) => (
+          {partes.map((s) => (
             <span key={s} className="gantt-sub-parte">
               {s}
             </span>
@@ -333,17 +348,17 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
           abrir(p, e.currentTarget.closest<HTMLElement>('.gantt-peca') ?? e.currentTarget);
         }}
       >
-        {comAvatar && designer ? <Bolinha p={{ nome: designer, email: '', papel: 'designer' }} /> : <BolinhaDeEstado estado={etapa} />}
+        {comAvatar && designer ? <Bolinha p={pessoaPeloNome(pessoas, designer, 'designer')} /> : <BolinhaDeEstado estado={etapa} />}
       </button>
       {b.atraso && <span className="gantt-atraso" style={st(b.atraso[0], b.atraso[1], b.aberta ? { marginRight: meio(b.atraso[1] - b.atraso[0] + 1) } : {})} aria-hidden="true" />}
       {b.resto && <span className="gantt-resto" style={st(b.resto[0], b.resto[1], { marginLeft: meio(b.resto[1] - b.resto[0] + 1) })} aria-hidden="true" />}
       {b.prazo !== null && b.prazo >= 0 && <span className={`gantt-prazo${b.atraso ? ' atrasou' : ''}`} style={{ gridColumn: col(b.prazo), '--i': atraso } as CSSProperties} aria-hidden="true" />}
       {b.exibe !== null && b.exibe >= 0 && <span className={`gantt-exibe${b.exibe < b.ate && !b.aberta ? ' foi' : ''}`} style={{ gridColumn: col(b.exibe), '--i': atraso } as CSSProperties} aria-hidden="true" />}
-      {dirOuEsq && p.artes.aProduzir ? (
+      {dirOuEsq && contaAoLado ? (
         <span className={`gantt-rotulo${longe + 4 <= n - 1 ? ' dir' : ' esq'}`} style={{ ...dirOuEsq, '--i': atraso } as CSSProperties} aria-hidden="true">
           <Icone nome="arte" tam={12} traco={2} />
           {/* #569: a conta de toda tela ("1 de 3"); #382: na entregue, só as artes */}
-          {contaDasArtes(p.artes.entregues, p.artes.aProduzir, p.etapa).numero}
+          {contaDasArtes(p.artes.entregues, artes, p.etapa).numero}
         </span>
       ) : null}
     </div>

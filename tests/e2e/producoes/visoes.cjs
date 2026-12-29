@@ -189,7 +189,8 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
   const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
   const pilula = filtroDaTela;
   const aviso = (p) => p.locator('.nada-no-filtro');
-  const cardsAVista = (p) => p.locator('.prod-card').count();
+  // o card que está saindo (a vaga fechando) já não está à vista
+  const cardsAVista = (p) => p.locator('.prod-card').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).length);
   // PARTES_317=producoes,pilulas escolhe as partes (para repetir só uma)
   const parte = (k) => (process.env.PARTES_317 || 'producoes,pilulas').split(',').includes(k);
   try {

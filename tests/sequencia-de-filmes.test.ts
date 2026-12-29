@@ -314,7 +314,7 @@ describe('responder no card', () => {
   it('o "não achado" do filme enviado diz que o card no Trello e a exibição no Teable continuam (V13)', () => {
     expect(explicaONaoAchado(perguntando('nao-achado', {}, { naoAchado: true }))).toBe('A leitura nova não achou este filme na página. Ele fica ou sai?');
     expect(explicaONaoAchado(perguntando('nao-achado', {}, { naoAchado: true, envio: { estado: 'enviado' } }))).toBe(
-      'A leitura nova não achou este filme na página, e ele já foi para o Trello. Ele fica ou sai? Sair tira o filme só da prévia: o card no Trello e a exibição no Teable continuam, e quem quiser apaga à mão.',
+      'A leitura nova não achou este filme na página, e ele já foi para o Trello. Ele fica ou sai? Sair tira o filme só da prévia: o card no Trello e a exibição continuam, e quem quiser apaga à mão.',
     );
   });
 

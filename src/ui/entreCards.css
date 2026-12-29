@@ -1,6 +1,6 @@
 /* As ações entre dois cards (#495, EntreCards): o diálogo do card aberto (na JanelaDoDialogo: a busca e a escolha do outro
    card). A confirmação é a ConfirmarJuntar. Só tokens. */
-.entre-claquete { font: 600 12px/1.35 var(--mono); text-transform: uppercase; color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
+.entre-claquete { font: 600 12px/1.35 var(--mono); color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
 .entre-dialogo { gap: 12px; }
 .entre-dica { margin: 0; font: 400 13.5px/1.5 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .busca.lupa.aberta.entre-busca { width: 100%; }
