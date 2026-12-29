@@ -5,6 +5,8 @@
 // 4. no celular não há botão; 5. com a conversa aberta em tela cheia, nada vaza (a conversa ao lado do card);
 // 6. (#459) na janela estreita (900 e 700 px), a caixa do card nunca passa da janela, quadro a quadro, ao entrar na tela
 // cheia nem ao sair dela; com o movimento reduzido, a troca é direta e acaba no lugar certo.
+// 7. (#645) no celular, o voltar do aparelho fecha a conversa e depois o card, sem sair da tela nem perder o texto; no
+// computador, o voltar do navegador troca de tela, como antes.
 // Com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -23,6 +25,78 @@ const abrirOCard = async (c, viewport, opcoes = {}) => {
 };
 const caixa = (p, s) => p.locator(s).first().boundingBox();
 const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) }); };
+
+/** #645: no celular, o voltar do aparelho fecha um de cada vez (a conversa, a linha do tempo, o card) e fica na tela. */
+async function voltarNoCelular(p) {
+  const card = p.locator('.card-aberto');
+  const reabrir = async () => {
+    await abrirCard(p, { claquete: 'Festa na Praça' });
+    await p.getByRole('dialog').locator('.cu-area').waitFor();
+    await assentou(p);
+  };
+  const voltar = () => p.evaluate(() => history.back());
+  const aqui = () => p.evaluate(() => location.hash);
+  const tela = await aqui();
+  // a conversa por cima, com um texto por mandar
+  await p.locator('.cu-conversa').click();
+  const conversa = p.locator('.conversa-do-card');
+  await conversa.locator('textarea').last().fill('Texto que ainda não foi');
+  await voltar();
+  await conversa.waitFor({ state: 'detached' });
+  assert.ok(await card.isVisible(), 'o primeiro gesto fecha só a conversa');
+  await p.locator('.cu-conversa').click();
+  assert.equal(await conversa.locator('textarea').last().inputValue(), 'Texto que ainda não foi', 'o texto por mandar continua lá');
+  await conversa.locator('textarea').last().fill('');
+  await voltar();
+  await conversa.waitFor({ state: 'detached' });
+  await voltar();
+  await card.waitFor({ state: 'detached' });
+  assert.equal(await aqui(), tela, 'o gesto seguinte fecha o card e fica na tela');
+  // avançar depois de fechar não abre nada
+  await p.evaluate(() => history.forward());
+  await p.waitForTimeout(400);
+  assert.equal(await card.count(), 0);
+  assert.equal(await aqui(), tela);
+  // fechado pelo ×, nada sobra: o gesto sai da tela
+  await reabrir();
+  await p.locator('.card-aberto .card-aberto-fechar').first().click();
+  await card.waitFor({ state: 'detached' });
+  await p.waitForFunction(() => !history.state?.marcaDoCard);
+  // recarregar com o card aberto: a página abre sem ele, e o endereço é o da tela
+  await reabrir();
+  await p.reload();
+  await p.waitForFunction(() => !history.state?.marcaDoCard);
+  assert.equal(await card.count(), 0);
+  assert.equal(await aqui(), tela);
+  // girado, o aparelho é o mesmo
+  await p.setViewportSize({ width: 844, height: 390 });
+  await reabrir();
+  await voltar();
+  await card.waitFor({ state: 'detached' });
+  assert.equal(await aqui(), tela, 'deitado, o gesto também só fecha o card');
+  await p.setViewportSize({ width: 390, height: 844 });
+  // de outra tela, sem card: o gesto sai como sempre
+  await p.evaluate(() => (location.hash = '#/campanhas'));
+  await p.waitForFunction(() => location.hash === '#/campanhas');
+  await voltar();
+  await p.waitForFunction((h) => location.hash === h, tela);
+  console.log('ok o voltar no celular');
+}
+
+/** #645: no computador, o voltar do navegador troca de tela, como antes. */
+async function voltarNoComputador(p) {
+  const antes = await p.evaluate(() => history.length);
+  await p.evaluate(() => (location.hash = '#/campanhas'));
+  await p.waitForFunction(() => location.hash === '#/campanhas');
+  await p.evaluate(() => (location.hash = '#/designer/producoes'));
+  await abrirCard(p, { claquete: 'Festa na Praça' });
+  await p.getByRole('dialog').locator('.cu-area').waitFor();
+  assert.equal(await p.evaluate(() => history.length), antes + 2, 'o card não põe nada no histórico');
+  await p.evaluate(() => history.back());
+  await p.waitForFunction(() => location.hash === '#/campanhas');
+  await p.locator('.card-aberto').waitFor({ state: 'detached' });
+  console.log('ok o voltar no computador');
+}
 
 (async () => {
   const c = await montar();
@@ -93,6 +167,9 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       const reaberto = await caixa(p, '.card-aberto');
       assert.ok(Math.abs(reaberto.width - normal.width) <= 1 && Math.abs(reaberto.height - normal.height) <= 1, 'reabrir volta ao normal');
       assert.equal(await p.locator('.card-aberto .card-aberto-expandir').getAttribute('aria-pressed'), 'false');
+      await p.keyboard.press('Escape');
+      await p.locator('.card-aberto').waitFor({ state: 'detached' });
+      await voltarNoComputador(p);
       await ctx.close();
       console.log('ok computador');
     }
@@ -149,9 +226,10 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
     }
     // o celular: sem o botão
     {
-      const { ctx, p } = await abrirOCard(c, { width: 390, height: 844 });
+      const { ctx, p } = await abrirOCard(c, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
       assert.equal(await p.locator('.card-aberto .card-aberto-expandir').isVisible(), false, 'no celular não há botão');
       await foto(p, 'celular');
+      await voltarNoCelular(p);
       await ctx.close();
       console.log('ok celular');
     }

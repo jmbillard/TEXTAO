@@ -154,6 +154,9 @@ export function BalaoDaNota({ notas, escrever, fechar, avisar }: { notas: readon
   );
 }
 
+/** O que foi escrito e não foi enviado, pela conversa de cada card: volta quando a caixa abre de novo (até recarregar). */
+const rascunhos = new Map<string, string>();
+
 /** A caixa de escrever um comentário ou uma resposta: cresce com o texto; Enter envia (Shift+Enter quebra a linha), Esc
     cancela; o @ abre a lista de quem chamar (setas e Enter, ou o clique). A mesma da nota da alteração (#234). */
 export function CaixaDeComentario({
@@ -170,6 +173,7 @@ export function CaixaDeComentario({
   acimaDoCampo,
   vazioVale = false,
   esperando = false,
+  rascunho,
 }: {
   pessoas: Quem[];
   rotulo: string;
@@ -189,9 +193,16 @@ export function CaixaDeComentario({
   vazioVale?: boolean;
   /** ainda não dá para enviar (o arquivo subindo) */
   esperando?: boolean;
+  /** #645: onde fica o texto não enviado quando a conversa ou o card fecham (o gesto de voltar) */
+  rascunho?: string;
 }) {
-  const [texto, setTexto] = useState(inicial);
-  const [cursor, setCursor] = useState(inicial.length);
+  const [texto, setTexto] = useState(() => (rascunho && rascunhos.get(rascunho)) || inicial);
+  const [cursor, setCursor] = useState(texto.length);
+  useEffect(() => {
+    if (!rascunho) return;
+    if (texto.trim()) rascunhos.set(rascunho, texto);
+    else rascunhos.delete(rascunho);
+  }, [rascunho, texto]);
   const [escolha, setEscolha] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const caixa = useRef<HTMLTextAreaElement>(null);
@@ -224,6 +235,10 @@ export function CaixaDeComentario({
     setEscolha(0);
     caixa.current?.focus();
   };
+  const desistir = cancelar && (() => {
+    if (rascunho) rascunhos.delete(rascunho);
+    cancelar();
+  });
   const podeMandar = (!!texto.trim() || vazioVale) && !enviando && !esperando;
   const mandar = () => {
     const t = texto.trim();
@@ -231,6 +246,7 @@ export function CaixaDeComentario({
     setEnviando(true);
     enviar(t).then(
       () => {
+        if (rascunho) rascunhos.delete(rascunho);
         setTexto('');
         setEnviando(false);
       },
@@ -258,7 +274,7 @@ export function CaixaDeComentario({
       mandar();
     } else if (e.key === 'Escape') {
       e.stopPropagation();
-      if (cancelar) cancelar();
+      if (desistir) desistir();
       else (e.currentTarget as HTMLTextAreaElement).blur();
     }
   };
@@ -320,8 +336,8 @@ export function CaixaDeComentario({
           <button type="button" className="botao" disabled={!podeMandar} onClick={mandar}>
             {enviando ? 'Enviando…' : rotulo}
           </button>
-          {cancelar && (
-            <button type="button" className="botao-texto" onClick={cancelar}>
+          {desistir && (
+            <button type="button" className="botao-texto" onClick={desistir}>
               Cancelar
             </button>
           )}

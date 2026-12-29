@@ -265,7 +265,8 @@ veem. O fio é o do **comentário** da escrita (responder, o @nome), sem trecho.
 a qualquer momento; o administrador também apaga o dos outros; o apagar se desfaz. Quem foi chamado com @ ganha o
 **aviso** na bolinha das Produções do topo, que leva ao card com a conversa aberta. Os **novos** são os dos outros desde
 a última vez que a pessoa abriu a conversa daquele card: o balão do cabeçalho sacode e mostra "N novos" (não é a
-bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
+bolinha da etapa), e a conversa abre sozinha. O texto escrito e não enviado continua no campo quando a conversa ou o
+card fecham, até recarregar a página (#645). Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
 _Evitar_: chat, mensagens, comentários do Trello
 
 **Arquivo da conversa**:
@@ -2201,7 +2202,9 @@ _Evitar_: versão editada, versão pronta (a pronta é a arte)
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
 ocupa a tela toda. A tela de Produções, a Pauta, os Filmes e o card da Agenda abrem nele (#171); as
-Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista.
+Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista. No celular, o
+voltar do aparelho fecha o que está por cima, um por gesto (o balão, a conversa, a linha do tempo, o card), e só sem
+card aberto sai da tela (#645). No computador, o voltar do navegador troca de tela.
 
 **Card aberto universal** (#233):
 O card aberto de uma Produção, o mesmo na Pauta (cada linha abre o card dela; o card não troca de praça) e nas Produções, no lugar da ficha da claquete e do card aberto de antes. No computador, 1060 px em duas
