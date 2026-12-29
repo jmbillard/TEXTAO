@@ -32,6 +32,7 @@ import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, 
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar, type RecorteDaFila } from './fila';
 import { SemSaberSeValeu } from '../dados/semResposta';
+import { noPe } from './noPe';
 import { enviarEConfirmar, type Mandado } from './desfazerOMandar';
 import type { DepoisDoEnvio } from '../modelo/voltaDoRoteiro';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
@@ -353,7 +354,7 @@ function LinhaDoTempo({ editor, versao }: { editor: Editor; versao: number }) {
     }
   };
   return (
-    <div className="linha-do-tempo" role="group" aria-label="Linha do tempo das edições">
+    <div ref={noPe} className="linha-do-tempo" role="group" aria-label="Linha do tempo das edições">
       <button className="botao-icone pequeno" title={`Desfazer (${atalho('Mod-z')})`} aria-label="Desfazer" disabled={!feitas} onClick={() => ir(feitas - 1)}><Icone nome="desfazer" tam={15} /></button>
       <input
         type="range"

@@ -77,6 +77,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { caberiaACaixinha } = require('./no-pe.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const { esquemasDaRodada, variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -1942,6 +1943,11 @@ async function pessoas(navegador, url, app, tema) {
   assert.equal((await barra.locator('.cfg-selecao-n').textContent()).trim(), '3 marcadas');
   assert.equal(await p.locator(`${TABELA} .cfg-tp-cabeca .cfg-marca`).evaluate((c) => c.indeterminate), true);
   await capturar(p, `59-pessoas-marcadas-${nome}`);
+  // na janela baixa, a barra gruda no pé
+  const janela = p.viewportSize();
+  await p.setViewportSize({ ...janela, height: 620 });
+  await caberiaACaixinha(p, '.cfg-selecao', 'a barra das marcadas');
+  await p.setViewportSize(janela);
   await barra.locator('button', { hasText: 'Mudar o papel' }).click();
   await balao(p).waitFor();
   await capturar(p, `59b-pessoas-grupo-papel-${nome}`);

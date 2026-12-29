@@ -30,6 +30,7 @@ import { CriacaoDosCards } from './CriacaoDosCards';
 import { CapaDoBanco } from './GradeDoBanco';
 import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
+import { fichaNoPe } from './noPe';
 import { BotaoDeIncluir } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -265,7 +266,7 @@ function Sequencia({
           const abrirNovo = () =>
             setFicha(s.completar !== undefined ? { novo: s.numero, poster: s.completar, inicial: { sessao: s.filme.sessao, data: s.filme.data.slice(0, 5) } } : { novo: s.numero });
           return (
-            <section className="sequencia-item" key={k} aria-label={`${s.completar !== undefined ? "Pôster sem filme" : "Filme"} ${k + 1} de ${seq.length}`} aria-current={k === atual || undefined}>
+            <section ref={k === atual ? fichaNoPe : undefined} className="sequencia-item" key={k} aria-label={`${s.completar !== undefined ? "Pôster sem filme" : "Filme"} ${k + 1} de ${seq.length}`} aria-current={k === atual || undefined}>
               <button type="button" className="janela" aria-label="Ver a página inteira" onClick={() => setInteira(true)} />
               {s.completar !== undefined ? (
                 <CardDoPosterSemFilme previaId={previaId} s={s} acrescentar={abrirNovo} />

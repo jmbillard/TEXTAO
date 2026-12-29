@@ -14,6 +14,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { trelloFalso } = require('./editor-celular.e2e.cjs');
+const { acimaDaBarra, caberiaACaixinha } = require('./no-pe.cjs');
 
 let chromium;
 try {
@@ -39,16 +40,16 @@ const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 const cabecalho = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
 
 /** Três roteiros fictícios para revisar (sem editor), um por dia: o 1 amanhã, o 2 depois, o 3 depois do 2. */
-async function semear(api) {
+async function semear(api, quais = [1, 2, 3], dono = DONO) {
   const hoje = new Date();
-  for (const n of [1, 2, 3]) {
+  for (const n of quais) {
     const id = `proximo${n}`;
     const dia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n);
     const claquete = `CHAMADA_PROXIMO_${n}_${dia.getDate()}/${dia.getMonth() + 1}`;
     const meta = { claquete, titulo: `Próximo ${n}`, programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: isoLocal(dia), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', revisar: ['Sem data'] };
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, { type: 'text', text: `ARTE ${n}`, marks: [{ type: 'arte', attrs: { id: `a${n}`, subtipo: '', sugerido: false } }] }] }] };
     const agora = new Date().toISOString();
-    const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: cabecalho(DONO), body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
+    const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: cabecalho(dono), body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: dono === DONO }, nArtes: 1 }) });
     if (!r.ok) throw new Error(`semear ${id}: ${r.status} ${await r.text()}`);
   }
   // as duas já viram o tour: o convite não cobre o editor
@@ -102,20 +103,44 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 
-/** #645: a caixinha fica 12px acima da barra fixa do pé, sem cobrir nada dela, e o aviso solto acima da caixinha. */
-async function acimaDaBarra(p, barra, onde) {
-  await p.waitForFunction(
-    (b) => {
-      const pe = [...document.querySelectorAll(b)].find((el) => el.offsetHeight)?.getBoundingClientRect();
-      const caixinha = document.querySelector('.desfazer')?.getBoundingClientRect();
-      return pe && caixinha && Math.abs(pe.top - caixinha.bottom - 12) <= 1.5;
-    },
-    barra,
-    { timeout: 3000 },
-  ).catch(async () => {
-    const lugares = await p.evaluate((b) => [b, '.desfazer'].map((s) => [...document.querySelectorAll(s)].map((el) => JSON.stringify(el.getBoundingClientRect()))), barra);
-    throw new assert.AssertionError({ message: `${onde}: a caixinha devia ficar 12px acima de ${barra}: ${JSON.stringify(lugares)}` });
-  });
+/** #645: a linha do tempo das edições (só no roteiro que é de uma pessoa só) fica livre da caixinha. */
+async function linhaDoTempo(navegador) {
+  const s = await subir({ trello: trelloFalso(), env: { ACESSO: 'privado' } });
+  let ana;
+  try {
+    await semear(s.api, [1], ANA.email);
+    ana = await abrirComo(navegador, s.url, ANA, 'proximo1');
+    await ana.p.locator('.cadeado-do-texto').click();
+    await ana.p.locator('.texto p').last().click();
+    await ana.p.keyboard.type(' MAIS');
+    await ana.p.locator('.linha-do-tempo').waitFor({ timeout: 5000 });
+    await caberiaACaixinha(ana.p, '.linha-do-tempo', 'a linha do tempo das edições');
+    await capturar(ana.p, 'linha-do-tempo-1440-claro');
+    console.log('ok: a caixinha fica acima da linha do tempo das edições');
+
+    // o envio que parou no meio (a queda do servidor): a ficha avisa, com o link do card e o Completar
+    s.db
+      .prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, avisos, em, por_email, por_nome, no_meio) VALUES ('proximo1', 'herdado', 'cardFalso1', 'https://trello.com/c/FALSO1', '[]', ?, ?, ?, '{\"oque\":\"envio\",\"itens\":[\"ARTE 1\"]}')")
+      .run(new Date().toISOString(), ANA.email, ANA.nome);
+    await ana.p.goto(`${s.url}#/designer`);
+    await ana.p.reload();
+    const aviso = ana.p.locator('.ficha .pendencia', { hasText: 'O envio parou no meio, confira o card' });
+    await aviso.waitFor({ timeout: 20000 });
+    assert.equal(await aviso.getByRole('link', { name: 'Abrir o card' }).getAttribute('href'), 'https://trello.com/c/FALSO1');
+    await aviso.getByRole('button', { name: 'Completar' }).waitFor();
+    for (const largura of [1440, 820, 390])
+      for (const tema of ['light', 'dark']) {
+        await ana.p.setViewportSize({ width: largura, height: 900 });
+        await ana.p.emulateMedia({ colorScheme: tema });
+        await capturar(ana.p, `envio-que-parou-${largura}-${tema}`);
+      }
+    console.log('ok: a Fila avisa do envio que parou no meio, com o link do card e o Completar');
+  } finally {
+    await ana?.ctx.close();
+    // a sala fecha antes do banco
+    await new Promise((ok) => setTimeout(ok, 1000));
+    await s.descer();
+  }
 }
 
 async function principal() {
@@ -221,13 +246,12 @@ async function principal() {
     assert.deepEqual(bia.erros, [], 'erros na página da Bia');
     await ana.ctx.close();
     await bia.ctx.close();
+    await linhaDoTempo(navegador);
   } finally {
     await navegador.close();
     await s.descer();
   }
 }
-
-module.exports = { acimaDaBarra };
 
 if (require.main === module)
   principal().then(

@@ -2246,8 +2246,10 @@ O Enviar da revisão, o Mandar para aprovar e o Reprovar também se desfazem (#6
 seguinte, uma por roteiro, e o Desfazer leva de volta ao roteiro dela. O Enviar espera no servidor
 (`servidor/envio-segurado.mjs`): nada vai ao Trello nem à Produção antes do prazo, e fechar a aba não perde o envio. Vai
 o roteiro da hora do Enviar; o que alguém mexe na espera desce para o card depois, como em todo roteiro já enviado. A
-versão nova que chega na espera herda o card da anterior. Se o servidor cai no meio do envio, o roteiro fica com o card que
-já nasceu, ou com o erro que manda conferir no Trello. Sem rede, o Desfazer tenta de novo até o fim do prazo. O
+versão nova que chega na espera herda o card da anterior, e as artes dela descem para ele. Se o servidor cai no meio do
+envio, do Aprovar ou do reenvio, o roteiro volta à Fila com o aviso, e enviar de novo completa o mesmo card; sem saber se
+o card nasceu, a Fila manda conferir no Trello. Sem rede, o Desfazer tenta de novo até o fim do prazo. Quando a resposta
+do Enviar, do Mandar ou do Reprovar se perde, a tela pergunta ao servidor como ficou e, sem conseguir, diz que não sabe. O
 Mandar para aprovar e o Reprovar valem na hora, e o Desfazer tira o passo (só quem fez, e só enquanto é o último). O
 Aprovar não tem Desfazer: a Produção já nasceu.
 _Evitar_: toast, snackbar

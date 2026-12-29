@@ -23,7 +23,7 @@ const { esquemasDaRodada } = require('../variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
-const { acimaDaBarra } = require('../proximo.e2e.cjs');
+const { acimaDaBarra } = require('../no-pe.cjs');
 
 const { LIA, MARINA, modoFolha, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium;

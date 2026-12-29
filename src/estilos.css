@@ -353,17 +353,17 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
    acerta o lugar da caixinha por conta própria. Sem barra, `--lugar-no-pe` é a margem de sempre. */
 body { --altura-do-pe: 0px; --margem-no-pe: 24px; --lugar-no-pe: max(var(--margem-no-pe), env(safe-area-inset-bottom, 0px), calc(var(--altura-do-pe) + min(var(--altura-do-pe), 12px))); }
 body:has(.estatisticas) { --altura-do-pe: var(--altura-do-rodape, 34px); }
-body:has(.imp-rodape) { --altura-do-pe: 69px; }
 body:has(.barra-da-fileira) { --altura-do-pe: 60px; }
 body:has(.cfg-barra) { --altura-do-pe: 80px; }
+/* a barra que muda de altura ou de lugar, medida (ui/noPe.ts) */
+body:has(.cfg-selecao, .linha-do-tempo, .cc-ficha) { --altura-do-pe: var(--altura-no-pe, 0px); }
 @media (max-width: 600px) {
   body { --margem-no-pe: 16px; }
   body:has(.barra-do-polegar) { --altura-do-pe: calc(var(--altura-do-rodape, calc(34px + env(safe-area-inset-bottom, 0px))) + 57px); }
   body:has(.barra-do-polegar.com-teclado) { --altura-do-pe: calc(var(--teclado, 0px) + 57px); }
   body:has(.polegar-do-aprovador) { --altura-do-pe: calc(51px + max(6px, env(safe-area-inset-bottom, 0px))); }
   body:has(.barra-enviar) { --altura-do-pe: calc(69px + env(safe-area-inset-bottom, 0px)); }
-  body:has(.barra-lote.no-celular) { --altura-do-pe: calc(107px + env(safe-area-inset-bottom, 0px)); }
-  body:has(.cfg-selecao) { --altura-do-pe: calc(90px + max(16px, env(safe-area-inset-bottom, 0px))); }
+  body:has(.barra-lote.no-celular) { --altura-do-pe: calc(102px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Avisos e soltar arquivo */
@@ -593,10 +593,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .entendido { border-top: 1px solid var(--regua); padding-top: 14px; }
 .entendido summary { cursor: pointer; color: var(--tinta2); font-weight: 500; }
 .entendido ul { margin-top: 10px; padding-left: 18px; list-style: disc; color: var(--tinta2); font-size: 13px; line-height: 1.8; }
-.imp-rodape {
-  position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 28px; display: flex; justify-content: flex-end; gap: 10px;
-  background: color-mix(in srgb, var(--mesa) 88%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--regua);
-}
 
 /* =========================================================
    Editor: barra superior
@@ -927,7 +923,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .busca { width: 100%; }
   .importar { padding: 40px 16px 110px; }
   .titulo-serifa.grande { font-size: 32px; }
-  .imp-rodape { padding: 12px 16px; }
   .cab-titulo { font-size: 32px; }
   .mesa { padding: 8px 16px 96px; }
   .cab, .corpo, .corpo.em-colunas, .folha-fim, .colunas-topo { padding-left: 20px; padding-right: 20px; }

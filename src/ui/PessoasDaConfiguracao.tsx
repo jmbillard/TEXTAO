@@ -10,6 +10,7 @@ import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfaz
 import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
 import { AbaDosCadastros } from './CadastrosDaEquipe';
+import { noPe } from './noPe';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
@@ -471,7 +472,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
         </div>
       </div>
       {podeMudar && (nMarcadas > 0 || barraSaindo) && (
-        <div className={`cfg-selecao${nMarcadas ? '' : ' saindo'}`} role="region" aria-label="As marcadas" inert={!nMarcadas || undefined}>
+        <div ref={noPe} className={`cfg-selecao${nMarcadas ? '' : ' saindo'}`} role="region" aria-label="As marcadas" inert={!nMarcadas || undefined}>
           <span className="cfg-selecao-n">{plural(nMarcadas || ultimoN.current, 'marcada', 'marcadas')}</span>
           <button type="button" className="cfg-selecao-botao" aria-haspopup="dialog" onClick={abrir(GRUPO, 'papel')}>
             Mudar o papel <Icone nome="baixo" tam={12} />

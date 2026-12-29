@@ -16,6 +16,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:editor
 const assert = require('node:assert/strict');
+const { caberiaACaixinha } = require('./no-pe.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const { claqueteParada } = require('./chegar.cjs');
 
@@ -388,6 +389,7 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   await p.locator(LOTE).waitFor({ state: 'visible', timeout: 3000 });
   assert.equal(await p.locator('.barra-enviar').count(), 0, `${nome}: a barra do lote toma o lugar da barra de baixo`);
   assert.match(await contaDoLote(), /^1\s+selecionada$/);
+  await caberiaACaixinha(p, LOTE, `${nome}: o lote`);
   // os toques marcam: um no fogo da linha seleciona a linha e não mexe no fogo
   await tocar(p, linha(p, ARTES[1]).locator('.cx'));
   await tocar(p, linha(p, ARTE_DO_DEDO));
