@@ -1058,6 +1058,13 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-padrao { --colunas: minmax(0, 1fr) auto; }
   .cfg-tabela-padrao .c-dias { grid-column: 1 / -1; padding-bottom: 4px; }
 }
+/* no cartão estreito fora do celular (a coluna do assunto a 601 px), a etiqueta em cima das sessões e, na leitura da
+   prévia, o rótulo em cima do número */
+@container corpo-do-grupo (max-width: 420px) {
+  .cfg-grupo-sessoes { grid-template-columns: minmax(0, 1fr); }
+  .cfg-tudo-l:has(.cfg-num) { grid-template-columns: minmax(0, 1fr) auto; }
+  .cfg-tudo-l:has(.cfg-num) .cfg-tudo-rotulo { grid-column: 1 / -1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cfg-dia-do-padrao { transition: none; }
 }

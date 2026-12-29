@@ -4593,6 +4593,94 @@ async function auditoriaDeUi(navegador, url) {
   }
 }
 
+/** Os acertos da revisão da passada: a escolha que grava, o nome que não cabe, a semana no cartão estreito e os Filmes. */
+async function acertosDaRevisao(navegador, url) {
+  const em = async (largura, hash, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' }, { hash });
+    await p.locator(pronto).first().waitFor();
+    await medir(p);
+    assert.deepEqual(erros, [], `revisão ${hash}: erros na página`);
+    await ctx.close();
+  };
+  // no acervo, a seta só anda; e a categoria marcada, escolhida de novo, não sai
+  await em(1440, '#/configuracao/atracoes', '.cfg-secao', async (p) => {
+    const gravacoes = [];
+    p.on('request', (r) => r.method() !== 'GET' && r.url().includes('/api/') && gravacoes.push(r.postData() ?? ''));
+    await p.evaluate(() => localStorage.setItem('promeiro:banco:vista', 'tabela'));
+    await p.getByRole('button', { name: 'Abrir o banco' }).click();
+    await p.locator('.cfg-ta-linha[data-atracao]').first().click();
+    const ficha = p.locator('.card-aberto .cfg-ficha-atracao');
+    const acervo = ficha.getByRole('radiogroup', { name: 'Acervo' });
+    const marcado = () => acervo.locator('[aria-checked="true"]').getAttribute('aria-label');
+    const antes = await marcado();
+    await acervo.locator('[aria-checked="true"]').focus();
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('ArrowRight');
+    assert.deepEqual([await marcado(), gravacoes.filter((g) => g.includes('acervo'))], [antes, []], 'a seta do acervo gravou');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction((antes) => document.querySelector('.card-aberto [role="radiogroup"][aria-label="Acervo"] [aria-checked="true"]')?.getAttribute('aria-label') !== antes, antes);
+    const categoria = ficha.getByRole('button', { name: /^Categoria/ });
+    const balao = p.locator('.escolha-no-balao-lista');
+    await categoria.click();
+    if ((await categoria.getAttribute('aria-label')) === 'Categoria') await balao.getByRole('button').or(balao.getByRole('option')).first().click();
+    else await p.keyboard.press('Escape');
+    await p.waitForFunction(() => /^Categoria: /.test(document.querySelector('.card-aberto button[aria-label^="Categoria"]')?.getAttribute('aria-label') ?? ''));
+    const escolhida = await categoria.getAttribute('aria-label');
+    const n = gravacoes.length;
+    await categoria.focus();
+    await p.keyboard.press('Enter');
+    await balao.waitFor();
+    await p.keyboard.press('Enter');
+    await balao.waitFor({ state: 'detached' });
+    assert.deepEqual([await categoria.getAttribute('aria-label'), gravacoes.length], [escolhida, n], 'Enter na categoria marcada mudou a atração');
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Categoria'));
+  });
+  // o nome sem espaço não passa do lugar dele, na lista das pessoas e na escala
+  const PALAVRA = 'maximilianofrancisco.albuquerque@exemplo.com';
+  for (const [hash, alvo] of [['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/design', '.cfg-escala-arte [role="rowheader"] .desliza']])
+    await em(390, hash, alvo, async (p) => {
+      const passa = await p.locator(alvo).first().evaluate((e, palavra) => {
+        e.textContent = palavra;
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const caixa = (e.closest('.c-nome, [role="rowheader"]') ?? e).getBoundingClientRect();
+        return Math.round(r.getBoundingClientRect().right - caixa.right);
+      }, PALAVRA);
+      assert.ok(passa <= 0, `${hash}: o nome passa ${passa} px do lugar dele`);
+    });
+  // e a palavra que cabe não parte: a linha da supervisão do plantão
+  for (const largura of [390, 720])
+    await em(largura, '#/configuracao/design', '.cfg-escala-arte [role="rowheader"] .desliza', async (p) => {
+      const nome = p.locator('.cfg-escala-arte [role="rowheader"] .desliza').first();
+      await nome.evaluate((e) => (e.textContent = 'Supervisão do plantão'));
+      await p.waitForTimeout(200);
+      const partidas = await nome.evaluate((e) => [...e.textContent.matchAll(/\S+/g)].filter((m) => {
+        const r = document.createRange();
+        r.setStart(e.firstChild, m.index);
+        r.setEnd(e.firstChild, m.index + m[0].length);
+        return r.getClientRects().length > 1;
+      }).map((m) => m[0]));
+      assert.deepEqual(partidas, [], `escala do design, ${largura} px: palavra partida`);
+    });
+  // a semana da escala no cartão estreito: as setas na linha do título, e o "voltar para hoje" dentro do cartão
+  for (const largura of [390, 601, 640, 700])
+    await em(largura, '#/configuracao/design', '.cfg-escala-arte .cfg-arte-grade', async (p) => {
+      const secao = p.locator('.cfg-escala-arte');
+      await secao.getByRole('button', { name: 'Próxima semana' }).click();
+      await secao.locator('.voltar-hoje:not(.fora)').waitFor();
+      await p.waitForTimeout(600);
+      const m = await secao.evaluate((s) => {
+        const r = (q) => s.querySelector(q).getBoundingClientRect();
+        const [titulo, seta, voltar, corpo] = [r('.cfg-arte-nav h2'), r('.cfg-arte-nav .semana-setas .botao-icone'), r('.cfg-arte-nav .voltar-hoje'), r('.cfg-secao-corpo')];
+        return { linha: Math.abs(titulo.top + titulo.height / 2 - (seta.top + seta.height / 2)), passa: Math.round(voltar.right - corpo.right) };
+      });
+      assert.ok(m.linha <= 8 && m.passa <= 0, `escala do design, ${largura} px: ${JSON.stringify(m)}`);
+    });
+  await em(601, '#/configuracao/filmes', '.cfg-sessao', async (p) => {
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'os Filmes vazam de lado a 601 px');
+  });
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 /** A passada de UI (28/12/2026): o que se mede no lugar certo, sem mexer em nada. */
 async function alinhamentoDaPassada(navegador, url) {
@@ -4813,6 +4901,7 @@ async function principal() {
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
     if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
     if (rodar('alinhamentoDaPassada')) await alinhamentoDaPassada(navegador, s.url);
+    if (rodar('acertosDaRevisao')) await acertosDaRevisao(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);
