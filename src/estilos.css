@@ -883,7 +883,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   /* o que só existe no papel começa a animação de entrada na hora de imprimir e saía transparente. Desligar a animação
      faria a tela piscar ao fechar a impressão */
   .so-impressao, .so-impressao *, p.titulo-no-papel { opacity: 1 !important; transform: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }
@@ -2386,6 +2386,9 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* =========================================================
    Comparar: o roteiro que chegou ao lado do que já está no Trello
    ========================================================= */
+/* o voltar na linha do título e dos dois lados: o desenho da seta começa 7 px para dentro do botão */
+.comparar > .cad-topo { max-width: var(--largura-quadro); }
+.comparar > .cad-topo > .voltar-cad { margin-left: -7px; }
 .comparar-corpo { max-width: var(--largura-quadro); margin: 0 auto; padding: 30px max(20px, env(safe-area-inset-right, 0px)) 80px max(20px, env(safe-area-inset-left, 0px)); }
 .comparar-corpo h1 { font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); margin: 0 0 8px; text-wrap: balance; }
 .comparar-resumo { margin: 0 0 22px; color: var(--tinta2); font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
@@ -3002,13 +3005,7 @@ html.com-cursor-meu { min-height: 100%; }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
-/* ---- atalhos: "?" no canto e o cartão ---- */
-.botao-atalhos {
-  position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
-  font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
-}
-.botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
+/* ---- o cartão dos atalhos ---- */
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
 @keyframes aparecer-fundo { from { opacity: 0; } }
 .atalhos-cartao { width: min(440px, 100%); background: var(--cartao); border-radius: 14px; box-shadow: var(--sombra-menu); padding: 18px 20px 14px; animation: abrir-escolha 0.18s var(--suave); }
@@ -3046,8 +3043,6 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .cx-lote button:hover kbd { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }
-/* sem `body:has()`: com o "?" na tela, ele refaz o estilo da página inteira a cada elemento que entra ou sai */
-.estatisticas ~ .botao-atalhos, .pagina.editor:has(.estatisticas) ~ .botao-atalhos { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 /* dentro da claquete escura, o balão não herda as cores dela */
 .balao-ligar, .balao-ligar .balao-topo > span { color: var(--tinta2); }
 .balao-ligar input.key {
@@ -3526,9 +3521,6 @@ html.com-cursor-meu { min-height: 100%; }
   /* o topo que conta (#41; as regras comuns com o computador ficam com a agenda, fora daqui): o dia da esquerda
      alinhado à direita, 1 e 30 ocupando o mesmo espaço */
   .semana-nav b .p-d1 { display: inline-block; min-width: 2ch; text-align: right; }
-
-  /* o "?" no canto só mostra atalhos de teclado e cobria as fichas; o "Tour desta tela" fica no menu do perfil (#436) */
-  .botao-atalhos { display: none; }
 }
 
 /* =========================================================
@@ -4040,7 +4032,6 @@ html.com-cursor-meu { min-height: 100%; }
   .menu-de-contexto.folha-de-baixo .menu-grade .menu-item { min-height: 44px; }
   .cfg-ajuda > button { position: relative; }
   .cfg-ajuda > button::after { content: ''; position: absolute; inset: -12px; }
-  .botao-atalhos::after { content: ''; position: absolute; inset: -8px; }
   /* o seletor Texto · Colunas · Folha guarda a cara e ganha a área de toque em cima e embaixo */
   .escrita-ver .segmento button { position: relative; }
   .escrita-ver .segmento button::after { content: ''; position: absolute; inset: -8px 0; }

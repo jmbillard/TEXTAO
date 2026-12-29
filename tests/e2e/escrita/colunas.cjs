@@ -328,7 +328,7 @@ async function principal() {
     assert.ok(await marina.p.evaluate(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition'))), 'a Folha entra numa transição');
     await marina.p.waitForTimeout(600);
     const escondidos = await marina.p.evaluate(() =>
-      ['.escrita-barra', '.escrita-lado', '.rodape-da-escrita', '.margem-dos-tipos', '.escrita-ver', '.botao-atalhos', '.topo'].filter((q) => {
+      ['.escrita-barra', '.escrita-lado', '.rodape-da-escrita', '.margem-dos-tipos', '.escrita-ver', '.topo'].filter((q) => {
         const el = document.querySelector(q);
         return el && el.getBoundingClientRect().height > 0 && getComputedStyle(el).display !== 'none';
       }),

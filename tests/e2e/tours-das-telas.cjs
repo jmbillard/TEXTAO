@@ -1,5 +1,5 @@
 // O que os e2e conferem do tour de cada tela (#434), no navegador: usado pelo `demonstracao` (onde o tour começa
-// sozinho) e pelo `tour-das-telas` (o PROMeiro de verdade, onde ele só abre pelo "?").
+// sozinho) e pelo `tour-das-telas` (o PROMeiro de verdade, onde ele só abre pelo "Tour desta tela").
 const assert = require('node:assert/strict');
 const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
 
@@ -103,11 +103,18 @@ async function andarPeloTour(p, passosDoCatalogo, onde, { capturar = null, andar
   return ids;
 }
 
-/** O "?" da tela reabre o tour dela, do primeiro passo. */
-async function reabrirPeloInterrogacao(p) {
-  await p.locator('.botao-atalhos').click();
+/** O cartão dos atalhos da tela, pela linha Atalhos do menu do perfil (#645). */
+async function abrirOsAtalhos(p) {
+  await p.locator('.perfil-botao').click();
+  await p.getByRole('button', { name: /^Atalhos/ }).click();
+  await p.locator('.atalhos-cartao[aria-modal="true"]').waitFor();
+}
+
+/** O "Tour desta tela" do cartão dos atalhos reabre o tour dela, do primeiro passo. */
+async function reabrirPelosAtalhos(p) {
+  await abrirOsAtalhos(p);
   await p.locator('.atalhos-cartao [data-tour="desta-tela"]').click();
   return passoNaTela(p);
 }
 
-module.exports = { andarPeloTour, catalogo, medidas, passoNaTela, reabrirPeloInterrogacao, semTour };
+module.exports = { andarPeloTour, catalogo, medidas, passoNaTela, abrirOsAtalhos, reabrirPelosAtalhos, semTour };

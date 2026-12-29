@@ -37,7 +37,7 @@ const DENSIDADES = [1, 1.1, 1.25, 1.5, 2];
 
 const PARADO = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important }';
 const BOLINHAS =
-  '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .cfg-pessoa-av, .presente:not([hidden]), .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .cfg-teams-dia, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .botao-atalhos, .artes .b';
+  '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .cfg-pessoa-av, .presente:not([hidden]), .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .cfg-teams-dia, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .artes .b';
 // só a bolinha e a letra dela na foto, sobre um fundo liso: o que está atrás ou do lado pesaria no centro, e o canto
 // cortado do Cyberpunk também
 const SO_ELAS = 'html, body { background: #fff !important } body * { visibility: hidden !important } [data-medida] :is(.texto-da-bolinha, .texto-da-bolinha *, .iniciais, .algarismos, .algarismos *) { visibility: visible !important } [data-medida] { clip-path: none !important; box-shadow: none !important; outline: 0 !important; visibility: visible !important; opacity: 1 !important; background: #1a4fd6 !important } [data-medida]:not([data-depois])::after { content: none !important } [data-depois] { background: none !important } [data-depois]::after { background: #1a4fd6 !important } ';
@@ -240,7 +240,6 @@ const PECAS = [
   ['a pessoa da Configuração', bolinha('cfg-pessoa-av'), LETRAS, [[28, 10.5], [32, 11], [34, 12]]],
   ['quem está junto', bolinha('presente'), LETRAS, [[24, 10], [28, 10.5], [30, 11]]],
   ['o "?" da ajuda', '<span class="cfg-ajuda"><button type="button" data-medida>T</button></span>', ['?'], [null]],
-  ['o "?" dos atalhos', '<button type="button" class="botao-atalhos" style="position:relative;inset:auto" data-medida>T</button>', ['?'], [null]],
   ['o dia do padrão', '<button type="button" class="cfg-dia-do-padrao" data-medida>T</button>', ['D', 'S', 'T', 'Q'], [null]],
   ['o dia do cartão do Teams', '<button type="button" class="cfg-teams-dia" data-medida>T</button>', ['D', 'S', 'T', 'Q'], [null]],
   ['a contagem', bolinha('prod-conta'), NUMEROS, [null]],

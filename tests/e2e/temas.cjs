@@ -259,11 +259,10 @@ async function contrasteDoTopo(p, mostrar = false) {
 }
 
 /** As peças de texto pequeno das Produções e o mínimo de cada uma (F11): a conta do subgrupo e da coluna, o número da
-    bolinha da arte que já existe no card aberto e o "?" dos atalhos, todos 4,5:1. */
+    bolinha da arte que já existe no card aberto, as duas 4,5:1. */
 const PECAS_DAS_PRODUCOES_E_CONTRASTE = [
   ['.prod-conta', 'a conta do subgrupo e da coluna', 4.5],
   ['.pa-artes .b .num', 'o número da arte no card aberto', 4.5],
-  ['.botao-atalhos', 'o "?" dos atalhos', 4.5],
 ];
 
 /** O contraste de `lista` ([seletor, nome, mínimo]) contra o fundo de verdade atrás de cada peça. `raiz` é o que a foto

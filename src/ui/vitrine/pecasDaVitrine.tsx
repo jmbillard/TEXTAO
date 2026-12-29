@@ -569,7 +569,7 @@ const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): 
 const naoGravarCor = async () => {};
 /** Os caminhos do menu pela mesma regra do menu de verdade (`caminhosDoMenu`), com as páginas do papel de fábrica. */
 const caminhosDoPapel = (papel: string, extra: { novidade: number; vitrine: boolean }): CaminhoDoMenu[] =>
-  caminhosDoMenu({ tour: nada, configuracao: nada, paginas: paginasQueVe(permissoesDoPapel(papel, PAPEIS_INICIAIS)), ...extra });
+  caminhosDoMenu({ tour: nada, atalhos: nada, configuracao: nada, paginas: paginasQueVe(permissoesDoPapel(papel, PAPEIS_INICIAIS)), ...extra });
 function PainelDoPerfil({ areas, papel, caminhos }: { areas?: string[]; papel: string; caminhos: CaminhoDoMenu[] }) {
   return (
     <div className="perfil-painel" style={{ position: 'static' }}>
@@ -2553,7 +2553,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
   Atalhos: {
     grupo: 'topo',
-    nota: 'O "?" fica preso no canto da tela; aqui, o cartão que ele abre.',
+    nota: 'O cartão que a tecla "?" e a linha Atalhos do menu do perfil abrem.',
     variacoes: [
       v('o Hoje, com o tour', () => (
         <TourDestaTela.Provider value={nada}>

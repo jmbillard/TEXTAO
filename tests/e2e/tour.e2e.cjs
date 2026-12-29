@@ -13,6 +13,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const net = require('node:net');
 const { movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { abrirOsAtalhos } = require('./tours-das-telas.cjs');
 
 let chromium;
 try {
@@ -288,7 +289,7 @@ async function principal() {
 
     // o "Tour desta tela" no cartão de atalhos da Fila (#436: um botão só, o "Fazer o tour" de antes): recomeça na tela
     // e funciona de novo
-    await p.click('.botao-atalhos');
+    await abrirOsAtalhos(p);
     await p.click('.atalhos-pe [data-tour="desta-tela"]');
     await noPasso(p, 1);
     conferir(true, '"Fazer o tour" recomeça no passo 1');

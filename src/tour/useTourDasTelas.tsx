@@ -6,7 +6,7 @@ import { TOURS_DAS_TELAS, comecaSozinho, passosDaTela, telaDoTourDe, tourQueReab
 
 /* O tour de cada tela (#434) no app: qual é o da tela em que a pessoa está, quando ele começa sozinho (só na
    demonstração, só o do Hoje, uma vez por visitante: #579) e o "Tour desta tela" que o reabre: um botão só (#436),
-   no "?" (o `Atalhos`) e no menu do perfil (o `Perfil`, que também vale no celular, onde o "?" não aparece). Os dois
+   no menu do perfil (o `Perfil`) e no cartão dos atalhos (o `Atalhos`). Os dois
    leem o contexto. */
 
 /** O "Tour desta tela" do cartão de atalhos e do menu do perfil: a função que abre o tour (o da tela ou, na Fila e na

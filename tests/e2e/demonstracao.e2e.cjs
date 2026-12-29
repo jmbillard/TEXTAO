@@ -23,7 +23,7 @@
 // - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta;
 // - o tour de cada tela (#434): o "visto" é do visitante, no navegador dele (#579): só o tour do Hoje começa sozinho,
 //   uma vez por visitante (dois visitantes na mesma pessoa veem, e a pessoa seguinte do mesmo visitante não); pula, não
-//   volta, o "?" reabre (as outras telas só por ele) e o recomeçar zera; cada passo de cada tela tem a âncora na tela
+//   volta, o "Tour desta tela" reabre (as outras telas só por ele) e o recomeçar zera; cada passo de cada tela tem a âncora na tela
 //   (se uma some, falha), o tour segue o papel (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no
 //   escuro. Nos fluxos de antes, o navegador entra com o tour do Hoje já visto (o `abrir` marca), para ele não ficar na
 //   frente.
@@ -33,7 +33,7 @@
 // - o acabamento (#436): a varredura das telas, no computador e no celular, falha se o texto da página (ou um title, um
 //   aria-label ou um placeholder) citar o Trello, o Teable, o n8n, o Portainer, o GitHub, o Teams (#437), "Globo" ou
 //   outro nome real do vocabulário embutido; a
-//   folha abre com um trecho de tipo desconhecido; o "Tour desta tela" é um botão só no "?" (na Fila, abre o tour da
+//   folha abre com um trecho de tipo desconhecido; o "Tour desta tela" é um botão só no cartão dos atalhos (na Fila, abre o tour da
 //   revisão) e está no menu do perfil, também no celular; e os Filmes não aparecem (nem pelo endereço).
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:demonstracao
@@ -48,7 +48,7 @@ const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, text
 const { abrirTela } = require('./chegar.cjs');
 const { hoje, aoMeioDia } = require('./dia.cjs');
 const { novoRoteiroNaEscrita, pracaDaClaquete } = require('./escrita/comum.cjs');
-const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
+const { andarPeloTour, catalogo, passoNaTela, abrirOsAtalhos, reabrirPelosAtalhos, semTour } = require('./tours-das-telas.cjs');
 
 let chromium;
 try {
@@ -569,12 +569,12 @@ async function descartarPeloMenu(p) {
 }
 
 async function oPrimeiroRoteiro(navegador, url) {
-  // no computador: a Marina começa um roteiro; desde o #579 só o tour do Hoje começa sozinho, e o da folha abre pelo "?"
+  // no computador: a Marina começa um roteiro; desde o #579 só o tour do Hoje começa sozinho, e o da folha abre pelo "Tour desta tela"
   {
     const onde = 'o primeiro roteiro no computador';
     const { ctx, p, erros } = await abrir(navegador, url, '', MARINA, { comTour: true });
     await novoRoteiroPeloHoje(p);
-    await reabrirPeloInterrogacao(p);
+    await reabrirPelosAtalhos(p);
     await terminarOTour(p);
     await digitarDepoisDoTour(p, onde, 'A COZINHA ABRE NO SÁBADO.');
     await mandarSemTituloNemPraca(p, onde, '.escrita-barra .escrita-mandar');
@@ -795,8 +795,8 @@ async function recomecar(navegador, url, partida) {
 /** Os tours que a pessoa fictícia viu, no servidor: na demonstração, sempre nenhum (#579). */
 const vistosDe = async (pedir) => (await pedir('/eu')).corpo.toursDasTelas;
 
-/** O "Tour desta tela": pelo "?" no computador, pelo menu do perfil no celular (onde o "?" não aparece). Desde o #460,
-    quem aprova abre o roteiro na Folha, sem o botão "?" e sem as Artes e o comentar: a tecla "?" mostra o cartão dos
+/** O "Tour desta tela": pelo cartão dos atalhos no computador, pelo menu do perfil no celular (onde não há a linha Atalhos). Desde o #460,
+    quem aprova abre o roteiro na Folha, sem a barra do topo e sem as Artes e o comentar: a tecla "?" mostra o cartão dos
     atalhos, e o tour se confere fora da Folha, com a tela inteira. */
 async function abrirOTourDaTela(p, { celular = false } = {}) {
   if (!celular && (await p.locator('.pagina-escrita.modo-folha').count())) {
@@ -809,7 +809,7 @@ async function abrirOTourDaTela(p, { celular = false } = {}) {
     await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
   }
-  if (!celular) return reabrirPeloInterrogacao(p);
+  if (!celular) return reabrirPelosAtalhos(p);
   await p.waitForLoadState('networkidle').catch(() => {});
   await p.click('.perfil-botao');
   const botao = p.locator('.perfil-painel [data-tour="desta-tela"]');
@@ -820,7 +820,7 @@ async function abrirOTourDaTela(p, { celular = false } = {}) {
 }
 
 /** Só o tour do Hoje começa sozinho, na primeira visita do visitante; pular (o Esc e o "pular tour") não volta; as
-    outras telas só abrem pelo "?"; as setas e o Terminar. */
+    outras telas só abrem pelo "Tour desta tela"; as setas e o Terminar. */
 async function oTourComecaPulaENaoVolta(navegador, url) {
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '', JOANA, { comTour: true });
   assert.deepEqual(await vistosNoNavegador(p), [], 'o visitante ainda não viu nenhum tour');
@@ -838,17 +838,17 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.waitForSelector('.hoje-grupo');
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'pulado, o tour do Hoje não volta sozinho');
-  // as outras telas não começam sozinhas: o "?" abre, e o "pular tour" pula
+  // as outras telas não começam sozinhas: o "Tour desta tela" abre, e o "pular tour" pula
   await p.click('.caminhos-do-topo .topo-roteiros');
-  await p.waitForSelector('.botao-atalhos');
+  await p.waitForFunction(() => location.hash.includes('roteiros'));
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'nos Roteiros, o tour não começa sozinho');
-  assert.equal(await reabrirPeloInterrogacao(p), 'lista', 'o "?" dos Roteiros abre o tour deles');
+  assert.equal(await reabrirPelosAtalhos(p), 'lista', 'o cartão dos atalhos dos Roteiros abre o tour deles');
   await p.locator('.tour-pe .botao-texto', { hasText: 'pular tour' }).click();
   await semTour(p);
   assert.deepEqual(await vistosNoNavegador(p), ['hoje', 'roteiros']);
   // sair do meio do tour para outra tela: o tour da tela de antes sai, e o da nova não começa
-  assert.equal(await reabrirPeloInterrogacao(p), 'lista');
+  assert.equal(await reabrirPelosAtalhos(p), 'lista');
   await p.click('.caminhos-do-topo .topo-pauta');
   await semTour(p);
   await p.waitForTimeout(2500);
@@ -858,7 +858,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.waitForTimeout(2000);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'de volta ao Hoje, nenhum tour: o dele já foi visto');
   // o "?" do Hoje reabre o tour, do primeiro passo; as setas andam e voltam, e o Terminar fecha
-  assert.equal(await reabrirPeloInterrogacao(p), 'dia', 'o "?" reabre o tour do Hoje');
+  assert.equal(await reabrirPelosAtalhos(p), 'dia', 'o "?" reabre o tour do Hoje');
   await p.keyboard.press('ArrowRight');
   await p.waitForFunction(() => document.querySelector('.tour-pe')?.getAttribute('data-passo') !== 'dia');
   const segundo = await passoNaTela(p);
@@ -894,7 +894,7 @@ async function doisVisitantesNaMesmaPessoa(navegador, url) {
   assert.match(await primeiro.p.locator('.perfil-botao').innerText(), /Helena|HS/);
   await primeiro.p.waitForTimeout(2500);
   assert.equal(await primeiro.p.locator('.tour-balao').count(), 0, 'a pessoa seguinte do mesmo visitante: o tour do Hoje não começa');
-  assert.equal(await reabrirPeloInterrogacao(primeiro.p), 'dia', 'e o "?" continua à disposição');
+  assert.equal(await reabrirPelosAtalhos(primeiro.p), 'dia', 'e o "?" continua à disposição');
   await primeiro.ctx.close();
 }
 
@@ -1091,7 +1091,7 @@ const TELAS_DA_VARREDURA = [
   ['o endereço dos Filmes', TEO, '#/filmes'],
   ...['pessoas', 'atracoes', 'edicao', 'design', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
-  ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
+  ['o cartão dos atalhos', TEO, '#/designer', async (p) => abrirOsAtalhos(p)],
 ];
 /** As que também são varridas no celular. */
 const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Configuração › sistema', 'o menu do perfil'];
@@ -1173,14 +1173,14 @@ async function aFolhaAbreComTipoDesconhecido(navegador, url) {
 }
 
 /** #436: um botão só no "?" ("Tour desta tela"; na Fila e na revisão, o tour da revisão de sempre), e o mesmo no menu
-    do perfil, no computador e no celular (onde o "?" não aparece). */
+    do perfil, no computador e no celular (onde não há a linha Atalhos). */
 async function oTourDestaTelaUmBotaoSo(navegador, url) {
   const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-  // no "?" da Fila, um botão só, que abre o tour da revisão
+  // no cartão dos atalhos da Fila, um botão só, que abre o tour da revisão
   const fila = await abrir(navegador, url, '#/designer', TEO);
-  await fila.p.locator('.botao-atalhos').click();
+  await abrirOsAtalhos(fila.p);
   const pe = fila.p.locator('.atalhos-cartao .atalhos-pe');
-  assert.equal(await pe.locator('button').count(), 1, 'um botão só no "?" da Fila');
+  assert.equal(await pe.locator('button').count(), 1, 'um botão só no cartão da Fila');
   assert.equal((await pe.innerText()).trim(), 'Tour desta tela');
   await capturar(fila.p, '17-atalhos-da-fila-um-botao-escuro');
   await pe.locator('[data-tour="desta-tela"]').click();
@@ -1196,16 +1196,16 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
   assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
   assert.equal(await pc.p.locator('.perfil-painel').count(), 0, 'o menu do perfil fecha ao abrir o tour');
   await pc.ctx.close();
-  // no celular: o "?" não aparece, e o menu do perfil reabre o tour da tela (o Hoje, as Produções e a Fila)
+  // no celular: sem a linha Atalhos, e o menu do perfil reabre o tour da tela (o Hoje, as Produções e a Fila)
   for (const [tela, hash, primeiro] of [['o Hoje', '', 'dia'], ['as Produções', '#/designer/producoes', 'visoes'], ['a Fila', '#/designer', null]]) {
     const { ctx, p, erros } = await abrir(navegador, url, hash, TEO, celular);
     await etiquetaNoTopo(p, `${tela} no celular`);
     await p.waitForLoadState('networkidle').catch(() => {});
-    assert.ok(!(await p.locator('.botao-atalhos').isVisible().catch(() => false)), `${tela}: no celular, o "?" não aparece`);
     await p.click('.perfil-botao');
     const botao = p.locator('.perfil-painel [data-tour="desta-tela"]');
     await botao.waitFor();
     assert.match(await botao.innerText(), /Tour desta tela/);
+    assert.equal(await p.locator('.perfil-painel').getByRole('button', { name: /^Atalhos/ }).count(), 0, `${tela}: no celular, sem a linha Atalhos`);
     await regrasDeUI(p, `o menu do perfil no celular (${tela})`, '.perfil-painel, .perfil-painel *');
     if (tela === 'o Hoje') await capturar(p, '18-perfil-tour-desta-tela-celular-escuro');
     await botao.scrollIntoViewIfNeeded();
@@ -1465,7 +1465,7 @@ async function principal() {
     await aFolhaAbreComTipoDesconhecido(navegador, vite.url);
     console.log('ok: a folha abre com um trecho de tipo desconhecido, como texto comum');
     await oTourDestaTelaUmBotaoSo(navegador, vite.url);
-    console.log('ok: o "Tour desta tela" é um botão só no "?" (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
+    console.log('ok: o "Tour desta tela" é um botão só no cartão dos atalhos (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
     await osFilmesNaoAparecem(navegador, vite.url);
     console.log('ok: os Filmes não aparecem na demonstração, e o endereço deles leva ao Hoje');
     console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583): sem as telas sem função, nenhum leva a tela vazia, e o endereço delas leva ao Hoje`);

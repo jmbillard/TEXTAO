@@ -24,6 +24,7 @@ const { join } = require('node:path');
 const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
 const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
+const { abrirOsAtalhos } = require('../tours-das-telas.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -153,10 +154,9 @@ async function recolherNaFolha(navegador, s) {
   assert.equal((await comoEsta(p)).recolhida, true, 'o atalho recolheu');
   for (let i = 0; i < 20 && (await preferencia(s.api, MARINA)) !== true; i++) await p.waitForTimeout(100);
 
-  // o atalho no cartão "?"
+  // o atalho no cartão
   await p.evaluate(() => document.activeElement?.blur());
-  await p.click('.botao-atalhos');
-  await p.waitForSelector('.atalhos-cartao');
+  await abrirOsAtalhos(p);
   assert.match(await p.locator('.atalhos-cartao').innerText(), /Ctrl\+Alt\+A\s+Recolhe ou mostra a lista das artes/);
   await capturar(p, '04-atalhos');
   await p.keyboard.press('Escape');
@@ -326,7 +326,7 @@ async function recolherNaRevisao(navegador, s) {
   assert.equal((await comoEsta(p, '.folha')).recolhida, true, 'o atalho recolhe na revisão');
   for (let i = 0; i < 20 && (await preferencia(s.api, MARINA)) !== true; i++) await p.waitForTimeout(100);
   assert.equal(await preferencia(s.api, MARINA), true);
-  await p.click('.botao-atalhos');
+  await abrirOsAtalhos(p);
   assert.match(await p.locator('.atalhos-cartao').innerText(), /Ctrl\+Alt\+A\s+Recolhe ou mostra a lista das artes/);
   await p.keyboard.press('Escape');
 
@@ -352,17 +352,17 @@ async function soLendo(navegador, s, id) {
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/roteiros/${id}`, DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.waitForSelector('.escrita-so-lendo');
   await p.waitForSelector('.rodape-da-escrita');
-  // #460: os atalhos moram no "?"; no rodapé, ele e, dos atalhos do workspace (Jean, 19/12), só os de quem lê
+  // #460: os atalhos moram no cartão; no rodapé, a tecla dele e, dos atalhos do workspace (Jean, 19/12), só os de quem lê
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
   assert.match(rodape, /^\?\s+atalhos\s+Ctrl\+Alt\+M\s+comentar$/);
   await capturar(p, '13-so-lendo-rodape');
-  await p.click('.botao-atalhos');
+  await abrirOsAtalhos(p);
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
   const cartao = await p.locator('.atalhos-cartao').textContent();
   assert.match(cartao, /Ler o roteiro/i);
   assert.match(cartao, /Ctrl\+Alt\+M/);
   assert.match(cartao, /Ctrl\+Alt\+A/);
-  assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o "?" só lendo, sem os atalhos de escrever');
+  assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o cartão só lendo, sem os atalhos de escrever');
   await capturar(p, '14-so-lendo-atalhos');
   await p.keyboard.press('Escape');
   assert.doesNotMatch(await p.locator('.artes-da-escrita').innerText(), /Ctrl\+U/, 'a lista das artes também, sem o Ctrl+U');

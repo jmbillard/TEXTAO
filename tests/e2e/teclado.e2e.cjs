@@ -161,26 +161,26 @@ async function tabAte(p, seletor, tecla = 'Tab') {
       assert.notEqual(await chave.getAttribute('aria-checked'), antes);
     });
 
-    await passo('o "?" dos atalhos é o último do Tab e o cartão leva e devolve o foco', CHEFE, '#/configuracao', '.botao-atalhos', async (p) => {
-      await p.keyboard.press('Tab');
-      let f = await foco(p);
-      assert.doesNotMatch(f.classe, /botao-atalhos/, 'o primeiro Tab não é o "?"');
-      await p.keyboard.press('Shift+Tab');
+    await passo('o cartão dos atalhos leva e devolve o foco: pela tecla e pela linha do menu do perfil', CHEFE, '#/configuracao', '.perfil-botao', async (p) => {
       await p.keyboard.press('?');
       await p.locator('.atalhos-cartao').waitFor();
-      f = await foco(p);
+      let f = await foco(p);
       assert.match(f.classe ?? '', /atalhos-cartao/, `o foco no cartão, não no ${f.tag}`);
       assert.ok(f.contorno, 'o contorno à vista');
       await p.keyboard.press('Escape');
       await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
-      await tabAte(p, '.botao-atalhos');
+      await tabAte(p, '.perfil-botao');
+      await p.keyboard.press('Enter');
+      const linha = p.getByRole('button', { name: /^Atalhos/ });
+      await linha.waitFor();
+      for (let i = 0; i < 20 && !(await linha.evaluate((b) => b === document.activeElement)); i++) await p.keyboard.press('Tab');
       await p.keyboard.press('Enter');
       await p.locator('.atalhos-cartao').waitFor();
       assert.match((await foco(p)).classe, /atalhos-cartao/);
       await p.keyboard.press('Escape');
       await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
       f = await foco(p);
-      assert.match(f.classe ?? '', /botao-atalhos/, `o Esc devolve ao "?", não ao ${f.tag}`);
+      assert.match(f.classe ?? '', /perfil-botao/, `o Esc devolve ao botão do perfil, não ao ${f.tag}`);
       assert.ok(f.contorno);
     });
   } finally {

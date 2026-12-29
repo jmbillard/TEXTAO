@@ -24,6 +24,7 @@ const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
 const { artesAbertas, novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
+const { abrirOsAtalhos } = require('../tours-das-telas.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -363,8 +364,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await p.evaluate(() => scrollTo(0, 0));
   await semCheckVerde(p, 'a folha no escuro');
   await capturar(p, '10-folha-escuro');
-  await p.click('.botao-atalhos');
-  await p.waitForSelector('.atalhos-cartao');
+  await abrirOsAtalhos(p);
   await capturar(p, '11-atalhos-escuro');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -517,7 +517,7 @@ async function noPapel(navegador, url, id) {
   await p.locator('.texto-escrita > p').first().waitFor();
   await p.emulateMedia({ media: 'print' });
   assert.equal(await p.locator('.escrita').evaluate((e) => getComputedStyle(e).display), 'block', 'no papel, sem a grade da tela');
-  for (const fora of ['.escrita-barra', '.escrita .dock', '.escrita-lado', '.botao-atalhos']) assert.equal(await p.locator(fora).filter({ visible: true }).count(), 0, `no papel, sem ${fora}`);
+  for (const fora of ['.escrita-barra', '.escrita .dock', '.escrita-lado']) assert.equal(await p.locator(fora).filter({ visible: true }).count(), 0, `no papel, sem ${fora}`);
   // no workspace Decupagem, a faixa "Abrir o vídeo" não vai ao papel
   await p.emulateMedia({ media: 'screen' });
   await p.evaluate(() => document.querySelector('[data-dock-workspace="decupagem"]').click());

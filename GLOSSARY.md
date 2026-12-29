@@ -826,8 +826,8 @@ O passeio curto de uma tela (#434), de 3 a 6 passos: cada passo aponta para um e
 frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da revisão**, que só segue com a ação e tem o
 roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
 o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
-que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no "?" da tela e no menu do perfil (que vale
-também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
+que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no menu do perfil e no cartão dos **atalhos**
+(a tecla "?" ou a linha Atalhos do mesmo menu, #645); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
 **demonstração**, nenhum começa sozinho, e o visto fica guardado no servidor, por pessoa e por tela. Na demonstração
 (#579), só o do Hoje começa sozinho, uma vez por visitante: o visto é do visitante, guardado no navegador dele, e vale
 para todas as pessoas fictícias que ele escolher; o recomeçar zera o do navegador de quem recomeçou.
@@ -1180,7 +1180,7 @@ _Evitar_: tabela designers (como fonte), cadastro do Teable
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
-Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "?".
+Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "Tour desta tela".
 _Evitar_: demo, ambiente de teste, sandbox, conector falso
 
 **Administrador**:

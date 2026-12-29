@@ -13,6 +13,10 @@
 .perfil-link:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 /* a novidade nas Pessoas: a bolinha de estado padrão (.ponto.tem, a laranja do "tem algo esperando", #176) */
 .perfil-link .perfil-ponto { flex: none; }
+/* a tecla que faz o mesmo (#645), na ponta da linha; no toque não há tecla a mostrar */
+.perfil-link .perfil-tecla { margin-left: auto; padding: 0 6px; border-radius: 5px; background: var(--neutro); font: 500 12px/1.5 var(--teclas); transition: background-color var(--rapido) var(--suave); }
+.perfil-link:is(:hover, :focus-visible) .perfil-tecla { background: var(--cartao); }
+@media (pointer: coarse) { .perfil-link .perfil-tecla { display: none; } }
 /* na demonstração (#577), o Recomeçar e o Sair no fim do menu */
 .menu-perfil-pe { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
 @media (max-width: 600px) { .perfil-link { min-height: 44px; } }

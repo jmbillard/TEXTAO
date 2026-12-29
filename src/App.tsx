@@ -563,7 +563,7 @@ export function App() {
   useEffect(() => {
     if (noEditorDoExemplo && (!tour || tour.fase === 'fora')) ir({ t: 'biblioteca' });
   }, [noEditorDoExemplo, tour, ir]);
-  // o tour de cada tela (#434): só o do Hoje começa sozinho, e só na demonstração (#579); o "?" o reabre; nunca por cima do tour da revisão
+  // o tour de cada tela (#434): só o do Hoje começa sozinho, e só na demonstração (#579); o menu do perfil e o cartão dos atalhos o reabrem; nunca por cima do tour da revisão
   const tourDaRevisaoAberto = !!ondeEsta && !!tour && tour.fase !== 'fora';
   const sairDoTourDaRevisao = useCallback(() => {
     const t = tourAgora.current;
@@ -976,8 +976,7 @@ export function App() {
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
-      {/* #628: os atalhos por último, para o "?" do canto ser o último do Tab */}
-      {/* #434: o Hoje e a lista dos Roteiros têm o "?" para reabrir o tour da tela */}
+      {/* #434: o Hoje e a lista dos Roteiros têm o cartão dos atalhos para reabrir o tour da tela */}
       {tela.t === 'hoje' && <Atalhos tela="hoje" />}
       {((tela.t === 'roteiros' && !tela.id) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
       {/* #266: as Produções têm o painel de atalhos delas; o Comparar põe o dele dentro do diálogo (#638) */}

@@ -364,7 +364,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
           )}
         </footer>
       )}
-      {/* #638: o "?" dentro do diálogo, para o Tab e o leitor de tela (o aria-modal esconde o que fica fora) */}
+      {/* os atalhos daqui, só pela tecla: o menu do perfil fica atrás do diálogo (#645) */}
       <Atalhos tela="comparar" />
     </div>
   );

@@ -8,8 +8,8 @@
    - a âncora: o bloco que o papel não tem na tela (ou que não cabe no celular) não está lá, e o passo sai
      (`passosNaTela`);
    - `tira`: o passo na tela tira outros (quem veio aprovar não recebe o escrever). Quem aprova vê o Aprovar primeiro.
-   No PROMeiro de verdade, o tour só abre pelo "?"; na demonstração, o do Hoje começa sozinho uma vez por visitante
-   (`comecaSozinho`, #579), e os outros abrem pelo "?". */
+   No PROMeiro de verdade, o tour só abre pelo "Tour desta tela" (no menu do perfil e no cartão dos atalhos); na demonstração, o do Hoje começa sozinho uma vez por visitante
+   (`comecaSozinho`, #579), e os outros abrem por ele. */
 import type { Permissao } from '../modelo/papeis';
 import { ehDoTour } from './exemplo';
 
@@ -236,13 +236,13 @@ export function telaDoTourDe(tela: TelaDoApp, { cardAberto = false }: { cardAber
 /**
  * O tour da tela começa sozinho? Só na demonstração, só o do Hoje (#579) e só na primeira visita do visitante
  * (`vistos`: as telas que ele já viu, guardadas no navegador dele, que o recomeçar zera); nunca por cima do tour da
- * revisão (`ocupado`). As outras telas abrem o tour pelo "?".
+ * revisão (`ocupado`). As outras telas abrem o tour pelo "Tour desta tela".
  */
 export const comecaSozinho = (tela: TelaDoTour | null, { demo, vistos, ocupado = false }: { demo: boolean; vistos: readonly string[]; ocupado?: boolean }): boolean =>
   tela === 'hoje' && demo && !ocupado && !vistos.includes(tela);
 
 /**
- * O que o "Tour desta tela" abre (#436: um botão só, no "?" e no menu do perfil). Na Fila e na revisão, o tour da
+ * O que o "Tour desta tela" abre (#436: um botão só, no menu do perfil e no cartão dos atalhos). Na Fila e na revisão, o tour da
  * revisão de sempre (com o roteiro de exemplo); nas outras telas, o tour da tela. No celular, o tour da revisão não
  * existe: a Fila e a revisão abrem o tour da tela, como as outras. Sem tour na tela, nada.
  */
