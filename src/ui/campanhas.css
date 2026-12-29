@@ -73,8 +73,11 @@
 .camp-nada { margin: 8px 0; padding-inline: 0; }
 
 /* ---------- as contagens por etapa, à mão, com a bolinha (as do bloco recolhido, deitadas) ---------- */
-.camp-contas { flex-direction: row; flex-wrap: wrap; gap: 6px 16px; }
-.camp-contas li { gap: 6px; }
+.camp-contas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.camp-contas li { display: flex; align-items: center; gap: 6px; }
+.camp-contas i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tinta3); }
+.camp-contas [data-coluna='produzindo'] i { background: var(--ultra); }
+.camp-contas [data-coluna='entregue'] i { background: var(--ok); }
 .camp-conta-nome { font: 600 10.5px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--tinta3); }
 
 /* ---------- a lista: um cartão por campanha ---------- */

@@ -102,6 +102,9 @@ async function naLista(navegador, url, ids) {
     assert.equal(await p.locator('.barra-topo nav.caminhos-do-topo a.topo-campanhas[aria-current="page"]').count(), 1, 'o caminho Campanhas no topo, aberto');
     assert.deepEqual(await textos(p.locator('.camp-cartao-nome')), ['Chamadas de elenco', 'AESP Verão', 'Lançamento Aurora'], 'a mexida por último primeiro');
     assert.deepEqual(await contas(p, `.camp-cartao[data-campanha="${ids.aurora}"]`), [['entrada', 1], ['produzindo', 1], ['entregue', 1]], 'as contagens sem a arquivada');
+    // #657: a conta não encosta no nome da etapa
+    const vaos = await p.locator('.camp-contas li').evaluateAll((ls) => ls.map((l) => l.querySelector('.camp-conta-nome').getBoundingClientRect().left - l.querySelector('.prod-conta').getBoundingClientRect().right));
+    assert.ok(vaos.every((v) => v >= 4), `a conta afastada do nome: ${vaos}`);
     assert.match(await p.locator(`.camp-cartao[data-campanha="${ids.aurora}"] .camp-cartao-pe`).textContent(), /3 produções\s*·\s*mexida agora(?! há)/);
     await semUnha(p, 'a lista');
     await capturar(p, '01-lista-claro');

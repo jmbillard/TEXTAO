@@ -244,8 +244,8 @@
   .prod-card.item[data-ao-lado] > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar):only-child) { margin-top: 0; }
   /* o resumo: o botão sempre na coluna da direita, no meio da altura do item, como no computador; sem largura, a etiqueta
      desce para baixo do título */
-  .prod-card.item.hoje-resumo-item:has(> .prod-acoes > .hoje-ir-montar:only-child) { grid-template: '. . acoes' 1fr 'bol id acoes' auto '. artes acoes' auto '. linha acoes' auto '. pe acoes' auto '. . acoes' 1fr / 8px minmax(0, 1fr) auto; }
-  .prod-card.item.hoje-resumo-item > .prod-acoes:has(> .hoje-ir-montar:only-child) { margin-top: 0; }
+  .prod-card.item.hoje-resumo-item:has(> .prod-acoes > :is(.hoje-ir-montar, .coluna-destino):only-child) { grid-template: '. . acoes' 1fr 'bol id acoes' auto '. artes acoes' auto '. linha acoes' auto '. pe acoes' auto '. . acoes' 1fr / 8px minmax(0, 1fr) auto; }
+  .prod-card.item.hoje-resumo-item > .prod-acoes:has(> :is(.hoje-ir-montar, .coluna-destino):only-child) { margin-top: 0; }
 }
 
 /* o bloco Pendências do Administrador (#276, #595): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro

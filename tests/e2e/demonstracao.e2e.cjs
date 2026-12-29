@@ -789,6 +789,8 @@ async function oParaEscalarNoHojeDaPaula(navegador, url) {
   for (const t of await itens.allInnerTexts()) assert.match(t, /Entrada|Produzindo|Arte OK/, `cada chamada diz o que espera: ${t}`);
   await semRolagemDeLado(p, 'o Hoje da Paula no celular');
   const primeira = itens.first();
+  // #657: o ⇄ fica ao lado das linhas do item, sem uma linha só dele
+  assert.ok(await primeira.evaluate((i) => i.querySelector('.coluna-destino').getBoundingClientRect().top < i.querySelector('.prod-linha').getBoundingClientRect().bottom), 'o ⇄ ao lado do texto');
   const claquete = (await primeira.locator('.prod-claquete').innerText()).trim();
   await primeira.locator('.mover-menu button').first().tap();
   // ao lado de cada nome, o turno dele (como no Montar), e não a data

@@ -84,9 +84,9 @@ const noServidor = async (id: string) => {
   return texto;
 };
 
-async function subirOServidor(banco: string) {
+async function subirOServidor(banco: string, mais: Record<string, unknown> = {}) {
   db = abrirBanco(banco);
-  app = criarApp({ db, env: { ACESSO: 'privado' } });
+  app = criarApp({ db, env: { ACESSO: 'privado' }, ...mais });
   const servidor = createServer(app);
   servidores.push(servidor);
   servidor.on('upgrade', app.upgrade);
@@ -679,6 +679,52 @@ describe('o desligar do servidor com a folha aberta', () => {
     await subirOServidor(banco);
     rede = true;
     expect(await noServidor('aberta-no-desligar')).toBe('DA PRIMEIRA|O QUE FALTAVA');
+  }, 30_000);
+});
+
+describe('o desligar do servidor com envio em curso, envio na espera do desfazer e texto recém-digitado', () => {
+  it('o que está em curso termina, o que espera fica guardado sem sair e o texto vai para o banco', async () => {
+    const banco = join(pasta, 'desligar-com-envios.db');
+    const enviados: string[] = [];
+    let soltar = () => {};
+    const demora = new Promise<void>((ok) => (soltar = ok));
+    const trello = {
+      ligado: true,
+      parar: async () => {},
+      enviar: async ({ roteiro }: { roteiro: string }) => {
+        enviados.push(roteiro);
+        await demora;
+        return { card: { id: 'cardFalso1', url: 'https://trello.com/c/FALSO1' }, avisos: [] };
+      },
+    };
+    await subirOServidor(banco, { trello, esperaDoEnvio: 60_000 });
+    for (const id of ['envio-em-curso', 'envio-na-espera']) {
+      await salvar(id, 'LOC: HOJE');
+      const r = await pedir(MARINA, `/api/roteiros/${id}/trello`, { method: 'POST', body: JSON.stringify({ artes: [], texto: 'o texto', segurar: true }) });
+      expect(await r.json()).toMatchObject({ estado: 'enviando' });
+    }
+    await salvar('digitando', 'DA PRIMEIRA');
+    const s = await entrar('digitando');
+    escrever(s, 'DA PRIMEIRA');
+    await espera(1800);
+    void (app as unknown as { enviarOSeguradoAgora: (id: string) => Promise<unknown> }).enviarOSeguradoAgora('envio-em-curso');
+    expect(await ate(() => enviados.length === 1)).toBe(true);
+    // recém-digitado: a sala ainda não gravou
+    escrever(s, 'RECÉM-DIGITADO');
+    await espera(100);
+    setTimeout(soltar, 80);
+    await app.fechar();
+    rede = false;
+    expect(db.prepare("SELECT estado FROM envios WHERE roteiro_id = 'envio-em-curso'").get()).toMatchObject({ estado: 'enviado' });
+    expect(db.prepare('SELECT roteiro_id FROM envios_segurados').all()).toEqual([{ roteiro_id: 'envio-na-espera' }]);
+    expect(enviados).toEqual(['envio-em-curso']);
+    db.close();
+    await sair(s);
+    await subirOServidor(banco, { trello, esperaDoEnvio: 60_000 });
+    rede = true;
+    expect(await noServidor('digitando')).toBe('DA PRIMEIRA|RECÉM-DIGITADO');
+    expect(db.prepare('SELECT roteiro_id FROM envios_segurados').all()).toEqual([{ roteiro_id: 'envio-na-espera' }]);
+    await app.fechar();
   }, 30_000);
 });
 
