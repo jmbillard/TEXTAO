@@ -56,7 +56,7 @@ export const depoisDoEnvio = (origem: OrigemDaLeitura | null): DepoisDoEnvio => 
  * @param antes a tela de onde a pessoa sai, com a rolagem e a ficha dela
  * @param nova o endereço para onde vai
  */
-export function origemDaLeitura(atual: OrigemDaLeitura | null, antes: OrigemDaLeitura, nova: string): OrigemDaLeitura | null {
+export function origemDaLeitura<T extends OrigemDaLeitura>(atual: T | null, antes: OrigemDaLeitura, nova: string): T | OrigemDaLeitura | null {
   if (!ehLeituraDoRoteiro(nova) || ehLeituraDoRoteiro(antes.hash)) return atual;
   return /^#\/comparar\//.test(antes.hash) ? { hash: '#/designer', rolagem: antes.rolagem } : antes;
 }

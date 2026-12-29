@@ -80,10 +80,12 @@ export function pendentes(lista: Resumo[], agora = diaDeBrasilia()): Resumo[] {
   return lista.filter((r) => !noTrello(r) && r.etapaDaProducao !== 'entregue' && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
 }
 
-/** O que a pessoa via na Fila ao abrir o roteiro, com a busca ou o filtro dela (#645). */
+/** O que a pessoa via na Fila ao abrir o roteiro (#645). */
 export interface RecorteDaFila {
   /** na ordem da tela */
   ids: string[];
+  /** com a busca ou o filtro: o próximo é só um destes. Sem eles, o que chegou depois entra no fim */
+  soEles: boolean;
   /** o filtro era "prontos": o próximo também é um pronto, que não pede revisão */
   prontos: boolean;
 }
@@ -91,13 +93,17 @@ export interface RecorteDaFila {
 /** A fila de revisão em ordem: os roteiros que pedem revisão (fora o que já está no Trello e o que já foi ao ar), mais o
     roteiro em que estou, na ordem da Fila (os dias, e no dia o que pede revisão). É o que o botão principal da revisão
     recebe (`filaDaRevisao`, no núcleo dele): o próximo para revisar, a contagem e as setas saem dela. O que está sendo
-    mandado agora também sai. Com o `recorte`, só o que a pessoa via, na ordem em que via. */
+    mandado agora também sai. Com o `recorte`, a ordem em que a pessoa via, com o roteiro em que estou no lugar dele mesmo
+    depois de enviado; o roteiro que ela não via na Fila não usa o recorte. */
 export function ordemDaRevisao(fila: Resumo[], roteiro?: string, agora = diaDeBrasilia(), recorte: RecorteDaFila | null = null): Resumo[] {
-  const vale = (r: Resumo) => r.id === roteiro || (r.trello?.estado !== 'enviando' && (recorte?.prontos || pedeRevisao(r)));
+  const vista = roteiro && recorte?.ids.includes(roteiro) ? recorte : null;
+  const vale = (r: Resumo) => r.id === roteiro || (r.trello?.estado !== 'enviando' && (vista?.prontos || pedeRevisao(r)));
   const ordem = agruparPorDia(pendentes(fila, agora).filter(vale), agora).proximos.flatMap((g) => g.itens);
-  if (!recorte) return ordem;
-  const lugar = new Map(recorte.ids.map((id, i) => [id, i]));
-  return ordem.filter((r) => r.id === roteiro || lugar.has(r.id)).sort((a, b) => (lugar.get(a.id) ?? -1) - (lugar.get(b.id) ?? -1));
+  if (!vista) return ordem;
+  const atual = fila.find((r) => r.id === roteiro);
+  const lugar = new Map(vista.ids.map((id, i) => [id, i]));
+  const naVista = [...(atual ? [atual] : []), ...ordem.filter((r) => r.id !== roteiro && (!vista.soEles || lugar.has(r.id)))];
+  return naVista.sort((a, b) => (lugar.get(a.id) ?? lugar.size) - (lugar.get(b.id) ?? lugar.size));
 }
 
 /** O próximo roteiro para revisar, na ordem da fila: o que ainda pede revisão, que ninguém revisou (nem eu) e que

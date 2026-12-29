@@ -85,3 +85,17 @@ describe('#345: o topo marca a tela de onde a pessoa abriu o roteiro, como o vol
     expect(caminhoDaVolta('#/configuracao')).toBeNull();
   });
 });
+
+describe('o que a pessoa via na Fila mora na origem (#645)', () => {
+  const daFila = { hash: '#/designer', rolagem: 0, recorte: { ids: ['r1', 'r2'] } };
+  const em = (hash: string) => ({ hash, rolagem: 0 });
+
+  it('de um roteiro para outro, continua', () => {
+    expect(origemDaLeitura(daFila, em('#/r/r1'), '#/r/r2')).toBe(daFila);
+  });
+
+  it('entrando por outra tela, a busca de antes não vale', () => {
+    expect(origemDaLeitura(daFila, em('#/'), '#/r/r2')).not.toHaveProperty('recorte');
+    expect(origemDaLeitura(daFila, em('#/designer/producoes'), '#/r/r2')).not.toHaveProperty('recorte');
+  });
+});

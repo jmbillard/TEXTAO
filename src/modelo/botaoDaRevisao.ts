@@ -32,8 +32,8 @@ export interface Eu {
 
 /** A fila de revisão vista do roteiro em que estou. */
 export interface FilaDaRevisao<T extends NaFila> {
-  /** o próximo para revisar: o primeiro, na ordem, que ninguém revisou e ninguém mais está com aberto; sem nenhum, a
-   *  ida ao próximo volta para a fila */
+  /** o próximo para revisar: o primeiro depois do atual, com a volta no fim, que ninguém revisou e ninguém mais está com
+   *  aberto; sem nenhum, a ida ao próximo volta para a fila */
   proximo?: T;
   /** quantos outros pedem revisão (o "+N para revisar") */
   restam: number;
@@ -48,8 +48,8 @@ export interface FilaDaRevisao<T extends NaFila> {
 export function filaDaRevisao<T extends NaFila>(ordem: readonly T[], eu: Eu, presenca: Presenca): FilaDaRevisao<T> {
   const meu = (eu.email ?? '').toLowerCase();
   const deOutro = (id: string) => (presenca[id] ?? []).some((p) => p.email.toLowerCase() !== meu);
-  const proximo = ordem.find((r) => r.id !== eu.roteiro && !r.revisadoPor && !deOutro(r.id));
   const i = ordem.findIndex((r) => r.id === eu.roteiro);
+  const proximo = [...ordem.slice(i + 1), ...ordem.slice(0, Math.max(i, 0))].find((r) => !r.revisadoPor && !deOutro(r.id));
   return {
     proximo,
     restam: ordem.length - (i >= 0 ? 1 : 0),
@@ -178,11 +178,13 @@ export interface VoltaDoEnvio {
   url?: string;
   avisos?: string[];
   nasceu?: boolean;
+  /** o motivo, quando não foi */
+  erro?: string;
 }
 
 /** O aviso depois do envio. Sem o Trello configurado (ADR 0013, #436), o que não foi são as artes para a Produção. */
 export function avisoDoEnvio(volta: VoltaDoEnvio | { erro: string }, trelloConectado: boolean): string {
-  if ('erro' in volta) return `${trelloConectado ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${volta.erro}`;
+  if (!('estado' in volta)) return `${trelloConectado ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${volta.erro}`;
   if (volta.estado === 'duplicado') return 'Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.';
   if (volta.avisos?.length) return `Foi para o Trello, mas: ${volta.avisos[0]}${volta.avisos.length > 1 ? ` (e mais ${volta.avisos.length - 1})` : ''}.`;
   if (volta.url) return 'Foi para o Trello.';

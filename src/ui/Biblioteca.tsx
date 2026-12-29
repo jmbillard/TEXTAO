@@ -1158,7 +1158,7 @@ export function Biblioteca({ abrir: abrirRoteiro, mandou, aoFundo = false, compa
     .filter((r) => !filtroEstado || (pendente.has(r.id) && (filtroEstado === 'revisar' ? pedeRevisao(r) : !pedeRevisao(r))));
   // a fila é a revisão dos roteiros: os filmes da grade não entram (os cards deles ficam no Trello e no FilmeBOT)
   const { proximos, exibidos } = agruparPorDia(visiveis.filter((r) => !noTrello(r)));
-  recorte.current = termo || filtroEstado ? { ids: proximos.flatMap((g) => g.itens.map((r) => r.id)), prontos: filtroEstado === 'prontos' } : null;
+  recorte.current = { ids: proximos.flatMap((g) => g.itens.map((r) => r.id)), soEles: !!termo || !!filtroEstado, prontos: filtroEstado === 'prontos' };
   // os enviados vão para a seção No Trello: a busca vale para eles, os filtros de revisão não
   const enviados = agenda.lista.filter((r) => achado(r) || bateNaAgenda(busca, r, agenda.andamento[r.id]));
   proximoParaRevisar.current = proximoDaFila(visiveis, { email: eu }, noRoteiro)?.id ?? null;

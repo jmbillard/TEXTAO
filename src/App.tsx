@@ -438,7 +438,7 @@ export function App() {
 
   // de onde o roteiro aberto para ler veio (#228): o voltar leva de volta para lá, com a rolagem e a ficha; sem origem
   // (o link aberto direto), Roteiros
-  const origemDoRoteiro = useRef<OrigemDaLeitura | null>(null);
+  const origemDoRoteiro = useRef<(OrigemDaLeitura & { recorte?: RecorteDaFila | null }) | null>(null);
   const telaAgora = useRef(tela);
   telaAgora.current = tela;
   const [volta, setVolta] = useState<Volta | null>(null);
@@ -514,12 +514,12 @@ export function App() {
     },
     [ir, origemNaTela],
   );
-  // #645: o que a pessoa via na Fila quando abriu o roteiro (a busca, o filtro): o próximo sai dali
-  const recorteDaFila = useRef<RecorteDaFila | null>(null);
+  // #645: a origem guarda o que a pessoa via na Fila quando abriu o roteiro, e o próximo sai dali; quem entra por outra
+  // tela ganha outra origem, sem o recorte
   const abrirDaFila = useCallback(
     (id: string, recorte: RecorteDaFila | null) => {
-      recorteDaFila.current = recorte;
       ir({ t: 'editor', id });
+      if (origemDoRoteiro.current) origemDoRoteiro.current = { ...origemDoRoteiro.current, recorte };
     },
     [ir],
   );
@@ -982,7 +982,7 @@ export function App() {
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
         </div>
       )}
-      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} depoisDoEnvio={depoisDoEnvio(origemNaTela)} recorte={recorteDaFila.current} mandou={mandados.oferecer} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'biblioteca', banco: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
+      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} depoisDoEnvio={depoisDoEnvio(origemNaTela)} recorte={origemNaTela?.recorte ?? null} mandou={mandados.oferecer} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'biblioteca', banco: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {/* #477: as telas sob demanda trazem a espera delas (telasSobDemanda.tsx); o Comparar abre por cima da Fila, que
           fica no fundo enquanto ele chega */}
       {tela.t === 'comparar' && (
