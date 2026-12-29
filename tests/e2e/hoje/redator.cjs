@@ -347,7 +347,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const largura of [1440, 1024, 390]) {
         const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do redator a ${largura} px`);
-        if (largura === 390) assert.ok(await conferirOBotaoAoLado(p, 'o Hoje do redator a 390 px'), 'há item com o botão');
+        if (largura === 390) assert.ok(await conferirOBotaoAoLado(p, 'o Hoje do redator'), 'há item com o botão');
         await coerente(p, `o Hoje do redator a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();

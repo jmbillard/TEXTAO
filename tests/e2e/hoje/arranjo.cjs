@@ -126,31 +126,48 @@ async function conferirOsAlinhos(p, onde) {
   assert.deepEqual(tortos, [], `${onde}: os alinhamentos`);
 }
 
-/** #645: no celular, o botão sozinho no item fica à direita, no tamanho do dedo, ao lado do texto; o nome não ganha linha com
-    isso (`data-ao-lado` só quando ele cabe ao lado). Devolve quantos itens têm o botão. */
+/** #645: no celular, o botão sozinho no item fica à direita, no tamanho do dedo, ao lado do texto. No resumo, sempre na coluna
+    da direita e no meio da altura do item; no roteiro, com o nome sem ganhar linha por isso (`data-ao-lado` só quando ele cabe
+    ao lado) e um vão de 4 px entre os dois. Confere nas larguras de celular e devolve quantos itens têm o botão. */
 async function conferirOBotaoAoLado(p, onde) {
-  const { quantos, tortos } = await p.evaluate(() => {
-    const itens = [...document.querySelectorAll('.hoje-arranjo .prod-card.item')].filter((i) => !i.closest('.saindo, [data-recolhido]') && i.querySelector(':scope > .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child'));
-    const tortos = [];
-    for (const item of itens) {
-      const nome = item.querySelector(':scope > .prod-identidade');
-      const botao = item.querySelector(':scope > .prod-acoes > *').getBoundingClientRect();
-      const caixa = item.getBoundingClientRect();
-      const ao = item.hasAttribute('data-ao-lado');
-      const quem = item.innerText.slice(0, 40);
-      const doLado = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado') && (ao || x !== nome) && x.getBoundingClientRect().height && x.innerText.trim());
-      if (doLado.some((x) => x.getBoundingClientRect().right > botao.left)) tortos.push(`${quem}: o texto por baixo do botão`);
-      if (doLado.length && Math.min(...doLado.map((x) => x.getBoundingClientRect().top)) > botao.bottom - 8) tortos.push(`${quem}: o botão noutra linha`);
-      if (Math.abs(botao.height - 44) > 0.5) tortos.push(`${quem}: o botão com ${botao.height} px`);
-      if (Math.abs(caixa.right - parseFloat(getComputedStyle(item).paddingRight) - botao.right) > 1) tortos.push(`${quem}: o botão fora da margem direita`);
-      const comBotao = nome.offsetHeight;
-      item.removeAttribute('data-ao-lado');
-      if (comBotao > nome.offsetHeight) tortos.push(`${quem}: o nome ganhou linha`);
-      if (ao) item.setAttribute('data-ao-lado', '');
-    }
-    return { quantos: itens.length, tortos };
-  });
-  assert.deepEqual(tortos, [], `${onde}: o botão ao lado do texto`);
+  const deAntes = p.viewportSize();
+  let quantos = 0;
+  for (const largura of [360, 375, 390, 412]) {
+    await p.setViewportSize({ width: largura, height: deAntes.height });
+    // o ResizeObserver mede de novo o item na largura nova
+    await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const lido = await p.evaluate(() => {
+      const itens = [...document.querySelectorAll('.hoje-arranjo .prod-card.item')].filter((i) => !i.closest('.saindo, [data-recolhido]') && i.querySelector(':scope > .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child'));
+      const tortos = [];
+      for (const item of itens) {
+        const nome = item.querySelector(':scope > .prod-identidade');
+        const botao = item.querySelector(':scope > .prod-acoes > *').getBoundingClientRect();
+        const caixa = item.getBoundingClientRect();
+        const resumo = item.matches('.hoje-resumo-item');
+        const ao = resumo || item.hasAttribute('data-ao-lado');
+        const quem = item.innerText.slice(0, 40);
+        const doLado = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado') && (ao || x !== nome) && x.getBoundingClientRect().height && x.innerText.trim());
+        if (doLado.some((x) => x.getBoundingClientRect().right > botao.left - 4)) tortos.push(`${quem}: o texto encostado no botão ou por baixo dele`);
+        if (doLado.length && Math.min(...doLado.map((x) => x.getBoundingClientRect().top)) > botao.bottom - 8) tortos.push(`${quem}: o botão noutra linha`);
+        if (Math.abs(botao.height - 44) > 0.5) tortos.push(`${quem}: o botão com ${botao.height} px`);
+        if (Math.abs(caixa.right - parseFloat(getComputedStyle(item).paddingRight) - botao.right) > 1) tortos.push(`${quem}: o botão fora da margem direita`);
+        if (resumo) {
+          const fora = (botao.top + botao.bottom - caixa.top - caixa.bottom) / 2;
+          if (Math.abs(fora) > 1) tortos.push(`${quem}: o botão a ${fora} px do meio do item`);
+          continue;
+        }
+        if (!ao && botao.top - nome.getBoundingClientRect().bottom < 3.9) tortos.push(`${quem}: o botão a ${botao.top - nome.getBoundingClientRect().bottom} px do nome`);
+        const comBotao = nome.offsetHeight;
+        item.removeAttribute('data-ao-lado');
+        if (comBotao > nome.offsetHeight) tortos.push(`${quem}: o nome ganhou linha`);
+        if (ao) item.setAttribute('data-ao-lado', '');
+      }
+      return { quantos: itens.length, tortos };
+    });
+    assert.deepEqual(lido.tortos, [], `${onde} a ${largura} px: o botão ao lado do texto`);
+    quantos = lido.quantos;
+  }
+  await p.setViewportSize(deAntes);
   return quantos;
 }
 

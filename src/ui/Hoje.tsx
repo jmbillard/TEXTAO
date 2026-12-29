@@ -144,7 +144,7 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
   );
 }
 
-/** O botão ao lado do texto no celular (#645): ao lado do nome quando ele não ganha linha com isso; senão, embaixo dele,
+/** O botão do `ItemDoRoteiro` no celular (#645): ao lado do nome quando ele não ganha linha com isso; senão, embaixo dele,
     ao lado do resto. A medida marca o item com `data-ao-lado`, e o hoje.css faz os dois desenhos. */
 function useAoLadoDoNome() {
   const item = useRef<HTMLDivElement>(null);
@@ -431,9 +431,8 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
  * embaixo e o botão à direita), para o que não é um card.
  */
 export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
-  const item = useAoLadoDoNome();
   return (
-    <div ref={item} className="prod-card item hoje-resumo-item" data-resumo={id}>
+    <div className="prod-card item hoje-resumo-item" data-resumo={id}>
       <BolinhaDeEstado estado={estado} />
       <span className="prod-identidade">
         <span className="prod-identidade-texto">

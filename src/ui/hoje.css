@@ -229,11 +229,16 @@
   .hoje-ausencia { padding: 12px 16px; }
   .prod-card.item > .prod-acoes .hoje-ir-montar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; margin-left: auto; }
   .prod-card.item > .prod-acoes .coluna-destino.mover-menu { margin-left: auto; }
-  /* #645: o botão sozinho no item fica à direita, no tamanho do dedo: ao lado das linhas de baixo, com o nome na largura
+  /* #645: o botão sozinho no item do roteiro fica à direita, no tamanho do dedo: ao lado das linhas de baixo, com o nome na largura
      toda, ou ao lado do nome também quando ele não quebra por isso (o `data-ao-lado`, do useAoLadoDoNome) */
   .prod-card.item:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id id' '. artes acoes' '. linha acoes' '. pe acoes'; }
   .prod-card.item[data-ao-lado]:has(> .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar):only-child) { grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes'; }
-  .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child) { align-self: center; margin-top: 0; }
+  .prod-card.item > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child) { align-self: center; margin-top: 4px; }
+  .prod-card.item[data-ao-lado] > .prod-acoes:has(> :is(.hoje-ir-montar, .hoje-continuar):only-child) { margin-top: 0; }
+  /* o resumo: o botão sempre na coluna da direita, no meio da altura do item, como no computador; sem largura, a etiqueta
+     desce para baixo do título */
+  .prod-card.item.hoje-resumo-item:has(> .prod-acoes > .hoje-ir-montar:only-child) { grid-template: '. . acoes' 1fr 'bol id acoes' auto '. artes acoes' auto '. linha acoes' auto '. pe acoes' auto '. . acoes' 1fr / 8px minmax(0, 1fr) auto; }
+  .prod-card.item.hoje-resumo-item > .prod-acoes:has(> .hoje-ir-montar:only-child) { margin-top: 0; }
 }
 
 /* o bloco Pendências do Administrador (#276, #595): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro
