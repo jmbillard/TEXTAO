@@ -2221,7 +2221,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
       // a regra do prazo do card aberto (#222): a permissão na praça dele, ou quem criou a Produção
       podePrazo: (eu, id) => {
-        const p = producoes.umaNaTela(id, () => '');
+        const p = producoes.umaNaTela(id);
         return !!p && (pode(eu, 'prazo', p.praca) || p.criadaPor === eu.email.trim().toLowerCase());
       },
       porDe: (eu) => porDe(eu),
@@ -2260,7 +2260,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     apagarDoCard,
     juntarCards,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
-    atracaoDaClaquete: atracaoDaClaqueteAgora,
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
     cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
     // #598: o redator das Produções sem redator vai para o Roteiro ligado, como a revisão grava
@@ -3190,8 +3189,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Administrador sem a ligação assina com o nome dele (como quem marca a arte, #339), no card aberto e nas Pendências.
    */
   async function ligarAtracaoNaProducao(corpo, eu, ctx = null) {
-    const daClaquete = ctx ? null : await atracaoDaClaqueteAgora();
-    const base = ctx ?? { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela: (id) => comAsVersoes(producoes.umaNaTela(id, daClaquete)) };
+    const base = ctx ?? { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela: (id) => comAsVersoes(producoes.umaNaTela(id)) };
     const designer = base.designer ?? (administraDeVerdade(eu) ? { nome: eu.nome || eu.email, membro: '' } : null);
     const antes = typeof corpo?.producao === 'string' ? (producoes.uma(corpo.producao.trim())?.atracao ?? null) : null;
     const r = await cardDaProducao.atracao(corpo, {
@@ -8251,8 +8249,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
       const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, arrasto: corpo.arrasto === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
@@ -8268,8 +8265,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
       const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const r = await etapaDaProducao.desfazer({ producao: corpo.producao }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);
@@ -8346,8 +8342,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
       const naPraca = recusaNaPraca(eu, 'campanhas', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const r = campanhas.naProducao(corpo, { ...(await papelNasCampanhas(eu)), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
@@ -8373,8 +8368,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // como o card aberto: { feito, producao, aberta, aviso? }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const r = await cardDaProducao.prazo(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, podePrazo: (praca) => pode(eu, 'prazo', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
@@ -8385,8 +8379,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o PROMeiro: nada vai ao Trello nem ao Teable. Responde como o card aberto: { feito, producao, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       // #395: o designer do card também
       const doCard = !!designerDoCard(eu, corpo.producao);
       const r = await cardDaProducao.caminhos(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => doCard || pode(eu, 'producoes', praca), aTela });
@@ -8399,8 +8392,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // como o card aberto: { feito, producao, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const doCard = !!designerDoCard(eu, corpo.producao);
       const r = await cardDaProducao.filme(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => doCard || pode(eu, 'producoes', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
@@ -8412,8 +8404,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // { feito, producao, antes (o texto de antes, para o desfazer), aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 128 * 1024, 'Pedido')) ?? {};
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       // #395: o designer do card também
       const doCard = designerDoCard(eu, corpo.producao);
       const quem = pode(eu, 'producoes') || doCard ? pessoas.designerDoEmail(eu.email)?.nome : (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome;
@@ -8465,10 +8456,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       //   POST …/pedido/desfazer { pedido } → { desfeito, producao, aviso? }
       if (!pode(eu, 'pedir-arte')) return json(res, 403, { erro: 'Pedir arte sem roteiro é de quem tem a permissão "pedir arte": o redator continua pela Fila.' });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, atracaoDaClaquete));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       const nome = pessoas.designerDoEmail(eu.email)?.nome || (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
-      const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, atracaoDaClaquete, etiquetasDoQuadro };
+      const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, etiquetasDoQuadro };
       const o = doPedido[1] ?? '';
       const doRascunho = chaveDoRascunho(eu.email);
       const oRascunho = () => {
@@ -8517,7 +8507,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (req.method === 'GET' && o === 'sugestoes') {
         const b = new URL(req.url, 'http://x').searchParams;
-        const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { atracaoDaClaquete, pracas });
+        const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { pracas });
         // o prazo sugerido (#293) pela exibição que a pessoa escreveu na claquete, e as artes do rascunho
         const exibe = b.get('exibe') ?? '';
         const prazoSugerido = ehDiaDoPrazo(exibe) ? producoes.sugerirPrazo({ praca: b.get('praca') ?? '', artes: Number(b.get('artes') ?? '') || null, exibe }) : null;
@@ -8593,8 +8583,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a praça (#203): mexer na Produção vale só nas praças da pessoa (o designer do card, no card dele)
       const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id));
       // quem só inclui alteração (o editor) assina com o nome do cadastro de editor, sem a ligação de designer
       const comoEditor = soAlteracao ? { nome: (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email, membro: '' } : null;
       // #339: marcar a arte na lista, a complexidade e o uso de IA são de quem atribui arte (o administrador também), mesmo
@@ -8833,8 +8822,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           aviso = `A etiqueta mudou só no PROMeiro: o Trello recusou (${e instanceof Error ? e.message : e}).`;
         }
       }
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      return json(res, 200, { feito: { eventos: ['etiqueta'], trello: trelloFeito }, producao: comAsVersoes(producoes.umaNaTela(p.id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), aberta: await abertaNaTela(p.id, eu), ...(aviso ? { aviso } : {}) });
+      return json(res, 200, { feito: { eventos: ['etiqueta'], trello: trelloFeito }, producao: comAsVersoes(producoes.umaNaTela(p.id)), aberta: await abertaNaTela(p.id, eu), ...(aviso ? { aviso } : {}) });
     }
     if (caminho === '/api/pauta/etiqueta') {
       // a etiqueta da edição (#237), na claquete daquela posição da Pauta: { producao, dia, claquete, etiqueta (o id na

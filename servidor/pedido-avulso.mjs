@@ -105,10 +105,10 @@ export function criarPedidoAvulso({ db, producoes }) {
 
   /** As Produções que a sugestão e a claquete igual leem, de agora, com a praça do bloco delas (#282: a praça sem opção
       no Trello em que ficam, os Filmes, os VTs; o pedido é feito no bloco). */
-  function candidatas(agora, atracaoDaClaquete, pracas) {
+  function candidatas(agora, pracas) {
     const hoje = hojeEmSaoPaulo(agora);
     const desde = new Date(agora.getTime() - (DIAS_DA_SUGESTAO + 1) * 86_400_000).toISOString();
-    const lista = producoes.paraOPedido(desde, hoje, atracaoDaClaquete);
+    const lista = producoes.paraOPedido(desde, hoje);
     return { hoje, lista: pracas ? lista.map((c) => ({ ...c, praca: blocoDoCard(c, pracas) })) : lista };
   }
 
@@ -116,10 +116,10 @@ export function criarPedidoAvulso({ db, producoes }) {
    * As Produções parecidas com o rascunho (#211, a regra pura): { praca, atracao, claquete } e a claquete igual.
    * @returns { parecidas: [card da tela], igual: { id, claquete } | null }
    */
-  function sugestoes({ praca = '', atracao = '', claquete = '' }, { atracaoDaClaquete = () => '', agora = new Date(), pracas = null } = {}) {
+  function sugestoes({ praca = '', atracao = '', claquete = '' }, { agora = new Date(), pracas = null } = {}) {
     const escolhida = pracas ? pracaDaSigla(pracas, praca) : null;
     if (escolhida?.semOpcao) claquete = claqueteDaPraca(claquete, escolhida);
-    const { hoje, lista } = candidatas(agora, atracaoDaClaquete, pracas);
+    const { hoje, lista } = candidatas(agora, pracas);
     const igual = claqueteIgual(lista, claquete, praca);
     return { parecidas: producoesParecidas(lista, { praca, atracao, claquete }, hoje), igual: igual ? { id: igual.id, claquete: igual.claquete } : null };
   }
@@ -179,7 +179,7 @@ export function criarPedidoAvulso({ db, producoes }) {
    * Filmes, os VTs) é o bloco: o card leva a marca dela (a etiqueta Filmes que já existe no quadro; o "VT" na frente da
    * claquete que não começa com ele), vai para a entrada dela (a lista que já existe) e fica com a praça que a claquete
    * diz no Trello (a de sempre: nada de opção nova).
-   * @param ctx { trello, email, nome, pracas, pode, aTela, atracoes: [{ nome }], atracaoDaClaquete, etiquetasDoQuadro?, agora? }
+   * @param ctx { trello, email, nome, pracas, pode, aTela, atracoes: [{ nome }], etiquetasDoQuadro?, agora? }
    * @returns { status: 201, corpo: { pedido, producao, aviso? } } ou a recusa (a claquete igual: 409 com `igual`)
    */
   async function criar(corpo, ctx) {
@@ -199,7 +199,7 @@ export function criarPedidoAvulso({ db, producoes }) {
     if (pedida && !atracao) return { status: 404, corpo: { erro: `A atração ${pedida} não está no cadastro das atrações.` } };
     if (corpo.prazo != null && !ehPrazo(corpo.prazo)) return { status: 400, corpo: { erro: 'O prazo precisa ter o dia e a hora (o instante ISO).' } };
     const prazo = corpo.prazo ? new Date(corpo.prazo).toISOString() : null;
-    const { lista } = candidatas(ctx.agora ?? new Date(), ctx.atracaoDaClaquete ?? (() => ''), ctx.pracas);
+    const { lista } = candidatas(ctx.agora ?? new Date(), ctx.pracas);
     const igual = claqueteIgual(lista, claquete, escolhida.sigla);
     if (igual) return { status: 409, corpo: { erro: `Já existe ${igual.claquete} aberta ${escolhida.semOpcao ? `em ${escolhida.nome}` : pracaComEm(escolhida.sigla)}: junte o pedido a ela, ou mude a claquete.`, igual: { id: igual.id, claquete: igual.claquete } } };
 

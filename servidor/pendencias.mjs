@@ -128,7 +128,6 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  * @param deps.producoes o módulo das Produções (`dasVarias`, `uma`)
  * @param deps.apagarDoCard o apagar da Produção (servidor/apagar-do-card.mjs)
  * @param deps.juntarCards o juntar cards (servidor/juntar-cards.mjs: `juntar`, `desfazer`, `mudouDesde`, `voltou`)
- * @param deps.atracaoDaClaquete async () => (claquete) => a atração que a claquete acha, com o vocabulário de agora
  * @param deps.ligarAtracao async ({ producao, atracao, manterNoTeable? }, quem) => { status, corpo }: a rota do card aberto
  * @param deps.cadastrouAgora (nome, email) => a pessoa acabou de cadastrar a atração pelo seletor
  * @param deps.metaDoRoteiro, deps.roteiroMudou o que o redator das Produções sem redator (#598) usa para gravar no
@@ -145,11 +144,8 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  *   `rota` responde ao GET, à contagem, ao apagar e ao desfazer; `registrar` guarda um passo pronto (os testes: o lote de
  *   vários registros); `apagarNoCard(id, trello, eu)` é o Apagar do card aberto, com o passo quando vai ao Trello
  */
-export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardNoTrello = async () => null, producoes, apagarDoCard, juntarCards, atracaoDaClaquete = async () => () => '', ligarAtracao, cadastrouAgora = () => false, metaDoRoteiro = () => null, roteiroMudou = () => {}, veAsPendencias, porDe, relogio, pessoas = async () => [], atracoes: deAtracoes }) {
-  /** a leitura da claquete com o vocabulário do pedido de agora (cada pedido relê antes, `lerOVocabulario`) */
-  let daClaquete = () => '';
-  const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
-  const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
+export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardNoTrello = async () => null, producoes, apagarDoCard, juntarCards, ligarAtracao, cadastrouAgora = () => false, metaDoRoteiro = () => null, roteiroMudou = () => {}, veAsPendencias, porDe, relogio, pessoas = async () => [], atracoes: deAtracoes }) {
+  const atracaoLida = (id) => producoes.umaDasPendencias(id)?.atracao || '';
   const manutencao = criarManutencao({ db, producoes, apagarDoCard, juntarCards, porDe, relogio });
   const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas });
   /** O cadastro das atrações, lido uma vez por pedido (os nomes do seletor das Produções e a aba Atrações). */
@@ -186,7 +182,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   }
 
   /** As Produções da janela das Pendências, com a atração lida como na tela. */
-  const daJanela = () => producoes.dasPendencias(inicioDaJanela(relogio()), daClaquete);
+  const daJanela = () => producoes.dasPendencias(inicioDaJanela(relogio()));
   /** O que se grava em cada campo que falta numa Produção (a falta é a do modelo, `CAMPO_DA_PRODUCAO`): o tipo do passo
       e o gravar, de um grupo de Produções (`grupo`: as que um item só resolve; sem ele, cada Produção é um item). */
   const CAMPOS = {
@@ -217,7 +213,6 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
 
   /** A entrada da tela. `contar`: só o que as portas contam (as Atrações sem palpites nem o Sem cadastro). */
   async function ler(eu, { contar = false } = {}) {
-    await lerOVocabulario();
     const [dasDuplicadas, cadastro, sem] = await Promise.all([casosDasDuplicadas(), lerCadastro(), contar || !deAtracoes.cadastros()?.ligado ? [] : deAtracoes.semCadastro()]);
     const casos = dasDuplicadas ?? [];
     const comFalta = daJanela().filter((p) => faltasDaProducao(p).length);
@@ -260,7 +255,6 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     // o nome numa linha só, com um espaço entre as palavras
     const nome = typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     if (!ids.length || !nome) return { status: 400, corpo: { erro: ids.length ? `Falta ${oQue}.` : 'Falta a Produção.' } };
-    await lerOVocabulario();
     const janela = daJanela();
     const lista = janela.filter(falta(campo));
     const repetidas = claquetesRepetidas(lista);
@@ -352,7 +346,6 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   /** O desfazer dos Resolvidos: `item`, quando vem, é o id de um item do passo. */
   async function desfazer({ passo, item = null }, eu) {
     if (item !== null && !(typeof item === 'string' && /^\d{1,12}$/.test(item))) return { status: 400, corpo: { erro: 'Diga qual registro do passo desfazer.' } };
-    await lerOVocabulario();
     return passos.desfazer(String(passo ?? ''), { item, quem: eu.email, por: porDe(eu) });
   }
 
