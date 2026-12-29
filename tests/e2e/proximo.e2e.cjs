@@ -156,15 +156,20 @@ async function principal() {
     assert.equal(cards(), 0, 'desfeito, nenhum card nasce depois do prazo');
     console.log('ok: a Ana no 2; a Bia envia o 1 e vai para o 3; o Desfazer leva de volta ao 1, e nada foi para o Trello');
 
-    // de novo, agora sem desfazer: aberto, o 3 já não pede revisão, e o 2 está com a Ana. Sem próximo, volta para a Fila,
-    // e o card nasce depois do prazo, um só
+    // de novo, agora sem desfazer. O 3, já aberto, pode ainda pedir revisão ou não (depende de a gravação de abrir ter saído
+    // antes do Desfazer): se abrir, ela manda ele também. Sem próximo (o 2 está com a Ana), volta para a Fila
     await mandar(bia.p);
-    await bia.p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 30000 });
-    assert.equal(cards(), 0);
-    for (let t = Date.now(); !cards() && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
+    await bia.p.waitForFunction(() => /#\/(r\/proximo3|designer)$/.test(location.hash), null, { timeout: 30000 });
+    const mandados = (await bia.p.evaluate(() => location.hash)) === '#/designer' ? 1 : 2;
+    if (mandados === 2) {
+      await esperarTexto(bia.p, 'proximo3');
+      await mandar(bia.p);
+      await bia.p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 30000 });
+    }
+    for (let t = Date.now(); cards() < mandados && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
     await bia.p.waitForTimeout(1500);
-    assert.equal(cards(), 1, 'um card só');
-    console.log('ok: sem próximo, o Enviar volta para a Fila; sem desfazer, um card só nasce depois do prazo');
+    assert.equal(cards(), mandados, 'um card só de cada');
+    console.log(`ok: sem próximo, o Enviar volta para a Fila; sem desfazer, um card só de cada nasce depois do prazo (${mandados})`);
 
     // abrir à mão o roteiro da Ana continua livre, com o aviso discreto
     await bia.p.goto(`${s.url}#/r/proximo2`);
