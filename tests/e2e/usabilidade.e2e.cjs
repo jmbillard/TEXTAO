@@ -25,6 +25,7 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { areaDeToque, contrasteNoPixel } = require('./coerencia.cjs');
+const { abrirACabeca } = require('./producoes/comum.cjs');
 const { novoRoteiroNaEscrita } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -135,12 +136,14 @@ const textosNaEsquerda = (l) =>
 async function alvosDeToque(p, onde, raiz, lista, vizinhos = true) {
   for (const [seletor, nome] of lista) {
     const alvos = await p.locator(`${raiz} ${seletor}`).all();
-    assert.ok(alvos.length, `${onde}: ${nome} na tela`);
+    let vistos = 0;
     for (const [i, alvo] of alvos.entries()) {
       if (!(await alvo.isVisible())) continue;
+      vistos++;
       const a = await areaDeToque(alvo);
       assert.ok(a.w >= 43.5 && a.h >= 43.5, `${onde}: ${nome} (${i + 1}º) tem ${a.w} x ${a.h}`);
     }
+    assert.ok(vistos, `${onde}: ${nome} na tela`);
   }
   if (!vizinhos) return;
   const cobertos = await p.locator(raiz).first().evaluate((r) => {
@@ -203,8 +206,8 @@ async function naDemonstracao(b) {
       const toque = { viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
       await na('teo.arantes', '#/designer/producoes', '.prod-claquete', toque, async (p) => {
         await p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+        await abrirACabeca(p, p.locator('.card-aberto'));
         await p.locator('.card-aberto .campanha-tirar').waitFor();
-        await p.waitForTimeout(400);
         await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto .cu-cabeca', [
           ['.campanha-abrir', 'o nome da campanha'], ['.campanha-tirar', 'o × da campanha'], ['.cu-status', 'a etapa'], ['.falta-revisar', 'o "falta revisar"'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
         ]);
