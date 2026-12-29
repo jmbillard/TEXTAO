@@ -23,6 +23,11 @@ it.each(['Escape', 'Enter', 'ArrowDown'])('o %s em composição fica no campo, e
   expect(chega({ key })).toBe(true);
 });
 
+it('o Enter do teclado do Android, com a palavra ainda em composição e o código 13, chega; o que confirma o acento, com o 229, não', () => {
+  expect(chega({ key: 'Enter', keyCode: 13, isComposing: true })).toBe(true);
+  expect(chega({ key: 'Enter', keyCode: 229, isComposing: true })).toBe(false);
+});
+
 it('as outras teclas em composição chegam', () => {
   expect(chega({ key: 'a', isComposing: true })).toBe(true);
 });

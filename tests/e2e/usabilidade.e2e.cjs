@@ -409,6 +409,24 @@ async function naDemonstracao(b) {
         await p.waitForTimeout(400);
         assert.equal(await card.count(), 1, `${nome}: o card continua aberto`);
       }
+      // no teclado do Android, o Enter chega com a palavra ainda em composição e o código 13: guarda, com ela junto
+      const teclado = await p.context().newCDPSession(p);
+      for (const [nome, abre, campo, guardado, escrito] of [
+        ['o título', 'button.cu-titulo', '.cu-titulo-campo', 'button.cu-titulo', 'ARENA TOTAL FICTICIA'],
+        ['a nota', '.cu-nota', '.nota-da-alteracao textarea', '.cu-secao', 'NOTA FICTICIA'],
+        ['a conversa', '.cu-conversa:not(.aberta)', '.conversa-pe textarea', '.conversa-lista', 'MENSAGEM FICTICIA'],
+        ['o caminho', '.cu-secao[data-secao="caminhos"] .cdc-acao[aria-label^="Editar"]', '.cdc-editando [role="combobox"]', '.cu-secao[data-secao="caminhos"]', 'PASTA\\FICTICIA'],
+      ]) {
+        await card.locator(abre).first().click();
+        await p.locator(campo).first().click();
+        await p.keyboard.press('ControlOrMeta+a');
+        await p.keyboard.type(escrito.slice(0, -5));
+        const fim = escrito.slice(-5);
+        await teclado.send('Input.imeSetComposition', { text: fim, selectionStart: fim.length, selectionEnd: fim.length });
+        await p.keyboard.press('Enter');
+        const guardou = await p.locator(guardado).filter({ hasText: escrito }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+        assert.ok(guardou, `${nome}: o Enter do Android guarda, com a palavra em composição`);
+      }
     });
     ok('10. no card, o "···" fecha o menu dele e o Esc de um acento não fecha nada');
     await na('teo.arantes', '#/designer', '.ficha', { viewport: { width: 1440, height: 900 } }, async (p) => {
