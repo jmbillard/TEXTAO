@@ -106,6 +106,8 @@
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
+/* A9: o link na frase, na cor do app e na letra dela */
+.prod-sem-ligacao .botao-texto { padding: 0; font-size: inherit; color: var(--ultra-tinta); }
 /* #317: o aviso dos filtros que escondem tudo, antes do quadro; no celular, na largura toda */
 .prod-nada-no-filtro { align-self: start; justify-self: start; }
 @media (max-width: 600px) { .prod-nada-no-filtro { order: -1; align-self: stretch; } }

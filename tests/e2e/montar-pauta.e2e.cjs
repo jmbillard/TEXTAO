@@ -881,9 +881,37 @@ async function ausencias(navegador, url, api) {
   const marcarComo = async (editor, tipo) => {
     await painel.getByRole('button', { name: 'Marcar ausência' }).click();
     await dialogo.waitFor();
-    await dialogo.getByLabel('Quem').fill(editor);
+    await dialogo.getByRole('combobox', { name: 'Quem' }).fill(editor);
+    // o Tab sai do campo e fecha a lista, que abre por cima do Tipo
+    await dialogo.getByRole('combobox', { name: 'Quem' }).press('Tab');
     await escolherNoBalao(dialogo.locator('.aus-tipos'), { label: tipo });
   };
+
+  // o nome de ninguém não marca: a lista mostra os editores para escolher; o primeiro nome que só um tem é dele
+  await marcarComo('Fulano', 'Folga');
+  const marcar = dialogo.getByRole('button', { name: 'Marcar folga' });
+  assert.equal(await marcar.isDisabled(), true, 'o nome de ninguém não marca');
+  // embaixo do campo, o que fazer; e o Enter não larga o foco no corpo da página
+  await dialogo.getByText('Ninguém com esse nome: escolha um da lista.').waitFor();
+  await dialogo.getByRole('combobox', { name: 'Quem' }).press('Enter');
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Quem', 'o foco fica no campo');
+  await dialogo.getByRole('combobox', { name: 'Quem' }).click();
+  await dialogo.getByRole('option', { name: 'Elis Furtado' }).waitFor();
+  await capturar(p, '128-ausencia-quem');
+  // com a pessoa na lista (o sobrenome), a frase não diz que não há ninguém
+  await dialogo.getByRole('combobox', { name: 'Quem' }).fill('Teixeira');
+  await dialogo.getByRole('combobox', { name: 'Quem' }).press('Tab');
+  await dialogo.getByText('Escolha o nome na lista.').waitFor();
+  // a frase de antes sai pela vaga
+  await dialogo.getByText(/Ninguém com esse nome/).waitFor({ state: 'detached' });
+  assert.equal(await marcar.isDisabled(), true);
+  await dialogo.getByRole('combobox', { name: 'Quem' }).fill('elis');
+  await dialogo.getByText(`Elis está na escala em ${curto(amanha)} (tarde)`).waitFor();
+  assert.equal(await marcar.isDisabled(), false);
+  await dialogo.getByRole('combobox', { name: 'Quem' }).press('Tab');
+  assert.equal(await dialogo.getByRole('combobox', { name: 'Quem' }).inputValue(), 'Elis Furtado', 'ao sair do campo, o nome inteiro');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
 
   // as férias da Elis: o diálogo diz quantos dias e onde ela está na escala, antes de marcar
   await marcarComo('Elis Furtado', 'Férias');
@@ -940,6 +968,23 @@ async function ausencias(navegador, url, api) {
   await capturar(lia.p, '10-pauta-fora');
   const doChefe = await (await fetch(`${api}/pauta/dia?dia=${amanha}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
   assert.deepEqual(doChefe.fora.map((f) => f.motivo), [`férias até ${diaMes(mais(amanha, 3))}`, 'folga'], 'a administradora vê o motivo');
+
+  // o freela (na escala, sem cadastro) também pode faltar; e o primeiro nome que dois têm pede a escolha
+  const vaga = turno(p, 'Madrugada').locator('.montar-celula').first().locator('input[data-campo="editor"]');
+  await vaga.fill('Rui Alves');
+  await vaga.press('Tab');
+  await painel.getByRole('button', { name: 'Marcar ausência' }).click();
+  await dialogo.waitFor();
+  const quem = dialogo.getByRole('combobox', { name: 'Quem' });
+  await quem.fill('Rui');
+  await quem.press('Tab');
+  await dialogo.getByText('Há mais de uma pessoa com esse nome: escolha na lista.').waitFor();
+  await quem.fill('Alves');
+  await dialogo.getByRole('option', { name: 'Rui Alves' }).click();
+  assert.equal(await quem.inputValue(), 'Rui Alves');
+  assert.equal(await dialogo.getByRole('button', { name: 'Marcar folga' }).isDisabled(), false, 'o freela marca');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
 
   assert.equal(escritasNoTeable.length, 0, 'nada foi escrito nos cadastros');
   assert.deepEqual(erros, [], 'ausências: erros na página');
@@ -2047,7 +2092,7 @@ async function asMedidasDaRevisao(navegador, url, api) {
   // marcar a ausência relê o dia: quem já foi para a conferência fica nela
   await p.getByRole('button', { name: '+ marcar ausência' }).click();
   const dialogo = p.getByRole('dialog', { name: 'Marcar ausência' });
-  await dialogo.getByLabel('Quem').fill('Gil Moura');
+  await dialogo.getByRole('combobox', { name: 'Quem' }).fill('Gil Moura');
   // o tipo na escolha, com o balão por cima do véu do diálogo; o Esc fecha só o balão
   const tipo = dialogo.locator('.aus-tipos');
   assert.deepEqual(await opcoesDoBalao(tipo), ['Férias', 'Folga', 'DM', 'Licença']);

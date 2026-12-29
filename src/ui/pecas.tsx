@@ -882,7 +882,7 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
 const SEM_SUGERIDOS: readonly SugestaoRedator[] = [];
 
 /** Os nomes da lista que batem com o texto, sem acento; fora os de `fora`. */
-const nomesQueBatem = (texto: string, nomes: readonly string[], fora: ReadonlySet<string>) => {
+export const nomesQueBatem = (texto: string, nomes: readonly string[], fora: ReadonlySet<string>) => {
   const t = semAcento(texto.trim());
   return nomes.filter((o) => (!t || semAcento(o).includes(t)) && !fora.has(o));
 };
@@ -909,8 +909,14 @@ interface ListaNoCampo {
   escolher: (v: string) => void;
   /** o que o campo vazio mostra */
   vazio?: string;
-  /** depois do Enter (o foco volta ao texto da folha, P5) */
-  depoisDoEnter?: () => void;
+  /** depois do Enter (o foco volta ao texto da folha, P5), com o que ficou no campo */
+  depoisDoEnter?: (v: string) => void;
+  /** o que se escreve, a cada letra (o `escolher` é o que fica ao sair) */
+  aoDigitar?: (v: string) => void;
+  /** o cursor no campo ao abrir */
+  focar?: boolean;
+  /** a escolha é da lista: sem nome que bata (ou o campo vazio), o clique e as setas mostram todos */
+  todas?: boolean;
 }
 
 /**
@@ -1032,7 +1038,7 @@ export function CampoQueQuebra({ value, placeholder = '', espelho, enterKeyHint 
   );
 }
 
-function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }: ListaNoCampo) {
+function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter, aoDigitar, focar, todas }: ListaNoCampo) {
   const [texto, setTextoNaTela] = useState(valor);
   // o texto de agora também num ref: o sair do campo que vem logo depois do Enter guarda o escolhido, não o digitado
   const agora = useRef(valor);
@@ -1046,7 +1052,11 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
     agora.current = valor;
     setTextoNaTela(valor);
   }, [valor]);
-  const sugestoes = useMemo(() => (texto.trim() ? nomesQueBatem(texto, opcoes(), new Set([texto.trim()])).slice(0, 8) : []), [texto, opcoes]);
+  const sugestoes = useMemo(() => {
+    const achados = texto.trim() ? nomesQueBatem(texto, opcoes(), new Set([texto.trim()])).slice(0, 8) : [];
+    if (achados.length || !todas || opcoes().includes(texto.trim())) return achados;
+    return opcoes();
+  }, [texto, opcoes, todas]);
   // o Enter guarda e o sair do campo, logo depois, guardaria de novo: o último guardado não se repete
   const guardado = useRef(valor);
   useEffect(() => {
@@ -1059,9 +1069,10 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
     const limpo = daLista ?? escrito;
     setTexto(limpo);
     setAberta(false);
-    if (limpo === guardado.current) return;
+    if (limpo === guardado.current) return limpo;
     guardado.current = limpo;
     escolher(limpo);
+    return limpo;
   };
   return (
     <div className="escolha-nome nome-livre">
@@ -1075,8 +1086,10 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
         aria-autocomplete="list"
         autoComplete="off"
         spellCheck={false}
-        onChange={(v) => (setTexto(v), setAberta(true), setMarcado(-1))}
-        onBlur={() => guardar(agora.current)}
+        autoFocus={focar}
+        onClick={todas ? () => setAberta(true) : undefined}
+        onChange={(v) => (setTexto(v), setAberta(true), setMarcado(-1), aoDigitar?.(v))}
+        onBlur={() => (guardar(agora.current), setAberta(false))}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             if (!sugestoes.length) return;
@@ -1086,9 +1099,9 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
           } else if (e.key === 'Enter') {
             e.preventDefault();
             if (e.repeat) return;
-            guardar(aberta && marcado >= 0 ? sugestoes[marcado] : texto);
+            const ficou = guardar(aberta && marcado >= 0 ? sugestoes[marcado] : texto);
             e.currentTarget.blur();
-            depoisDoEnter?.();
+            depoisDoEnter?.(ficou);
           } else if (e.key === 'Escape' && aberta) {
             e.stopPropagation();
             setAberta(false);

@@ -251,11 +251,12 @@ describe('os caminhos do topo', () => {
     expect(caixa.querySelector('nav')!.getAttribute('data-nomes')).toBe('ativo');
   });
 
-  it('#266: no tablet e no celular, o ícone tem 44 px de toque', () => {
+  it('#266, #313: o toque do ícone tem 44 px no tablet; no celular, 36 px de largura (o passo dos ícones) e 44 de altura', () => {
     const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const blocos = [...css.matchAll(/@media [^{]*max-width: (?:600|1000)px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((c) => c.includes('.caminhos-do-topo > a {'));
     expect(blocos).toHaveLength(2);
-    for (const corpo of blocos) expect(corpo).toMatch(/\.caminhos-do-topo > a \{[^}]*width: 44px; height: 44px;/);
+    const larguras = blocos.map((corpo) => /\.caminhos-do-topo > a \{[^}]*width: (\d+)px; height: 44px;/.exec(corpo)?.[1]);
+    expect(larguras.sort()).toEqual(['36', '44']);
   });
 
   it('o comentário novo para a pessoa (#192) acende a mesma bolinha no ícone dos Roteiros', async () => {

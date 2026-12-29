@@ -9,7 +9,7 @@
    posição vaga e manda as demandas para "para distribuir", e o dia fica alterado (o rascunho já não é o publicado).
    O SQL é portável (vale também no Postgres). */
 import { randomUUID } from 'node:crypto';
-import { ehTipoDeAusencia, temPeriodo, valeNoDia } from '../src/modelo/ausencias.ts';
+import { editorDoNome, ehTipoDeAusencia, temPeriodo, valeNoDia } from '../src/modelo/ausencias.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { diaOuHoje, tipoDaLinha } from '../src/modelo/pauta.ts';
 
@@ -41,8 +41,12 @@ export function ausenciaDoPedido(corpo) {
   return { editor: nome, tipo, de, ate: fim, observacao: obs };
 }
 
-/** @param db o SQLite do PROMeiro, com as tabelas da escala já criadas (criarEscala) */
-export function criarAusencias(db) {
+/**
+ * @param db o SQLite do PROMeiro, com as tabelas da escala já criadas (criarEscala)
+ * @param editores os nomes do cadastro: a ausência antiga, guardada só com o primeiro nome, é lida como a de quem só um
+ *   tem esse nome (nada é regravado)
+ */
+export function criarAusencias(db, { editores = () => [] } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS escala_ausencias (
       id TEXT PRIMARY KEY,
@@ -73,8 +77,8 @@ export function criarAusencias(db) {
     ativa: db.prepare('SELECT id FROM escala_ausencias WHERE id = ? AND apagada_em IS NULL'),
     apagar: db.prepare('UPDATE escala_ausencias SET apagada_por = ?, apagada_em = ? WHERE id = ?'),
     // as que tocam o período (de <= último e até >= primeiro), pela data de início
-    noPeriodo: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND de <= ? AND ate >= ? ORDER BY de, editor'),
-    desde: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND ate >= ? ORDER BY de, editor'),
+    noPeriodo: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND de <= ? AND ate >= ? ORDER BY de, editor, em'),
+    desde: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND ate >= ? ORDER BY de, editor, em'),
     todas: db.prepare('SELECT id, editor, tipo, de, ate, observacao, por, em, apagada_por, apagada_em FROM escala_ausencias ORDER BY em DESC'),
     posicoes: db.prepare('SELECT id, dia, turno, editor FROM escala_posicoes WHERE dia >= ? AND dia <= ? ORDER BY dia, ordem'),
     publicados: db.prepare('SELECT DISTINCT dia FROM escala_publicacoes WHERE dia >= ? AND dia <= ? AND desfeita_em IS NULL'),
@@ -87,7 +91,16 @@ export function criarAusencias(db) {
     distribuir: db.prepare('INSERT INTO escala_para_distribuir (id, dia, ordem, texto, de_quem, por, em) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     distribuida: db.prepare('DELETE FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
   };
-  const daLinha = (l) => ({ id: l.id, editor: l.editor, tipo: l.tipo, de: l.de, ate: l.ate, observacao: l.observacao });
+  /** Lê o cadastro uma vez e devolve quem cada nome quer dizer; o de ninguém ou de dois fica como está. */
+  const pessoas = () => {
+    const lista = editores();
+    return (nome) => editorDoNome(String(nome ?? ''), lista) || nome;
+  };
+  const daLinha = (l, pessoa) => ({ id: l.id, editor: pessoa(l.editor), tipo: l.tipo, de: l.de, ate: l.ate, observacao: l.observacao });
+  const lidas = (linhas) => {
+    const pessoa = pessoas();
+    return linhas.map((l) => daLinha(l, pessoa));
+  };
   const transacao = (f) => {
     db.exec('BEGIN');
     try {
@@ -101,8 +114,9 @@ export function criarAusencias(db) {
   };
   /** As posições da pessoa nos rascunhos do período (pelo nome sem caixa, acento e pontuação). */
   const posicoesDe = (editor, de, ate) => {
-    const alvo = nomeComparavel(editor);
-    return q.posicoes.all(de, ate).filter((p) => alvo && nomeComparavel(p.editor) === alvo);
+    const pessoa = pessoas();
+    const alvo = nomeComparavel(pessoa(editor));
+    return q.posicoes.all(de, ate).filter((p) => alvo && nomeComparavel(pessoa(p.editor)) === alvo);
   };
   /** Onde a pessoa está escalada no período: um item por dia, com os turnos e se o dia já foi publicado. */
   const onde = (editor, de, ate) => {
@@ -164,25 +178,29 @@ export function criarAusencias(db) {
       q.distribuida.run(dia, id);
     },
     /** As ausências que tocam o período (de `primeiro` a `ultimo`), para a Pauta. */
-    noPeriodo: (primeiro, ultimo) => q.noPeriodo.all(ultimo, primeiro).map(daLinha),
+    noPeriodo: (primeiro, ultimo) => lidas(q.noPeriodo.all(ultimo, primeiro)),
     /** O histórico de uma pessoa (ou de todas): as marcadas e as apagadas, a mais nova primeiro. */
     historico: (editor) => {
-      const alvo = nomeComparavel(editor ?? '');
+      const pessoa = pessoas();
+      const alvo = nomeComparavel(pessoa(editor ?? ''));
       return q.todas
         .all()
-        .filter((l) => !alvo || nomeComparavel(l.editor) === alvo)
-        .map((l) => ({ ...daLinha(l), por: l.por, em: l.em, apagadaPor: l.apagada_por ?? null, apagadaEm: l.apagada_em ?? null }));
+        .filter((l) => !alvo || nomeComparavel(pessoa(l.editor)) === alvo)
+        .map((l) => ({ ...daLinha(l, pessoa), por: l.por, em: l.em, apagadaPor: l.apagada_por ?? null, apagadaEm: l.apagada_em ?? null }));
     },
     /** O painel da tela de montar: as ausências que ainda valem a partir de `desde`, as do dia, a oferta de tirar quem
         continua num dia publicado e as demandas para distribuir do dia. */
     painel(dia, desde) {
-      const ausencias = q.desde.all(desde).map(daLinha);
+      const ausencias = lidas(q.desde.all(desde));
       const noPublicado = ausencias.flatMap((a) => onde(a.editor, a.de, a.ate).filter((e) => e.publicado).map((e) => ({ ausencia: a.id, editor: a.editor, dia: e.dia, turnos: e.turnos })));
+      // a mesma pessoa marcada duas vezes (a antiga pelo primeiro nome e a de agora) conta uma
+      // vale a primeira, como na Pauta (`foraNaPauta`)
+      const umaPorChave = (lista, chave) => lista.filter((x, i) => lista.findIndex((y) => chave(y) === chave(x)) === i);
       return {
         dia,
         ausencias,
-        fora: ausencias.filter((a) => valeNoDia(a, dia)),
-        noPublicado: noPublicado.sort((a, b) => a.dia.localeCompare(b.dia)),
+        fora: umaPorChave(ausencias.filter((a) => valeNoDia(a, dia)), (a) => nomeComparavel(a.editor)),
+        noPublicado: umaPorChave(noPublicado, (o) => `${nomeComparavel(o.editor)} ${o.dia}`).sort((a, b) => a.dia.localeCompare(b.dia)),
         paraDistribuir: q.paraDistribuir.all(dia).map((l) => ({ id: l.id, texto: l.texto, deQuem: l.de_quem })),
       };
     },

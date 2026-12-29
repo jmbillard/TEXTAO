@@ -135,6 +135,8 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
       await app.fechar();
       await new Promise((ok) => servidor.close(ok));
       servidor.closeAllConnections?.();
+      // como no desligar do servidor (partida.mjs): os timers param antes de o banco fechar
+      await app.fechar();
       db.close?.();
       rmSync(pasta, { recursive: true, force: true });
     },

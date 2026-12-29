@@ -1412,7 +1412,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // #423: o designer inativo volta aos ativos no cadastro do PROMeiro
   const projetoDoPadeiro = criarProjetoDoPadeiro({ buscar: buscarNoTeable, reativar: (registro) => pessoas.mudarDesigner(env, registro, { ativo: true }) });
   // as ausências com período (#128) e as demandas para distribuir, no SQLite, junto da escala
-  const ausencias = criarAusencias(db);
+  const ausencias = criarAusencias(db, { editores: () => armazemDosCadastros.registros('editores').map((l) => String(l.f.editor ?? '').trim()).filter(Boolean) });
   // os nomes novos da pauta (#132), pendentes nos Cadastros
   const nomesNovos = criarNomesNovos(db);
   // a coluna lateral (#126): "Para distribuir", mover a demanda e escalar quem está sem escala

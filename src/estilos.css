@@ -429,7 +429,19 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .troca-da-demo-lista { position: fixed; top: 64px; left: 16px; right: 16px; width: auto; max-width: none; }
   .troca-da-demo-lista .espera-escolha { max-height: calc(100dvh - 120px); }
 }
-@media (prefers-reduced-motion: reduce) { .troca-da-demo-lista { animation: none; } button.etiqueta-da-demo { transition: none; } }
+/* nas telas bem estreitas o perfil e um caminho inteiro vêm antes: a etiqueta sai da barra enquanto o roteiro da
+   demonstração, logo abaixo, diz o mesmo; sem ele, encolhe */
+@media (max-width: 399px) {
+  .etiqueta-da-demo { padding: 2px 3px; font-size: 8.5px; letter-spacing: 0; margin-inline: 0; }
+  :root:has(.roteiro-da-demonstracao:not([data-fechado])) .barra-topo :is(.troca-da-demo, span.etiqueta-da-demo) { display: none; }
+  .barra-topo .troca-da-demo { animation: abrir var(--medio) var(--suave); }
+  /* sem o roteiro, a etiqueta e o botão de reabrir pedem lugar: o logo e os botões estreitam (a altura do toque fica) */
+  .barra-topo:has(.etiqueta-da-demo) .bib-marca .logo-app { font-size: 18px; }
+  .barra-topo:has(.etiqueta-da-demo) :is(.abrir-o-roteiro, .caminho-area button) { width: 28px; min-width: 28px; padding-inline: 0; }
+  .barra-topo:has(.etiqueta-da-demo) .lupa-do-topo { width: 32px; }
+  .barra-topo:has(.etiqueta-da-demo) .lupa-do-topo .busca.lupa:not(.aberta) { width: 32px; min-width: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .troca-da-demo-lista, .barra-topo .troca-da-demo { animation: none; } button.etiqueta-da-demo { transition: none; } }
 /* o Recomeçar da demonstração (#586), no Sistema e no menu do perfil do administrador: a confirmação abre no lugar */
 .demo-recomecar { display: flex; flex-direction: column; align-items: flex-start; }
 .demo-recomecar > .artes-dobra { align-self: stretch; }

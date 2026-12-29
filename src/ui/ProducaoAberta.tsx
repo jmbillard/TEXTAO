@@ -872,6 +872,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const versaoDoRoteiro = nomeESeloNaTela(apelido || card.claquete || '', card.letraEVersao || ((lida?.roteiro?.versao ?? 1) >= 2 ? `V${lida!.roteiro!.versao}` : '')).selo;
   const ler = lida?.ler ?? null;
   const hashDoRoteiro = ler?.escrito ? hashDoEnvio(ler.escrito) : ler?.roteiro ? hashDoRoteiroAnexado(ler.roteiro) : '';
+  // o nome do link no pé do texto: o escrito no PROMeiro abre para ler; o anexado, na revisão
+  const nomeDoLinkDoRoteiro = ler?.escrito ? 'Ver o roteiro' : 'abrir a revisão';
   const semAtracao = !card.atracao;
   const tempo = tempoDoRoteiro({ alvo: lida?.roteiro?.duracaoAlvoSeg, modo: lida?.roteiro?.duracaoModo, estimada: lida?.roteiro?.duracaoEstimadaSeg });
   const selo = lida?.roteiro?.selo ?? '';
@@ -1398,10 +1400,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     alternar('texto-ao-lado');
   };
   // #459: no card do editor (fora do celular, onde fica corrido), o roteiro numa coluna só vem em Vídeo e Áudio
-  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} versaoDoRoteiro={versaoDoRoteiro} colunas={funcao === 'editor' && !celular} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
+  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} versaoDoRoteiro={versaoDoRoteiro} colunas={funcao === 'editor' && !celular} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} nomeDaRevisao={nomeDoLinkDoRoteiro} pe={redatorDoTexto('texto')} />;
   /* #471: recolhido, a barra de uma linha só (a versão e o dia, o tempo, o locutor, o selo, o redator e o "abrir a
      revisão"), sem o nome do arquivo */
-  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} versaoDoRoteiro={versaoDoRoteiro} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} />;
+  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} versaoDoRoteiro={versaoDoRoteiro} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} nomeDaRevisao={nomeDoLinkDoRoteiro} />;
   /* o texto do roteiro como seção: no celular, a que recolhe no topo (#408); encolhido no computador, a linha recolhida
      no topo da coluna (o chevron traz o roteiro de volta ao lado) */
   const secaoDoTexto =

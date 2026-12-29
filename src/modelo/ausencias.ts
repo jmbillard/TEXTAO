@@ -28,6 +28,40 @@ export interface Ausencia {
   observacao: string;
 }
 
+/** Os da lista que o primeiro nome escrito pode querer dizer, ou a forma do xará ("Ana L.", com ou sem o ponto). */
+export function comEsseNome(escrito: string, editores: readonly string[]): string[] {
+  const [primeiro, inicial, ...resto] = nomeComparavel(escrito).split(' ');
+  if (!primeiro || resto.length || (inicial && inicial.length > 1)) return [];
+  return editores.filter((e) => {
+    const palavras = nomeComparavel(e).split(' ');
+    return palavras.length > 1 && palavras[0] === primeiro && (!inicial || palavras[palavras.length - 1][0] === inicial);
+  });
+}
+
+/**
+ * O editor que o nome escrito quer dizer: o da lista com esse nome ou o único que o `comEsseNome` acha (as telas mostram
+ * só o primeiro nome e, no xará, a inicial do último). '' quando não é de ninguém ou é de mais de um: quem marca escolhe
+ * na lista. Sem lista, vale o escrito.
+ */
+export function editorDoNome(escrito: string, editores: readonly string[]): string {
+  const alvo = nomeComparavel(escrito);
+  if (!alvo || !editores.length) return escrito.trim();
+  const igual = editores.find((e) => nomeComparavel(e) === alvo);
+  if (igual) return igual;
+  const achados = comEsseNome(escrito, editores);
+  return achados.length === 1 ? achados[0] : '';
+}
+
+/** Quem pode faltar: os editores do cadastro e quem está na escala sem estar nele (o freela). */
+export function quemPodeFaltar(editores: readonly string[], naEscala: readonly string[]): string[] {
+  const todos = [...editores];
+  for (const nome of naEscala.map((n) => n.trim())) {
+    const alvo = nomeComparavel(nome);
+    if (alvo && !todos.some((e) => nomeComparavel(e) === alvo) && !comEsseNome(nome, editores).length) todos.push(nome);
+  }
+  return todos;
+}
+
 /** A ausência vale no dia (o período inclui as duas pontas). */
 export const valeNoDia = (a: Pick<Ausencia, 'de' | 'ate'>, dia: string) => a.de <= dia && dia <= a.ate;
 

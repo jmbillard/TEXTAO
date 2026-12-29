@@ -251,6 +251,8 @@ export function Dica() {
     dedo: null as Dedo | null,
     engolir: false,
     comOTab: false,
+    /** onde o mouse estava no último clique */
+    clicou: null as { x: number; y: number } | null,
   }).current;
 
   useEffect(() => {
@@ -292,7 +294,9 @@ export function Dica() {
       const alvo = alvoDe(e);
       if (alvo === s.sobMouse) return;
       s.sobMouse = alvo;
-      if (s.calada && alvo !== s.calada) s.calada = null;
+      // o que aparece ou cresce debaixo do mouse parado desde o clique não foi apontado: fica calado
+      if (s.clicou?.x === e.clientX && s.clicou.y === e.clientY) s.calada = alvo;
+      else if (s.calada && alvo !== s.calada) s.calada = null;
       clearTimeout(s.espera);
       if (!alvo || alvo === s.calada || !textoDe(alvo)) {
         if (s.aberta?.como !== 'foco') fechar();
@@ -317,6 +321,7 @@ export function Dica() {
       if (e.pointerType === 'mouse') {
         // clicou: a Dica sai e não volta enquanto o mouse estiver no mesmo elemento
         s.calada = alvo;
+        s.clicou = { x: e.clientX, y: e.clientY };
         return fechar();
       }
       fechar();
@@ -331,6 +336,7 @@ export function Dica() {
       }, SEGURAR_MS);
     };
     const mexeu = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && (s.clicou?.x !== e.clientX || s.clicou.y !== e.clientY)) s.clicou = null;
       const d = s.dedo;
       if (!d || e.pointerType === 'mouse') return;
       d.afastou = Math.max(d.afastou, Math.hypot(e.clientX - d.x, e.clientY - d.y));

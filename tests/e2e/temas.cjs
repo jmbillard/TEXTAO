@@ -818,6 +818,8 @@ const lerARolagem = (p) =>
       aVista: f.left >= n.left + esmaece.antes - 0.5 && f.right <= n.right - esmaece.depois + 0.5,
       onde: [Math.round(f.left - n.left), Math.round(n.right - f.right)],
       toque: links.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]),
+      // quanto a área de cada caminho cobre a do vizinho
+      coberto: Math.max(0, ...links.slice(1).map((a, i) => links[i].getBoundingClientRect().right - a.getBoundingClientRect().left)),
       fundo: [f.width, f.height],
       folga: [ic.left - f.left, f.right - ic.right, ic.top - f.top, f.bottom - ic.bottom],
       dentro: f.left >= t.left - 0.5 && f.right <= t.right + 0.5 && f.top >= t.top - 0.5 && f.bottom <= t.bottom + 0.5,
@@ -832,8 +834,9 @@ const lerARolagem = (p) =>
 function conferirARolagem(r, onde, estilo) {
   assert.deepEqual(r.cortados, [], `${onde}: nenhum ícone cortado em seco nas pontas da rolagem (${JSON.stringify(r)})`);
   assert.ok(r.aVista, `${onde}: a tela aberta à vista, fora do esmaecido (${JSON.stringify(r.onde)}, esmaecido ${JSON.stringify(r.esmaece)})`);
-  for (const [l, a] of r.toque) assert.ok(l >= 44 && a >= 44, `${onde}: cada caminho com 44 px de toque (${l}×${a})`);
+  for (const [l, a] of r.toque) assert.ok(l >= 36 && a >= 44, `${onde}: cada caminho com 36×44 px de toque (${l}×${a})`);
   assert.ok(r.maiorVao <= 38, `${onde}: o vão entre os ícones menor que os 44 px de antes (${r.maiorVao})`);
+  assert.ok(r.coberto <= 0.5, `${onde}: a área de um caminho não cobre a do vizinho (${r.coberto})`);
   assert.ok(r.pintado && !r.linkPintado, `${onde}: o fundo tingido no ícone, não no quadrado do toque`);
   assert.ok(r.dentro, `${onde}: o fundo tingido dentro do quadrado do toque`);
   for (const lado of r.folga) assert.ok(lado >= 5.5 && lado <= 8.5, `${onde}: o fundo justo ao ícone, com 6 a 8 px de folga (${r.folga})`);

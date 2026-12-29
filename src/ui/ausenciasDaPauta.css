@@ -69,6 +69,11 @@
   color: var(--tinta);
   font: 400 14px var(--sans);
 }
+.aus-quem .escolha-nome { color: var(--tinta); }
+.aus-quem .campo-que-quebra > textarea, .aus-quem .campo-que-quebra[data-texto]::after { padding: 7px 10px; border: 1px solid var(--regua-forte); border-radius: 8px; font: 400 14px/1.4 var(--sans); }
+.aus-quem .campo-que-quebra > textarea { background: var(--cartao); cursor: text; }
+.aus-quem .campo-que-quebra > textarea:focus { outline: 2px solid var(--ultra); outline-offset: -1px; }
+.aus-quem .campo-que-quebra > textarea::placeholder { color: var(--tinta3); }
 .aus-datas { display: flex; flex-wrap: wrap; gap: 10px; }
 .aus-tipos { align-self: flex-start; }
 /* o balão do tipo mora no corpo da página: por cima do véu do diálogo */

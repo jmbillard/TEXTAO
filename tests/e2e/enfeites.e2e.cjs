@@ -36,6 +36,7 @@ try {
 const LIA = 'lia.moraes@exemplo.com';
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const NATAL = '2026-12-10T15:00:00-03:00';
+const DIA_28 = '2026-12-28T10:00:00-03:00';
 const DIA_31 = '2026-12-31T22:00:00-03:00';
 const DIA_1 = '2027-01-01T10:00:00-03:00';
 
@@ -295,6 +296,38 @@ async function rodar() {
       ok(`a Fila ${onde} sem nada no Ano Novo; o clique no "Hoje" do menu leva ao Hoje`);
       assert.deepEqual(erros, []);
       await ctx.close();
+    }
+
+    /* ---------- 3b. de 26 a 30, no celular: as taças na linha do título, à direita, sem abrir linha própria ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s, { quando: DIA_28, celular: true });
+      await p.locator('.hoje-arranjo').waitFor();
+      for (const width of [320, 390, 700]) {
+        await p.setViewportSize({ width, height: 844 });
+        await desenhada(p, '.tacas');
+        const m = await p.evaluate(() => {
+          const h1 = document.querySelector('.hoje-cabeca h1');
+          const textos = [];
+          const andar = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+          for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            textos.push(...r.getClientRects());
+          }
+          const t = document.querySelector('.enfeites .tacas').getBoundingClientRect();
+          const linha = h1.getBoundingClientRect();
+          return {
+            cobre: textos.some((q) => q.right > t.left && q.left < t.right && q.bottom > t.top && q.top < t.bottom),
+            naLinha: t.top >= linha.top - 6 && t.bottom <= linha.top + 40,
+            naTela: t.right <= innerWidth,
+            embaixo: getComputedStyle(document.querySelector('.hoje-cabeca')).paddingBottom,
+          };
+        });
+        assert.deepEqual(m, { cobre: false, naLinha: true, naTela: true, embaixo: '0px' }, `28/12 a ${width} px`);
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      ok('28/12 no celular: as taças na linha do título, de 320 a 700 px, sem cobrir a data');
     }
 
     /* ---------- 4. o dia 1º: o ano novo ---------- */

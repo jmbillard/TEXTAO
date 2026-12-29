@@ -196,6 +196,7 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await link.waitFor();
   assert.equal(await ficha.locator('.cu-secao[data-secao="roteiro"]').count(), 0, 'sem o "Roteiro · Ver"');
   assert.equal(await link.getAttribute('href'), `#/roteiros/${ID}/envio`);
+  assert.equal((await link.textContent()).trim(), 'Ver o roteiro');
   await semUnha(p, `a ficha no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await coerente(p, `a ficha no ${nome}`);
   await capturar(p, `01-ficha-com-roteiro-${nome}`);
@@ -290,9 +291,36 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await p.locator('.escrita-voltar').click();
   await p.locator(DIA_ABERTO).waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`);
+  // o envio aberto de outra tela acende o caminho dela no topo, não o da Pauta
+  await p.evaluate(() => (location.hash = '#/'));
+  await p.locator('.pagina.hoje').waitFor();
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}/envio`);
+  await noEnvio(p);
+  assert.equal(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), 'Hoje');
+  // de Campanhas, a regra é a da revisão: acende Roteiros
+  await p.evaluate(() => (location.hash = '#/campanhas'));
+  await p.locator('.camp-pagina').waitFor();
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}/envio`);
+  await noEnvio(p);
+  assert.match(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), /^Roteiros/);
+  // a revisão aberta pela Fila: o voltar diz "Fila" para os dois; no topo, a edição não tem a Fila (#587) e acende
+  // Roteiros, e quem a tem acende a Fila
+  await revisaoPelaFila(p, /^Roteiros/);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
+  const chefe = await entrar(navegador, url, '#/designer', CHEFE, { colorScheme: tema });
+  await revisaoPelaFila(chefe.p, /^Fila/);
+  assert.deepEqual(chefe.erros, []);
+  await fechar(chefe);
   console.log(`ok (${nome}): a ficha da Pauta abre o último aprovado, em leitura, com as colunas, o copiar e o comentar`);
+}
+
+async function revisaoPelaFila(p, aceso) {
+  await p.evaluate(() => (location.hash = '#/designer'));
+  await p.locator('.biblioteca.fila').waitFor();
+  await p.evaluate((h) => (location.hash = h), `#/r/${ANEXADO}`);
+  await p.getByRole('button', { name: 'Fila', exact: true }).waitFor({ timeout: 15000 });
+  assert.match(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), aceso);
 }
 
 /** Abre a Decupagem (Alt+1) com o bruto do texto, que o navegador não toca (os TCs à mão). */

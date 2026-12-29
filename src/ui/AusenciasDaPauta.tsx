@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apagarAusencia, lerAusencias, marcarAusencia, ondeEstaEscalada, tirarDoDia } from '../dados/armazenamento';
 import { iniciais } from '../dados/cores';
-import { motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
+import { comEsseNome, editorDoNome, motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
 import type { TurnoDaEscala } from '../modelo/escala';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { EscolhaNoBalao, useComBalaoNoToque } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { BALAO_DE_ESCOLHER, useFocoDeQuemAbriu } from './porCima';
 import { prenderOTab } from './prenderOTab';
 import './ausenciasDaPauta.css';
-import { BotaoDeIncluir } from './pecas';
+import { BotaoDeIncluir, ListaDeNomes, nomesQueBatem } from './pecas';
 import { nomeCurto } from '../modelo/cardResumido';
 import { GrupoDaColuna } from './ColunaDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
@@ -179,7 +180,7 @@ export function AusenciasDoDia({ dia, turnos, editores, xaras, antes, mudou, for
           ocupado={ocupado}
           erro={erro}
           fechar={() => setForm(null)}
-          marcar={() => void marcar(form)}
+          marcar={(f) => void marcar(f)}
           apagar={(id) => void fazer(() => apagarAusencia(dia, id), () => 'Ausência apagada.')}
         />
       )}
@@ -197,7 +198,7 @@ interface PropsDoDialogo {
   ocupado: boolean;
   erro: string;
   fechar: () => void;
-  marcar: () => void;
+  marcar: (f: Formulario) => void;
   apagar: (id: string) => void;
 }
 
@@ -205,26 +206,44 @@ interface PropsDoDialogo {
 function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupado, erro, fechar, marcar, apagar }: PropsDoDialogo) {
   const periodo = temPeriodo(form.tipo);
   const ate = periodo ? form.ate : form.de;
-  const valido = !!form.editor.trim() && !!form.de && !!ate && ate >= form.de;
+  // quem o nome escrito quer dizer: o primeiro nome que só um tem é dele; o de ninguém ou de dois não marca
+  const quemE = editorDoNome(form.editor, editores);
+  const opcoes = useCallback(() => [...editores], [editores]);
+  // o nome que não marca diz o que fazer: depois de sair do campo ou do Enter, e na hora quando nenhum nome o contém
+  const [saiu, setSaiu] = useState(false);
+  const quemRef = useRef<HTMLDivElement>(null);
+  const escrito = nomeComparavel(form.editor);
+  // a mesma conta das sugestões da `ListaDeNomes`: com alguém na lista, a frase não diz que não há ninguém
+  const naLista = nomesQueBatem(form.editor, editores, new Set()).length > 0;
+  const frase =
+    escrito && !quemE && (saiu || !naLista)
+      ? comEsseNome(form.editor, editores).length > 1
+        ? 'Há mais de uma pessoa com esse nome: escolha na lista.'
+        : naLista
+          ? 'Escolha o nome na lista.'
+          : 'Ninguém com esse nome: escolha um da lista.'
+      : '';
+  const escrever = (editor: string) => (setSaiu(false), mudar({ ...form, editor }));
+  const valido = !!quemE && !!form.de && !!ate && ate >= form.de;
   const [escalada, setEscalada] = useState<EscaladaNoDia[] | null>(null);
   // onde a pessoa está escalada no período, um instante depois de parar de digitar
   useEffect(() => {
     setEscalada(null);
     if (!valido) return;
     let vivo = true;
-    const t = setTimeout(() => ondeEstaEscalada(form.editor.trim(), form.de, ate).then((r) => vivo && setEscalada(r.escalada), () => undefined), 250);
+    const t = setTimeout(() => ondeEstaEscalada(quemE, form.de, ate).then((r) => vivo && setEscalada(r.escalada), () => undefined), 250);
     return () => {
       vivo = false;
       clearTimeout(t);
     };
-  }, [form.editor, form.de, ate, valido]);
+  }, [quemE, form.de, ate, valido]);
   // o clique no véu fecha; com o balão do tipo aberto, só o balão
   const comBalao = useComBalaoNoToque();
   const janela = useRef<HTMLDivElement>(null);
   useFocoDeQuemAbriu(true);
   // Esc fecha; com o balão do tipo aberto, o Esc é só dele (na captura, esta escuta olha antes de ele sumir)
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector(BALAO_DE_ESCOLHER) && fechar();
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector(`${BALAO_DE_ESCOLHER}, .nome-livre-menu`) && fechar();
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);
   }, [fechar]);
@@ -232,7 +251,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   const n = valido ? diasDoPeriodo(form.de, ate) : 0;
   const vagas = escalada?.filter((e) => !e.publicado) ?? [];
   const publicados = escalada?.filter((e) => e.publicado) ?? [];
-  const quem = primeiroNome(form.editor) || 'A pessoa';
+  const quem = primeiroNome(quemE) || 'A pessoa';
   const tipo = (t: TipoDeAusencia) => mudar({ ...form, tipo: t, ate: temPeriodo(t) ? (form.ate < form.de ? form.de : form.ate) : form.de });
   return (
     <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && !comBalao.current && fechar()} onKeyDown={(e) => e.key === 'Tab' && janela.current && prenderOTab(e, janela.current)}>
@@ -246,18 +265,45 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (valido && !ocupado) marcar();
+            if (valido && !ocupado) marcar({ ...form, editor: quemE });
           }}
         >
-          <label className="aus-rot">
+          <div
+            className="aus-rot aus-quem"
+            ref={quemRef}
+            onBlur={() => {
+              setSaiu(true);
+              if (quemE && quemE !== form.editor) mudar({ ...form, editor: quemE });
+            }}
+          >
             Quem
-            <input className="aus-in" list="aus-editores" value={form.editor} autoFocus autoComplete="off" spellCheck={false} placeholder="o nome do editor" onChange={(e) => mudar({ ...form, editor: e.target.value })} />
-            <datalist id="aus-editores">
-              {editores.map((e) => (
-                <option key={e} value={e} />
-              ))}
-            </datalist>
-          </label>
+            <ListaDeNomes
+              campo
+              focar
+              todas
+              rotulo="Quem"
+              vazio="o nome do editor"
+              valor={form.editor}
+              opcoes={opcoes}
+              aoDigitar={escrever}
+              escolher={escrever}
+              depoisDoEnter={(v) => {
+                const editor = editorDoNome(v, editores);
+                // sem quem marcar, o foco fica no campo, com a frase embaixo
+                if (!editor) {
+                  quemRef.current?.querySelector('textarea')?.focus();
+                  setSaiu(true);
+                } else if (!!form.de && !!ate && ate >= form.de && !ocupado) marcar({ ...form, editor });
+              }}
+            />
+            <Vagas como="div" itens={frase ? [frase] : []} chave={(x) => x}>
+              {(x) => (
+                <p className="aus-aviso" role="status">
+                  {x}
+                </p>
+              )}
+            </Vagas>
+          </div>
           <div className="aus-rot">
             Tipo
             <EscolhaNoBalao className="aus-tipos" rotulo="Tipo" valor={form.tipo} opcoes={OPCOES_DO_TIPO} escolher={(id) => tipo(id as TipoDeAusencia)} largura={200} pelaEsquerda alvoDeToque />

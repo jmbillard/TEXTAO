@@ -121,6 +121,10 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
 
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
 export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
+/** O texto vizinho da etiqueta da campanha responde ao toque (o clique sobe e abre o card): sem um alvo próprio debaixo
+    do dedo, o navegador puxa o toque para o único botão por perto, a etiqueta. Vai em cada texto: num contêiner que
+    também tem a etiqueta, ele não vale (o toque continua indo para o botão de dentro). */
+const DO_CARD = { onClick: () => {} };
 /** F9: "Configuração · Pessoas" na frase do aviso vira o link para a página das Pessoas. */
 function comLinkDaConfiguracao(frase: string) {
   const [antes, depois] = frase.split('Configuração · Pessoas');
@@ -128,7 +132,7 @@ function comLinkDaConfiguracao(frase: string) {
   return (
     <>
       {antes}
-      <a href="#/configuracao/pessoas">Configuração · Pessoas</a>
+      <a className="botao-texto" href="#/configuracao/pessoas">Configuração · Pessoas</a>
       {depois}
     </>
   );
@@ -406,7 +410,7 @@ function IdentidadeDoCard({ c, forma: { itensDoMenu, comoNome, mudou } }: { c: C
   return (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
-      <span className="prod-claquete" title={comoNome ? nome || undefined : undefined}>
+      <span {...DO_CARD} className="prod-claquete" title={comoNome ? nome || undefined : undefined}>
         <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={nome || 'a Produção'} ehClaquete={ehAClaquete(c.claquete, apelido)} itens={itensDoMenu}>
           <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>
             {/* as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora */}
@@ -424,7 +428,7 @@ function IdentidadeDoCard({ c, forma: { itensDoMenu, comoNome, mudou } }: { c: C
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {atracaoAVista(c) && <span className="prod-atracao">{atracaoAVista(c)}</span>}
+      {atracaoAVista(c) && <span {...DO_CARD} className="prod-atracao">{atracaoAVista(c)}</span>}
     </>
   );
 }
@@ -496,7 +500,7 @@ function CardDoHoje({ c, hoje, acoes, abrir, extra, como, forma }: PropsDoCard) 
       {listaDeArtes}
       {/* o prazo (#222), só quando existe (#217: sem o "sem prazo" e sem a exibição, que ficam no card aberto) */}
       {((artes && !listaDeArtes) || temPrazoAVista(c) || depoisDoPrazo) && (
-        <span className="prod-linha">
+        <span {...DO_CARD} className="prod-linha">
           {artes && !listaDeArtes && <span className="prod-artes">{artes}</span>}
           <span className="prod-quando">
             <PrazoDoCardNaTela c={c} hoje={hoje} />

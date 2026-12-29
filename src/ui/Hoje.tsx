@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TituloDaPagina } from './TituloDaPagina';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, lerSemanaDaPauta, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
 import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
@@ -13,7 +13,7 @@ import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
-import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora, segundaDaSemana, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
@@ -46,7 +46,10 @@ import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
 import { EscolherDestino } from './ColunaDaPauta';
-import { turnoEscrito } from './pecasDaPauta';
+import { diaCurto } from './ListaParaEscalar';
+import { useAoMudar } from './aoVivo';
+import { useFocoDepoisDaAcao } from './focoDoItem';
+import { turnoEscrito, comAEditadaPelasVersoes, ReaparicaoDaClaquete, ReaparicoesDaPauta, useReleitura } from './pecasDaPauta';
 import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
@@ -583,6 +586,33 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
+/** As claquetes editadas do dia da pauta, pelo card: a leitura e a regra da Pauta (#407: com versões, só com todas
+    montadas). Desligado, não lê nada. */
+function useEditadasDoDia(dia: string, ligado: boolean) {
+  const [linhas, setLinhas] = useState<LinhaDaPauta[]>([]);
+  const ler = useCallback(() => {
+    if (!ligado) return;
+    // sem a pauta, o item fica sem a marca; a próxima releitura tenta de novo
+    void lerSemanaDaPauta(segundaDaSemana(dia, dia)).then((s) => setLinhas(s.linhas.filter((l) => l.dia === dia)), () => {});
+  }, [dia, ligado]);
+  useEffect(() => ler(), [ler]);
+  useReleitura(ler);
+  useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
+  return new Map(linhas.map(comAEditadaPelasVersoes).flatMap((l) => (l.editada && l.producoes?.[0] ? [[l.producoes[0].id, l] as const] : [])));
+}
+
+const A_MAO: ReaparicaoNaPauta = { tipo: 'editada', aMao: true };
+
+/** A "editada" da Pauta (a `ReaparicaoDaClaquete`) no item do Hoje. */
+function EditadaNoHoje({ linha }: { linha: LinhaDaPauta | undefined }) {
+  if (!linha) return null;
+  return (
+    <ReaparicoesDaPauta.Provider value={new Map([[linha.id, A_MAO]])}>
+      <ReaparicaoDaClaquete linha={linha} />
+    </ReaparicoesDaPauta.Provider>
+  );
+}
+
 export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irDoBlocoPendencias, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irDoBlocoPendencias?: IrDoBlocoPendencias; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
@@ -602,6 +632,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const temOAprovar = doTrabalho.includes('aprovar');
   const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOBlocoPendencias || temONoAr || temOAprovar;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
+  const pagina = useRef<HTMLElement>(null);
+  useFocoDepoisDaAcao(pagina);
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   // o que é da pauta segue o dia dela, que vira às 6h; a data do alto, os prazos e a exibição, o calendário
   const [hojeDaPauta, setHojeDaPauta] = useState(() => diaDaPautaAgora());
@@ -609,6 +641,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   // espera publicar
   const comOEscalar = doTrabalho.includes('escalar') && ehDemonstracao();
   const paraEscalar = useParaEscalarNoHoje(hojeDaPauta, comOEscalar);
+  // B3: a "editada" da Minha pauta é a mesma da Pauta, pela mesma regra
+  const editadas = useEditadasDoDia(hojeDaPauta, temOsDoEditor);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
   // #297: o card apagado no card aberto sai na hora (e das contagens), antes da releitura
@@ -975,6 +1009,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             <span className="pauta-producao" data-etapa={c.etapa}>
               <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[c.etapa]}</span>
             </span>
+            {!dia && <EditadaNoHoje linha={editadas.get(c.id)} />}
             {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hojeDaPauta)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
           </>
         ),
@@ -1110,7 +1145,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                         id={`escalar-${l.c.chave}`}
                         titulo={<span className="prod-claquete"><NomeDaClaquete naPauta daProducao nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
                         estado={l.c.etapa}
-                        botao={destinos.length > 0 && <EscolherDestino titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
+                        botao={destinos.length > 0 && <EscolherDestino titulo={`Pôr ${l.c.claquete} em…`} nota={diaCurto(hoje)} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
                       >
                         <span className="hoje-resumo-n">
                           {ROTULO_DA_ETAPA_NA_PAUTA[l.c.etapa]}
@@ -1384,7 +1419,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       <PrazoNaTela.Provider value={prazo.definir}>
         <div className="pagina hoje">
           {topo}
-          <main className="hoje-pagina">
+          <main className="hoje-pagina" ref={pagina}>
             <div className="hoje-cabeca">
               <TituloDaPagina aoLado={minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}>
                 Hoje

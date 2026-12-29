@@ -19,6 +19,15 @@
   width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; max-height: 220px; padding: 8px 10px; border: 1px solid var(--regua-forte);
   border-radius: 8px; background: var(--papel); color: var(--tinta); font: 14px/1.45 var(--sans); overflow-wrap: anywhere;
 }
+/* o aparelho deitado, com o teclado: sobram poucos px, e o campo encolhe para caber inteiro acima do pé */
+@media (max-height: 500px) {
+  :root[data-teclado] .escrita-balao-reprovar.folha-que-sobe { padding-block: 6px; }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo textarea { min-height: 0; height: 40px; }
+  /* o título, o rótulo e a dica saem da vista (os nomes do balão e do campo ficam): nada fica cortado ao meio */
+  :root[data-teclado] .escrita-balao-reprovar.folha-que-sobe .cfg-escolher-titulo { display: none; }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo p { display: none; }
+}
 .escrita-reprovar-corpo p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--tinta3); }
 .escrita-reprovar-pe { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: 2px 8px 4px; padding-top: 8px; border-top: 1px solid var(--regua); }
 
@@ -47,7 +56,10 @@
   margin: 62px auto 12px; padding: 12px 18px; box-shadow: var(--sombra-menu);
 }
 @media (max-width: 600px) {
-  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: 62px; margin-top: 58px; max-width: calc(100% - 24px); }
+  /* no celular, sem vazio em cima: a faixa no alto, as ferramentas logo abaixo (também ao rolar) e a folha em seguida */
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: calc(6px + env(safe-area-inset-top, 0px)); margin-top: 6px; max-width: calc(100% - 24px); }
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha ~ .escrita { padding-top: 0; }
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha ~ .escrita .dock-faixa-caixa { top: calc(var(--alto-da-faixa, 0px) + 12px + env(safe-area-inset-top, 0px)); margin-inline: 12px; border-radius: 14px; }
   .faixa-mudancas { margin-left: auto; }
 }
 
@@ -68,6 +80,6 @@
 
 /* no celular, o Reprovar e o Aprovar na barra do polegar, encostada no pé (na Folha não há o rodapé dos números); o
    texto não passa por baixo dela */
-.barra-do-polegar.polegar-do-aprovador { bottom: 0; gap: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+.barra-do-polegar.polegar-do-aprovador { bottom: 0; gap: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
 .barra-do-polegar.polegar-do-aprovador .botao { flex: 1; min-height: 44px; justify-content: center; }
 body:has(.polegar-do-aprovador) .pagina-escrita.modo-folha .escrita { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }

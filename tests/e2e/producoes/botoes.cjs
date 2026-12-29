@@ -1,7 +1,7 @@
 // Os botões, o arrastar e desfazer e o recolher.
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, chegouNaColuna, comAColunaAberta, contas, designersDe, diasDaPraca, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { CHEFE, COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, chegouNaColuna, comAColunaAberta, contas, designersDe, diasDaPraca, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
@@ -165,6 +165,20 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(rui.erros, []);
   await rui.ctx.close();
   console.log('ok: sem a ligação com o designer: a tela sem os botões, com a explicação');
+
+  // o administrador sem designer: o link do aviso na cor do app, não no azul do navegador
+  const chefe = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: CHEFE });
+  const link = chefe.p.locator('.prod-sem-ligacao a', { hasText: 'Configuração · Pessoas' });
+  const cores = await link.evaluate((a) => {
+    const prova = document.body.appendChild(document.createElement('span'));
+    prova.style.color = 'var(--ultra-tinta)';
+    const app = getComputedStyle(prova).color;
+    prova.remove();
+    return { link: getComputedStyle(a).color, app };
+  });
+  assert.equal(cores.link, cores.app, 'o link na cor do app');
+  await capturar(chefe.p, '07b-producoes-admin-sem-ligacao');
+  await chefe.ctx.close();
 }
 
 async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) {

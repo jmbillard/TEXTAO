@@ -1111,7 +1111,11 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
    fileira): rola por dentro, dentro do raio (o recuo do raio em cima e embaixo, e a barra nunca passa pela curva) */
 .cfg-escolher.no-pe { display: flex; flex-direction: column; padding: 14px 0; }
 .cfg-escolher.ao-lado { display: flex; flex-direction: column; padding: 8px 0; }
-.cfg-escolher:is(.no-pe, .ao-lado) > .cfg-escolher-rolagem { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px; }
+.cfg-escolher-rolagem, .cfg-escolher-pe { display: contents; }
+.cfg-escolher[data-com-teto] { display: flex; flex-direction: column; }
+.cfg-escolher:is(.no-pe, .ao-lado, [data-com-teto]) > .cfg-escolher-rolagem { display: block; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.cfg-escolher:is(.no-pe, .ao-lado, [data-com-teto]) > .cfg-escolher-pe { display: block; flex: none; }
+.cfg-escolher:is(.no-pe, .ao-lado) > :is(.cfg-escolher-rolagem, .cfg-escolher-pe) { padding: 0 8px; }
 /* #460: a folha de opções que sobe do pé da tela, no celular (a duração e a classificação da claquete da escrita) */
 .cfg-escolher.folha-que-sobe { border-radius: 18px; animation: folha-que-sobe var(--medio) var(--suave); }
 @keyframes folha-que-sobe { from { opacity: 0; transform: translateY(24px); } }

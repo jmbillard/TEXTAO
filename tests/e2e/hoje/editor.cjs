@@ -287,6 +287,17 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.press('Escape');
       await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
       ok('o clique no item abre o card aberto universal, com o "Entregar" da edição');
+      // entregue no card, a claquete diz "editada" na Minha pauta, como na Pauta
+      assert.equal(await item(p, 'pauta', 'Cozinha').locator('.pauta-reaparicao').count(), 0);
+      await item(p, 'pauta', 'Cozinha').locator('.prod-claquete').click();
+      await card.locator('.cu-entregar-edicao').first().click();
+      await card.locator('.cu-entregar-edicao[aria-pressed="true"]').waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+      await item(p, 'pauta', 'Cozinha').locator('.pauta-reaparicao', { hasText: 'editada' }).waitFor();
+      assert.equal(await item(p, 'pauta', 'Show').locator('.pauta-reaparicao').count(), 0, 'só a entregue');
+      ok('a claquete entregue diz "editada" na Minha pauta, como na Pauta');
+      await capturar(p, 'hoje-editor-editada-computador-claro');
       await coerente(p, 'os dois sem repetir');
       assert.deepEqual(erros, []);
       await ctx.close();

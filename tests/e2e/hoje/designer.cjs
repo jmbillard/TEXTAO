@@ -556,6 +556,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await desfazerNaCaixinha(p);
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(600);
+      // pelo teclado, o foco não volta ao começo da página: vai ao card vizinho no Chegou
+      const outro = await p.locator('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card', { hasNot: p.locator('.prod-claquete', { hasText: 'Show da Noite' }) }).first().getAttribute('data-producao');
+      await p.locator(show).getByRole('button', { name: 'Produzir' }).focus();
+      await p.keyboard.press('Enter');
+      await p.waitForFunction((id) => document.activeElement?.closest('[data-bloco="chegou"] [data-producao]')?.getAttribute('data-producao') === id, outro, { timeout: 5000 });
+      ok('o Produzir pelo teclado leva o foco ao card vizinho');
+      await desfazerNaCaixinha(p);
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.waitForTimeout(600);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -752,6 +761,48 @@ async function rodar({ soOsEstilos = false } = {}) {
     ok('o Clássico claro: as checagens de coerência e nada vaza');
 
     /* ---------- 8. o celular ---------- */
+    // a etiqueta da campanha no item não rouba o toque da claquete; no meio dela, o toque é dela
+    {
+      const comoLia = (caminho, corpo) => fetch(`${s.api}${caminho}`, { method: 'POST', headers: h(LIA), body: JSON.stringify(corpo) }).then((r) => r.json());
+      const { campanha } = await comoLia('/campanhas', { nome: 'Fim de Ano' });
+      // no Chegou, o card é o item com a etiqueta
+      const producoes = [s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Rio Verão%').id];
+      await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: true });
+      // com a atração ao lado da claquete, a etiqueta desce para baixo dela
+      s.db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('Cozinha de Vó', producoes[0]);
+      const { ctx, p, erros } = await abrir(b, s, { celular: true });
+      const item = p.locator('.prod-card.item', { has: p.locator('.campanha-abrir') }).first();
+      await item.scrollIntoViewIfNeeded();
+      await capturar(p, 'hoje-designer-celular-campanha', false);
+      // o clique só é anotado, nada abre
+      await p.evaluate(() => window.addEventListener('click', (e) => (e.preventDefault(), e.stopImmediatePropagation(), (window.tocado = e.target.closest('.campanha') ? 'campanha' : 'card')), true));
+      const tocar = async (x, y) => (await p.touchscreen.tap(x, y), p.evaluate(() => window.tocado));
+      const nome = await item.locator('.prod-claquete').boundingBox();
+      const pilula = await item.locator('.campanha').boundingBox();
+      assert.ok(pilula.y >= nome.y + nome.height - 1, 'a etiqueta fica embaixo da claquete');
+      for (const fx of [0.1, 0.4, 0.7])
+        for (const fy of [0.2, 0.6, 0.95]) assert.equal(await tocar(nome.x + nome.width * fx, nome.y + nome.height * fy), 'card', `o toque em ${fx}x${fy} do nome da claquete`);
+      assert.equal(await tocar(pilula.x + pilula.width / 2, pilula.y + pilula.height / 2), 'campanha', 'o toque na etiqueta');
+      // com duas campanhas, a pílula e o "+N" no mesmo centro
+      const { campanha: outra } = await comoLia('/campanhas', { nome: 'Verão' });
+      await comoLia(`/campanhas/${outra.id}/producoes`, { producoes, liga: true });
+      await p.reload();
+      const fileira = item.locator('.campanhas.compacta');
+      await fileira.locator('.campanha-mais').waitFor();
+      await fileira.scrollIntoViewIfNeeded();
+      await capturar(p, 'hoje-designer-celular-duas-campanhas', false);
+      const desalinho = await fileira.evaluate((e) => {
+        const centro = (s) => e.querySelector(s).getBoundingClientRect().top + e.querySelector(s).getBoundingClientRect().height / 2;
+        return Math.abs(centro('.campanha') - centro('.campanha-mais'));
+      });
+      assert.ok(desalinho < 0.6, `a pílula e o "+N" no mesmo centro (${desalinho})`);
+      await comoLia(`/campanhas/${outra.id}/producoes`, { producoes, liga: false });
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: false });
+      s.db.prepare('UPDATE producoes SET atracao = NULL WHERE id = ?').run(producoes[0]);
+      ok('no celular, o toque no nome da claquete é do card, e o na etiqueta, da campanha');
+    }
     for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
       const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
       await noBloco(p, 'meus').first().waitFor();

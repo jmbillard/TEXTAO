@@ -24,7 +24,7 @@ function ui(...nomes) {
  */
 const TELAS = {
   hoje: {
-    fontes: ui('Hoje', 'GrupoDoHoje', 'SuaSemana', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala'),
+    fontes: ui('Hoje', 'GrupoDoHoje', 'SuaSemana', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala', 'focoDoItem'),
     baterias: ['hoje', 'usabilidade'],
   },
   producoes: {
@@ -101,7 +101,7 @@ const TELAS = {
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
-    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'focoDoItem', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao'),
+    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao', 'focoDoItem'),
     baterias: ['pendencias', 'pendencias-atracoes', 'pendencias-producoes', 'juntar-cards'],
   },
   vitrine: {

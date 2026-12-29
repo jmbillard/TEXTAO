@@ -14,6 +14,13 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { porProducoes } from './fixtures/producoes-falsas';
+import { editorDoNome, foraNaPauta, quemPodeFaltar } from '../src/modelo/ausencias';
+// @ts-expect-error módulo JS sem tipos
+import { criarArmazemDosCadastros } from '../servidor/cadastro-do-promeiro.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarEscala } from '../servidor/escala.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarAusencias } from '../servidor/ausencias.mjs';
 
 const SEXTA = '2026-11-27';
 const SABADO = '2026-11-28';
@@ -188,5 +195,69 @@ describe('montar a pauta: ausências com período (#128)', () => {
   it('nada foi ao Teable', () => {
     expect(escritas).toEqual([]);
     expect(teable.estado.pedidos.every((p: string) => p.startsWith('GET '))).toBe(true);
+  });
+});
+
+describe('de quem é o nome escrito na ausência', () => {
+  const EDITORES = ['Rui Bastos', 'Ana Lima', 'Ana Paz'];
+  it('o nome da lista e o primeiro nome que só um tem casam, sem caixa nem acento', () => {
+    expect(editorDoNome('rui bastos', EDITORES)).toBe('Rui Bastos');
+    expect(editorDoNome(' Rúi ', EDITORES)).toBe('Rui Bastos');
+  });
+  it('o nome de ninguém, o de dois e o pedaço de um nome não são de ninguém', () => {
+    for (const nome of ['Fulano', 'Ana', 'Ru', 'Rui Ba', '']) expect(editorDoNome(nome, EDITORES)).toBe('');
+  });
+  it('sem a lista, vale o escrito', () => expect(editorDoNome(' Rui ', [])).toBe('Rui'));
+  it('a forma do xará ("Ana L.", com ou sem o ponto) casa quando só um bate', () => {
+    for (const nome of ['Ana L.', 'ana l', 'Ana P.']) expect(editorDoNome(nome, EDITORES)).toMatch(/^Ana (Lima|Paz)$/);
+    expect(editorDoNome('Ana L.', [...EDITORES, 'Ana Luz'])).toBe('');
+  });
+  it('quem está na escala sem estar no cadastro também pode faltar; o primeiro nome de alguém do cadastro não entra', () => {
+    expect(quemPodeFaltar(EDITORES, ['Zeca Moura', 'Rui', 'ana lima', 'Zeca Moura', ''])).toEqual([...EDITORES, 'Zeca Moura']);
+    expect(editorDoNome('Zeca', quemPodeFaltar(EDITORES, ['Zeca Moura']))).toBe('Zeca Moura');
+  });
+});
+
+describe('a ausência antiga, guardada só com o primeiro nome', () => {
+  const montar = () => {
+    const db = abrirBanco(':memory:');
+    criarEscala(db);
+    const armazem = criarArmazemDosCadastros(db);
+    for (const editor of ['Rui Bastos', 'Ana Lima', 'Ana Paz']) armazem.criar('editores', { editor });
+    const antigas = criarAusencias(db);
+    const lidas = criarAusencias(db, { editores: () => armazem.registros('editores').map((l: { f: { editor: string } }) => l.f.editor) });
+    db.prepare("INSERT INTO escala_dias (dia, estado, gravado_por, gravado_em) VALUES (?, 'rascunho', '', '')").run(SEXTA);
+    db.prepare("INSERT INTO escala_posicoes (id, dia, turno, ordem, editor, horario) VALUES ('p-1', ?, 'tarde', 0, 'Rui Bastos', '')").run(SEXTA);
+    const guardadas = () => db.prepare('SELECT editor FROM escala_ausencias ORDER BY em').all().map((l: { editor: string }) => l.editor);
+    const editorDaPosicao = () => (db.prepare("SELECT editor FROM escala_posicoes WHERE id = 'p-1'").get() as { editor: string }).editor;
+    return { antigas, lidas, guardadas, editorDaPosicao };
+  };
+  const folga = (editor: string) => ({ editor, tipo: 'folga', de: SEXTA, ate: SEXTA, observacao: '' });
+
+  it('é lida pelo nome do cadastro, sem regravar; marcar de novo pelo nome completo não conta duas vezes', () => {
+    const { antigas, lidas, guardadas, editorDaPosicao } = montar();
+    antigas.marcar(folga('Rui'), CHEFE);
+    expect(lidas.noPeriodo(SEXTA, SEXTA).map((a: Ausencia) => a.editor)).toEqual(['Rui Bastos']);
+    expect(lidas.onde('Rui', SEXTA, SEXTA)).toEqual([{ dia: SEXTA, turnos: ['tarde'], publicado: false }]);
+    expect(guardadas()).toEqual(['Rui']);
+    // a posição que a ausência antiga não esvaziou fica como foi gravada; marcar pelo nome completo a deixa vaga
+    expect(editorDaPosicao()).toBe('Rui Bastos');
+    lidas.marcar(folga('Rui Bastos'), CHEFE);
+    expect(editorDaPosicao()).toBe('');
+    expect(lidas.painel(SEXTA, SEXTA).fora.map((a: Ausencia) => a.editor)).toEqual(['Rui Bastos']);
+  });
+
+  it('com duas no mesmo dia, a coluna "Ausentes" e a Pauta dizem o mesmo motivo: o da primeira', () => {
+    const { lidas } = montar();
+    lidas.marcar(folga('Rui Bastos'), CHEFE);
+    lidas.marcar({ ...folga('Rui Bastos'), tipo: 'licenca' }, CHEFE);
+    expect(lidas.painel(SEXTA, SEXTA).fora.map((a: Ausencia) => a.tipo)).toEqual(['folga']);
+    expect(foraNaPauta(lidas.noPeriodo(SEXTA, SEXTA), [SEXTA], true).map((f) => f.motivo)).toEqual(['folga']);
+  });
+
+  it('com dois possíveis, fica como está', () => {
+    const { antigas, lidas } = montar();
+    antigas.marcar(folga('Ana'), CHEFE);
+    expect(lidas.noPeriodo(SEXTA, SEXTA).map((a: Ausencia) => a.editor)).toEqual(['Ana']);
   });
 });

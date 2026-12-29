@@ -42,6 +42,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]', fogo_das_artes = '{}', ia_das_artes = '{}', atracao = NULL, prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Novela Sinfonia%'").run();
   for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
+    // a volta escura herdava os eventos da clara: o palco começa com a Festa sem linha do tempo
+    db.prepare("DELETE FROM eventos WHERE producao_id IN (SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%')").run();
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
     await festa.waitFor();
