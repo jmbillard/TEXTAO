@@ -296,6 +296,27 @@ async function naDemonstracao(b) {
         assert.ok(pe.length === 2 && pe.every((x) => Math.abs(x - linha) < 0.5), `menu do perfil, ${tela.viewport.width}: o Recomeçar e o Sair na coluna do texto das linhas (${linha}, ${pe})`);
       });
     ok('10. o pé do menu do perfil na coluna do texto das linhas com ícone');
+    await na('teo.arantes', '#/designer/producoes', '.prod-claquete', { viewport: { width: 1440, height: 900 } }, async (p) => {
+      await p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+      const mais = p.locator('.card-aberto .cu-mais-acoes');
+      for (const aberto of [1, 0, 1, 0]) {
+        await mais.click();
+        await p.waitForTimeout(300);
+        assert.equal(await p.locator('[role="menu"]').count(), aberto, `o clique no "···" ${aberto ? 'abre' : 'fecha'} o menu`);
+      }
+      // o Esc que só cancela o acento em composição não fecha a busca nem o balão
+      const compondo = () => p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })));
+      for (const [abre, aberto] of [['.campanhas-do-card > .cu-mais', '.pa-menu-campanha input'], ['.cu-pessoas > .cu-mais', '.cfg-escolher:not([inert])']]) {
+        await p.locator(`.card-aberto ${abre}`).first().click();
+        await p.locator(aberto).waitFor();
+        await compondo();
+        await p.waitForTimeout(300);
+        assert.equal(await p.locator(aberto).count(), 1, `o Esc de um acento não fecha ${aberto}`);
+        await p.keyboard.press('Escape');
+        await p.locator(aberto).waitFor({ state: 'detached' });
+      }
+    });
+    ok('10. no card, o "···" fecha o menu dele e o Esc de um acento não fecha nada');
     await na('teo.arantes', '#/designer', '.ficha', { viewport: { width: 1440, height: 900 } }, async (p) => {
       await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
       await p.locator('.lado .claquete').waitFor();

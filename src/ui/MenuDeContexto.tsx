@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Icone, type NomeIcone } from "./icones";
-import { useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from "./porCima";
+import { engolirOClique, useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from "./porCima";
 import { focaveis } from "./prenderOTab";
 import { usePeDaTela } from "./tecladoNaTela";
 
@@ -160,8 +160,12 @@ export function MenuDeContexto({
   }, [x, y, yEmbaixo, alinhar, solto, paraCima, folhaDeBaixo, peDaJanela]);
   useEffect(() => {
     if (lista || !fechar) return;
-    const fora = (e: PointerEvent) =>
-      !caixa.current?.contains(e.target as Node) && fechar();
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as Element;
+      if (caixa.current?.contains(alvo)) return;
+      if (alvo.closest('[aria-haspopup="menu"][aria-expanded="true"]')) engolirOClique();
+      fechar();
+    };
     // o Tab sai do menu pela ponta e segue a partir de quem abriu, como se o menu não estivesse no caminho; o Shift+Tab volta
     // a quem abriu
     const sairNoTab = (e: KeyboardEvent) => {

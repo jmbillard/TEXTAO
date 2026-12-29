@@ -15,6 +15,21 @@ export function algoAbertoPorCima(balao: 'ativo' | 'escrevendo' | 'nenhum' = 'at
   return [...document.querySelectorAll(camada)].some((el) => el.getClientRects().length > 0);
 }
 
+/** O clique do toque que já fechou o que estava aberto: ele não chega ao botão, que abriria de novo (#509). */
+export function engolirOClique() {
+  const engolir = (c: Event) => {
+    c.stopPropagation();
+    c.preventDefault();
+    soltar();
+  };
+  const soltar = () => {
+    window.removeEventListener('click', engolir, true);
+    clearTimeout(t);
+  };
+  const t = setTimeout(soltar, 600);
+  window.addEventListener('click', engolir, true);
+}
+
 /** O clique caiu dentro de algo aberto por cima (o menu, a lista de escolha, o diálogo): não conta como clique fora. */
 export const naCamadaDeCima = (alvo: EventTarget | null) => alvo instanceof Element && !!alvo.closest(CAMADA);
 

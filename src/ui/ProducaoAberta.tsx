@@ -371,7 +371,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [menuDoCard, setMenuDoCard] = useState<{ x: number; y: number } | null>(null);
   const maisAcoes = useRef<HTMLButtonElement>(null);
   // o clique no "…" com o menu aberto fecha (o menu já fechou no pointerdown, fora dele): não abre de novo
-  const menuAbertoNoToque = useRef(false);
   const cardAgora = useRef(card);
   cardAgora.current = card;
   const mudou = (c: CardDaProducao) => {
@@ -880,7 +879,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const semCaminhos = caminhosVazios({ atracao: card.atracao ?? '', pastas: lida?.pastas ?? null, ajuste: lida?.ajusteDosCaminhos }).length === 3;
   /** O Esc fecha primeiro o balão ou o campo aberto, depois o card. */
   const escDoMenu = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Escape' || !menu) return;
+    if (e.key !== 'Escape' || !menu || e.nativeEvent.isComposing) return;
     e.preventDefault();
     e.stopPropagation();
     fecharMenu();
@@ -1558,11 +1557,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           <div className="cu-cab-botoes">
             <BotaoDaConversa conversa={conversa} />
             {itensDoMenu.length > 0 && (
-              <button ref={maisAcoes} type="button" className="cu-botao-icone cu-mais-acoes" aria-haspopup="menu" aria-expanded={!!menuDoCard} aria-label="Mais ações" title="Mais ações" onPointerDown={() => (menuAbertoNoToque.current = !!menuDoCard)} onClick={(e) => {
+              <button ref={maisAcoes} type="button" className="cu-botao-icone cu-mais-acoes" aria-haspopup="menu" aria-expanded={!!menuDoCard} aria-label="Mais ações" title="Mais ações" onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
-                const estavaAberto = menuAbertoNoToque.current || !!menuDoCard;
-                menuAbertoNoToque.current = false;
-                setMenuDoCard(estavaAberto ? null : { x: r.right, y: r.bottom + 6 });
+                setMenuDoCard(menuDoCard ? null : { x: r.right, y: r.bottom + 6 });
               }}>
                 <Icone nome="reticencias" tam={17} traco={2.8} />
               </button>

@@ -4,7 +4,7 @@ import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
-import { BALAO_DE_ESCOLHER, useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from './porCima';
+import { BALAO_DE_ESCOLHER, engolirOClique, useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from './porCima';
 import { focaveis, prenderOTab } from './prenderOTab';
 import './configuracao.css';
 
@@ -46,24 +46,15 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
         const x = ancora.left + ancora.width / 2;
         const y = ancora.top + ancora.height / 2;
         if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) {
-          const engolir = (c: Event) => {
-            c.stopPropagation();
-            c.preventDefault();
-            soltar();
-          };
-          const soltar = () => {
-            window.removeEventListener('click', engolir, true);
-            clearTimeout(t);
-          };
-          const t = setTimeout(soltar, 600);
-          window.addEventListener('click', engolir, true);
+          engolirOClique();
           if (ancoraFica) return;
         }
       }
       fecharAgora.current();
     };
-    // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fecharAgora.current();
+    // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele. O que
+    // cancela um acento em composição é do campo
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !e.isComposing && !temBalaoPorCima(caixa.current) && fecharAgora.current();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
     return () => {
