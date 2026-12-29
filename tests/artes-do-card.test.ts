@@ -543,7 +543,14 @@ describe('quem pode nas artes', () => {
     expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Caio Prates', designers: ['Lia Moraes'] }).mexer).toBe(false);
   });
 
-  it('mudar (apagar, o fogo, incluir, apontar): quem atribui arte com a ligação de designer, ou o designer do card', () => {
+  it('a complexidade e o uso de IA: quem atribui arte (com ou sem a ligação de designer) ou o designer do card', () => {
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: [] }).marcas).toBe(true);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Lia Moraes', designers: ['Lia Moraes'] }).marcas).toBe(true);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Caio Prates', designers: ['Lia Moraes'] }).marcas).toBe(false);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: ['Lia Moraes'], edita: true }).marcas).toBe(false);
+  });
+
+  it('mudar (apagar, incluir, apontar): quem atribui arte com a ligação de designer, ou o designer do card', () => {
     // o administrador sem a ligação de designer mexe, mas não muda
     expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: [] })).toMatchObject({ mexer: true, mudar: false });
     expect(quemPodeNasArtes({ podeAtribuir: true, voce: 'Caio Prates', designers: [] })).toMatchObject({ mexer: true, mudar: true });

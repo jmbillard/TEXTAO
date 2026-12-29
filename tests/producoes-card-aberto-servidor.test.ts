@@ -821,7 +821,7 @@ describe('o uso de IA das artes, pelo caminho do fogo (#548)', () => {
     expect(metaDe(db, 'rotNovela').complexidade).toBeUndefined();
   });
 
-  it('com as permissões do fogo: quem não é do card, não; a designer do card, sim; a Entregue, não muda', async () => {
+  it('com as permissões do fogo: quem não é do card, não; a designer do card, sim; a Entregue muda como as outras', async () => {
     const r = await preparado();
     darPapel(r.db, 'ana@empresa.com', 'redator');
     darPapel(r.db, 'caio@empresa.com', 'redator');
@@ -830,8 +830,8 @@ describe('o uso de IA das artes, pelo caminho do fogo (#548)', () => {
     expect((await r.pedir('ia', { producao: r.novela, arte: 'HOJE' })).status).toBe(200);
     r.db.prepare("UPDATE producoes SET etapa = 'entregue' WHERE id = ?").run(r.novela);
     const entregue = await r.pedir('ia', { producao: r.novela, arte: 'HOJE' });
-    expect(entregue.status).toBe(409);
-    expect((await entregue.json()).erro).toMatch(/uso de IA/);
+    expect(entregue.status).toBe(200);
+    expect((await r.pedir('ia', { producao: r.novela, arte: 'HOJE' }, caio)).status).toBe(403);
   });
 });
 

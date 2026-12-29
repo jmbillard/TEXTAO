@@ -30,6 +30,7 @@ import { criarArmazemDosCadastros, vocabularioDoCadastro } from './cadastro-do-p
 import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { mudancaValida, mudarOsTrechos } from '../src/modelo/trechosDaDecupagem.ts';
 import { criarAcervo } from './acervo.mjs';
+import { criarMarcasNoAcervo } from './marcas-no-acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
@@ -111,6 +112,7 @@ import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { marcarOsTrechosNaSala } from './arte-na-sala.mjs';
 import { NIVEIS, guardado, nivelDaArte } from './marcas-das-artes.mjs';
 import { dicasNoCard, origemDaArte } from '../src/modelo/copiaDasArtes.ts';
+import { semOTipo } from '../src/modelo/arteNoTexto.ts';
 import { andamentoDaArte, docParaAFila, envioDaAprovacao, escritoComAsMarcas, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
@@ -639,7 +641,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, esperaDoAcervo = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
   // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
   // o PROMEIRO_TEMPOS posto
   const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
@@ -784,6 +786,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
   const producoes = criarProducoes(db, { marcarNoRoteiro, membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
+  // a complexidade e o uso de IA mudados no card vão também ao acervo que ele já levou
+  const marcasDoAcervo = criarMarcasNoAcervo(db, {
+    acervo: () => acervo,
+    // o envio que ainda não foi, ou os cards de filme no meio da passada deles
+    aindaVaiEntrar: (card) => registrandoFilmes || !!db.prepare("SELECT 1 FROM envios WHERE card_id = ? AND estado = 'enviado' AND artes_novas IS NOT NULL AND acervo_em IS NULL").get(card),
+    espera: esperaDoAcervo,
+  });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar, entregar e voltar para a Entrada (o Sair do card e o Reabrir, #567) pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -2796,6 +2805,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     conteudo: db.prepare('UPDATE roteiros SET meta = ?, doc = ?, n_artes = ?, atualizado_em = ? WHERE id = ?'),
     // o fogo da arte pela janela do After (#147): só a meta muda
     soMeta: db.prepare('UPDATE roteiros SET meta = ?, atualizado_em = ? WHERE id = ?'),
+    // a marca na Produção já Entregue não muda a data do Roteiro (a ordem da Fila e o que conta os recentes dela)
+    soMetaSemData: db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?'),
     revisou: db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?'),
     versoesLidas: db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?'),
     limparYdoc: db.prepare('UPDATE roteiros SET ydoc = NULL WHERE id = ?'),
@@ -3260,9 +3271,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * pelo mesmo caminho.
    * @returns { antes, depois } (os níveis), ou null sem o roteiro
    */
-  function fogoNoRoteiro(id, chave, { nivel: desejado = null, gravar = true, seVago = false, marca = 'fogo' } = {}) {
+  function fogoNoRoteiro(id, chave, { nivel: desejado = null, gravar = true, seVago = false, marca = 'fogo', semData = false } = {}) {
     const { campo, noNivel, marcada } = MARCAS_NO_ROTEIRO[marca];
-    const lidas = marcasDaMeta(id, campo);
+    const lidas = marcasDaMeta(id, campo, { semData });
     if (!lidas) return null;
     const { marcas } = lidas;
     // #174: o fogo que passa da Produção não pisa no que o Roteiro já marcou
@@ -3275,10 +3286,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A meta do Roteiro como a revisão a vê agora (#598): a do banco com a do documento compartilhado por cima (o da sala
    * aberta ou o guardado, quando ele tem metadados), e o texto guardado. `gravar(parte)` junta só as chaves de `parte`
    * (undefined apaga) na meta do banco e no mapa "meta" do documento, numa transação: o resto do que quem está com o
-   * roteiro aberto mudou fica como está. null sem o roteiro.
+   * roteiro aberto mudou fica como está. Com `semData`, a data do roteiro no banco fica a de antes. null sem o roteiro.
    * @returns { meta, banco, mapa (o do documento; null sem metadados nele), doc, gravar }
    */
-  function metaDoRoteiro(id) {
+  function metaDoRoteiro(id, { semData = false } = {}) {
     const linha = q.um.get(id);
     if (!linha) return null;
     const banco = lerJSON(linha.meta, {});
@@ -3295,7 +3306,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (v === undefined) delete banco[k];
         else banco[k] = v;
       }
-      q.soMeta.run(JSON.stringify(banco), new Date().toISOString(), id);
+      if (semData) q.soMetaSemData.run(JSON.stringify(banco), id);
+      else q.soMeta.run(JSON.stringify(banco), new Date().toISOString(), id);
       if (!mapa) return;
       ydoc.transact(() => Object.entries(parte).forEach(([k, v]) => (v === undefined ? m.delete(k) : m.set(k, v))));
       // a sala aberta grava sozinha (o documento mudou); a fechada, aqui
@@ -3307,8 +3319,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * As marcas de um campo da meta do Roteiro (a `complexidade`, o `usoDeIa`): as do documento compartilhado, quando ele
    * tem metadados, ou as da meta no banco. `gravar(novas)` grava nos dois (null ou vazio apaga o campo). null sem o roteiro.
    */
-  function marcasDaMeta(id, campo) {
-    const lida = metaDoRoteiro(id);
+  function marcasDaMeta(id, campo, opcoes) {
+    const lida = metaDoRoteiro(id, opcoes);
     if (!lida) return null;
     const atual = (lida.mapa ?? lida.banco)[campo];
     const gravar = (novas) => lida.gravar({ [campo]: novas && Object.keys(novas).length ? novas : undefined });
@@ -4672,8 +4684,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const chave = daTarde ? `${f.card}|${f.filme}` : f.card;
         if (!saiu || !f.card || !artes.length || (daTarde && !f.filme) || q.filmeNoAcervo.get(chave)) continue;
         try {
-          const n = await acervo.registrar({ atracao: f.sessao, data: f.data, card: f.card, artes });
+          // a complexidade e o uso de IA que alguém marcou no card vão junto; a arte sem marca entra sem eles
+          const anotadas = marcasDoAcervo.anotadas(f.card);
+          const doCard = niveisNoAcervo(producoes.doRoteiro({ roteiro: null, card: f.card })?.id);
+          const marcadas = artes.map((texto) => {
+            const n = doCard.get(chaveDeArte(texto));
+            return n && (n.complexidade > 1 || n.usoDeIa) ? { texto, complexidade: n.complexidade > 1 ? n.complexidade : null, usoDeIa: n.usoDeIa } : texto;
+          });
+          const n = await acervo.registrar({ atracao: f.sessao, data: f.data, card: f.card, artes: marcadas });
           q.filmeFoiAoAcervo.run(chave, new Date().toISOString());
+          marcasDoAcervo.foram(anotadas);
           if (n) console.log(`[acervo] ${f.titulo}: ${n} ${n === 1 ? 'arte nova' : 'artes novas'} do card ${f.card}`);
         } catch (erro) {
           console.warn(`[acervo] não registrei o filme ${f.titulo}: ${erro instanceof Error ? erro.message : erro}`);
@@ -4690,6 +4710,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const andamentoDosFilmes = () => (avisoLigado(env) ? { doPROMeiro: (card) => producoes.andamentoDoCard(card) } : undefined);
   {
     const conferirFilmes = () => {
+      // as marcas que o acervo ainda não recebeu (o banco fora, o servidor reiniciado)
+      if (acervo.ligado && acervo.grava) void marcasDoAcervo.levar();
       if (!(trello.filmesProximos && acervo.ligado && acervo.grava)) return;
       void trello.filmesProximos(14, andamentoDosFilmes()).then(filmesNoAcervo).catch((e) => console.warn(`[filmes] ${e instanceof Error ? e.message : e}`));
     };
@@ -4751,15 +4773,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const esperando = semAtracaoNoAcervo.get(e.card_id);
         if (esperando && esperando.atracao === atracao && esperando.assinatura === assinatura) continue;
         try {
-          // as artes a produzir levam a complexidade; o envio guardado antes dela (texto, ou { texto, tipos }) entra com 1
-          // #548: o uso de IA é o de agora, na meta do Roteiro (o card aberto e a janela do After o marcam depois do envio);
-          // sem marca nela, o do envio
+          // a complexidade e o uso de IA são os de agora no card (o card aberto e a janela do After os marcam depois do
+          // envio); a arte que não está nele (ou sem Produção) leva os do Roteiro e, sem marca, os do envio
+          const anotadas = marcasDoAcervo.anotadas(e.card_id);
+          const doCard = niveisNoAcervo(producoes.doRoteiro({ roteiro: e.roteiro_id, card: e.card_id })?.id);
           const usoDeIa = usoDeIaDoRoteiro(e.roteiro_id);
           const artes = JSON.parse(e.artes_novas)
             .map((x) => (typeof x === 'string' ? { texto: x } : x))
-            .map((x) => ({ ...x, complexidade: nivelDeComplexidade(x?.complexidade), usoDeIa: nivelDeUsoDeIa(usoDeIa[chaveDeArte(String(x?.texto ?? ''))] ?? x?.usoDeIa) }));
+            .map((x) => {
+              const chave = chaveDeArte(String(x?.texto ?? ''));
+              return { ...x, ...(doCard.get(chave) ?? { complexidade: nivelDeComplexidade(x?.complexidade), usoDeIa: nivelDeUsoDeIa(usoDeIa[chave] ?? x?.usoDeIa) }) };
+            });
           const n = await acervo.registrar({ atracao, data: e.exibicao, card: e.card_id, artes });
           q.noAcervo.run(new Date().toISOString(), atracao, e.roteiro_id);
+          marcasDoAcervo.foram(anotadas);
+          void marcasDoAcervo.levar(e.card_id);
           semAtracaoNoAcervo.delete(e.card_id);
           if (n) console.log(`[acervo] ${atracao}: ${n} ${n === 1 ? 'arte nova' : 'artes novas'} do card ${e.card_id}`);
         } catch (erro) {
@@ -8321,7 +8349,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // edita chamadas inclui alteração (#234), e só isso
       // #364, #395: o designer do card mexe nas artes, no fogo e na atração do card dele, mesmo sem a permissão de
       // atribuir arte; os designers do card continuam pedindo a permissão. #541: o designer da arte é como as artes
-      const doCard = !pode(eu, 'producoes') && doCardAberto[1] !== 'designer' ? designerDoCard(eu, corpo.producao) : null;
+      // a complexidade e o uso de IA são do designer do card também quando ele atribui arte em outra praça
+      const dasMarcas = doCardAberto[1] === 'fogo' || doCardAberto[1] === 'ia';
+      const doCard = (dasMarcas || !pode(eu, 'producoes')) && doCardAberto[1] !== 'designer' ? designerDoCard(eu, corpo.producao) : null;
       const soAlteracao = !doCard && !pode(eu, 'producoes') && pode(eu, 'editar') && doCardAberto[1] === 'arte';
       if (!pode(eu, 'producoes') && !soAlteracao && !doCard) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
       // a praça (#203): mexer na Produção vale só nas praças da pessoa (o designer do card, no card dele)
@@ -8331,9 +8361,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       // quem só inclui alteração (o editor) assina com o nome do cadastro de editor, sem a ligação de designer
       const comoEditor = soAlteracao ? { nome: (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email, membro: '' } : null;
-      // #339: marcar a arte na lista é de quem atribui arte (o administrador também), mesmo sem a ligação de designer:
-      // assina com o nome da pessoa
-      const marca = doCardAberto[1] === 'arte' && ['marcar', 'desmarcar'].includes(corpo.acao) && pode(eu, 'producoes');
+      // #339: marcar a arte na lista, a complexidade e o uso de IA são de quem atribui arte (o administrador também), mesmo
+      // sem a ligação de designer: assina com o nome da pessoa
+      const marca = (dasMarcas || (doCardAberto[1] === 'arte' && ['marcar', 'desmarcar'].includes(corpo.acao))) && pode(eu, 'producoes');
       const comoQuemAtribui = marca ? { nome: eu.nome || eu.email, membro: '' } : null;
       const ctx = { trello, pracas, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
       const o = doCardAberto[1];
@@ -9816,6 +9846,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function fogoDaArte(j, nome, { nivel = null, gravar = true, marca = 'fogo' } = {}) {
     const chave = chaveDeArte(nome);
+    const semData = j.producao.etapa === 'entregue';
     const casas = casasDasMarcas(j);
     const origem = origemDaArte(j.artes.find((a) => chaveDeArte(a.nome) === chave)?.itens ?? [nome], producoes.origensDasArtes(j.producao.id) ?? {});
     // a arte com o nome de outra, ou que mostra o nível da arte do roteiro com outro nome: o clique não mexe no da outra
@@ -9827,7 +9858,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const doNome = casas.aParte[chave] ? [] : Object.keys(NIVEIS).filter((m) => guardado(casas, m, chave) !== null);
       producoes.porAParte(j.producao.id, chave, { ...casas.aParte[chave], ...Object.fromEntries(doNome.map((m) => [m, guardado(casas, m, chave)])), [marca]: depois });
       for (const m of doNome) {
-        if (j.producao.roteiroId) fogoNoRoteiro(j.producao.roteiroId, chave, { nivel: NIVEIS[m].semMarca, marca: m });
+        if (j.producao.roteiroId) fogoNoRoteiro(j.producao.roteiroId, chave, { nivel: NIVEIS[m].semMarca, marca: m, semData });
         producoes.soltarFogos(j.producao.id, chave, m);
       }
       return { antes, depois };
@@ -9835,10 +9866,40 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!j.producao.roteiroId) return producoes.fogoNaProducao(j.producao.id, chave, { nivel, gravar, marca });
     // o que a tela mostrava (o da Produção, sem marca no Roteiro) é o ponto de partida do clique
     const herdado = (marca === 'ia' ? j.ias : j.fogos)?.[chave];
-    if (herdado && gravar) fogoNoRoteiro(j.producao.roteiroId, chave, { nivel: herdado, seVago: true, marca });
-    const n = fogoNoRoteiro(j.producao.roteiroId, chave, { nivel, gravar, marca });
+    if (herdado && gravar) fogoNoRoteiro(j.producao.roteiroId, chave, { nivel: herdado, seVago: true, marca, semData });
+    const n = fogoNoRoteiro(j.producao.roteiroId, chave, { nivel, gravar, marca, semData });
     if (n && gravar) producoes.soltarFogos(j.producao.id, chave, marca);
     return n;
+  }
+
+  /** O nome com que a arte do card está no acervo (a chave): o do roteiro, na renomeada, ou o dela; null quando o nome
+      dela hoje é o nome do roteiro de outra (a linha de lá é a da outra). */
+  function chaveNoAcervo(j, arte, origens) {
+    const origemDe = (a) => origemDaArte(a.itens ?? [a.nome], origens);
+    const origem = origemDe(arte);
+    if (origem) return chaveDeArte(semOTipo(origem));
+    const chave = chaveDeArte(arte.nome);
+    return j.artes.some((outra) => outra !== arte && chaveDeArte(semOTipo(origemDe(outra) ?? '')) === chave) ? null : chave;
+  }
+  /** A complexidade e o uso de IA de agora de cada arte da Produção, pela chave com que ela está no acervo. */
+  function niveisNoAcervo(producao) {
+    const j = producao ? producoes.naJanela(producao) : null;
+    if (!j) return new Map();
+    const origens = producoes.origensDasArtes(producao) ?? {};
+    const [fogo, ia] = [fogoDasArtes(j), iaDasArtes(j)];
+    return new Map(
+      j.artes.flatMap((a) => {
+        const chave = chaveNoAcervo(j, a, origens);
+        const origem = origemDaArte(a.itens ?? [a.nome], origens);
+        return chave ? [[chave, { complexidade: fogo(a, origem), usoDeIa: ia(a, origem) }]] : [];
+      }),
+    );
+  }
+  /** A marca mudada no card vai depois à linha do acervo que ele levou (servidor/marcas-no-acervo.mjs). */
+  function marcaNoAcervo(j, arte, marca, nivel) {
+    if (!j.producao.cardId || !acervo.ligado || !acervo.grava) return;
+    const chave = chaveNoAcervo(j, arte, producoes.origensDasArtes(j.producao.id) ?? {});
+    if (chave) marcasDoAcervo.anotar(j.producao.cardId, chave, marca, nivel);
   }
 
   /**
@@ -10041,20 +10102,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /** O fogo da arte pelo card aberto (#160): como o da janela do After (fogoDaArte, com ou sem Roteiro), com a origem
-      PROMeiro. Com `marca: 'ia'` (#548), o uso de IA da arte, pelo mesmo caminho e com as mesmas recusas. */
+      PROMeiro, em qualquer etapa (a Entregue também). Com `marca: 'ia'` (#548), o uso de IA da arte, pelo mesmo caminho e
+      com as mesmas recusas. */
   function fogoNaTela({ producao, arte, nivel = null }, { email, designer, aTela }, marca = 'fogo') {
-    const { tipo, niveis, erroDoNivel, nome } = MARCAS_NA_TELA[marca];
+    const { tipo, niveis, erroDoNivel } = MARCAS_NA_TELA[marca];
     if (!designer) return { status: 403, corpo: { erro: SEM_LIGACAO } };
     if (nivel !== null && !niveis.includes(nivel)) return { status: 400, corpo: { erro: erroDoNivel } };
     const j = typeof producao === 'string' ? producoes.naJanela(producao.trim().slice(0, 100)) : null;
     if (!j) return { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
-    if (j.producao.etapa === 'entregue') return { status: 409, corpo: { erro: `A Produção já está Entregue: ${nome} das artes não muda mais.` } };
     const a = typeof arte === 'string' ? j.artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(arte)) : null;
     if (!a) return { status: 404, corpo: { erro: 'Essa arte não está na Produção.' } };
     const n = fogoDaArte(j, a.nome, { nivel, marca });
     if (!n) return { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
     const mudou = n.antes !== n.depois;
-    if (mudou) producoes.doPROMeiro(j.producao.id, [{ tipo, campo: a.nome, antes: String(n.antes), depois: String(n.depois) }], { email, nome: designer.nome });
+    if (mudou) {
+      producoes.doPROMeiro(j.producao.id, [{ tipo, campo: a.nome, antes: String(n.antes), depois: String(n.depois) }], { email, nome: designer.nome });
+      marcaNoAcervo(j, a, marca, n.depois);
+    }
     return { status: 200, corpo: { feito: { eventos: mudou ? [tipo] : [], trello: [] }, producao: aTela(j.producao.id) } };
   }
 
@@ -10143,7 +10207,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   `producao` também.
    *   - POST /api/padeiro/fogo { acao, feitaEm, producao, arte, nivel? }: o fogo da arte, no Roteiro ligado ou, sem
    *     ele, na Produção (#174), para qualquer designer (fogoDaArte): com `nivel` (1, 2 ou 3), fica nesse nível (à prova
-   *     de repetição); sem ele, sobe um nível (1, 2, 3 e volta). O `nivel` que não é 1, 2 ou 3, 400; a Entregue, 409; a arte que
+   *     de repetição); sem ele, sobe um nível (1, 2, 3 e volta). O `nivel` que não é 1, 2 ou 3, 400; a Entregue muda como as outras; a arte que
    *     não está na Produção, 404. Gravada a meta, o identificador fica ocupado mesmo se o evento falhar (a nova
    *     tentativa responde { repetido: true } e não muda o nível de novo)
    *   - POST /api/padeiro/ia { acao, feitaEm, producao, arte, nivel? } (#548): o uso de IA da arte, pelo caminho do fogo,
@@ -10310,7 +10374,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         padeiros.soltarAviso(p.id, pedido.acao);
         return json(res, status, comAProducao ? { erro, producao: await producaoDaJanela(id, p) } : { erro });
       };
-      if (j.producao.etapa === 'entregue') return recusar(409, `A Produção já está Entregue: ${nome} das artes não muda mais.`);
       const arte = j.artes.find((a) => chaveDeArte(a.nome) === chaveDeArte(corpo.arte));
       if (!arte) return recusar(404, 'Essa arte não está na Produção.', false);
       const designer = designerDoPadeiro(p);
@@ -10322,6 +10385,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!nivel) return recusar(404, 'Essa Produção não está mais aberta no PROMeiro.', false);
         gravouAMeta = gravar;
         producoes.doPadeiro(id, [{ tipo, campo: arte.nome, antes: String(nivel.antes), depois: String(nivel.depois) }], { id: `padeiro:${p.id}`, nome: designer.nome }, pedido.quando, { acao: pedido.acao });
+        if (gravar && nivel.antes !== nivel.depois) marcaNoAcervo(j, arte, marca, nivel.depois);
       } catch (e) {
         if (gravouAMeta) console.warn(`[padeiro] ${nome} de ${j.producao.claquete} foi gravado, mas o evento não: ${e instanceof Error ? e.message : e}`);
         else padeiros.soltarAviso(p.id, pedido.acao);
@@ -10478,6 +10542,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.verificarPessoas = verificarPessoas;
   /** O reenvio da cópia dos cadastros (#432), sem esperar o relógio (os testes). */
   app.reenviarOsCadastros = reenviarOsCadastros;
+  app.marcasNoAcervo = () => marcasDoAcervo.levar();
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;
   /** O membro do token descoberto na subida (#399). */
@@ -10548,6 +10613,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearTimeout(esperaDoWebhook);
     clearTimeout(avisoDasTelas);
     clearTimeout(tentarDeNovo);
+    await marcasDoAcervo.parar();
     for (const n of RECRIADOS) await geracao[n]?.parar?.();
     for (const ws of naFila.keys()) ws.terminate();
     // o que foi digitado nos últimos instantes ainda não foi gravado: grava antes de desligar
