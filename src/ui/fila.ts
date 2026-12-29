@@ -80,19 +80,32 @@ export function pendentes(lista: Resumo[], agora = diaDeBrasilia()): Resumo[] {
   return lista.filter((r) => !noTrello(r) && r.etapaDaProducao !== 'entregue' && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
 }
 
+/** O que a pessoa via na Fila ao abrir o roteiro, com a busca ou o filtro dela (#645). */
+export interface RecorteDaFila {
+  /** na ordem da tela */
+  ids: string[];
+  /** o filtro era "prontos": o próximo também é um pronto, que não pede revisão */
+  prontos: boolean;
+}
+
 /** A fila de revisão em ordem: os roteiros que pedem revisão (fora o que já está no Trello e o que já foi ao ar), mais o
     roteiro em que estou, na ordem da Fila (os dias, e no dia o que pede revisão). É o que o botão principal da revisão
-    recebe (`filaDaRevisao`, no núcleo dele): o próximo para revisar, a contagem e as setas saem dela. */
-export function ordemDaRevisao(fila: Resumo[], roteiro?: string, agora = diaDeBrasilia()): Resumo[] {
-  return agruparPorDia(pendentes(fila, agora).filter((r) => r.id === roteiro || pedeRevisao(r)), agora).proximos.flatMap((g) => g.itens);
+    recebe (`filaDaRevisao`, no núcleo dele): o próximo para revisar, a contagem e as setas saem dela. O que está sendo
+    mandado agora também sai. Com o `recorte`, só o que a pessoa via, na ordem em que via. */
+export function ordemDaRevisao(fila: Resumo[], roteiro?: string, agora = diaDeBrasilia(), recorte: RecorteDaFila | null = null): Resumo[] {
+  const vale = (r: Resumo) => r.id === roteiro || (r.trello?.estado !== 'enviando' && (recorte?.prontos || pedeRevisao(r)));
+  const ordem = agruparPorDia(pendentes(fila, agora).filter(vale), agora).proximos.flatMap((g) => g.itens);
+  if (!recorte) return ordem;
+  const lugar = new Map(recorte.ids.map((id, i) => [id, i]));
+  return ordem.filter((r) => r.id === roteiro || lugar.has(r.id)).sort((a, b) => (lugar.get(a.id) ?? -1) - (lugar.get(b.id) ?? -1));
 }
 
 /** O próximo roteiro para revisar, na ordem da fila: o que ainda pede revisão, que ninguém revisou (nem eu) e que
     nenhuma outra pessoa está com aberto agora, fora o roteiro em que estou. Sem nenhum, undefined: quem pediu volta para
     a fila. É o que o Enviar do editor e a tecla R da fila abrem; a regra mora no núcleo do botão (`filaDaRevisao`).
     Abrir à mão um roteiro em que alguém já está continua livre (é a edição simultânea); só a sugestão do próximo pula. */
-export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro?: string }, presenca: PresencaNosRoteiros, agora = diaDeBrasilia()): Resumo | undefined {
-  return filaDaRevisao(ordemDaRevisao(fila, eu.roteiro, agora), eu, presenca).proximo;
+export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro?: string }, presenca: PresencaNosRoteiros, agora = diaDeBrasilia(), recorte: RecorteDaFila | null = null): Resumo | undefined {
+  return filaDaRevisao(ordemDaRevisao(fila, eu.roteiro, agora, recorte), eu, presenca).proximo;
 }
 
 /** De quanto em quanto tempo a etapa dos cards (a agenda) e o ciclo de "meus roteiros" (#102) são lidos de novo, com a

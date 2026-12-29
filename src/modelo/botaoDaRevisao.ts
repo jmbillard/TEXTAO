@@ -82,6 +82,8 @@ export interface EstadoDaRevisao<T extends NaFila = NaFila> {
   ordem: readonly T[];
   eu: Eu;
   presenca: Presenca;
+  /** #645: depois do envio, o próximo da Fila abre (quem não veio dela volta para onde estava) */
+  abreOProximo: boolean;
   /** o nome da complexidade do card e o atalho do botão, para a dica */
   complexidade: string;
   atalho: string;
@@ -131,6 +133,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
   const perguntaProducao = vaiMandar && e.naProducao;
   const proximo = fila.proximo;
   const atalho = `(${e.atalho})`;
+  const eAbre = e.abreOProximo && proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : '';
   const rotulo =
     estado === 'enviando' ? 'Mandando…' : !vaiMandar ? 'Próximo' : estado === 'erro' ? 'Tentar de novo' : e.v2 || estado === 'herdado' ? 'Atualizar' : 'Enviar';
   const oQueFaz = !doTrello
@@ -148,7 +151,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
       ? `Antes, compare com o que já está ${ondeProduz(e.trelloConectado)} e decida`
       : estado === 'erro'
         ? e.envio?.erro
-        : `${oQueFaz} · complexidade ${e.complexidade}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''} ${atalho}`;
+        : `${oQueFaz} · complexidade ${e.complexidade}${eAbre} ${atalho}`;
   const acao: AcaoPrincipal =
     !e.liberado || estado === 'enviando' ? 'nada' : e.tour ? 'tour' : !vaiMandar ? (proximo ? 'proximo' : 'nada') : perguntaProducao ? 'comparar' : 'mandar';
   return {
@@ -163,7 +166,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
     noTrello,
     perguntaProducao,
     nomeDaBarra: e.trelloConectado ? 'Enviar ao Trello' : 'Enviar',
-    oQueFaz: `${oQueFaz}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''}`,
+    oQueFaz: `${oQueFaz}${eAbre}`,
     fila,
   };
 }

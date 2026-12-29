@@ -42,13 +42,21 @@ export function caminhoDaVolta(hash: string): IdDoCaminho | null {
   return null;
 }
 
+/** Para onde a pessoa vai depois do Enviar da revisão. */
+export type DepoisDoEnvio = 'proximo' | 'voltar' | 'ficar';
+
+/** #645: quem chegou pela Fila segue para o próximo dela; quem veio de outra tela volta para lá; quem abriu o link direto
+    não tem para onde voltar, e fica no roteiro. */
+export const depoisDoEnvio = (origem: OrigemDaLeitura | null): DepoisDoEnvio => (!origem ? 'ficar' : /^#\/designer\/?$/.test(origem.hash) ? 'proximo' : 'voltar');
+
 /**
  * A origem depois de uma troca de tela: abrir o roteiro de outra tela guarda essa tela; andar de um roteiro para outro
  * (o anterior, o próximo, o envio) mantém a de antes, e sair para outra tela também (até abrir um roteiro de novo).
+ * A comparação abre por cima da Fila: quem abre o roteiro nela veio da Fila.
  * @param antes a tela de onde a pessoa sai, com a rolagem e a ficha dela
  * @param nova o endereço para onde vai
  */
 export function origemDaLeitura(atual: OrigemDaLeitura | null, antes: OrigemDaLeitura, nova: string): OrigemDaLeitura | null {
   if (!ehLeituraDoRoteiro(nova) || ehLeituraDoRoteiro(antes.hash)) return atual;
-  return antes;
+  return /^#\/comparar\//.test(antes.hash) ? { hash: '#/designer', rolagem: antes.rolagem } : antes;
 }

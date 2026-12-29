@@ -37,7 +37,7 @@ import { useRoteiroAberto } from './roteiroAberto';
 import { exibicaoDoTitulo, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
-import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
+import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type AcaoDaAprovacao, type FaltaParaMandar } from '../modelo/aprovacao';
 import { pracaProposta, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
@@ -100,6 +100,8 @@ import './escrita.css';
 const SALVAR_MS = 600;
 
 interface Props {
+  /** #645: depois de aprovar ou reprovar, volta para onde a pessoa estava; sem ele (o link direto), fica na folha */
+  decidiu?: () => void;
   id: string;
   /** de volta à lista de "Roteiros" */
   voltar: () => void;
@@ -143,7 +145,7 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
+export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar, decidiu }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [ultimo, setUltimo] = useState<UltimoEnvio | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
@@ -173,10 +175,10 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar ?? 'Roteiros'} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
+  return <Folha key={leitura.roteiro.id} decidiu={decidiu} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
-function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+function Folha({ decidiu, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Pick<Props, 'decidiu'> & { inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
@@ -371,6 +373,12 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
   // P2: com os palpites confirmados agora, o mandar espera o texto gravar (o servidor manda o que está gravado)
   const [mandarAoGravar, setMandarAoGravar] = useState(false);
   const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
+  /** Aprovar e reprovar, pela faixa. */
+  const decidir = async (acao: AcaoDaAprovacao, motivo?: string, liberada?: boolean) => {
+    const ok = await aprovacao.agir(acao, motivo, liberada);
+    if (ok) decidiu?.();
+    return ok;
+  };
   useEffect(() => {
     if (!mandarAoGravar) return;
     if (marca === 'erro') return void (setMandarAoGravar(false), avisar('O texto não gravou, e nada foi para aprovação. Tente de novo.'));
@@ -779,7 +787,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
         <FaixaDaAprovacao
           aprovacao={aprovacao.aprovacao}
           podeAprovar={aprovacao.podeAprovar}
-          agir={aprovacao.agir}
+          agir={decidir}
           agindo={aprovacao.agindo}
           erro={aprovacao.erro}
           comentariosAbertos={abertos}

@@ -216,7 +216,8 @@ Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (
 quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
 reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
 e os comentários) o volta sozinho para "em aprovação", por quem mudou. Os avisos ficam no PROMeiro: o **Para aprovar** e
-o **Voltou para você** do Hoje e a bolinha laranja no caminho dos Roteiros e no item da lista. A regra é
+o **Voltou para você** do Hoje e a bolinha laranja no caminho dos Roteiros e no item da lista. Depois de aprovar ou
+reprovar, o aprovador volta para a tela de onde abriu o roteiro (#645); por link direto, fica na folha. A regra é
 `src/modelo/aprovacao.ts`; os passos ficam no SQLite (`servidor/aprovacao-do-roteiro.mjs`).
 _Evitar_: revisão (é da arte), validação, liberar
 
@@ -729,7 +730,9 @@ _Evitar_: No Trello (como nome da tela ou da seção)
 
 **Próximo para revisar**:
 O roteiro que o Enviar do editor e a tecla R da fila abrem: o primeiro da fila que pede revisão, que ninguém revisou e
-que nenhuma outra pessoa está com aberto agora. Sem nenhum, volta para a fila. Abrir à mão o roteiro de um colega
+que nenhuma outra pessoa está com aberto agora. Sem nenhum, volta para a fila. Quem abriu o roteiro com uma busca ou um
+filtro na Fila segue só pelos que via, na mesma ordem (#645). O Enviar abre o próximo só para quem chegou pela Fila: quem
+veio do Hoje ou do card volta para onde estava, e quem abriu por link fica no roteiro. Abrir à mão o roteiro de um colega
 continua livre (é a edição simultânea), com o aviso "Fulana está revisando este roteiro.".
 _Evitar_: seguinte (a seta que anda pela fila, sem pular ninguém)
 

@@ -19,6 +19,7 @@ const revisao = (mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
   ordem: [],
   eu: { email: 'bia@exemplo.com', roteiro: 'atual' },
   presenca: {},
+  abreOProximo: true,
   complexidade: 'Média',
   atalho: 'Ctrl+Enter',
   ...mais,
@@ -43,6 +44,12 @@ describe('o botão principal da revisão', () => {
       travado: false,
       acao: 'mandar',
     });
+  });
+
+  it('#645: quem não veio da Fila volta para onde estava, e o Enviar não promete abrir ninguém', () => {
+    const b = decidirOBotao(revisao({ ordem: FILA, abreOProximo: false }));
+    expect(b.dica).toBe('Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)');
+    expect(b.oQueFaz).toBe('Cria o card com as artes, os campos e o PDF');
   });
 
   it('a V2: Atualizar, que põe as artes novas no card que já existe', () => {

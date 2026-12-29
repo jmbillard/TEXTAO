@@ -1007,6 +1007,23 @@ describe('o próximo para revisar (proximoParaRevisar)', () => {
     expect(proximo(lista)).toBe('r3');
   });
 
+  it('#645: com a busca ou o filtro, só o que a pessoa via, na ordem em que via', () => {
+    const agoraMesmo = (ids: string[], prontos = false, lista = [...fila, resumo('pronto', '2026-11-20')], atual = 'r1') => proximoParaRevisar(lista, { email: EU, roteiro: atual }, {}, agora, { ids, prontos })?.id;
+    expect(agoraMesmo(['r1', 'r3'])).toBe('r3');
+    expect(agoraMesmo(['r1'])).toBeUndefined();
+    // a ordem da tela não muda porque alguém mexeu num roteiro depois
+    expect(agoraMesmo(['r3', 'r1', 'r2'])).toBe('r3');
+    // no filtro "prontos", o próximo também é um pronto
+    expect(agoraMesmo(['r1', 'pronto'])).toBeUndefined();
+    expect(agoraMesmo(['r1', 'pronto'], true)).toBe('pronto');
+    // o que outra pessoa mandou enquanto isso sai, mesmo estando no que a pessoa via
+    expect(agoraMesmo(['r1', 'r2', 'r3'], false, [fila[0], { ...fila[1], trello: { estado: 'enviado', em: '2026-11-19T10:00:00Z' } }, fila[2]])).toBe('r3');
+  });
+
+  it('#645: pula o que está sendo mandado agora', () => {
+    expect(proximo([fila[0], { ...fila[1], trello: { estado: 'enviando', em: '2026-11-19T10:00:00Z' } }, fila[2]])).toBe('r3');
+  });
+
   it('ninguém sobrando: não há próximo', () => {
     expect(proximo(fila, { r2: [{ nome: 'Ana Lima', email: 'ana@exemplo.com' }], r3: [{ nome: 'Caio Prado', email: 'caio@exemplo.com' }] })).toBeUndefined();
     expect(proximo([fila[0]])).toBeUndefined();

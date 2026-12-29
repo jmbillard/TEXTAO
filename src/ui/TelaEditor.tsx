@@ -30,7 +30,8 @@ import {
 } from '../editor/extensoes';
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
-import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar } from './fila';
+import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar, type RecorteDaFila } from './fila';
+import type { DepoisDoEnvio } from '../modelo/voltaDoRoteiro';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
@@ -417,7 +418,7 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 /** Por que o envio ao Trello está desligado: o administrador lê o que falta; os outros, o que fazer (#643). */
 export const porQueOEnvioDesligado = () => `O envio está desligado neste servidor: ${souAdministrador() ? 'faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.' : 'fale com o administrador.'}`;
 
-export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
+export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', depoisDoEnvio = 'ficar', recorte = null, abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; /** #645: para onde a pessoa vai depois do Enviar */ depoisDoEnvio?: DepoisDoEnvio; /** #645: mandou: o App oferece o Desfazer */ /** o que ela via na Fila, com a busca ou o filtro */ recorte?: RecorteDaFila | null; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -441,10 +442,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} depoisDoEnvio={depoisDoEnvio} recorte={recorte} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depoisDoEnvio, recorte, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; depoisDoEnvio: DepoisDoEnvio; recorte: RecorteDaFila | null; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -1105,13 +1106,13 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
   useEffect(() => {
     if (!doTour) void quemNosRoteiros().then(setPresenca);
   }, [doTour]);
-  const ordemDaFila = useMemo(() => ordemDaRevisao(fila, inicial.id), [fila, inicial.id]);
+  const ordemDaFila = useMemo(() => ordemDaRevisao(fila, inicial.id, undefined, recorte), [fila, inicial.id, recorte]);
   const euNaFila = { email: pessoa?.email, roteiro: inicial.id };
   /** Vai ao próximo para revisar, com a fila e a presença lidas agora (mudam enquanto se revisa: um colega pode ter
       aberto o que era o próximo). Sem nenhum livre, volta para a fila, que comemora se tiver zerado. */
   const irAoProximo = async () => {
     const [agoraNaFila, agoraNosRoteiros] = await Promise.all([armazenamento.listar().catch(() => fila), quemNosRoteiros()]);
-    const r = proximoParaRevisar(agoraNaFila, euNaFila, agoraNosRoteiros);
+    const r = proximoParaRevisar(agoraNaFila, euNaFila, agoraNosRoteiros, undefined, recorte);
     if (r) abrir(r.id);
     else voltar();
   };
@@ -1274,6 +1275,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
     ordem: ordemDaFila,
     eu: euNaFila,
     presenca,
+    abreOProximo: depoisDoEnvio === 'proximo',
     complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard],
     atalho: atalho('Mod-Enter'),
   });
@@ -1307,7 +1309,9 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
     setResumoDoEnviar(ancoraDoResumo(celular, document.activeElement?.closest('.acao-principal') ?? document.querySelector('.acao-principal')));
   };
   const enviarDeVez = async () => {
-    if (await mandarTrello()) await irAoProximo();
+    if (!(await mandarTrello())) return;
+    if (depoisDoEnvio === 'proximo') await irAoProximo();
+    else if (depoisDoEnvio === 'voltar') voltar();
   };
   /** A linha da pendência no resumo leva a "Para revisar", aberto. */
   const irAsPendencias = () => {
@@ -1316,7 +1320,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
     document.querySelector(celular ? '.pendencias-celular' : '.para-revisar')?.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
   };
 
-  /** O botão principal: manda (ou atualiza o card da v2) e vai para o próximo; já mandado, só vai para o próximo. */
+  /** O botão principal: manda (ou atualiza o card da v2) e vai para o próximo da Fila (ou para onde a pessoa estava); já mandado, só vai para o próximo. */
   const acaoPrincipal = async () => {
     // travado, mandando ou sem o próximo, o núcleo diz 'nada' e o clique (ou o Ctrl+Enter) não faz nada
     // o exemplo nunca vai ao Trello: o Enviar dele é do tour, que só aceita no passo de enviar. Aceito, o envio é
