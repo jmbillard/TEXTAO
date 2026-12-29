@@ -2,6 +2,7 @@
 // designer, levado às outras): cada parte do `e2e:hoje` abre o Hoje do papel a 1440, 1024 e 390 px e chama o
 // `conferirOArranjo`.
 const assert = require('node:assert/strict');
+const { linhasDeBaseTortas } = require('../coerencia.cjs');
 
 /** Os grupos de cada coluna, na ordem da tela: o `data-bloco` de cada grupo e "recado" para o Recado do dia. */
 const pilhasDoArranjo = (p) =>
@@ -124,6 +125,7 @@ async function conferirOsAlinhos(p, onde) {
     return [...new Set(ruins)];
   });
   assert.deepEqual(tortos, [], `${onde}: os alinhamentos`);
+  assert.deepEqual(await linhasDeBaseTortas(p), [], `${onde}: os botões lado a lado na mesma linha de base`);
 }
 
 /** #645: no celular, o botão sozinho no item fica à direita, no tamanho do dedo, ao lado do texto. No resumo, sempre na coluna

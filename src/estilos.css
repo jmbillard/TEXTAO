@@ -312,9 +312,10 @@ kbd {
 
 /* Botões */
 /* #296: o que o botão tem dentro fica no centro; quando estica (o pé do Pedido avulso no celular, o Enviar da escrita),
-   o texto fica no meio, como o principal do card aberto */
+   o texto fica no meio, como o principal do card aberto. #645: a altura da linha é uma só e em pixels pares (o meio cai num pixel inteiro),
+   para os botões lado a lado escreverem na mesma linha de base, também o que quebra o texto e o botão de texto vizinho */
 .botao {
-  height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--regua-forte);
+  height: 38px; line-height: round(1.25em, 2px); padding: 0 14px; border-radius: 10px; border: 1px solid var(--regua-forte);
   background: var(--cartao); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
   transition: background var(--rapido) var(--suave), border-color var(--rapido) var(--suave), transform 0.08s var(--suave);
 }
@@ -324,7 +325,7 @@ kbd {
 .botao.primario:hover { opacity: 0.9; }
 .botao:disabled { opacity: 0.5; cursor: default; }
 /* o botão que quebra o texto em vez de cortar (a frase longa, a coluna estreita): cresce para baixo; no toque, 44 px */
-.botao.quebra { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; }
+.botao.quebra { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; }
 @media (max-width: 600px), (pointer: coarse) { .botao.quebra { min-height: 44px; } }
 /* o primário desabilitado é o desabilitado de todos (#264): o contorno esmaecido, e não um bloco cinza chapado */
 .botao.primario:disabled { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); font-weight: 600; }
@@ -335,6 +336,7 @@ kbd {
 .botao-icone:hover { background: var(--neutro); color: var(--tinta); }
 .botao-icone.pequeno { width: 26px; height: 26px; border-radius: 7px; }
 .botao-texto { border: 0; background: none; padding: 2px 0; font-weight: 500; font-size: 13px; color: var(--tinta2); text-underline-offset: 3px; }
+.botao ~ .botao-texto, .botao-texto:has(~ .botao) { line-height: round(1.25em, 2px); padding-block: 4px; }
 .botao-texto:hover { color: var(--tinta); }
 .botao-texto.perigo { color: var(--perigo); }
 /* #469 (a regra do "+ …" do #300, no app todo): botão e link de texto sem sublinhado parado; ele aparece no hover e no

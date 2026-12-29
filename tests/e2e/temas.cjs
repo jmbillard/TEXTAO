@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, linhasDeBaseTortas, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const { orquestrar } = require('./orquestrador.cjs');
@@ -403,6 +403,7 @@ async function coerente(p, onde, estilo) {
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra de rolagem sobre canto arredondado`);
   assert.deepEqual(await textoCortadoNosBotoes(p), [], `${onde}: nenhum texto de botão cortado (#348)`);
+  assert.deepEqual(await linhasDeBaseTortas(p), [], `${onde}: os botões lado a lado na mesma linha de base (#645)`);
   // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
   // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
   if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);
