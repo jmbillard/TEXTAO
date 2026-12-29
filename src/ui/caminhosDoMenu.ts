@@ -8,7 +8,7 @@ export interface CaminhoDoMenu {
   icone: NomeIcone;
   ir?: () => void;
   href?: string;
-  /** o `data-tour` da linha (o "Tour desta tela", #436) */
+  /** o `data-tour` da linha (o "Tour desta tela", #436, e os Atalhos): o tour da revisão deixa passar o clique nela */
   tour?: string;
   /** a tecla que faz o mesmo, na ponta da linha */
   tecla?: string;
@@ -25,7 +25,7 @@ export function caminhosDoMenu({ tour, atalhos, filmes, configuracao, paginas, n
   const caminhos: CaminhoDoMenu[] = [];
   // #436: o "Tour desta tela" também aqui, o mesmo do cartão dos atalhos (que não abre no celular)
   if (tour) caminhos.push({ nome: 'Tour desta tela', icone: 'etapas', ir: tour, tour: 'desta-tela' });
-  if (atalhos) caminhos.push({ nome: 'Atalhos', icone: 'teclado', ir: atalhos, tecla: '?' });
+  if (atalhos) caminhos.push({ nome: 'Atalhos', icone: 'teclado', ir: atalhos, tour: 'atalhos', tecla: '?' });
   if (filmes) caminhos.push({ nome: 'Filmes', icone: 'filme', ir: filmes });
   if (!paginas.some(pedePermissao)) caminhos.push({ nome: 'Preferências', icone: 'pessoa', ir: () => configuracao('preferencias') });
   else caminhos.push(novidade ? { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao('pessoas'), ponto: 'há novidade nas Pessoas' } : { nome: 'Configuração', icone: 'ajustes', ir: () => configuracao() });

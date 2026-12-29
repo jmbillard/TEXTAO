@@ -222,8 +222,8 @@ export function TourDaRevisao({ tour, mudar, trazerExemplo, abrirExemplo, levarA
     if (!desenho) return;
     const clique = (e: MouseEvent) => {
       const el = e.target as Element | null;
-      // o balão e o cartão dos atalhos (com o "Tour desta tela") não são cliques fora do lugar
-      if (!el || el.closest('.tour-balao, .atalhos-fundo')) return;
+      // o balão, o cartão dos atalhos (com o "Tour desta tela") e o caminho até ele no menu do perfil não são cliques fora do lugar
+      if (!el || el.closest('.tour-balao, .atalhos-fundo, .perfil-botao, .perfil-link[data-tour]')) return;
       // no editor, o clique no alvo vai para o app, que faz a ação de verdade
       if (geo && !passando && desenho.deixa?.(el)) return;
       e.preventDefault();
