@@ -354,6 +354,8 @@ const colunasTingidas = (p, estilo) =>
       return getComputedStyle(sonda).boxShadow;
     };
     const sombraLeve = sombraDe('var(--sombra-leve)');
+    // #171: o card da própria pessoa leva só este fio a mais, por fora, e a mesma sombra leve
+    const sombraDoSeu = sombraDe('0 0 0 1px color-mix(in srgb, var(--ultra) 38%, var(--regua)), var(--sombra-leve)');
     const colunas = [...document.querySelectorAll('.quadro-coluna')];
     if (!colunas.length) erros.push('nenhuma coluna no quadro');
     const fundos = new Map();
@@ -376,8 +378,9 @@ const colunasTingidas = (p, estilo) =>
       for (const card of c.querySelectorAll('.prod-card')) {
         const nome = card.querySelector('.prod-claquete')?.textContent ?? '?';
         const sombra = getComputedStyle(card).boxShadow;
+        const esperada = card.classList.contains('seu') ? sombraDoSeu : sombraLeve;
         // sem sombra no tema (o Retrô desenha a borda em pixels, no lugar dela), vale o que o tema pôs no card
-        if (sombraLeve !== 'none' && sombra !== sombraLeve) erros.push(`${onde} · ${nome}: a sombra ${sombra}, e não a leve (${sombraLeve})`);
+        if (sombraLeve !== 'none' && sombra !== esperada) erros.push(`${onde} · ${nome}: a sombra ${sombra}, e não a dele (${esperada})`);
         if (card.classList.contains('seu') && getComputedStyle(card).backgroundColor === fundo) erros.push(`${onde} · ${nome}: o seu card sem o fundo dele`);
       }
     }
