@@ -107,6 +107,7 @@ const CONTRARIO = {
  * @param deps.db o SQLite do PROMeiro (a tabela `juntadas` é criada aqui)
  * @param deps.producoes o módulo das Produções
  * @param deps.anexos os anexos do card (`doCard`, `umDoCard`, `passarParaAProducao`, `noTrello`)
+ * @param deps.atracao a atração da Produção (`criarAtracaoDaProducao`): a que o nome escolhido vai mostrar
  * @param deps.notas as notas das Alterações (`passar`, `renomear`, `voltar`)
  * @param deps.marcasDe (id) => o fogo e o uso de IA de cada arte como a tela mostra, só os marcados: { fogo, ia }, por chave
  * @param deps.noRoteiro as marcas que moram no Roteiro (o fogo da Produção passa para ele na leitura, #174): { marcada:
@@ -119,12 +120,12 @@ const CONTRARIO = {
  * @param deps.designers () => os designers ativos do cadastro: [{ nome, membro }]
  * @param deps.depois async (id) => o que muda depois no destino (as etiquetas automáticas)
  * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), podePrazo(eu, id), porDe(eu),
- *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async (o que se mostra) => as
+ *   apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async (o que se mostra) => as
  *   pessoas dos cards, mudou() avisa as telas abertas }
  * @returns { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, parada, vez, arquivouAtrasado, avisos,
  *   tentarDeNovo, deixarAssim, deixado, voltarAAvisar, emCurso, retomar, rota, caminhos }
  */
-export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
+export function criarJuntarCards({ db, producoes, atracao: atracaoDaProducao, anexos, notas, conversa, trello, pracas, marcasDe, noRoteiro, noTeable, designers = () => [], depois = async () => {}, tela, relogio = () => new Date() }) {
   db.exec(`CREATE TABLE IF NOT EXISTS juntadas (
     id TEXT PRIMARY KEY,
     sai TEXT NOT NULL,
@@ -191,12 +192,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     });
   }
   /** A Produção com as partes que a confirmação compara (src/modelo/escolhasDoJuntar.ts). */
-  function comPartes(id, atracaoDaClaquete) {
+  function comPartes(id) {
     const p = producoes.uma(id);
     const artes = itensDasArtes(p).map(({ nome, feita }) => ({ nome, feita }));
     const naTela = artesFeitas(p);
     const roteiro = p.roteiroId ? producoes.roteiroDe(id) : null;
-    const doCard = producoes.umaNaTela(id, atracaoDaClaquete);
+    const doCard = producoes.umaNaTela(id);
     return {
       id,
       claquete: p.claquete,
@@ -236,13 +237,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
   async function partes({ producao, destino }, eu) {
     const { recusa: r } = osDois(producao, destino);
     if (r) return r;
-    const { atracaoDaClaquete } = await tela.leitura();
     // as pessoas saem dos nomes que os dois cards mostram
-    const pessoas = await tela.pessoas([producao, destino].map((id) => comPartes(id, atracaoDaClaquete)));
+    const pessoas = await tela.pessoas([producao, destino].map((id) => comPartes(id)));
     // os cards podem ter mudado enquanto as pessoas eram lidas
     const agoraOsDois = osDois(producao, destino);
     if (agoraOsDois.recusa) return agoraOsDois.recusa;
-    const [sai, fica] = [comPartes(producao, atracaoDaClaquete), comPartes(destino, atracaoDaClaquete)];
+    const [sai, fica] = [comPartes(producao), comPartes(destino)];
     return { status: 200, corpo: { sai, fica, visto: vistoDe(sai, fica), pessoas, podePrazo: Object.fromEntries([producao, destino].map((id) => [id, tela.podePrazo(eu, id)])) } };
   }
 
@@ -292,7 +292,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
    * @returns { sai, fica, partes, escolhas, mudancas, ficam, semMarca (as chaves das artes que saem), incluir: [{ item, nome }], renomear, designersNovos, designersQueSaem,
    *   reabre, claquete, prazo, atracao (undefined: não muda), marcas: { fogo, ia } }
    */
-  function plano(sai, fica, { por, escolhas, artes, partes: lidas, atracaoDaClaquete }) {
+  function plano(sai, fica, { por, escolhas, artes, partes: lidas }) {
     const daLista = (id) => escolhas[id] ?? 'juntar';
     const doSai = (id) => escolhas[id] === 'sai';
     const [daFica, daSai] = [itensDasArtes(fica), itensDasArtes(sai)];
@@ -332,7 +332,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     if (atracao === '' && fica.filmeTitulo) {
       const comORoteiro = doSai('roteiro') ? sai : fica;
       const programa = comORoteiro.roteiroId ? String(producoes.roteiroDe(comORoteiro.id)?.meta.programa ?? '').trim() : '';
-      if ((programa || atracaoDaClaquete(claquete)) === lidas.fica.atracao) atracao = undefined;
+      if ((programa || atracaoDaProducao.comoAgora().daClaquete(claquete)) === lidas.fica.atracao) atracao = undefined;
     }
     const campo = (nome, antes, depois) => ((antes ?? '') === (depois ?? '') ? [] : [{ tipo: 'campo', campo: nome, antes: antes || null, depois: depois || null }]);
     const mudancas = [
@@ -572,16 +572,15 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
 
   async function juntarJa({ producao, destino, escolhas, artes, visto, pedido }, { por, eu }) {
     for (const l of q.paradasDe.all(producao, destino)) if (await voltarAParada(l)) return VOLTANDO;
-    const { atracaoDaClaquete } = await tela.leitura();
     const { sai, fica, recusa: r } = osDois(producao, destino);
     if (r) return r;
-    const lidas = { sai: comPartes(producao, atracaoDaClaquete), fica: comPartes(destino, atracaoDaClaquete) };
+    const lidas = { sai: comPartes(producao), fica: comPartes(destino) };
     const comEscolhas = escolhas !== undefined || artes !== undefined;
     if (comEscolhas && visto !== vistoDe(lidas.sai, lidas.fica)) return { status: 409, corpo: { erro: 'Um dos cards mudou enquanto a janela estava aberta: nada foi juntado. Confira as escolhas e junte de novo.' } };
     const conferidas = conferirEscolhas({ escolhas, artes }, lidas.fica, lidas.sai);
     if ('erro' in conferidas) return { status: 400, corpo: conferidas };
     if (conferidas.escolhas.prazo === 'sai' && sai.prazoEm !== fica.prazoEm && !tela.podePrazo(eu, fica.id)) return SEM_PERMISSAO_DO_PRAZO;
-    const p = { ...plano(sai, fica, { por, ...conferidas, partes: lidas, atracaoDaClaquete }), visto: vistoDe(lidas.sai, lidas.fica) };
+    const p = { ...plano(sai, fica, { por, ...conferidas, partes: lidas }), visto: vistoDe(lidas.sai, lidas.fica) };
     // o designer que entra no card do Trello precisa do membro (a mesma regra do card aberto)
     if (noTrello(fica)) {
       const semMembro = p.designersNovos.find((n) => !membroDe(n)?.membro);
@@ -598,7 +597,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       if (erro) return { status: 502, corpo: { erro: `${erro}. ${await desistir(id, voltas)}` } };
     }
     try {
-      gravar(id, p, { por, atracaoDaClaquete, voltas });
+      gravar(id, p, { por, voltas });
     } catch (e) {
       // nada foi gravado no PROMeiro: o Trello volta
       const resto = await desistir(id, voltas);
@@ -721,12 +720,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
 
   /** O PROMeiro, numa transação: as partes lidas de novo conferem que nada mudou; depois as mudanças, o roteiro, as marcas,
       os anexos, as notas e o card que sai apagado. A foto do destino antes e depois fica na junção, para o desfazer. */
-  function gravar(id, p, { por, atracaoDaClaquete, voltas }) {
+  function gravar(id, p, { por, voltas }) {
     db.exec('BEGIN');
     try {
       const { sai, fica, recusa: r } = osDois(p.sai.id, p.fica.id);
       if (r) throw recusa('Um dos cards saiu da tela enquanto juntava: nada mudou.');
-      if (vistoDe(comPartes(sai.id, atracaoDaClaquete), comPartes(fica.id, atracaoDaClaquete)) !== p.visto) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
+      if (vistoDe(comPartes(sai.id), comPartes(fica.id)) !== p.visto) throw recusa(`${fica.claquete} mudou enquanto juntava: nada mudou. Tente de novo.`);
       const doSai = (parte) => p.escolhas[parte] === 'sai';
       const antes = q.foto.get(fica.id);
       const roteiros = [...q.roteirosDe.all(fica.roteiroId, fica.cardId), ...q.roteirosDe.all(sai.roteiroId, sai.cardId)];
@@ -748,7 +747,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       let trocaDeAtracao = null;
       if (p.atracao !== undefined || doSai('nome') || doSai('roteiro')) {
         const escolhida = p.atracao ?? p.partes.fica.atracao;
-        const naTela = producoes.umaNaTela(fica.id, atracaoDaClaquete);
+        const naTela = producoes.umaNaTela(fica.id);
         const aVista = (naTela?.atracaoDoFilme ? '' : naTela?.atracao) ?? '';
         if (aVista !== escolhida && (escolhida || !producoes.uma(fica.id).filmeTitulo)) {
           const troca = { tipo: 'campo', campo: 'atracao', antes: aVista || null, depois: escolhida || null };
@@ -1049,15 +1048,14 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       POST { producao, destino, escolhas?, artes?, visto?, pedido? } junta; …/desfazer { producao } volta. */
   async function rota(req, res, eu, caminho) {
     if (!tela.pode(eu)) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não junta cards.' });
-    const { atracaoDaClaquete, keysDe } = await tela.leitura();
     if (req.method === 'GET' && caminho === CAMINHOS[0]) {
       const busca = new URL(req.url, 'http://x').searchParams;
-      const sai = producoes.umaNaTela((busca.get('producao') ?? '').trim().slice(0, 100), atracaoDaClaquete);
+      const sai = producoes.umaNaTela((busca.get('producao') ?? '').trim().slice(0, 100));
       if (!sai) return json(res, 404, NAO_ESTA.corpo);
       const termo = (busca.get('busca') ?? '').trim().slice(0, 120);
       const hoje = relogio().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
       const desde = new Date(relogio().getTime() - 90 * 86_400_000).toISOString();
-      const lista = termo ? producoes.naBusca(termo, { porPagina: 500, atracaoDaClaquete, apelidoDe: tela.apelidoDe, keysDe }).cards : producoes.paraOPedido(desde, hoje, atracaoDaClaquete);
+      const lista = termo ? producoes.naBusca(termo, { porPagina: 500, apelidoDe: tela.apelidoDe }).cards : producoes.paraOPedido(desde, hoje);
       const daClaquete = (c) => ({ ...c, claqueteId: tela.claqueteDe(c.id), apelido: tela.apelidoDe(c.id) });
       const { sugeridos, outros } = destinosDoJuntar(daClaquete(sai), lista.map(daClaquete), pracas());
       const limpo = (c) => {
@@ -1085,7 +1083,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     }
     const r = juntando ? await juntar({ ...corpo, producao: id, destino }, { por: tela.porDe(eu), eu }) : await desfazer({ producao: id }, { por: tela.porDe(eu) });
     if (r.status !== 200) return json(res, r.status, r.corpo);
-    return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
+    return json(res, 200, { ...r.corpo, destino: tela.umCard(producoes.umaNaTela(r.corpo.destino)) });
   }
 
   return { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, parada, vez, arquivouAtrasado, avisos, tentarDeNovo, deixarAssim, deixado, voltarAAvisar, emCurso, retomar, rota, caminhos: CAMINHOS };

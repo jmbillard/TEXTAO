@@ -2199,6 +2199,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const juntarCards = criarJuntarCards({
     db,
     producoes,
+    atracao: atracaoDaProducao,
     anexos,
     notas: notasDasAlteracoes,
     conversa: { ...conversaDoCard, mudou: (ids) => ids.forEach((id) => void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${id}`, por: '' }).catch(() => {})) },
@@ -2225,10 +2226,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return !!p && (pode(eu, 'prazo', p.praca) || p.criadaPor === eu.email.trim().toLowerCase());
       },
       porDe: (eu) => porDe(eu),
-      async leitura() {
-        const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-        return { atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] };
-      },
       apelidoDe: (id) => claquetes.roteiroDaProducao(id).apelido,
       claqueteDe: (id) => claquetes.claqueteDaProducao(id),
       umCard: (card) => comAsVersoes(card),
