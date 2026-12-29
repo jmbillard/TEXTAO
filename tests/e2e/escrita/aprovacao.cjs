@@ -23,6 +23,7 @@ const { esquemasDaRodada } = require('../variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { acimaDaBarra } = require('../proximo.e2e.cjs');
 
 const { LIA, MARINA, modoFolha, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium;
@@ -585,7 +586,12 @@ async function principal() {
     await celM.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await semRolagemDeLado(celM.p, 'a folha com a praça no celular');
     await salvou(celM.p);
-    assert.equal((await como(MARINA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
+    await celM.p.tap('.polegar-enviar');
+    await resumoNoCelular.locator('.resumo-do-mandar-mandar').tap();
+    await esperarFaixa(celM.p, 'em-aprovacao');
+    await caixinha(celM.p).waitFor();
+    await acimaDaBarra(celM.p, '.barra-do-polegar', 'a folha no celular');
+    await capturar(celM.p, '11d-desfazer-acima-da-barra-celular-escuro');
     assert.equal((await como(LIA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'reprovar', motivo: 'Trocar o dia da reprise.' }) })).status, 200);
     await esperarFaixa(celM.p, 'para-corrigir');
     await semRolagemDeLado(celM.p, 'a faixa para corrigir no celular');
