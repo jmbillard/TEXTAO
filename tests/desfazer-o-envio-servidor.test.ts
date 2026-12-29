@@ -2,12 +2,14 @@
 /* O Enviar com desfazer (#645), pelo servidor inteiro: o envio espera no banco e só sai depois do prazo; desfeito, nada
    sai (nenhum card, nenhuma Produção). O Trello é de mentira; nomes, e-mails e ids inventados. */
 import { createServer, type Server } from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarEnvioSegurado } from '../servidor/envio-segurado.mjs';
 
-type Pedido = { roteiro: string; meta: { claquete: string }; doc: unknown; texto: string };
+type Pedido = { roteiro: string; meta: { claquete: string }; doc: unknown; texto: string; aoCriarOCard?: (card: { id: string; url: string }) => void };
 type App = ReturnType<typeof criarApp> & { enviarOSeguradoAgora: (id: string) => Promise<unknown>; fechar: () => Promise<void> };
 
 const DOC = (texto: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: texto }] }] });
@@ -23,7 +25,7 @@ afterEach(async () => {
   abertos = [];
 });
 
-function trelloDeMentira({ falha = '', avisos = [] as string[] } = {}) {
+function trelloDeMentira({ falha = '', avisos = [] as string[], demora = undefined as Promise<unknown> | undefined, contaOCard = false } = {}) {
   const enviados: Pedido[] = [];
   return {
     ligado: true,
@@ -31,8 +33,12 @@ function trelloDeMentira({ falha = '', avisos = [] as string[] } = {}) {
     enviados,
     enviar: async (r: Pedido) => {
       if (falha) throw new Error(falha);
-      enviados.push(structuredClone(r));
-      return { card: { id: `cardFalso${enviados.length}`, url: `https://trello.com/c/FALSO${enviados.length}` }, avisos };
+      const { aoCriarOCard, ...pedido } = r;
+      enviados.push(structuredClone(pedido));
+      const card = { id: `cardFalso${enviados.length}`, url: `https://trello.com/c/FALSO${enviados.length}` };
+      if (contaOCard) aoCriarOCard?.(card);
+      await demora;
+      return { card, avisos };
     },
   };
 }
@@ -52,8 +58,8 @@ async function subir(db: DatabaseSync, trello?: ReturnType<typeof trelloDeMentir
   const enviar = (quem: typeof ana, id: string, mais = {}) => quem(`/api/roteiros/${id}/trello`, { artes: [], texto: 'o texto', segurar: true, ...mais });
   const desfazer = (quem: typeof ana, id: string) => quem(`/api/roteiros/${id}/trello`, { desfazer: true });
   const naFila = async (id: string) => ((await ana('/api/roteiros')).corpo as { id: string; trello?: { estado: string; por?: string } }[]).find((r) => r.id === id);
-  const gravar = (id: string, texto = 'LOC: HOJE') =>
-    ana(`/api/roteiros/${id}`, { roteiro: { id, meta: { claquete: `TESTE ${id} 20/12`, titulo: id, programa: '', praca: 'RJ', dataExibicao: '2099-12-20', status: 'rascunho', revisar: [] }, doc: DOC(texto), revisao: 1, criadoEm: '2026-12-01T00:00:00Z', atualizadoEm: '2026-12-01T00:00:00Z', publico: true, compartilhadoCom: [{ email: BIA, editar: true }] }, nArtes: 0 }, 'PUT');
+  const gravar = (id: string, texto: string | object = 'LOC: HOJE') =>
+    ana(`/api/roteiros/${id}`, { roteiro: { id, meta: { claquete: `TESTE ${id} 20/12`, titulo: id, programa: '', praca: 'RJ', dataExibicao: '2099-12-20', status: 'rascunho', revisar: [] }, doc: typeof texto === 'string' ? DOC(texto) : texto, revisao: 1, criadoEm: '2026-12-01T00:00:00Z', atualizadoEm: '2026-12-01T00:00:00Z', publico: true, compartilhadoCom: [{ email: BIA, editar: true }] }, nArtes: 0 }, 'PUT');
   return { app, servidor, ana, bia, enviar, desfazer, naFila, gravar };
 }
 const produzidos = (db: DatabaseSync) => (db.prepare('SELECT COUNT(*) AS n FROM producoes').get() as { n: number }).n;
@@ -205,5 +211,151 @@ describe('o Enviar com desfazer (#645)', () => {
     await s.app.enviarOSeguradoAgora('rot-um');
     expect((await s.ana('/api/roteiros/rot-um/trello')).corpo).toMatchObject({ estado: 'erro', erro: 'a lista de entrada não respondeu' });
     expect((await s.enviar(s.ana, 'rot-um')).status).toBe(200);
+  });
+
+  it('o segundo pedido de desfazer (a resposta do primeiro se perdeu) responde que desfez', async () => {
+    const s = await subir(abrirBanco(':memory:'), trelloDeMentira());
+    await s.gravar('rot-um');
+    await s.enviar(s.ana, 'rot-um');
+    await s.desfazer(s.ana, 'rot-um');
+    expect(await s.desfazer(s.ana, 'rot-um')).toMatchObject({ status: 200, corpo: { desfeito: true } });
+  });
+
+  it('o desfazer que não vale diz o que houve', async () => {
+    const s = await subir(abrirBanco(':memory:'), trelloDeMentira());
+    await s.gravar('rot-um');
+    await s.enviar(s.ana, 'rot-um');
+    expect((await s.desfazer(s.bia, 'rot-um')).corpo.erro).toMatch(/só quem mandou/i);
+    await s.bia('/api/roteiros/rot-um/trello', { jaEsta: { card: 'abcdefgh12' } });
+    const { status, corpo } = await s.desfazer(s.ana, 'rot-um');
+    expect(status).toBe(409);
+    expect(corpo.erro).toMatch(/marcou que este roteiro já está no Trello/);
+    expect(corpo.erro).not.toMatch(/enviado/);
+  });
+
+  it('a versão nova que chega na espera da anterior herda o card dela: um card só', async () => {
+    const trello = trelloDeMentira();
+    const s = await subir(abrirBanco(':memory:'), trello);
+    await s.gravar('rot-v1');
+    await s.enviar(s.ana, 'rot-v1');
+    await s.gravar('rot-v2');
+    expect((await s.ana('/api/roteiros/rot-v2/trello', { herdarDe: 'rot-v1' })).corpo).toEqual({ herdado: true });
+    expect((await s.naFila('rot-v2'))?.trello).toMatchObject({ estado: 'herdado' });
+    await s.enviar(s.ana, 'rot-v2');
+    await s.app.enviarOSeguradoAgora('rot-v2');
+    expect(trello.enviados.map((e) => e.roteiro)).toEqual(['rot-v1']);
+  });
+
+  it('a versão nova que chega com a anterior no meio do envio espera o card e o herda', async () => {
+    let soltar = () => {};
+    const trello = trelloDeMentira({ demora: new Promise<void>((ok) => (soltar = ok)) });
+    const s = await subir(abrirBanco(':memory:'), trello);
+    await s.gravar('rot-v1');
+    await s.enviar(s.ana, 'rot-v1');
+    const indo = s.app.enviarOSeguradoAgora('rot-v1');
+    await s.gravar('rot-v2');
+    const herdar = s.ana('/api/roteiros/rot-v2/trello', { herdarDe: 'rot-v1' });
+    await new Promise((ok) => setTimeout(ok, 50));
+    soltar();
+    await Promise.all([indo, herdar]);
+    expect((await s.naFila('rot-v2'))?.trello).toMatchObject({ estado: 'herdado' });
+  });
+
+  it('o relógio que voltou na subida não prende o envio: espera no máximo o prazo', async () => {
+    const db = abrirBanco(':memory:');
+    const trello = trelloDeMentira();
+    const antes = await subir(db, trello);
+    await antes.gravar('rot-um');
+    await antes.enviar(antes.ana, 'rot-um');
+    await antes.app.fechar();
+    db.prepare('UPDATE envios_segurados SET vence_em = ?').run(new Date(Date.now() + 3 * 3_600_000).toISOString());
+    await subir(db, trello, 40);
+    await expect.poll(() => trello.enviados.length, { timeout: 5000 }).toBe(1);
+  });
+
+  it('o banco ocupado na hora do prazo: tenta de novo, e o envio sai uma vez', async () => {
+    const db = abrirBanco(':memory:');
+    await (await subir(db)).gravar('rot-um');
+    let ocupado = false;
+    const comTrava = {
+      exec: (sql: string) => db.exec(sql),
+      prepare: (sql: string) => {
+        const c = db.prepare(sql);
+        const vale = (f: (...a: string[]) => unknown) => (...a: string[]) => {
+          if (ocupado) throw new Error('database is locked');
+          return f(...a);
+        };
+        return { get: vale((...a) => c.get(...a)), all: vale((...a) => c.all(...a)), run: vale((...a) => c.run(...a)) };
+      },
+    };
+    const agendados: (() => void)[] = [];
+    const mandar = vi.fn(async () => ({ status: 200, corpo: { estado: 'enviado' } }));
+    const envio = criarEnvioSegurado({ db: comTrava, mandar, agendar: (f: () => void) => (agendados.push(f), () => {}) });
+    envio.segurar('rot-um', { email: ANA, nome: 'Ana' }, { meta: '{}', doc: '{}', corpo: {} });
+    ocupado = true;
+    agendados[0]();
+    expect(mandar).not.toHaveBeenCalled();
+    ocupado = false;
+    expect(envio.de('rot-um')).not.toBeNull();
+    agendados[1]();
+    agendados[1]();
+    expect(mandar).toHaveBeenCalledTimes(1);
+  });
+
+  it('o roteiro mexido na espera: o envio leva o que a pessoa mandou, e a mudança desce para o card, como depois do envio', async () => {
+    const db = abrirBanco(':memory:');
+    const s = await subir(db);
+    const comArte = (t: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id: 'arte-1', subtipo: 'selo', sugerido: false } }] }] }] });
+    const artes = () => (db.prepare("SELECT artes, artes_renomeadas FROM producoes WHERE roteiro_id = 'rot-um'").get());
+    await s.gravar('rot-um', comArte('SELO DE ESTREIA'));
+    await s.enviar(s.ana, 'rot-um');
+    await s.gravar('rot-um', comArte('SELO DE REPRISE'));
+    await s.app.enviarOSeguradoAgora('rot-um');
+    await expect.poll(artes, { timeout: 3000 }).toMatchObject({ artes: '["SELO DE ESTREIA"]', artes_renomeadas: '{"SELO DE ESTREIA":"SELO DE REPRISE"}' });
+  });
+});
+
+describe('o servidor cai no meio do envio (#645)', () => {
+  const noMeio = async (contaOCard: boolean) => {
+    const db = abrirBanco(':memory:');
+    let soltar = () => {};
+    const antes = await subir(db, trelloDeMentira({ demora: new Promise<void>((ok) => (soltar = ok)), contaOCard }));
+    await antes.gravar('rot-um');
+    await antes.enviar(antes.ana, 'rot-um');
+    void antes.app.enviarOSeguradoAgora('rot-um');
+    const trello = trelloDeMentira();
+    // outra subida, com o banco como a queda o deixou
+    const depois = await subir(db, trello);
+    return { depois, trello, soltar };
+  };
+
+  it('sem saber do card, vira erro que manda conferir no Trello, e dá para mandar de novo', async () => {
+    const { depois, trello, soltar } = await noMeio(false);
+    expect((await depois.ana('/api/roteiros/rot-um/trello')).corpo).toMatchObject({ estado: 'erro', erro: expect.stringMatching(/confira no Trello antes de mandar de novo/) });
+    expect((await depois.enviar(depois.ana, 'rot-um')).status).toBe(200);
+    await depois.app.enviarOSeguradoAgora('rot-um');
+    expect(trello.enviados).toHaveLength(1);
+    soltar();
+  });
+
+  it('com o card já criado, o roteiro fica com ele, com o aviso, e não cria outro', async () => {
+    const { depois, trello, soltar } = await noMeio(true);
+    const { corpo } = await depois.ana('/api/roteiros/rot-um/trello');
+    expect(corpo).toMatchObject({ estado: 'enviado', url: 'https://trello.com/c/FALSO1', volta: { avisos: [expect.stringMatching(/confira o card/)] } });
+    expect((await depois.enviar(depois.ana, 'rot-um')).status).toBe(409);
+    expect(trello.enviados).toHaveLength(0);
+    soltar();
+  });
+
+  it('desligar espera o envio em curso', async () => {
+    const db = abrirBanco(':memory:');
+    let soltar = () => {};
+    const s = await subir(db, trelloDeMentira({ demora: new Promise<void>((ok) => (soltar = ok)) }));
+    await s.gravar('rot-um');
+    await s.enviar(s.ana, 'rot-um');
+    void s.app.enviarOSeguradoAgora('rot-um');
+    setTimeout(soltar, 80);
+    await s.app.fechar();
+    expect(db.prepare("SELECT estado FROM envios WHERE roteiro_id = 'rot-um'").get()).toMatchObject({ estado: 'enviado' });
   });
 });

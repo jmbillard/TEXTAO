@@ -50,7 +50,7 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
-import { criarEnvioSegurado, ESPERA_DO_ENVIO_MS } from './envio-segurado.mjs';
+import { criarEnvioSegurado, ESPERA_DO_DESLIGAR_MS, ESPERA_DO_ENVIO_MS } from './envio-segurado.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
 import { criarLeituraDoBancoInteiro } from './leitura-guardada.mjs';
 import { criarPendencias } from './pendencias.mjs';
@@ -2766,7 +2766,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     guardarTextoOriginal: db.prepare('UPDATE originais SET texto = ? WHERE roteiro_id = ?'),
     guardarOriginal: db.prepare('INSERT OR REPLACE INTO originais (roteiro_id, nome, tipo, dados, em) VALUES (?, ?, ?, ?, ?)'),
     infoOriginal: db.prepare('SELECT nome, tipo, length(dados) AS tamanho, em FROM originais WHERE roteiro_id = ?'),
-    envio: db.prepare('SELECT estado, card_id, url, erro, avisos, em, por_nome FROM envios WHERE roteiro_id = ?'),
+    envio: db.prepare('SELECT estado, card_id, url, erro, avisos, em, por_email, por_nome FROM envios WHERE roteiro_id = ?'),
     // o ciclo do roteiro (#102): quando o roteiro chegou à fila
     chegou: db.prepare('SELECT criado_em FROM roteiros WHERE id = ?'),
     guardarArtesNovas: db.prepare('UPDATE envios SET artes_novas = ?, atracao = ?, exibicao = ?, acervo_em = NULL WHERE roteiro_id = ?'),
@@ -2776,6 +2776,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
        WHERE e.estado = 'enviado' AND e.artes_novas IS NOT NULL AND e.acervo_em IS NULL AND e.card_id IS NOT NULL`,
     ),
     noAcervo: db.prepare('UPDATE envios SET acervo_em = ?, atracao = ? WHERE roteiro_id = ?'),
+    enviosNoMeio: db.prepare("SELECT * FROM envios WHERE estado = 'enviando'"),
     marcarEnvio: db.prepare('INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     // as da fila, das mais novas para as mais velhas (a contagem das claquetes que mudariam de praça, #73)
     claquetesRecentesDaFila: db.prepare("SELECT json_extract(meta, '$.claquete') AS claquete FROM roteiros WHERE atualizado_em >= ? AND escrito IS NULL ORDER BY atualizado_em DESC, rowid DESC"),
@@ -3962,6 +3963,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** Envios em andamento, para o mesmo roteiro não virar dois cards. */
   const enviando = new Set();
+  /** Os mesmos, pela promessa: a versão nova e o desligar esperam o envio terminar. */
+  const enviosEmCurso = new Map();
+  /** O roteiro mexido na espera do desfazer: a mudança desce para o card, como a de quem mexe depois do envio. */
+  function mexidoNaEspera(id, meta, doc) {
+    // a Produção que acabou de nascer ainda não leu o texto: o que ela viu é o que foi enviado
+    for (const pid of producoes.idsDoRoteiro(id))
+      if (!producoes.textoDe(pid)?.visto) producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itensDoTexto(JSON.parse(meta), JSON.parse(doc)) });
+    textoMudou(id, null);
+  }
   /** #645: o Enviar que espera o prazo do desfazer. */
   const envioSegurado = criarEnvioSegurado({
     db,
@@ -3969,18 +3979,51 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudou: (id, eu) => avisarFila('alterado', id, eu),
     mandar: async ({ id, eu, meta, doc, corpo }) => {
       try {
-        return await enviarAgora(eu, id, { ...q.um.get(id), meta, doc }, corpo);
+        const feito = await enviarAgora(eu, id, { ...q.um.get(id), meta, doc }, corpo);
+        if (feito.corpo.estado === 'enviado' && q.um.get(id)?.doc !== doc) mexidoNaEspera(id, meta, doc);
+        return feito;
       } catch (e) {
         const erro = e instanceof Error ? e.message : String(e);
         console.error(`[roteiros] o envio de ${id} não saiu: ${erro}`);
-        // o herdado e o que já nasceu seguem com o estado deles
-        if (!q.envio.get(id)) q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome);
-        avisarFila('alterado', id, eu);
+        try {
+          // o herdado e o que já nasceu seguem com o estado deles
+          if (!q.envio.get(id)) q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome);
+          avisarFila('alterado', id, eu);
+        } catch (e2) {
+          console.error(`[roteiros] não anotei o erro do envio de ${id}: ${e2 instanceof Error ? e2.message : e2}`);
+        }
         return { status: 500, corpo: { estado: 'erro', erro } };
       }
     },
   });
+  // o servidor caiu no meio do envio: com o card já criado, o roteiro fica com ele; sem saber dele, só o Trello diz
+  for (const e of q.enviosNoMeio.all()) {
+    const estado = e.card_id ? 'enviado' : 'erro';
+    const erro = e.card_id ? null : 'o servidor reiniciou no meio do envio: confira no Trello antes de mandar de novo';
+    const avisos = e.card_id ? ['o servidor reiniciou no meio do envio: confira o card, que pode ter ficado incompleto'] : [];
+    q.marcarEnvio.run(e.roteiro_id, estado, e.card_id, e.url, erro, JSON.stringify(avisos), e.em, e.por_email, e.por_nome);
+    if (e.card_id) producoes.ligarORoteiroDoCard(e.card_id);
+    envioSegurado.contar(e.roteiro_id, e.por_email, { estado, url: e.url ?? undefined, ...(erro ? { erro } : {}), avisos });
+  }
   envioSegurado.retomar();
+
+  /** O envio de um roteiro que vai ser substituído termina antes: a versão nova herda o card, em vez de criar outro. */
+  async function terminarOEnvio(id) {
+    if (envioSegurado.de(id)) await envioSegurado.executar(id);
+    await enviosEmCurso.get(id)?.catch(() => {});
+  }
+
+  /** Por que o Desfazer do Enviar não valeu, como a tela diz a quem pediu. */
+  function porQueNaoDesfez(id, eu) {
+    const espera = envioSegurado.de(id);
+    if (espera) return `${espera.por} mandou este roteiro: só quem mandou desfaz.`;
+    if (enviando.has(id)) return 'Não deu mais tempo de desfazer: o roteiro está sendo enviado agora.';
+    const e = q.envio.get(id);
+    if (e?.estado === 'erro') return `Não há o que desfazer: o envio não saiu (${e.erro}).`;
+    if (e?.estado === 'duplicado') return e.por_email === eu.email ? 'Não há o que desfazer: este roteiro já estava no Trello, e nenhum card novo nasceu.' : `Não há o que desfazer: ${e.por_nome} marcou que este roteiro já está no Trello.`;
+    if (e?.estado === 'enviado') return 'Não deu mais tempo de desfazer: o roteiro já foi enviado.';
+    return 'Não há o que desfazer: este roteiro não foi enviado.';
+  }
 
   async function rotaDoTrello(req, res, eu, id, oque) {
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -4058,6 +4101,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(corpo.herdarDe) || !acesso(corpo.herdarDe, eu).editar) return json(res, 404, { erro: 'Roteiro anterior não encontrado.' });
       // ADR 0015: a versão nova entra na Claquete da anterior (o apelido segue), com ou sem card
       claquetes.herdar(id, corpo.herdarDe);
+      await terminarOEnvio(corpo.herdarDe);
       const e = q.envio.get(corpo.herdarDe);
       // #340: com card, igual ao reenvio do escrito (#347): a nova fica com o card e com a Produção (o "herdado") e entra
       // na Fila; o card e o Trello só mudam quando a revisão envia
@@ -4078,7 +4122,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     // #645: o Enviar espera o prazo do desfazer aqui; o Desfazer solta, e nada saiu
     if (corpo.desfazer === true) {
-      if (!envioSegurado.desfazer(id, eu)) return json(res, 409, { erro: 'Não deu mais tempo de desfazer: o roteiro já foi enviado.' });
+      if (!envioSegurado.desfazer(id, eu)) return json(res, 409, { erro: porQueNaoDesfez(id, eu) });
       console.log(`[roteiros] ${eu.email} desfez o envio de ${id}`);
       return json(res, 200, { desfeito: true });
     }
@@ -4102,7 +4146,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     e?.estado === 'enviado' && !corpo.deNovo ? { status: 409, corpo: { erro: trello.ligado ? 'Este roteiro já está no Trello.' : 'Este roteiro já está na Produção.', url: e.url } } : null;
 
   /** O Enviar da revisão, sem espera. @returns { status, corpo } */
-  async function enviarAgora(eu, id, atual, corpo) {
+  function enviarAgora(eu, id, atual, corpo) {
+    const indo = levarAoTrello(eu, id, atual, corpo);
+    // o segundo pedido só ouve que o primeiro está indo
+    if (enviosEmCurso.has(id)) return indo;
+    enviosEmCurso.set(id, indo);
+    return indo.finally(() => enviosEmCurso.delete(id));
+  }
+
+  async function levarAoTrello(eu, id, atual, corpo) {
     const antes = q.envio.get(id);
     // #347: o reenvio que ficou com o card (o "herdado"): a revisão envia as artes ao card que já existe
     // #426: a cópia do aprovado sem o Trello: a Produção nasceu sem card, e a revisão leva as artes a ela
@@ -4114,9 +4166,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
     const agora = new Date().toISOString();
-    q.marcarEnvio.run(id, 'enviando', null, null, null, null, agora, eu.email, eu.nome);
-    avisarFila('alterado', id, eu);
     try {
+      q.marcarEnvio.run(id, 'enviando', null, null, null, null, agora, eu.email, eu.nome);
+      avisarFila('alterado', id, eu);
       const o = q.original.get(id);
       const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
       const v1 = q.primeiraVersao.get(id);
@@ -4132,6 +4184,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         original: o ? { nome: o.nome, tipo: o.tipo, dados: Buffer.from(o.dados) } : null,
         endereco: base ? `${base}/#/r/${id}` : '',
         roteiro: id,
+        aoCriarOCard: (card) => {
+          try {
+            q.marcarEnvio.run(id, 'enviando', card.id, card.url, null, null, agora, eu.email, eu.nome);
+          } catch (e) {
+            console.warn(`[trello] não anotei o card de ${id} no meio do envio: ${e instanceof Error ? e.message : e}`);
+          }
+        },
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
@@ -4646,6 +4705,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (enviandoEscrito.has(id)) return recusa(409, 'Este roteiro já está sendo enviado.');
     enviandoEscrito.add(id);
     try {
+      const copiaDeAntes = q.copiaDoEscrito.get(id);
+      if (copiaDeAntes) await terminarOEnvio(copiaDeAntes.id);
       const agora = new Date().toISOString();
       const anteriorLinha = q.copiaDoEscrito.get(id);
       const anterior = anteriorLinha ? { meta: JSON.parse(anteriorLinha.meta), doc: JSON.parse(anteriorLinha.doc) } : null;
@@ -10610,6 +10671,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearTimeout(esperaDoWebhook);
     clearTimeout(avisoDasTelas);
     clearTimeout(tentarDeNovo);
+    // o envio em curso termina e anota o card antes de o servidor desligar; o que demorar demais, a próxima subida conta
+    let desistir;
+    await Promise.race([Promise.allSettled(enviosEmCurso.values()), new Promise((ok) => (desistir = setTimeout(ok, ESPERA_DO_DESLIGAR_MS)))]);
+    clearTimeout(desistir);
     for (const n of RECRIADOS) await geracao[n]?.parar?.();
     for (const ws of naFila.keys()) ws.terminate();
     // o que foi digitado nos últimos instantes ainda não foi gravado: grava antes de desligar

@@ -81,8 +81,11 @@ describe('a aprovação do roteiro (#425)', () => {
     expect((await agir(otto, 'aprov-desfaz', 'desfazer')).status).toBe(409);
     expect((await agir(marina, 'aprov-desfaz', 'desfazer')).status).toBe(200);
     expect(await estado(marina, 'aprov-desfaz')).toBeNull();
-    // desfeito uma vez, não há o que desfazer de novo
-    expect((await agir(marina, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+    // o mesmo pedido outra vez (a resposta do primeiro se perdeu) ouve que desfez; o de outra pessoa, não
+    const outraVez = await agir(marina, 'aprov-desfaz', 'desfazer');
+    expect(outraVez.status).toBe(200);
+    expect((await outraVez.json()).aprovacao).toBeNull();
+    expect((await agir(otto, 'aprov-desfaz', 'desfazer')).status).toBe(409);
 
     await agir(marina, 'aprov-desfaz', 'mandar');
     await agir(chefe, 'aprov-desfaz', 'reprovar', 'Falta a data.');
@@ -93,7 +96,9 @@ describe('a aprovação do roteiro (#425)', () => {
 
     await agir(chefe, 'aprov-desfaz', 'reprovar', 'Falta a data.');
     db.prepare("UPDATE aprovacoes_do_roteiro SET em = '2026-01-01T00:00:00.000Z' WHERE passo = 'reprovou' AND roteiro_id = 'aprov-desfaz'").run();
-    expect((await agir(chefe, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+    const tarde = await agir(chefe, 'aprov-desfaz', 'desfazer');
+    expect(tarde.status).toBe(409);
+    expect((await tarde.json()).erro).toBe('Não deu mais tempo de desfazer.');
     expect(await estado(marina, 'aprov-desfaz')).toMatchObject({ estado: 'para-corrigir' });
   });
 

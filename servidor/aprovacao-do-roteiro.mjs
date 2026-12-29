@@ -50,6 +50,8 @@ export function criarAprovacao(db) {
     ),
     mandaram: db.prepare("SELECT DISTINCT roteiro_id FROM aprovacoes_do_roteiro WHERE por_email = ? AND passo IN ('mandou', 'mudou')"),
   };
+  /** Quem desfez por último cada roteiro e o passo em que ele ficou: o mesmo pedido outra vez (a resposta que se perdeu) ouve que desfez. */
+  const desfeitos = new Map();
   const passosDe = (id) => q.passos.all(id).map((l) => ({ passo: l.passo, por: { nome: l.por_nome, email: l.por_email }, em: l.em, motivo: l.motivo }));
   const estadoDe = (id) => ESTADO_DO_PASSO[q.ultimo.get(id)?.passo] ?? null;
   const gravar = (id, passo, quem, { motivo = '', texto = null, claquete = null, em = new Date().toISOString() } = {}) => {
@@ -114,8 +116,15 @@ export function criarAprovacao(db) {
      */
     desfazer(id, quem) {
       const u = q.ultimo.get(id);
-      const valeu = u?.por_email === quem.email && Date.now() - Date.parse(u.em) <= PRAZO_DO_DESFAZER_MS && Number(q.tirar.run(id, u.n).changes) === 1;
-      return valeu ? { aprovacao: resumoDaAprovacao(passosDe(id)) } : { erro: 'Não deu mais para desfazer: o roteiro já foi adiante.' };
+      const antes = desfeitos.get(id);
+      const jaDesfez = antes?.email === quem.email && antes.n === u?.n;
+      if (!jaDesfez) {
+        if (u?.por_email !== quem.email || u.passo === 'aprovou') return { erro: 'Não deu mais para desfazer: o roteiro já foi adiante.' };
+        if (Date.now() - Date.parse(u.em) > PRAZO_DO_DESFAZER_MS) return { erro: 'Não deu mais tempo de desfazer.' };
+        if (Number(q.tirar.run(id, u.n).changes) !== 1) return { erro: 'Não deu mais para desfazer: o roteiro já foi adiante.' };
+        desfeitos.set(id, { email: quem.email, n: q.ultimo.get(id)?.n });
+      }
+      return { aprovacao: resumoDaAprovacao(passosDe(id)) };
     },
     /**
      * O texto do roteiro foi gravado (a sala ou o PUT): o aprovado cujo texto mudou volta para aprovação (o passo

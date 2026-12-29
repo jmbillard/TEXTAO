@@ -67,6 +67,7 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
     const metodo = init.method ?? 'GET';
     const rota = url.pathname.replace(/^\/1/, '');
     pedidos.push(`${metodo} ${rota}`);
+    falso.aoPedir(`${metodo} ${rota}`);
     if (metodo === 'GET' && rota === '/tokens/t/webhooks') return ok(webhooks);
     if (metodo === 'POST' && rota === '/webhooks') {
       const novo = { id: `webhook${webhooks.length + 1}`, active: true, ...JSON.parse(String(init.body)) };
@@ -111,7 +112,8 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
     if (metodo === 'GET' && /^\/cards\/\w+\/actions$/.test(rota)) return ok([]);
     return nada;
   };
-  return { buscar, pedidos, cards };
+  const falso = { buscar, pedidos, cards, aoPedir: (_pedido: string) => {} };
+  return falso;
 }
 
 let parar: (() => Promise<void>) | null = null;
@@ -161,7 +163,7 @@ async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, 
       .run(id, CHEFE, JSON.stringify(meta), JSON.stringify({ type: 'doc', content: [] }), agora, agora);
   };
   const enviar = (id: string, artes: string[]) => chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: JSON.stringify({ artes }) });
-  return { app, db, falso, avisar, doCard, roteiro, enviar, subida };
+  return { app, db, falso, chefe, avisar, doCard, roteiro, enviar, subida };
 }
 
 const QUEM: Membro = { id: 'membroBot', fullName: 'Robô do Envio', username: 'robo' };
@@ -170,6 +172,30 @@ const acao = (id: string, type: string, date: string, data: Record<string, unkno
 const criacao = (id: string, card: string, nome: string, lista: string, date = new Date().toISOString()) => acao(id, 'createCard', date, { card: { id: card, name: nome, idShort: 7, shortLink: 'sLnk0001' }, list: { id: lista, name: lista } });
 
 describe('o envio cria a Produção na hora (#354)', () => {
+  it('#645: o roteiro mexido na espera do desfazer: o card nasce com o que foi enviado, e a mudança desce para ele', async () => {
+    const { app, db, chefe, doCard, roteiro, falso } = await comServidor();
+    const comArte = (texto: string) => JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: texto, marks: [{ type: 'arte', attrs: { id: 'arte-1', subtipo: 'selo', sugerido: false } }] }] }] });
+    const mexer = (texto: string) => db.prepare("UPDATE roteiros SET doc = ? WHERE id = 'rotNaEspera'").run(comArte(texto));
+    roteiro('rotNaEspera', { claquete: 'Show da Noite 28/11 RJ', praca: 'RJ', programa: 'Show da Noite', dataExibicao: '2026-11-28' });
+    mexer('SELO DE ESTREIA');
+    await chefe('/api/roteiros/rotNaEspera/trello', { method: 'POST', body: JSON.stringify({ artes: ['SELO DE ESTREIA'], segurar: true }) });
+    mexer('SELO DE REPRISE');
+    await app.enviarOSeguradoAgora('rotNaEspera');
+    expect(falso.pedidos.filter((p) => p === 'POST /cards')).toHaveLength(1);
+    await expect.poll(async () => (await doCard('cardEnviado1'))[0]?.artes, { timeout: 3000 }).toEqual(['SELO DE REPRISE']);
+  });
+
+  it('#645: o card que nasceu fica anotado no envio na hora, antes de o resto terminar', async () => {
+    const { db, roteiro, enviar, falso } = await comServidor();
+    roteiro('rotNoMeio', { claquete: 'Show da Noite 28/11 RJ', praca: 'RJ', programa: 'Show da Noite', dataExibicao: '2026-11-28' });
+    let noMeio: unknown;
+    falso.aoPedir = (pedido) => {
+      if (pedido === 'POST /checklists') noMeio = db.prepare("SELECT estado, card_id FROM envios WHERE roteiro_id = 'rotNoMeio'").get();
+    };
+    await enviar('rotNoMeio', ['SELO']);
+    expect(noMeio).toMatchObject({ estado: 'enviando', card_id: 'cardEnviado1' });
+  });
+
   it('com o aviso fora durante o envio, a Produção existe logo depois, com as artes, a praça e o Roteiro; o aviso que chega depois só confirma', async () => {
     const { doCard, roteiro, enviar, avisar, app } = await comServidor();
     roteiro('rotDoRio1', { claquete: 'Show da Noite 28/11 RJ', praca: 'RJ', programa: 'Show da Noite', dataExibicao: '2026-11-28' });

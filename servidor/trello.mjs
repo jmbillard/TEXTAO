@@ -795,6 +795,7 @@ export function criarTrello(env, deps = {}) {
    * @param r.original { nome, tipo, dados: Buffer } | null
    * @param r.endereco link do roteiro no PROMeiro
    * @param r.roteiro o id do roteiro no PROMeiro (a chave do PDF guardado)
+   * @param r.aoCriarOCard ({ id, url }) => o card nasceu, e o resto ainda vai (#645: a queda no meio não perde o card)
    * @returns { card: { id, url }, avisos: string[] } ou { duplicado: true }
    */
   const enviar = (r, agora = new Date()) => envioEmCurso.run({ ate: performance.now() + TETO_DO_ENVIO_MS }, () => fazerOEnvio(r, agora));
@@ -858,6 +859,7 @@ export function criarTrello(env, deps = {}) {
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes) }, avisos);
+    r.aoCriarOCard?.({ id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` });
     // daqui para baixo, o que não depende um do outro vai junto; o envio só responde com tudo feito
     const comChecklist = artes.length ? tentar('criar a checklist', () => criarChecklist(card.id, { nome: CHECKLIST_DAS_ARTES, itens: artes })) : null;
     const output = filme?.output || atracao?.output || '';
