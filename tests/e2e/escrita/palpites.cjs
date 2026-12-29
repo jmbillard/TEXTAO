@@ -189,9 +189,47 @@ async function rodada(navegador, s, { tema, sufixo, celular }) {
   await p.fill('.folha-escrita-titulo', 'PORTO(FISCAL)6/12');
   await p.keyboard.press('Escape');
   await salvou(p);
-  await p.evaluate(() => scrollTo(0, 0));
-  await p.locator(celular ? '.barra-do-polegar .polegar-enviar' : '.escrita-barra .escrita-mandar').click();
-  await resumo.waitFor();
+  const abrirOResumo = async () => {
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.locator(celular ? '.barra-do-polegar .polegar-enviar' : '.escrita-barra .escrita-mandar').click();
+    await resumo.waitFor();
+  };
+  // 6a. #645: o que parece arte e ficou sem sublinhar é uma linha do "Avisa, sem barrar"; o toque leva ao primeiro
+  const pareceArte = resumo.locator('[data-linha="parece-arte"]');
+  await abrirOResumo();
+  assert.equal(await pareceArte.count(), 0, 'sem palpite de arte, a linha não aparece');
+  await resumo.locator('.resumo-do-mandar-pe .botao-texto', { hasText: 'Cancelar' }).click();
+  await resumo.waitFor({ state: 'detached' });
+  await noFimDoTexto(p);
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('((Encerra logo programa))', { delay: 6 });
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('((Bate cartela))', { delay: 6 });
+  await p.waitForFunction(() => document.querySelectorAll('.texto-escrita .palpite-de-arte').length === 2, null, { timeout: 5000 });
+  await salvou(p);
+  await abrirOResumo();
+  assert.equal((await pareceArte.innerText()).trim(), '2 trechos parecem arte e não estão sublinhados');
+  assert.ok(await resumo.locator('.resumo-do-mandar-mandar').isEnabled(), 'o aviso não barra');
+  if (celular) await semRolagemDeLado(p, 'o aviso do que parece arte no celular');
+  await capturar(p, `04-parece-arte-${sufixo}`);
+  await pareceArte.click();
+  await resumo.waitFor({ state: 'detached' });
+  await p.waitForFunction(() => {
+    const el = [...document.querySelectorAll('.texto-escrita > p')].find((x) => /Encerra logo/.test(x.textContent));
+    const r = el?.getBoundingClientRect();
+    return !!r && r.top >= 0 && r.bottom <= innerHeight;
+  }, null, { timeout: 5000 });
+  if (!celular) {
+    // o cursor já está no trecho: o Tab sublinha, e a conta do balão baixa
+    await p.keyboard.press('Tab');
+    await p.waitForFunction(() => document.querySelectorAll('.texto-escrita .palpite-de-arte').length === 1, null, { timeout: 5000 });
+    await salvou(p);
+    await abrirOResumo();
+    assert.equal((await pareceArte.innerText()).trim(), '1 trecho parece arte e não está sublinhado');
+    await resumo.locator('.resumo-do-mandar-pe .botao-texto', { hasText: 'Cancelar' }).click();
+    await resumo.waitFor({ state: 'detached' });
+  }
+  await abrirOResumo();
   assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Pronto para mandar\s*(nada falta|\d+ avisos?)/);
   await p.waitForSelector('.resumo-do-mandar-mandar:not([disabled])');
   await capturar(p, `03-resumo-pronto-${sufixo}`);

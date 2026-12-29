@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { aceitarPalpiteDeArte, Escrita, palpiteDeArteEm, palpitesDoNo, recusarPalpiteDeArte } from '../src/editor/escrita';
+import { aceitarPalpiteDeArte, Escrita, palpiteDeArteEm, palpitesDeArteNoDoc, palpitesDoNo, recusarPalpiteDeArte } from '../src/editor/escrita';
 import { artesDoTexto, palpitesDeArte } from '../src/modelo/trecho';
 import { dicaDe, ligarATroca } from '../src/ui/Dica';
 import type { NoJSON } from '../src/modelo/tipos';
@@ -132,6 +132,37 @@ describe('o palpite de arte no editor da escrita (#464)', () => {
       return true;
     });
     expect(palpites(f)).toEqual([]);
+  });
+});
+
+describe('os palpites de arte à espera, para o aviso do Mandar (#645)', () => {
+  const esperando = (e: Editor) => palpitesDeArteNoDoc(e.state.doc);
+
+  it('nenhum, um e vários, na ordem do texto, com o começo de cada um', () => {
+    expect(esperando(montar('NESTE SÁBADO, NA NOVELA.'))).toEqual([]);
+    const um = montar('NESTE SÁBADO', '((Encerra Logo Programa))');
+    expect(esperando(um)).toHaveLength(1);
+    const [p] = esperando(um);
+    expect(um.state.doc.textBetween(p.de, p.de + 4)).toBe('Logo');
+    expect(um.state.doc.nodeAt(p.trecho)?.textContent).toBe('((Encerra Logo Programa))');
+    expect(esperando(montar('((Encerra Logo Programa))', 'FALA', '(Bate cartela)'))).toHaveLength(2);
+  });
+
+  it('o recusado e o confirmado não contam', () => {
+    const e = montar('((Encerra Logo Programa))', '(Bate cartela)');
+    recusarPalpiteDeArte(e, 14);
+    expect(esperando(e)).toHaveLength(1);
+    aceitarPalpiteDeArte(e, esperando(e)[0].de + 1);
+    expect(esperando(e)).toEqual([]);
+  });
+
+  it('o trecho igual a uma arte que já existe não conta, e as artes não mudam', () => {
+    const e = montar('((Encerra Logo Programa))', '((BATE LOGO PROGRAMA))');
+    expect(esperando(e)).toHaveLength(2);
+    expect(artes(e)).toEqual([]);
+    aceitarPalpiteDeArte(e, 14);
+    expect(esperando(e)).toEqual([]);
+    expect(artes(e)).toEqual(['Logo Programa']);
   });
 });
 

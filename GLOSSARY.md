@@ -186,6 +186,8 @@ roteiro**. Qualquer redator do roteiro manda (quem escreve nele). Espera o texto
 Desde o #433, o roteiro só vai com o **título** e com a **praça**: sem um deles, o botão fica apagado, o clique diz o
 motivo ("Falta a praça…", "Falta o título…") e leva ao que falta, e o servidor recusa (`faltaParaMandar`). Com o título
 obrigatório, nenhum card nasce "SEM CLAQUETE".
+O balão que ele abre também avisa, sem barrar, quantos trechos **parecem arte e não estão sublinhados** (o **Palpite de
+arte** que ninguém confirmou nem recusou, #645); o clique leva ao primeiro.
 _Evitar_: enviar para aprovação, submeter
 
 **Aprovação do roteiro**:
@@ -492,7 +494,8 @@ e o rótulo com dois-pontos ("LETTERING: …", "GC: …", "Cartela: …") ficam 
 positivos decididos): o "logo" advérbio fora do parêntese ("LOGO MAIS, NA NOVELA", "logo depois", "logo após",
 "Logo, …"), o termo no meio da fala ("VOLTE LOGO", "FAÇA SUA ASSINATURA", "ela assina o contrato"), a palavra maior
 ("logotipo", "logomarca"), o trecho do tipo arte e o que já tem arte sublinhada. O trecho continua com o tipo dele (o
-`((…))` segue nota de edição); só o pedaço sublinhado vira arte.
+`((…))` segue nota de edição); só o pedaço sublinhado vira arte. Para quem escreve, o balão do Mandar para aprovar diz
+"N trechos parecem arte e não estão sublinhados" (#645), pela mesma regra do tracejado.
 _Evitar_: arte automática, arte sugerida
 
 **Artes a produzir**:

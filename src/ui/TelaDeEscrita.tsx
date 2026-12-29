@@ -7,7 +7,7 @@ import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
 import { irAoTrecho } from './irAoTrecho';
 import { MudancasDesdeALeitura } from '../editor/mudancas';
-import { Escrita, type PonteDaEscrita } from '../editor/escrita';
+import { Escrita, palpitesDeArteNoDoc, type PonteDaEscrita } from '../editor/escrita';
 import { ColagemNaEscrita } from '../editor/colagem';
 import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
 import { Colunas, mudarVisao, tirarTrechosVazios, type Visao } from '../editor/colunas';
@@ -399,6 +399,10 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
       const $m = editor.state.doc.resolve(marca.from);
       irAoTrecho(editor, $m.before($m.depth), { cursor: marca.to, focar: false });
       setArteAberta(marca.id);
+    } else if (linha === 'parece-arte') {
+      // o cursor para no tracejado (no computador, o Tab já sublinha); no celular, sem abrir o teclado
+      const [p] = editor ? palpitesDeArteNoDoc(editor.state.doc) : [];
+      if (editor && p) irAoTrecho(editor, p.trecho, { cursor: p.de, focar: !celular });
     } else if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
