@@ -47,7 +47,7 @@ function AsProducoes({ comResumo }: { comResumo: boolean }) {
       {comResumo && <ResumoDaSemana contas={CONTAS} />}
       <ul className="prod-cards">
         {lista.map((c) => (
-          <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={() => ir(`card/${c.id}`)} />
+          <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={() => ir(`card/${c.id}`)} forma={{ forma: 'leve', sigla: true }} />
         ))}
       </ul>
     </>

@@ -1145,6 +1145,179 @@ async function colunaEArrastar(navegador, url) {
   console.log('ok: a coluna lateral (para distribuir, sem escala, ausentes), o arrastar no mouse e no dedo, e o "Escalar na…" e o "Mover para…" no celular');
 }
 
+/* ---------- só muda de lugar a claquete que a pessoa levou ---------- */
+/** Com o dedo e com o mouse: perto da borda, mexer 3 px na alça e soltar não rola a página nem muda a pauta; o que a tela
+    põe embaixo do ponteiro também não. Levada de verdade (um editor longe, com a página rolando, e a ordem entre
+    vizinhas), a claquete muda. */
+async function soQuemLevaMuda(navegador, url, api) {
+  const dia = mais(segunda, 66);
+  const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
+  const textos = ['Noite de Gala', 'Mundo Animal', 'Terra Viva'].map((t, i) => `${t} ${diaMes(dia)} (${['DP', 'P', 'A'][i]})`);
+  const posicao = (id, turno, editor, demandas = []) => ({ id, turno, editor, ilha: '', horario: '', demandas });
+  const posicoes = [
+    posicao('lev-rui', 'madrugada', 'Rui Teixeira', textos.map((texto, i) => ({ id: `lev-d${i}`, texto }))),
+    posicao('lev-gil', 'manha', 'Gil Moura'),
+    ...['manha', 'tarde', 'tarde', 'tarde', 'noite', 'noite'].map((t, i) => posicao(`lev-v${i}`, t, '')),
+    posicao('lev-bia', 'noite', 'Bia Campos'),
+  ];
+  const gravarNoServidor = async (posicoes) => {
+    const r = await fetch(`${api}/montar-pauta?dia=${dia}`, { method: 'PUT', headers: h, body: JSON.stringify({ recado: '', posicoes }) });
+    assert.equal(r.status, 200, await r.text());
+  };
+  const comoNoComeco = () => gravarNoServidor(posicoes);
+  const falhas = [];
+  let casos = 0;
+  for (const [tela, tipo, opcoes] of [
+    ['1440', 'mouse', { viewport: { width: 1440, height: 700 } }],
+    ['834', 'dedo', { viewport: { width: 834, height: 1112 }, hasTouch: true, isMobile: true }],
+    ['390', 'dedo', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+  ]) {
+    await comoNoComeco();
+    const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${dia}`, opcoes);
+    const demanda = (texto) => p.locator('.montar-demanda.arrastavel', { hasText: texto }).first();
+    const recarregar = async () => {
+      await comoNoComeco();
+      await p.reload();
+      await demanda('Mundo Animal').waitFor();
+      // folga em volta, para a alça chegar às duas bordas
+      await p.addStyleTag({ content: 'body { padding-block: 1300px !important; }' });
+      await p.waitForTimeout(500);
+    };
+    await recarregar();
+    const gravou = [];
+    p.on('request', (r) => r.method() !== 'GET' && /montar-pauta/.test(r.url()) && gravou.push(new URL(r.url()).pathname.split('/').pop()));
+    const grade = async () => JSON.stringify((await aGrade(p)).map((x) => [x.id, x.demandas]));
+    const cdp = await ctx.newCDPSession(p);
+    let onde = { x: 0, y: 0 };
+    const mandar = (acao) =>
+      tipo === 'dedo'
+        ? cdp.send('Input.dispatchTouchEvent', { type: { desce: 'touchStart', anda: 'touchMove', sobe: 'touchEnd' }[acao], touchPoints: acao === 'sobe' ? [] : [onde] })
+        : cdp.send('Input.dispatchMouseEvent', { type: { desce: 'mousePressed', anda: 'mouseMoved', sobe: 'mouseReleased' }[acao], ...onde, button: 'left', buttons: acao === 'sobe' ? 0 : 1, clickCount: 1 });
+    const andar = async (x, y, passos) => {
+      const de = onde;
+      for (let i = 1; i <= passos; i++) {
+        onde = { x: de.x + ((x - de.x) * i) / passos, y: de.y + ((y - de.y) * i) / passos };
+        await mandar('anda');
+        await p.waitForTimeout(16);
+      }
+    };
+    /** Põe a alça da claquete a tantos px do topo da janela e desce o ponteiro nela. */
+    const pegar = async (texto, y) => {
+      const alca = demanda(texto).locator('.arrasto-alca').first();
+      const a = await centro(alca);
+      await p.evaluate((d) => scrollBy({ top: d, behavior: 'instant' }), a.y - y);
+      await p.waitForTimeout(250);
+      onde = await centro(alca);
+      assert.ok(await p.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.arrasto-alca'), onde), `${tela}: a alça à vista a ${y} px do topo`);
+      await mandar('desce');
+      await p.waitForTimeout(50);
+      return onde;
+    };
+    const naoMudou = async (caso, antes) => {
+      casos++;
+      await p.waitForTimeout(500);
+      const depois = await grade();
+      if (depois === antes && !gravou.length) return;
+      falhas.push(`${tela} ${tipo}: ${caso}: ${antes} → ${depois} ${gravou}`);
+      await recarregar();
+    };
+    const alto = opcoes.viewport.height;
+    for (const [borda, y] of [['cima', 62], ['baixo', alto - 40]])
+      for (const ms of [80, 150, 250, 700]) {
+        const antes = await grade();
+        gravou.length = 0;
+        const a = await pegar('Mundo Animal', y);
+        const parada = await p.evaluate(() => scrollY);
+        await andar(a.x + 3, a.y, 1);
+        await p.waitForTimeout(ms);
+        const rolou = (await p.evaluate(() => scrollY)) - parada;
+        await mandar('sobe');
+        if (rolou) falhas.push(`${tela} ${tipo}: parada ${ms} ms perto da borda de ${borda}, a página rolou ${rolou} px`);
+        await naoMudou(`mexeu 3 px e soltou em ${ms} ms, borda de ${borda}`, antes);
+      }
+    // o escorregão na direção da borda, sem chegar nela
+    for (const [borda, sinal] of [['cima', -1], ['baixo', 1]])
+      for (const [folga, andou] of [[22, 12], [30, 16]])
+        for (const ms of [150, 500]) {
+          const antes = await grade();
+          gravou.length = 0;
+          const a = await pegar('Mundo Animal', borda === 'cima' ? folga : alto - folga);
+          const parada = await p.evaluate(() => scrollY);
+          await andar(a.x + 3, a.y + sinal * andou, 4);
+          await p.waitForTimeout(ms);
+          const rolou = (await p.evaluate(() => scrollY)) - parada;
+          await mandar('sobe');
+          if (rolou) falhas.push(`${tela} ${tipo}: escorregou ${andou} px a ${folga} da borda de ${borda}, a página rolou ${rolou} px`);
+          await naoMudou(`escorregou ${andou} px a ${folga} da borda de ${borda} e soltou em ${ms} ms`, antes);
+        }
+    {
+      // a tela anda sozinha embaixo do ponteiro
+      const antes = await grade();
+      gravou.length = 0;
+      const a = await pegar('Mundo Animal', Math.round(alto / 2));
+      await andar(a.x + 14, a.y, 3);
+      await p.evaluate(() => Object.assign(document.querySelector('.montar-grade').style, { position: 'relative', top: '-60px' }));
+      await p.waitForTimeout(200);
+      await mandar('sobe');
+      await p.evaluate(() => document.querySelector('.montar-grade').removeAttribute('style'));
+      await naoMudou('a tela andou embaixo do ponteiro', antes);
+    }
+    // o lugar escolhido some com a claquete no ar: outra pessoa tira a posição, ou a claquete de baixo
+    const semOGil = posicoes.filter((x) => x.id !== 'lev-gil');
+    const semANoite = posicoes.map((x) => (x.id === 'lev-rui' ? { ...x, demandas: x.demandas.slice(1) } : x));
+    for (const [oQue, solta, sem] of [['a posição', 'posicao:lev-gil', semOGil], ['a claquete-alvo', 'demanda:lev-rui:lev-d0', semANoite]]) {
+      await recarregar();
+      const alvo = p.locator(`[data-solta="${solta}"]`);
+      await pegar(solta.startsWith('posicao') ? 'Mundo Animal' : 'Terra Viva', Math.round(alto / 2));
+      const c = await centro(alvo);
+      await andar(c.x, c.y, 10);
+      const aceso = await alvo.evaluate((el) => el.className);
+      gravou.length = 0;
+      await gravarNoServidor(sem);
+      await p.evaluate(() => dispatchEvent(new Event('focus')));
+      await alvo.waitFor({ state: 'detached', timeout: 15000 });
+      await p.waitForTimeout(500);
+      const antes = await grade();
+      assert.equal(await p.locator('.arrasto-fantasma').count(), 1, `${tela}: a claquete segue no ar (${aceso})`);
+      await mandar('sobe');
+      await naoMudou(`${oQue} em que ela estava saiu da tela`, antes);
+    }
+    // a ordem entre as vizinhas: a terceira em cima da primeira
+    await recarregar();
+    gravou.length = 0;
+    await pegar('Terra Viva', Math.round(alto / 2));
+    const primeira = await centro(demanda('Noite de Gala'));
+    await andar(onde.x, primeira.y, 8);
+    await mandar('sobe');
+    casos++;
+    await p.waitForTimeout(700);
+    const ordem = (await aGrade(p)).find((x) => x.id === 'lev-rui').demandas;
+    if (ordem.join() !== [textos[2], textos[0], textos[1]].join()) falhas.push(`${tela} ${tipo}: a terceira não foi para antes da primeira: ${ordem}`);
+    // do Rui, na Madrugada, para a Bia, no fim da Noite: levada até o pé, a página rola até ela aparecer
+    await recarregar();
+    const bia = p.locator('.montar-celula[data-posicao-id="lev-bia"]');
+    await pegar('Mundo Animal', 200);
+    const longe = (await centro(bia)).y;
+    const comecou = Date.now();
+    await andar(onde.x, alto - 20, 10);
+    await p.waitForFunction((y) => { const r = document.querySelector('.montar-celula[data-posicao-id="lev-bia"]').getBoundingClientRect(); return r.top + r.height / 2 < y; }, alto - 90, { timeout: 8000, polling: 'raf' }).catch(() => falhas.push(`${tela} ${tipo}: levada até o pé, a página não rolou até a Bia`));
+    await andar(onde.x, alto - 130, 5);
+    const alvo = await centro(bia);
+    await andar(alvo.x, alvo.y, 8);
+    await mandar('sobe');
+    casos++;
+    await p.waitForTimeout(700);
+    const daBia = (await aGrade(p)).find((x) => x.id === 'lev-bia').demandas;
+    if (daBia.join() !== textos[1]) falhas.push(`${tela} ${tipo}: não chegou à Bia: ${daBia}`);
+    console.log(`     ${tela} ${tipo}: a Bia a ${Math.round(longe - alto)} px do pé da janela, ${Date.now() - comecou} ms`);
+    assert.deepEqual(erros, [], 'só quem leva muda: erros na página');
+    await ctx.close();
+  }
+  console.log('    ', casos, 'casos;', falhas.length ? `falhas:\n${falhas.join('\n')}` : 'nenhuma falha');
+  assert.deepEqual(falhas, []);
+  console.log('ok: no Montar, com o dedo e o mouse, só muda de lugar a claquete que a pessoa levou');
+}
+
 /* ---------- Distribuir (#151) ---------- */
 async function distribuirSozinho(navegador, url, api) {
   const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
@@ -1528,7 +1701,7 @@ async function pracaDoProdutor(navegador, url, api, db) {
   await celula.waitFor();
   const daRJ = celula.locator('.montar-demanda.t-claquete', { hasText: rj });
   await ate(async () => assert.ok(await daRJ.evaluate((el) => el.classList.contains('travada')), 'a do RJ fica só para ler'));
-  await daRJ.getByText('É do RJ: só para quem é do SP').waitFor();
+  await daRJ.getByText('É do Rio: só para quem é de SP').waitFor();
   assert.equal(await daRJ.locator('.montar-mover, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o botão da info');
   assert.equal(await celula.locator('textarea[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
   assert.ok(await celula.getByRole('button', { name: /^Tirar a posição de/ }).isDisabled(), 'a posição com a do RJ não sai');
@@ -1542,7 +1715,7 @@ async function pracaDoProdutor(navegador, url, api, db) {
   await p.keyboard.press('/');
   await lupa.fill('praia viva');
   const naLista = dasProducoes.locator('.coluna-producao', { hasText: rj2 });
-  await naLista.getByText('É do RJ: só para quem é do SP').waitFor();
+  await naLista.getByText('É do Rio: só para quem é de SP').waitFor();
   assert.equal(await dasProducoes.getByRole('button', { name: `Pôr ${rj2} em Para distribuir` }).count(), 0, 'sem o "+"');
   await capturar(p, '212-claquete-de-outra-praca');
   if (CAPTURAS) await celula.screenshot({ path: join(CAPTURAS, '212-posicao-com-outra-praca.png') });
@@ -1949,6 +2122,8 @@ async function principal() {
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     // SO=373 roda só a Escala da edição separada da pauta
     if (process.env.SO === '373') return void (await escalaDaEdicao(navegador, s.url, s.api));
+    // SO=levar roda só o soltar sem levar, perto da borda e no meio
+    if (process.env.SO === 'levar') return void (await soQuemLevaMuda(navegador, s.url, s.api));
     // SO=revisao roda só as medidas e os casos da revisão da tela nova
     if (process.env.SO === 'revisao') return void (await asMedidasDaRevisao(navegador, s.url, s.api));
     // SO=332 roda só o começo (as ilhas e o rascunho) e a lateral com os números na Inter (#332)
@@ -1980,6 +2155,7 @@ async function principal() {
     await avisosERecado(navegador, s.url);
     await ausencias(navegador, s.url, s.api);
     await colunaEArrastar(navegador, s.url);
+    await soQuemLevaMuda(navegador, s.url, s.api);
     await distribuirSozinho(navegador, s.url, s.api);
     await repetir(navegador, s.url, s.api);
     await colarDaPlanilha(navegador, s.url);

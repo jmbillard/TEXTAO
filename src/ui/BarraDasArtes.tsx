@@ -1,6 +1,6 @@
 /* A barra das artes (#520): no card das Produções, o fio fino com o feito e a conta "2 de 3" pequena ao lado (#569, a
    `contaDasArtes` de toda tela; o que é cada arte no title). No card entregue, a barra cheia e sem a conta (#382). Com
-   `alternar`, a barra é o botão que mostra e esconde a lista das artes ali mesmo, sem abrir o card (o `ArtesDoCard` na
+   `alternar`, a barra é o botão que mostra e esconde a lista das artes ali mesmo, sem abrir o card (a `ListaDasArtes` na
    `Dobra`); a escolha não fica guardada. */
 import { contaDasArtes } from '../modelo/alteracoes';
 import './quadroDasProducoes.css';

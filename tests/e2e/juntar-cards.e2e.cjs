@@ -107,10 +107,22 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   assert.deepEqual(await dialogo.locator('.entre-claquete').evaluateAll((es) => [...new Set(es.map((e) => getComputedStyle(e).textTransform))]), ['none']);
   assert.equal(await texto(dialogo.locator('.entre-grupo').first().locator('h3')), 'Da mesma chamada');
   assert.match(await texto(dialogo.locator('.entre-grupo').first()), new RegExp(NOVELA.replace(/[/]/g, '\\/')), 'a Novela sugerida');
+  // o que ajuda a escolher: os nomes das artes
+  assert.equal(await texto(dialogo.locator('.entre-grupo').first().locator('.prod-escolha-artes').first()), 'HOJE · AMANHÃ');
+  // a busca ganha o foco por código: a dica não abre sozinha; pelo Tab, abre
+  // (o mouse sai de cima dela: no celular, a busca nasce embaixo do clique do menu)
+  await p.mouse.move(1, 1);
+  await p.waitForTimeout(400);
+  assert.deepEqual(await p.locator('.dica-balao').allInnerTexts(), [], `${nome}: a dica da busca não abre sozinha`);
+  if (aparelho !== 'celular') {
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Tab');
+    await p.locator('.dica-balao', { hasText: 'Buscar' }).waitFor();
+  }
   await coerente(p, `${nome}, a escolha`);
   await capturar(p, `${nome}-2-escolha-do-destino`);
   await dialogo.getByRole('searchbox').fill('jornal');
-  await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Achados do SP');
+  await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Achados de SP');
   assert.match(await texto(dialogo.locator('.entre-grupo')), /Jornal da Noite/);
   await dialogo.getByRole('searchbox').fill('nada parecido');
   await dialogo.locator('.nada-na-busca').waitFor();

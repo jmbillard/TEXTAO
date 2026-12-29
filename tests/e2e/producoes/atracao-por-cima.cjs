@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado, pedirNaPraca } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, assentou, cardDe, coluna, devices, ladoALado, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
@@ -66,7 +66,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes');
         p.setDefaultTimeout(15_000);
         const tocar = (l) => (celular ? l.tap() : l.click());
-        await abrirAsPracas(p, ['SP'], celular);
+        await p.locator('.quadro-coluna').first().waitFor();
         const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
         await festa.scrollIntoViewIfNeeded();
         await tocar(festa);
@@ -102,7 +102,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
             assert.deepEqual(await lugares(painel), antes, `${nome}: a busca não move nada no card`);
             await dentro(p, `${nome} (cadastrar)`);
             // (as colunas das Produções atrás do card, com os cards que os outros testes deixaram, não são do card)
-            assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+            assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
             await semCheckVerde(p, `${nome}`);
             assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
           } catch (e) {
@@ -149,7 +149,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
       const nome = `depois-estilo-${e}-${temaDaRodada}`;
       assert.equal((await estilo(e)).status, 200, `${nome}: o estilo guardado`);
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 });
-      await abrirAsPracas(p, ['SP']);
+      await p.locator('.quadro-coluna').first().waitFor();
       await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
       const painel = p.getByRole('dialog');
       await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor:not([disabled])').first().waitFor();
@@ -161,7 +161,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
       await foto(p, nome);
       try {
         await dentro(p, nome);
-        assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+        assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
       } catch (err) {
         falhas.push(err.message);
       }
@@ -175,7 +175,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
     const nome = `${ANTES ? 'antes' : 'depois'}-pedido-avulso-${tema === 'dark' ? 'escuro' : 'claro'}`;
     if (!ANTES) db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });
-    await abrirAsPracas(p, ['SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     await p.waitForLoadState('networkidle');

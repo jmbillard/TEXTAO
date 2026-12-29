@@ -29,8 +29,8 @@ const TELAS = {
   },
   producoes: {
     fontes: ui(
-      'Producoes', 'tabDaPilha', 'QuadroDasProducoes', 'JuntarNoArrasto', 'miraDoArrasto', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
-      'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
+      'Producoes', 'QuadroDasProducoes', 'JuntarNoArrasto', 'miraDoArrasto', 'levarOCard', 'Dock', 'porCima', 'DockDasProducoes', 'CargaNaBarra', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'focoDoItem', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
     baterias: ['producoes', 'quadro-das-producoes', 'arrastar-para-juntar', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais', 'pecas-que-se-cobrem'],
@@ -101,7 +101,7 @@ const TELAS = {
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
-    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao'),
+    fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'dialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'focoDoItem', 'cadastroDeAtracao', 'marcar', 'BlocoDasProducoes', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao'),
     baterias: ['pendencias', 'pendencias-atracoes', 'pendencias-producoes', 'juntar-cards'],
   },
   vitrine: {

@@ -20,10 +20,10 @@ import { Vagas } from './vagas';
 /** A busca do Montar a pauta (#171), a lupa das outras telas: as claquetes que batem ficam, as outras esmaecem (a
     grade continua inteira, para arrastar e digitar). Vazia, nada esmaece. */
 export const BuscaNoMontar = createContext('');
-/** Por que a pessoa não pode mexer nesta claquete do dia (#212: "é do RJ: só para quem é do SP"), pelo texto, ou
+/** Por que a pessoa não pode mexer nesta claquete do dia (#212: "é do Rio: só para quem é de SP"), pelo texto, ou
     null. A claquete de outra praça fica na tela só para ler, sem as ações, com o motivo. */
 export const TravaDaClaquete = createContext<(texto: string) => string | null>(() => null);
-/** O motivo da trava, como a tela o mostra: "É do RJ: só para quem é do SP". */
+/** O motivo da trava, como a tela o mostra: "É do Rio: só para quem é de SP". */
 export const motivoEscrito = (motivo: string) => motivo.charAt(0).toUpperCase() + motivo.slice(1);
 /** A marca da claquete de outra praça (#212): o motivo no texto, sem as ações. */
 export const SoParaLer = ({ motivo }: { motivo: string }) => <span className="so-para-ler">{motivoEscrito(motivo)}</span>;

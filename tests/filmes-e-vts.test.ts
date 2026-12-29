@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAVE_DOS_FILTROS, SEM_FILTROS, contasDosFiltros, ehDoDesigner, filtrosDe, passaNosFiltros, recusaDosFiltros, soComOsFiltros } from '../src/modelo/filmesEVts.ts';
-import { COLUNAS_DO_BLOCO, abertasNoComeco, blocoDoCard, blocosDasProducoes, comOCard, siglaDoBloco, type CardDaProducao, type TelaDeProducoes } from '../src/modelo/producoesPorPraca.ts';
+import { COLUNAS_DO_BLOCO, blocoDoCard, blocosDasProducoes, comOCard, type CardDaProducao, type TelaDeProducoes } from '../src/modelo/producoesPorPraca.ts';
 import { cardDeFilmePelaPraca } from '../src/modelo/cardsDeFilme.ts';
 import { PRACAS_DE_FABRICA, bateNoCard, claqueteDaPraca, comAsSemOpcaoDeFabrica, pracaDasListas, pracaSemOpcaoDoCard, pracasDaConfiguracao, reconhecerPraca, siglasDasPracas, type Praca } from '../src/modelo/pracas.ts';
 
@@ -123,13 +123,13 @@ describe('o bloco de cada card', () => {
   it('os blocos: um por praça, na ordem das praças (as sem opção também, vazias), cada card num só', () => {
     const cards = [card('Show SP', { praca: 'SP' }), card('VT Upfront'), card('Filme', { daPrevia: true }), card('Filme pego', { daPrevia: true, designers: ['Dora'], etapa: 'produzindo' }), card('Sessao', { filme: true })];
     const blocos = blocosDasProducoes(cards, PRACAS_DE_FABRICA);
-    expect(blocos.map((b) => [b.praca, b.semOpcao ?? false, siglaDoBloco(b), b.nome])).toEqual([
-      ['G5', false, 'G5', 'G5'],
-      ['FILMES', true, 'Filmes', 'Filmes'],
-      ['VTS', true, 'VTs', 'VTs'],
-      ['RJ', false, 'RJ', 'Rio'],
-      ['SP', false, 'SP', 'São Paulo'],
-      ['IN', false, 'IN', 'Internacional'],
+    expect(blocos.map((b) => [b.praca, b.semOpcao ?? false, b.nome])).toEqual([
+      ['G5', false, 'G5'],
+      ['FILMES', true, 'Filmes'],
+      ['VTS', true, 'VTs'],
+      ['RJ', false, 'Rio'],
+      ['SP', false, 'São Paulo'],
+      ['IN', false, 'Internacional'],
     ]);
     const ids = Object.fromEntries(blocos.map((b) => [b.praca, COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id))]));
     expect(ids).toMatchObject({ G5: ['Sessao'], SP: ['Show SP'], FILMES: ['Filme', 'Filme pego'], VTS: ['VT Upfront'] });
@@ -142,18 +142,6 @@ describe('o bloco de cada card', () => {
     const pego = comOCard(tela, { ...filme, designers: ['Lia'], etapa: 'produzindo' }, PRACAS_DE_FABRICA);
     expect(onde(pego)).toEqual([['FILMES', 'produzindo']]);
     expect(onde(comOCard(pego, { ...filme, designers: ['Lia'], etapa: 'entregue' }, PRACAS_DE_FABRICA))).toEqual([['FILMES', 'entregue']]);
-  });
-
-  it('#419: as praças sem opção abrem junto com as outras; só no corte ficam depois delas', () => {
-    const siglas = PRACAS_DE_FABRICA.map((p) => p.sigla);
-    // #412: todas as praças abrem (sem o limite de 3); #419: as sem opção também, sem esperar sobrar lugar
-    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(siglas);
-    expect(abertasNoComeco(siglas, [], 6, ['FILMES', 'VTS'])).toEqual(siglas);
-    // no celular (até 3), as do Trello primeiro
-    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'], 3)).toEqual(['G5', 'RJ', 'SP']);
-    expect(abertasNoComeco(siglas, ['RJ', 'SP', 'IN'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
-    // todas recolhidas: as do Trello primeiro
-    expect(abertasNoComeco(siglas, siglas, 2, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ']);
   });
 });
 

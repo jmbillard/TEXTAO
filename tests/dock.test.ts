@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Dock, useDock, type OpcoesDaDock } from '../src/ui/Dock';
@@ -78,5 +78,26 @@ describe('a Dock comum', () => {
     montar({ chave: 'tela.um', faixa: true });
     expect(forma()).toBe('faixa');
     expect(document.querySelector('.dock-faixa')?.getAttribute('aria-label')).toBe('Ver');
+  });
+
+  it('a faixa do celular tem os quatro cantos redondos parada e perde os de cima só presa ao topo', () => {
+    let avisar: (e: Partial<IntersectionObserverEntry>[]) => void = () => {};
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(f: typeof avisar) { avisar = f; }
+      observe() {}
+      disconnect() {}
+    });
+    montar({ chave: 'tela.um', faixa: true });
+    const presa = () => document.querySelector('.dock-faixa-caixa')!.hasAttribute('data-presa');
+    const em = (intersectionRatio: number, top: number) => act(() => avisar([{ intersectionRatio, boundingClientRect: { top } as DOMRect }]));
+    expect(presa()).toBe(false);
+    em(0.98, 0);
+    expect(presa()).toBe(true);
+    em(1, 74);
+    expect(presa()).toBe(false);
+    // embaixo da tela, fora da vista: não está presa ao topo
+    em(0, 900);
+    expect(presa()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

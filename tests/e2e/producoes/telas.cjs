@@ -116,7 +116,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   await p.locator('.barra-topo .topo-producoes').click();
   await p.locator('.prod-pagina').waitFor();
   await topoParado(p, naFila, `${largura}: da fila para as Produções, logo depois do clique`);
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   await topoParado(p, naFila, `${largura}: nas Produções`);
   await quieta(p);
   assert.equal(hash(p), '#/designer/producoes');
@@ -245,7 +245,7 @@ async function noTablet(navegador, url) {
 async function noCelular(navegador, url, tema, chamadasAoTrello) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.equal(await fundoEscuro(p), tema === 'dark');
   // as praças uma embaixo da outra, e as etapas de cada uma também (#520: o celular em pé empilha as colunas)
   const conjuntos = await p.locator('.quadro-conjunto').evaluateAll((js) => js.map((j) => j.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
@@ -279,7 +279,7 @@ async function entradaNoCelular(navegador, url) {
   assert.equal(await entrada.locator('.caminho-nome').isVisible(), false, 'no celular, só o ícone');
   await semRolagemDeLado(p, 'fila no celular');
   await entrada.tap();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna').first().waitFor();
   assert.equal(hash(p), '#/designer/producoes');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -471,7 +471,7 @@ async function divisoriasPorDia(navegador, url, db) {
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Cozinha de Vó%'").run(ha(1));
   for (const [tema, opcoes] of [['claro', { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' }], ['escuro', { ...devices['iPhone 13'], colorScheme: 'dark' }]]) {
     const { ctx, p, erros } = await abrir(navegador, url, opcoes);
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     // (#520: a Entregue começa recolhida: abre)
     await coluna(p, 'SP', 'entregue').locator('.quadro-coluna-nome').click();
     await assentou(p);

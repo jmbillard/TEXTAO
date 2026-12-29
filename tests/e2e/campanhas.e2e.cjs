@@ -224,7 +224,7 @@ async function naPagina(navegador, url, ids, video = '') {
   try {
     await p.locator('.gantt-peca').first().waitFor();
     // #256: a página é o topo (os números e o pôster) e o Gantt; nada de colunas nem da linha das contagens
-    assert.equal(await p.locator('.camp-pagina .prod-card, .camp-pagina .prod-colunas, .camp-resumo-linha').count(), 0, 'sem o Kanban e sem as contagens');
+    assert.equal(await p.locator('.camp-pagina .prod-card, .camp-pagina .quadro-grade, .camp-resumo-linha').count(), 0, 'sem o Kanban e sem as contagens');
     assert.deepEqual((await textos(p.locator('.gantt-claq'))).sort(), [`Novela Aurora Elenco ${dm(4)} SP`, `Novela Aurora Estreia ${dm(1)} SP`, `Novela Aurora Teaser ${dm(3)} SP`]);
     assert.equal((await p.locator('.camp-numeros [data-numero="pecas"] b').textContent()).trim(), '3', 'as peças sem a arquivada');
     assert.equal((await p.locator('.camp-numeros [data-numero="entregues"] b').textContent()).trim(), '1');

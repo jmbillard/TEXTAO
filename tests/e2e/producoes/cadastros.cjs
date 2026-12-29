@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { CAPTURAS, CHEFE, COMPUTADOR, LIA, PARAGRAFO, VOCAB, abrir, abrirAsPracas, assentou, capturar, cardDe, devices, dm, ha, ladoALado, versoesNosCards } = require('./comum.cjs');
+const { CAPTURAS, CHEFE, COMPUTADOR, LIA, PARAGRAFO, VOCAB, abrir, assentou, capturar, cardDe, devices, dm, ha, ladoALado, versoesNosCards } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -253,7 +253,7 @@ async function oLigarDaAtracao(navegador, url, db, api) {
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoesDaTela, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes', { vocab });
         p.setDefaultTimeout(15_000);
         const tocar = (l) => (celular ? l.tap() : l.click());
-        await abrirAsPracas(p, ['SP'], celular);
+        await p.locator('.quadro-coluna').first().waitFor();
         const claq = cardDe(p, 'VC NO BBB').locator('.prod-claquete');
         await claq.scrollIntoViewIfNeeded();
         await tocar(claq);
@@ -300,7 +300,7 @@ async function oLigarDaAtracao(navegador, url, db, api) {
           const [caixa, card] = await Promise.all([p.locator('.menu-ligar').boundingBox(), p.locator('.card-aberto').boundingBox()]);
           const { width, height } = p.viewportSize();
           assert.ok(caixa.x >= card.x - 0.5 && caixa.x + caixa.width <= Math.min(width, card.x + card.width) + 0.5 && caixa.y >= 0 && caixa.y + caixa.height <= height + 0.5, `${nome}: o miniformulário dentro do card e da janela (${JSON.stringify({ caixa, card })})`);
-          assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+          assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
         } catch (e) {
           falhas.push(e.message);
         }

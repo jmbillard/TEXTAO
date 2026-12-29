@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CardDaTela } from '../src/ui/Producoes';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
-/* #395: o marcador (o status lido do Trello) sai também do card da lista das Produções, como saiu do card aberto
+/* #395: o marcador (o status lido do Trello) sai também do item do Hoje, como saiu do card aberto
    (#391): o status vai nas etiquetas, e o card sem a lista delas não mostra o marcador à parte. */
 
 const card = (over: Partial<CardDaProducao> = {}): CardDaProducao => ({
@@ -15,13 +15,13 @@ const card = (over: Partial<CardDaProducao> = {}): CardDaProducao => ({
 const html = (c: CardDaProducao) => {
   const caixa = document.createElement('div');
   const raiz = createRoot(caixa);
-  act(() => raiz.render(createElement('ul', null, createElement(CardDaTela, { c, hoje: '2026-12-02', acoes: null, abrir: () => {} }))));
+  act(() => raiz.render(createElement('ul', null, createElement(CardDaTela, { c, hoje: '2026-12-02', acoes: null, abrir: () => {}, forma: { forma: 'item' } }))));
   const h = caixa.innerHTML;
   act(() => raiz.unmount());
   return h;
 };
 
-describe('#395: o marcador fora do card da lista', () => {
+describe('#395: o marcador fora do item do Hoje', () => {
   it('sem a lista das etiquetas, o marcador não aparece à parte', () => {
     expect(html(card())).not.toContain('Aguardando material');
   });

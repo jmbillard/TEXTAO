@@ -36,7 +36,7 @@ async function filmar(navegador, url, db, api) {
     await p.waitForTimeout(700);
     // a troca de tela (o topo parado) e a primeira carga
     await p.locator('.barra-topo .topo-producoes').click();
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna').first().waitFor();
     await p.waitForTimeout(1100);
     // o hover dos cards
     for (const c of ['Festa na Praça', 'Show da Noite', 'Cozinha de Vó']) {
@@ -61,21 +61,6 @@ async function filmar(navegador, url, db, api) {
     await p.waitForTimeout(500);
     await p.mouse.up();
     await p.waitForTimeout(1300);
-    // abrir a quarta praça: a mais antiga fecha, deslizando, e a sigla fica deitada no topo
-    await p.locator('.prod-bloco[data-praca="IN"]').click();
-    await p.waitForTimeout(1300);
-    await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();
-    await p.waitForTimeout(1100);
-    await p.locator('.prod-bloco[data-praca="G5"]').click();
-    await p.waitForTimeout(1300);
-    // arrumar as praças: o SP vai para o começo, as vizinhas deslizam
-    const faixa = await p.locator('.prod-bloco[data-praca="SP"] .prod-bloco-topo').boundingBox();
-    await p.mouse.move(faixa.x + 60, faixa.y + 22);
-    await p.mouse.down();
-    await p.mouse.move(40, faixa.y + 22, { steps: 40 });
-    await p.waitForTimeout(400);
-    await p.mouse.up();
-    await p.waitForTimeout(1200);
     const video = p.video();
     await ctx.close();
     renameSync(await video.path(), join(VIDEO, `producoes-${nome}.webm`));
@@ -128,16 +113,8 @@ async function asFotosDo282(navegador, url, db, app) {
           /* sem rascunho guardado */
         }
         const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes');
-        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-        for (const b of blocosSemOpcao) {
-          const fechado = p.locator(`.prod-bloco.recolhido[data-praca="${b}"]`);
-          if (await fechado.count()) {
-            await fechado.click();
-            await p.locator(`.prod-bloco[data-praca="${b}"]:not(.recolhido)`).waitFor();
-          }
-        }
+        await p.locator('.quadro-coluna').first().waitFor();
         await quieta(p);
-        if (tela === 'celular') await p.locator(`.prod-bloco[data-praca="${blocosSemOpcao[0]}"]`).scrollIntoViewIfNeeded();
         await p.screenshot({ path: join(PASTA, `producoes-${nome}.png`) });
         await ctx.close();
       }
@@ -145,19 +122,13 @@ async function asFotosDo282(navegador, url, db, app) {
         // o Pedido avulso no bloco dos Filmes: o seletor das praças
         {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna').first().waitFor();
           try {
             db.prepare('DELETE FROM rascunhos_do_pedido').run();
           } catch {
             /* sem rascunho guardado */
           }
-          const doBloco = p.locator(`.prod-bloco[data-praca="${blocosSemOpcao[0]}"]:not(.recolhido) .prod-pedir`);
-          const fechado = p.locator(`.prod-bloco.recolhido[data-praca="${blocosSemOpcao[0]}"]`);
-          if (!ANTES && (await fechado.count())) {
-            await fechado.click();
-            await doBloco.waitFor();
-          }
-          const botao = !ANTES && (await doBloco.count()) ? doBloco : p.getByRole('button', { name: '+ pedido' }).first();
+          const botao = p.getByRole('button', { name: '+ pedido' }).first();
           await botao.scrollIntoViewIfNeeded();
           await botao.click();
           const painel = p.getByRole('dialog');
@@ -178,7 +149,7 @@ async function asFotosDo282(navegador, url, db, app) {
             /* sem rascunho guardado */
           }
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna').first().waitFor();
           const sessao = cardDe(p, 'SESSÃO DE SÁBADO').locator('.prod-claquete');
           await sessao.scrollIntoViewIfNeeded();
           await sessao.click();
@@ -311,7 +282,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
         // o card aberto da sessão: o pôster do filme anexado, ao lado da claquete
         {
           const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna').first().waitFor();
           const sessao = p.locator('.prod-card[data-producao="f283-sessao"]');
           await sessao.scrollIntoViewIfNeeded();
           await sessao.locator('.prod-claquete').click();
@@ -339,12 +310,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
         // a lista: o pôster da sessão (depois de aberta) e o do card do filme, alinhados; o card da semana sem pôster
         {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
-          if (await filmes.count()) {
-            await filmes.click();
-            await p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"]').waitFor();
-          }
+          await p.locator('.quadro-coluna').first().waitFor();
           await quieta(p);
           await p.waitForFunction(() => [...document.querySelectorAll('img.prod-poster')].every((i) => i.complete));
           const sessao = p.locator('.prod-card[data-producao="f283-sessao"]');
@@ -365,13 +331,6 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           if (PASTA && funcao === 'designer') {
             await sessao.scrollIntoViewIfNeeded();
             await p.screenshot({ path: join(PASTA, `lista-${nome}.png`) });
-            const blocos = p.locator('.prod-bloco[data-praca="G5"], .prod-bloco[data-praca="FILMES"]');
-            if (tela === 'computador') {
-              const caixas = await blocos.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().toJSON()));
-              const x = Math.min(...caixas.map((c) => c.x));
-              const y = Math.min(...caixas.map((c) => c.y));
-              await p.screenshot({ path: join(PASTA, `lista-blocos-${nome}.png`), clip: { x, y, width: Math.max(...caixas.map((c) => c.right)) - x, height: Math.min(900, Math.max(...caixas.map((c) => c.bottom)) - y) } });
-            }
           }
           await ctx.close();
         }
@@ -437,8 +396,7 @@ async function asFotosDo294(navegador, url, db) {
           db.prepare("UPDATE producoes SET atracao = ?, caminhos_a_mao = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(atracao, aMao);
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
           p.setDefaultTimeout(15_000);
-          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          for (const sp of await p.locator('.prod-bloco.recolhido').all()) await sp.click().catch(() => {});
+          await p.locator('.quadro-coluna').first().waitFor();
           const novela = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete');
           await novela.scrollIntoViewIfNeeded();
           await (tela === 'celular' ? novela.tap() : novela.click());

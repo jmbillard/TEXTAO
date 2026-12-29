@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirAsPracas, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
+const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #247: a prioridade à mão ---------- */
@@ -42,7 +42,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   // ---- as Produções, no computador: o card e o card aberto
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
-    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
     await titulo.scrollIntoViewIfNeeded();
     assert.equal(await titulo.getAttribute('data-prioridade'), 'sem', 'Produções: a Novela começa sem prioridade');
@@ -110,7 +110,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   {
     db.prepare("UPDATE producoes SET prioridade = 'ALTA' WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Jogo Final%'").run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
-    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     const grifadas = p.locator('.prod-claquete .marca-texto');
     await grifadas.nth(2).waitFor();
     const atrasos = await grifadas.evaluateAll((l) => l.map((e) => getComputedStyle(e).animationDelay));
@@ -125,7 +125,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     assert.deepEqual(erros, [], 'a cascata: erros na página');
     await ctx.close();
     const lento = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, reducedMotion: 'reduce' });
-    await abrirAsPracas(lento.p, ['G5', 'SP']);
+    await lento.p.locator('.quadro-coluna').first().waitFor();
     const g = lento.p.locator('.prod-claquete .marca-texto').first();
     await g.waitFor();
     assert.equal(await larguraDoGrifo(g), 100, 'movimento reduzido: o grifo aparece direto');
@@ -136,7 +136,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   // ---- o vídeo curto do grifo (VIDEO=pasta): abrir em cascata, ligar e desligar à mão
   if (VIDEO) {
     const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1100, height: 640 }, recordVideo: { dir: join(VIDEO, 'grifo'), size: { width: 1100, height: 640 } } });
-    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     await p.waitForTimeout(1200);
     const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
     for (const opcao of ['Sem prioridade', 'Com prioridade']) {
@@ -151,7 +151,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   // ---- no celular: segurar o dedo no título abre o mesmo menu (e não abre o card)
   {
     const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13']);
-    await abrirAsPracas(p, ['G5'], true);
+    await p.locator('.quadro-coluna').first().waitFor();
     const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
     await titulo.scrollIntoViewIfNeeded();
     await titulo.locator('.marca-texto').waitFor();
@@ -172,7 +172,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   // ---- quem não tem a permissão (o Editor): o grifo sem o menu
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: EDU });
-    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     const titulo = cardDe(p, 'Festa na Praça').locator('.prod-claquete .grifo-prioridade');
     await titulo.waitFor();
     assert.equal(await titulo.evaluate((e) => e.classList.contains('pode-mudar')), false, 'Editor: o título sem o menu');
@@ -295,9 +295,7 @@ async function aLinhaDoTempo(navegador, url, db) {
   ];
   const unhasEm = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const abrirAFesta = async (p) => {
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    if (await sp.count()) await sp.click();
+    await p.locator('.quadro-coluna').first().waitFor();
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
     await festa.scrollIntoViewIfNeeded();
     await festa.click();
@@ -455,7 +453,7 @@ async function oTituloComESemGrifo(navegador, url, db) {
   const medir = async (contexto, alta) => {
     db.prepare('UPDATE producoes SET claquete = ?, prioridade = ?, prioridade_a_mao = NULL WHERE id = ?').run(CLAQUETE, alta ? 'ALTA' : '', antes.id);
     const { ctx, p, erros } = await abrir(navegador, url, contexto);
-    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.locator('.quadro-coluna').first().waitFor();
     const claquete = cardDe(p, CLAQUETE).locator('.prod-claquete');
     await claquete.waitFor();
     // a largura que sobra para o texto da claquete no card leve (sem a folga do pincel)

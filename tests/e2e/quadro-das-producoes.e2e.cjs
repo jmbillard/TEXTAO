@@ -1342,6 +1342,28 @@ async function aAuditoria(m) {
     return { topo: r.top - g.top, alto: r.bottom > 0 && r.top < innerHeight, fenda: getComputedStyle(t, '::after').opacity };
   });
   assert.ok(Math.abs(topo.topo) <= 1 && topo.alto, `o topo da Entrada preso no alto do quadro (${JSON.stringify(topo)})`);
+  // o que passa por baixo do topo preso não aparece por cima dele: nem a bolinha da pessoa
+  await p.setViewportSize({ width: 1440, height: 400 });
+  await assentou(p);
+  const porCima = await grade.evaluate(async (g) => {
+    const fora = [];
+    let passaram = 0;
+    for (const coluna of g.querySelectorAll('.quadro-coluna')) {
+      const topo = coluna.querySelector('.quadro-coluna-topo');
+      for (const bolinha of coluna.querySelectorAll('.prod-card .cu-bolinha')) {
+        g.scrollTop += bolinha.getBoundingClientRect().top - topo.getBoundingClientRect().top - 8;
+        await new Promise((certo) => requestAnimationFrame(() => requestAnimationFrame(certo)));
+        const [b, t] = [bolinha.getBoundingClientRect(), topo.getBoundingClientRect()];
+        const y = b.top + b.height / 2;
+        if (y < t.top || y > t.bottom) continue;
+        passaram++;
+        if (!topo.contains(document.elementFromPoint(b.left + b.width / 2, y))) fora.push(`${topo.innerText} / ${bolinha.textContent}`);
+      }
+    }
+    return { passaram, fora };
+  });
+  assert.ok(porCima.passaram > 0, 'alguma bolinha passou por baixo do topo preso');
+  assert.deepEqual(porCima.fora, [], 'nenhuma bolinha por cima do topo preso');
   await grade.evaluate((g) => (g.scrollTop = 0));
   await p.setViewportSize(COMPUTADOR.viewport);
   ok('F3: o topo da coluna fica preso ao rolar');

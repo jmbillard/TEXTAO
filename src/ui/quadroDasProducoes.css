@@ -26,7 +26,7 @@
    cima, no fundo da coluna (pelo inherit: numa variável, tingir a coluna recalculava todos os cards dela, #608), com a fenda embaixo quando há card passando (regressão do #450, auditoria de 12/12/2026) */
 @media not ((max-width: 600px) and (orientation: portrait)) {
   .quadro-caixa:not([data-linhas]) .quadro-grade { max-height: var(--altura-do-quadro, none); overflow-y: auto; overscroll-behavior-y: contain; }
-  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo { position: sticky; top: -4px; z-index: 3; margin: calc(-1 * var(--pad-de-cima)) calc(-1 * var(--pad-da-coluna)) 0; padding: var(--pad-de-cima) calc(var(--pad-da-coluna) + 2px) 0; border-radius: 16px 16px 0 0; background: inherit; }
+  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo { position: sticky; top: -4px; z-index: 4; margin: calc(-1 * var(--pad-de-cima)) calc(-1 * var(--pad-da-coluna)) 0; padding: var(--pad-de-cima) calc(var(--pad-da-coluna) + 2px) 0; border-radius: 16px 16px 0 0; background: inherit; }
   .quadro-caixa:not([data-linhas]) .quadro-coluna-topo::after { content: ''; position: absolute; left: var(--pad-da-coluna); right: var(--pad-da-coluna); top: 100%; height: 10px; background: var(--sombra-fenda); opacity: 0; pointer-events: none; transition: opacity var(--rapido) var(--suave); }
   .quadro-caixa:not([data-linhas]) .quadro-grade[data-rolado] .quadro-coluna-topo::after { opacity: 1; }
 }
@@ -76,6 +76,8 @@
 /* o corpo da coluna na Dobra: a altura dobra; a sombra do card cabe inteira (o recuo de baixo, devolvido na margem) */
 .quadro-coluna-corpo > div { margin: 0 calc(-1 * var(--pad-da-coluna)) -12px; padding: 14px var(--pad-da-coluna) 12px; transition: padding var(--dobra) var(--suave); }
 .quadro-coluna[data-recolhida] > .quadro-coluna-corpo > div { padding-block: 0; }
+/* sem nada dentro, a coluna aberta tem a altura da recolhida ao lado */
+.quadro-coluna-corpo > div:has(> .quadro-coluna-dentro:empty) { margin-bottom: 0; padding-block: 0; }
 .quadro-coluna-dentro { --vaga-gap: 10px; display: flex; flex-direction: column; gap: var(--vaga-gap); min-width: 0; }
 .quadro-coluna-dentro:empty { display: none; }
 .quadro-nada { margin: 4px 6px; }
@@ -185,7 +187,11 @@
 .prod-card.leve.alta { --fundo-do-card: var(--falta-fundo); background: var(--fundo-do-card); }
 /* no hover, a sombra sobe (nas Produções e no Hoje): o card avisa que abre e se arrasta (auditoria do card, F8) */
 @media (hover: hover) { .prod-card.leve:hover { box-shadow: var(--sombra-colada); } }
-.prod-card.leve.seu { background: var(--fundo-do-card); }
+/* o seu card no quadro (#171): o fundo tingido e o fio da cor de destaque em volta; o fio também separa o seu do
+   prioritário, que tem outro fundo. Nas Demandas do Hoje, onde todos são seus, nada */
+:is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu { --fio-do-seu: 0 0 0 1px color-mix(in srgb, var(--ultra) 38%, var(--regua)); box-shadow: var(--fio-do-seu), var(--sombra-leve); }
+:is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu:not(.alta) { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--cartao)); background: var(--fundo-do-card); }
+@media (hover: hover) { :is(.quadro-caixa, .quadro-fantasma) .prod-card.leve.seu:hover { box-shadow: var(--fio-do-seu), var(--sombra-colada); } }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 /* a pílula mostra o nome do status na Dica (o hover e o dedo que segura): no toque, a área de pegar passa da pílula */
 @media (pointer: coarse) { .prod-leve-pilulas > .so-cor { position: relative; } .prod-leve-pilulas > .so-cor::after { content: ''; position: absolute; inset: -10px 0 -4px; } }
@@ -218,8 +224,34 @@
 .prod-leve-artes .pa-artes li.toque .txt b { white-space: normal; overflow-wrap: anywhere; }
 /* nada se toca na lista do card leve: sem a área de toque da bolinha */
 .prod-leve-artes .artes.so-lista .b::after { content: none; }
-.prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
+.prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 4px 8px; min-width: 0; margin-top: 6px; min-height: 30px; }
+/* na edição, os designers ao lado da bolinha do editor, cada nome inteiro na sua linha, e os botões da etapa no fim. O
+   "Entregar" vai escrito quando cabe nessa linha, e a volta é só a seta: --precisa soma a bolinha, o nome mais
+   comprido (--letras, do CardLeve) e os botões, e o que passa da largura do card deixa só a seta */
+.prod-card.leve > .prod-leve-pe > .prod-designers.discreto { flex: 1 1 0; min-width: min-content; }
+.prod-designers.discreto > .prod-designers-nomes { display: flex; flex-wrap: wrap; gap: 0 4px; min-width: min-content; white-space: nowrap; }
+.prod-leve-pe > .prod-leve-acoes { flex: none; flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; width: auto; margin: 0 0 0 auto; }
+.prod-leve-acoes .prod-mudar { flex: none; width: auto; }
+.prod-leve-pe:has(> .prod-leve-acoes) {
+  container-type: inline-size; --botao: 28px;
+  --precisa: calc(var(--com-bolinha) * 36px + min(1, var(--letras)) * 24px + var(--letras) * 6.2px + 2 * var(--botao) + 6px + 58px);
+}
+.prod-leve-acoes .prod-mudar.seta .botao-que-se-expande-texto { grid-template-columns: 1fr; max-width: clamp(0px, (100cqw - var(--precisa)) * 999, 80px); overflow: clip visible; opacity: 1; }
+.prod-leve-acoes .prod-mudar.voltar.seta .botao-que-se-expande-texto { max-width: 0; }
+/* na coluna estreita do tablet, o ícone sai para o nome caber ao lado dos botões */
+@container (max-width: 229.9px) { .prod-designers.discreto > svg { display: none; } }
+/* no dedo, os botões com 44 px, na mesma linha de quem está no card */
+@media (max-width: 600px), (pointer: coarse) {
+  .prod-leve-pe:has(> .prod-leve-acoes) { --botao: 44px; }
+  .prod-leve-acoes .prod-mudar { min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding-inline: 9px; }
+}
+/* numa escolha: os nomes das artes embaixo da barra, o redator e a campanha */
+.prod-escolha-artes { margin-top: 2px; color: var(--tinta2); font: 400 12px/1.4 var(--sans); overflow-wrap: anywhere; }
+.prod-escolha-origem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.prod-escolha-redator { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--tinta2); font: 500 11.5px/1.35 var(--sans); overflow-wrap: anywhere; }
+.prod-escolha-redator svg { flex: none; color: var(--tinta3); }
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--fundo-do-chip); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
+.prod-leve-prazo + .prod-status { margin-left: 0; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
 /* no chip tingido, a --tinta3 fica abaixo de 4,5:1: o texto todo na --tinta2 */
 .prod-leve-prazo .prod-prazo, .prod-leve-prazo button.prod-prazo.definir:not(:hover, [aria-expanded='true']) { color: var(--tinta2); }
@@ -258,6 +290,12 @@
 /* a densidade "linha" (a Lista no celular em pé): uma linha baixa; a claquete comprida quebra, para a data não sumir */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }
 .prod-leve-texto { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+/* na edição, quem está no card e os botões da etapa na linha de baixo */
+.prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) { flex-wrap: wrap; row-gap: 4px; }
+.prod-card.leve[data-densidade='linha']:has(> .prod-leve-pe) > .prod-leve-texto { flex-basis: 0; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-pe { flex: 1 0 100%; margin-top: 0; min-height: 26px; }
+.prod-leve-nomes { flex: 1 1 0; display: flex; flex-direction: column; min-width: min-content; }
+.prod-leve-editor { font: 500 12px/1.3 var(--sans); color: var(--tinta); white-space: nowrap; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-titulo { align-items: center; gap: 6px; }
 .prod-card.leve[data-densidade='linha'] .prod-claquete { font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
@@ -273,8 +311,3 @@
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* o controle provisório do topo (até a Dock, #521): com as praças, as ferramentas quebram a linha em vez de passar da
-   largura da página */
-.prod-ferramentas:has(.prod-pracas-do-quadro) { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
-.prod-filtros.prod-pracas-do-quadro { flex-wrap: wrap; row-gap: 8px; }

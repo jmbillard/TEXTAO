@@ -3,7 +3,7 @@ import { temConector, type SecaoCard, type SecaoPracas } from '../dados/armazena
 import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { nomeDaPagina } from '../modelo/paginasDaConfiguracao';
-import { ICONE_DA_PRACA, letrasDoTexto, palavraDaPraca, pracasNoFiltroDe, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, soPeloCampo, type Praca, type PracasNoFiltro, type RegraDaPraca } from '../modelo/pracas';
+import { ICONE_DA_PRACA, letrasDoTexto, palavraDaPraca, pracaComDe, pracasNoFiltroDe, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, soPeloCampo, type Praca, type PracasNoFiltro, type RegraDaPraca } from '../modelo/pracas';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
 import { OPCOES_DO_ICONE, SeloDaPraca, iconeDoSelo } from './SeloDaPraca';
@@ -203,7 +203,7 @@ function tituloDaExcecao(sigla: string, ponta: Ponta | 'campo', l: Ligacao): { t
 
 function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: PropsDaSecao & { estado: NonNullable<PropsDaSecao['estado']> }) {
   const cartoes: ReactNode[] = [];
-  // #560: o cartão diz a praça pelas letras do selo ("G5 usa as listas do RJ")
+  // #560: o cartão diz a praça pelas letras do selo ("G5 usa as listas do Rio")
   const letras = (sigla = '') => rascunho.pracas.find((p) => p.sigla === sigla)?.letras ?? sigla;
   const nomesDoDobro = (l: Ligacao, ponta: Ponta | 'campo') => {
     const nomes = l.candidatos.map((id) => (ponta === 'opcao' ? quadro?.campos.find((c) => c.id === rascunho.campoPraca)?.opcoes.find((o) => o.id === id)?.nome : ponta === 'campo' ? quadro?.campos.find((c) => c.id === id)?.nome : quadro?.listas.find((x) => x.id === id)?.nome) ?? id);
@@ -228,10 +228,10 @@ function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: P
   const exc = new Set(estado.excecoes.map((l) => l.chave));
   if (exc.has(CHAVE_DO_CAMPO)) cartao(CHAVE_DO_CAMPO, '', 'campo', estado.campo, estado.campo.problema ? null : [CHAVE_DO_CAMPO]);
   for (const p of estado.pracas) {
-    // a praça que usa as duas listas de outra, à mão: um cartão só ("G5 usa as listas do RJ")
+    // a praça que usa as duas listas de outra, à mão: um cartão só ("G5 usa as listas do Rio")
     const { entrada: e, saida: s } = p;
     const juntas = exc.has(e.chave) && exc.has(s.chave) && !e.problema && !s.problema && e.como === 'mao' && s.como === 'mao' && e.divididaCom && e.divididaCom === s.divididaCom;
-    if (juntas) cartao(`${p.sigla}.listas`, p.sigla, 'entrada', e, [e.chave, s.chave], { titulo: `${letras(p.sigla)} usa as listas do ${letras(e.divididaCom)}`, detalhe: `ligada à mão · dividida com ${letras(e.divididaCom)}` });
+    if (juntas) cartao(`${p.sigla}.listas`, p.sigla, 'entrada', e, [e.chave, s.chave], { titulo: `${letras(p.sigla)} usa as listas ${pracaComDe(letras(e.divididaCom))}`, detalhe: `ligada à mão · dividida com ${letras(e.divididaCom)}` });
     for (const ponta of PONTAS) {
       const l = p[ponta];
       if (!exc.has(l.chave) || (juntas && ponta !== 'opcao')) continue;

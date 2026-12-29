@@ -56,23 +56,6 @@ describe('o alinhamento visual das telas (#264)', () => {
       expect(css, pagina).toMatch(new RegExp(`\\${pagina} \\{[^}]*max-width: var\\(--largura-(leitura|quadro)\\)`));
   });
 
-  // #267: o que sobrou do alinhamento; #284 reaberto (pedido do usuário): no computador, o nome da praça fechada fica
-  // na vertical, com o mesmo giro do nome da coluna fina; fora dessa regra do computador, a linha deitada de sempre
-  it('as Produções: a praça fechada com o nome na vertical só no computador e a fenda pelo token (#450)', () => {
-    const css = ler(join(RAIZ, 'src', 'ui', 'producoes.css'));
-    expect(css).not.toMatch(/--fenda/);
-    expect(css).toMatch(/h3::after \{[^}]*background: var\(--sombra-fenda\)/);
-    expect(ler(join(RAIZ, 'src', 'estilos.css'))).toMatch(/--sombra-fenda: linear-gradient\(/);
-    const doComputador = /@media \(min-width: 601px\) \{ \.prod-recolhido h2 \{([^}]*)\} \}/;
-    const vertical = css.match(doComputador)?.[1] ?? '';
-    expect(vertical).toMatch(/writing-mode:\s*vertical-rl/);
-    expect(vertical).toMatch(/transform:\s*rotate\(180deg\)/);
-    const giroDaFina = css.match(/\.prod-coluna\.fina \.prod-coluna-nome \{([^}]*)\}/)?.[1] ?? '';
-    expect(giroDaFina).toMatch(/writing-mode:\s*vertical-rl;\s*transform:\s*rotate\(180deg\)/);
-    const resto = [...css.replace(doComputador, '').matchAll(/\.prod-recolhido h2 \{([^}]*)\}/g)].map((m) => m[1]).join(' ');
-    expect(resto).not.toMatch(/writing-mode:\s*vertical/);
-  });
-
   it('o Montar a pauta: a foto da planilha sem a mono, e o nome do turno na serifa dos títulos (o protótipo aprovado em 25/12/2026)', () => {
     const lado = ler(join(RAIZ, 'src', 'ui', 'ladoALado.css'));
     expect(lado).not.toMatch(/var\(--mono\)/);

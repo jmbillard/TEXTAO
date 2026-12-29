@@ -97,7 +97,7 @@ describe('apagar no card aberto (#297)', () => {
     const sp = await idDe('SP');
     const recusa = await post(como('ana@empresa.com'), '/api/producoes/apagar', { producao: rj });
     expect(recusa.status).toBe(403);
-    expect((await recusa.json()).erro).toMatch(/RJ/);
+    expect((await recusa.json()).erro).toMatch(/do Rio/);
     expect((await post(como('edu@empresa.com'), '/api/producoes/apagar', { producao: sp })).status).toBe(403);
     expect((await naTela()).length).toBe(2);
     expect((await post(como('ana@empresa.com'), '/api/producoes/apagar', { producao: sp })).status).toBe(200);

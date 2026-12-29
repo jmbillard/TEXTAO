@@ -944,7 +944,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    à linha de base, e o resto da linha (1,15) entra igual em cima e embaixo: a altura não muda. O recuo guarda a perna do
    "ç" de quem corta o que passa. Sem o `text-box`, fica como a fonte manda. */
 @supports (text-box: trim-both cap alphabetic) {
-  .prod-grupo-nome > span:first-child, .banco-pasta .hoje-bloco-cabeca h2, .cfg-ta-nome { text-box: trim-both cap alphabetic; padding-block: calc((1.15em - 1cap) / 2); }
+  .banco-pasta .hoje-bloco-cabeca h2, .cfg-ta-nome { text-box: trim-both cap alphabetic; padding-block: calc((1.15em - 1cap) / 2); }
 }
 /* O texto dentro de uma bolinha (ui/TextoDaBolinha.tsx): um span do tamanho dela. O navegador encaixa o fundo da bolinha no
    pixel da tela, mas deixa o texto na fração em que caiu; a escala do `transform` faz o span encaixar no mesmo pixel do

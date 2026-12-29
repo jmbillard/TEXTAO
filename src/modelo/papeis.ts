@@ -2,6 +2,7 @@
    pessoa, um papel; o papel vem só do SQLite do PROMeiro (ADR 0009), nunca do Teable. As regras sem rede, as mesmas no
    servidor (que decide) e no navegador (que só esconde o que a pessoa não pode). Só sintaxe que o Node apaga. */
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { pracaComDe } from './pracas.ts';
 
 /** A lista fixa de permissões, tirada do levantamento de toda checagem de papel do código (#203). A ordem é a da tela. */
 export const PERMISSOES = [
@@ -296,7 +297,7 @@ export function pracasLimpas(pracas: unknown): string[] | null {
   return lista;
 }
 
-/** Por que a pessoa não pode, nesta praça ("só para quem é do SP"), ou null quando pode. Sem praça (o que não tem),
+/** Por que a pessoa não pode, nesta praça ("só para quem é de SP"), ou null quando pode. Sem praça (o que não tem),
     vale a permissão; a permissão sem praça não se limita. */
 export function recusaDaPraca(quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, permissao: Permissao, praca?: string | null): string | null {
   if (!quem?.permissoes?.includes(permissao)) return null;
@@ -306,15 +307,15 @@ export function recusaDaPraca(quem: { permissoes?: readonly string[]; pracas?: r
   return soParaQuemE(quem.pracas);
 }
 
-/** "só para quem é do SP", "só para quem é de SP, RJ ou IN": as praças da pessoa, no motivo da recusa. */
-const soParaQuemE = (pracas: readonly string[]) => `só para quem é ${pracas.length === 1 ? `do ${pracas[0]}` : `de ${pracas.slice(0, -1).join(', ')} ou ${pracas.at(-1)}`}`;
+/** "só para quem é de SP", "só para quem é de SP, RJ ou IN": as praças da pessoa, no motivo da recusa. */
+const soParaQuemE = (pracas: readonly string[]) => `só para quem é ${pracas.length === 1 ? pracaComDe(pracas[0]) : `de ${pracas.slice(0, -1).join(', ')} ou ${pracas.at(-1)}`}`;
 
 /**
  * Por que a pessoa não pode mexer nesta claquete no Montar a pauta (#212: o Produtor só mexe nas claquetes da praça
  * dele), ou null quando pode. As praças da claquete são as das Produções que casam com ela: basta uma ser da pessoa (a
  * claquete de duas praças é das duas). A claquete sem praça (sem Produção, ou com a Produção sem praça) não é de
  * nenhuma praça: só quem tem todas mexe nela. Quem não tem a pauta, ou tem todas as praças, não é recusado aqui.
- * @returns o motivo curto ("é do RJ: só para quem é do SP"), que a tela mostra e o servidor completa
+ * @returns o motivo curto ("é do Rio: só para quem é de SP"), que a tela mostra e o servidor completa
  */
 export function recusaDaClaquete(quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, pracasDaClaquete: readonly string[]): string | null {
   if (!quem?.permissoes?.includes('pauta') || !quem.pracas) return null;
@@ -322,7 +323,7 @@ export function recusaDaClaquete(quem: { permissoes?: readonly string[]; pracas?
   const dela = [...new Set(pracasDaClaquete.map((p) => p.trim().toUpperCase()).filter(Boolean))].sort();
   if (!dela.length) return 'não tem praça: só para quem é de todas as praças';
   if (dela.some((p) => minhas.includes(p))) return null;
-  return `é ${dela.length === 1 ? `do ${dela[0]}` : `de ${dela.slice(0, -1).join(', ')} e ${dela.at(-1)}`}: ${soParaQuemE(minhas)}`;
+  return `é ${dela.length === 1 ? pracaComDe(dela[0]) : `de ${dela.slice(0, -1).join(', ')} e ${dela.at(-1)}`}: ${soParaQuemE(minhas)}`;
 }
 
 /** O que uma pessoa do PROMeiro tem: o papel (id e nome) e as permissões dele. */

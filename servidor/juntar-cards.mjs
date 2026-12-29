@@ -41,7 +41,7 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { conferirEscolhas } from '../src/modelo/escolhasDoJuntar.ts';
 import { destinosDoJuntar, mesmaPraca } from '../src/modelo/juntarCards.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
-import { pracaDasListas } from '../src/modelo/pracas.ts';
+import { pracaComDe, pracaDasListas } from '../src/modelo/pracas.ts';
 import { PRAZO_DO_APAGAR_MS } from './apagar-do-card.mjs';
 import { passosDoChecklist } from './card-da-producao.mjs';
 import { passoDoMembro, reabrir } from './etapa-da-producao.mjs';
@@ -227,7 +227,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const sai = producoes.uma(producao);
     const fica = producoes.uma(destino);
     if (!sai || !fica || sai.arquivada || fica.arquivada) return { recusa: NAO_ESTA };
-    if (!mesmaPraca(sai, fica)) return { recusa: { status: 400, corpo: { erro: `Só se junta na mesma praça: ${sai.claquete} é do ${sai.praca} e ${fica.claquete}, do ${fica.praca}.` } } };
+    if (!mesmaPraca(sai, fica)) return { recusa: { status: 400, corpo: { erro: `Só se junta na mesma praça: ${sai.claquete} é ${pracaComDe(sai.praca)} e ${fica.claquete}, ${pracaComDe(fica.praca)}.` } } };
     return { sai, fica };
   }
 

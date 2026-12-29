@@ -193,6 +193,34 @@ Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje,
 - [ ] Um toque troca a escolha na hora, sem balão.
 - [ ] Os filtros ligam e desligam com um toque.
 
+## A escolha de uma Produção (o "Juntar a outro card" e o "Juntar a uma Produção" do + pedido)
+
+- [ ] Cada opção é o card leve, o mesmo do quadro, com a etapa no fim do pé (a bolinha e o nome). O clique em qualquer ponto do card escolhe, também na barra das artes. A escolhida fica no fundo levemente tingido (28/12/2026).
+- [ ] A opção mostra os nomes das artes e, quando houver, o redator e a campanha, para distinguir as parecidas.
+
+## O arrasto que não leva
+
+- [ ] Só muda de etapa ou de ordem o card que a pessoa levou, no dedo, na caneta e no mouse, no Kanban e na Lista. Solto a até 10 px de onde subiu, nada muda, mesmo que a tela tenha rolado pela borda (29/12/2026). Só a roda do mouse, girada com o card no ar, tira essa proteção.
+- [ ] Ao levantar, o lugar do card fica do tamanho dele: as colunas não andam. A coluna que chega sozinha embaixo do ponteiro parado (o Tempo real) não recebe o card, e o vizinho que entra ou sai sozinho não muda a ordem: vale o lugar que a pessoa levou.
+- [ ] A tela só rola sozinha quando o ponteiro está, na direção da borda, a 24 px ou mais de onde o card subiu. O card que subiu já perto da borda tem de chegar a 6 px dela (e andar pelo menos 11 px): um escorregão de 12 ou 16 px não rola. Quem foi e voltou não faz a tela rolar.
+- [ ] Na Lista e no celular, a coluna que o card deixou fica da altura que tinha até ele ser solto: a de baixo (a Entregue recolhida) não sai de baixo do ponteiro. A coluna acesa no instante de soltar é onde o card cai.
+
+## Produções da edição
+
+- [ ] É a mesma tela do design (a Dock, o quadro, a Lista e o card leve), sem os blocos por praça (pedido do usuário, 28/12/2026).
+- [ ] As três etapas ficam sempre à vista, também no dia sem claquete, e o "+ pedido" fica na Entrada; o menu ⋮ não tem o "Separar em etapas automaticamente".
+- [ ] Na Produzindo, os vencidos ficam na frente, o mais atrasado primeiro.
+- [ ] No card, a bolinha é a do editor; os designers ficam pequenos ao lado, cada nome inteiro na sua linha; com 3 ou mais, o primeiro e o "+N", com os outros na dica.
+- [ ] O Produzir fica escrito; o "Entregar →" fica escrito quando cabe na linha de quem está no card (sem lugar, só a seta), e a volta é só a seta, à esquerda dele e antes dele no Tab, com "Voltar para a Entrada" para o leitor de tela. No toque, os botões têm 44 px.
+- [ ] O seu card tem o fundo tingido e o fio da cor de destaque em volta, aqui e nas Produções do design (#171); o prioritário que é seu tem o fundo da prioridade e o mesmo fio.
+- [ ] Na Lista do celular, a segunda linha do card tem a bolinha e o nome do editor, os designers e os botões da etapa.
+- [ ] Depois de um botão da etapa, o foco vai ao card seguinte da coluna (ou ao anterior; sem nenhum, ao nome da coluna).
+- [ ] A coluna aberta sem nenhum card tem a altura da recolhida.
+- [ ] Quem vê uma praça só não tem o filtro das praças na Dock, o selo da praça no card nem o ícone da praça no topo das colunas.
+- [ ] O "+ pedido" abre na praça ligada quando só uma está ligada na Dock e a pessoa pede arte nela.
+- [ ] Quem não tem praça no cadastro vê, no lugar do quadro vazio, o que falta e a quem pedir.
+- [ ] O layout, os filtros, as praças desligadas, as colunas recolhidas, os subgrupos e a ordem dos cards ficam guardados à parte dos do design.
+
 ## Nesta fase
 
 - [ ] Nenhum controle novo: só o que já existe.

@@ -4,8 +4,11 @@
      só o aviso, e dali até sair daquele card soltar não muda nada.
    - Nas bordas (um quarto da altura cada) e nos vãos se muda a ordem: a vaga abre 0,2 s depois de o ponteiro parar ali. Com
      ele andando, nenhum card sai do lugar: vale sempre o card que a pessoa vê embaixo do ponteiro.
+   - O que a tela pôs embaixo do ponteiro sem a pessoa levar o card até lá não conta (`levarOCard.ts`).
    - Rolar durante o arrasto recomeça a conta com o card que ficou embaixo do ponteiro.
    O quadro usa isto só onde o arrasto junta (o computador e o tablet): no celular, a vaga abre com o dedo andando. */
+
+import type { criarLevada } from './levarOCard';
 
 /** Quanto ficar parado no meio do card até abrir o Juntar (ms). */
 export const SEGURAR = 2000;
@@ -30,6 +33,8 @@ export interface Ponto {
 export interface LugarNoQuadro {
   k: string;
   antes: string | null;
+  /** aquele card e os de depois dele: se ele sair da coluna com o card no ar, vale o seguinte */
+  seguem?: string[];
 }
 /** O que o sinal mostra; null sem ele. */
 export interface Sinal {
@@ -71,15 +76,24 @@ function depoisDe(card: HTMLElement, arrastado: string): string | null {
   return lugares[lugares.indexOf(card.closest<HTMLElement>('.quadro-lugar')!) + 1]?.dataset.de ?? null;
 }
 
+/** Onde o card no ar cai, solto em `p`: no meio de um card, depois dele; nas bordas e nos vãos, o lugar da ordem; null fora
+    das colunas. */
+export function ondeCai(p: Ponto, arrastado: string, lugarEm: (p: Ponto) => LugarNoQuadro | null): LugarNoQuadro | null {
+  const z = zonaEm(p, arrastado);
+  if (z.tipo === 'fora') return null;
+  return z.tipo === 'meio' ? { k: z.k, antes: depoisDe(z.card, arrastado) } : lugarEm(p);
+}
+
 /**
  * @param o.arrastado o id do card no ar; `casa`, o lugar de onde ele saiu (a vaga que já está aberta)
+ * @param o.levada se foi a pessoa que levou o card até ali
  * @param o.lugarEm (ponto) => o lugar da ordem embaixo do ponto (as bordas e os vãos), ou null fora das colunas
  * @param o.abrirAVaga (lugar) => o quadro abre a vaga ali; null, fora das colunas: ela volta para o lugar de onde o card saiu
  * @param o.sinalizar (sinal) => o sinal do Juntar, ou null quando some
  * @param o.mesmaPraca (id) => o card pode se juntar com o do ar
  * @param o.juntar (id) => os 2 s no meio do card `id`
  */
-export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: LugarNoQuadro; toque: boolean; lugarEm: (p: Ponto) => LugarNoQuadro | null; abrirAVaga: (l: LugarNoQuadro | null) => void; sinalizar: (s: Sinal | null) => void; mesmaPraca: (id: string) => boolean; juntar: (id: string) => void }) {
+export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: LugarNoQuadro; toque: boolean; levada: Pick<ReturnType<typeof criarLevada>, 'foi' | 'noMesmoPonto'>; lugarEm: (p: Ponto) => LugarNoQuadro | null; abrirAVaga: (l: LugarNoQuadro | null) => void; sinalizar: (s: Sinal | null) => void; mesmaPraca: (id: string) => boolean; juntar: (id: string) => void }) {
   let ponteiro: Ponto = { x: 0, y: 0 };
   /** o que o ponteiro mira, e onde ele estava quando a espera (a da vaga ou a do Juntar) começou */
   let ancora: (Ponto & { chave: string }) | null = null;
@@ -113,7 +127,9 @@ export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: Lug
   const naVagaDele = () => !!abriuEm && Math.hypot(ponteiro.x - abriuEm.x, ponteiro.y - abriuEm.y) <= FOLGA;
 
   const abrirAVaga = () => {
-    const l = o.lugarEm(ponteiro);
+    const emCasa = o.levada.noMesmoPonto(ponteiro);
+    if (!emCasa && !o.levada.foi(ponteiro)) return;
+    const l = emCasa ? o.casa : o.lugarEm(ponteiro);
     if (l?.k === vaga?.k && l?.antes === vaga?.antes) return;
     vaga = l;
     abriuEm = { ...ponteiro, quando: performance.now() };
@@ -136,8 +152,16 @@ export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: Lug
 
   const avaliar = () => {
     if (naVagaDele()) return;
+    const emCasa = o.levada.noMesmoPonto(ponteiro);
+    if (!emCasa && !o.levada.foi(ponteiro)) {
+      // a tela trocou a coluna embaixo do ponteiro parado: a vaga fica onde a pessoa deixou
+      pararDeEsperar();
+      ancora = null;
+      mostrar(null);
+      return;
+    }
     abriuEm = null;
-    const z = zonaEm(ponteiro, o.arrastado);
+    const z: Zona = emCasa ? { tipo: 'vaga', k: o.casa.k } : zonaEm(ponteiro, o.arrastado);
     const card = z.tipo === 'fora' ? undefined : z.card;
     // depois do aviso, o card inteiro é "nada muda", até o ponteiro sair dele
     if (sinal?.aviso && card === sinal.alvo) return mostrar({ ...sinal, ponteiro });
@@ -174,10 +198,13 @@ export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: Lug
     /** Onde o card cai, solto agora; null volta ao lugar. */
     soltar(p: Ponto): LugarNoQuadro | null {
       ponteiro = p;
-      if (naVagaDele()) return vaga;
-      const z = zonaEm(p, o.arrastado);
-      if (z.tipo === 'fora' || (sinal?.aviso && z.card === sinal.alvo)) return null;
-      return z.tipo === 'meio' ? { k: z.k, antes: depoisDe(z.card, o.arrastado) } : o.lugarEm(p);
+      if (o.levada.noMesmoPonto(p)) return null;
+      if (naVagaDele() || !o.levada.foi(p)) return vaga;
+      if (sinal?.aviso) {
+        const z = zonaEm(p, o.arrastado);
+        if (z.tipo !== 'fora' && z.card === sinal.alvo) return null;
+      }
+      return ondeCai(p, o.arrastado, o.lugarEm);
     },
     fim() {
       pararDeEsperar();
