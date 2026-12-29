@@ -807,6 +807,41 @@ describe('sem o documento guardado, mas sem troca: o texto de quem saiu sem rede
     expect(await ficaram('sem-doc-na-vez')).toHaveLength(1);
   }, 40_000);
 
+  it('no escrito no PROMeiro, a aba que conecta com o texto já gravado fica sabendo, mesmo sem mudar nada', async () => {
+    await salvar('ja-gravado', 'DA PRIMEIRA');
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'ja-gravado'").run();
+    // o texto da aba chega antes dela (o pedido do Novo roteiro o leva; a conexão caiu antes do aviso)
+    const volta = abrirSala('ja-gravado');
+    naoEntregues.push(volta);
+    escrever(volta, 'HOJE TEM ESTREIA');
+    const s = await entrar('ja-gravado');
+    Y.applyUpdate(s.doc, Y.encodeStateAsUpdate(volta.doc));
+    await sair(s);
+    expect(JSON.stringify((await ler('ja-gravado')).doc)).toContain('HOJE TEM ESTREIA');
+    expect(volta.pendente()).toBe(true);
+    volta.provedor.connect();
+    expect(await ate(() => !volta.pendente(), 3000)).toBe(true);
+  }, 30_000);
+
+  it('no escrito no PROMeiro, a aba que conecta antes da gravação só ouve que gravou depois dela', async () => {
+    await salvar('por-gravar', 'DA PRIMEIRA');
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'por-gravar'").run();
+    const volta = abrirSala('por-gravar');
+    naoEntregues.push(volta);
+    escrever(volta, 'HOJE TEM ESTREIA');
+    const s = await entrar('por-gravar');
+    const observa = await entrar('por-gravar');
+    Y.applyUpdate(s.doc, Y.encodeStateAsUpdate(volta.doc));
+    expect(await ate(() => textoDaSala(observa).includes('HOJE TEM ESTREIA'))).toBe(true);
+    let noBanco: string | undefined;
+    volta.aoGravar(() => {
+      if (!volta.pendente()) noBanco ??= (db.prepare("SELECT doc FROM roteiros WHERE id = 'por-gravar'").get() as { doc: string }).doc;
+    });
+    volta.provedor.connect();
+    expect(await ate(() => noBanco !== undefined)).toBe(true);
+    expect(noBanco).toContain('HOJE TEM ESTREIA');
+  }, 30_000);
+
   it('no escrito no PROMeiro, o texto entregue também fica gravado no roteiro, com quem o escreveu', async () => {
     await salvar('sem-doc-escrito', 'DA PRIMEIRA');
     db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'sem-doc-escrito'").run();

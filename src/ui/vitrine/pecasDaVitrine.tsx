@@ -104,7 +104,7 @@ import { ClaqueteParaEscalar, ListaParaEscalar, type ClaqueteDaLista } from '../
 import { TextoDaBolinha } from '../TextoDaBolinha';
 import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { CartaoDosAtalhos } from '../Atalhos';
-import { FaixaDoApagado, LinkQuebrado } from '../LinkQuebrado';
+import { FaixaDaRecusa, FaixaDoApagado, LinkQuebrado } from '../LinkQuebrado';
 import { TourDestaTela } from '../../tour/useTourDasTelas';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
@@ -1846,6 +1846,10 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
       v('apagado, com o nome comprido na lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'FESTA(ORQUESTRA NO CORETO)06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
     ],
+  },
+  FaixaDaRecusa: {
+    grupo: 'avisos',
+    variacoes: [v('sem permissão', () => <FaixaDaRecusa motivo="Quem começa um roteiro é quem tem a permissão de escrever roteiros." tentar={nada} />, { largo: true })],
   },
   FaixaDoApagado: {
     grupo: 'avisos',

@@ -6,6 +6,7 @@ import { corDe, presentes as listarPresentes, salaVazia, type Presente, type Sal
 import { devolverOTexto } from '../dados/textoQueSobrou';
 import { metaVazia, type Meta, type Pessoa, type Roteiro } from '../modelo/tipos';
 import { textoDaVersao } from '../modelo/versoesDoTexto';
+import { focarJa } from '../editor/focarJa';
 
 /* A sala ao vivo de um roteiro (Yjs por WebSocket, src/dados/colaboracao.ts), com o texto no fragmento "doc" e o
    cabeçalho no mapa "meta". É a mesma regra no editor de revisão e na folha de escrita (#191, spec #186): as duas telas
@@ -15,10 +16,15 @@ import { textoDaVersao } from '../modelo/versoesDoTexto';
    servidor escolheu (`semear`, a vez é da aba); as outras esperam o texto chegar e, se a aba da vez desistiu, perguntam
    de novo. Até lá a folha fica travada (`liberado` falso), para nada ser escrito nem salvo por cima de uma folha vazia
    (recarregar no meio não duplica o texto). Preencher e liberar não são edições: não passam pelo `onUpdate` do editor
-   nem entram no desfazer. */
+   nem entram no desfazer. A sala do Novo roteiro (`sala.nascimento`) já vem preenchida, e a folha abre liberada, com o
+   cursor no texto na mesma vez da tecla que a abriu. */
 
-/** O que a sala diz da gravação: tudo gravado, gravando o que esta aba mudou, ou sem conexão com o que falta gravar. */
-export type GravacaoDaSala = 'salvo' | 'salvando' | 'sem-conexao';
+/** Quanto a primeira conexão da sala pode demorar antes de a marca dizer que falta conexão. */
+const PRIMEIRA_CONEXAO_MS = 10_000;
+
+/** O que a sala diz da gravação: tudo gravado, gravando o que esta aba mudou, sem conexão com o que falta gravar, ou o
+    servidor não aceitou criar o roteiro. */
+export type GravacaoDaSala = 'salvo' | 'salvando' | 'sem-conexao' | 'recusada';
 
 interface Opcoes {
   inicial: Roteiro;
@@ -109,7 +115,7 @@ const sobrouOTexto = (doc: Sala['doc']) => {
 
 export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicial, pessoa, escreve, editavel = escreve, focarAoLiberar = false, aoMudarMeta }: Opcoes) {
   // sem sala, não há o que esperar: o texto é o do roteiro
-  const [sincronizado, setSincronizado] = useState(!sala);
+  const [sincronizado, setSincronizado] = useState(!sala || !!sala.nascimento);
   const [liberado, setLiberado] = useState(!sala);
   const [presentes, setPresentes] = useState<Presente[]>([]);
   const [gravacao, setGravacao] = useState<GravacaoDaSala>('salvo');
@@ -125,7 +131,12 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     if (!sala) return;
     // a mesma sala de volta logo depois de sair (o modo estrito do React): a conexão continua, e o estado dela vale
     clearTimeout(saindo.get(sala));
+    const { nascimento } = sala;
+    nascimento?.aoEntregar(null);
     let conectado = sala.provedor.wsconnected === true;
+    // a primeira conexão do roteiro que acabou de nascer ainda é a criação dele; se ela falha ou demora, falta conexão
+    let primeira = !!nascimento && !sala.provedor.wsUnsuccessfulReconnects;
+    let prazoDaPrimeira: ReturnType<typeof setTimeout> | undefined;
     if (sala.provedor.synced) setSincronizado(true);
     const aoSincronizar = (ok: boolean) => ok && setSincronizado(true);
     // a presença muda a cada tecla e a cada movimento de mouse dos colegas: só redesenha quando muda quem está aqui
@@ -136,7 +147,17 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     const aoMudarMeta = (e: { transaction: { local: boolean } }) => {
       if (!e.transaction.local) meta.current(sala.meta.toJSON() as Partial<Meta>);
     };
-    const conferir = () => setGravacao(!sala.pendente() ? 'salvo' : conectado ? 'salvando' : 'sem-conexao');
+    const conferir = () => {
+      const criacao = sala.nascimento?.ler();
+      if (primeira && criacao === 'nasceu') prazoDaPrimeira ??= setTimeout(aoFalharAPrimeira, PRIMEIRA_CONEXAO_MS);
+      if (!sala.pendente()) setGravacao('salvo');
+      else if (criacao === 'recusado') setGravacao('recusada');
+      else setGravacao(conectado || criacao === 'criando' || (criacao === 'nasceu' && primeira) ? 'salvando' : 'sem-conexao');
+    };
+    const aoFalharAPrimeira = () => {
+      primeira = false;
+      conferir();
+    };
     const aoMudar = (_u: Uint8Array, origem: unknown) => origem !== sala.provedor && conferir();
     const aoMudarConexao = ({ status }: { status: string }) => {
       conectado = status === 'connected';
@@ -144,20 +165,27 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     };
     sala.provedor.on('sync', aoSincronizar);
     sala.provedor.on('status', aoMudarConexao);
+    sala.provedor.on('connection-close', aoFalharAPrimeira);
     sala.provedor.awareness.on('change', aoMudarPresenca);
     sala.meta.observe(aoMudarMeta);
     sala.doc.on('update', aoMudar);
     const pararDeOuvir = sala.aoGravar(conferir);
+    const pararDeOuvirONascimento = nascimento?.ouvir(conferir);
     sala.provedor.awareness.setLocalStateField('user', { name: nome || 'Alguém', email, color: corDe(email) });
-    sala.provedor.connect();
+    if (nascimento) conferir();
+    if (!nascimento || nascimento.ler() === 'nasceu') sala.provedor.connect();
     return () => {
       sala.provedor.off('sync', aoSincronizar);
       sala.provedor.off('status', aoMudarConexao);
+      sala.provedor.off('connection-close', aoFalharAPrimeira);
+      clearTimeout(prazoDaPrimeira);
       sala.provedor.awareness.off('change', aoMudarPresenca);
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
       pararDeOuvir();
-      saindo.set(sala, setTimeout(() => fecharSala(sala, email, sobrouOTexto)));
+      pararDeOuvirONascimento?.();
+      const fechar = () => fecharSala(sala, email, sobrouOTexto);
+      saindo.set(sala, setTimeout(() => (sala.nascimento ? sala.nascimento.aoEntregar(fechar) : fechar())));
     };
   }, [sala, email, nome]);
 
@@ -174,7 +202,10 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       if (sala.meta.size) meta.current(sala.meta.toJSON() as Partial<Meta>);
       // mudar o modo não é uma edição: não avisa o onUpdate
       editor.setEditable(editavelRef.current, false);
-      if (focarAoLiberar && editavelRef.current) editor.commands.focus('end');
+      if (focarAoLiberar && editavelRef.current) {
+        if (sala.nascimento) focarJa(editor, sala.nascimento.cursor);
+        else editor.commands.focus('end');
+      }
       setLiberado(true);
     };
     if (!salaVazia(sala)) return liberar();

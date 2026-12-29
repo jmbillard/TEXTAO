@@ -28,7 +28,11 @@
 .etapa-sugestao-valor { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .etapa-claquete .claquete { margin: 0; }
-.etapa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+/* o texto de quem seguiu antes de a folha chegar: a vaga abre junto com o respiro da grade */
+.etapa-da-claquete > .vaga-y { margin-top: -20px; }
+.etapa-texto { display: block; box-sizing: border-box; width: 100%; margin-top: 20px; padding: 12px 14px; field-sizing: content; min-height: 6lh; max-height: 50vh; resize: none; border: 1px solid var(--regua-forte); border-radius: 12px; background: var(--papel); color: var(--tinta); font: 400 16px/1.5 var(--sans); }
+.etapa-falha { margin: 0; animation: surgir var(--medio) var(--suave); font: 400 14px/1.4 var(--sans); color: var(--tinta2); }
+.etapa-acoes { scroll-margin-bottom: 16px; display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
 
 /* a cápsula: o termo lido voa da linha até o campo, que acende ao receber; até o pouso, o campo espera */
 .etapa-capsula-voando { position: fixed; z-index: 70; display: inline-flex; align-items: center; padding: 0 8px; margin-left: -2px; border-radius: 999px; transform-origin: left center; pointer-events: none; font: 400 22px/1 var(--sans); color: var(--tinta); background: color-mix(in srgb, var(--ultra) 30%, var(--papel)); box-shadow: var(--sombra-leve); white-space: nowrap; will-change: transform, opacity; }
@@ -39,10 +43,14 @@
 .etapa-claquete .campo-c.etapa-campo-recebeu { animation: etapa-recebeu var(--aceso) var(--suave); border-radius: 8px; }
 @keyframes etapa-recebeu { 0% { background-color: color-mix(in srgb, var(--ultra) 32%, transparent); } 100% { background-color: transparent; } }
 
-/* a passagem da etapa para a folha (rodada 8, item 5): um véu da cor da mesa cobre a tela num instante, a folha abre e
-   se arruma por baixo dele, e o véu sai devagar quando tudo já está no lugar */
-.etapa-veu { position: fixed; inset: 0; z-index: 80; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
-.etapa-veu[data-fase='saindo'] { animation: etapa-veu-sai var(--dobra) var(--suave) both; pointer-events: none; }
+/* a passagem da etapa para a folha (rodada 8, item 5): a folha já abriu por baixo; o véu mostra a cópia parada da etapa,
+   que a cor da mesa cobre num instante, e sai devagar quando tudo já está no lugar */
+.etapa-veu { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: var(--mesa); }
+.etapa-veu > .pagina { position: absolute; inset: 0; }
+/* a cópia não entra de novo na tela */
+.etapa-veu > .pagina * { animation: none !important; }
+.etapa-veu::after { content: ''; position: absolute; inset: 0; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
+.etapa-veu[data-saindo] { animation: etapa-veu-sai var(--dobra) var(--suave) both; }
 @keyframes etapa-veu-entra { from { opacity: 0; } }
 @keyframes etapa-veu-sai { to { opacity: 0; } }
 
@@ -51,5 +59,6 @@
   .etapa-linha > .campo-que-quebra { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .etapa-veu { animation: none; }
+  .etapa-veu { background: none; }
+  .etapa-veu::after { display: none; }
 }

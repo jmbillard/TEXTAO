@@ -66,6 +66,24 @@ export function FaixaDoApagado({ lapide, texto }: { lapide?: Lapide; texto: stri
   );
 }
 
+/** O servidor recusou criar o roteiro da folha aberta: o motivo fica à vista até a pessoa tentar de novo. */
+export function FaixaDaRecusa({ motivo, tentar }: { motivo: string; tentar: () => void }) {
+  return (
+    <Vagas itens={motivo ? [motivo] : []} chave={(m) => m}>
+      {(m) => (
+        <div className="faixa-leitura" role="alert">
+          <span>
+            <strong>O roteiro ainda não foi salvo.</strong> {m}
+          </span>
+          <button className="botao-texto" type="button" onClick={tentar}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+    </Vagas>
+  );
+}
+
 /** O desenho de cada caso sem lápide. */
 type CasoDoDesenho = 'apagado' | 'privado' | 'naoexiste' | 'vencida';
 

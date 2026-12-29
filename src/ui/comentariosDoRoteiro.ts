@@ -13,8 +13,9 @@ export interface ComentariosDoRoteiro {
   juntar: (c: Comentario) => void;
 }
 
-/** Sem resposta do servidor, avisa: a folha sem comentário não quer dizer que não haja nenhum. */
-export function useComentariosDoRoteiro(id: string, avisar: (texto: string) => void): ComentariosDoRoteiro {
+/** Sem resposta do servidor, avisa: a folha sem comentário não quer dizer que não haja nenhum.
+    @param existe false enquanto o servidor ainda está criando o roteiro: não há o que ler */
+export function useComentariosDoRoteiro(id: string, avisar: (texto: string) => void, existe = true): ComentariosDoRoteiro {
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const avisarRef = useRef(avisar);
   avisarRef.current = avisar;
@@ -23,11 +24,12 @@ export function useComentariosDoRoteiro(id: string, avisar: (texto: string) => v
   }, [id]);
   useEffect(() => {
     setLidos(null);
+    if (!existe) return;
     ler();
     return ouvirComentarios((a) => {
       if (a.tipo === 'reconectou' || (a.tipo === 'comentarios' && a.id === id)) ler();
     });
-  }, [id, ler]);
+  }, [id, ler, existe]);
   // sem a primeira leitura (o servidor não respondeu), o comentário que voltou vem com a leitura de novo
   const lidosAgora = useRef(lidos);
   lidosAgora.current = lidos;

@@ -28,6 +28,22 @@ export interface Sala {
   segurada: () => boolean;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
+  /** A sala já gravou tudo até este vetor de estado, de quem quer que seja. */
+  gravou: (ate: Map<number, number>) => boolean;
+  /** O roteiro desta sala ainda não nasceu no servidor, ou nasceu e a sala ainda não gravou (`roteiroNascendo.ts`):
+      quem a conecta é ele, e a tela que sai não a fecha. */
+  nascimento?: Nascimento;
+}
+
+/** O nascimento do Novo roteiro, para a tela que está com ele aberto. */
+export interface Nascimento {
+  /** o servidor está criando, não respondeu (e tenta de novo), recusou (e espera a pessoa) ou criou */
+  ler(): 'criando' | 'sem-conexao' | 'recusado' | 'nasceu';
+  ouvir(f: () => void): () => void;
+  /** onde o cursor começa no texto */
+  cursor: number | 'end';
+  /** a tela saiu: `fechar` a sala quando ela tiver gravado; null, a tela voltou */
+  aoEntregar(fechar: (() => void) | null): void;
 }
 
 /** A mensagem do y-websocket com o texto (e o resto do documento) que os colegas mudaram. */
@@ -101,6 +117,7 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     entregar,
     segurada: () => seguradas.length > 0,
     pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
+    gravou: (ate) => [...ate].every(([quem, n]) => (gravado.get(quem) ?? 0) >= n),
   };
 }
 
