@@ -7,7 +7,8 @@ import { Vagas } from './vagas';
 /* A caixinha do desfazer, uma só em todas as telas (#171): a caixinha preta embaixo, no meio da janela, com a frase do
    que acabou de acontecer, o "Desfazer" em texto sublinhado e o × que fecha. Fica 8 s à vista (também onde a ação vai
    ao Trello ou ao Teable), com o trilho do tempo embaixo encolhendo até o fim; no fim do prazo, ou no ×, chama
-   `fechar`. Sobe com o `surgir` e desce esmaecendo. Vai para o corpo da página, por cima do card aberto.
+   `fechar`. Sobe com o `surgir` e desce esmaecendo. Vai para o corpo da página, por cima do card aberto, e fica acima da
+   barra fixa do pé da tela, quando há uma (`--lugar-no-pe`, no estilos.css).
 
    Sem `desfazer`, é só o aviso: a frase, o × e o trilho (o "Já está no dia" de quem escolheu depois).
 
@@ -40,22 +41,37 @@ export interface Desfazivel {
   acao?: { rotulo: string; fazer: () => void };
 }
 
+/** As caixinhas à vista, da mais antiga (embaixo) à mais nova: a da tela e a do App não se cobrem. */
+const noPe: HTMLElement[] = [];
+/** A folga de uma caixinha para a outra, e da última para o aviso solto. */
+const FOLGA = 10;
+function empilhar() {
+  let altura = 0;
+  for (const el of noPe) {
+    el.style.setProperty('--sobe-das-outras', `${altura}px`);
+    if (el.offsetHeight) altura += el.offsetHeight + FOLGA;
+  }
+  const raiz = document.documentElement;
+  if (altura) raiz.style.setProperty('--sobe-do-desfazer', `${altura}px`);
+  else raiz.style.removeProperty('--sobe-do-desfazer');
+}
+
 /**
- * A altura do que a caixinha ocupa no pé (mais 10px) vai em `--sobe-do-desfazer`, na raiz: o aviso solto do App (#489)
+ * A altura do que as caixinhas ocupam no pé (mais 10px) vai em `--sobe-do-desfazer`, na raiz: o aviso solto do App (#489)
  * sobe acima dela, e a tela que guarda o lugar dela no pé (as Pendências) cresce o pé. Medida com a caixinha, que no
  * celular pode quebrar a frase; sem caixinha, a variável some.
  */
 function useSobeDoDesfazer(caixa: HTMLElement | null, medir: boolean) {
   useEffect(() => {
     if (!caixa || !medir) return;
-    const raiz = document.documentElement;
-    const atualizar = () => (caixa.offsetHeight ? raiz.style.setProperty('--sobe-do-desfazer', `${caixa.offsetHeight + 10}px`) : raiz.style.removeProperty('--sobe-do-desfazer'));
-    atualizar();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(atualizar);
+    noPe.push(caixa);
+    empilhar();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(empilhar);
     ro?.observe(caixa);
     return () => {
       ro?.disconnect();
-      raiz.style.removeProperty('--sobe-do-desfazer');
+      noPe.splice(noPe.indexOf(caixa), 1);
+      empilhar();
     };
   }, [caixa, medir]);
 }

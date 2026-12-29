@@ -102,6 +102,22 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 
+/** #645: a caixinha fica 12px acima da barra fixa do pé, sem cobrir nada dela, e o aviso solto acima da caixinha. */
+async function acimaDaBarra(p, barra, onde) {
+  await p.waitForFunction(
+    (b) => {
+      const pe = [...document.querySelectorAll(b)].find((el) => el.offsetHeight)?.getBoundingClientRect();
+      const caixinha = document.querySelector('.desfazer')?.getBoundingClientRect();
+      return pe && caixinha && Math.abs(pe.top - caixinha.bottom - 12) <= 1.5;
+    },
+    barra,
+    { timeout: 3000 },
+  ).catch(async () => {
+    const lugares = await p.evaluate((b) => [b, '.desfazer'].map((s) => [...document.querySelectorAll(s)].map((el) => JSON.stringify(el.getBoundingClientRect()))), barra);
+    throw new assert.AssertionError({ message: `${onde}: a caixinha devia ficar 12px acima de ${barra}: ${JSON.stringify(lugares)}` });
+  });
+}
+
 async function principal() {
   const falso = trelloFalso();
   const s = await subir({ trello: falso });
@@ -147,6 +163,18 @@ async function principal() {
     assert.match(await caixinhas.innerText(), /PROXIMO_1[\s\S]*vai para a Produção\.[\s\S]*Desfazer/);
     assert.equal(cards(), 0, 'no prazo do desfazer, nada foi para o Trello');
     await capturar(bia.p, 'desfazer-no-proximo-1440-claro');
+    await acimaDaBarra(bia.p, '.estatisticas', '1440');
+    await bia.p.setViewportSize({ width: 820, height: 1180 });
+    await acimaDaBarra(bia.p, '.estatisticas', '820');
+    await bia.p.setViewportSize({ width: 390, height: 844 });
+    await acimaDaBarra(bia.p, '.barra-enviar', '390');
+    const noEnviar = await bia.p.evaluate(() => {
+      const botao = [...document.querySelectorAll('.barra-enviar button')].find((b) => /Enviar|Próximo/.test(b.innerText));
+      const r = botao.getBoundingClientRect();
+      return botao.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    assert.ok(noEnviar, '390: o toque no meio do Enviar é do Enviar, não da caixinha');
+    await bia.p.setViewportSize({ width: 1440, height: 900 });
     await caixinhas.locator('.desfazer-botao').click();
     await bia.p.waitForFunction(() => location.hash === '#/r/proximo1');
     await esperarTexto(bia.p, 'proximo1');
@@ -196,6 +224,8 @@ async function principal() {
     await s.descer();
   }
 }
+
+module.exports = { acimaDaBarra };
 
 if (require.main === module)
   principal().then(
