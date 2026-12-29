@@ -55,13 +55,10 @@
 .trilha-ciclo u.feito { background: var(--tinta3); }
 .estado-nome { font: 600 13px var(--sans); }
 .estado-nome.e-revisao { color: var(--falta); }
-.estado-nome.e-produzindo { color: var(--ultra); }
-.estado-nome.e-entregue { color: var(--ok); }
 .estado-nome.e-exibido { color: var(--tinta2); }
-/* a aprovação do roteiro (#425): em aprovação na cor da aprovação, para corrigir na da falta, aprovado na do ok */
+/* a aprovação do roteiro (#425): em aprovação na cor da aprovação, para corrigir na da falta (o produzindo, o entregue e o aprovado: estilos.css) */
 .estado-nome.e-aprovacao { color: var(--producao); }
 .estado-nome.e-corrigir { color: var(--falta); }
-.estado-nome.e-aprovado { color: var(--ok); }
 .passos-ciclo, .com-quem { font-size: 12px; line-height: 1.4; color: var(--tinta3); }
 .com-quem { color: var(--tinta2); }
 .passo-ciclo { white-space: nowrap; }

@@ -20,14 +20,14 @@ export interface EntradaDaEdicao<L extends LinhaDaEdicao = LinhaDaEdicao> {
   dias: string[];
   /** o código das versões das pautas juntadas, no padrão ("(MA)"); '' sem versão */
   versao: string;
-  /** os turnos ("06:00–15:00"), na ordem em que aparecem, sem repetir */
+  /** os turnos ("6h–15h"), na ordem em que aparecem, sem repetir */
   turnos: string[];
   /** as linhas juntadas, em ordem */
   linhas: L[];
 }
 
-/** O turno como a Pauta escreve: "14h–22h53". */
-export const turnoEscrito = (t: { inicio: string; fim?: string | null } | null | undefined) => (t ? `${horaCurta(t.inicio)}${t.fim ? `–${horaCurta(t.fim)}` : ''}` : '');
+/** O turno como as telas escrevem a hora: "14h–22h", "8h30–17h"; sem o fim, só o começo. O guardado segue HH:MM. */
+export const turnoEscrito = (t: { inicio: string; fim?: string | null } | null | undefined) => (t ? [t.inicio, t.fim].filter(Boolean).map((h) => horaCurta(h!)).join('–') : '');
 
 /**
  * As entradas da seção EDIÇÃO (#439): as linhas pelo dia e, entre as seguidas, as do mesmo editor numa entrada só. O

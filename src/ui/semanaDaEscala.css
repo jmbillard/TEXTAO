@@ -1,33 +1,21 @@
-/* A semana da escala (#224, #320): o calendário curto pessoa × dia, com as setas, o período que conta e o "voltar para
-   hoje". A escala da arte da Configuração e a escala da equipe do Hoje usam a mesma peça (SemanaDaEscala.tsx). A
-   exceção (a troca, o plantão) e quem está ausente vão no fundo levemente tingido e na etiqueta; nunca numa faixa na borda.
-   A grade rola de lado por dentro do raio (o recuo do raio na rolagem). */
+/* A semana da escala (#224, #320): o calendário curto pessoa × dia, com o topo da Agenda (as setas, o período que conta
+   e o "voltar para hoje"). A escala da arte da Configuração, a escala da equipe do Hoje e a Sua semana usam a mesma grade
+   (SemanaDaEscala.tsx); as colunas da Agenda ficam em hoje.css (`.sua-semana`). A exceção (a troca, o plantão) e quem
+   está ausente vão no fundo levemente tingido e na etiqueta; nunca numa faixa na borda. */
 .cfg-arte-semana { display: grid; gap: 8px; min-width: 0; }
-.cfg-arte-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.cfg-arte-nav h3 { margin: 0 8px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-arte-periodo { font: 400 17px/1 var(--serifa); color: var(--tinta); }
+.cfg-arte-nav .secao-trello-topo { margin-bottom: 4px; }
+.cfg-arte-nav .secao-trello-conta { display: block; min-height: 0; line-height: normal; }
 .cfg-arte-periodo .p-mes.apagado { opacity: 0; }
 .cfg-arte-semana[aria-busy='true'] .cfg-arte-celula .desliza { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 .cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.cfg-arte-grade { overflow-x: auto; overflow-y: hidden; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
-.cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(var(--dias, 7), minmax(78px, 1fr)); min-width: 680px; }
-.cfg-arte-linha + .cfg-arte-linha, .cfg-arte-grade .vaga-y .cfg-arte-linha { border-top: 1px solid var(--regua); }
-/* o divisor entre você e o resto da equipe (a Sua semana do Hoje): o fio forte e a divisória que recolhe */
-.cfg-arte-linha.cfg-arte-divisor { display: block; border-top: 1px solid var(--regua-forte); }
+.cfg-arte-linha { display: grid; }
+/* o divisor entre você e o resto da equipe (a Sua semana do Hoje): a divisória que recolhe */
+.cfg-arte-linha.cfg-arte-divisor { display: block; }
 .cfg-arte-divisor > [role='cell'] { display: block; padding: 2px 14px; }
 .cfg-arte-divisor .prod-dia { margin: 0; }
-.cfg-arte-linha.cabeca { border-bottom: 1px solid var(--regua-forte); }
 .cfg-arte-quem { display: flex; align-items: center; padding: 8px 14px; font: 600 13.5px var(--sans); overflow-wrap: anywhere; }
 .cfg-arte-linha.cabeca .cfg-arte-quem { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-arte-dia { display: flex; align-items: baseline; padding: 10px 8px 8px; font: 400 19px/1 var(--serifa); white-space: nowrap; }
-.cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-arte-dia-num { margin: 0 4px 0 2px; }
-.cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
-.cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra); }
-.cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
 .cfg-arte-celula { display: flex; min-width: 0; }
-/* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */
-.cfg-arte-quem, .cfg-arte-celula:not(:last-child) { border-right: 1px solid var(--regua); }
 .cfg-arte-celula > button, .cfg-arte-celula > span { flex: 1; display: flex; min-width: 0; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .cfg-arte-celula > button { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 50%, transparent); }
@@ -36,16 +24,12 @@
 .cfg-arte-conteudo b { font-weight: 600; font-size: 13px; }
 .cfg-arte-conteudo small { font: 600 11.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }
 .cfg-arte-nada { color: var(--tinta2); }
-/* a exceção vai no fundo levemente tingido e na etiqueta; nunca numa faixa na borda */
-.cfg-arte-celula.excecao { background: color-mix(in srgb, var(--ultra-suave) 55%, transparent); }
-.cfg-arte-celula.ausente { background: color-mix(in srgb, var(--falta) 9%, transparent); }
 .cfg-arte-celula.ausente b { color: var(--falta); font-weight: 600; }
 .cfg-arte-marca { align-self: flex-start; padding: 1px 6px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
 .cfg-arte-bolinha { margin-top: 3px; }
-/* você, em destaque (#320): a linha no fundo levemente tingido e o nome na cor de destaque */
-.cfg-arte-linha.voce { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+/* você, em destaque (#320): o nome na cor de destaque */
 .cfg-arte-linha.voce .cfg-arte-quem { color: var(--ultra-tinta, var(--ultra)); }
-.cfg-arte-quem .pauta-avatar { flex: none; margin-right: 8px; }
+.cfg-arte-quem .cu-bolinha { flex: none; margin-right: 8px; }
 .cfg-arte-quem-nome { min-width: 0; overflow-wrap: anywhere; }
 /* os 2 px antes do "você" são um espaço, e não margem: na quebra ele some, o "você" começa no x do nome, e a largura
    do nome não muda */
@@ -55,3 +39,11 @@
   .cfg-arte-celula > button { transition: none; }
 }
 .cfg-arte-quem-dentro { display: inline-flex; align-items: center; min-width: 0; }
+/* o nome quebra só entre palavras: a coluna das pessoas cresce até a palavra mais comprida caber (`--quem-min`, medido
+   na grade). No celular, até o teto, para os sete dias não saírem da tela: só a palavra maior que ele quebra. */
+.sua-semana .cfg-arte-grade.nomes-inteiros { --quem-teto: 100%; }
+.sua-semana .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: max(var(--sua-semana-pessoas), min(var(--quem-min, 0px), var(--quem-teto))) repeat(var(--dias), minmax(0, 1fr)); }
+.sua-semana .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-quem, .cfg-arte-quem-nome) { overflow-wrap: break-word; min-width: 0; }
+@media (max-width: 600px) {
+  .sua-semana .cfg-arte-grade.nomes-inteiros { --quem-teto: 27%; }
+}

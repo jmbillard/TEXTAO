@@ -80,6 +80,50 @@ async function conferirOArranjo(p, onde) {
     assert.ok(g.alinhado, `${onde}: o título de ${g.id} e o primeiro item na mesma linha vertical`);
   }
   assert.ok(m.rola <= 0, `${onde}: nada rola para o lado (${m.rola} px)`);
+  await conferirOsAlinhos(p, onde);
 }
 
-module.exports = { pilhasDoArranjo, conferirOArranjo };
+/** Os alinhamentos finos dos grupos: o título numa linha, o recado e a linha curta na linha vertical dos vizinhos, o
+    Panorama sem fio dobrado, o item com o texto no meio e o × dos Avisos embaixo da seta da cabeça. */
+async function conferirOsAlinhos(p, onde) {
+  const tortos = await p.evaluate(() => {
+    const ruins = [];
+    const caixa = (e) => e.getBoundingClientRect();
+    const vivos = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.saindo, [data-recolhido] .artes-dobra, [inert]') && caixa(e).height);
+    /* o x da primeira letra de um elemento */
+    const tinta = (e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return r.getClientRects()[0]?.left;
+    };
+    for (const h of vivos('.hoje-grupo:not([data-vazio]) h2.titulo-da-agenda')) if (caixa(h).height > 1.6 * parseFloat(getComputedStyle(h).fontSize)) ruins.push(`o título "${h.textContent}" em duas linhas`);
+    const titulo = vivos('.hoje-pilha-demandas .hoje-grupo h2.titulo-da-agenda')[0];
+    for (const r of vivos('.hoje-pilha-demandas .pauta-recado .cartao-aviso-rotulo'))
+      if (titulo && Math.abs(tinta(r) - caixa(titulo).left) > 0.5) ruins.push(`o recado em ${tinta(r)}, o título em ${caixa(titulo).left}`);
+    // a primeira letra da claquete na linha curta, na mesma coluna da dos itens inteiros
+    for (const c of vivos('.hoje-curta .prod-claquete')) {
+      const coluna = c.closest('.hoje-pilha') ?? document;
+      for (const vizinho of vivos('.hoje-grupo-corpo.em-linhas .prod-card.item > .prod-identidade .prod-claquete').filter((i) => coluna.contains(i)))
+        if (Math.abs(tinta(c) - tinta(vizinho)) > 0.5) ruins.push(`a claquete da linha curta em ${tinta(c)}, a do item em ${tinta(vizinho)}`);
+    }
+    for (const n of vivos('.hoje-numero'))
+      if (parseFloat(getComputedStyle(n).borderTopWidth) && getComputedStyle(n).boxShadow.includes(' 0px -1px 0px')) ruins.push(`o fio dobrado em ${n.dataset.numero}`);
+    // no computador e no tablet, com o botão ao lado, o que o item escreve fica no meio dele (no celular o botão desce)
+    if (innerWidth > 700)
+      for (const item of vivos('.hoje-grupo-corpo.em-linhas .prod-card.item')) {
+        const partes = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado, [hidden]') && caixa(x).height);
+        const sobraEmCima = Math.min(...partes.map((x) => caixa(x).top)) - caixa(item).top;
+        const sobraEmbaixo = caixa(item).bottom - Math.max(...partes.map((x) => caixa(x).bottom));
+        if (Math.abs(sobraEmCima - sobraEmbaixo) > 2.5) ruins.push(`o item "${item.innerText.slice(0, 30)}" com ${sobraEmCima} em cima e ${sobraEmbaixo} embaixo`);
+      }
+    for (const x of vivos('.aviso-curto > .hoje-aviso-tirar, .prod-card.item > .prod-acoes > .copiar-caminho-icone:only-child')) {
+      const seta = x.closest('.hoje-grupo').querySelector('.hoje-bloco-cabeca > .prod-grupo-chev svg');
+      const meio = (e) => caixa(e).left + caixa(e).width / 2;
+      if (seta && Math.abs(meio(x.querySelector('svg') ?? x) - meio(seta)) > 1) ruins.push(`o botão "${x.getAttribute('aria-label')}" em ${meio(x)}, a seta em ${meio(seta)}`);
+    }
+    return [...new Set(ruins)];
+  });
+  assert.deepEqual(tortos, [], `${onde}: os alinhamentos`);
+}
+
+module.exports = { pilhasDoArranjo, conferirOArranjo, conferirOsAlinhos };

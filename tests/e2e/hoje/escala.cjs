@@ -229,19 +229,53 @@ async function coerente(p, onde) {
     { onde: 'a linha', filhos: '.hoje-escala-aberta .cfg-arte-linha' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do lugar`);
+  assert.deepEqual(await apertos(p), [], `${onde}: as palavras inteiras e os vãos da Sua semana`);
 }
+
+/** Nas grades, nenhuma palavra quebra no meio; com a Sua semana aberta, o fio dela fica abaixo da cabeça e a pílula
+    afastada da grade; na escala da equipe, as pessoas com a mesma bolinha da Sua semana. */
+const apertos = (p) =>
+  p.evaluate(() => {
+    const ruins = [];
+    const caixa = (e) => e.getBoundingClientRect();
+    for (const b of document.querySelectorAll('#hoje-sua-semana:not([data-dobrada]) .cfg-arte-conteudo b, .hoje-escala-aberta .cfg-arte-conteudo b'))
+      for (const no of b.childNodes) {
+        if (no.nodeType !== 3) continue;
+        for (const m of no.textContent.matchAll(/\p{L}+/gu)) {
+          const r = document.createRange();
+          r.setStart(no, m.index);
+          r.setEnd(no, m.index + m[0].length);
+          if (r.getClientRects().length > 1) ruins.push(`"${m[0]}" partida`);
+        }
+      }
+    const dobra = document.querySelector('.hoje-pagina > .sua-semana-dobra:not([data-dobrada])');
+    if (dobra) {
+      const folga = caixa(dobra).top - caixa(document.querySelector('.hoje-cabeca h1')).bottom;
+      if (innerWidth > 700 && folga < -6) ruins.push(`o fio da Sua semana a ${folga} px de baixo do título`);
+      const pilula = dobra.querySelector('.secao-trello-conta > .cfg-filtro');
+      const grade = dobra.querySelector('.cfg-arte-grade');
+      if (pilula && grade) {
+        const vao = caixa(grade).top - caixa(pilula).bottom;
+        if (vao < 8) ruins.push(`a pílula a ${vao} px da grade`);
+      }
+    }
+    if (document.querySelector('.hoje-escala-aberta .cfg-arte-quem .pauta-avatar')) ruins.push('pessoa sem a bolinha da cor dela');
+    return [...new Set(ruins)];
+  });
 
 /** As capturas de uma pessoa: o Hoje, a Sua semana e a escala da equipe aberta, no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, email, visao) {
-  for (const celular of [false, true])
+  for (const [aparelho, largura] of [['computador', 1440], ['tablet', 820], ['celular', 390]])
     for (const modo of temasDaRodada()) {
-      const { ctx, p, erros } = await abrir(b, s, email, { celular, modo });
-      const onde = `${visao} no ${celular ? 'celular' : 'computador'} ${modo}`;
-      await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-bloco`);
+      const celular = aparelho === 'celular';
+      const { ctx, p, erros } = await abrir(b, s, email, { celular, modo, largura });
+      const onde = `${visao} no ${aparelho} ${modo}`;
+      await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-bloco`);
       // a Sua semana aberta
-      if (CAPTURAS) {
+      if (CAPTURAS || !SO_ANTES) {
         await p.locator('.data-da-sua-semana').click();
-        await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-sua-semana`);
+        if (!SO_ANTES) await coerente(p, `${onde}, com a Sua semana aberta`);
+        await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-sua-semana`);
         await p.locator('.data-da-sua-semana').click();
         await p.waitForFunction(() => document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       }
@@ -251,7 +285,7 @@ async function capturasDe(b, s, email, visao) {
       }
       await coerente(p, onde);
       await abrirAEquipe(p);
-      await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-equipe`, false);
+      await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-equipe`, false);
       await coerente(p, `${onde}, com a escala da equipe aberta`);
       assert.deepEqual(erros, []);
       await ctx.close();

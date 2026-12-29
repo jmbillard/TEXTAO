@@ -12,6 +12,7 @@ import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA, diaDaPautaAgora } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
@@ -46,7 +47,7 @@ import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
 import { EscolherDestino } from './ColunaDaPauta';
-import { turnoEscrito } from './pecasDaPauta';
+import { turnoEscrito } from '../modelo/entradasDaEdicao';
 import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
@@ -153,7 +154,9 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
   const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${agoraSemRodeio(mexido)}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
-  const atracao = [r.atracao, r.praca].filter(Boolean).join(' · ');
+  // a atração e a praça só quando o título do item não as diz
+  const titulo = nome || r.titulo;
+  const atracao = [atracaoAlemDoNome(r.atracao, titulo), titulo.split(/\s+/).includes(r.praca) ? '' : r.praca].filter(Boolean).join(' · ');
   return (
     <div
       className="prod-card item hoje-roteiro"
@@ -383,7 +386,8 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
       id={i.id}
       titulo={i.titulo}
       estado={i.estado}
-      etiqueta={i.unidade && <span className="hoje-chegou">{plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
+      // o título que já diz o que se conta ("Produções", "Novidades nas Pessoas") leva só o número
+      etiqueta={i.unidade && <span className="hoje-chegou">{[i.unidade.um, i.unidade.varios].some((u) => nomeComparavel(i.titulo).split(' ').includes(nomeComparavel(u))) ? i.n : plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
       botao={ir && <IrAoAtalho rotulo="Ver" descricao={i.ver} ir={() => ir(i.ir)} />}
     >
       {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-pendencias-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}

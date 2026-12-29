@@ -148,8 +148,8 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   const festa = cardDe(p, 'Festa na Praça');
   assert.equal(await festa.locator('.marca-texto').count(), 1);
   assert.equal(await cardDe(p, 'Show da Noite').locator('.marca-texto').count(), 0);
-  // o card: a atração (do Roteiro enviado), as artes, o prazo
-  assert.equal((await festa.locator('.prod-atracao, .prod-leve-atracao').first().textContent()).trim(), 'Festa na Praça');
+  // o card: a atração (do Roteiro enviado) não se repete embaixo da claquete que já a diz; as artes, o prazo
+  assert.equal(await festa.locator('.prod-atracao, .prod-leve-atracao').count(), 0);
   assert.equal(await artesDoCard(festa), '0 de 1 arte');
   // #222: o prazo é só o definido; #217: sem ele, o card não mostra prazo nem a exibição (ficam no card aberto)
   assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada de prazo nem de exibição no card');
