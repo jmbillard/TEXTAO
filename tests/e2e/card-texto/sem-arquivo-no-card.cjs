@@ -107,7 +107,7 @@ async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email]) 
   }
   // aberto, a linha curta da versão (#459: a versão e o quando; o "enviou o texto" fica na linha do tempo)
   const linha = await painel.locator('.cu-texto-sobre').innerText();
-  assert.match(linha, /^V\d+ · \S+ \d{2}:\d{2}/, `${nome}: a linha da versão (${linha})`);
+  assert.match(linha, /^V\d+ · \S+ \d{1,2}h(\d{2})?/, `${nome}: a linha da versão (${linha})`);
   assert.doesNotMatch(linha, /enviou o texto/, `${nome}: a linha da versão curta (${linha})`);
   await conferir(painel, `${nome} aberto`);
   await capturar(p, `${nome}-aberto`);

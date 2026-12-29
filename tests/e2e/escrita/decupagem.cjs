@@ -299,6 +299,8 @@ async function revisaoSemTc(navegador, url, tema) {
   assert.ok(await pg.locator('aside.lado section[aria-label="Artes"]').isVisible(), `${sufixo}: os cartões à vista`);
   await pg.locator('#roteiro-mais').click();
   assert.equal(await pg.locator('.roteiro-item-decupagem').count(), 0, `${sufixo}: no computador, o "···" não tem a decupagem`);
+  // as mesmas saídas, com o mesmo nome e na mesma ordem do "···" da escrita
+  assert.deepEqual(await pg.locator('.menu-exportar .menu-item').allInnerTexts(), ['Roteiro em Word', 'Imprimir ou salvar em PDF', 'Copiar lista de artes', 'Dados do roteiro'], `${sufixo}: o menu de exportar`);
   await pg.keyboard.press('Escape');
   await coerente(pg, sufixo);
   await capturar(pg, `decupagem-${sufixo}`);

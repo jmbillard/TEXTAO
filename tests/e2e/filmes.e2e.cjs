@@ -308,6 +308,8 @@ async function noComputador(navegador, s, video) {
   // em destaque (#264: sem o círculo à caneta), com o que passa hoje em destaque
   const colunas = p.locator('.filmes-dias .coluna');
   assert.equal(await colunas.count(), 7, 'a semana: sete dias, de ontem a daqui a 5 dias');
+  const pes = await p.locator('.filmes-dias .coluna-corpo').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().bottom)));
+  assert.equal(new Set(pes).size, 1, `os dias na mesma altura (${pes})`);
   assert.match(await colunas.nth(0).textContent(), /ontem/);
   assert.match(await colunas.nth(1).textContent(), /hoje/);
   await colunas.nth(1).locator('.dia-rel', { hasText: 'hoje' }).waitFor();
@@ -385,7 +387,7 @@ async function noComputador(navegador, s, video) {
   await p.waitForTimeout(700);
   assert.match(await p.locator('.filmes-busca h2').textContent(), /3 exibições com.*corujao/);
   assert.deepEqual(await achados.evaluateAll((ls) => ls.map((l) => l.getAttribute('data-quando'))), ['passou', 'vai-passar', 'vai-passar']);
-  assert.match(await achados.nth(2).textContent(), /Viagem ao Farol.*2021.*Corujão.*01:40.*vai passar/);
+  assert.match(await achados.nth(2).textContent(), /Viagem ao Farol.*2021.*Corujão.*1h40.*vai passar/);
   assert.equal(await p.locator('.agenda-filmes-corpo').isHidden(), true, 'os achados no lugar da agenda');
   await capturar(p, 'filmes-01c-busca');
   // pelo título e pelo ano, sem caixa nem acento
@@ -508,7 +510,7 @@ async function noComputador(navegador, s, video) {
   assert.deepEqual(await cardsDoMesmoTamanho(p, '.faixa-sessao ul'), { alturas: 1, topos: [] }, 'por sessão: os cards do mesmo tamanho, alinhados pelo topo');
   await tituloEmDuasLinhas(p, 'por sessão');
   // por sessão (#264): sem a parede; a sessão é o título na serifa do app, sem sombra; a data vai na linha embaixo do
-  // título ("hoje · 22:30"), no lugar da tarja no cartaz, e a de hoje no tom de destaque
+  // título ("hoje · 22h30"), no lugar da tarja no cartaz, e a de hoje no tom de destaque
   const sessoes = await p.evaluate(() => {
     const corpo = document.querySelector('.agenda-filmes-corpo');
     return {
@@ -525,7 +527,7 @@ async function noComputador(navegador, s, video) {
   assert.ok(sessoes.semParede, 'por sessão, sem a parede');
   assert.equal(sessoes.tarjas, 0, 'sem a tarja no cartaz');
   assert.equal(sessoes.linhas, sessoes.cartazes, 'por sessão, a data na linha de cada pôster');
-  assert.ok(sessoes.hoje.some(([t, cor]) => t === 'hoje · 22:30' && cor !== sessoes.comum), `a data de hoje na linha, em destaque (${JSON.stringify(sessoes.hoje)})`);
+  assert.ok(sessoes.hoje.some(([t, cor]) => t === 'hoje · 22h30' && cor !== sessoes.comum), `a data de hoje na linha, em destaque (${JSON.stringify(sessoes.hoje)})`);
   assert.ok(sessoes.letraDoNome.every((f) => /Newsreader/.test(f)), `a sessão na serifa dos títulos (${sessoes.letraDoNome[0]})`);
   assert.equal(sessoes.sombraNoNome, false, 'nada de sombra no nome da sessão');
   await capturar(p, 'filmes-03-por-sessao');
@@ -559,7 +561,7 @@ async function noComputador(navegador, s, video) {
   const linhas = painel.locator('.ficha-filme-exibicoes li');
   assert.equal(await linhas.count(), 2);
   assert.match(await linhas.nth(0).textContent(), /hoje.*Sessão da Tarde.*Produzindo.*Rita Campos.*Trello/);
-  assert.match(await linhas.nth(1).textContent(), /01:40.*Corujão.*Sem card/);
+  assert.match(await linhas.nth(1).textContent(), /1h40.*Corujão.*Sem card/);
   await painel.getByRole('button', { name: /Copiar o caminho do projeto/ }).click();
   await painel.locator('.copiar-caminho-icone.copiado').waitFor();
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), /FILMES[\\/]VIAGEM AO FAROL \(2021\)$/);

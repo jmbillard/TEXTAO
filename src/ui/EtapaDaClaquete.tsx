@@ -252,7 +252,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const abertas = sugestoes.length > 0 && comFoco;
   return (
     <div className="etapa-da-claquete" ref={raiz}>
-      <div className="etapa-linha" title={linha ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
+      <div className="etapa-linha" title={linha || comFoco ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
         <CampoQueQuebra
           ref={campo}
           className="etapa-linha-campo"

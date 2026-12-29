@@ -26,8 +26,9 @@ export function BuscaNaLupa({ valor, mudar, ativa, dica = 'Buscar claquete, atra
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ativa]);
+  // a dica é da lupa fechada: aberta, ela ficaria por cima da tela
   return (
-    <label className={`busca lupa ${aberta || valor || fixa ? 'aberta' : ''}${className ? ` ${className}` : ''}`} title="Buscar (/)">
+    <label className={`busca lupa ${aberta || valor || fixa ? 'aberta' : ''}${className ? ` ${className}` : ''}`} title={aberta || valor || fixa ? undefined : 'Buscar (/)'}>
       <Icone nome="lupa" tam={15} traco={2} />
       <input
         ref={campo}

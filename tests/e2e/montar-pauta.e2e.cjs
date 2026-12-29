@@ -580,7 +580,7 @@ async function turnosDaConfiguracao(navegador, url, app) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`);
   await p.locator('.montar-celula').first().waitFor();
   assert.deepEqual(await p.locator('.montar-turno h2').allInnerTexts(), ['Madrugada', 'Manhã', 'Plantão', 'Tarde', 'Noite']);
-  await turno(p, 'Plantão').getByRole('button', { name: 'Nova posição na plantão, 10h às 19h' }).waitFor();
+  await turno(p, 'Plantão').getByRole('button', { name: 'Nova posição na plantão, 10h–19h' }).waitFor();
   await turno(p, 'Plantão').getByRole('button', { name: /^Nova posição na/ }).click();
   await p.keyboard.press('Escape');
   assert.equal(await turno(p, 'Plantão').locator('[data-campo="horario"]').inputValue(), '10h às 19h', 'o horário vem do turno da Configuração');

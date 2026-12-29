@@ -314,9 +314,11 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
         ) : (
           <span className="falta">redator: <Duvida semente={r.id + 'r'} rotulo="sem redator" /></span>
         )}
-        <small className={semEditor ? 'falta' : ''}>
-          editor: {!semEditor ? editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
-        </small>
+        {!semEditor ? (
+          <span><small className="rotulo-gente">editor:</small> {editor}</span>
+        ) : (
+          <span className="falta">editor: <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" /></span>
+        )}
       </span>
       {!celular && <span className="ficha-artes some">{conta}</span>}
       <span className="ficha-acoes some">

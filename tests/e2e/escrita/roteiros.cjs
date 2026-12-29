@@ -343,11 +343,12 @@ async function noCelular(navegador, url, id) {
       return [...document.querySelectorAll('.meus-roteiros button, .meus-roteiros [role="tab"]')].filter((b) => b !== f && b.offsetParent && !f.contains(b) && Math.abs(b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2 - meioF) < 8).length;
     });
     assert.ok(naLinha > 0, `o filtro dos escritos não fica sozinho numa linha (${sufixo})`);
-    // #638: a frase de ajuda da faixa não encosta no título do primeiro grupo
+    // #638: a faixa dos estados não encosta no título do primeiro grupo, e não há frase explicando a tela
     await p.locator('.exibir [data-exibir="estado"]').click();
     await p.waitForSelector('.grupo-estado');
-    const vao = await p.evaluate(() => document.querySelector('.grupo-estado h3').getBoundingClientRect().top - document.querySelector('.faixa-nota').getBoundingClientRect().bottom);
-    assert.ok(vao >= 12, `a frase de ajuda afastada do título do grupo (${vao}px, ${sufixo})`);
+    const vao = await p.evaluate(() => document.querySelector('.grupo-estado h3').getBoundingClientRect().top - document.querySelector('.faixa-ciclo').getBoundingClientRect().bottom);
+    assert.ok(vao >= 12, `a faixa afastada do título do grupo (${vao}px, ${sufixo})`);
+    assert.equal(await p.getByText('O ciclo de um roteiro').count(), 0, 'sem a frase que explica a tela');
     await p.locator('.exibir [data-exibir="quadro"]').click();
     await p.waitForSelector('.coluna-meus');
     const colunas = await p.locator('.coluna-meus').evaluateAll((cs) =>

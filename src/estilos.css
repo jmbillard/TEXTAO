@@ -602,15 +602,17 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .trilha-sep { color: var(--tinta3); }
 .salvo { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: var(--tinta3); }
 /* a marca de salvo (#189, #331): a bolinha laranja e a palavra, a mesma na folha de escrita e na revisão */
-.marca-de-salvo { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--tinta3); white-space: nowrap; transition: color var(--medio) var(--suave); }
+.marca-de-salvo { display: inline-flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--tinta3); white-space: nowrap; transition: color var(--medio) var(--suave); }
 .marca-de-salvo[data-salvamento='salvo'] { color: var(--tinta2); }
 .marca-de-salvo[data-salvamento='erro'] { color: var(--perigo); }
-.marca-de-salvo .bolinha-estado { width: 7px; height: 7px; }
-.topo-esq .marca-de-salvo { margin-left: 6px; }
+.marca-de-salvo .bolinha-estado { align-self: center; width: 7px; height: 7px; }
+/* o voltar, o título e o salvo na mesma linha de base */
+.topo-esq:has(.trilha), .topo-esq:has(.trilha) .aberto-voltar { align-items: baseline; }
+.topo-esq:has(.trilha) .aberto-voltar svg { align-self: center; }
 .topo-dir { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 /* a revisão embaixo da barra do topo do app (#331): a barra do roteiro alinha o voltar com o logo, na mesma coluna */
 @media (min-width: 641px) {
-  .pagina.editor > :is(.barra-topo, .roteiro-da-demonstracao) + .topo { padding-inline: max(28px, calc((100% - var(--largura-quadro)) / 2 + 28px)); }
+  .pagina.editor > :is(.barra-topo, .roteiro-da-demonstracao) + .topo { padding-inline: max(var(--margem-do-logo), calc((100% - var(--largura-quadro)) / 2 + var(--margem-do-logo))); }
 }
 
 .segmento { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--tinta) 8%, transparent); }
@@ -1140,7 +1142,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .lado:hover, .lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
 /* #331: a altura que cabe de onde a lateral começa até o pé (o `useColunaQueCabe`, a peça do Montar a pauta); a reserva
    na área deixa a página com a mesma altura ao rolar */
-@media (min-width: 1081px) { .pagina.editor .area { min-height: var(--coluna-reserva, 0); } }
+@media (min-width: 1081px) {
+  .pagina.editor .area { min-height: var(--coluna-reserva, 0); }
+  .pagina.editor .lado { padding-bottom: 12px; }
+}
 .cartao { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 16px 16px 12px; }
 .botao.grande { height: 44px; border-radius: 12px; font-size: 14.5px; }
 
@@ -1379,7 +1384,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .ficha-claquete-enviada { display: block; font: 500 12px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
 .ficha-gente { min-width: 0; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; }
 .ficha-gente small { font-size: 12px; color: var(--tinta3); }
-.ficha-gente small.falta { color: var(--falta); font-weight: 500; }
 .ficha-gente > span.falta { color: var(--falta); font-weight: 500; }
 .ficha-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .ficha-acoes .botao { height: 32px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
@@ -1586,7 +1590,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* fila por dia de exibição */
 .dia { margin-top: 22px; }
-.dia-topo { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 0 4px 10px; border-bottom: 1px solid var(--regua); margin-bottom: 10px; }
+.dia-topo { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 0 0 10px; border-bottom: 1px solid var(--regua); margin-bottom: 10px; }
 .dia-topo h3 { font: 400 22px/1.2 var(--serifa); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .dia-topo h3 span { font: 400 13.5px var(--sans); color: var(--tinta3); }
 .dia-conta { font-size: 12.5px; color: var(--tinta3); }
@@ -1744,7 +1748,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .estatisticas .tempo b { color: var(--ultra-tinta); }
 /* o card leva a maior complexidade: o fogo e o nome */
 .estatisticas .cx-card { align-items: center; }
-.estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; margin-top: -6px; padding: 0; border: 0; }
+.estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; padding: 0; border: 0; }
 .estatisticas .cx-pe > span { display: block; padding: 0; border: 0; }
 .estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--ultra); }
 .estatisticas .dir { margin-left: auto; border-left: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1985,7 +1989,6 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* ??? à mão onde falta redator ou editor */
 .duvida { display: inline-flex; gap: 2.5px; margin-left: 1px; vertical-align: -0.12em; color: var(--falta); }
 .duvida i { display: inline-block; font: 500 13.5px/0.8 var(--sans); font-style: normal; }
-.ficha-gente small .duvida i { font-size: 16px; }
 .titulo-maquina { display: inline-block; min-height: 1.2em; white-space: nowrap; }
 .titulo-maquina .cursor { display: inline-block; width: 2px; height: 0.9em; margin-left: 3px; vertical-align: -0.08em; background: var(--ultra); animation: piscar-cursor-titulo 1s steps(1) infinite; }
 @keyframes piscar-cursor-titulo { 50% { opacity: 0; } }
@@ -2075,7 +2078,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* lista das artes sem tipos: índice na frente e um x para tirar a arte */
 .artes.so-lista li { gap: 4px; padding: 0; }
 .artes.so-lista .arte-linha { gap: 12px; padding: 9px 6px; }
-.artes.so-lista .b { order: -1; flex: none; }
+.artes.so-lista .b { order: -1; flex: none; --folga: 2px; font-variant-numeric: tabular-nums; }
 .artes.so-lista li { border-radius: 10px; transition: background var(--rapido) var(--suave); }
 .artes.so-lista li.realcada, .artes.so-lista li:hover { background: var(--neutro); }
 .artes.so-lista .arte-linha:hover { background: none; }
@@ -2381,6 +2384,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
    Comparar: o roteiro que chegou ao lado do que já está no Trello
    ========================================================= */
 .comparar-corpo { max-width: var(--largura-quadro); margin: 0 auto; padding: 30px max(20px, env(safe-area-inset-right, 0px)) 80px max(20px, env(safe-area-inset-left, 0px)); }
+.comparar .cad-topo { max-width: var(--largura-quadro); }
 .comparar-corpo h1 { font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); margin: 0 0 8px; text-wrap: balance; }
 .comparar-resumo { margin: 0 0 22px; color: var(--tinta2); font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
 .comparar-resumo b { font: 600 22px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); margin-right: 2px; }
@@ -2502,7 +2506,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .acao-principal { position: relative; }
 .acao-principal > .botao { height: 36px; gap: 7px; padding: 0 16px; }
 .acao-principal > .botao.erro { background: var(--perigo); border-color: var(--perigo); }
-.mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; transform: translateY(-3px); display: inline-block; }
+.mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; display: inline-block; }
 .pular { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
 /* o texto começa no alto da folha, sem cabeçalho */
 .folha > .corpo:first-child, .folha > .faixa-ocr + .corpo { padding-top: 40px; }
@@ -2992,7 +2996,7 @@ html.com-cursor-meu { min-height: 100%; }
 .balao-topo input.key:focus { border-color: var(--ultra); }
 /* "R revisar o próximo", ao lado das contas da fila */
 .tecla-proximo { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: 500 13px var(--sans); color: var(--tinta3); cursor: pointer; }
-.tecla-proximo kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
+.tecla-proximo kbd, .rodape-da-escrita kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
@@ -3427,7 +3431,7 @@ html.com-cursor-meu { min-height: 100%; }
   .colar-form input { font-size: 16px; }
 
   /* ---- a fila de revisão: as fichas em uma coluna, a claquete em destaque, o resto discreto, o Revisar embaixo ---- */
-  .dia-topo { padding: 0 2px 8px; gap: 2px 10px; }
+  .dia-topo { padding: 0 0 8px; gap: 2px 10px; }
   .dia-topo h3 { font-size: 21px; gap: 8px; }
   .dia-topo h3 span { font-size: 13px; }
   .ficha { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: 'marca claquete claquete' '. gente gente' '. pend acoes'; align-items: start; gap: 4px 10px; padding: 14px 12px 12px 14px; }

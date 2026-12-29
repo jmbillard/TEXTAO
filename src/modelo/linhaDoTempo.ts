@@ -53,7 +53,7 @@ const instante = (s: string | null | undefined) => {
   return Number.isNaN(t) ? null : new Date(t);
 };
 const diaDe = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
-const horaDe = (d: Date) => `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+const horaDe = (d: Date) => horaCurta(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
 
 /** A etapa para onde a Produção foi, em português do dia a dia ("voltou" quando andou para trás no fluxo). */
 function daEtapa(antes: string | null, depois: string | null): string | null {

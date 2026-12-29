@@ -35,7 +35,7 @@
 .faixa-dados { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; font: 500 13px/1.35 var(--sans); color: var(--tinta2); }
 .faixa-dados .faixa-claquete { font: 600 13.5px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .faixa-claquete .claquete-data { white-space: nowrap; }
-.faixa-tempo { display: inline-flex; align-items: center; gap: 5px; }
+.faixa-tempo { display: inline-flex; align-items: baseline; gap: 5px; }
 .faixa-tempo svg { align-self: center; }
 .faixa-troca { padding: 1px 8px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); overflow-wrap: anywhere; }
 .faixa-mudancas { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
