@@ -78,8 +78,8 @@ export interface PropsDoQuadro {
   /** as colunas que a pessoa recolheu ou abriu (lembradas por pessoa); sem escolha, como cada uma começa */
   colunas: ColunasRecolhidas;
   mudarColunas: (colunas: ColunasRecolhidas) => void;
-  /** na busca, a Entregue não começa recolhida: o achado fica à vista */
-  buscando?: boolean;
+  /** o termo da busca: com ele, nada fica recolhido, nem o que a pessoa recolheu (o achado fica à vista) */
+  busca?: string;
   /** a volta da revisão: o card que estava aberto (o id) fica à vista, com a coluna e o subgrupo dele abertos e a tela rolada até ele */
   revelar?: string;
   /** o card já foi revelado (a volta não repete na próxima desenhada) */
@@ -116,6 +116,10 @@ const doPonteiro = (p: Ponto) => ({ ['--pegou-x' as string]: `${p.x}px`, ['--peg
 
 const CHEGADA = '^';
 const ehChegada = (id: string) => id.endsWith(CHEGADA);
+
+/** As chaves ("coluna|subgrupo") dos subgrupos em volta de `el`: o dia e, em volta dele, os "dias anteriores". `so`: só os que têm esse seletor. */
+const subgruposEmVolta = (coluna: HTMLElement, el: Element, so?: string) =>
+  [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter((s) => s.contains(el) && (!so || s.querySelector(so))).map((s) => `${coluna.dataset.alvo}|${s.dataset.sub}`);
 
 /** As chaves das vagas de uma lista: a do card fica a mesma quando ele muda de lugar (desliza até o lugar novo), e o
     card largado na vaga de chegada fica com a chave dela (a vaga que abriu é a dele; não fecha e abre de novo). */
@@ -502,19 +506,25 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     return [...vistos.values()];
   };
 
-  // as colunas recolhidas ou abertas pela pessoa vêm lembradas (a Entregue começa recolhida); `recolhidas` são as abertas
-  // de passagem (a volta da revisão, o arrasto) e as mexidas na busca, que não ficam guardadas. Os subgrupos recolhidos e
-  // o filtro das atrações de cada coluna: só nesta visita
-  const [recolhidas, setRecolhidas] = useState<Readonly<Record<string, boolean>>>({});
-  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? (p.buscando ? false : (p.colunas[k] ?? col.id === 'entregue'));
+  // o que a pessoa recolheu ou abriu nesta visita: as colunas ("conjunto/coluna"; as fora do arrasto ficam lembradas) e os
+  // subgrupos ("conjunto/coluna|subgrupo"). Sem escolha, cada um como começa: a Entregue e os dias antigos, recolhidos. Na
+  // busca, tudo aberto, e o que ela mexe vale só para aquele termo: limpa, volta à escolha de antes
+  const busca = p.busca ?? '';
+  const [mexidos, setMexidos] = useState<Readonly<Record<string, boolean>>>({});
+  const [naBusca, setNaBusca] = useState<{ termo: string; mexidos: Readonly<Record<string, boolean>> }>({ termo: busca, mexidos: {} });
+  if (naBusca.termo !== busca) setNaBusca({ termo: busca, mexidos: {} });
+  const recolhido = (chave: string, deInicio: boolean) => (busca ? (naBusca.mexidos[chave] ?? false) : (mexidos[chave] ?? deInicio));
+  const recolher = (chaves: readonly string[], sim: boolean) => {
+    const novos = Object.fromEntries(chaves.map((c) => [c, sim]));
+    if (busca) setNaBusca((b) => ({ ...b, mexidos: { ...b.mexidos, ...novos } }));
+    else setMexidos((m) => ({ ...m, ...novos }));
+  };
+  const recolhida = (k: string, col: ColunaDoQuadro) => recolhido(k, p.colunas[k] ?? col.id === 'entregue');
   const alternarColuna = (k: string, col: ColunaDoQuadro) => {
     const nova = !recolhida(k, col);
-    setRecolhidas((r) => ({ ...r, [k]: nova }));
-    if (!p.buscando) p.mudarColunas({ ...p.colunas, [k]: nova });
+    recolher([k], nova);
+    if (!busca) p.mudarColunas({ ...p.colunas, [k]: nova });
   };
-  // os subgrupos que a pessoa recolheu ou abriu nesta visita; sem escolha, como começam (no Entregue, os dias de mais de
-  // uma semana recolhidos, #284; na busca, tudo aberto)
-  const [subEscolhidos, setSubEscolhidos] = useState<Readonly<Record<string, boolean>>>({});
   const [filtros, setFiltros] = useState<Readonly<Record<string, string[]>>>({});
 
   // o arrasto
@@ -736,6 +746,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const ponto = { x: ev.clientX, y: ev.clientY };
       const encolhido = !!mira?.encolhido();
       const em = mira ? (ev.type === 'pointercancel' ? null : mira.soltar(ponto)) : embaixo(ponto.x, ponto.y, c);
+      const coluna = em && quadro.current?.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(em.k)}"]`);
+      const vaga = coluna?.querySelector(`.quadro-lugar[data-de="${CSS.escape(`${c.id}${CHEGADA}`)}"]`);
+      const emVolta = coluna && vaga ? subgruposEmVolta(coluna, vaga) : [];
       largar();
       depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
@@ -749,6 +762,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       }
       if (em && 'etapa' in resultado) {
         pousar();
+        // o que abriu para a vaga (os "dias anteriores", o dia) fica aberto: a pessoa vê onde o card caiu
+        if (emVolta.length) recolher(emVolta, false);
         for (const x of [c, ...(c.associados ?? [])]) agora.current.mudar(x, resultado.etapa);
         if (semSubgrupo) mudarOrdemDe(em.k, { ...ordemDe(em.k), livre: comOCardAntes(listas.current.get(em.k) ?? [], c.id, em.antes) });
         setSaiuDe(`${de}|${c.id}`);
@@ -826,10 +841,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     if (!k) return;
     const colunaRecolhida = coluna.hasAttribute('data-recolhida');
     // os subgrupos fechados em volta do card: o dia e, em volta dele, os "dias anteriores"
-    const fechados = [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter((s) => s.contains(card) && s.querySelector(':scope > .prod-dia[data-recolhido]')).map((s) => `${k}|${s.dataset.sub}`);
-    if (colunaRecolhida) setRecolhidas((r) => ({ ...r, [k]: false }));
-    if (fechados.length) setSubEscolhidos((r) => ({ ...r, ...Object.fromEntries(fechados.map((ks) => [ks, false])) }));
+    const fechados = subgruposEmVolta(coluna, card, ':scope > .prod-dia[data-recolhido]');
     if (!colunaRecolhida && !fechados.length) return;
+    recolher(colunaRecolhida ? [k, ...fechados] : fechados, false);
     revelando.current = setTimeout(() => {
       const r = card.getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) card.scrollIntoView({ block: 'center' });
@@ -914,7 +928,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           {(s) => {
             const ks = `${k}|${s.id}`;
             // o subgrupo recolhido abre enquanto a vaga de chegada estiver nele
-            const fechado = (subEscolhidos[ks] ?? (!p.buscando && (!!s.dias || diaRecolhidoDeInicio(col.etapa, s.dia, hoje)))) && !s.cards.some((c) => ehChegada(c.id));
+            const fechado = recolhido(ks, !!s.dias || diaRecolhidoDeInicio(col.etapa, s.dia, hoje)) && !s.cards.some((c) => ehChegada(c.id));
             const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
             return (
               <div className="quadro-subgrupo" data-sub={s.id}>
@@ -924,7 +938,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   n={reais}
                   conta={plural(reais, 'card', 'cards')}
                   recolhida={fechado}
-                  alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
+                  alternar={() => recolher([ks], !fechado)}
                 />
                 {fechado && <GrifosRecolhidos cards={s.cards} />}
                 <Dobra soAberta={!precisaMontar(s.cards)} dobrada={fechado}>
@@ -940,7 +954,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const n = col.cards.length;
     const fechada = recolhida(k, col);
     const etapa = col.etapa;
-    const daEtapa = comONomeDaEtapa(col, !!p.buscando);
+    const daEtapa = comONomeDaEtapa(col, !!busca);
     const nome = daEtapa ? ROTULO_DA_COLUNA[etapa] : j.nome;
     const origem = daEtapa && !(p.edicao && j.blocos.length === 1) ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
     const icone = daEtapa ? null : j.filmes ? 'filme' : 'pino';
@@ -1011,7 +1025,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         <Dobra soAberta={!precisaMontar(col.cards)} dobrada={fechada} className="quadro-coluna-corpo">
           <div className="quadro-coluna-dentro">{corpo ?? (nColunas > 0 && <Vazio pequeno className="quadro-nada">{marcadas ? 'nada nesta atração' : 'nada aqui'}</Vazio>)}</div>
         </Dobra>
-        {sobre?.k === k && <MarcaDoAlvo k={k} estado={'recusa' in sobre.resultado ? 'recusa' : aceita ? 'aceita' : 'nada'} abrir={() => setRecolhidas((r) => ({ ...r, [k]: false }))} />}
+        {sobre?.k === k && <MarcaDoAlvo k={k} estado={'recusa' in sobre.resultado ? 'recusa' : aceita ? 'aceita' : 'nada'} abrir={() => recolher([k], false)} />}
       </section>
     );
   };

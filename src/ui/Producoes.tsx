@@ -1595,7 +1595,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   juntar={edicao ? undefined : { pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
                   pedir={pedir}
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde={edicao ? 'nas claquetes da pauta destes dias' : 'nem nas entregues há mais tempo'} className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
-                  buscando={buscando}
+                  busca={naBusca.termo}
                   revelar={revelar}
                   cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
                   aoRevelar={() => setRevelar(undefined)}

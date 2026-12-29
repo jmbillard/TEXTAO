@@ -30,6 +30,7 @@ vi.mock('../src/dados/armazenamento', async (original) => {
       return Promise.resolve(true);
     },
     lerProducoesPorPraca: () => Promise.resolve(tela()),
+    buscarProducoes: () => Promise.resolve({ cards: [], total: 0, pagina: 0, mais: false }),
   };
 });
 
@@ -50,6 +51,16 @@ const anteriores = () => coluna().querySelector<HTMLElement>('[data-sub="anterio
 const passar = (ms = 1000) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const clicar = async (el: Element) => {
   await act(async () => (el as HTMLElement).click());
+  await passar();
+};
+const recolhido = (e: Element) => e.querySelector(':scope > .prod-dia')!.hasAttribute('data-recolhido');
+const alternar = (e: Element) => clicar(e.querySelector(':scope > .prod-dia button')!);
+const buscar = async (termo: string) => {
+  const campo = caixa.querySelector<HTMLInputElement>('.busca input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, termo);
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await passar();
 };
 const abrirOMenu = () => clicar(coluna().querySelector('.quadro-coluna-menu')!);
@@ -79,6 +90,27 @@ describe('a Produzindo das Produções, pela data (#645)', () => {
     expect(anteriores().querySelector(':scope > .prod-dia')!.hasAttribute('data-recolhido')).toBe(false);
     expect(subs(anteriores())).toEqual(['2026-11-20', '2026-12-01']);
     expect(anteriores().querySelectorAll('.prod-card[data-producao]')).toHaveLength(2);
+  });
+
+  it('a busca mostra o que achou, também no que a pessoa fechou à mão; limpa, volta à escolha dela', async () => {
+    await abrir();
+    await alternar(anteriores());
+    await alternar(anteriores());
+    const ontem = () => coluna().querySelector<HTMLElement>('[data-sub="2026-12-12"]')!;
+    await alternar(ontem());
+    await clicar(coluna().querySelector('.quadro-coluna-nome')!);
+    expect([recolhido(anteriores()), recolhido(ontem()), coluna().hasAttribute('data-recolhida')]).toEqual([true, true, true]);
+    await buscar('fict');
+    expect([recolhido(anteriores()), recolhido(ontem()), coluna().hasAttribute('data-recolhida')]).toEqual([false, false, false]);
+    // o que ela fecha na busca vale até o termo mudar
+    await alternar(anteriores());
+    expect(recolhido(anteriores())).toBe(true);
+    await buscar('fict 30');
+    expect(recolhido(anteriores())).toBe(false);
+    await buscar('');
+    expect([recolhido(anteriores()), recolhido(ontem()), coluna().hasAttribute('data-recolhida')]).toEqual([true, true, true]);
+    // a coluna recolhida fica lembrada: aberta de novo para os outros testes
+    await clicar(coluna().querySelector('.quadro-coluna-nome')!);
   });
 
   it('sem dia de mais de uma semana, sem os "dias anteriores"', async () => {

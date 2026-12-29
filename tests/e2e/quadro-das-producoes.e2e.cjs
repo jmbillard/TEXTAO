@@ -30,6 +30,7 @@
 // - o subgrupo da atração (`oSubgrupoDaAtracao`): os grupos de A a Z, o "Sem atração" no fim, guardado.
 // - a Produzindo pela data (`aProduzindoPelaData`, #645): os vencidos na frente, os de mais de uma semana recolhidos nos
 //   "dias anteriores", no Kanban e na Lista; no menu, a ordem de início é a crescente.
+//   A busca abre os que a pessoa fechou e, limpa, devolve; o card largado neles os deixa abertos.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
 //   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
@@ -1044,12 +1045,39 @@ async function aProduzindoPelaData(m) {
     await conferir('Lista');
     await p.getByRole('radio', { name: 'Kanban' }).click();
     await assentou(p);
+    // a busca mostra o que achou, também no que a pessoa fechou à mão; limpa, volta fechado
+    const fechado = async () => (await anteriores.locator(':scope > .prod-dia[data-recolhido]').count()) === 1;
+    const cabeca = anteriores.locator(':scope > .prod-dia button').first();
+    await cabeca.click();
+    await cabeca.click();
+    await assentou(p);
+    assert.ok(await fechado(), 'os dias anteriores fechados à mão');
+    await p.locator('.lupa-do-topo .busca.lupa').click();
+    await p.locator('.lupa-do-topo .busca input').fill('Show da Noite');
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-coluna .prod-card.leve').length === 1);
+    await assentou(p);
+    assert.ok(await cardEm(anteriores, 'Show da Noite').first().isVisible(), 'na busca, o achado à vista');
+    await capturar(p, 'produzindo-na-busca-1440-light');
+    await p.locator('.lupa-do-topo .busca input').fill('');
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-coluna .prod-card.leve').length > 1);
+    await assentou(p);
+    assert.ok(await fechado(), 'limpa a busca, os dias anteriores como a pessoa deixou');
+    // o card largado na Produzindo com o prazo antigo cai nos dias anteriores: eles abrem para a vaga e ficam abertos
+    m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE claquete LIKE 'Festa na Praça%'").run();
+    await p.reload();
+    await pronto(p);
+    assert.ok(await fechado(), 'antes do arrasto, os dias anteriores recolhidos');
+    await arrastar(p, cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça').first(), meioDe(produzindo));
+    await p.waitForTimeout(600);
+    const caiu = cardEm(anteriores, 'Festa na Praça').first();
+    assert.ok(!(await fechado()) && (await caiu.isVisible()), 'largado, os dias anteriores ficam abertos, com o card à vista');
+    await capturar(p, 'produzindo-largado-nos-anteriores-1440-light');
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();
     for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, prazo_em = ? WHERE id = ?').run(a.etapa, a.prazo_em, a.id);
   }
-  ok('a Produzindo da data mais antiga para a mais nova, com os "dias anteriores" recolhidos, no Kanban e na Lista');
+  ok('a Produzindo da data mais antiga para a mais nova, com os "dias anteriores" recolhidos, no Kanban e na Lista; abertos na busca e depois de receber o card largado');
 }
 
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
