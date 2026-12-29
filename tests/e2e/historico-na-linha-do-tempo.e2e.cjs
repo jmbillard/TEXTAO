@@ -159,6 +159,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
     // #489: a dica do cadeado (o aviso solto) e a caixinha do desfazer nunca se sobrepõem: a dica empilha acima
     const dica = p.locator('.avisos .aviso');
     assert.equal(await dica.count(), 1, `${onde}: a dica do cadeado ainda está na tela`);
+    // o aviso desliza até o lugar dele em cima da caixinha
+    await p.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.transitionProperty === 'bottom').map((x) => x.finished.catch(() => {}))));
     const [bd, bc] = [await dica.boundingBox(), await caixinha.boundingBox()];
     assert.ok(bd && bc && bd.y + bd.height <= bc.y, `${onde}: a dica fica acima da caixinha do desfazer, sem sobrepor`);
     // #594: a altura da caixinha vai na raiz, para o aviso e para o pé das Pendências

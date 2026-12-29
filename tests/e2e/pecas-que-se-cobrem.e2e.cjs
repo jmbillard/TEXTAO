@@ -238,7 +238,7 @@ async function bolinhas(navegador, s, v, nome) {
   await p.evaluate((casos) => {
     const bolinha = (t, mais = '') => `<span class="cu-bolinha ${mais}" style="--cor:#a16207"><span class="texto-da-bolinha">${t}</span></span>`;
     const caixa = document.createElement('div');
-    caixa.innerHTML = Object.entries(casos).map(([caso, [classe, densidade]]) => `<div style="width:236px"><div class="${classe}" data-caso="${caso}" ${densidade ? `data-densidade="${densidade}"` : ''}><span class="prod-pe"><span class="prod-gente"><span class="prod-bolinhas ${densidade ? 'prod-leve-gente' : ''}">${bolinha('DL')}${bolinha('MW')}${densidade ? '' : bolinha('+3', 'prod-bolinha-resto')}</span></span></span></div></div>`).join('');
+    caixa.innerHTML = Object.entries(casos).map(([caso, [classe, densidade]]) => `<div style="width:236px"><div class="${classe}" data-caso="${caso}" ${densidade ? `data-densidade="${densidade}"` : ''}><span class="${densidade ? 'prod-leve-gente' : 'prod-pe'}"><span class="prod-gente"><span class="prod-bolinhas">${bolinha('DL')}${bolinha('MW')}${densidade ? '' : bolinha('+3', 'prod-bolinha-resto')}</span></span></span></div></div>`).join('');
     document.querySelector('.prod-card').closest('main, body').append(caixa);
   }, CASOS);
   await p.waitForTimeout(500);

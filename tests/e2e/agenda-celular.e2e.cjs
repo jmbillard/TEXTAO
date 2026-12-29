@@ -1083,6 +1083,15 @@ async function andamentoComOCard(r) {
   return { ...ANDAMENTO_DO_RESUMO, agdhoje2: { ...ANDAMENTO_DO_RESUMO.agdhoje2, ...(card ? { card } : {}) } };
 }
 
+/** A rota do andamento do resumo: a página que fecha com o pedido no caminho já descartou a resposta. */
+async function responderComOCard(r) {
+  try {
+    await r.fulfill({ json: await andamentoComOCard(r) });
+  } catch (e) {
+    if (!/disposed|closed/i.test(String(e))) throw e;
+  }
+}
+
 /** A Produção do card resumido e quem revisou cada roteiro: a Lia (quem olha: "rev. você") e o Jean. */
 function prepararOResumo(db) {
   const agora = new Date().toISOString();
@@ -1117,7 +1126,7 @@ async function cardResumido(navegador, url, conferir) {
     const opcoes = { colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) };
     const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...(celular ? aparelho(nome) : { viewport: { width: 1440, height: 900 } }), ...opcoes });
     try {
-      await ctx.route('**/api/andamento', async (r) => r.fulfill({ json: await andamentoComOCard(r) }));
+      await ctx.route('**/api/andamento', responderComOCard);
       await p.goto(url);
       await p.waitForSelector('.secao-trello .sanfona');
       await p.waitForTimeout(1200);
@@ -1460,7 +1469,7 @@ async function apelidoNoCardDaProducao(navegador, url, conferir) {
       const rotulo = (t) => `apelido no card da Produção, ${nome}, ${tema === 'dark' ? 'escuro' : 'claro'}: ${t}`;
       const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...(celular ? aparelho(nome) : { viewport: { width: 1440, height: 900 } }), colorScheme: tema });
       try {
-        await ctx.route('**/api/andamento', async (r) => r.fulfill({ json: await andamentoComOCard(r) }));
+        await ctx.route('**/api/andamento', responderComOCard);
         await p.goto(url);
         await p.waitForSelector('.secao-trello .sanfona');
         await p.waitForTimeout(1200);

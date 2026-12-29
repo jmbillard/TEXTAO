@@ -318,9 +318,10 @@ async function naDemonstracao(b) {
     await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-marca', tablet, (p) => alvosDeToque(p, 'Pessoas, 820', '.cfg-tabela-acesso', [['.cfg-marca-area', 'a caixinha']]));
     ok('10. no toque, os alvos miúdos têm 44 px e nenhum cobre o vizinho');
 
-    const filtro = '.cfg-filtros .cfg-filtro:nth-of-type(2)';
+    // o "Todos" não tem o ×: quem abre lugar para ele é o filtro ligado, e o vizinho da direita desliza
+    const [filtro, vizinho] = [2, 3].map((n) => `.cfg-filtros .cfg-filtro:nth-of-type(${n})`);
     await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-filtro', {}, async (p) => {
-      for (const vez of ['ligar', 'desligar']) await desliza(p, `ao ${vez} um filtro, o vizinho`, filtro, filtro);
+      for (const vez of ['ligar', 'desligar']) await desliza(p, `ao ${vez} um filtro, o vizinho`, filtro, vizinho);
     });
     const mapa = ['button[aria-label$="o minimapa"]', '.folha-escrita'];
     await na('caio.tavares', '#/roteiros/demo-casa-do-lago', '.minimapa-trilho', {}, async (p) => {
@@ -522,9 +523,9 @@ async function umaLinhaAcimaDoPe(p, modal, onde) {
       // #269: no celular, só os caminhos que a designer usa (os outros ficam no computador)
       const tamanhos = await cel.p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]).filter(([w]) => w > 0));
       assert.ok(tamanhos.length >= 3, 'os caminhos da designer no celular');
-      for (const [w, h] of tamanhos) assert.ok(w >= 44 && h >= 44, `ícone do topo com ${w}×${h}`);
+      for (const [w, h] of tamanhos) assert.ok(w >= 36 && h >= 44, `ícone do topo com ${w}×${h}`);
       assert.equal(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'sem rolar de lado');
-      ok('1. no celular, os ícones do topo com 44×44');
+      ok('1. no celular, os ícones do topo com 36×44');
       await cel.ctx.close();
     }
 

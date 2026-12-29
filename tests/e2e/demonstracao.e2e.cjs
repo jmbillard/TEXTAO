@@ -45,7 +45,7 @@ const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
-const { abrirTela, abrirOQueEstaRecolhido } = require('./chegar.cjs');
+const { abrirTela } = require('./chegar.cjs');
 const { hoje, aoMeioDia } = require('./dia.cjs');
 const { novoRoteiroNaEscrita, pracaDaClaquete } = require('./escrita/comum.cjs');
 const { andarPeloTour, catalogo, passoNaTela, abrirOsAtalhos, reabrirPelosAtalhos, semTour } = require('./tours-das-telas.cjs');
@@ -456,13 +456,11 @@ async function oTopoEstreito(navegador, url) {
   console.log('ok: o topo de 320 a 412 px, com e sem o roteiro da demonstração: o perfil, os caminhos e o toque');
 }
 
-/** No toque, a etiqueta da campanha no card das Produções: o alvo sobe 14 px acima da pílula e desce só 10; logo
-    abaixo, o toque é do card. */
+/** No toque, a etiqueta da campanha no item do Hoje: o alvo tem 44 px (12 acima e 12 abaixo da pílula); fora dele, o
+    toque é do card. */
 async function oAlvoDaCampanha(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, '#/editor/producoes', 'rui.bastos@exemplo.com', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const abrirCampanha = p.locator('.prod-card:not(.item) .campanhas.compacta .campanha-abrir').first();
-  await p.locator('.quadro-coluna').first().waitFor({ timeout: 30000 });
-  await abrirOQueEstaRecolhido(p, abrirCampanha);
+  const { ctx, p, erros } = await abrir(navegador, url, '#/', 'rui.bastos@exemplo.com', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const abrirCampanha = p.locator('.prod-card.item .campanhas.compacta .campanha-abrir').first();
   await abrirCampanha.waitFor({ timeout: 30000 });
   await abrirCampanha.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await p.waitForTimeout(900);
@@ -470,13 +468,13 @@ async function oAlvoDaCampanha(navegador, url) {
     const botao = e.getBoundingClientRect();
     const pilula = e.closest('.campanha').getBoundingClientRect();
     const naCampanha = (y) => !!document.elementFromPoint(botao.left + botao.width / 2, y)?.closest('.campanha-abrir');
-    return { acima: naCampanha(pilula.top - 13), abaixo: naCampanha(pilula.bottom + 11) };
+    return { acima: naCampanha(pilula.top - 11), abaixo: naCampanha(pilula.bottom + 11), foraEmCima: naCampanha(pilula.top - 14), foraEmbaixo: naCampanha(pilula.bottom + 14) };
   });
-  await capturar(p, '02e-campanha-no-card-celular');
-  assert.deepEqual(m, { acima: true, abaixo: false }, 'o alvo 14 px acima e até 10 px abaixo');
+  await capturar(p, '02e-campanha-no-item-celular');
+  assert.deepEqual(m, { acima: true, abaixo: true, foraEmCima: false, foraEmbaixo: false }, 'o alvo de 44 px, e nada além dele');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: no toque, logo abaixo da etiqueta da campanha, o toque é do card');
+  console.log('ok: no toque, a etiqueta da campanha tem 44 px, e em volta o toque é do card');
 }
 
 /** "Quem você vai ser?" (#576) a 1440 por 900, a 1366 por 768 e a 390: a Helena sozinha no alto, com a frase dela; as

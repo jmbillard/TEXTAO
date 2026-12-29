@@ -180,8 +180,8 @@ const capturas = (process.argv.find((a) => a.startsWith('--capturas=')) || '').s
       await computador.click('.abas-cad [role="tab"][aria-label^="Meus"]');
       assert.equal(await computador.locator('.prod-cards > li').count(), 2, 'a aba Meus mostra os dois de Ana');
       assert.equal(await celular.locator('.prod-cards > li').count(), 3, 'o outro aparelho fica onde estava');
-      // o card abre a tela do card, nos três
-      await computador.locator('.prod-cards > li').first().click();
+      // o card abre a tela do card, nos três (pela claquete: no meio dele, a barra das artes abre a lista delas)
+      await computador.locator('.prod-cards > li .prod-claquete').first().click();
       await p.waitForTimeout(500);
       for (const f of frames()) assert.match(await f.locator('.prod-cabeca h1').textContent(), /Show da Noite 05\/12 SP/, 'a tela do card nos três');
       if (capturas) {
