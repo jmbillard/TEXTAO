@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
 import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
-import { horarioEntendido, lerHorario } from '../modelo/escala';
+import { horarioEntendido, horarioNaTela, lerHorario } from '../modelo/escala';
 import { horaCurta } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, diasDaEscalaDesde, diasDaSemana, segundaDaSemana, segundasDosDias } from '../modelo/pauta';
@@ -203,7 +203,7 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
   const [balao, setBalao] = useState<{ email: string; ancora: DOMRect } | null>(null);
   const padraoDe = (email: string) => dados.padroes.find((x) => x.email === email) ?? { email, turno: null, dias: [] as number[] };
   const aberta = balao && pessoas.find((p) => p.email === balao.email);
-  const opcoes: OpcaoDoBalao[] = [...dados.turnos.map((t) => ({ id: t.id, nome: t.nome, nota: t.horario, desligada: false })), { id: '', nome: 'Sem turno', nota: 'fora da escala', desligada: false }];
+  const opcoes: OpcaoDoBalao[] = [...dados.turnos.map((t) => ({ id: t.id, nome: t.nome, nota: horarioNaTela(t.horario), desligada: false })), { id: '', nome: 'Sem turno', nota: 'fora da escala', desligada: false }];
   return (
     <div className="cfg-tabela-pessoas cfg-tabela-padrao" role="table" aria-label="O padrão de cada pessoa do design">
       <div className="cfg-tp-cabeca" role="row">
@@ -326,7 +326,7 @@ function SemanaDaArte({
   const linhasDe = (m: string): LinhaDaSemana[] | null => {
     const d = semanas[m];
     if (!d) return null;
-    const hor = (id: string) => (d.turnos.find((t) => t.id === id)?.horario ?? '').replace(' às ', '–');
+    const hor = (id: string) => horarioNaTela(d.turnos.find((t) => t.id === id)?.horario ?? '');
     const linhas = semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }): LinhaDaSemana => ({
       chave: pessoa.email,
       quem: pessoa.nome,
@@ -535,11 +535,11 @@ function BalaoDaCelula({
   const noPlantao = !semPonto && !semPlantao && diaDePlantao;
   for (const t of semPonto || diaDePlantao ? [] : turnos) {
     if (t.id === turnoDoDia) continue;
-    opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
+    opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: horarioNaTela(t.horario), desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
   }
   for (const t of noPlantao ? dePlantao : []) {
     if (t.id === turnoDoDia) continue;
-    opcoes.push({ id: `plantao-${t.id}`, nome: t.nome, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia, turno: t.id }, `${t.nome} ${quando}`) });
+    opcoes.push({ id: `plantao-${t.id}`, nome: t.nome, nota: horarioNaTela(t.horario), desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia, turno: t.id }, `${t.nome} ${quando}`) });
   }
   const h = lerHorario(aMao);
   const x = celula.excecao;

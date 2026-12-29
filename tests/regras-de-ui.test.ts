@@ -67,6 +67,11 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, ESCOLHAS_A_MAO_CONHECIDAS), 'até 3 opções, o SeletorComIcones; com mais, a EscolhaNoBalao').toEqual([]);
   });
 
+  it('acha a escolha feita à mão com os atributos em qualquer ordem e com outras classes', () => {
+    const linhas = ['<span role="radiogroup" className="grande cats">', '<div className={`cfg-editor-onde ${x}`} aria-label="x" role="radiogroup">', '<div role="radiogroup" className="catsx">'];
+    expect(acharEscolhasAMao('a.tsx', linhas.join('\n')).map((a) => a.linha)).toEqual([1, 2]);
+  });
+
   it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {
     const achados = arquivos.flatMap((f) => acharSeletoresComMaisDeTres(f.nome, f.conteudo));
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);

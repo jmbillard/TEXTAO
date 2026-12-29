@@ -330,11 +330,11 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
   );
 }
 
-/** A escolha da categoria: as opções do campo do Teable, uma marcada (escolher a marcada a tira). A da ficha da
-    atração, da atração nova e do miniformulário do cadastro (#351). */
+/** A escolha da categoria: as opções do campo do Teable e, com uma marcada, "Sem categoria", que a tira. A da ficha
+    da atração, da atração nova e do miniformulário do cadastro (#351). */
 export function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { categorias: string[]; valor: string; mudar: (c: string) => void; desligado?: boolean }) {
-  const opcoes = categorias.map((c) => ({ id: c, nome: c, icone: 'etiqueta' as const }));
-  return <EscolhaNoBalao rotulo="Categoria" valor={valor} opcoes={opcoes} escolher={(c) => mudar(valor === c ? '' : c)} disabled={desligado} alvoDeToque />;
+  const opcoes = [...categorias.map((c) => ({ id: c, nome: c, icone: 'etiqueta' as const })), ...(valor ? [{ id: '', nome: 'Sem categoria', icone: 'fechar' as const }] : [])];
+  return <EscolhaNoBalao rotulo="Categoria" valor={valor} opcoes={opcoes} escolher={(c) => c !== valor && mudar(c)} disabled={desligado} alvoDeToque />;
 }
 
 /**
@@ -751,7 +751,7 @@ export const rotuloDoAcervo = (a: AcervoDaAtracao) => ACERVOS.find((x) => x.valo
 /** A escolha do acervo: as três opções, uma sempre marcada. */
 export function EscolhaDoAcervo({ valor, mudar, desligado = false }: { valor: AcervoDaAtracao; mudar: (a: AcervoDaAtracao) => void; desligado?: boolean }) {
   const opcoes = ACERVOS.map((a) => ({ id: a.valor, nome: a.rotulo, dica: a.dica, icone: <Icone nome={a.icone} tam={14} traco={2} /> }));
-  return <SeletorComIcones rotulo="Acervo" dado="acervo" opcoes={opcoes} escolhida={valor} escolher={mudar} desligado={desligado} />;
+  return <SeletorComIcones rotulo="Acervo" dado="acervo" opcoes={opcoes} escolhida={valor} escolher={mudar} desligado={desligado} enterAplica />;
 }
 
 /** O acervo de uma atração da lista: a marca (do filme, sem acervo; o próprio só aparece ao passar o mouse), que abre

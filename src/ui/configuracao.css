@@ -656,7 +656,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-secao-corpo > .vazio-a-mao { padding-inline: 0; }
 .cfg-tp-linha > span { min-width: 0; }
 .c-nome { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.c-nome b { font-weight: 600; overflow-wrap: break-word; }
+.c-nome b { font-weight: 600; overflow-wrap: anywhere; }
 /* quem já entrou, em preto; quem ainda não, em cinza mais claro */
 .c-nome b.entrou { color: var(--tinta); }
 .c-nome b.ainda-nao { color: var(--tinta3); font-weight: 500; }

@@ -1219,7 +1219,7 @@ export function FichaDaAtracao({
       {!!dados.categorias.length && (
         <div className="campo-cad">
           <span>Categoria</span>
-          <EscolhaDaCategoria categorias={dados.categorias} valor={a.categoria} desligado={!pode.mudar || indo} mudar={(c) => void mudar({ categoria: c }, c ? `${a.nome}: ${c}.` : `${a.nome} ficou sem categoria.`)} />
+          <EscolhaDaCategoria categorias={dados.categorias} valor={a.categoria} desligado={!pode.mudar} mudar={(c) => !indo && void mudar({ categoria: c }, c ? `${a.nome}: ${c}.` : `${a.nome} ficou sem categoria.`)} />
           {!a.categoria && <small className="cfg-atr-falta">sem categoria, a base da edição não tem pasta</small>}
         </div>
       )}

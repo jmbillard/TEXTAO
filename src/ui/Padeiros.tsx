@@ -166,4 +166,4 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
 
 /** O que é a chave do Padeiro, no "?" do cartão (a contagem dos estados vai no resumo da página). */
 export const ajudaDaChave = () =>
-  `Cada Padeiro (um usuário num computador) pede a chave sozinho, com a sigla do designer. Ela chega pendente e só passa a avisar o PROMeiro depois de ligada a um designer cadastrado. Revogada, não volta: o Padeiro pede outra. O designer vem ${temConector('teable') ? 'da tabela designers do Teable (a mesma da Configuração · Pessoas)' : 'da Configuração · Pessoas'}. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.`;
+  `Cada Padeiro (um usuário num computador) pede a chave sozinho, na primeira vez que abre com o endereço do PROMeiro, com a sigla do designer. Ela chega pendente e só passa a avisar o PROMeiro depois de ligada a um designer cadastrado. Revogada, não volta: o Padeiro pede outra. O designer vem ${temConector('teable') ? 'da tabela designers do Teable (a mesma da Configuração · Pessoas)' : 'da Configuração · Pessoas'}. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.`;

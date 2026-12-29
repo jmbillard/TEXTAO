@@ -41,7 +41,6 @@ export const SELETORES_COM_MAIS_DE_TRES_CONHECIDOS: Record<string, ExcecaoDeArqu
 /** A escolha de uma feita à mão, com botões de texto. */
 export const ESCOLHAS_A_MAO_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
   'src/ui/IlhasNosCadastros.tsx': { max: 1, motivo: 'o Tipo da ilha, de antes da regra' },
-  'src/ui/TrelloEPracasDaConfiguracao.tsx': { max: 1, motivo: 'a opção da praça no Trello, de antes da regra' },
 };
 
 /** Check verde: nenhum hoje. */

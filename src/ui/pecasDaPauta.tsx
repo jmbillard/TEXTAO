@@ -31,6 +31,7 @@ import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVe
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { turnoEscrito } from '../modelo/entradasDaEdicao';
 import { horaCurta } from '../modelo/prazo';
 import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 
@@ -436,7 +437,7 @@ export const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quin
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** "hoje", "ontem", "amanhã" ou ''. */
 export const relativoA = (hoje: string, d: string) => (d === hoje ? 'hoje' : d === vizinho(hoje, -1) ? 'ontem' : d === vizinho(hoje, 1) ? 'amanhã' : '');
-export const turnoEscrito = (t: LinhaDaPauta['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
+export { turnoEscrito };
 
 /** A claquete aberta: a linha, o card de onde ela veio e como abre. */
 export interface ClaqueteNaTela extends ComoAbrir {

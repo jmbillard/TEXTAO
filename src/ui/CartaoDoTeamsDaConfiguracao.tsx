@@ -89,7 +89,7 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                 </>
               ) : (
                 <>
-                  <b className="cfg-teams-hora">{h.hora}</b>
+                  <b className="cfg-teams-hora">{horaCurta(h.hora)}</b>
                   <span className="cfg-teams-dias">{ORDEM_NA_TELA.filter((d) => h.dias.includes(d)).map((d) => DIAS_DA_SEMANA[d].slice(0, 3)).join(', ')}</span>
                   <span className="cfg-teams-pauta">{h.pauta === 'amanha' ? 'a pauta de amanhã' : 'a pauta de hoje'}</span>
                 </>

@@ -10,7 +10,7 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './andamento.css';
 import { Vagas } from './vagas';
-import { horaCurta } from '../modelo/prazo';
+import { comHoraCurta } from '../modelo/prazo';
 
 /* O Andamento (#92), o painel da meta (#242), em Configuração › Sistema e só para o admin: a meta com as 6 etapas do
    ADR 0006 e a atual destacada (pronta é ter todos os critérios de saída marcados no GitHub), os critérios de saída da
@@ -19,7 +19,7 @@ import { horaCurta } from '../modelo/prazo';
    novo"); sem token ou com o GitHub fora, diz isso e mostra a última leitura. A lupa do topo busca nos tickets e nos
    critérios. Cada ticket abre a issue no GitHub. Só consulta, no computador e no celular. */
 
-const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).replace(/\d\d:\d\d/, horaCurta);
+const quando = (iso: string) => comHoraCurta(new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }));
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'America/Sao_Paulo' });
 
 /** "agora há pouco", "há 1 min", "há 3 h", "em 12/11/26, 9h40". */

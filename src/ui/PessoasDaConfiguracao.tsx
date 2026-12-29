@@ -16,7 +16,7 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import { TextoDaBolinha } from './TextoDaBolinha';
-import { horaCurta } from '../modelo/prazo';
+import { comHoraCurta } from '../modelo/prazo';
 import './configuracao.css';
 
 /* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaDaLista, com o
@@ -37,7 +37,7 @@ import './configuracao.css';
 const naChaveMestra = () => (ehDemonstracao() ? 'na chave-mestra' : 'no CADASTRO_ADMINS do Portainer');
 const ajudaDasPessoas = () =>
   `Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Quem está ${naChaveMestra()} é sempre administrador${ehDemonstracao() ? '' : ' (chave-mestra)'}, ninguém muda o próprio papel e sempre sobra um administrador.`;
-const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(/\d\d:\d\d/, horaCurta) : '');
+const quando = (iso: string) => (iso ? comHoraCurta(new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })) : '');
 const diaCurto = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 const iniciaisDe = (nome: string) =>
   nome

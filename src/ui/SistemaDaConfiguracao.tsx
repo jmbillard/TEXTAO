@@ -19,7 +19,7 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 import { Vagas } from './vagas';
-import { horaCurta } from '../modelo/prazo';
+import { comHoraCurta } from '../modelo/prazo';
 
 /* A página Sistema da Configuração (#218), só do administrador: as conexões, o banco e o backup, a virada da pauta,
    o Portainer, a senha da rede local e o histórico. Só chama atenção quando algo está errado. */
@@ -107,7 +107,7 @@ export function SecaoDasConexoes({ conexoes, podeMudar, trocar }: { conexoes: Co
             <b>Base do Teable</b>
             <small>
               {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
-              {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(/\d\d:\d\d/, horaCurta)})` : ''}`}
+              {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${comHoraCurta(new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))})` : ''}`}
             </small>
           </span>
           {podeMudar && (

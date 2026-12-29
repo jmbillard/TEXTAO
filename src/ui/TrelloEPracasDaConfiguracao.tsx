@@ -168,6 +168,11 @@ export function SecaoDasPracas(props: PropsDaSecao) {
   );
 }
 
+const OPCOES_NO_TRELLO: readonly OpcaoDoSeletor<'com' | 'sem'>[] = [
+  { id: 'com', nome: 'com opção no Trello', icone: <Icone nome="trello" tam={14} traco={2} /> },
+  { id: 'sem', nome: 'sem opção no Trello', icone: <Icone nome="colunas" tam={14} traco={2} /> },
+];
+
 /** Como o filtro das Produções mostra a praça: as letras do selo ou o ícone dela (cada praça escolhe). */
 function NoFiltroDaPraca({ nome, icone, valor, mudar }: { nome: string; icone: string; valor: PracasNoFiltro; mudar: (v: PracasNoFiltro) => void }) {
   const opcoes: readonly OpcaoDoSeletor<PracasNoFiltro>[] = [
@@ -405,18 +410,13 @@ function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Prac
         {/* #282: a praça do Trello (cria a opção no campo Praça) ou só o bloco das Produções, sem opção no Trello */}
         {/* #436: sem o Trello nesta instância, a escolha não existe */}
         {temConector('trello') && (
-          <span className="cfg-editor-onde" role="radiogroup" aria-label="A opção da praça no Trello">
-            {(
-              [
-                [false, 'com opção no Trello'],
-                [true, 'sem opção no Trello'],
-              ] as const
-            ).map(([v, rotulo]) => (
-              <button key={rotulo} type="button" role="radio" aria-checked={nova.semOpcao === v} onClick={() => mudar({ semOpcao: v, ...(!v && nova.onde === 'etiqueta' ? { onde: 'fim' as const } : {}) })}>
-                {rotulo}
-              </button>
-            ))}
-          </span>
+          <SeletorComIcones
+            rotulo="A opção da praça no Trello"
+            dado="opcao-no-trello"
+            opcoes={OPCOES_NO_TRELLO}
+            escolhida={nova.semOpcao ? 'sem' : 'com'}
+            escolher={(v) => mudar({ semOpcao: v === 'sem', ...(v === 'com' && nova.onde === 'etiqueta' ? { onde: 'fim' as const } : {}) })}
+          />
         )}
         <label className="cfg-editor-campo">
           <span>nome</span>

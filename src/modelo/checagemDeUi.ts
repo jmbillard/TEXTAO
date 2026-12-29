@@ -434,5 +434,7 @@ export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string)
 export function acharEscolhasAMao(arquivo: string, conteudo: string): Achado[] {
   if (!arquivo.endsWith('.tsx')) return [];
   const linhas = semComentarios(conteudo, false).split('\n');
-  return linhas.flatMap((l, i) => (/className="(cats|cfg-editor-onde)" role="radiogroup"/.test(l) ? [{ tipo: 'escolha-a-mao' as const, arquivo, linha: i + 1, trecho: l.trim().slice(0, 80) }] : []));
+  // os atributos em qualquer ordem, na mesma linha, e a classe junto de outras
+  const aMao = (l: string) => /role="radiogroup"/.test(l) && /className=(?:"|\{[`'"])(?:[^"`'}]*\s)?(?:cats|cfg-editor-onde)(?![\w-])/.test(l);
+  return linhas.flatMap((l, i) => (aMao(l) ? [{ tipo: 'escolha-a-mao' as const, arquivo, linha: i + 1, trecho: l.trim().slice(0, 80) }] : []));
 }

@@ -2,6 +2,7 @@
    editor juntas numa só. Os dias delas vão juntos ("qua 2/12 – qui 3/12 hoje"), e as versões das pautas juntadas se
    acumulam, só as da pauta (o código que o PROMeiro conhece; o título nunca dá versão). Regras puras. */
 import { codigoDasVersoes, letraDoPadrao, lerVersoesConhecidas, type Versao } from './pauta.ts';
+import { horaCurta } from './prazo.ts';
 
 /** Uma linha da Pauta em que a claquete está, como o card a recebe. */
 export interface LinhaDaEdicao {
@@ -25,8 +26,8 @@ export interface EntradaDaEdicao<L extends LinhaDaEdicao = LinhaDaEdicao> {
   linhas: L[];
 }
 
-/** O turno como a Pauta escreve: "14:00–22:53". */
-export const turnoEscrito = (t: LinhaDaEdicao['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
+/** O turno como a Pauta escreve: "14h–22h53". */
+export const turnoEscrito = (t: { inicio: string; fim?: string | null } | null | undefined) => (t ? `${horaCurta(t.inicio)}${t.fim ? `–${horaCurta(t.fim)}` : ''}` : '');
 
 /**
  * As entradas da seção EDIÇÃO (#439): as linhas pelo dia e, entre as seguidas, as do mesmo editor numa entrada só. O
