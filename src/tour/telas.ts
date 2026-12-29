@@ -8,8 +8,8 @@
    - a âncora: o bloco que o papel não tem na tela (ou que não cabe no celular) não está lá, e o passo sai
      (`passosNaTela`);
    - `tira`: o passo na tela tira outros (quem veio aprovar não recebe o escrever). Quem aprova vê o Aprovar primeiro.
-   No PROMeiro de verdade, o tour só abre pelo "Tour desta tela" (no menu do perfil e no cartão dos atalhos); na demonstração, o do Hoje começa sozinho uma vez por visitante
-   (`comecaSozinho`, #579), e os outros abrem por ele. */
+   No PROMeiro de verdade, o tour só abre pelo "Tour desta tela" (no menu do perfil e no cartão dos atalhos); na
+   demonstração, o do Hoje começa sozinho uma vez por visitante (`comecaSozinho`, #579), e os outros abrem por ele. */
 import type { Permissao } from '../modelo/papeis';
 import { ehDoTour } from './exemplo';
 
