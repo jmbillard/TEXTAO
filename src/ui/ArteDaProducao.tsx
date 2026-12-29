@@ -56,7 +56,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
     </>
   );
   const texto = (
-    <b>
+    <b title={toque ? nome : undefined}>
       {a.feita ? (
         <Riscado semente={n} desde={desde}>
           {nome}
