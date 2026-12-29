@@ -23,6 +23,7 @@ import { BalaoDaDica } from './Dica';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { JuntarNoArrasto, type MudarOSinal } from './JuntarNoArrasto';
+import { criarLevada } from './levarOCard';
 import { criarMira, ehCelular, type LugarNoQuadro, type Ponto } from './miraDoArrasto';
 import { useDeslize } from './movimentoDasProducoes';
 import { useOrdemPelaAlca } from './ordemPelaAlca';
@@ -36,6 +37,8 @@ import './quadroDasProducoes.css';
 
 /** No toque, quanto segurar até o card subir (ms). */
 const TOQUE_LONGO = 400;
+/** Quanto a rolagem da roda do mouse segue depois do último giro (ms). */
+const RODA = 400;
 /** Quanto o card no ar fica sobre a coluna recolhida antes de ela abrir (ms). */
 const ABRE_NO_ARRASTO = 350;
 const NO_CELULAR_EM_PE = '(max-width: 600px) and (orientation: portrait)';
@@ -106,8 +109,10 @@ interface NoAr {
   largura: number;
   /** a coluna embaixo e, sem subgrupo, o card antes do qual ele cai (null: no fim) */
   sobre: { k: string; resultado: ResultadoDoArrasto; antes: string | null } | null;
-  /** onde o card se junta: o card de depois dele na coluna, para saber quando a vaga é o lugar de onde ele saiu */
-  casa?: { antes: string | null };
+  /** o card de depois dele na coluna, para saber quando a vaga é o lugar de onde ele saiu */
+  casa: { antes: string | null };
+  /** o arrasto pode juntar (o computador e o tablet) */
+  junta: boolean;
 }
 
 /** Por onde o card foi pego: dali ele encolhe na etiqueta do Juntar e cresce de volta (#608). */
@@ -586,6 +591,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const pegou = { x: x0 - r.left, y: y0 - r.top };
     const casa = { k: de, antes: embaixo(x0, r.top + r.height / 2, c)?.antes ?? null };
     let vaga: LugarNoQuadro | null = casa;
+    const levada = criarLevada({ subiuEm: { x: x0, y: y0 }, coluna: de, sob: (p) => document.elementFromPoint(p.x, p.y)?.closest<HTMLElement>('[data-alvo]')?.dataset.alvo ?? null });
+    /** O lugar até onde a pessoa levou o card; sem a mira, a vaga abre com o ponteiro andando. */
+    const levadoAte = (p: Ponto) => (vaga = levada.noMesmoPonto(p) ? casa : levada.foi(p) ? embaixo(p.x, p.y, c) : vaga);
     const { juntar } = agora.current;
     const mira =
       juntar?.pode(c) && !ehCelular() && quadro.current
@@ -594,6 +602,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             arrastado: c.id,
             casa,
             toque,
+            levada,
             lugarEm: (p) => embaixo(p.x, p.y, c),
             abrirAVaga: (l) => {
               vaga = l;
@@ -608,17 +617,26 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             },
           })
         : null;
-    const aoRolar = () => subiu && mira?.rolou();
+    let rodaEm = -Infinity;
+    const aRoda = () => (rodaEm = performance.now());
+    const aoRolar = () => {
+      if (!subiu) return;
+      const pelaRoda = performance.now() - rodaEm < RODA;
+      if (pelaRoda) levada.rolouPelaPessoa();
+      if (mira) mira.rolou();
+      else if (pelaRoda) atualizar();
+    };
     const subir = () => {
       subiu = true;
       document.documentElement.classList.add(toque ? 'quadro-arrastando-toque' : 'quadro-arrastando');
       getSelection()?.removeAllRanges();
     };
     const atualizar = () => {
+      levada.foi(ultimo);
       mira?.mover(ultimo);
       if (!subiu) return;
-      const em = mira ? vaga : embaixo(ultimo.x, ultimo.y, c);
-      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) }, ...(mira ? { casa } : {}) };
+      const em = mira ? vaga : levadoAte(ultimo);
+      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) }, casa, junta: !!mira };
       // enquanto ele passa sobre o mesmo lugar, só o card no ar anda: o quadro não redesenha a cada passo do ponteiro
       if (voando && fantasmaNoAr.current && JSON.stringify(voando.sobre) === JSON.stringify(novo.sobre)) {
         Object.assign(voando, { x: novo.x, y: novo.y });
@@ -644,7 +662,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           atualizar();
         }, TOQUE_LONGO)
       : undefined;
-    // perto da borda, o quadro rola de lado e a página, de pé
+    // o card levado até perto da borda: o quadro rola de lado e a página, de pé
     const rolar = setInterval(() => {
       if (!subiu) return;
       const q = quadro.current;
@@ -653,17 +671,19 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const antesY = scrollY;
       const antesTopo = q?.scrollTop;
       if (q && caixa) {
-        if (ultimo.x > caixa.right - 48) q.scrollLeft += 18;
-        else if (ultimo.x < caixa.left + 48) q.scrollLeft -= 18;
+        if (ultimo.x > caixa.right - 48 && levada.rumoA('direita')) q.scrollLeft += 18;
+        else if (ultimo.x < caixa.left + 48 && levada.rumoA('esquerda')) q.scrollLeft -= 18;
         // o Kanban rola de pé por dentro (o topo das colunas preso)
         if (q.scrollHeight > q.clientHeight) {
-          if (ultimo.y > caixa.bottom - 40) q.scrollTop += 18;
-          else if (ultimo.y < caixa.top + 40) q.scrollTop -= 18;
+          if (ultimo.y > caixa.bottom - 40 && levada.rumoA('baixo')) q.scrollTop += 18;
+          else if (ultimo.y < caixa.top + 40 && levada.rumoA('cima')) q.scrollTop -= 18;
         }
       }
-      if (ultimo.y > innerHeight - 40) scrollBy(0, 18);
-      else if (ultimo.y < 40) scrollBy(0, -18);
-      if (!mira && (q?.scrollLeft !== antesX || q?.scrollTop !== antesTopo || scrollY !== antesY)) atualizar();
+      if (ultimo.y > innerHeight - 40 && levada.rumoA('baixo')) scrollBy(0, 18);
+      else if (ultimo.y < 40 && levada.rumoA('cima')) scrollBy(0, -18);
+      if (q?.scrollLeft === antesX && q?.scrollTop === antesTopo && scrollY === antesY) return;
+      levada.rolouPelaPessoa();
+      if (!mira) atualizar();
     }, 30);
     const largar = () => {
       clearTimeout(segurou);
@@ -675,6 +695,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       removeEventListener('pointercancel', soltar);
       removeEventListener('keydown', tecla, true);
       removeEventListener('scroll', aoRolar, true);
+      removeEventListener('wheel', aRoda, true);
       mira?.fim();
       subiu = false;
       document.documentElement.classList.remove('quadro-arrastando', 'quadro-arrastando-toque');
@@ -721,7 +742,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       if (!subiu) return largar();
       const ponto = { x: ev.clientX, y: ev.clientY };
       const encolhido = !!mira?.encolhido();
-      const em = mira ? (ev.type === 'pointercancel' ? null : mira.soltar(ponto)) : embaixo(ponto.x, ponto.y, c);
+      const cai = ev.type === 'pointercancel' ? null : mira ? mira.soltar(ponto) : levadoAte(ponto);
+      // no lugar de onde saiu, nada muda, nem a ordem guardada
+      const em = cai?.k === casa.k && cai.antes === casa.antes ? null : cai;
       largar();
       depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
@@ -750,7 +773,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     addEventListener('pointerup', soltar);
     addEventListener('pointercancel', soltar);
     addEventListener('keydown', tecla, true);
-    if (mira) addEventListener('scroll', aoRolar, { capture: true, passive: true });
+    addEventListener('scroll', aoRolar, { capture: true, passive: true });
+    addEventListener('wheel', aRoda, { capture: true, passive: true });
   };
   // o subgrupo da coluna pela chave "conjunto/coluna"
   const subgrupoEm = (k: string): Subgrupo => subgrupoDaColuna(agora.current.escolha, k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1) as ColunaDoBloco);
@@ -858,7 +882,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   /** a vaga é o lugar de onde o card saiu (fora das colunas e, na coluna com subgrupo, na coluna inteira): ele fica
       guardado, e nada anda */
-  const emCasa = !!noAr?.casa && (!sobre || (sobre.k === noAr.de && (sobre.antes === noAr.casa.antes || !!subgrupoEm(sobre.k))));
+  const emCasa = !!noAr && (!sobre || (sobre.k === noAr.de && (sobre.antes === noAr.casa.antes || !!subgrupoEm(sobre.k))));
   const marcaEm = (k: string, id: string) => (volta?.k === k && volta.c.id === id ? 'voltando' : noAr?.de === k && noAr.c.id === id ? (emCasa ? 'casa' : 'marca') : '');
   // o card no ar sobre outra coluna que o aceita já saiu desta: a vaga dele fecha (e abre de novo se ele voltar)
   const foiParaOutra = noAr && sobre && aceita && sobre.k !== noAr.de ? noAr : null;
@@ -1036,7 +1060,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           )}
         </div>
       )}
-      {noAr?.casa && <JuntarNoArrasto ref={mudarOSinal} card={noAr.c} />}
+      {noAr?.junta && <JuntarNoArrasto ref={mudarOSinal} card={noAr.c} />}
       {volta && (
         <div className="quadro-fantasma quadro-fantasma-volta" data-encolhido={volta.encolhido || undefined} style={{ left: volta.para.x, top: volta.para.y, width: volta.largura, ['--de-x' as string]: `${volta.de.x - volta.para.x}px`, ['--de-y' as string]: `${volta.de.y - volta.para.y}px`, ...doPonteiro(volta.pegou) }} aria-hidden="true">
           {p.card(volta.c, { sigla: variasPracas(volta.c), densidade })}

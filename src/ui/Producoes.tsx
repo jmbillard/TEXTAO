@@ -1552,7 +1552,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               )}
             </Vagas>
             {semPraca && (
-              <Vazio className="prod-sem-praca">nenhuma claquete aparece sem a sua praça no cadastro: peça a um administrador para pôr a sua em Configuração · Pessoas</Vazio>
+              <Vazio className="prod-sem-praca">Você ainda não tem praça no cadastro, por isso nenhuma claquete aparece. Peça a um administrador para pôr a sua em Configuração · Pessoas.</Vazio>
             )}
             {!semPraca && vista && vistaNasPracas && contas && (
               <DockDasProducoes

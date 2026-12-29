@@ -198,6 +198,12 @@ Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje,
 - [ ] Cada opção é o card leve, o mesmo do quadro, com a etapa no fim do pé (a bolinha e o nome). O clique em qualquer ponto do card escolhe, também na barra das artes. A escolhida fica no fundo levemente tingido (28/12/2026).
 - [ ] A opção mostra os nomes das artes e, quando houver, o redator e a campanha, para distinguir as parecidas.
 
+## O arrasto que não leva
+
+- [ ] Só muda de etapa ou de ordem o card que a pessoa levou, no dedo, na caneta e no mouse, no Kanban e na Lista. Solto onde subiu, nada muda, também perto da borda da tela (29/12/2026).
+- [ ] Ao levantar, o lugar do card fica do tamanho dele: as colunas não andam. A coluna que chega sozinha embaixo do ponteiro parado (o Tempo real) não recebe o card.
+- [ ] A tela só rola sozinha quando o card foi levado na direção da borda.
+
 ## Produções da edição
 
 - [ ] É a mesma tela do design (a Dock, o quadro, a Lista e o card leve), sem os blocos por praça (pedido do usuário, 28/12/2026).
