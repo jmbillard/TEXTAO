@@ -170,6 +170,10 @@
 /* na Lista, o selo da praça no canto direito da claquete com a atração, no meio da altura: a mesma linha da barra */
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-cabeca:has(.prod-leve-sigla) { position: relative; justify-content: center; padding-right: 52px; }
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] .prod-leve-sigla { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+/* no tablet e na janela estreita, o resto cede largura à claquete: com o pôster, o nome comprido ia a sete linhas */
+@media (max-width: 1024px) {
+  .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(0, 150px) minmax(96px, 130px); column-gap: 12px; }
+}
 @media (max-width: 760px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(96px, 130px); grid-template-areas: 'pilulas pilulas' 'cabeca artes' 'pe pe' 'lista lista'; }
 }
@@ -261,7 +265,11 @@
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { --bolinha: 20px; --letra: 8px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .prod-bolinhas { --entra: 0.3px; --anel: 0.5px; }
 /* #569: o lugar da conta "N de M" ("3 de 5"), também vazio no entregue: a bolinha na mesma coluna */
-.prod-leve-conta { min-width: 6ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+.prod-leve-conta { min-width: 8ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+/* o selo da praça vem depois das bolinhas (só na ordem da tela): assim fica na mesma coluna com zero, três ou "+N" */
+.prod-card.leve[data-densidade='linha'] > .prod-leve-sigla { order: 1; justify-content: center; min-width: 34px; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-conta { order: 2; }
+.prod-card.leve[data-densidade='linha'] > .prod-leve-pe { order: 3; }
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
