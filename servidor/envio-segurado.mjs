@@ -14,7 +14,7 @@ export const ESPERA_DO_ENVIO_MS = 10_000;
 /** O desligar do servidor espera o envio em curso por este tempo. */
 export const ESPERA_DO_DESLIGAR_MS = 5000;
 /** Outro processo com o banco na mão na hora do prazo: o envio continua seguro e tenta de novo. */
-const TENTAR_DE_NOVO_MS = 1000;
+export const TENTAR_DE_NOVO_MS = 1000;
 
 export function criarTabelaDosEnviosSegurados(db) {
   db.exec(`

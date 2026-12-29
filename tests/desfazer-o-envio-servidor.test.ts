@@ -323,6 +323,7 @@ describe('o servidor cai no meio do envio (#645)', () => {
     await antes.gravar('rot-um');
     await antes.enviar(antes.ana, 'rot-um');
     void antes.app.enviarOSeguradoAgora('rot-um');
+    await expect.poll(() => db.prepare("SELECT estado, card_id FROM envios WHERE roteiro_id = 'rot-um'").get()).toEqual({ estado: 'enviando', card_id: contaOCard ? 'cardFalso1' : null });
     const trello = trelloDeMentira();
     // outra subida, com o banco como a queda o deixou
     const depois = await subir(db, trello);
@@ -338,12 +339,13 @@ describe('o servidor cai no meio do envio (#645)', () => {
     soltar();
   });
 
-  it('com o card já criado, o roteiro fica com ele, com o aviso, e não cria outro', async () => {
+  it('com o card já criado, o roteiro fica com ele, com o aviso, e o Enviar pede para completá-lo', async () => {
     const { depois, trello, soltar } = await noMeio(true);
     const { corpo } = await depois.ana('/api/roteiros/rot-um/trello');
-    expect(corpo).toMatchObject({ estado: 'enviado', url: 'https://trello.com/c/FALSO1', volta: { avisos: [expect.stringMatching(/confira o card/)] } });
-    expect((await depois.enviar(depois.ana, 'rot-um')).status).toBe(409);
-    expect(trello.enviados).toHaveLength(0);
+    expect(corpo).toMatchObject({ estado: 'herdado', url: 'https://trello.com/c/FALSO1', volta: { avisos: [expect.stringMatching(/confira o card/)] } });
+    expect((await depois.enviar(depois.ana, 'rot-um')).status).toBe(200);
+    await depois.app.enviarOSeguradoAgora('rot-um');
+    expect(trello.enviados).toMatchObject([{ completar: { id: 'cardFalso1' } }]);
     soltar();
   });
 

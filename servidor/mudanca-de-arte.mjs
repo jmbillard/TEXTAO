@@ -27,7 +27,7 @@ import { irmaosRenomeados } from '../src/modelo/arteNoTexto.ts';
  * @param artesNoTeable (cardId, { artes, quantidade }) => '' gravou, 'fora' (o card sem linha na produção da arte) ou o
  *   motivo de não ter gravado; lança quando o Teable recusa. Sem ela, o Teable fica de fora
  * @param notas as notas das alterações (servidor/notas-das-alteracoes.mjs: renomear). Sem elas, as notas ficam
- * @returns { aplicar(id, pedido, opcoes), noTeable(id), irmaosDoTrello(id, renomear, o) }
+ * @returns { aplicar(id, pedido, opcoes), noTeable(id), irmaosDoTrello(id, renomear, o), completarOChecklist(id) }
  */
 export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, notas = null }) {
   /**
@@ -109,6 +109,31 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, no
   }
 
   /**
+   * #645: o envio que parou no meio deixou o checklist do card atrás das artes da Produção: o item com um nome antigo da
+   * arte ganha o de agora, o da arte apagada sai e a que falta entra. Lança quando o Trello recusa.
+   */
+  async function completarOChecklist(id) {
+    const t = trello();
+    const p = producoes.uma(id);
+    if (!p?.cardId || !t?.itensDoCard || !t.config?.chave || !t.config?.token) return;
+    const k = chaveDeArte;
+    const itens = await t.itensDoCard(p.cardId);
+    const { antigos, apagadas } = producoes.nomesDasArtes(id);
+    const [renomear, incluir] = [[], []];
+    for (const a of p.artes) {
+      if (itens.some((i) => k(i.nome) === k(a))) continue;
+      const velho = itens.find((i) => (antigos[a] ?? []).some((x) => k(x) === k(i.nome)) && !p.artes.some((x) => k(x) === k(i.nome)));
+      if (velho) renomear.push({ antes: velho.nome, depois: a });
+      else incluir.push(a);
+    }
+    const apagar = itens.filter((i) => apagadas.some((x) => k(x) === k(i.nome)) && !p.artes.some((x) => k(x) === k(i.nome))).map((i) => i.nome);
+    const avisos = [];
+    await noTrello(id, { renomear, incluir, apagar }, avisos);
+    if (avisos.length) throw new Error(avisos[0]);
+    await noTeable(id);
+  }
+
+  /**
    * Os itens do checklist na ordem pedida (a arte dividida: os pedaços no lugar dela): só muda a posição de quem está
    * fora dela, cada um logo depois do anterior.
    */
@@ -143,5 +168,5 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, no
     return avisos;
   }
 
-  return { aplicar, noTeable, irmaosDoTrello };
+  return { aplicar, noTeable, irmaosDoTrello, completarOChecklist };
 }

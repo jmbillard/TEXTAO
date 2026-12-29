@@ -795,7 +795,8 @@ export function criarTrello(env, deps = {}) {
    * @param r.original { nome, tipo, dados: Buffer } | null
    * @param r.endereco link do roteiro no PROMeiro
    * @param r.roteiro o id do roteiro no PROMeiro (a chave do PDF guardado)
-   * @param r.aoCriarOCard ({ id, url }) => o card nasceu, e o resto ainda vai (#645: a queda no meio não perde o card)
+   * @param r.aoCriarOCard ({ id, url, nome, lista, praca }) => o card nasceu, e o resto ainda vai (#645: a queda no meio não perde o card)
+   * @param r.completar { id, url, em } => o card do envio que parou no meio: ele ganha o que falta, e nenhum outro nasce
    * @returns { card: { id, url }, avisos: string[] } ou { duplicado: true }
    */
   const enviar = (r, agora = new Date()) => envioEmCurso.run({ ate: performance.now() + TETO_DO_ENVIO_MS }, () => fazerOEnvio(r, agora));
@@ -827,11 +828,15 @@ export function criarTrello(env, deps = {}) {
     const existentes = listaDeArtes.filter((a) => a.existe).map((a) => a.texto);
 
     // versão nova de um roteiro que já está na produção: o card antigo recebe as artes novas e o roteiro novo
+    // #645: o envio que parou no meio: o card dele, com o que já tem (o que saiu do Trello, ou foi arquivado, dá lugar a um novo)
+    const pelaMetade = r.completar ? await lerSeExistir(`/cards/${encodeURIComponent(r.completar.id)}`, { fields: 'closed,idMembers', attachments: 'true', attachment_fields: 'name,url' }) : null;
+    const jaTem = pelaMetade && !pelaMetade.closed ? pelaMetade : null;
+
     r.v2De ??= m.v2De;
-    if (r.v2De?.card) return atualizarCard(r, claquete, listaDeArtes, avisos, tentar);
+    if (!r.completar && r.v2De?.card) return atualizarCard(r, claquete, listaDeArtes, avisos, tentar);
 
     // "é outro roteiro" (a pessoa respondeu na fila): não é o mesmo da produção de hoje
-    if (!(r.outro ?? m.outroRoteiro) && (await tentar('conferir a produção de hoje', () => jaEntrouHoje(claquete)))) return { duplicado: true, avisos };
+    if (!r.completar && !(r.outro ?? m.outroRoteiro) && (await tentar('conferir a produção de hoje', () => jaEntrouHoje(claquete)))) return { duplicado: true, avisos };
 
     const chave = chaveN8n(manutPorExtenso(comoChegou));
     // a praça que a revisão escolheu; a que não é de nenhuma (ou falta) vai como a padrão
@@ -858,10 +863,11 @@ export function criarTrello(env, deps = {}) {
     const usoDeIa = Math.max(usoDeIaDoCard(listaDeArtes), usoDeIaDoFilme(doFilme));
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
-    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes) }, avisos);
-    r.aoCriarOCard?.({ id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` });
+    const card = jaTem ? { id: r.completar.id, url: r.completar.url } : await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes) }, avisos);
+    r.aoCriarOCard?.({ id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}`, nome: claquete, lista, praca });
     // daqui para baixo, o que não depende um do outro vai junto; o envio só responde com tudo feito
-    const comChecklist = artes.length ? tentar('criar a checklist', () => criarChecklist(card.id, { nome: CHECKLIST_DAS_ARTES, itens: artes })) : null;
+    // o checklist do card que já existia é completado pela Produção (servidor/mudanca-de-arte.mjs, completarOChecklist)
+    const comChecklist = artes.length && !jaTem ? tentar('criar a checklist', () => criarChecklist(card.id, { nome: CHECKLIST_DAS_ARTES, itens: artes })) : null;
     const output = filme?.output || atracao?.output || '';
     const opcaoDaComplexidade = c.campos.complexidade ? c.complexidades[complexidade - 1] : '';
     const preenchido = Promise.all([
@@ -878,13 +884,14 @@ export function criarTrello(env, deps = {}) {
     ]);
 
     // o link do card do filme vai antes do PDF, para os anexos ficarem na mesma ordem
-    const ligado = filme ? tentar('ligar ao card do filme', () => trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } })) : null;
+    const jaLigado = !!filme && !!jaTem?.attachments?.some((a) => String(a.url).includes(filme.card));
+    const ligado = filme && !jaLigado ? tentar('ligar ao card do filme', () => trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } })) : null;
     const doCardDoFilme = async () => {
-      if (!(await ligado) || !doFilme) return;
+      if (!(jaLigado || (await ligado)) || !doFilme) return;
       await tentar('ligar ao card do filme', async () => {
         // os membros do card do filme, um a um (como o "Produzir"): o card fica com os mesmos membros, e o membro que entra
         // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
-        for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
+        for (const membro of (doFilme.idMembers ?? []).filter((x) => !jaTem?.idMembers?.includes(x))) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
         // por cima do que o envio preencheu
         await preenchido;
         for (const item of doFilme.customFieldItems ?? []) {
@@ -902,7 +909,7 @@ export function criarTrello(env, deps = {}) {
     const comORoteiro = async () => {
       const [pdf] = await Promise.all([pdfPronto, ligado]);
       await guardarNoPROMeiro(r, card.id, pdf, tentar);
-      if (pdf)
+      if (pdf && !jaTem?.attachments?.some((a) => a.name === pdf.nome))
         await tentar('anexar o PDF', () => {
           const form = new FormData();
           form.append('name', pdf.nome);
@@ -914,10 +921,11 @@ export function criarTrello(env, deps = {}) {
     await Promise.all([comChecklist, preenchido, doCardDoFilme(), comORoteiro()]);
 
     // o card já está completo: a data de entrada e a linha da produção da arte fecham o envio
-    const entrada = agora.toISOString();
+    const entrada = r.completar?.em ?? agora.toISOString();
     const entrou = tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
-    await tentar('registrar na produção da arte', () =>
-      teableCriar(c.teable.producao, {
+    const jaNaProducao = !!jaTem && !!(await tentar('conferir a produção da arte', () => producaoDosCards([card.id])))?.length;
+    await tentar('registrar na produção da arte', async () =>
+      jaNaProducao ? null : teableCriar(c.teable.producao, {
         claquete,
         artes_quantidade: artes.length,
         artes: artes.join(' | '),

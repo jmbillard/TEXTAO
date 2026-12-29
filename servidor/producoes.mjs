@@ -1569,7 +1569,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    */
   function nomesDasArtes(id) {
     const l = q.doId.get(id);
-    if (!l) return { antigos: {}, quando: () => null };
+    if (!l) return { antigos: {}, apagadas: [], quando: () => null };
     const k = chaveDeArte;
     const antes = new Map();
     const horas = new Map();
@@ -1585,7 +1585,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       if (typeof agora === 'string' && k(agora) !== k(original)) antes.set(k(agora), [...(antes.get(k(agora)) ?? []), original]);
     }
     const antigos = Object.fromEntries(artesQueValem(l).map((a) => [a, [...new Set(antes.get(k(a)) ?? [])]]));
-    return { antigos, quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
+    return { antigos, apagadas: lista(l.artes_apagadas), quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
   }
 
   /**

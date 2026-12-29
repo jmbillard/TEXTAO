@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
@@ -207,6 +210,31 @@ const comRoteiro = async (...artes: string[]) => {
   return s;
 };
 
+/** O servidor cai quando o Trello recebe este pedido (na vez dita): outro servidor sobe com o banco e o Trello daquela hora. */
+const cairEm = async (s: Awaited<ReturnType<typeof comRoteiro>>, pedido: RegExp, vez: number, mandar: () => Promise<unknown>) => {
+  const pasta = mkdtempSync(join(tmpdir(), 'promeiro-teste-'));
+  parar.push(async () => rmSync(pasta, { recursive: true }));
+  let n = 0;
+  let soltar = () => {};
+  let cards = {};
+  const caiu = new Promise<void>((ok) => {
+    s.falso.aoPedir = (p) => {
+      if (!pedido.test(p) || ++n !== vez) return;
+      s.db.prepare('VACUUM INTO ?').run(join(pasta, 'banco.db'));
+      cards = structuredClone(s.falso.cards);
+      ok();
+      return new Promise<void>((volta) => (soltar = volta));
+    };
+  });
+  const indo = mandar();
+  await caiu;
+  const depois = await comServidor({ db: abrirBanco(join(pasta, 'banco.db')) as DatabaseSync, cards });
+  soltar();
+  await indo;
+  return ajudas(depois);
+};
+const aFila = async (s: { chefe: (c: string) => Promise<Response> }, id: string) => ((await (await s.chefe('/api/roteiros')).json()) as { id: string; trello?: Record<string, unknown> }[]).find((r) => r.id === id)?.trello;
+
 describe('o envio cria a Produção na hora (#354)', () => {
   it('#645: o roteiro mexido na espera do desfazer: o card nasce com o que foi enviado, e a mudança desce para ele', async () => {
     const { app, db, chefe, doCard, roteiro, falso } = await comServidor();
@@ -266,6 +294,139 @@ describe('o envio cria a Produção na hora (#354)', () => {
       await expect.poll(async () => (await s.doCard('cardEnviado1'))[0].artes, { timeout: 5000 }).toEqual(['SELO UM', 'SELO DOIS DO DESIGN', 'VINHETA']);
       await s.gravar('rotPrimeiro', 'SELO UM', 'SELO DOIS', 'SELO QUATRO', 'SELO TRES');
       await expect.poll(s.checklist, { timeout: 5000 }).toEqual(['SELO UM', 'SELO DOIS DO DESIGN', 'VINHETA', 'SELO TRES']);
+    });
+  });
+
+  describe('#645: o envio que para no meio', () => {
+    const [UM, DOIS, TRES] = ['SELO UM', 'SELO DOIS', 'SELO TRES'];
+
+    it('a queda com o checklist pela metade: a Fila avisa, e enviar de novo completa o mesmo card', async () => {
+      const s = await comRoteiro(UM, DOIS, TRES);
+      const d = await cairEm(s, /POST .*checkItems$/, 2, () => s.enviar('rotPrimeiro', [UM, DOIS, TRES]));
+      expect(d.checklist()).toEqual([UM]);
+      expect(await aFila(d, 'rotPrimeiro')).toMatchObject({ estado: 'herdado', card: 'cardEnviado1', incompleto: true });
+      expect(await d.pedir('rotPrimeiro', { artes: [UM, DOIS, TRES] })).toMatchObject({ estado: 'enviado' });
+      expect(d.cards()).toBe(0);
+      expect(d.checklist()).toEqual([UM, DOIS, TRES]);
+      expect(await d.doCard('cardEnviado1')).toMatchObject([{ artes: [UM, DOIS, TRES], roteiroId: 'rotPrimeiro' }]);
+      expect(await aFila(d, 'rotPrimeiro')).toMatchObject({ estado: 'enviado' });
+      expect((await aFila(d, 'rotPrimeiro'))?.incompleto).toBeUndefined();
+      expect((await d.enviar('rotPrimeiro', [UM])).status).toBe(409);
+    });
+
+    it('completar leva a mudança do roteiro e guarda a do design', async () => {
+      const s = await comRoteiro(UM, DOIS, TRES);
+      const d = await cairEm(s, /POST .*checkItems$/, 3, () => s.enviar('rotPrimeiro', [UM, DOIS, TRES]));
+      const [p] = await d.doCard('cardEnviado1');
+      await d.chefe(`/api/producoes/aberta?producao=${p.id}`);
+      d.falso.cards.cardEnviado1.checklists![0].checkItems[1].name = 'SELO DOIS DO DESIGN';
+      await d.gravar('rotPrimeiro', 'SELO UM NOVO', DOIS, TRES);
+      await d.pedir('rotPrimeiro', { artes: ['SELO UM NOVO', DOIS, TRES] });
+      expect(d.checklist()).toEqual(['SELO UM NOVO', 'SELO DOIS DO DESIGN', TRES]);
+    });
+
+    it('a versão nova do que parou no meio completa o card dela', async () => {
+      const s = await comRoteiro(UM, DOIS);
+      const d = await cairEm(s, /POST .*checkItems$/, 2, () => s.enviar('rotPrimeiro', [UM, DOIS]));
+      d.roteiro('rotSegunda', META);
+      d.mexer('rotSegunda', 'SELO UM NOVO', DOIS, TRES);
+      await d.pedir('rotSegunda', { herdarDe: 'rotPrimeiro' });
+      expect(await aFila(d, 'rotSegunda')).toMatchObject({ incompleto: true });
+      await d.pedir('rotSegunda', { artes: ['SELO UM NOVO', DOIS, TRES] });
+      expect(d.cards()).toBe(0);
+      expect(d.checklist().sort()).toEqual([DOIS, TRES, 'SELO UM NOVO']);
+    });
+
+    it('a queda no reenvio ao card que já existia: a Fila avisa, e enviar de novo leva o que faltou', async () => {
+      const s = await comRoteiro(UM, DOIS);
+      await s.enviar('rotPrimeiro', [UM, DOIS]);
+      s.roteiro('rotSegunda', META);
+      s.mexer('rotSegunda', 'SELO UM NOVO', DOIS, TRES);
+      await s.pedir('rotSegunda', { herdarDe: 'rotPrimeiro' });
+      const d = await cairEm(s, /PUT .*checkItem/, 1, () => s.enviar('rotSegunda', ['SELO UM NOVO', DOIS, TRES]));
+      expect(d.checklist()).toEqual([UM, DOIS]);
+      expect(await aFila(d, 'rotSegunda')).toMatchObject({ estado: 'herdado', incompleto: true });
+      expect((await d.enviar('rotSegunda', ['SELO UM NOVO', DOIS, TRES])).status).toBe(200);
+      expect(d.cards()).toBe(0);
+      expect(d.checklist()).toEqual(['SELO UM NOVO', DOIS, TRES]);
+    });
+
+    it('o card que saiu do Trello antes de completar dá lugar a um novo', async () => {
+      const s = await comRoteiro(UM);
+      const d = await cairEm(s, /POST .*checkItems$/, 1, () => s.enviar('rotPrimeiro', [UM]));
+      delete d.falso.cards.cardEnviado1;
+      expect(await d.pedir('rotPrimeiro', { artes: [UM] })).toMatchObject({ estado: 'enviado' });
+      expect(Object.values(d.falso.cards).map((c) => c.checklists?.[0].checkItems.map((i) => i.name))).toEqual([[UM]]);
+    });
+
+    it('a queda no meio do Aprovar: noutro dia, o Enviar completa o card que nasceu, e nenhum outro nasce', async () => {
+      const s = await comRoteiro(UM);
+      const id = 'escritoUm';
+      expect((await s.chefe('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo: 'Show da Noite 28/11' }) })).status).toBe(201);
+      s.db.prepare('UPDATE roteiros SET meta = ?, doc = ? WHERE id = ?').run(JSON.stringify({ ...META, titulo: 'Show da Noite 28/11' }), doc(UM, DOIS), id);
+      const passo = (acao: string) => s.chefe(`/api/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao }) });
+      expect((await passo('mandar')).status).toBe(200);
+      const d = await cairEm(s, /POST .*checkItems$/, 2, () => passo('aprovar'));
+      d.db.prepare("UPDATE producoes SET entrada_em = '2026-01-01T12:00:00.000Z'").run();
+      const { id: copia } = d.db.prepare('SELECT id FROM roteiros WHERE escrito_de = ?').get(id) as { id: string };
+      expect(await aFila(d, copia)).toMatchObject({ estado: 'herdado', card: 'cardEnviado1', incompleto: true });
+      expect(await d.pedir(copia, { artes: [UM, DOIS] })).toMatchObject({ estado: 'enviado' });
+      expect(d.cards()).toBe(0);
+      expect(d.checklist()).toEqual([UM, DOIS]);
+      expect(await d.doCard('cardEnviado1')).toHaveLength(1);
+    });
+
+    it('o desligar espera o Aprovar, que ninguém atropela', async () => {
+      const s = await comRoteiro(UM);
+      const id = 'escritoUm';
+      await s.chefe('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo: 'Show da Noite 28/11' }) });
+      s.db.prepare('UPDATE roteiros SET meta = ?, doc = ? WHERE id = ?').run(JSON.stringify({ ...META, titulo: 'Show da Noite 28/11' }), doc(UM), id);
+      const passo = (acao: string) => s.chefe(`/api/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao }) });
+      await passo('mandar');
+      let soltar = () => {};
+      const noTrello = new Promise<void>((ok) => {
+        s.falso.aoPedir = (p) => {
+          if (!/POST .*checkItems$/.test(p)) return;
+          ok();
+          return new Promise<void>((volta) => (soltar = volta));
+        };
+      });
+      const aprovando = passo('aprovar');
+      await noTrello;
+      const { id: copia } = s.db.prepare('SELECT id FROM roteiros WHERE escrito_de = ?').get(id) as { id: string };
+      expect((await s.enviar(copia, [UM])).status).toBe(409);
+      setTimeout(() => soltar(), 100);
+      await s.app.fechar();
+      expect(s.db.prepare('SELECT estado, card_id FROM envios WHERE roteiro_id = ?').get(copia)).toMatchObject({ estado: 'herdado', card_id: 'cardEnviado1' });
+      await aprovando;
+    });
+
+    it('o banco trancado quando o Trello termina: ninguém manda de novo, e o desfecho é gravado depois', async () => {
+      const pasta = mkdtempSync(join(tmpdir(), 'promeiro-teste-'));
+      const arquivo = join(pasta, 'banco.db');
+      const s = ajudas(await comServidor({ db: abrirBanco(arquivo) as DatabaseSync }));
+      parar.push(async () => rmSync(pasta, { recursive: true }));
+      s.roteiro('rotPrimeiro', META);
+      s.mexer('rotPrimeiro', UM);
+      const outro = new DatabaseSync(arquivo);
+      s.falso.aoPedir = (p) => void (/POST .*attachments$/.test(p) && outro.exec('BEGIN IMMEDIATE'));
+      const indo = s.enviar('rotPrimeiro', [UM]);
+      await expect.poll(() => s.falso.pedidos.some((p) => /POST .*attachments$/.test(p))).toBe(true);
+      await new Promise((ok) => setTimeout(ok, 1200));
+      expect((await s.enviar('rotPrimeiro', [UM])).status).toBe(409);
+      outro.exec('COMMIT');
+      expect(await (await indo).json()).toMatchObject({ estado: 'enviado' });
+      expect(s.cards()).toBe(1);
+      expect(await aFila(s, 'rotPrimeiro')).toMatchObject({ estado: 'enviado', card: 'cardEnviado1' });
+      outro.close();
+    });
+
+    it('"enviando" sem envio em curso não prende: pede para conferir, e o seguinte vai', async () => {
+      const s = await comRoteiro(UM);
+      s.db.prepare("INSERT INTO envios (roteiro_id, estado, em, por_email, por_nome) VALUES ('rotPrimeiro', 'enviando', '2026-11-20T12:00:00.000Z', ?, 'Chefe')").run(CHEFE);
+      expect(await s.pedir('rotPrimeiro', { artes: [UM] })).toMatchObject({ erro: expect.stringMatching(/confira no Trello/) });
+      expect(await s.pedir('rotPrimeiro', { artes: [UM] })).toMatchObject({ estado: 'enviado' });
+      expect(s.cards()).toBe(1);
     });
   });
 
