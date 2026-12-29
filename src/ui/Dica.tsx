@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from 'react-dom';
 import { ESPERA_MS, QUENTE_MS, lugarDaDica, repeteOTexto, separarATecla, type ComoAbriu, type LadoDaDica, type LugarDaDica } from '../modelo/dica';
 import { SEGURAR_MS, gestoNaLista } from './gestoNaLista';
+import { focoDevolvido } from './porCima';
 import './dica.css';
 
 /** Depois de soltar o dedo, quanto a Dica do toque fica à vista. */
@@ -367,7 +368,7 @@ export function Dica() {
       const el = e.target instanceof Element ? e.target : null;
       // #608: o dedo que segurava abriu uma janela (o Juntar pelo arrasto): a Dica do que ficou embaixo sai
       if (s.aberta?.como === 'toque' && el?.closest('[aria-modal]')?.contains(s.aberta.alvo) === false) fechar();
-      if (!el || !focoDoTeclado(el)) return;
+      if (!el || el === focoDevolvido.a || !focoDoTeclado(el)) return;
       const alvo = alvoDe(e);
       if (alvo && alvo !== s.calada) mostrar(alvo, 'foco');
       else if (s.aberta?.como === 'foco') fechar();

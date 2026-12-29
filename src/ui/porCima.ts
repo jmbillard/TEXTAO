@@ -47,6 +47,9 @@ export function useFecharPorCima(aberto: boolean, opcoes: { dentro: (alvo: Eleme
   }, [aberto]);
 }
 
+/** Quem está recebendo o foco de volta, só durante o `focus()`: a Dica não abre para ele. */
+export const focoDevolvido: { a: Element | null } = { a: null };
+
 /**
  * Ao fechar, o foco que se perdeu com o que fechou volta a quem abriu: o elemento que tinha o foco na hora de abrir, ou
  * `de`. Se o clique ou a escolha já o levou a outro lugar, fica lá. O Enter que fechou, ainda preso, não abre de novo.
@@ -69,7 +72,9 @@ export function useFocoDeQuemAbriu(aberto: boolean, { de, volta, caixa }: { de?:
       const perdido = !foco || foco === document.body || (!!saindo?.inert && saindo.contains(foco));
       if (!perdido || !(botao instanceof HTMLElement) || botao === document.body || !botao.isConnected) return;
       if (foco instanceof HTMLElement) foco.blur();
+      focoDevolvido.a = botao;
       botao.focus({ preventScroll: true });
+      focoDevolvido.a = null;
       const preso = (e: KeyboardEvent) => e.key === 'Enter' && e.repeat && e.preventDefault();
       const soltar = () => {
         botao.removeEventListener('keydown', preso);
