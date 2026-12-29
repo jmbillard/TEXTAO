@@ -1161,10 +1161,11 @@ async function soQuemLevaMuda(navegador, url, api) {
     ...['manha', 'tarde', 'tarde', 'tarde', 'noite', 'noite'].map((t, i) => posicao(`lev-v${i}`, t, '')),
     posicao('lev-bia', 'noite', 'Bia Campos'),
   ];
-  const comoNoComeco = async () => {
+  const gravarNoServidor = async (posicoes) => {
     const r = await fetch(`${api}/montar-pauta?dia=${dia}`, { method: 'PUT', headers: h, body: JSON.stringify({ recado: '', posicoes }) });
     assert.equal(r.status, 200, await r.text());
   };
+  const comoNoComeco = () => gravarNoServidor(posicoes);
   const falhas = [];
   let casos = 0;
   for (const [tela, tipo, opcoes] of [
@@ -1261,6 +1262,26 @@ async function soQuemLevaMuda(navegador, url, api) {
       await mandar('sobe');
       await p.evaluate(() => document.querySelector('.montar-grade').removeAttribute('style'));
       await naoMudou('a tela andou embaixo do ponteiro', antes);
+    }
+    // o lugar escolhido some com a claquete no ar: outra pessoa tira a posição, ou a claquete de baixo
+    const semOGil = posicoes.filter((x) => x.id !== 'lev-gil');
+    const semANoite = posicoes.map((x) => (x.id === 'lev-rui' ? { ...x, demandas: x.demandas.slice(1) } : x));
+    for (const [oQue, solta, sem] of [['a posição', 'posicao:lev-gil', semOGil], ['a claquete-alvo', 'demanda:lev-rui:lev-d0', semANoite]]) {
+      await recarregar();
+      const alvo = p.locator(`[data-solta="${solta}"]`);
+      await pegar(solta.startsWith('posicao') ? 'Mundo Animal' : 'Terra Viva', Math.round(alto / 2));
+      const c = await centro(alvo);
+      await andar(c.x, c.y, 10);
+      const aceso = await alvo.evaluate((el) => el.className);
+      gravou.length = 0;
+      await gravarNoServidor(sem);
+      await p.evaluate(() => dispatchEvent(new Event('focus')));
+      await alvo.waitFor({ state: 'detached', timeout: 15000 });
+      await p.waitForTimeout(500);
+      const antes = await grade();
+      assert.equal(await p.locator('.arrasto-fantasma').count(), 1, `${tela}: a claquete segue no ar (${aceso})`);
+      await mandar('sobe');
+      await naoMudou(`${oQue} em que ela estava saiu da tela`, antes);
     }
     // a ordem entre as vizinhas: a terceira em cima da primeira
     await recarregar();

@@ -931,6 +931,23 @@ async function oVizinhoQueSome(navegador, url, api) {
       if (JSON.stringify(await fila()) !== JSON.stringify(antes)) return;
     }
 
+    // levado para antes da B, e a B sai: cai antes da seguinte
+    const [B, D] = [antes[em('B')], antes[em('D')]];
+    await por(antes[em('C')]);
+    const [b, x] = [await cardDe(p, B).boundingBox(), await cardDe(p, D).locator('.barra-das-artes-trilho, .prod-leve-conta').first().boundingBox()];
+    const d = await ponteiroPeloCdp(p, tipo);
+    await d.levantar(x.x + x.width / 2, x.y + x.height / 2);
+    await d.andar(x.x + x.width / 2, b.y + b.height * 0.12, 12);
+    await p.waitForTimeout(500);
+    await outraPessoa([B], 'entrada');
+    await p.waitForTimeout(400);
+    await d.soltar();
+    const semOsDois = antes.filter((nome) => nome !== B && nome !== D);
+    const esperada = [...semOsDois];
+    esperada.splice(antes.slice(0, em('B')).filter((nome) => nome !== D).length, 0, D);
+    const depois = await fila();
+    caso(JSON.stringify(depois) === JSON.stringify(esperada), `levado para antes da B, que saiu: ${esperada} e não ${depois}`);
+    await outraPessoa([B], 'produzindo');
   });
   console.log('ok: o vizinho que outra pessoa tira com o card no ar não muda o lugar que a pessoa levou');
 }
