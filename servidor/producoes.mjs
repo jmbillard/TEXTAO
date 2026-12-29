@@ -2363,18 +2363,19 @@ export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = 
    * @param campanhasDe (id) => [{ nome }]: as campanhas da Produção (servidor/campanhas.mjs, `porProducao`)
    * @returns { cards, total (as achadas, em todas as páginas), pagina, mais (há a página seguinte) }
    */
-  function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete, campanhasDe = () => [], apelidoDe = () => '', keysDe = () => [] } = {}) {
+  function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete, campanhasDe = () => [], apelidoDe = () => '', keysDe = null } = {}) {
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     if (!palavrasDaBusca(termo).length) return { cards: [], total: 0, pagina: 0, mais: false };
     // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
     // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
     const leitura = lendo(atracaoDaClaquete);
+    const keys = keysDe ?? leitura.keysDe;
     const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
       // a regra das palavras é a mesma do navegador (#350: a busca na visualização, src/modelo/buscaDasProducoes.ts)
       // #458: a mesma regra do card em todas as telas: também o apelido da Produção e as keys da atração
       const atracao = leitura.da(l).nome;
-      return bateNosCampos(termo, [l.claquete, apelidoDe(l.id), atracao, ...keysDe(atracao), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)]);
+      return bateNosCampos(termo, [l.claquete, apelidoDe(l.id), atracao, ...keys(atracao), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)]);
     });
     const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(leitura));
     return { cards, total: achadas.length, pagina: n, mais: (n + 1) * porPagina < achadas.length };

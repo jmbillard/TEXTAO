@@ -46,10 +46,12 @@ const tituloDoFilme = (l) => String(l.filme_titulo ?? '').trim();
 /**
  * A leitura da atração com uma lista de atrações, que não muda depois de criada.
  * @param daClaquete (claquete) => nome, ou ''
- * @returns { da(linha) → { nome, vemDe: 'escolhida' | 'roteiro' | 'claquete' | 'filme' | null }, daClaquete }. A `linha`
- *   da Produção tem `atracao`, `claquete`, `filme_titulo` e a meta do Roteiro (`roteiro_meta`, ou o `programa` já lido)
+ * @param programas a lista de atrações
+ * @returns { da(linha) → { nome, vemDe: 'escolhida' | 'roteiro' | 'claquete' | 'filme' | null }, daClaquete, keysDe(nome) →
+ *   as keys da atração }. A `linha` da Produção tem `atracao`, `claquete`, `filme_titulo` e a meta do Roteiro
+ *   (`roteiro_meta`, ou o `programa` já lido)
  */
-export function leituraDaAtracao(daClaquete) {
+export function leituraDaAtracao(daClaquete, programas = []) {
   function da(l) {
     if (l.atracao != null) return { nome: l.atracao, vemDe: 'escolhida' };
     const programa = programaDe(l);
@@ -59,7 +61,7 @@ export function leituraDaAtracao(daClaquete) {
     const filme = SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : tituloDoFilme(l);
     return filme ? { nome: filme, vemDe: 'filme' } : { nome: '', vemDe: null };
   }
-  return { da, daClaquete };
+  return { da, daClaquete, keysDe: (nome) => programas.find((p) => p.nome === nome)?.chaves ?? [] };
 }
 
 /** A atração como a lista do Padeiro a recebe hoje (`atr`): o título do filme antes da claquete. É a ordem de antes da
@@ -102,7 +104,7 @@ export function criarAtracaoDaProducao({ programas, pracas } = {}) {
           return guardada.leitura;
         }
       }
-      guardada = { lida, programas: lida, pracas: dasPracas, leitura: leituraDaAtracao((claquete) => atracaoPelaClaquete(claquete, lida, dasPracas)) };
+      guardada = { lida, programas: lida, pracas: dasPracas, leitura: leituraDaAtracao((claquete) => atracaoPelaClaquete(claquete, lida, dasPracas), lida) };
       return guardada.leitura;
     },
   };

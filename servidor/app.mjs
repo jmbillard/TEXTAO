@@ -1274,16 +1274,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * nem ao Teable (a Pauta é só lida).
    */
   async function rotaDaCampanha(req, res, eu, id, acao) {
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-    const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
     const papel = await papelNasCampanhas(eu);
     const ctx = {
       ...papel,
       admin: pode(eu, 'apagar'),
       // o designer de quem vê: o card aberto muda a atração, o prazo, os designers e as artes (#160)
       designer: pessoas.designerDoEmail(eu.email)?.nome ?? null,
-      cardDe: (pid) => comAsVersoes(producoes.daCampanha(pid, atracaoDaClaquete)),
-      candidatas: () => comAsVersoesDeTodos(producoes.naTela(new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString(), atracaoDaClaquete)),
+      cardDe: (pid) => comAsVersoes(producoes.daCampanha(pid)),
+      candidatas: () => comAsVersoesDeTodos(producoes.naTela(new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString())),
       pautaDe: pautaDasProducoes,
       pessoas: pessoasDosCards,
     };
@@ -1358,7 +1356,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
    * não muda a etapa nem as datas.
    */
-  function comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, atracaoDaClaquete) {
+  function comAsCampanhasNaAgenda(dados, enviados, dosRoteiros) {
     const campanhasDe = campanhas.porRoteiroECard();
     const saida = { ...dados };
     const vazio = { status: [], designers: [], entregue: false, entrega: null };
@@ -1368,7 +1366,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const ids = daProducao.filter((p) => p?.id).map((p) => p.id);
     const campanhasDaProducao = ids.length ? campanhas.porProducao() : null;
     const artesDe = ids.length ? producoes.artesDeVarias(ids) : null;
-    const cards = producoes.variasNaTela(ids, atracaoDaClaquete);
+    const cards = producoes.variasNaTela(ids);
     for (const [i, l] of enviados.entries()) {
       const daqui = campanhasDe(l.id, l.envio_card);
       if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
@@ -4998,8 +4996,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const ligadas = trello.atracoesDosCards
       ? await trello.atracoesDosCards(envios.map((e) => e.card_id)).catch((erro) => (console.warn(`[acervo] não li a atração na produção da arte: ${erro instanceof Error ? erro.message : erro}`), {}))
       : {};
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-    return (e) => ligadas[e.card_id] || atracaoPelaClaquete(e.claquete ?? '', programas, pracas);
+    const { daClaquete } = atracaoDaProducao.comoAgora();
+    return (e) => ligadas[e.card_id] || daClaquete(e.claquete);
   }
 
   let registrando = false;
@@ -5549,9 +5547,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * arte de hoje, a carga e o trabalho; o total, `trabalhoDaEquipe`, conta cada card uma vez, #573) e os designers
    * ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
    */
-  function coordenacaoDoDesign(designer, eu, semDesigner, atracaoDaClaquete) {
+  function coordenacaoDoDesign(designer, eu, semDesigner) {
     const hoje = diaEmSaoPaulo(Date.now());
-    const todos = comAsVersoesDeTodos(producoes.naTela(new Date(`${hoje}T00:00:00-03:00`).toISOString(), atracaoDaClaquete));
+    const todos = comAsVersoesDeTodos(producoes.naTela(new Date(`${hoje}T00:00:00-03:00`).toISOString()));
     const daArte = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
     const equipe = equipeDoDia(daArte, todos, { dia: hoje, escala: escalaDaArteComPonto(hoje, hoje), turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), eu: eu.email });
     const designers = pessoas
@@ -5582,7 +5580,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Produções do nome dele e o motivo em `erro`.
    * @param fora os cards que já estão nos outros blocos da pessoa
    */
-  async function pautaDoEditorNoHoje(editor, fora, atracaoDaClaquete) {
+  async function pautaDoEditorNoHoje(editor, fora) {
     // as posições, o recado e a ilha pelo dia da pauta (vira às 6h); o dia em que vai ao ar, pelo calendário
     const hoje = diaEmSaoPaulo(Date.now());
     const hojeDaPauta = diaDaPautaAgora();
@@ -5590,9 +5588,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const { linhas: lidas, erro } = await pautaJuntaNosDias(dias);
     const posicoes = (await posicoesDaPauta(lidas, dias)).filter((p) => ehDaPessoa(p.editor, editor));
     // as Produções do nome dele (as da tela, com as entregues da última semana) e as da pauta, cada uma uma vez
-    const gravadas = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
+    const gravadas = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString());
     const jaLidas = new Set(gravadas.map((c) => c.id));
-    const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
+    const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id)).filter(Boolean);
     const r = pautaDoEditor({ posicoes, cards: comAsVersoesDeTodos([...gravadas, ...daPauta]), editor, hoje, diaDaPauta: hojeDaPauta, fora });
     const gravados = pautaNoTeable.gravados(hojeDaPauta, hojeDaPauta);
     const publicadas = escala.publicadas(hojeDaPauta, hojeDaPauta).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
@@ -5645,15 +5643,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * (`ausenciasQueChegaram`), com o nome de quem marcou. Com a Pauta fora do ar, a edição de hoje só com o que vai ao ar
    * e o motivo em `erro`. Só lê; nada vai ao Trello.
    */
-  async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {
+  async function coordenacaoDaEdicao(eu, ondeMora) {
     const hoje = diaEmSaoPaulo(Date.now());
     const hojeDaPauta = diaDaPautaAgora();
     const amanha = diaVizinho(hojeDaPauta, 1);
     const { linhas: lidas, erro } = await pautaJuntaNosDias([hojeDaPauta]);
     const posicoes = await posicoesDaPauta(lidas, [hojeDaPauta]);
-    const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
+    const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString());
     const jaLidas = new Set(naTela.map((c) => c.id));
-    const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
+    const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id)).filter(Boolean);
     const edicao = edicaoDoDia({ posicoes, cards: comAsVersoesDeTodos([...naTela, ...daPauta]), hoje, diaDaPauta: hojeDaPauta, ondeMora });
     // amanhã: o rascunho do Montar e o que fica de fora (as claquetes sem Produção)
     const lido = escala.lerDia(amanha);
@@ -7893,8 +7891,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const dados = prioridade.noAndamento(await trello.andamento(itens, doPROMeiro ? { doPROMeiro } : undefined), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const daAgenda = comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      const daAgenda = comAsCampanhasNaAgenda(dados, enviados, dosRoteiros);
       // #458: o card da Produção leva os caminhos, para a lupa da Agenda achar por um pedaço deles
       const comCard = Object.entries(daAgenda).filter(([, a]) => a?.card);
       if (comCard.length) {
@@ -8090,8 +8087,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Só o que o PROMeiro guarda (e o vocabulário, para a atração pela claquete): nada do Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const desde = new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString();
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(producoes.naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), await atracoesDoCadastro());
+      const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(producoes.naTela(desde)), await atracoesDoCadastro());
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
@@ -8106,8 +8102,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const criterio = busca.get('criterio') ?? 'exibicao';
       if (!['exibicao', 'entrada', 'entrega'].includes(criterio) || !busca.get('de') || !busca.get('ate')) return json(res, 400, { erro: 'Mande de, ate (AAAA-MM-DD) e o critério (exibicao, entrada ou entrega).' });
       const { de, ate } = periodoDoPedido(busca);
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const lidas = producoes.naAgenda({ de, ate, criterio, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas) });
+      const lidas = producoes.naAgenda({ de, ate, criterio });
       const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(lidas.cards.map((c) => c.andamento.card)), await atracoesDoCadastro());
       return json(res, 200, { ha: lidas.ha, cards: lidas.cards.map((c, i) => ({ ...c, andamento: { ...c.andamento, card: cards[i] } })) });
     }
@@ -8165,8 +8160,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const designer = pode(eu, 'producoes') ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null;
       const editor = pode(eu, 'editar') ? ((await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null) : null;
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
       const cadastro = await atracoesDoCadastro();
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
       const caminhosDeRede = await redesDasPastas(cadastro);
@@ -8179,7 +8172,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o bloco Pendências (#276, #595), de quem cuida da Configuração; o No ar hoje, de quem vê e não tem bloco de trabalho
       const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
       const doBlocoPendencias = blocos.includes('pendencias') ? { pendencias: await blocoPendenciasNoHoje(eu) } : {};
-      const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
+      const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString()), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
       // os do Produtor do design (#274) vêm pela permissão, com ou sem o nome de designer (#624: o Administrador e a
@@ -8195,7 +8188,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
       };
       const pega = (praca) => pode(eu, 'producoes', praca);
-      const naoEntregues = atribuiArte ? comAsVersoesDeTodos(producoes.naTela(new Date().toISOString(), atracaoDaClaquete).filter((c) => c.etapa !== 'entregue')) : [];
+      const naoEntregues = atribuiArte ? comAsVersoesDeTodos(producoes.naTela(new Date().toISOString()).filter((c) => c.etapa !== 'entregue')) : [];
       const { meus, chegou } = designer ? cardsDoHoje(naoEntregues, { designer, pega }) : { meus: [], chegou: atribuiArte ? semDesignerNoHoje(naoEntregues, pega) : [] };
       const extras = {};
       for (const c of meus) {
@@ -8203,11 +8196,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       for (const c of chegou) extras[c.id] = { entradaEm: producoes.daCampanha(c.id)?.entradaEm ?? null };
       // a pauta do Editor (#272): sem repetir o card que já está nos blocos do Designer
-      const daPauta = editor ? await pautaDoEditorNoHoje(editor, new Set([...meus, ...chegou].map((c) => c.id)), atracaoDaClaquete) : null;
+      const daPauta = editor ? await pautaDoEditorNoHoje(editor, new Set([...meus, ...chegou].map((c) => c.id))) : null;
       for (const c of daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []) extras[c.id] ??= await caminhosDe(c);
       // os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira
       // (as Produções da tela e as entregues hoje), A equipe hoje pela escala da arte e os designers do Atribuir
-      const coordena = coordenaAArte ? coordenacaoDoDesign(designer, eu, new Set(chegou.map((c) => c.id)), atracaoDaClaquete) : null;
+      const coordena = coordenaAArte ? coordenacaoDoDesign(designer, eu, new Set(chegou.map((c) => c.id))) : null;
       // os do Produtor da edição (#275): o card que já mora inteiro noutro bloco da pessoa vira a linha curta
       const ondeMora = new Map([
         ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => [a.card.id, 'panorama']) : []),
@@ -8215,7 +8208,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...chegou.map((c) => [c.id, coordena ? 'semdesigner' : 'chegou']),
         ...meus.map((c) => [c.id, 'meus']),
       ]);
-      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : veAusencias ? { ausencias: ausenciasQueChegaramNoHoje(eu) } : null;
+      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora) : veAusencias ? { ausencias: ausenciasQueChegaramNoHoje(eu) } : null;
       const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao?.edicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
@@ -8236,10 +8229,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Só o que o PROMeiro guarda: nada do Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const busca = new URL(req.url, 'http://x').searchParams;
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       // também pelo nome das campanhas da Produção (#181)
       const campanhasDe = campanhas.porProducao();
-      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe, apelidoDe: (id) => claquetes.roteiroDaProducao(id).apelido, keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] });
+      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, campanhasDe, apelidoDe: (id) => claquetes.roteiroDaProducao(id).apelido });
       const artesDe = producoes.artesDeVarias(r.cards.map((c) => c.id));
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe, artesDe)) });
     }
@@ -8673,8 +8665,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // cada Produção com as versões lidas do roteiro dela (#152), o valor inicial da claquete sem código no nome, e as
       // campanhas dela (#181): a etiqueta da claquete sai deste cruzamento, a claquete não guarda nada
       const campanhasDe = campanhas.porProducao();
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      const daPauta = producoes.naPauta(desde);
       // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
       const montadasDe = versoesMontadas.todas();
       // #424: quem monta a pauta vê cada claquete onde o rascunho a põe (comORascunho), marcada "no rascunho"
@@ -9201,8 +9192,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
       const { linha, ler } = acesso(id, eu);
       if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const atracao = atracaoPelaClaquete(JSON.parse(linha.meta).claquete ?? '', programas, pracas);
+      const atracao = atracaoDaProducao.comoAgora().daClaquete(JSON.parse(linha.meta).claquete);
       const cadastro = await atracoesDoCadastro();
       const daAtracao = atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(atracao)) : null;
       return json(res, 200, {
@@ -9859,8 +9849,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const agora = relogio();
     const periodo = periodoDoPedido(url.searchParams, diaEmSaoPaulo(agora));
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-    const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
     const campanhasDe = campanhas.porProducao();
     const itens = producoes.candidatasDaApi(margemDaConsulta(periodo)).flatMap((id) => {
       const j = producoes.naJanela(id);
@@ -9870,7 +9858,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           producao: j.producao,
           meta: j.meta,
           artes: artesDaCopia(id, j).map((a) => ({ nome: a.nome, feita: a.feita, fogo: a.fogo, ia: a.ia })),
-          atracao: producoes.umaNaTela(id, atracaoDaClaquete)?.atracao ?? '',
+          atracao: producoes.umaNaTela(id)?.atracao ?? '',
           eventos: producoes.linhaDoTempo({ producao: id }).eventos,
           // as campanhas da Produção (#178), a primeira ligada primeiro
           campanhas: campanhasDe(id).map((c) => ({ id: c.id, nome: c.nome })),
@@ -10279,9 +10267,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
-    const [caminhosDosCards, programasLidos, cadastro, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
+    const [caminhosDosCards, cadastro, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
       card ? medir('caminhos', geracao.caminhosDaArte.dosCards([card])) : null,
-      medir('vocabulario', vocabulario.ler().catch(() => null)),
       medir('atracoes', atracoesDoCadastro()),
       eu?.email ? medir('quemE', areas.quemE(eu.email, cadastros).catch(() => null)) : null,
       medir('pastasConhecidas', geracao.caminhosDaArte.pastasConhecidas()),
@@ -10291,11 +10278,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o card aberto universal (#233): a Produção como o card da tela (a Pauta abre o mesmo card só pelo id), as pastas
     // da atração (o output e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
     // linhas da Pauta em que ela está (a Edição e editor) e as pessoas (o e-mail e o papel do balão de cada uma)
-    const programas = programasLidos?.programas ?? [];
-    const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
     // a arquivada (o card arquivado no Trello: o entregue da semana na Agenda da Fila) também abre, com o card dela: sem
     // ele, o card aberto ficava para sempre no "Lendo a Produção…"
-    const naTela = comAsVersoes(producoes.umaNaTela(id, atracaoDaClaquete) ?? semOQueEDaCampanha(producoes.daCampanha(id, atracaoDaClaquete)));
+    const naTela = comAsVersoes(producoes.umaNaTela(id) ?? semOQueEDaCampanha(producoes.daCampanha(id)));
     const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
     // #441: as pastas e a pauta da Produção, também juntas
     const [pastas, pautaLida] = await Promise.all([medir('pastas', pastasDaProducao(id, daAtracao)), naTela ? medir('pauta', pautaDasProducoes([naTela])).catch((e) => ({ erro: e })) : null]);
@@ -10409,8 +10394,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const j = producoes.naJanela(id);
     if (!j) return null;
     const { producao: p, artes } = j;
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-    const card = comAsVersoes(producoes.umaNaTela(p.id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+    const card = comAsVersoes(producoes.umaNaTela(p.id));
     const nome = padeiro.designer ? designerDoPadeiro(padeiro).nome : '';
     // o filme (como o `fil` da lista): o do cadastro ou só o título
     const ehFilme = !!(p.filmeId || p.filmeTitulo);
@@ -10572,8 +10556,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/padeiro/producoes' && req.method === 'GET') {
       const p = padeiroLigado(req, res);
       if (!p) return;
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const lista = producoes.paraOPadeiro((claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      const lista = producoes.paraOPadeiro();
       const [cadastro, projetos] = await Promise.all([atracoesDoCadastro(), projetosDosFilmes(lista.filter((c) => c.fil).map((c) => c.filme))]);
       // #153: se a pessoa da chave está na Produção, como na rota da Produção (a aba "Minhas" sem ler uma a uma)
       const nome = nomeComparavel(designerDoPadeiro(p).nome);
@@ -10582,7 +10565,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // filme que o `atr` mostra) e se é o card do próprio filme, como o card aberto
       const doCard = (c) => {
         if (!c.fil) return { atracao: c.atr, daPrevia: false };
-        const naTela = producoes.umaNaTela(c.producao, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+        const naTela = producoes.umaNaTela(c.producao);
         return { atracao: naTela?.atracao ?? '', daPrevia: !!naTela?.daPrevia };
       };
       return json(res, 200, { trello: lista.map((c) => ({ ...c, comVoce: comVoce(c), ...prontoParaAbrir({ ...doCard(c), filme: c.filme, ehFilme: c.fil }, { cadastro, projetos }) })) });
@@ -10763,9 +10746,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.warn(`[padeiro] não li o Postgres do Teable para o índice do buscar: ${e instanceof Error ? e.message : e}`);
       throw indisponivel('o banco de dados não respondeu.');
     });
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
     const desde = new Date(Date.now() - DIAS_DO_TRELLO * 86_400_000).toISOString();
-    const lista = producoes.noIndice(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+    const lista = producoes.noIndice(desde);
     return montarIndice({ teams: doTeable.teams, trello: doTrello(lista, lido.atracoes), atracoes: dasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)), filmes: doTeable.filmes });
   }
 
