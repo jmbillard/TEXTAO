@@ -8,6 +8,7 @@
    correção aplicada (o que era e o que ficou) fica no SQLite (registro-de-correcoes.mjs); o desfazer daqui confere
    "mudou desde então" e grava o valor antigo de volta. */
 
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { ForaDaPauta, motivoSemOPostgres, nomesDoPg } from './pauta.mjs';
 import { linhaDaPauta } from '../src/modelo/pauta.ts';
@@ -132,17 +133,14 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
   /** Um pedido à API do Teable, na tabela da pauta; null é 404 (a linha não existe). */
   async function pedir(metodo, registro, corpo) {
     const { url, token, tabela } = doTeable();
-    const r = await buscar(`${url}/api/table/${encodeURIComponent(tabela.id)}/record/${encodeURIComponent(registro)}${metodo === 'GET' ? '?fieldKeyType=name' : ''}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api/table/${encodeURIComponent(tabela.id)}/record/${encodeURIComponent(registro)}${metodo === 'GET' ? '?fieldKeyType=name' : ''}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: AbortSignal.timeout(15_000),
-    });
+    }, '[correcoes]');
     if (r.status === 404) return null;
-    if (!r.ok) {
-      console.warn(`[correcoes] o Teable respondeu ${r.status}`);
-      throw new Error(r.status === 401 || r.status === 403 ? 'o PROMeiro não tem permissão para gravar na pauta, fale com o administrador' : 'o banco de dados não respondeu, tente de novo em instantes');
-    }
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar na pauta, fale com o administrador') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
   const gravarClaquete = (registro, claquete) => pedir('PATCH', registro, { fieldKeyType: 'name', typecast: true, record: { fields: { claquete } } });

@@ -5,6 +5,7 @@
    Tudo o que é ID do quadro e das tabelas vem do ambiente: este repositório é público. */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { erroDoBanco, respostaParaOLog } from './banco-de-dados.mjs';
 import { abrirPg, nomeLimpoPg, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { TABELAS_DO_TEABLE } from '../src/modelo/tabelasDoTeable.ts';
@@ -531,8 +532,8 @@ export function criarTrello(env, deps = {}) {
 
   /** O erro que a tela lê quando o banco recusa; o que ele respondeu fica no log. */
   async function recusaDoBanco(r, oque) {
-    console.warn(`[teable] ${r.status} ${oque}: ${String((await r.text?.().catch(() => '')) ?? '').slice(0, 160)}`);
-    return new Error('O banco de dados não aceitou a gravação. Tente de novo em instantes.');
+    console.warn(`[teable] ${oque}: ${await respostaParaOLog(r, c.teable.token)}`);
+    return new Error(erroDoBanco(r.status).recusa ? 'O banco de dados não aceitou a gravação. Fale com o administrador.' : 'O banco de dados não respondeu. Tente de novo em instantes.');
   }
 
   async function teableAtualizar(tabelaId, recId, campos) {

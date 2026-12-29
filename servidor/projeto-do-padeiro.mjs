@@ -19,6 +19,7 @@
  * A resposta é a mesma do fluxo: sempre 200 { itens: [{ codigo, texto }] }, um item por passo, e o que falhou vira o
  * item `erro`, com o motivo. Nada aqui lança por causa do Teable ou do Trello.
  */
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const txt = (v) => (v === undefined || v === null || typeof v === 'object' ? '' : String(v)).replace(/\s+/g, ' ').trim();
@@ -123,16 +124,13 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
     const url = String(env.TEABLE_URL ?? '').trim().replace(/\/+$/, '');
     const token = String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim();
     if (!url || !token) throw new Error('o banco de dados não está configurado');
-    const r = await buscar(`${url}/api${caminho}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(15_000),
-    });
-    if (!r.ok) {
-      console.warn(`[padeiro] o Teable respondeu HTTP ${r.status}`);
-      throw new Error(r.status === 401 || r.status === 403 ? 'o PROMeiro não tem permissão para gravar no banco de dados' : 'o banco de dados não aceitou');
-    }
+    }, '[padeiro]');
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar no banco de dados') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
   const idDaTabela = (env, nome) => String(env.tabelas?.[nome]?.id ?? '');

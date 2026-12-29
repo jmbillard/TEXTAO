@@ -17,6 +17,7 @@
  * Lê pelo Postgres do Teable (só leitura) e grava pela API (TEABLE_TOKEN). A data de modificação de cada linha
  * (__last_modified_time, que o Teable mantém em toda tabela) diz se alguém mexeu nela depois de uma importação.
  */
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { acervoDaAtracao } from './cadastros.mjs';
 import { avisosDaImportacao, classificar, pastaMaisComum } from './importacao-do-acervo.mjs';
@@ -29,6 +30,9 @@ import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /** A arte do jeito de comparar: sem acento, sem caixa, sem pontuação nas pontas, espaços simples. */
 const SEM_RESPOSTA = 'O banco de dados não respondeu. Tente de novo em instantes.';
+const NAO_ACEITOU = 'O banco de dados não aceitou a gravação. Fale com o administrador.';
+/** A frase para a resposta com erro (`status` 0: sem resposta). */
+const daFalha = (status) => new Error(erroDoBanco(status).recusa ? NAO_ACEITOU : SEM_RESPOSTA);
 const SEM_ACERVO = 'O acervo de artes não está configurado. Fale com o administrador.';
 
 export const chaveDeArte = (texto) => chaveDoTexto(String(texto ?? ''));
@@ -285,16 +289,15 @@ export function criarAcervo(env, deps = {}) {
   }
 
   async function teable(metodo, caminho, corpo) {
-    const r = await buscar(`${api.url}/api/table/${encodeURIComponent(api.tabela)}/record${caminho}`, {
+    const r = await pedirAoBanco(buscar, `${api.url}/api/table/${encodeURIComponent(api.tabela)}/record${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${api.token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       ...(corpo ? { body: JSON.stringify(corpo) } : {}),
       signal: AbortSignal.timeout(20_000),
+    }, '[acervo]').catch(() => {
+      throw daFalha(0);
     });
-    if (!r.ok) {
-      console.warn(`[acervo] o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
-      throw new Error(SEM_RESPOSTA);
-    }
+    if (!r.ok) throw daFalha(r.status);
     return r.json().catch(() => ({}));
   }
 
@@ -360,11 +363,10 @@ export function criarAcervo(env, deps = {}) {
 
   /** As opções do campo tipo do acervo (as siglas), lidas na hora pela API: a importação só grava um tipo daqui. */
   async function tiposDoAcervo() {
-    const r = await buscar(`${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) });
-    if (!r.ok) {
-      console.warn(`[acervo] o Teable respondeu ${r.status} nos campos da tabela`);
-      throw new Error(SEM_RESPOSTA);
-    }
+    const r = await pedirAoBanco(buscar, `${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) }, '[acervo] nos campos da tabela:').catch(() => {
+      throw daFalha(0);
+    });
+    if (!r.ok) throw daFalha(r.status);
     const campos = await r.json();
     const tipo = (Array.isArray(campos) ? campos : []).find((c) => c?.name === 'tipo');
     return (tipo?.options?.choices ?? []).map((c) => String(c?.name ?? '')).filter(Boolean);
@@ -586,7 +588,7 @@ export function criarAcervo(env, deps = {}) {
           delete lote.erro;
         } catch (e) {
           lote.estado = 'falhou';
-          lote.erro = e instanceof Error ? e.message : String(e);
+          lote.erro = (e instanceof Error ? e.message : String(e)).replace(/\.$/, '');
           await anotar(registro);
           const feitos = registro.lotes.filter((l) => l.estado === 'gravado').length;
           throw Object.assign(new Error(`A gravação parou no lote ${i + 1} de ${registro.lotes.length} (${lote.erro}). ${feitos ? `${feitos === 1 ? 'O lote anterior ficou gravado' : `Os ${feitos} lotes anteriores ficaram gravados`}: dá para desfazer ou retomar em Importações, na ficha.` : 'Dá para retomar ou desfazer em Importações, na ficha.'}`), { interrompida: true });

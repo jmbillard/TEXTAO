@@ -151,6 +151,17 @@ describe('aplicar as marcadas', () => {
     expect(fora.certas).toEqual([]);
   });
 
+  it('a recusa diz que o banco não aceitou e não manda repetir; sem resposta, manda tentar de novo', async () => {
+    const { chefe, teable } = await comServidor();
+    const p = await propostas(chefe);
+    const motivo = async () => (await ler<Aplicacao>(await chefe('/api/correcoes/pauta/aplicar', { propostas: marcadas(p, ['recC2']) }))).falhas[0].texto;
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 422 : false);
+    expect(await motivo()).toBe('Não gravei na pauta: o banco de dados não aceitou a gravação, fale com o administrador.');
+    teable.estado.falhar = null;
+    teable.estado.fora = true;
+    expect(await motivo()).toBe('Não gravei na pauta: o banco de dados não respondeu, tente de novo em instantes.');
+  });
+
   it('o (M) espera a fórmula nova da key do Teable: a proposta vem marcada e não é gravada', async () => {
     const { chefe, da } = await comServidor();
     const p = await propostas(chefe);

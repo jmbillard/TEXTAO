@@ -17,6 +17,7 @@
    Desde o #432 (ADR 0013), com o cadastro do PROMeiro (`cadastro`), as fichas e as keys das atrações são gravadas
    nele, que copia para o Teable conectado; sem o Teable, juntar funciona só com elas (e as regras). O acervo, os
    roteiros e os filmes continuam no Teable, ligados pelo id da ficha lá. */
+import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { vinculos } from './acervo.mjs';
 // os campos que não se gravam ao recriar a ficha: os calculados, os vínculos (religados à parte) e os anexos
 import { NAO_EDITAVEIS as NAO_GRAVAVEIS } from './cadastros.mjs';
@@ -100,17 +101,14 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
 
   /** Um pedido à API do Teable numa tabela; null é 404 (o registro não existe). */
   async function pedir(metodo, tabela, caminho = '', corpo) {
-    const r = await buscar(`${url}/api/table/${encodeURIComponent(idDa(tabela))}/${caminho}`, {
+    const r = await pedirAoBanco(buscar, `${url}/api/table/${encodeURIComponent(idDa(tabela))}/${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: AbortSignal.timeout(20_000),
-    });
+    }, `[juntar] em ${tabela}:`);
     if (r.status === 404) return null;
-    if (!r.ok) {
-      console.warn(`[juntar] o Teable respondeu ${r.status} em ${tabela}`);
-      throw new Error(r.status === 401 || r.status === 403 ? 'o PROMeiro não tem permissão para gravar no banco de dados, fale com o administrador' : 'o banco de dados não respondeu, tente de novo em instantes');
-    }
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar no banco de dados, fale com o administrador') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }
   /** Um registro como a API do Teable devolve ({ id, fields }); null quando não existe. */

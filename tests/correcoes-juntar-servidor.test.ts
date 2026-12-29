@@ -148,6 +148,20 @@ describe('a falha no meio', () => {
     expect(ligadoA(da('ARTE_producao', 'recProd2')!.fields.atracao)).toEqual(['recAtr2']);
     expect(da('atracoes', 'recAtr2')).toBeDefined();
   });
+
+  it.each<[string, number | 'fora', RegExp]>([
+    ['recusou', 422, /: o banco de dados não aceitou a gravação, fale com o administrador\./],
+    ['falhou por dentro', 503, /: o banco de dados não respondeu, tente de novo em instantes\./],
+    ['não respondeu', 'fora', /: o banco de dados não respondeu, tente de novo em instantes\./],
+  ])('quando o banco %s, a frase diz isso', async (_, como, frase) => {
+    const { chefe, teable } = await comServidor();
+    teable.estado.falhar = (metodo: string, caminho: string) => {
+      if (metodo !== 'PATCH' || caminho !== TABELA('exibicoes')) return false;
+      if (como === 'fora') throw new Error('fetch failed');
+      return como;
+    };
+    expect((await corpoDe<{ erro: string }>(await juntar(chefe), 502)).erro).toMatch(frase);
+  });
 });
 
 describe('desfazer a junção', () => {

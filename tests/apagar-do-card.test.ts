@@ -199,7 +199,7 @@ describe('a linha da produção da arte que já sumiu do Teable', () => {
 
   it('o 404 conta como tirada (o n8n tirou quando o card saiu do Trello); o resto continua erro', async () => {
     await expect(com(404).apagarLinhaDaProducao('recSai')).resolves.toBeUndefined();
-    await expect(com(500).apagarLinhaDaProducao('recSai')).rejects.toThrow('O banco de dados não aceitou a gravação.');
+    await expect(com(500).apagarLinhaDaProducao('recSai')).rejects.toThrow('O banco de dados não respondeu.');
   });
 
   it('o card que já sumiu do Trello (404) conta como apagado; o resto continua erro', async () => {

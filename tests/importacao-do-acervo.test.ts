@@ -1067,7 +1067,7 @@ describe('o histórico das importações e o desfazer (#61)', () => {
       const r = await gravar(como, csv('RDP - PLATEIA.mov') + '\n' + muitas(230).split('\n').slice(1).join('\n'));
       expect(r.status).toBe(502);
       const { erro, importacao } = await r.json();
-      expect(erro).toBe('A gravação parou no lote 2 de 4 (The operation was aborted due to timeout). O lote anterior ficou gravado: dá para desfazer ou retomar em Importações, na ficha.');
+      expect(erro).toBe('A gravação parou no lote 2 de 4 (O banco de dados não respondeu. Tente de novo em instantes). O lote anterior ficou gravado: dá para desfazer ou retomar em Importações, na ficha.');
       expect(teable.linhas.length).toBe(5 + 100);
       expect((await historico(como))[0]).toMatchObject({ id: importacao, estado: 'interrompida', novas: 230, criadas: 100, ganharamTipo: 1, podeDesfazer: true, podeRetomar: true });
       teable.falharNo(0);
