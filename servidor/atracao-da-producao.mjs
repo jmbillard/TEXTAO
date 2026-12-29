@@ -45,13 +45,12 @@ const tituloDoFilme = (l) => String(l.filme_titulo ?? '').trim();
 
 /**
  * A leitura da atração com uma lista de atrações, que não muda depois de criada.
- * @param daClaquete (claquete) => nome, ou ''
- * @param programas a lista de atrações
- * @returns { da(linha) → { nome, vemDe: 'escolhida' | 'roteiro' | 'claquete' | 'filme' | null }, daClaquete, keysDe(nome) →
- *   as keys da atração }. A `linha` da Produção tem `atracao`, `claquete`, `filme_titulo` e a meta do Roteiro
- *   (`roteiro_meta`, ou o `programa` já lido)
+ * @returns { da(linha) → { nome, vemDe: 'escolhida' | 'roteiro' | 'claquete' | 'filme' | null }, daClaquete(texto) → o nome
+ *   ou '', para quem não tem Produção, keysDe(nome) → as keys da atração }. A `linha` da Produção tem `atracao`,
+ *   `claquete`, `filme_titulo` e a meta do Roteiro (`roteiro_meta`, ou o `programa` já lido)
  */
-export function leituraDaAtracao(daClaquete, programas = []) {
+function leituraCom(programas, pracas) {
+  const daClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
   function da(l) {
     if (l.atracao != null) return { nome: l.atracao, vemDe: 'escolhida' };
     const programa = programaDe(l);
@@ -74,9 +73,10 @@ export const atrDoPadeiro = (l, leitura) => l.atracao ?? (programaDe(l) || titul
  * troca as praças e o vocabulário inteiros.
  * @param programas () => [{ nome, chaves }], síncrona
  * @param pracas () => as praças da Configuração
- * @returns { comoAgora() → a leitura (`leituraDaAtracao`) }: a mesma enquanto a lista e as praças forem iguais, para a
+ * @returns { comoAgora() → a leitura (`leituraCom`) }: a mesma enquanto a lista e as praças forem iguais, para a
  *   claquete já lida não ser interpretada de novo. Cada listagem pega a leitura uma vez, e não uma por linha: dentro de
- *   uma transação o cadastro é relido a cada `comoAgora()`
+ *   uma transação o cadastro é relido a cada `comoAgora()`. Renomear, juntar e separar fichas usam a leitura de antes da
+ *   transação: lá dentro a ficha já mudou, e a leitura nova não acha o nome de antes
  */
 export function criarAtracaoDaProducao({ programas, pracas } = {}) {
   if (typeof programas !== 'function' || typeof pracas !== 'function') throw new TypeError('A atração da Produção precisa das funções `programas` e `pracas`.');
@@ -104,7 +104,7 @@ export function criarAtracaoDaProducao({ programas, pracas } = {}) {
           return guardada.leitura;
         }
       }
-      guardada = { lida, programas: lida, pracas: dasPracas, leitura: leituraDaAtracao((claquete) => atracaoPelaClaquete(claquete, lida, dasPracas), lida) };
+      guardada = { lida, programas: lida, pracas: dasPracas, leitura: leituraCom(lida, dasPracas) };
       return guardada.leitura;
     },
   };

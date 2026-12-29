@@ -91,12 +91,13 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
    * @param outras os nomes das outras fichas
    * @param categoria a da ficha
    * @param so { lugar: [ids] }: só estes (o desfazer de uma junção)
+   * @param leitura a da atração (servidor/atracao-da-producao.mjs, `comoAgora()`), tirada antes da transação
    * @param menos { lugar: [ids] }: estes ficam (o que já tinha o nome antes da ficha)
    * @returns { foram: { lugar: [ids], cards, filme }, jaTinham: { lugar: [ids] }, abertos: () => void } : `cards`, os que
    *   ganharam o evento; `filme`, os que mostravam a atração pelo título do filme e passaram a ter a escolhida;
    *   `abertos` acerta os roteiros abertos agora, e só roda com a transação fechada
    */
-  function trocar({ de, para, outras = [], categoria = '', so = null, menos = null, quem, atracaoDaClaquete = () => '' }) {
+  function trocar({ de, para, outras = [], categoria = '', so = null, menos = null, quem, leitura }) {
     const ehDela = ehAAtracao(de, outras);
     const ehDoNovo = nomeComparavel(de) === nomeComparavel(para) ? () => false : ehAAtracao(para, outras);
     const fica = (lugar, id) => !!menos?.[lugar]?.includes(id);
@@ -107,7 +108,7 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
       filme: () => ehDeFilmes(categoria),
       claquete: (c) => vai('cards', c.id),
     };
-    const cards = producoes.comAAtracao(ehDela, atracaoDaClaquete).filter((c) => c.nome !== para && acompanha[c.vemDe](c));
+    const cards = producoes.comAAtracao(ehDela, leitura).filter((c) => c.nome !== para && acompanha[c.vemDe](c));
     const foram = {};
     const jaTinham = {};
     for (const { lugar, ler, gravar } of lugares) {
@@ -132,12 +133,12 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
      * A ficha mudou de nome, na mesma transação da gravação dela. Voltar ao nome de antes desfaz a última troca.
      * @returns o que falta fazer depois de fechar a transação
      */
-    renomear({ ficha, de, para, outras, categoria, quem, atracaoDaClaquete }) {
+    renomear({ ficha, de, para, outras, categoria, quem, leitura }) {
       anotarTroca('renomeou', de, para);
       const ultima = q.ultima.get(ficha);
       if (ultima?.de === para && ultima.para === de) {
         const { jaTinham, filme, apagadas } = JSON.parse(ultima.volta);
-        const r = trocar({ de, para, outras, categoria, menos: jaTinham, quem, atracaoDaClaquete });
+        const r = trocar({ de, para, outras, categoria, menos: jaTinham, quem, leitura });
         soltar(filme, para);
         regras.passar(de, para, { menos: jaTinham.regras });
         regras.voltar({ apagadas }, para);
@@ -145,7 +146,7 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
         return r.abertos;
       }
       const jaTinhamAsRegras = regras.lista(para).map((r) => r.id);
-      const { foram, jaTinham, abertos } = trocar({ de, para, outras, categoria, quem, atracaoDaClaquete });
+      const { foram, jaTinham, abertos } = trocar({ de, para, outras, categoria, quem, leitura });
       const { apagadas } = regras.passar(de, para);
       q.guardar.run(ficha, de, para, JSON.stringify({ jaTinham: { ...jaTinham, regras: jaTinhamAsRegras }, filme: foram.filme, apagadas }), quem.email, new Date().toISOString());
       return abertos;
@@ -156,22 +157,22 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
      * @param fichas os nomes de todas as fichas de antes da junção
      * @returns [{ de, foram }], o que `separar` desfaz
      */
-    juntar({ juntadas, para, fichas, quem, atracaoDaClaquete }) {
+    juntar({ juntadas, para, fichas, quem, leitura }) {
       const feitas = tudoOuNada(db, () => juntadas.filter((f) => f.nome !== para).map(({ nome: de, categoria }) => {
         anotarTroca('juntou', de, para);
-        return { de, ...trocar({ de, para, outras: fichas.filter((n) => n !== de), categoria, quem, atracaoDaClaquete }) };
+        return { de, ...trocar({ de, para, outras: fichas.filter((n) => n !== de), categoria, quem, leitura }) };
       }));
       for (const f of feitas) f.abertos();
       return feitas.map(({ de, foram }) => ({ de, foram }));
     },
     /**
      * Desfaz o `juntar`: volta ao nome de antes só o que tinha passado e ainda está com o nome final.
-     * @param atracaoDaClaquete a leitura de antes de desfazer
+     * @param leitura a da atração (servidor/atracao-da-producao.mjs), de antes de desfazer
      */
-    separar({ trocas, de, quem, atracaoDaClaquete }) {
+    separar({ trocas, de, quem, leitura }) {
       const feitas = tudoOuNada(db, () =>
         [...trocas].reverse().map((t) => {
-          const r = trocar({ de, para: t.de, so: t.foram, quem, atracaoDaClaquete });
+          const r = trocar({ de, para: t.de, so: t.foram, quem, leitura });
           soltar(t.foram.filme, de);
           q.tirarJuncao.run(t.de);
           anotarTroca('separou', de, t.de);

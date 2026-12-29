@@ -1042,7 +1042,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // as Produções pela atração do Roteiro ou pela key da claquete, com as keys destas fichas
     const programas = lido.atracoes.map((a) => ({ nome: a.nome, chaves: a.keys.map((k) => k.key) }));
     const artes = acervo.ligado ? await acervo.totaisPorFicha().catch((e) => (console.warn(`[correcoes] não li o acervo: ${e instanceof Error ? e.message : e}`), null)) : null;
-    const contas = { artes, producoes: producoes.porAtracao((claquete) => atracaoPelaClaquete(claquete, programas, pracas)), regras: regrasDaAtracao.porAtracao() };
+    const contas = { artes, producoes: producoes.porAtracao(criarAtracaoDaProducao({ programas: () => programas, pracas: () => pracas }).comoAgora()), regras: regrasDaAtracao.porAtracao() };
     // ?busca= (#277): só os grupos com uma ficha que casa
     return json(res, 200, atracoesParecidas.grupos(fichas, contas, pagina, termoDaBusca(busca.get('busca'))));
   }
@@ -1077,7 +1077,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const outra = lido.atracoes.find((a) => !ids.includes(a.id) && a.nome.toLowerCase() === nome.toLowerCase());
       if (outra) return json(res, 409, { erro: `${outra.nome} é o nome de outra atração.` });
       const doGrupo = (id) => lido.atracoes.find((a) => a.id === id);
-      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes, fichas: fichas.map((f) => f.nome), quem: porDe(eu), atracaoDaClaquete: await atracaoDaClaqueteAgora() });
+      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes, fichas: fichas.map((f) => f.nome), quem: porDe(eu), leitura: atracaoDaProducao.comoAgora() });
       await depoisDeJuntar();
       // a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica (#516)
       if (r.ok) for (const id of ids) if (id !== corpo.fica) imagensDasAtracoes.passar(id, corpo.fica);
@@ -1148,7 +1148,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     desfazedores: {
       [TIPO_DA_PAUTA]: (c) => geracao.correcoes.desfazer(c),
       [TIPO_DAS_ATRACOES]: async (c, por) => {
-        const r = await geracao.juntarAtracoes.desfazer(c, { quem: { email: por, nome: nomeDaPessoa(por) }, atracaoDaClaquete: await atracaoDaClaqueteAgora() });
+        const r = await geracao.juntarAtracoes.desfazer(c, { quem: { email: por, nome: nomeDaPessoa(por) }, leitura: atracaoDaProducao.comoAgora() });
         await depoisDeJuntar();
         return r;
       },
@@ -3174,11 +3174,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * com o Teable e a linha do tempo) e os roteiros voltam ao programa de antes. Um roteiro que aponta para a atração e
    * não foi anotado (gravado por outro caminho) fica sem atração: ela não existia antes do cadastro.
    */
-  /** A leitura da atração pela claquete (`atracaoPelaClaquete`) com o vocabulário de agora. */
-  async function atracaoDaClaqueteAgora() {
-    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-    return (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
-  }
   /**
    * Liga (ou desliga, com '', ou volta à de antes de escolher, com null) a atração de uma Produção, como o card aberto
    * (#160): o Teable, o evento na linha do tempo e o card. A Produção que ganha uma atração recém-cadastrada fica anotada
@@ -6409,9 +6404,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const corpo = (await lerCorpo(req)) ?? {};
         if (!('acervo' in corpo)) {
           // a ficha da atração (#220): o nome, a categoria e as pastas da área de quem muda
-          const atracaoDaClaquete = corpo.nome === undefined ? null : await atracaoDaClaqueteAgora();
+          const leitura = atracaoDaProducao.comoAgora();
           const aoRenomear = ({ de, para, outras, categoria }) => {
-            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, categoria, quem: porDe(eu), atracaoDaClaquete });
+            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, categoria, quem: porDe(eu), leitura });
             return () => {
               abertos();
               cadastrosDesfaziveis.renomeou(id, de, para);

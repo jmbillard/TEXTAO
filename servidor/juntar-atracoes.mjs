@@ -227,10 +227,10 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
    * Junta as fichas: `saem` passam para `fica`, que fica com o nome `nome`.
    * @param fica, saem as fichas dos cadastros de agora ({ id, nome, keys: [{ id }] })
    * @param registro o registro das correções (registrar)
-   * @param fichas os nomes de todas as fichas de agora; quem { email, nome }; atracaoDaClaquete a leitura de antes de juntar
+   * @param fichas os nomes de todas as fichas de agora; quem { email, nome }; leitura a da atração, de antes de juntar
    * @returns { ok, registro, resumo, passaram } | { erro, naoDesfeito }
    */
-  async function juntar({ fica, saem, nome, por, registro, fichas, quem, atracaoDaClaquete }) {
+  async function juntar({ fica, saem, nome, por, registro, fichas, quem, leitura }) {
     let nosCards = [];
     const copias = [];
     const regrasDaFica = { movidas: [], apagadas: [] };
@@ -277,7 +277,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       {
         nome: 'passar os cards para o nome final',
         fazer: async () => {
-          nosCards = nomes().juntar({ juntadas: [...saem, fica], para: nome, fichas, quem, atracaoDaClaquete });
+          nosCards = nomes().juntar({ juntadas: [...saem, fica], para: nome, fichas, quem, leitura });
         },
       },
     ];
@@ -305,9 +305,9 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
    * O desfazer de uma junção (o do registro): a ficha que ficou tem de existir e estar com o nome final; então cada
    * ficha que saiu é recriada a partir da cópia, o que tinha passado (e ainda está na que ficou) volta a ela, e a que
    * ficou volta ao nome de antes. As regras voltam por último.
-   * @param atracaoDaClaquete a leitura de antes de desfazer @returns null (desfeita) ou { motivo, texto }
+   * @param leitura a da atração, de antes de desfazer @returns null (desfeita) ou { motivo, texto }
    */
-  async function desfazer(c, { quem, atracaoDaClaquete }) {
+  async function desfazer(c, { quem, leitura }) {
     const pode = escrita();
     if (!pode.pode) return { motivo: 'base', texto: pode.aviso };
     const atual = await registroDe('atracoes', c.alvo);
@@ -337,7 +337,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       },
       {
         nome: 'devolver o nome dos cards',
-        fazer: async () => nomes().separar({ trocas: c.detalhes.nosCards ?? [], de: c.depois.nome, quem, atracaoDaClaquete }),
+        fazer: async () => nomes().separar({ trocas: c.detalhes.nosCards ?? [], de: c.depois.nome, quem, leitura }),
       },
     ]);
     if (falhou) return { motivo: 'erro', texto: `Não desfiz: ${falhou.erro}.${falhou.naoDesfeito.length ? ` Não consegui voltar: ${falhou.naoDesfeito.join('; ')}.` : ''}` };

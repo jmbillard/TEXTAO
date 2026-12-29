@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { atracaoPelaClaquete, criarAtracaoDaProducao } from '../servidor/atracao-da-producao.mjs';
+import { criarAtracaoDaProducao } from '../servidor/atracao-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete';
@@ -64,11 +64,11 @@ const DESDE = new Date(Date.now() - 30 * 86_400_000).toISOString();
 const linhas: Linha[] = [];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let producoes: any;
-const daClaquete = (claquete: string) => atracaoPelaClaquete(claquete, PROGRAMAS, PRACAS_DE_FABRICA);
+const atracao = criarAtracaoDaProducao({ programas: () => PROGRAMAS, pracas: () => PRACAS_DE_FABRICA });
 
 beforeAll(() => {
   const db = abrirBanco(':memory:');
-  producoes = criarProducoes(db, { atracao: criarAtracaoDaProducao({ programas: () => PROGRAMAS, pracas: () => PRACAS_DE_FABRICA }) });
+  producoes = criarProducoes(db, { atracao });
   const roteiro = db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'a@exemplo.com', 'A', ?, '{}', ?, ?)");
   const producao = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, atracao, filme_titulo, roteiro_id, arquivada, prazo_em, entrada_em, entrega_em, criada_em, atualizada_em) VALUES (?, ?, 'SP', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
   // com o prazo definido, nenhuma leitura calcula o prazo sugerido
@@ -107,19 +107,19 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
   });
 
   it('a tela de Produções, uma só, várias e o pedido avulso', () => {
-    confereNaTela(producoes.naTela(DESDE, daClaquete));
+    confereNaTela(producoes.naTela(DESDE));
     const ids = linhas.map((l) => l.id);
-    confereNaTela(ids.map((id) => producoes.umaNaTela(id, daClaquete)).filter(Boolean));
-    confereNaTela([...producoes.variasNaTela(ids, daClaquete).values()]);
-    confereNaTela(producoes.paraOPedido(DESDE, EM.slice(0, 10), daClaquete));
+    confereNaTela(ids.map((id) => producoes.umaNaTela(id)).filter(Boolean));
+    confereNaTela([...producoes.variasNaTela(ids).values()]);
+    confereNaTela(producoes.paraOPedido(DESDE, EM.slice(0, 10)));
   });
 
   it('a página da campanha, também a arquivada', () => {
-    confereNaTela(linhas.map((l) => producoes.daCampanha(l.id, daClaquete)), () => true);
+    confereNaTela(linhas.map((l) => producoes.daCampanha(l.id)), () => true);
   });
 
   it('a Agenda da Fila', () => {
-    const { cards } = producoes.naAgenda({ de: '2000-01-01', ate: '2999-12-31', criterio: 'entrada', atracaoDaClaquete: daClaquete });
+    const { cards } = producoes.naAgenda({ de: '2000-01-01', ate: '2999-12-31', criterio: 'entrada' });
     confereNaTela(cards.map((c: { andamento: { card: Record<string, unknown> } }) => c.andamento.card));
   });
 
@@ -130,40 +130,37 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
         const texto = [l.claquete, naTelaAntiga(l), l.meta?.includes('Rui') ? 'Rui Inventado' : ''].join(' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/);
         return !l.arquivada && palavras.every((p) => texto.some((t) => t.startsWith(p)));
       };
-      const { cards, total } = producoes.naBusca(termo, { porPagina: 10_000, atracaoDaClaquete: daClaquete });
+      const { cards, total } = producoes.naBusca(termo, { porPagina: 10_000 });
       expect(total, termo).toBeGreaterThan(0);
       confereNaTela(cards, bate);
     }
   });
 
   it('a Pauta', () => {
-    confereNaTela(producoes.naPauta(DESDE, daClaquete), () => true);
+    confereNaTela(producoes.naPauta(DESDE), () => true);
   });
 
-  it('quem não diz de onde ler a claquete recebe a mesma atração: a Pauta repartida, a pedida pelo id e a campanha', () => {
-    confereNaTela(producoes.naPauta(DESDE), () => true);
+  it('a Pauta repartida e a pedida pelo id', () => {
     confereNaTela(producoes.naPautaRepartida(DESDE), () => true);
     confereNaTela(producoes.naPautaPorId(linhas.map((l) => l.id)), () => true);
-    confereNaTela(linhas.map((l) => producoes.daCampanha(l.id)), () => true);
-    confereNaTela(producoes.naTela(DESDE));
   });
 
   it('as Pendências, com a escolhida à parte', () => {
-    const lista = producoes.dasPendencias(DESDE, daClaquete);
+    const lista = producoes.dasPendencias(DESDE);
     expect(lidas(lista)).toEqual(esperadas(naoArquivada, naTelaAntiga));
     expect(Object.fromEntries(lista.map((p: Record<string, unknown>) => [p.id, p.escolhida]))).toEqual(esperadas(naoArquivada, (l) => l.escolhida));
-    expect(lidas(linhas.map((l) => producoes.umaDasPendencias(l.id, daClaquete)))).toEqual(esperadas(() => true, naTelaAntiga));
+    expect(lidas(linhas.map((l) => producoes.umaDasPendencias(l.id)))).toEqual(esperadas(() => true, naTelaAntiga));
   });
 
   it('a lista do Padeiro e o índice do buscar, na ordem do Padeiro', () => {
-    expect(lidas(producoes.paraOPadeiro(daClaquete), 'atr', 'producao')).toEqual(esperadas((l) => !l.arquivada && l.etapa !== 'entregue', doPadeiroAntiga));
-    expect(lidas(producoes.noIndice(DESDE, daClaquete), 'atr', 'producao')).toEqual(esperadas(() => true, doPadeiroAntiga));
+    expect(lidas(producoes.paraOPadeiro(), 'atr', 'producao')).toEqual(esperadas((l) => !l.arquivada && l.etapa !== 'entregue', doPadeiroAntiga));
+    expect(lidas(producoes.noIndice(DESDE), 'atr', 'producao')).toEqual(esperadas(() => true, doPadeiroAntiga));
   });
 
   it('quem mostra a atração e de onde o nome vem (renomear, juntar e separar)', () => {
     for (const nome of ['Sessão Inventada', 'O Farol (2019)', 'Do Roteiro', 'Escolhida Inventada', 'Novela Inventada']) {
       const ehDela = (n: unknown) => String(n ?? '').trim() === nome;
-      const achadas = producoes.comAAtracao(ehDela, daClaquete);
+      const achadas = producoes.comAAtracao(ehDela, atracao.comoAgora());
       expect(achadas.length, nome).toBeGreaterThan(0);
       expect(Object.fromEntries(achadas.map((c: Record<string, unknown>) => [c.id, [c.nome, c.vemDe]]))).toEqual(esperadas((l) => ehDela(naTelaAntiga(l)), (l) => [naTelaAntiga(l), vemDeAntiga(l, ehDela)]));
     }
@@ -172,7 +169,7 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
   it('a contagem da Correção de grafia', () => {
     const conta: Record<string, number> = {};
     for (const nome of linhas.map(contadaAntiga).filter(Boolean)) conta[nome] = (conta[nome] ?? 0) + 1;
-    expect(producoes.porAtracao(daClaquete)).toEqual(conta);
+    expect(producoes.porAtracao(atracao.comoAgora())).toEqual(conta);
   });
 });
 

@@ -13,6 +13,8 @@ import { criarRegrasDaAtracao } from '../servidor/regras-da-atracao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
+import { criarAtracaoDaProducao } from '../servidor/atracao-da-producao.mjs';
+// @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
 /* Renomear a atração na ficha (Configuração › Atrações) muda o nome nos cards: a escolhida no card, a do roteiro, a dos
@@ -328,7 +330,7 @@ describe('renomear a atração na ficha', () => {
       await s.chamar('/api/roteiros/roteiro-aberto', salvamento(antigo), 'PUT');
       expect(s.programa('roteiro-aberto'), antigo).toEqual(['Marina Vales', 'Marina Vales']);
     }
-    expect(criarProducoes(s.db).umaNaTela('dele', () => '')?.atracao).toBe('Marina Vales');
+    expect(criarProducoes(s.db, { atracao: criarAtracaoDaProducao({ programas: () => [], pracas: () => [] }) }).umaNaTela('dele')?.atracao).toBe('Marina Vales');
   });
 
   it('o roteiro que passou para outra atração não ganha o nome novo da que mudou', async () => {
