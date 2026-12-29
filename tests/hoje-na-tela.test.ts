@@ -5,6 +5,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { medidasDaBarrinha } from '../src/ui/CargaNaBarra';
 import type { Permissao } from '../src/modelo/papeis';
 import type { LeituraDoHoje } from '../src/dados/armazenamento';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
@@ -121,7 +122,32 @@ describe('A equipe hoje: a carga na mesma escala', () => {
     expect(['Ana', 'Beto', 'Caio', 'Duda', 'Enzo'].map((n) => aVista(n).length)).toEqual([3, 2, 3, 1, 1]);
     for (const n of ['Ana', 'Beto', 'Caio', 'Duda', 'Enzo']) expect(Math.min(...aVista(n)), n).toBeGreaterThanOrEqual(4);
     expect(barra('Ana')).toBe(80);
-    // com pouca carga, o vão encolhe para a barrinha não parecer maior do que é
-    expect(barra('Caio')).toBeLessThan(15);
+    // do mesmo comprimento: três cards em três etapas não passam de cinco numa só
+    expect(['Beto', 'Caio', 'Duda', 'Enzo'].map(barra)).toEqual([14, 14, 14, 14]);
   });
+  it('com mais cards, a barrinha nunca é menor, em qualquer divisão e escala; cada etapa com card tem 4 px, e nada passa da trilha', () => {
+    const FOLGA = 1e-9;
+    const ruins: string[] = [];
+    for (let escala = 1; escala <= 80; escala++) {
+      let maiorDeAntes = 0;
+      for (let andamento = 1; andamento <= escala; andamento++) {
+        let [menor, maior] = [Infinity, 0];
+        for (let atrasadas = 0; atrasadas <= andamento; atrasadas++)
+          for (let produzindo = 0; produzindo <= andamento - atrasadas; produzindo++) {
+            const entrada = andamento - atrasadas - produzindo;
+            const { larguras, vao } = medidasDaBarrinha({ andamento, atrasadas, produzindo, entrada }, escala);
+            const [a, b, c] = larguras;
+            const comCard = +(atrasadas > 0) + +(produzindo > 0) + +(entrada > 0);
+            const comprimento = a + b + c + (comCard - 1) * vao;
+            menor = Math.min(menor, comprimento);
+            maior = Math.max(maior, comprimento);
+            const curta = (atrasadas > 0 && a < 4 - FOLGA) || (produzindo > 0 && b < 4 - FOLGA) || (entrada > 0 && c < 4 - FOLGA);
+            if (curta || comprimento > 80 + FOLGA) ruins.push(`${atrasadas}+${produzindo}+${entrada} na escala ${escala}: ${larguras}`);
+          }
+        if (menor < maiorDeAntes - FOLGA) ruins.push(`${andamento} cards na escala ${escala}: ${menor} px, menos que os ${maiorDeAntes} de ${andamento - 1}`);
+        maiorDeAntes = maior;
+      }
+    }
+    expect(ruins.slice(0, 5)).toEqual([]);
+  }, 60000);
 });

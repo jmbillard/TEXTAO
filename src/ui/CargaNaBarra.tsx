@@ -5,22 +5,23 @@ import { BolinhaDeEstado } from "./pecas";
 import { plural } from "./util";
 
 const PARTES = ["atrasadas", "produzindo", "entrada"] as const;
-/** A trilha da barrinha (a largura inteira), o vão entre as partes (até 1 px, quando não cabe) e o mínimo de uma parte com card, em px. */
+/** Em px: a trilha (a largura inteira), o comprimento mínimo da barrinha (três partes de 4 com vãos de 1), o vão entre as
+    partes (até 1, quando não cabe) e o mínimo de uma parte com card. */
 const TRILHA = 80;
+const BARRINHA_MINIMA = 14;
 const VAO = 5;
 const VAO_MINIMO = 1;
 const MINIMO = 4;
 
-/** A largura de cada parte e o vão entre elas, em px: a proporção da carga na `escala`, com os vãos saindo das partes. A
-    parte com card nunca fica abaixo do mínimo: o que ela ganha sai do vão e das outras, e a barrinha só cresce se nem os
-    mínimos couberem nela. */
-function medidasDaBarrinha(carga: CargaDosCards, escala: number): { larguras: number[]; vao: number } {
+/** A largura de cada parte e o vão entre elas, em px. O comprimento, com os vãos, é a proporção da carga na `escala`, com um
+    mínimo igual para todos, qualquer que seja a divisão: quem tem mais cards nunca tem a barrinha menor. Dentro dele, a
+    parte com card nunca fica abaixo do mínimo: o que ela ganha sai do vão e das outras. */
+export function medidasDaBarrinha(carga: CargaDosCards, escala: number): { larguras: number[]; vao: number } {
   const comCard = PARTES.filter((parte) => carga[parte] > 0);
-  const comprimento = (TRILHA * carga.andamento) / escala;
-  const minimos = comCard.length * MINIMO;
+  const comprimento = Math.max((TRILHA * carga.andamento) / escala, BARRINHA_MINIMA);
   const vaos = comCard.length - 1;
-  const vao = Math.min(VAO, Math.max(VAO_MINIMO, (comprimento - minimos) / Math.max(1, vaos)));
-  let espaco = Math.max(comprimento - vaos * vao, minimos);
+  const vao = Math.min(VAO, Math.max(VAO_MINIMO, (comprimento - comCard.length * MINIMO) / Math.max(1, vaos)));
+  let espaco = comprimento - vaos * vao;
   let cards = carga.andamento;
   const larguras = new Map<string, number>();
   // da menor para a maior: a que não chega ao mínimo fica nele, e o resto se reparte entre as que faltam
