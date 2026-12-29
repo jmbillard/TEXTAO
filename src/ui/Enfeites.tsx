@@ -114,7 +114,8 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
     const texto = camada.current?.querySelector('.contagem-mao-texto');
     if (texto && tema.faltam) texto.textContent = textoDaContagem(tema, texto.parentElement?.classList.contains('curta'));
   }, [tema]);
-  return <div ref={camada} className="enfeites" aria-hidden="true" data-tema={tema.tema} />;
+  // data-contagem: o dia 31 e o 1º levam o texto à mão, que no celular pede a linha embaixo do título (hoje.css)
+  return <div ref={camada} className="enfeites" aria-hidden="true" data-tema={tema.tema} data-contagem={tema.faltam || tema.anoNovo ? '' : undefined} />;
 }
 
 /* ---------- as medidas ---------- */
@@ -199,7 +200,7 @@ interface Medidas {
 
 /** A cabeça do Hoje (#310): o vão entre o título com a data e a ponta da direita, na linha do título; sem lugar nela (no
     celular), o vão embaixo do título. `linha` é o texto dessa linha (a data), para a contagem. */
-function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: number }) | null {
+function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: number; embaixo?: boolean }) | null {
   const cabeca = caixa(q('.hoje-cabeca'));
   const h1 = caixa(q('.hoje-cabeca h1'));
   if (!cabeca || !h1) return null;
@@ -211,7 +212,7 @@ function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: numb
   const x = cabeca.x + 4;
   const r = cabeca.r - 4;
   const vao = { x, r, w: r - x, y: h1.b, h: cabeca.b - h1.b, b: cabeca.b };
-  return vao.h < 12 || vao.w < 120 ? null : { ...vao, y: h1.b + 8, h: 16, b: h1.b + 24, linha: vao, teto: h1.b + 1 };
+  return vao.h < 12 || vao.w < 120 ? null : { ...vao, y: h1.b + 8, h: 16, b: h1.b + 24, linha: vao, teto: h1.b + 1, embaixo: true };
 }
 
 /** As margens vazias dos lados do arranjo do Hoje (#333), da barra do topo até o pé da página (com os grupos recolhidos,
@@ -401,11 +402,21 @@ function contagem(m: Medidas): number | null {
 }
 
 /** A cabeça do Hoje no Ano Novo (#319): no dia 31 a contagem (no dia 1º, o "2027!"), à direita da linha da data, e as
-    taças brindando logo antes dela (de 26 a 30, sozinhas na ponta da linha). */
+    taças brindando logo antes dela (de 26 a 30, sozinhas na ponta da linha). Sem lugar na linha do título (no celular),
+    as taças ficam na ponta direita dela, na folga que a cabeça guarda (hoje.css), e só a contagem vai embaixo. */
 function anoNovo(m: Medidas) {
-  const { celular, svg, tema } = m;
+  const { caixa, q, celular, svg, tema } = m;
   const comContagem = !!tema.faltam || !!tema.anoNovo;
   const inicioDaContagem = comContagem ? contagem(m) : null;
+  const cabeca = caixa(q('.hoje-cabeca'));
+  const h1 = caixa(q('.hoje-cabeca h1'));
+  const fh = faixaDoHoje(m);
+  if (cabeca && h1 && (!fh || fh.embaixo)) {
+    // a primeira linha do título (a data comprida desce dentro do h1)
+    const e = 0.95;
+    tacas(svg, cabeca.r - 14 * e - 2, h1.y + Math.min(h1.h, 36) - 3 - 12 * e, e);
+    return;
+  }
   const onde = linhaDaContagem(m);
   if (!onde) return;
   // as taças vão de 20 acima a 12 abaixo do ponto delas (na escala 1): o pé assenta um pouco abaixo da linha, e o alto

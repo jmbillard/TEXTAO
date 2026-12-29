@@ -914,6 +914,8 @@ export function App() {
       a Pauta). */
   const topoDoEnvio = () => {
     const daVolta = origemNaTela ? caminhoDaVolta(origemNaTela.hash) : null;
+    // de Campanhas ou da Fila, a regra é a da revisão: fora da área delas, acende Roteiros
+    if (daVolta === 'campanhas' || daVolta === 'agenda') return topoDaRevisao();
     return daVolta && daVolta !== 'pauta' ? topoDoPapel(daVolta, { dentro: true }) : topoDoPapel('pauta');
   };
   const topoDosRoteiros = (t: { t: 'roteiros' | 'etapa'; id?: string; envio?: boolean }) => (t.t === 'roteiros' && t.envio ? topoDoEnvio() : t.id || t.t === 'etapa' ? topoDoPapel('roteiros', { dentro: true }) : topoDoPapel('roteiros', { daArea: 'designer' }));

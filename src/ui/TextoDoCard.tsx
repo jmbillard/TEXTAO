@@ -28,14 +28,14 @@ export function sobreAVersao(v: { criadoEm: string }, versaoDoRoteiro: string) {
  * seção "Roteiro" recolhida (#417): dá para ver quem escreveu e ir direto à revisão sem abrir a seção.
  * @param recolhida na linha da seção recolhida (sem o fio de cima e sem o recuo da caixa)
  */
-export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; revisao?: string; recolhida?: boolean }) {
+export function PeDoTexto({ pe, revisao, nomeDaRevisao = 'abrir a revisão', recolhida = false }: { pe?: ReactNode; revisao?: string; /** o nome do link: quem sabe o destino diz */ nomeDaRevisao?: string; recolhida?: boolean }) {
   if (!pe && !revisao) return null;
   return (
     <div className={`cu-texto-pe${recolhida ? ' recolhida' : ''}`}>
       <span className="cu-texto-redator">{pe}</span>
       {revisao && (
         <a className="botao-texto cu-texto-revisao" href={revisao}>
-          {revisao.endsWith('/envio') ? 'Ver o roteiro' : 'abrir a revisão'}
+          {nomeDaRevisao}
         </a>
       )}
     </div>
@@ -49,7 +49,7 @@ export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; 
  * arquivo. Quando a linha não cabe, as peças somem na ordem de `SOMEM_NA_BARRA` (o selo antes do locutor), medidas na
  * largura de verdade (o `ResizeObserver`), nunca quebrando para a segunda linha.
  */
-export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locutor, selo, pe, revisao }: { texto: TextoDoCard; /** #508: a letra e a versão do roteiro, as do selo do título ('' na A V1) */ versaoDoRoteiro?: string; tempo?: ReactNode; locutor?: string; selo?: string; pe?: ReactNode; revisao?: string }) {
+export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locutor, selo, pe, revisao, nomeDaRevisao }: { texto: TextoDoCard; /** #508: a letra e a versão do roteiro, as do selo do título ('' na A V1) */ versaoDoRoteiro?: string; tempo?: ReactNode; locutor?: string; selo?: string; pe?: ReactNode; revisao?: string; nomeDaRevisao?: string }) {
   const barra = useRef<HTMLDivElement>(null);
   const v = texto.versao;
   const dia = v && !Number.isNaN(Date.parse(v.criadoEm)) ? diaEscrito(diaEHoraDoPrazo(v.criadoEm).dia, hojeEmSaoPaulo()) : '';
@@ -98,7 +98,7 @@ export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locu
           selo: {seloCurto(selo)}
         </span>
       )}
-      <PeDoTexto recolhida pe={pe} revisao={revisao} />
+      <PeDoTexto recolhida pe={pe} revisao={revisao} nomeDaRevisao={nomeDaRevisao} />
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function BarraDoTextoRecolhido({ texto, versaoDoRoteiro = '', tempo, locu
  * @param duracao #441: o tempo da chamada, no fim da linha da versão
  * @param colunas #459: o roteiro numa coluna só vem repartido em Vídeo e Áudio, como os de duas colunas
  */
-export function TextoDoRoteiroNoCard({ texto, versaoDoRoteiro = '', titulo = true, pe, revisao, encolher, duracao, colunas = false }: { producao: string; texto: TextoDoCard; /** #508: a letra e a versão do roteiro, as do selo do título ('' na A V1) */ versaoDoRoteiro?: string; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode; colunas?: boolean }) {
+export function TextoDoRoteiroNoCard({ texto, versaoDoRoteiro = '', titulo = true, pe, revisao, nomeDaRevisao, encolher, duracao, colunas = false }: { producao: string; texto: TextoDoCard; /** #508: a letra e a versão do roteiro, as do selo do título ('' na A V1) */ versaoDoRoteiro?: string; titulo?: boolean; pe?: ReactNode; revisao?: string; nomeDaRevisao?: string; encolher?: () => void; duracao?: ReactNode; colunas?: boolean }) {
   const v = texto.versao ?? null;
   const s = v && sobreAVersao(v, versaoDoRoteiro);
   return (
@@ -162,7 +162,7 @@ export function TextoDoRoteiroNoCard({ texto, versaoDoRoteiro = '', titulo = tru
             <TextoParaLer texto={texto} colunas={colunas} />
           </Suspense>
         )}</div>
-      <PeDoTexto pe={pe} revisao={revisao} />
+      <PeDoTexto pe={pe} revisao={revisao} nomeDaRevisao={nomeDaRevisao} />
     </section>
   );
 }

@@ -71,6 +71,6 @@
 
 /* no celular, o Reprovar e o Aprovar na barra do polegar, encostada no pé (na Folha não há o rodapé dos números); o
    texto não passa por baixo dela */
-.barra-do-polegar.polegar-do-aprovador { bottom: 0; gap: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+.barra-do-polegar.polegar-do-aprovador { bottom: 0; gap: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
 .barra-do-polegar.polegar-do-aprovador .botao { flex: 1; min-height: 44px; justify-content: center; }
 body:has(.polegar-do-aprovador) .pagina-escrita.modo-folha .escrita { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apagarAusencia, lerAusencias, marcarAusencia, ondeEstaEscalada, tirarDoDia } from '../dados/armazenamento';
 import { iniciais } from '../dados/cores';
-import { editorDoNome, motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
+import { comEsseNome, editorDoNome, motivoDaAusencia, nomeDoTipo, temPeriodo, TIPOS_DE_AUSENCIA, type Ausencia, type EscaladaNoDia, type PainelDasAusencias, type TipoDeAusencia } from '../modelo/ausencias';
 import type { TurnoDaEscala } from '../modelo/escala';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { EscolhaNoBalao, useComBalaoNoToque } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
@@ -206,6 +207,17 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   // quem o nome escrito quer dizer: o primeiro nome que só um tem é dele; o de ninguém ou de dois não marca
   const quemE = editorDoNome(form.editor, editores);
   const opcoes = useCallback(() => [...editores], [editores]);
+  // o nome que não marca diz o que fazer: depois de sair do campo ou do Enter, e na hora quando nenhum nome o contém
+  const [saiu, setSaiu] = useState(false);
+  const quemRef = useRef<HTMLDivElement>(null);
+  const escrito = nomeComparavel(form.editor);
+  const frase =
+    escrito && !quemE && (saiu || !editores.some((e) => nomeComparavel(e).includes(escrito)))
+      ? comEsseNome(form.editor, editores).length > 1
+        ? 'Há mais de uma pessoa com esse nome: escolha na lista.'
+        : 'Ninguém com esse nome: escolha um da lista.'
+      : '';
+  const escrever = (editor: string) => (setSaiu(false), mudar({ ...form, editor }));
   const valido = !!quemE && !!form.de && !!ate && ate >= form.de;
   const [escalada, setEscalada] = useState<EscaladaNoDia[] | null>(null);
   // onde a pessoa está escalada no período, um instante depois de parar de digitar
@@ -248,7 +260,14 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
             if (valido && !ocupado) marcar({ ...form, editor: quemE });
           }}
         >
-          <div className="aus-rot aus-quem" onBlur={() => quemE && quemE !== form.editor && mudar({ ...form, editor: quemE })}>
+          <div
+            className="aus-rot aus-quem"
+            ref={quemRef}
+            onBlur={() => {
+              setSaiu(true);
+              if (quemE && quemE !== form.editor) mudar({ ...form, editor: quemE });
+            }}
+          >
             Quem
             <ListaDeNomes
               campo
@@ -258,13 +277,24 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
               vazio="o nome do editor"
               valor={form.editor}
               opcoes={opcoes}
-              aoDigitar={(editor) => mudar({ ...form, editor })}
-              escolher={(editor) => mudar({ ...form, editor })}
+              aoDigitar={escrever}
+              escolher={escrever}
               depoisDoEnter={(v) => {
                 const editor = editorDoNome(v, editores);
-                if (editor && !!form.de && !!ate && ate >= form.de && !ocupado) marcar({ ...form, editor });
+                // sem quem marcar, o foco fica no campo, com a frase embaixo
+                if (!editor) {
+                  quemRef.current?.querySelector('textarea')?.focus();
+                  setSaiu(true);
+                } else if (!!form.de && !!ate && ate >= form.de && !ocupado) marcar({ ...form, editor });
               }}
             />
+            <Vagas como="div" itens={frase ? [frase] : []} chave={(x) => x}>
+              {(x) => (
+                <p className="aus-aviso" role="status">
+                  {x}
+                </p>
+              )}
+            </Vagas>
           </div>
           <div className="aus-rot">
             Tipo

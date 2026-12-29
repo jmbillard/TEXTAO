@@ -188,7 +188,8 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
 export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
 /** O texto vizinho da etiqueta da campanha responde ao toque (o clique sobe e abre o card): sem um alvo próprio debaixo
-    do dedo, o navegador puxa o toque para o único botão por perto, a etiqueta. */
+    do dedo, o navegador puxa o toque para o único botão por perto, a etiqueta. Vai em cada texto: num contêiner que
+    também tem a etiqueta, ele não vale (o toque continua indo para o botão de dentro). */
 const DO_CARD = { onClick: () => {} };
 /** F9: "Configuração · Pessoas" na frase do aviso vira o link para a página das Pessoas. */
 function comLinkDaConfiguracao(frase: string) {

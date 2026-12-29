@@ -46,6 +46,7 @@ import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
 import { EscolherDestino } from './ColunaDaPauta';
+import { diaCurto } from './ListaParaEscalar';
 import { useAoMudar } from './aoVivo';
 import { useFocoDepoisDaAcao } from './focoDoItem';
 import { turnoEscrito, comAEditadaPelasVersoes, ReaparicaoDaClaquete, ReaparicoesDaPauta, useReleitura } from './pecasDaPauta';
@@ -1144,7 +1145,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                         id={`escalar-${l.c.chave}`}
                         titulo={<span className="prod-claquete"><NomeDaClaquete naPauta daProducao nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
                         estado={l.c.etapa}
-                        botao={destinos.length > 0 && <EscolherDestino titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
+                        botao={destinos.length > 0 && <EscolherDestino titulo={`Pôr ${l.c.claquete} em…`} nota={diaCurto(hoje)} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
                       >
                         <span className="hoje-resumo-n">
                           {ROTULO_DA_ETAPA_NA_PAUTA[l.c.etapa]}

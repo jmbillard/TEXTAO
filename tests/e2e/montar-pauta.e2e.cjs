@@ -891,6 +891,10 @@ async function ausencias(navegador, url, api) {
   await marcarComo('Fulano', 'Folga');
   const marcar = dialogo.getByRole('button', { name: 'Marcar folga' });
   assert.equal(await marcar.isDisabled(), true, 'o nome de ninguém não marca');
+  // embaixo do campo, o que fazer; e o Enter não larga o foco no corpo da página
+  await dialogo.getByText('Ninguém com esse nome: escolha um da lista.').waitFor();
+  await dialogo.getByRole('combobox', { name: 'Quem' }).press('Enter');
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Quem', 'o foco fica no campo');
   await dialogo.getByRole('combobox', { name: 'Quem' }).click();
   await dialogo.getByRole('option', { name: 'Elis Furtado' }).waitFor();
   await capturar(p, '128-ausencia-quem');

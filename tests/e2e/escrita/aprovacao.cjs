@@ -522,10 +522,28 @@ async function principal() {
         delete visualViewport.height;
         visualViewport.dispatchEvent(new Event('resize'));
       });
+      // a janela baixa e o aparelho girado com o balão aberto: o pé fica fora do que rola, e o Reprovar não sai da tela
+      const tela = cel.p.viewportSize();
+      for (const janela of [{ width: 390, height: 320 }, { width: 844, height: 390 }]) {
+        await cel.p.setViewportSize(janela);
+        await cel.p
+          .waitForFunction(() => {
+            const botao = document.querySelector('.escrita-reprovar-confirmar').getBoundingClientRect();
+            const balao = document.querySelector('.escrita-balao-reprovar').getBoundingClientRect();
+            return botao.top >= balao.top && botao.bottom <= balao.bottom && botao.top >= 0 && botao.bottom <= innerHeight && botao.right <= innerWidth;
+          }, null, { timeout: 5000 })
+          .catch(() => assert.fail(`o Reprovar inteiro a ${janela.width}×${janela.height}`));
+      }
+      await cel.p.setViewportSize(tela);
       await cel.p.locator('.escrita-reprovar-pe .botao-texto').tap();
       await cel.p.waitForSelector('.escrita-balao-reprovar', { state: 'detached' });
+      // os botões de baixo alinham com a faixa e com a barra da folha
+      const bordas = await cel.p.evaluate(() => ['.escrita-aprovacao.na-folha', '.pagina-escrita .dock-faixa-caixa', '.polegar-do-aprovador .escrita-reprovar'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
+      assert.deepEqual(bordas, [12, 12, 12], 'a mesma borda esquerda');
       await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await rolagemParada(cel.p);
+      // a barra volta do balão deslizando: espera assentar
+      await cel.p.waitForFunction(() => Math.abs(document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom - innerHeight) <= 1, null, { timeout: 8000 }).catch(() => {});
       const pe = await cel.p.evaluate(() => ({ barra: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().top, base: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom, texto: [...document.querySelectorAll('.texto-escrita > p')].at(-1).getBoundingClientRect().bottom, altura: innerHeight }));
       assert.ok(Math.abs(pe.base - pe.altura) <= 1, `a barra encosta no pé (${JSON.stringify(pe)})`);
       assert.ok(pe.texto <= pe.barra, `o texto não passa por baixo da barra (${JSON.stringify(pe)})`);

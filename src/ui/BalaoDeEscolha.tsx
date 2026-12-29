@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { umEnterPorDecisao } from './ConfirmarApagar';
 import { useTecladoNaTela } from './tecladoNaTela';
@@ -327,7 +327,17 @@ export function BalaoDeEscolha({
   // o livre vem depois das achadas, sempre à vista: o Enter na busca escolhe a primeira achada
   const achadas = limite ? todas.slice(0, limite) : todas;
   const vistas = comLivre ? [...achadas, daBusca] : achadas;
-  const folhaQueSobe = noPeNoCelular && !dentro && window.innerWidth <= 600;
+  // a folha do celular continua folha enquanto aberta: girar o aparelho muda o botão de lugar, e o balão preso a ele
+  // sairia da tela
+  const [, aoMudarAJanela] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!noPeNoCelular) return;
+    window.addEventListener('resize', aoMudarAJanela);
+    return () => window.removeEventListener('resize', aoMudarAJanela);
+  }, [noPeNoCelular]);
+  const jaFoiFolha = useRef(false);
+  jaFoiFolha.current ||= noPeNoCelular && !dentro && window.innerWidth <= 600;
+  const folhaQueSobe = jaFoiFolha.current;
   // o teclado do aparelho cobre o pé da janela sem encolhê-la: a folha sobe o que ele cobre e cabe no que sobra
   const coberto = useTecladoNaTela(folhaQueSobe);
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
@@ -381,12 +391,13 @@ export function BalaoDeEscolha({
     const haMais = () => lista.toggleAttribute('data-mais-depois', lista.scrollTop < lista.scrollHeight - lista.clientHeight - 1);
     const ajustar = () => {
       const rolado = lista.scrollTop;
-      ['--lista-maxima', 'max-height', 'overflow-y'].forEach((q) => c.style.removeProperty(q));
+      ['--lista-maxima', 'max-height'].forEach((q) => c.style.removeProperty(q));
       const cabe = window.innerHeight - 2 * FOLGA_DO_BALAO;
       const sobra = c.offsetHeight - cabe;
       if (sobra > 0 && lista.offsetHeight) c.style.setProperty('--lista-maxima', `${Math.max(LISTA_MINIMA, lista.offsetHeight - sobra)}px`);
-      // sem a lista (o calendário do prazo), rola o balão
-      else if (sobra > 0) Object.assign(c.style, { maxHeight: `${cabe}px`, overflowY: 'auto' });
+      // sem a lista (o calendário do prazo), rola o que vem antes do pé
+      c.toggleAttribute('data-com-teto', sobra > 0 && !lista.offsetHeight);
+      if (sobra > 0 && !lista.offsetHeight) c.style.maxHeight = `${cabe}px`;
       const altura = c.offsetHeight;
       const embaixo = ancora.bottom + 6;
       const emCima = ancora.top - 6 - altura;
@@ -477,13 +488,14 @@ export function BalaoDeEscolha({
           </li>
         )}
       </ul>
-      {pe}
     </>
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   const balao = (
     <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${preso?.sobe ? 'para-cima ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={emLinha ? { position: 'relative', width: largura, maxWidth: '100%' } : lugar}>
-      {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
+      {/* o que rola, quando o balão tem teto; o pé fica fora, sempre à vista. Sem teto, as duas caixas não existem para o leiaute */}
+      <div className="cfg-escolher-rolagem">{conteudo}</div>
+      {pe && <div className="cfg-escolher-pe">{pe}</div>}
     </div>
   );
   return emLinha ? balao : createPortal(balao, dentro?.caixa ?? document.body);

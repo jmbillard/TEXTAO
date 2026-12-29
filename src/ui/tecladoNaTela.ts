@@ -21,6 +21,9 @@ export function alturaDoTeclado(alturaDaJanela: number, visivel: Visivel | null 
   return coberto >= MINIMO ? coberto : 0;
 }
 
+/** Quantos acompanham agora: a folha que fecha não apaga o `--teclado` de quem continua aberto. */
+let usando = 0;
+
 /** Acompanha o teclado enquanto `ativo` (no celular): devolve a altura e a põe no `--teclado` da página. */
 export function useTecladoNaTela(ativo: boolean): number {
   const [altura, setAltura] = useState(0);
@@ -37,17 +40,19 @@ export function useTecladoNaTela(ativo: boolean): number {
       if (a) raiz.dataset.teclado = 'aberto';
       else delete raiz.dataset.teclado;
     };
+    usando += 1;
     medir();
     vv.addEventListener('resize', medir);
     vv.addEventListener('scroll', medir);
     return () => {
       vv.removeEventListener('resize', medir);
       vv.removeEventListener('scroll', medir);
+      setAltura(0);
+      if (--usando) return;
       raiz.style.removeProperty('--teclado');
       raiz.style.removeProperty('--altura-visivel');
       raiz.style.removeProperty('--topo-visivel');
       delete raiz.dataset.teclado;
-      setAltura(0);
     };
   }, [ativo]);
   return altura;
