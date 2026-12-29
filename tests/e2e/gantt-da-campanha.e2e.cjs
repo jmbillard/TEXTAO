@@ -397,7 +397,11 @@ async function nomeEmCimaDaBarra(p, onde) {
       if (Math.abs(nome.width - rolo.width) > 1 || Math.abs(nome.left - rolo.left) > 1) ruins.push(`${quem}: a faixa fora da largura à vista`);
       const barra = linha.querySelector('.gantt-barra, .gantt-carga');
       if (barra && caixa(barra).top < nome.bottom - 0.5) ruins.push(`${quem}: a barra por baixo do nome`);
+      // #645: a conta das artes vai na linha de texto, inteira, e não ao lado da barra (onde a borda a cortava)
+      if (linha.querySelector('.gantt-rotulo')) ruins.push(`${quem}: a conta das artes ao lado da barra`);
+      for (const parte of linha.querySelectorAll('.gantt-sub-parte')) if (caixa(parte).right > nome.right + 0.5 || parte.scrollWidth > parte.clientWidth + 1) ruins.push(`${quem}: "${parte.textContent}" cortado`);
     }
+    if (![...document.querySelectorAll('.gantt-sub-parte')].some((s) => /^\d+( de \d+)? artes?$/.test(s.textContent))) ruins.push('nenhuma conta das artes na linha de texto');
     const primeiro = document.querySelector('.gantt-grade > span');
     if (Math.abs(caixa(primeiro).left - caixa(document.querySelector('.gantt-trilho')).left) > 0.5) ruins.push('sobrou a coluna do nome');
     const canto = document.querySelector('.gantt-canto');

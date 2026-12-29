@@ -15,7 +15,8 @@ import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BolinhaDeEstado, tracoDe } from './pecas';
 import { Bolinha } from './pecasDoCard';
-import { plural, semMovimento, trocarComTransicao } from './util';
+import { useMedia } from './useMedia';
+import { plural, semMovimento, TELA_DE_CELULAR, trocarComTransicao } from './util';
 import { Vagas, useDeslize } from './vagas';
 import './ganttDaCampanha.css';
 
@@ -67,6 +68,8 @@ interface Props {
 
 export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, pessoas = [], abrir, combina, vazio, filtros = null }: Props) {
   const semana = escolha.escala === 'semana';
+  // no celular, ao lado da barra a conta das artes seria cortada: vai na linha de texto, como na semana
+  const contaNoNome = useMedia(TELA_DE_CELULAR) || semana;
   // a linha do tempo é da campanha inteira (a busca não a encolhe); os grupos, do que a busca deixou
   const { inicio, n } = useMemo(() => diasDaLinhaDoTempo(pecas, hoje), [pecas, hoje]);
   const dias = useMemo(() => Array.from({ length: n }, (_, i) => diaMais(inicio, i)), [inicio, n]);
@@ -162,7 +165,7 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
               {(g) => (
                 <Grupo g={g} pessoas={pessoas} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
                   <Vagas itens={g.pecas.map((p) => ({ p, i: ordem.get(`${g.chave}|${p.id}`) ?? 0 }))} chave={(x) => x.p.id}>
-                    {({ p, i }) => <LinhaDaPeca p={p} b={barras.get(p.id) ?? barraDaPeca(p, inicio, hoje)} i={i} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} semana={semana} pessoas={pessoas} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />}
+                    {({ p, i }) => <LinhaDaPeca p={p} b={barras.get(p.id) ?? barraDaPeca(p, inicio, hoje)} i={i} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} contaNoNome={contaNoNome} pessoas={pessoas} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />}
                   </Vagas>
                 </Grupo>
               )}
@@ -297,7 +300,7 @@ const etapaDaBarra = (p: CardDaCampanha) => (p.etapa === 'entregue' ? 'entregue'
 /** O estado escrito embaixo da claquete: a etapa, ou "Arquivada" (a que entra pelo filtro). */
 const estadoDaPeca = (p: CardDaCampanha) => (p.arquivada ? { bolinha: 'arquivada', nome: 'Arquivada' } : { bolinha: etapaDaBarra(p), nome: ROTULO_DA_COLUNA[etapaDaBarra(p)] });
 
-function LinhaDaPeca({ p, b, i, n, agora, sub, semana, pessoas, comAvatar, abrir }: { p: CardDaCampanha; b: BarraDaPeca; i: number; n: number; agora: number; sub: string[]; semana: boolean; pessoas: readonly PessoaPeloNome[]; comAvatar: boolean; abrir: (c: CardDaCampanha, origem: HTMLElement) => void }) {
+function LinhaDaPeca({ p, b, i, n, agora, sub, contaNoNome, pessoas, comAvatar, abrir }: { p: CardDaCampanha; b: BarraDaPeca; i: number; n: number; agora: number; sub: string[]; contaNoNome: boolean; pessoas: readonly PessoaPeloNome[]; comAvatar: boolean; abrir: (c: CardDaCampanha, origem: HTMLElement) => void }) {
   useApelidos();
   const apelido = apelidoDaProducao(p.producao ?? p.id);
   const atrasada = ehAtrasada(p, agora);
@@ -315,9 +318,9 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, semana, pessoas, comAvatar, abrir
   const designer = p.designers[0];
   const longe = Math.max(b.ate, b.prazo ?? -1, b.exibe ?? -1);
   const dirOuEsq = longe + 4 <= n - 1 ? { gridColumn: `${col(longe + 1)} / span 4` } : b.ent >= 4 ? { gridColumn: `${col(b.ent - 4)} / ${col(b.ent)}` } : null;
-  // a conta das artes aparece uma vez: ao lado da barra; sem lugar lá (ou na escala da semana), embaixo da claquete
+  // a conta das artes aparece uma vez: ao lado da barra; sem lugar lá (ou com `contaNoNome`: a semana, o celular), embaixo da claquete
   const artes = p.artes.aProduzir ?? 0;
-  const contaAoLado = !semana && !!dirOuEsq && artes > 0;
+  const contaAoLado = !contaNoNome && !!dirOuEsq && artes > 0;
   const partes = contaAoLado || !artes ? sub : [...sub, contaDasArtes(p.artes.entregues, artes, p.etapa, { palavra: true }).texto];
   return (
     <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} data-card={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
