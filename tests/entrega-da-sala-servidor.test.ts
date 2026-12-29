@@ -807,6 +807,54 @@ describe('sem o documento guardado, mas sem troca: o texto de quem saiu sem rede
     expect(await ficaram('sem-doc-na-vez')).toHaveLength(1);
   }, 40_000);
 
+  const apagar = (t: Y.XmlText) => t.delete(4, 2);
+  const inserir = (t: Y.XmlText) => t.insert(0, 'X');
+  it.each([
+    ['só apagar', [apagar], 'ABCD'],
+    ['só escrever', [inserir], 'XABCDEF'],
+    ['apagar e escrever', [apagar, inserir], 'XABCD'],
+  ])('sem conexão, %s fica pendente até o banco ter o que a folha mostra (#650)', async (nome, mudancas, folha) => {
+    const id = `pendente-${mudancas.length}-${folha}`;
+    await salvar(id, 'ABCDEF');
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = ?").run(id);
+    const noBanco = () => soOTexto(JSON.parse((db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id) as { doc: string }).doc));
+    const soOTexto = (d: ReturnType<typeof doc>) => d.content.map((t) => t.content.map((x) => x.text).join('')).join('|');
+    const s = await entrar(id);
+    escrever(s, 'ABCDEF');
+    expect(await ate(() => !s.pendente())).toBe(true);
+
+    cairARede();
+    await ate(() => !s.provedor.wsconnected);
+    const texto = (s.doc.getXmlFragment('doc').get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    mudancas.forEach((mudar) => mudar(texto));
+    expect([textoDaSala(s), noBanco(), s.pendente()], nome).toEqual([folha, 'ABCDEF', true]);
+
+    // o que esta aba ouve ao gravar: enquanto o banco não tem o que a folha mostra, segue pendente
+    const cedo: string[] = [];
+    s.aoGravar(() => void (!s.pendente() && noBanco() !== folha && cedo.push(noBanco())));
+    rede = true;
+    expect(await ate(() => !s.pendente())).toBe(true);
+    expect([textoDaSala(s), noBanco(), cedo]).toEqual([folha, folha, []]);
+  }, 30_000);
+
+  it('sem conexão, apagar o que a colega já apagou não fica pendente para sempre (#650)', async () => {
+    await salvar('apagado-pelas-duas', 'ABCDEF');
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'apagado-pelas-duas'").run();
+    const s = await entrar('apagado-pelas-duas');
+    escrever(s, 'ABCDEF');
+    const lia = await entrar('apagado-pelas-duas');
+    const apagarDe = (sala: Sala) => apagar((sala.doc.getXmlFragment('doc').get(0) as Y.XmlElement).get(0) as Y.XmlText);
+    expect(await ate(() => textoDaSala(lia) === 'ABCDEF' && !s.pendente())).toBe(true);
+    s.provedor.disconnect();
+    apagarDe(s);
+    apagarDe(lia);
+    expect(await ate(() => !lia.pendente())).toBe(true);
+    expect(s.pendente()).toBe(true);
+    s.provedor.connect();
+    expect(await ate(() => !s.pendente())).toBe(true);
+    expect(textoDaSala(s)).toBe('ABCD');
+  }, 30_000);
+
   it('o trecho vazio de antes ganha o lugar do texto ao abrir a sala, e é o mesmo depois de o servidor cair (#649)', async () => {
     await salvar('vazio-de-antes', '');
     const guardado = new Y.Doc();

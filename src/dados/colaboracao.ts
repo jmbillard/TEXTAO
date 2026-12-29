@@ -50,8 +50,25 @@ export interface Nascimento {
 
 /** A mensagem do y-websocket com o texto (e o resto do documento) que os colegas mudaram. */
 const MSG_DOCUMENTO = 0;
-/** A mensagem da sala do Roteiro escrito (#191): gravou, com o vetor de estado do que gravou (servidor/app.mjs). */
+/** A mensagem da sala do Roteiro escrito (#191): gravou, com o vetor de estado do que gravou e, depois dele, o retrato
+    da sala, que diz também o que está apagado (#650; servidor/app.mjs). */
 const MSG_GRAVADO = 4;
+
+/** Um pedaço apagado: as letras `de` até `ate` (fora ela) de quem as escreveu, `autor`. */
+interface Apagado {
+  autor: number;
+  de: number;
+  ate: number;
+}
+function estaApagado(ds: Y.Snapshot['ds'], { autor, de, ate }: Apagado) {
+  const pedacos = ds.clients.get(autor) ?? [];
+  while (de < ate) {
+    const pedaco = pedacos.find(({ clock, len }) => clock <= de && de < clock + len);
+    if (!pedaco) return false;
+    de = pedaco.clock + pedaco.len;
+  }
+  return true;
+}
 
 /** Os trechos sem lugar para o texto (o Y.XmlText), também os de dentro das colunas. */
 const trechosSemTexto = (pai: Y.XmlFragment): Y.XmlElement[] =>
@@ -86,9 +103,17 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   // as abas deste navegador trocam o texto direto, sem o servidor: a que está com outro texto não entra na conversa
   if (troca !== undefined) provedor.bcChannel += `#${troca}`;
   let gravado = new Map<number, number>();
+  // apagar não muda o vetor de estado (#650): o que se apagou aqui espera à parte, até o servidor dizer que gravou
+  let porApagar: Apagado[] = [];
+  doc.on('afterTransaction', (tr: Y.Transaction) => {
+    if (tr.origin === provedor) return;
+    for (const [autor, pedacos] of tr.deleteSet.clients) for (const { clock, len } of pedacos) porApagar.push({ autor, de: clock, ate: clock + len });
+  });
   const ouvintes = new Set<() => void>();
   provedor.messageHandlers[MSG_GRAVADO] = (_e, d) => {
     gravado = Y.decodeStateVector(dec.readVarUint8Array(d));
+    const { ds } = Y.decodeSnapshot(dec.readVarUint8Array(d));
+    porApagar = porApagar.filter((a) => !estaApagado(ds, a));
     ouvintes.forEach((f) => f());
   };
   const recebendo = new Set<() => void>();
@@ -140,7 +165,7 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     },
     entregar,
     segurada: () => seguradas.length > 0,
-    pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
+    pendente: () => porApagar.length > 0 || meu() > (gravado.get(doc.clientID) ?? 0),
     gravou: (ate) => [...ate].every(([quem, n]) => (gravado.get(quem) ?? 0) >= n),
   };
 }

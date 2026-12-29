@@ -208,8 +208,8 @@ import { VARIAVEIS_DOS_FILMES, conferirSecaoDosFilmes, filmesDoPedido, filmesSal
 
 const MSG_SINC = 0;
 const MSG_PRESENCA = 1;
-/** Só na sala do Roteiro escrito no PROMeiro (#191): a sala gravou, com o vetor de estado do que gravou. É a marca de
-    salvo da folha de escrita (src/dados/colaboracao.ts lê). */
+/** Só na sala do Roteiro escrito no PROMeiro (#191): a sala gravou, com o vetor de estado e o retrato do que gravou. É a
+    marca de salvo da folha de escrita (src/dados/colaboracao.ts lê). */
 const MSG_GRAVADO = 4;
 
 const TIPOS = {
@@ -3094,6 +3094,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
     cod.writeVarUint8Array(e, Y.encodeStateVector(doc));
+    // o vetor não conta o que se apagou: o retrato conta (#650)
+    cod.writeVarUint8Array(e, Y.encodeSnapshot(Y.snapshot(doc)));
     enviar(ws, e);
   }
   /**

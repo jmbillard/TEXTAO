@@ -4,6 +4,7 @@
 // pasta temporária, sem o Vite de desenvolvimento. Confere:
 // - a rede cai antes do adiantamento das outras telas, com a pessoa escrevendo: a página não recarrega, o texto segue
 //   na folha e chega ao servidor quando a rede volta;
+// - com a rede fora, a pessoa só apaga: a marca diz que falta salvar, e fechar pergunta, até o servidor gravar;
 // - sem rede, a tela pedida mostra o aviso da tela que não abriu, sem recarregar; com a rede de volta, o "Tentar de
 //   novo" abre;
 // - a versão trocou e os arquivos da velha sumiram: o adiantamento que falha não recarrega; a tela pedida recarrega uma
@@ -116,6 +117,40 @@ async function escrevendo(navegador, s) {
   await ctx.close();
 }
 
+/** Só apagar sem rede (#650): a marca diz que falta salvar, e fechar pergunta; com o banco igual à folha, "salvo". */
+async function apagando(navegador, s) {
+  const id = 'sem-rede-2';
+  const marca = (p, qual) => p.waitForSelector(`.escrita-salvo[data-salvamento="${qual}"]`, { timeout: 40000 });
+  const noServidor = async () => (await (await fetch(`${s.url}api/roteiros/${id}`)).json()).doc.content.map((t) => (t.content ?? []).map((x) => x.text).join('')).join('|');
+  assert.equal((await fetch(`${s.url}api/roteiros-escritos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })).status, 201);
+  const { ctx, p } = await abrir(navegador, s, `#/roteiros/${id}`);
+  await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
+  await p.locator('.texto-escrita > p').last().click();
+  await p.keyboard.type('ABCDEF', { delay: 15 });
+  await p.waitForFunction(() => document.querySelector('.escrita-salvo').dataset.salvamento === 'salvo');
+  assert.equal(await noServidor(), 'ABCDEF');
+
+  await s.cair();
+  await p.keyboard.press('Backspace');
+  await p.keyboard.press('Backspace');
+  await marca(p, 'erro');
+  assert.equal(await p.locator('.texto-escrita').innerText(), 'ABCD');
+  const perguntou = p.waitForEvent('dialog');
+  await p.close({ runBeforeUnload: true });
+  const pergunta = await perguntou;
+  assert.equal(pergunta.type(), 'beforeunload');
+  await pergunta.dismiss();
+
+  await s.voltar();
+  await marca(p, 'salvo');
+  assert.equal(await noServidor(), 'ABCD');
+  // tudo gravado: fechar não pergunta
+  const fechou = p.waitForEvent('close');
+  await p.close({ runBeforeUnload: true });
+  await fechou;
+  await ctx.close();
+}
+
 async function pedindoATela(navegador, s) {
   const { ctx, p, mesma } = await abrir(navegador, s, '#/hoje');
   await s.cair();
@@ -154,7 +189,7 @@ async function versaoTrocada(navegador, s) {
     await fetch(`${s.url}api/eu/tour`, { method: 'POST' });
     navegador = await chromium.launch();
     const so = process.env.PARTE;
-    for (const [nome, parte] of Object.entries({ escrevendo, pedindoATela, versaoTrocada })) {
+    for (const [nome, parte] of Object.entries({ escrevendo, apagando, pedindoATela, versaoTrocada })) {
       if (so && so !== nome) continue;
       await parte(navegador, s);
       console.log(`${nome}: certo`);

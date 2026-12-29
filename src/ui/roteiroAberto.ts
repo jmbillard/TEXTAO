@@ -107,6 +107,18 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, nascendo = null, sa
     };
   }, [nucleo]);
 
+  // a sala é quem grava, e falta conexão com algo por gravar (#650): fechar pergunta. O roteiro que está nascendo tem a
+  // pergunta dele (`nascimentos.ts`)
+  const faltaGravar = !!salaGrava && gravacao === 'sem-conexao';
+  useEffect(() => {
+    if (!faltaGravar) return;
+    const perguntar = (e: BeforeUnloadEvent) => {
+      if (!sala?.nascimento) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', perguntar);
+    return () => window.removeEventListener('beforeunload', perguntar);
+  }, [faltaGravar, sala]);
+
   return {
     nucleo,
     sala,
