@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { alturaDoTeclado, peDaTela } from '../src/ui/tecladoNaTela';
+import { alturaDoTeclado, peDaTela, useTecladoNaTela } from '../src/ui/tecladoNaTela';
 
 /* O teclado do celular (#198): a barra de tipos fica acima dele, pela diferença entre a janela e o visualViewport. */
 describe('a altura do teclado (#198)', () => {
@@ -42,5 +45,28 @@ describe('o pé da tela (#460)', () => {
     vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
     barraEm(460);
     expect(peDaTela()).toBe(460);
+  });
+});
+
+describe('o --teclado da página', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('quem fecha primeiro não apaga o de quem continua aberto', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const ouvir = { addEventListener: () => {}, removeEventListener: () => {} };
+    vi.stubGlobal('visualViewport', { height: window.innerHeight - 300, offsetTop: 0, ...ouvir });
+    const Usa = () => (useTecladoNaTela(true), null);
+    const abrir = () => {
+      const raiz = createRoot(document.createElement('div'));
+      act(() => raiz.render(createElement(Usa)));
+      return () => act(() => raiz.unmount());
+    };
+    const fecharAEscrita = abrir();
+    const fecharAFolha = abrir();
+    const pagina = document.documentElement;
+    fecharAFolha();
+    expect([pagina.style.getPropertyValue('--teclado'), pagina.dataset.teclado]).toEqual(['300px', 'aberto']);
+    fecharAEscrita();
+    expect([pagina.style.getPropertyValue('--teclado'), pagina.dataset.teclado]).toEqual(['', undefined]);
   });
 });
