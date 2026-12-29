@@ -71,11 +71,11 @@
 .pauta-turno-editor-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 18px; margin-left: var(--nome); font: 400 12px/16px var(--sans); color: var(--tinta3); }
 .pauta-turno-editor-meta .pauta-aviso-botao { height: 20px; padding: 0 6px; font-size: 11.5px; }
 .pauta-turno-editor-meta .balao-info-botao { width: 20px; height: 18px; }
-/* no toque, a linha do aviso tem a altura da área dele, que não passa para a pessoa em cima nem para a claquete embaixo */
+/* no toque, a área do aviso vai do pé da pessoa ao alto da claquete, sem cobrir nenhuma das duas: 44 de largura por 28 */
 @media (pointer: coarse) {
-  .pauta-turno-editor-meta:has(.pauta-aviso-botao) { gap: 2px 12px; min-height: 44px; margin-bottom: -4px; }
-  .pauta-turno-editor-meta .pauta-aviso-botao { position: relative; }
-  .pauta-turno-editor-meta .pauta-aviso-botao::after { content: ''; position: absolute; inset: -12px -6px; }
+  .pauta-turno-editor-meta:has(.pauta-aviso-botao) { gap: 2px 12px; }
+  .pauta-turno-editor-meta .pauta-aviso-botao { position: relative; z-index: 1; }
+  .pauta-turno-editor-meta .pauta-aviso-botao::after { content: ''; position: absolute; inset: 0 -6px -8px; }
 }
 .pauta-turno-editor-corpo { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 8px 0 0 calc(var(--nome) - 12px); padding: 0; list-style: none; }
 .pauta-turno-editor-corpo > .pauta-ilha-dividida { margin: 0 0 0 12px; line-height: 16px; }
@@ -127,7 +127,8 @@
 /* a linha das bolinhas e a das pílulas têm a mesma altura: os centros coincidem, também com o "editando" embaixo */
 .pauta-item { --pilula: 20px; --linha: 24px; }
 @media (max-width: 700px) { .pauta-item { --pilula: 26px; --linha: 26px; } }
-@media (pointer: coarse) { .pauta-item:has(button.versao-da-claquete) { --linha: 44px; } }
+/* no toque, a área de 44 px das versões passa da linha, por cima do vazio da claquete */
+@media (pointer: coarse) { .pauta-item:has(button.versao-da-claquete) { --linha: 26px; } .pauta-item .pauta-item-direita { position: relative; z-index: 2; } }
 .pauta-item .pa-bolinhas-que-abrem { min-height: var(--linha); }
 .pauta-item .versao-da-claquete { margin-block: calc((var(--linha) - var(--pilula)) / 2); }
 /* o "editando" fica numa linha dele, embaixo das versões; na coluna larga, ao lado */

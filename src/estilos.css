@@ -4037,6 +4037,8 @@ html.com-cursor-meu { min-height: 100%; }
 @media (pointer: coarse) {
   .botao-icone.pequeno { width: 44px; height: 44px; }
   .botao-texto { min-width: 44px; min-height: 44px; }
+  /* o texto mais curto que a área fica na coluna em que começa */
+  .botao-de-incluir { text-align: start; }
   .botao { min-height: 44px; }
   .menu-de-contexto.folha-de-baixo .menu-grade .menu-item { min-height: 44px; }
   .cfg-ajuda > button { position: relative; }

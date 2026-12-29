@@ -123,6 +123,14 @@ const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
 const meusCards = (p) => p.locator(FILTROS, { hasText: 'meus cards' }).or(p.locator(`${FILTROS}[aria-label="meus cards"]`));
 const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
 
+/** Onde o texto de cada elemento começa. */
+const textosNaEsquerda = (l) =>
+  l.map((e) => {
+    const texto = document.createRange();
+    texto.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3 && n.data.trim()));
+    return texto.getBoundingClientRect().x;
+  });
+
 /** Cada alvo de `lista` tem 44 px de área e, com `vizinhos`, nenhum botão de `raiz` tem a caixa coberta pela área de outro. */
 async function alvosDeToque(p, onde, raiz, lista, vizinhos = true) {
   for (const [seletor, nome] of lista) {
@@ -198,13 +206,21 @@ async function naDemonstracao(b) {
         await p.locator('.card-aberto .campanha-tirar').waitFor();
         await p.waitForTimeout(400);
         await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto .cu-cabeca', [
-          ['.campanha-tirar', 'o × da campanha'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
+          ['.campanha-abrir', 'o nome da campanha'], ['.campanha-tirar', 'o × da campanha'], ['.cu-status', 'a etapa'], ['.falta-revisar', 'o "falta revisar"'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
         ]);
         await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto', [['.pa-arte button.b', 'a bolinha da arte']], false);
+        await alvosDeToque(p, `caminhos do card, ${width}`, '.card-aberto .cu-secao[data-secao="caminhos"]', [['.cdc-acoes .cdc-acao', 'o botão do caminho']]);
         await alvosDeToque(p, `artes do card, ${width}`, '.card-aberto .pa-artes', [['.lapis-da-arte', 'o lápis da arte'], ['.cx.com-nivel', 'a complexidade'], ['.cu-nota', 'a nota']]);
       });
       await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
-        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(.pauta-aviso-botao)', [['.pauta-aviso-botao', 'o aviso']]);
+        // entre a pessoa e a claquete cabem 28 px: a área do aviso ocupa esse vão, sem cobrir nenhuma das duas
+        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(.pauta-aviso-botao)', []);
+        for (const aviso of await p.locator('.pauta-aviso-botao').all()) {
+          const a = await areaDeToque(aviso);
+          assert.ok(a.w >= 43.5 && a.h >= 27.5, `Pauta, ${width}: o aviso tem ${a.w} x ${a.h}`);
+        }
+        const linhas = await p.locator('.versoes-da-claquete:has(> button), .pauta-turno-editor-meta:has(.pauta-aviso-botao)').evaluateAll((l) => l.map((e) => e.offsetHeight));
+        assert.ok(linhas.every((h) => h <= 26), `Pauta, ${width}: a área do toque não abre vão nas linhas (${linhas})`);
         await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(button.versao-da-claquete)', [['button.versao-da-claquete', 'a versão']]);
       });
       await na('teo.arantes', '#/designer', '.ficha', toque, async (p) => {
@@ -213,6 +229,8 @@ async function naDemonstracao(b) {
         await p.waitForTimeout(600);
         await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.pa-arte button.b', 'a bolinha da arte']], false);
         await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.cu-nota', 'a nota'], ['.prod-grupo-chev', 'a seta de recolher']]);
+        const incluir = await p.locator('.artes-da-revisao .botao-de-incluir').evaluateAll(textosNaEsquerda);
+        assert.ok(incluir.every((x) => Math.abs(x - incluir[0]) < 0.5), `revisão, ${width}: o "+ arte" e o "+ alteração" na mesma coluna (${incluir})`);
         // o cartão da revisão acaba 10 px à direita do lápis: no tablet, 42 px de largura
         for (const lapis of await p.locator('.artes-da-revisao .lapis-da-arte').all()) {
           const a = await areaDeToque(lapis);
@@ -271,6 +289,13 @@ async function naDemonstracao(b) {
       }
     });
     ok('10. nos outros estilos, a claquete do Novo roteiro inteira e legível');
+    for (const tela of [tablet, { viewport: { width: 1440, height: 900 } }])
+      await na('bento.aguiar', '#/configuracao/edicao', '.perfil-botao', tela, async (p) => {
+        await p.locator('.perfil-botao').click();
+        const [linha, ...pe] = await p.locator('.perfil-link:not(li:not(:first-child) *), .menu-perfil-pe .demo-recomecar > button, .menu-perfil-pe .perfil-sair').evaluateAll(textosNaEsquerda);
+        assert.ok(pe.length === 2 && pe.every((x) => Math.abs(x - linha) < 0.5), `menu do perfil, ${tela.viewport.width}: o Recomeçar e o Sair na coluna do texto das linhas (${linha}, ${pe})`);
+      });
+    ok('10. o pé do menu do perfil na coluna do texto das linhas com ícone');
     await na('teo.arantes', '#/designer', '.ficha', { viewport: { width: 1440, height: 900 } }, async (p) => {
       await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
       await p.locator('.lado .claquete').waitFor();

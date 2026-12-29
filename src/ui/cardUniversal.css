@@ -803,6 +803,8 @@ button.cu-titulo:hover { background: var(--neutro); }
    negativa; a bolinha da arte ganha a área de toque numa camada por cima dela (o círculo continua de 22 px) */
 @media (pointer: coarse) {
   .card-aberto .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
+  /* lado a lado, cada um com os 44 px dele; o último não sai do lugar */
+  .card-aberto .cdc-acoes { position: relative; z-index: 1; gap: 12px; }
   .card-aberto .cu-rotulo h3 :is(button, .lt-sem-abrir) { min-height: 44px; margin-block: -9px; }
   .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; }
   /* z-index: o riscado da feita, por cima do texto, não come a borda da área */
@@ -810,13 +812,16 @@ button.cu-titulo:hover { background: var(--neutro); }
   :is(.card-aberto, .artes-da-revisao) .pa-arte button.b::after { content: ''; position: absolute; inset: -13px; }
   .artes-da-revisao .pa-arte { min-height: 46px; }
   /* a linha da arte corta o que passa dela (o "…" do texto): ela abre 13 px à esquerda da bolinha, por dentro de uma
-     margem negativa, e a área de toque não é cortada; a posição da bolinha e do texto não muda */
+     margem negativa, e a área de toque não é cortada; a bolinha e o texto ficam no lugar (na revisão no tablet, 2 px à
+     esquerda, na coluna do "+ arte") */
   :is(.card-aberto, .artes-da-revisao) .pa-arte .arte-linha { margin-left: -9px; padding-left: 13px; }
   /* auditoria do card (F1): os alvos que ainda ficavam abaixo de 44 px, medidos no toque com a área de cada um. O menu da
      etapa e o "digitar à mão" ganham a área em volta, sem mudar o lugar; o "+ descrição" e o "+ arte" deixam 44 px
      entre o centro deles e o do vizinho que também se toca, e ficam por cima do rótulo que não se toca */
   .card-aberto .cu-status, .card-aberto .cu-caminhos-vazio .botao-texto { position: relative; }
   .card-aberto .cu-status::after { content: ''; position: absolute; inset: -6px 0 -16px; }
+  /* o "falta revisar" que desce de linha começa onde acaba a área do Status */
+  .card-aberto .cu-sobre:has(.falta-revisar) { row-gap: 19px; }
   .card-aberto .cu-caminhos-vazio .botao-texto::after { content: ''; position: absolute; inset: -11px -4px; }
   .card-aberto .botao-de-incluir { position: relative; z-index: 1; }
   .card-aberto .cu-mais-descricao { margin-bottom: 4px; }
@@ -836,6 +841,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .card-aberto .cu-ficha .cu-mais::after { right: auto; left: -4px; width: 44px; }
   .card-aberto .campanhas-do-card :is(.cu-mais, .campanha-tirar)::after { margin-top: -26px; }
   /* o × fica junto do nome, que abre a campanha: a área dele vai para fora da pílula, num vão que é só dela */
+  .card-aberto .campanha-abrir::after { inset: -14px 0 -6px; }
   .card-aberto .campanha-tirar::after { right: auto; left: -5px; width: 44px; }
   .card-aberto .campanha.com-tirar { margin-right: 21px; }
   .card-aberto .campanhas.todas { row-gap: 20px; }
@@ -851,6 +857,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-cab-botoes > button::after, .cu-sobre .cu-etiqueta-mais::after { content: ''; position: absolute; inset: -5px; }
 }
 @media (pointer: coarse) and (max-width: 600px) {
+  .card-aberto .cu-sobre:has(.falta-revisar) { padding-bottom: 0; }
   :is(.card-aberto, .artes-da-revisao) .pa-arte .arte-linha { margin-left: -13px; }
 }
 
@@ -866,7 +873,7 @@ button.cu-titulo:hover { background: var(--neutro); }
    uma linha própria cada um: o Design cabe inteiro acima do rodapé fixo, num card com até 5 artes. O alvo continua de 44 px. */
 @media (max-width: 600px) {
   .cu-secao[data-secao='artes'] .cu-corpo .cu-dobra > div, .cu-secao[data-secao='artes'] .cu-sub-alteracoes { position: relative; }
-  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { position: absolute; right: 0; top: -12px; margin: 0; z-index: 2; }
+  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { position: absolute; right: 0; top: -12px; margin: 0; z-index: 2; text-align: end; }
   .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -14px; }
   /* o Roteiro recolhido e os rótulos do Design com o respiro menor */
   .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }

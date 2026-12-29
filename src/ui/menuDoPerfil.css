@@ -13,6 +13,8 @@
 .perfil-link .perfil-ponto { flex: none; }
 /* na demonstração (#577), o Recomeçar e o Sair no fim do menu */
 .menu-perfil-pe { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
+/* na coluna do texto das linhas com ícone */
+.menu-perfil-pe .botao-texto { margin-left: 34px; text-align: start; }
 @media (max-width: 600px), (pointer: coarse) { .perfil-link { min-height: 44px; } }
 /* o Tema no toque: 44 px por opção, com o vão entre elas e o de cima e de baixo; a pastilha escolhida continua de 30 */
 @media (pointer: coarse) {
