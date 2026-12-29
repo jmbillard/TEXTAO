@@ -24,7 +24,7 @@ import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { JuntarNoArrasto, type MudarOSinal } from './JuntarNoArrasto';
 import { criarLevada } from './levarOCard';
-import { criarMira, ehCelular, type LugarNoQuadro, type Ponto } from './miraDoArrasto';
+import { criarMira, ehCelular, ondeCai, type LugarNoQuadro, type Ponto } from './miraDoArrasto';
 import { useDeslize } from './movimentoDasProducoes';
 import { useOrdemPelaAlca } from './ordemPelaAlca';
 import { BolinhaDeEstado, DivisoriaRecolhivel, Interruptor, Vazio } from './pecas';
@@ -599,20 +599,22 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const daCasa = embaixo(x0, r.top + r.height / 2, c);
     const casa: LugarNoQuadro = { k: de, antes: daCasa?.antes ?? null, seguem: daCasa?.seguem };
     let vaga: LugarNoQuadro | null = casa;
+    const doJuntar = agora.current.juntar;
+    const juntar = doJuntar?.pode(c) && !ehCelular() ? doJuntar : null;
+    const lugarEm = (p: Ponto) => embaixo(p.x, p.y, c);
     const grade = quadro.current!.getBoundingClientRect();
-    const levada = criarLevada({ subiuEm: { x: x0, y: y0 }, lugar: chaveDe(casa), area: { cima: Math.max(0, grade.top), baixo: Math.min(innerHeight, grade.bottom), esquerda: grade.left, direita: grade.right }, sob: (p) => chaveDe(embaixo(p.x, p.y, c)) });
+    const levada = criarLevada({ subiuEm: { x: x0, y: y0 }, lugar: chaveDe(casa), area: { cima: Math.max(0, grade.top), baixo: Math.min(innerHeight, grade.bottom), esquerda: grade.left, direita: grade.right }, sob: (p) => chaveDe(juntar ? ondeCai(p, c.id, lugarEm) : lugarEm(p)) });
     /** O lugar até onde a pessoa levou o card; sem a mira, a vaga abre com o ponteiro andando. */
-    const levadoAte = (p: Ponto) => (vaga = levada.noMesmoPonto(p) ? casa : levada.foi(p) ? embaixo(p.x, p.y, c) : vaga);
-    const { juntar } = agora.current;
+    const levadoAte = (p: Ponto) => (vaga = levada.noMesmoPonto(p) ? casa : levada.foi(p) ? lugarEm(p) : vaga);
     const mira =
-      juntar?.pode(c) && !ehCelular() && quadro.current
+      juntar && quadro.current
         ? criarMira({
             quadro: quadro.current,
             arrastado: c.id,
             casa,
             toque,
             levada,
-            lugarEm: (p) => embaixo(p.x, p.y, c),
+            lugarEm,
             abrirAVaga: (l) => {
               vaga = l;
               atualizar();

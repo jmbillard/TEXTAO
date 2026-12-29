@@ -906,6 +906,35 @@ async function aEntregueRecolhida(navegador, url, api) {
   console.log('ok: na Entregue recolhida, o card levado até ela cai nela, rápido ou parado, e a coluna acesa é onde ele cai');
 }
 
+/** O vizinho some com o card no ar: outra pessoa tira um card, e o card levado cai onde a vaga mostra. */
+async function oVizinhoQueSome(navegador, url, api) {
+  await emCadaFila(navegador, url, api, async ({ p, tipo, fila, por, escritas, caso, conferir, outraPessoa }) => {
+    const antes = await fila();
+    const em = (letra) => antes.findIndex((nome) => nome.startsWith(`Prosa ${letra}`));
+
+    // a poucos px de onde subiu, um de cima sai: a vaga é a de casa, e soltar não muda nada
+    for (const [letra, dx, dy] of [['D', 14, 4], ['D', 14, 0], ['C', 14, 4], ['C', 11, -9]]) {
+      const [sai] = antes;
+      const a = await por(antes[em(letra)]);
+      escritas.length = 0;
+      const d = await ponteiroPeloCdp(p, tipo);
+      await d.levantar(a.x, a.y);
+      await d.andar(a.x + dx, a.y + dy, 3);
+      await p.waitForTimeout(400);
+      await outraPessoa([sai], 'entrada');
+      await p.waitForTimeout(600);
+      const emCasa = await p.locator(`${COLUNA('produzindo')} .quadro-lugar[data-casa]`).count();
+      await d.soltar();
+      caso(emCasa === 1, `Prosa ${letra} a ${dx},${dy} px: a vaga não é a de casa`);
+      await conferir(`Prosa ${letra} a ${dx},${dy} px, saiu um de cima`, antes.filter((nome) => nome !== sai));
+      await outraPessoa([sai], 'produzindo');
+      if (JSON.stringify(await fila()) !== JSON.stringify(antes)) return;
+    }
+
+  });
+  console.log('ok: o vizinho que outra pessoa tira com o card no ar não muda o lugar que a pessoa levou');
+}
+
 /** O card da pessoa se destaca do comum e do prioritário (#171), igual na edição e nas Produções da arte. */
 async function oSeuCard(navegador, url) {
   const visto = {};
@@ -1149,7 +1178,7 @@ async function principal() {
   const s = await servidor();
   const navegador = await chromium.launch();
   let falhou = false;
-  const COM_FILA = { lugar: oLugarQueAPessoaLevou, escorregao: oEscorregao, recolhida: aEntregueRecolhida };
+  const COM_FILA = { lugar: oLugarQueAPessoaLevou, escorregao: oEscorregao, recolhida: aEntregueRecolhida, vizinho: oVizinhoQueSome };
   const comFila = async (quais) => {
     const outro = await servidor(PROSAS);
     try {
@@ -1159,7 +1188,7 @@ async function principal() {
     }
   };
   try {
-    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar; SO=lugar, escorregao ou recolhida, só esse
+    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar; SO=lugar, escorregao, recolhida ou vizinho, só esse
     if (process.env.SO === 'fotos302') await asFotosDo302(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'dedo') await oDedo(navegador, s.url, s.api);
     else if (process.env.SO === 'levar') await soQuemLevaMuda(navegador, s.url, s.api);

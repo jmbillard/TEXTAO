@@ -76,6 +76,14 @@ function depoisDe(card: HTMLElement, arrastado: string): string | null {
   return lugares[lugares.indexOf(card.closest<HTMLElement>('.quadro-lugar')!) + 1]?.dataset.de ?? null;
 }
 
+/** Onde o card no ar cai, solto em `p`: no meio de um card, depois dele; nas bordas e nos vãos, o lugar da ordem; null fora
+    das colunas. */
+export function ondeCai(p: Ponto, arrastado: string, lugarEm: (p: Ponto) => LugarNoQuadro | null): LugarNoQuadro | null {
+  const z = zonaEm(p, arrastado);
+  if (z.tipo === 'fora') return null;
+  return z.tipo === 'meio' ? { k: z.k, antes: depoisDe(z.card, arrastado) } : lugarEm(p);
+}
+
 /**
  * @param o.arrastado o id do card no ar; `casa`, o lugar de onde ele saiu (a vaga que já está aberta)
  * @param o.levada se foi a pessoa que levou o card até ali
@@ -192,9 +200,11 @@ export function criarMira(o: { quadro: HTMLElement; arrastado: string; casa: Lug
       ponteiro = p;
       if (o.levada.noMesmoPonto(p)) return null;
       if (naVagaDele() || !o.levada.foi(p)) return vaga;
-      const z = zonaEm(p, o.arrastado);
-      if (z.tipo === 'fora' || (sinal?.aviso && z.card === sinal.alvo)) return null;
-      return z.tipo === 'meio' ? { k: z.k, antes: depoisDe(z.card, o.arrastado) } : o.lugarEm(p);
+      if (sinal?.aviso) {
+        const z = zonaEm(p, o.arrastado);
+        if (z.tipo !== 'fora' && z.card === sinal.alvo) return null;
+      }
+      return ondeCai(p, o.arrastado, o.lugarEm);
     },
     fim() {
       pararDeEsperar();
