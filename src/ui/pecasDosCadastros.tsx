@@ -290,8 +290,6 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
             placeholder={nomeando ? pedirONome : dica}
             aria-label={nomeando ? pedirONome : dica}
             onKeyDown={(e) => {
-              // o Esc e o Enter de um acento em composição são do campo
-              if (e.nativeEvent.isComposing) return e.stopPropagation();
               if (e.key === 'Escape' && nomeando) (e.preventDefault(), e.stopPropagation(), setNomeando(false), setBusca(''));
               else if (e.key === 'Escape') fechar();
               // a tecla presa não repete: um Enter, uma escolha (senão liga a primeira nas Produções seguintes)

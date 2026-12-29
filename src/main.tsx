@@ -21,8 +21,11 @@ import { Dica } from './ui/Dica';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
 import { ligarEstiloVisual } from './ui/EstiloVisual';
 import { guardarOLugarDaBarra } from './ui/larguraDaBarra';
+import { guardarAsTeclasDaComposicao } from './ui/teclasDaComposicao';
 import { ligarPapelNoClaro } from './ui/tema';
 
+// antes de qualquer outra escuta do teclado
+guardarAsTeclasDaComposicao();
 // a textura do papel (#262) segue a preferência da pessoa desde a chegada do servidor
 ligarTexturaDoPapel();
 // o tema visual (#265) também

@@ -370,7 +370,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const prepararTroca = useTrocaDoRoteiro(corpo, `${celular}|${abertas.has('texto-ao-lado')}`);
   const [menuDoCard, setMenuDoCard] = useState<{ x: number; y: number } | null>(null);
   const maisAcoes = useRef<HTMLButtonElement>(null);
-  // o clique no "…" com o menu aberto fecha (o menu já fechou no pointerdown, fora dele): não abre de novo
   const cardAgora = useRef(card);
   cardAgora.current = card;
   const mudou = (c: CardDaProducao) => {
@@ -879,7 +878,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const semCaminhos = caminhosVazios({ atracao: card.atracao ?? '', pastas: lida?.pastas ?? null, ajuste: lida?.ajusteDosCaminhos }).length === 3;
   /** O Esc fecha primeiro o balão ou o campo aberto, depois o card. */
   const escDoMenu = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Escape' || !menu || e.nativeEvent.isComposing) return;
+    if (e.key !== 'Escape' || !menu) return;
     e.preventDefault();
     e.stopPropagation();
     fecharMenu();

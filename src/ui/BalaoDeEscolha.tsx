@@ -52,9 +52,8 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       }
       fecharAgora.current();
     };
-    // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele. O que
-    // cancela um acento em composição é do campo
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !e.isComposing && !temBalaoPorCima(caixa.current) && fecharAgora.current();
+    // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fecharAgora.current();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
     return () => {
