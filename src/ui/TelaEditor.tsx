@@ -31,7 +31,8 @@ import {
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar, type RecorteDaFila } from './fila';
-import type { Mandado } from './desfazerOMandar';
+import { SemSaberSeValeu } from '../dados/semResposta';
+import { enviarEConfirmar, type Mandado } from './desfazerOMandar';
 import type { DepoisDoEnvio } from '../modelo/voltaDoRoteiro';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -1296,11 +1297,18 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depo
     try {
       const atual = nucleo.roteiro();
       await armazenamento.salvar(atual);
-      const r = await mandarParaTrello(atual, { segurar: true });
+      const nome = claqueteParaMostrar(atual.meta, null, inicial.id) || 'O roteiro';
+      const r = await enviarEConfirmar(inicial.id, nome, () => mandarParaTrello(atual, { segurar: true }), avisar);
       setEnvio({ estado: r.estado, em: new Date().toISOString(), por: pessoa?.nome });
-      mandou?.({ id: inicial.id, nome: claqueteParaMostrar(atual.meta, null, inicial.id) || 'O roteiro', oque: 'envio' });
-      return true;
+      mandou?.({ id: inicial.id, nome, oque: 'envio' });
+      // a pessoa que esperou a internet voltar segue onde está
+      return !r.tarde;
     } catch (e) {
+      if (e instanceof SemSaberSeValeu) {
+        setEnvio(estadoTrello);
+        avisar(e.message);
+        return false;
+      }
       const erro = e instanceof Error ? e.message : 'o servidor não respondeu';
       setEnvio({ estado: 'erro', erro, em: new Date().toISOString() });
       // #436: sem o Trello nesta instância, o que não foi são as artes para a Produção

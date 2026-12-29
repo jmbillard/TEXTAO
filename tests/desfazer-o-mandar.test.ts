@@ -13,7 +13,7 @@ vi.mock('../src/dados/armazenamento', async (original) => ({
   lerAprovacao: dados.lerAprovacao,
   temConector: () => dados.trello,
 }));
-const { useDesfazerOMandar } = await import('../src/ui/desfazerOMandar');
+const { enviarEConfirmar, useDesfazerOMandar } = await import('../src/ui/desfazerOMandar');
 const { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } = await import('../src/ui/desfazer');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +53,64 @@ afterEach(() => {
   act(() => raiz.unmount());
   document.body.innerHTML = '';
   vi.useRealTimers();
+});
+
+describe('a resposta do Enviar que se perde (#645)', () => {
+  const mandar = (falha: Error) => enviarEConfirmar('r1', 'CHAMADA_1', () => Promise.reject(falha), avisar).then((r) => r, (e: Error) => e.message);
+
+  it('o servidor segurou o envio: segue como mandado', async () => {
+    dados.lerOEnvio.mockResolvedValue({ estado: 'enviando' });
+    const feito = mandar(semRede());
+    await passar(1000);
+    expect(await feito).toEqual({ estado: 'enviando', tarde: false });
+    expect(avisar).not.toHaveBeenCalled();
+  });
+
+  it('o servidor não recebeu: só o segundo "não" vale, e aí diz que não foi', async () => {
+    dados.lerOEnvio.mockResolvedValue(null);
+    const feito = mandar(semRede());
+    let disse = false;
+    void feito.then(() => (disse = true));
+    await passar(1500);
+    expect(disse).toBe(false);
+    await passar(1000);
+    expect(await feito).toMatch(/caiu. Tente de novo/);
+  });
+
+  it('sem conseguir saber, diz que não sabe, e conta quando a internet volta', async () => {
+    dados.lerOEnvio.mockRejectedValue(semRede());
+    const feito = mandar(semRede());
+    await passar(8000);
+    expect(avisar.mock.calls).toEqual([[expect.stringMatching(/^CHAMADA_1: sem conexão, ainda não sei/)]]);
+    dados.lerOEnvio.mockResolvedValue({ estado: 'enviado' });
+    await passar(1000);
+    expect(await feito).toEqual({ estado: 'enviando', tarde: true });
+  });
+
+  it('a internet que não volta: nunca diz que não foi', async () => {
+    dados.lerOEnvio.mockRejectedValue(semRede());
+    const feito = mandar(semRede());
+    await passar(130_000);
+    expect(await feito).toMatch(/não sei se valeu/);
+  });
+
+  it('a recusa do servidor vale na hora', async () => {
+    expect(await mandar(recusa('Este roteiro já está sendo enviado.'))).toBe('Este roteiro já está sendo enviado.');
+    expect(dados.lerOEnvio).not.toHaveBeenCalled();
+  });
+});
+
+describe('o pedido preso (#645)', () => {
+  it('não segura a tentativa seguinte por mais de 4 s', async () => {
+    dados.desfazerOEnvio.mockReturnValueOnce(new Promise(() => {}));
+    act(() => oferecer(envio(1)));
+    await desfazer('CHAMADA_1');
+    await passar(3900);
+    expect(frases()[0]).not.toContain('sem conexão');
+    await passar(1200);
+    expect(dados.desfazerOEnvio).toHaveBeenCalledTimes(2);
+    expect(voltarAo).toHaveBeenCalledOnce();
+  });
 });
 
 describe('o Desfazer do Mandar (#645)', () => {

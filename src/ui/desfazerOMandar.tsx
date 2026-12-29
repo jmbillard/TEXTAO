@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { desfazerOEnvio, desfazerNaAprovacao, lerAprovacao, lerOEnvio, temConector } from '../dados/armazenamento';
+import { desfazerOEnvio, desfazerNaAprovacao, lerAprovacao, lerOEnvio, temConector, type EnvioTrello } from '../dados/armazenamento';
+import { mandarEConfirmar, recusou, semPrender } from '../dados/semResposta';
 import { avisoDoEnvio } from '../modelo/botaoDaRevisao';
 import type { Desfazivel } from './desfazer';
 
@@ -24,16 +25,8 @@ const DESISTIR_MS = 120_000;
 /** Até quando o servidor aceita desfazer (servidor/envio-segurado.mjs e servidor/aprovacao-do-roteiro.mjs). */
 const PRAZO_NO_SERVIDOR_MS = { envio: 10_000, aprovacao: 15_000, reprovacao: 15_000 };
 const TENTAR_MS = 1000;
-/** O pedido preso na rede ruim não segura a tentativa seguinte. */
-const PEDIDO_PRESO_MS = 4000;
 
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-const semPrender = <T,>(p: Promise<T>) => Promise.race([p, esperar(PEDIDO_PRESO_MS).then<T>(() => Promise.reject(new Error('O pedido ficou preso.')))]);
-/** O servidor respondeu que não; sem o status (a rede) ou com a falha dele, dá para tentar de novo. */
-const recusou = (e: unknown) => {
-  const status = (e as { status?: number }).status ?? 0;
-  return status >= 400 && status < 500;
-};
 
 const fezO = (oque: Mandado['oque']): string => (oque === 'aprovacao' ? 'foi para aprovação' : oque === 'reprovacao' ? 'voltou para corrigir' : temConector('trello') ? 'vai para o Trello' : 'vai para a Produção');
 
@@ -51,6 +44,19 @@ async function contarOEnvio({ id, nome }: Mandado, avisar: (t: string) => void) 
     else if (e.estado === 'duplicado' || e.volta?.avisos?.length) avisar(`${nome}: ${avisoDoEnvio(e.volta ?? e, trello)}`);
     return;
   }
+}
+
+/** O Enviar, com a resposta que se perdeu conferida no servidor. @returns `tarde`: a tela já tinha dito que não sabia */
+export async function enviarEConfirmar(id: string, nome: string, mandar: () => Promise<{ estado: EnvioTrello['estado'] }>, avisar: (t: string) => void) {
+  const { resposta, tarde } = await mandarEConfirmar(
+    mandar,
+    async () => {
+      const e = await lerOEnvio(id);
+      return e && ['enviando', 'enviado', 'duplicado'].includes(e.estado) ? true : { motivo: e?.erro };
+    },
+    () => avisar(`${nome}: sem conexão, ainda não sei se o envio valeu. Aviso quando a internet voltar.`),
+  );
+  return { estado: resposta?.estado ?? ('enviando' as const), tarde };
 }
 
 const NAO_FOI = { envio: 'o roteiro não foi enviado', aprovacao: 'o roteiro não foi para aprovação', reprovacao: 'o roteiro não voltou para corrigir' };

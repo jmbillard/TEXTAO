@@ -380,8 +380,9 @@ function Folha({ mandou, decidiu, inicial, apagado, lerDeNovo, voltar, rotuloDoV
   const decidir = async (acao: AcaoDaAprovacao, motivo?: string, liberada?: boolean) => {
     const ok = await aprovacao.agir(acao, motivo, liberada);
     if (ok && acao === 'reprovar') mandou?.({ id: inicial.id, nome: tituloParaMostrar(metaDeAgora()), oque: 'reprovacao' });
-    if (ok) decidiu?.();
-    return ok;
+    // a pessoa que esperou a internet voltar segue onde está
+    if (ok === true) decidiu?.();
+    return !!ok;
   };
   useEffect(() => {
     if (!mandarAoGravar) return;

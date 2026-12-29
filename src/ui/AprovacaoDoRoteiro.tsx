@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, useLayoutEffe
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { agirNaAprovacao, lerAprovacao } from '../dados/armazenamento';
+import { mandarEConfirmar } from '../dados/semResposta';
 import { ouvirMudancas } from '../dados/eventos';
 import { marcarMudancas, quantasMudancas } from '../editor/mudancas';
 import { fraseDaIda, NOME_DA_APROVACAO, type AcaoDaAprovacao, type AprovacaoDoRoteiro, type LeituraDoAprovador } from '../modelo/aprovacao';
@@ -30,8 +31,12 @@ import './aprovacao.css';
 /** A bolinha de cada estado: em aprovação na cor da aprovação, para corrigir na da falta, aprovado na do ok. */
 const BOLINHA = { 'em-aprovacao': 'aprovacao', 'para-corrigir': 'falta', aprovado: 'ok' } as const;
 
+/** O estado que cada passo deixa. */
+const DEPOIS_DE = { mandar: 'em-aprovacao', aprovar: 'aprovado', reprovar: 'para-corrigir' } as const;
+const SEM_SABER = 'Sem conexão, ainda não sei se valeu. Aviso quando a internet voltar.';
+
 /** O estado da aprovação na página: o que o servidor disse, relido quando o roteiro muda, e o agir (mandar, aprovar,
-    reprovar), que devolve o erro em texto. */
+    reprovar), que devolve o erro em texto. O `agir` devolve 'tarde' quando valeu depois de a tela dizer que não sabia. */
 export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }, ligado: boolean, avisar?: (texto: string) => void, conferida?: () => ClaqueteConferida | null) {
   const [aprovacao, setAprovacao] = useState(inicial.aprovacao);
   const [podeAprovar, setPodeAprovar] = useState(inicial.podeAprovar);
@@ -67,13 +72,22 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
     async (acao: AcaoDaAprovacao, motivo = '', liberada?: boolean) => {
       setAgindo(acao);
       setErro('');
+      let lida: AprovacaoDoRoteiro | null = null;
       try {
         // #426: no aprovar, a claquete que o Enviar proporia (com as atrações e a pauta deste navegador)
-        const r = await agirNaAprovacao(id, acao, motivo, acao === 'aprovar' ? (conferida?.() ?? null) : null, acao === 'aprovar' ? liberada : undefined);
-        if (vivo.current) setAprovacao(r.aprovacao);
+        const { resposta, tarde } = await mandarEConfirmar(
+          () => agirNaAprovacao(id, acao, motivo, acao === 'aprovar' ? (conferida?.() ?? null) : null, acao === 'aprovar' ? liberada : undefined),
+          async () => {
+            lida = (await lerAprovacao(id)).aprovacao;
+            return lida?.estado === DEPOIS_DE[acao] || { motivo: 'A ligação com o servidor caiu, e nada mudou. Tente de novo.' };
+          },
+          () => avisar?.(SEM_SABER),
+        );
+        const r: Partial<Awaited<ReturnType<typeof agirNaAprovacao>>> = resposta ?? {};
+        if (vivo.current) setAprovacao(resposta ? resposta.aprovacao : lida);
         // #426: aprovado, a Produção nasceu e o roteiro foi para a fila; o Trello que recusou vira o aviso
         if (acao === 'aprovar' && avisar) avisar(r.aviso ?? (r.producao ? (r.producao.nova ? 'Aprovado: a Produção entrou na Entrada da arte e no "para escalar" da Pauta.' : r.producao.ligada ? 'Aprovado: a claquete já estava no Trello, e o roteiro ficou ligado ao card que já existe.' : 'Aprovado: a versão nova foi para a fila, e o card continua onde está.') : 'Aprovado.'));
-        return true;
+        return tarde ? 'tarde' : true;
       } catch (e) {
         const texto = e instanceof Error ? e.message : 'O servidor não respondeu.';
         // #433: sem a faixa (sendo escrito e nunca mandado), a recusa do mandar vai no aviso da tela

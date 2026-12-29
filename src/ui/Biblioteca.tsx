@@ -18,7 +18,8 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { ehAClaquete, SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela, nomeSemOCodigoSolto } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import type { Mandado } from './desfazerOMandar';
+import { SemSaberSeValeu } from '../dados/semResposta';
+import { enviarEConfirmar, type Mandado } from './desfazerOMandar';
 import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, comAsProducoes, ehSoProducao, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type RecorteDaFila, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
@@ -157,7 +158,7 @@ function useDigitacao(texto: string, ligar: boolean): [string, boolean] {
   return [texto.slice(0, n), n >= texto.length];
 }
 
-/** O envio ao Trello na ficha: só quando está indo ou deu erro, como uma pendência (com o botão para tentar de novo).
+/** O envio ao Trello na ficha: só quando está indo, deu erro ou parou no meio, como uma pendência (com o botão para tentar de novo).
     Antes de ir não há aviso (o caminho é a revisão); depois de ir, a ficha vira card e a marca leva até ele. */
 function AvisoTrello({ r, mandar }: { r: Resumo; mandar?: () => Promise<void> }) {
   const e = r.trello;
@@ -174,6 +175,22 @@ function AvisoTrello({ r, mandar }: { r: Resumo; mandar?: () => Promise<void> })
         {mandar && (
           <button type="button" className="tentar-trello" onClick={() => void mandar()}>
             Tentar de novo
+          </button>
+        )}
+      </span>
+    );
+  if (e?.incompleto)
+    return (
+      <span className="pendencia erro">
+        O envio parou no meio, confira o card
+        {e.url && (
+          <a className="tentar-trello" href={e.url} target="_blank" rel="noreferrer">
+            Abrir o card
+          </a>
+        )}
+        {mandar && (
+          <button type="button" className="tentar-trello" onClick={() => void mandar()}>
+            Completar
           </button>
         )}
       </span>
@@ -238,7 +255,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const revisada = !ocupada && !!r.revisadoPor;
   const quem = ocupada ? agora[0] : r.revisadoPor;
   // a folha de quem está revisando cobre só as linhas de cima (sem a do Trello): a principal, a versão, a produção e as pendências
-  const avisoTrello = r.trello?.estado === 'enviando' || r.trello?.estado === 'erro';
+  const avisoTrello = r.trello?.estado === 'enviando' || r.trello?.estado === 'erro' || !!r.trello?.incompleto;
   // no celular (#631), a conta das artes vai na linha do programa, e a claquete fica com a largura toda
   const celular = useTelaDeCelular();
   const conta = <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />;
@@ -1068,10 +1085,11 @@ export function Biblioteca({ abrir: abrirRoteiro, mandou, aoFundo = false, compa
     try {
       const completo = 'doc' in r ? r : roteiroDa(await armazenamento.ler(r.id));
       if (!completo) throw new Error('Roteiro não encontrado.');
-      await mandarParaTrello(completo, { segurar: true });
-      mandou?.({ id: r.id, nome: claqueteParaMostrar(completo.meta, null, r.id) || 'O roteiro', oque: 'envio', pelaFicha: true });
+      const nome = claqueteParaMostrar(completo.meta, null, r.id) || 'O roteiro';
+      await enviarEConfirmar(r.id, nome, () => mandarParaTrello(completo, { segurar: true }), avisar);
+      mandou?.({ id: r.id, nome, oque: 'envio', pelaFicha: true });
     } catch (e) {
-      avisar(`Não foi para o Trello: ${e instanceof Error ? e.message : 'o servidor não respondeu'}`);
+      avisar(e instanceof SemSaberSeValeu ? e.message : `Não foi para o Trello: ${e instanceof Error ? e.message : 'o servidor não respondeu'}`);
     }
     void carregar();
   };

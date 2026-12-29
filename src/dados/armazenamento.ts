@@ -100,6 +100,8 @@ export interface EnvioTrello {
   erro?: string;
   em: string;
   por?: string;
+  /** #645: o envio parou no meio, e o card pode estar incompleto; enviar de novo completa o mesmo card */
+  incompleto?: boolean;
 }
 export interface Versao {
   n: number;
