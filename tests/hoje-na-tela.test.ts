@@ -121,6 +121,7 @@ describe('A equipe hoje: a carga na mesma escala', () => {
     expect(['Ana', 'Beto', 'Caio', 'Duda', 'Enzo'].map((n) => aVista(n).length)).toEqual([3, 2, 3, 1, 1]);
     for (const n of ['Ana', 'Beto', 'Caio', 'Duda', 'Enzo']) expect(Math.min(...aVista(n)), n).toBeGreaterThanOrEqual(4);
     expect(barra('Ana')).toBe(80);
-    expect(barra('Caio')).toBeLessThan(80);
+    // com pouca carga, o vão encolhe para a barrinha não parecer maior do que é
+    expect(barra('Caio')).toBeLessThan(15);
   });
 });

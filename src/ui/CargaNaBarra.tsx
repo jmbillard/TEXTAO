@@ -5,17 +5,22 @@ import { BolinhaDeEstado } from "./pecas";
 import { plural } from "./util";
 
 const PARTES = ["atrasadas", "produzindo", "entrada"] as const;
-/** A trilha da barrinha (a largura inteira), o vão entre as partes e o mínimo de uma parte com card, em px. */
+/** A trilha da barrinha (a largura inteira), o vão entre as partes (até 1 px, quando não cabe) e o mínimo de uma parte com card, em px. */
 const TRILHA = 80;
 const VAO = 5;
+const VAO_MINIMO = 1;
 const MINIMO = 4;
 
-/** A largura de cada parte, em px: a proporção da carga na `escala`, com os vãos saindo das partes. A parte com card nunca
-    passa do mínimo para baixo; o que ela ganha sai das outras, e a barrinha só cresce se nem os mínimos couberem nela. */
-function largurasDasPartes(carga: CargaDosCards, escala: number): number[] {
+/** A largura de cada parte e o vão entre elas, em px: a proporção da carga na `escala`, com os vãos saindo das partes. A
+    parte com card nunca fica abaixo do mínimo: o que ela ganha sai do vão e das outras, e a barrinha só cresce se nem os
+    mínimos couberem nela. */
+function medidasDaBarrinha(carga: CargaDosCards, escala: number): { larguras: number[]; vao: number } {
   const comCard = PARTES.filter((parte) => carga[parte] > 0);
-  const vaos = (comCard.length - 1) * VAO;
-  let espaco = Math.max((TRILHA * carga.andamento) / escala - vaos, comCard.length * MINIMO);
+  const comprimento = (TRILHA * carga.andamento) / escala;
+  const minimos = comCard.length * MINIMO;
+  const vaos = comCard.length - 1;
+  const vao = Math.min(VAO, Math.max(VAO_MINIMO, (comprimento - minimos) / Math.max(1, vaos)));
+  let espaco = Math.max(comprimento - vaos * vao, minimos);
   let cards = carga.andamento;
   const larguras = new Map<string, number>();
   // da menor para a maior: a que não chega ao mínimo fica nele, e o resto se reparte entre as que faltam
@@ -25,7 +30,7 @@ function largurasDasPartes(carga: CargaDosCards, escala: number): number[] {
     espaco -= largura;
     cards -= carga[parte];
   }
-  return PARTES.map((parte) => larguras.get(parte) ?? 0);
+  return { larguras: PARTES.map((parte) => larguras.get(parte) ?? 0), vao };
 }
 
 /** A carga de cada designer (#223, #573), n'A equipe hoje do Hoje: a Entrada, a Produzindo, as atrasadas em vermelho, a
@@ -34,7 +39,7 @@ function largurasDasPartes(carga: CargaDosCards, escala: number): number[] {
     maior carga da equipe: dá para comparar as pessoas (#645); quem tem poucos cards ainda tem barra à vista. */
 export function CargaNaBarra({ carga, escala = 0, trabalho }: { trabalho: TrabalhoNaEquipe } & ({ carga: CargaDosCards; escala: number } | { carga?: undefined; escala?: undefined })) {
   const { atrasadas } = trabalho;
-  const larguras = carga?.andamento ? largurasDasPartes(carga, escala) : [];
+  const { larguras, vao } = carga?.andamento ? medidasDaBarrinha(carga, escala) : { larguras: [], vao: 0 };
   const primeira = larguras.findIndex((l) => l > 0);
   return (
     <span className="prod-carga">
@@ -64,7 +69,7 @@ export function CargaNaBarra({ carga, escala = 0, trabalho }: { trabalho: Trabal
           aria-label={`${plural(carga.atrasadas, "atrasada", "atrasadas")}, ${carga.produzindo} produzindo, ${carga.entrada} na Entrada`}
         >
           {PARTES.map((parte, i) => (
-            <i key={parte} className={parte} style={{ width: larguras[i], marginLeft: larguras[i] && i !== primeira ? VAO : 0 }} />
+            <i key={parte} className={parte} style={{ width: larguras[i], marginLeft: larguras[i] && i !== primeira ? vao : 0 }} />
           ))}
         </span>
       )}
