@@ -39,10 +39,12 @@
 .etapa-claquete .campo-c.etapa-campo-recebeu { animation: etapa-recebeu var(--aceso) var(--suave); border-radius: 8px; }
 @keyframes etapa-recebeu { 0% { background-color: color-mix(in srgb, var(--ultra) 32%, transparent); } 100% { background-color: transparent; } }
 
-/* a passagem da etapa para a folha (rodada 8, item 5): um véu da cor da mesa cobre a tela num instante, a folha abre e
-   se arruma por baixo dele, e o véu sai devagar quando tudo já está no lugar */
+/* a passagem da etapa para a folha (rodada 8, item 5): a folha já abriu por baixo; o véu mostra a cópia parada da etapa,
+   que a cor da mesa cobre num instante, e sai devagar quando tudo já está no lugar */
 .etapa-veu { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: var(--mesa); }
 .etapa-veu > .pagina { position: absolute; inset: 0; }
+/* a cópia não entra de novo na tela */
+.etapa-veu > .pagina * { animation: none !important; }
 .etapa-veu::after { content: ''; position: absolute; inset: 0; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
 .etapa-veu[data-saindo] { animation: etapa-veu-sai var(--dobra) var(--suave) both; pointer-events: none; }
 @keyframes etapa-veu-entra { from { opacity: 0; } }

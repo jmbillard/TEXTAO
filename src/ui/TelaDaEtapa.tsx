@@ -1,7 +1,8 @@
 /* A tela da etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela (#/roteiros/novo), e o roteiro que veio dela
    volta para ela com a claquete preenchida (#/roteiros/<id>/claquete). No Novo, o Seguir abre a folha na hora e o
-   servidor cria o roteiro por trás (`dados/roteiroNascendo.ts`); no que já existe, o Seguir deixa a claquete para a folha gravar (`guardarDaEtapa`). A linha do Novo
-   que ficou sem seguir volta como estava (o rascunho, neste navegador). A troca para a folha passa por um véu (rodada 8:
+   servidor cria o roteiro por trás (`dados/roteiroNascendo.ts`); no que já existe,
+   o Seguir deixa a claquete para a folha gravar (`guardarDaEtapa`). A linha do Novo que ficou sem seguir volta como
+   estava (o rascunho, neste navegador). A troca para a folha passa por um véu (rodada 8:
    "seguir para a decupagem faz tudo sambar na tela… deveria ser uma transição clara e suave"). */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { armazenamento } from '../dados/armazenamento';
