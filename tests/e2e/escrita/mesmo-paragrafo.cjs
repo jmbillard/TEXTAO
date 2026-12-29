@@ -8,10 +8,16 @@
 // Depois, a Marina compõe "áãé" (o acento e, no lugar dele, a letra) no começo do parágrafo, com a Bia no mesmo vai e vem.
 // Quando a mudança da Bia cortava a composição, o acento ficava solto ("áã´é"). São mais 5 rodadas.
 //
+// Por fim (#649), as duas começam juntas um trecho ainda vazio com o servidor morto, e ele volta, com o que estava no
+// banco, enquanto elas digitam: nenhuma letra se repete nem se perde, na folha das duas e no banco. Mais 5 rodadas.
+//
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=mesmo-paragrafo npm run e2e:escrita
 const assert = require('node:assert/strict');
-const { LIA, MARINA, TECLA, semEsperar, subirEscrita } = require('./comum.cjs');
+const { join } = require('node:path');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { ENV_CADASTROS, LIA, MARINA, RAIZ, TECLA, semEsperar, subirEscrita } = require('./comum.cjs');
 let chromium;
 try {
   ({ chromium } = require('playwright'));
@@ -103,6 +109,87 @@ async function rodada(navegadores, s, como, { nome, fazer, certo }, n) {
   assert.deepEqual(achado, [certo, certo]);
 }
 
+/** O servidor da sala que morre à força (SIGKILL): as conexões caem, e o que volta só tem o que já estava no banco. */
+async function servidorQueMorre(s) {
+  const { abrirBanco, criarApp } = await import(join(RAIZ, 'servidor', 'app.mjs'));
+  const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-morre-'));
+  const conexoes = new Set();
+  const daSala = (app) => (req, socket, cabeca) => (conexoes.add(socket), socket.on('close', () => conexoes.delete(socket)), app.upgrade(req, socket, cabeca));
+  const primeiro = { upgrade: s.app.upgrade };
+  const voltou = [];
+  s.app.upgrade = daSala(primeiro);
+  return {
+    /** devolve o `voltar`, que devolve o banco do servidor que voltou */
+    matar() {
+      const copia = join(pasta, `${voltou.length}.db`);
+      s.db.exec(`VACUUM INTO '${copia}'`);
+      s.app.upgrade = (_req, socket) => socket.destroy();
+      conexoes.forEach((c) => c.destroy());
+      return async () => {
+        const db = abrirBanco(copia);
+        const semSair = async (url) => {
+          throw new Error(`o teste não sai para a rede: ${url}`);
+        };
+        const app = criarApp({ db, env: { ...ENV_CADASTROS, CADASTRO_ADMINS: LIA }, teste: true, buscarNoGitHub: semSair, buscarNoTeams: semSair, buscarNoN8n: semSair, buscarNoTeable: semSair });
+        await app.tabelasProntas;
+        voltou.push({ app, db });
+        s.app.upgrade = daSala(app);
+        return db;
+      };
+    },
+    /** o de antes atende de novo: a rodada seguinte cria o roteiro nele */
+    trocarDeVolta: () => (s.app.upgrade = daSala(primeiro)),
+    async fechar() {
+      for (const { app, db } of voltou) {
+        await app.fechar();
+        db.close();
+      }
+      rmSync(pasta, { recursive: true, force: true });
+    },
+  };
+}
+
+const DA_MARINA = 'abcdefghijklm';
+const DA_BIA = 'nopqrstuvwxyz';
+/** As duas no mesmo trecho vazio, com o servidor morto e de volta enquanto digitam. */
+async function noTrechoVazio(navegadores, s, como, servidor, n) {
+  const id = `mesmo-trecho-vazio-${n}`;
+  assert.equal((await como(MARINA)('/roteiros-escritos', { id })).status, 201);
+  const marina = await abrir(navegadores[0], s, id, MARINA);
+  await marina.p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
+  const bia = await abrir(navegadores[1], s, id, BIA);
+  await bia.p.locator('.texto-escrita > p').click();
+  await bia.p.waitForFunction(() => document.querySelector('.texto-escrita').editor.view.hasFocus());
+  // a sala grava 1,5 s depois da última mudança
+  await dormir(2000);
+
+  const voltar = servidor.matar();
+  let digitando = true;
+  const digitar = async ({ p }, alfabeto) => {
+    let certo = '';
+    for (let i = 0; digitando; i++) {
+      certo += alfabeto[i % alfabeto.length];
+      await p.keyboard.type(certo.at(-1), { delay: 20 });
+    }
+    return certo;
+  };
+  const digitadas = Promise.all([digitar(marina, DA_MARINA), digitar(bia, DA_BIA)]);
+  await dormir(1000);
+  const db = await voltar();
+  await dormir(5000);
+  digitando = false;
+  const certo = await digitadas;
+  await Promise.all([marina, bia].map(({ p }) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 15_000 })));
+  await dormir(2000);
+  const noBanco = JSON.parse(db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc).content.map((t) => (t.content ?? []).map((x) => x.text).join('')).join('\n');
+  const achado = [await textoDe(marina.p), await textoDe(bia.p), noBanco];
+  await Promise.all([marina.ctx.close(), bia.ctx.close()]);
+  await dormir(200);
+  servidor.trocarDeVolta();
+  assert.deepEqual([...marina.erros, ...bia.erros], []);
+  for (const texto of achado) assert.deepEqual([DA_MARINA, DA_BIA].map((alfabeto) => [...texto].filter((l) => alfabeto.includes(l)).join('')), certo, texto);
+}
+
 async function principal() {
   const s = await subirEscrita(TABELAS);
   const como = (email) => (caminho, corpo) => fetch(`${s.api}${caminho}`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify(corpo) });
@@ -111,15 +198,18 @@ async function principal() {
   // cada uma no seu navegador: duas abas do mesmo dividiriam o foco e a vez de rodar
   const navegadores = await Promise.all([chromium.launch(), chromium.launch()]);
   const falhas = [];
+  const servidor = await servidorQueMorre(s);
   try {
     for (const caso of CASOS)
       for (let n = 1; n <= RODADAS; n++) await rodada(navegadores, s, como, caso, n).catch((e) => falhas.push(`${caso.nome}, rodada ${n}: ${e.message}`));
+    for (let n = 1; n <= RODADAS; n++) await noTrechoVazio(navegadores, s, como, servidor, n).catch((e) => falhas.push(`trecho vazio, rodada ${n}: ${e.message}`));
   } finally {
     await Promise.all(navegadores.map((n) => n.close()));
+    await servidor.fechar();
     await s.descer();
   }
-  assert.equal(falhas.length, 0, `${falhas.length} de ${CASOS.length * RODADAS} rodadas falharam\n${falhas.join('\n')}`);
-  console.log(`ok: ${CASOS.length * RODADAS} rodadas das duas no mesmo parágrafo, com cada letra no lugar`);
+  assert.equal(falhas.length, 0, `${falhas.length} de ${(CASOS.length + 1) * RODADAS} rodadas falharam\n${falhas.join('\n')}`);
+  console.log(`ok: ${(CASOS.length + 1) * RODADAS} rodadas das duas no mesmo parágrafo, com cada letra no lugar`);
 }
 
 module.exports = { rodar: principal };

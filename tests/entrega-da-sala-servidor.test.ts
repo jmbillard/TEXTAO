@@ -807,6 +807,19 @@ describe('sem o documento guardado, mas sem troca: o texto de quem saiu sem rede
     expect(await ficaram('sem-doc-na-vez')).toHaveLength(1);
   }, 40_000);
 
+  it('o trecho vazio de antes ganha o lugar do texto ao abrir a sala, e é o mesmo depois de o servidor cair (#649)', async () => {
+    await salvar('vazio-de-antes', '');
+    const guardado = new Y.Doc();
+    guardado.getXmlFragment('doc').insert(0, [new Y.XmlElement('paragraph')]);
+    db.prepare("UPDATE roteiros SET ydoc = ? WHERE id = 'vazio-de-antes'").run(Y.encodeStateAsUpdate(guardado));
+    const s = await entrar('vazio-de-antes');
+    await matarOServidor();
+    rede = true;
+    const depois = await entrar('vazio-de-antes');
+    expect(await ate(() => s.provedor.synced)).toBe(true);
+    for (const { doc: d } of [s, depois]) expect((d.getXmlFragment('doc').get(0) as Y.XmlElement).length).toBe(1);
+  }, 30_000);
+
   it('no escrito no PROMeiro, a aba que conecta com o texto já gravado fica sabendo, mesmo sem mudar nada', async () => {
     await salvar('ja-gravado', 'DA PRIMEIRA');
     db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'ja-gravado'").run();

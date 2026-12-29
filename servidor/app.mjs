@@ -108,7 +108,7 @@ import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs'
 import { criarMensagensDoComentario, ehAcaoDaMensagem } from './mensagens-do-comentario.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
-import { docDaSala, salaComTexto, salaIntocada, salaPreenchida } from './doc-da-sala.mjs';
+import { docDaSala, porOLugarDoTexto, salaComTexto, salaIntocada, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { marcarOsTrechosNaSala } from './arte-na-sala.mjs';
 import { NIVEIS, guardado, nivelDaArte } from './marcas-das-artes.mjs';
@@ -3016,7 +3016,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doc = new Y.Doc();
     const doDia = SALA_DO_DIA.test(id);
     const guardado = doDia ? null : q.ydoc.get(id)?.ydoc;
-    if (guardado) Y.applyUpdate(doc, guardado);
+    if (guardado) {
+      Y.applyUpdate(doc, guardado);
+      // grava já: o servidor que cai antes da gravação poria outro lugar ao voltar, ao lado do que as abas receberam
+      if (porOLugarDoTexto(doc, () => new Y.XmlText())) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+    }
     // as miniaturas antigas sobem antes de alguém sincronizar (quem chega já recebe a referência)
     if (!doDia) miniaturas.migrar(id, doc);
     const pres = new presenca.Awareness(doc);

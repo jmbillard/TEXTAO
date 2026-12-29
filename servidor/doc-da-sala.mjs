@@ -50,3 +50,16 @@ export const salaComTexto = (ydoc) => ydoc.getXmlFragment('doc').length > 0;
 
 /** Ninguém escreveu nada na sala, em parte nenhuma (#623). */
 export const salaIntocada = (ydoc) => ydoc.store.clients.size === 0;
+
+/**
+ * O trecho vazio guardado sem lugar para o texto ganha o dele (#649; os novos já nascem com ele, src/dados/colaboracao.ts):
+ * duas pessoas que o começam juntas escrevem no mesmo lugar, em vez de cada uma criar o seu.
+ * @param novoTexto cria o Y.XmlText vazio
+ * @returns se algum trecho mudou
+ */
+export function porOLugarDoTexto(ydoc, novoTexto) {
+  const semTexto = (pai) => pai.toArray().flatMap((no) => (typeof no?.nodeName !== 'string' ? [] : no.nodeName !== 'paragraph' ? semTexto(no) : no.length ? [] : [no]));
+  const trechos = semTexto(ydoc.getXmlFragment('doc'));
+  if (trechos.length) ydoc.transact(() => trechos.forEach((trecho) => trecho.insert(0, [novoTexto()])));
+  return trechos.length > 0;
+}

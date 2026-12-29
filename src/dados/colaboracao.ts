@@ -53,12 +53,34 @@ const MSG_DOCUMENTO = 0;
 /** A mensagem da sala do Roteiro escrito (#191): gravou, com o vetor de estado do que gravou (servidor/app.mjs). */
 const MSG_GRAVADO = 4;
 
+/** Os trechos sem lugar para o texto (o Y.XmlText), também os de dentro das colunas. */
+const trechosSemTexto = (pai: Y.XmlFragment): Y.XmlElement[] =>
+  pai.toArray().flatMap((no) => (!(no instanceof Y.XmlElement) ? [] : no.nodeName !== 'paragraph' ? trechosSemTexto(no) : no.length ? [] : [no]));
+
+/**
+ * O trecho criado vazio já nasce com o lugar do texto, vazio também (#649). O y-prosemirror só o criaria na primeira
+ * letra: duas pessoas que começassem o mesmo trecho criavam um lugar cada uma, e a junção dos dois repetia letras.
+ */
+function nascerComOTexto(doc: Y.Doc) {
+  doc.on('beforeObserverCalls', (tr: Y.Transaction) => {
+    // o desfazer devolve o trecho com o que ele tinha
+    if (!tr.local || tr.origin instanceof Y.UndoManager) return;
+    const daqui = tr.beforeState.get(doc.clientID) ?? 0;
+    const novos = [...tr.changed.keys()]
+      .flatMap((tipo) => (tipo instanceof Y.XmlFragment ? trechosSemTexto(tipo) : []))
+      .filter(({ _item: item }) => item?.id.client === doc.clientID && item.id.clock >= daqui);
+    // com a mesma origem, fica no mesmo passo do desfazer
+    if (novos.length) doc.transact(() => novos.forEach((trecho) => !trecho.length && trecho.insert(0, [new Y.XmlText()])), tr.origin);
+  });
+}
+
 /**
  * @param troca a do roteiro que a tela leu (`Roteiro.troca`): com outra, o servidor encerra a sala, e a tela lê de novo
  * @param lido a hora do roteiro que a tela leu (`atualizadoEm`): sem o documento guardado, diz ao servidor se ele mudou
  */
 export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   const doc = new Y.Doc();
+  nascerComOTexto(doc);
   const base = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/colab`;
   const provedor = new WebsocketProvider(base, id, doc, { connect: false, params: { ...parametrosDoTempoReal(), aba: abaDoEditor(), ...(troca === undefined ? {} : { troca: String(troca) }), ...(lido ? { lido } : {}) } });
   // as abas deste navegador trocam o texto direto, sem o servidor: a que está com outro texto não entra na conversa
