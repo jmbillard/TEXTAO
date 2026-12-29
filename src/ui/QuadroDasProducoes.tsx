@@ -4,7 +4,8 @@
    O topo de cada coluna: a alça (a ordem dos conjuntos, por pessoa), o ícone da coluna de origem, a bolinha da etapa, o
    nome (o clique recolhe; a Entregue começa recolhida), a contagem em cinza, o asterisco do filtro da coluna, o
    "+ pedido" e o menu ⋮ (o "Separar em etapas automaticamente", o subgrupo da coluna, a ordem pela data e o filtro das
-   atrações). Dentro, os subgrupos (o dia, o status, a atração ou, sem as etapas automáticas, a etapa; todos recolhem) ou, sem
+   atrações). Dentro, os subgrupos (o dia, o status, a atração ou, sem as etapas automáticas, a etapa; todos recolhem; na
+   Produzindo, os dias de mais de uma semana num só, os "dias anteriores", #645) ou, sem
    eles, a ordem livre da pessoa.
    O arrasto: o card sobe (no mouse, ao mover; no toque, depois de segurar 400 ms), o lugar de onde saiu fica com a marca
    baixa, a coluna embaixo se tinge (aceita) ou fica no tom do perigo (recusa), e a vaga de chegada abre onde ele vai
@@ -13,7 +14,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, blocoDoCard, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { atracoesDaColuna, avaliarArrasto, colunasDoConjunto, comAsAtracoes, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, juntarOsAnteriores, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, nomeDaAtracao, ordenarPelaData, porAtracao, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { mesmaPraca } from '../modelo/juntarCards';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha, EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
@@ -235,19 +236,30 @@ const SETA_QUE_SOBE = (
 );
 
 /** Ordenar pela data (#520): a ação do menu ⋮ que põe os cards da coluna na ordem da data uma vez (a ordem continua
-    livre), crescente ou decrescente. */
-export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string }) {
+    livre), crescente ou decrescente. Com os `vencidosNaFrente` (a Produzindo), o nome segue o calendário: a ordem de
+    início, a mais antiga primeiro, é a crescente. O sentido guardado é o mesmo de antes (`decresc`, a ordem de início),
+    e quem já tinha escolhido fica com a escolha. */
+export function OrdenarPelaData({ sentido = 'decresc', ordenar, rotulo, vencidosNaFrente = false }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string; vencidosNaFrente?: boolean }) {
+  const decrescente = { nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} /> };
+  const crescente = { nome: 'Crescente', icone: SETA_QUE_SOBE };
   return (
     <SeletorComIcones
       className="quadro-ordenar"
       laranja
       rotulo={rotulo}
       dado="sentido"
-      opcoes={[
-        { id: 'decresc', nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} />, dica: 'Decrescente: o mais perto de hoje primeiro' },
-        { id: 'cresc', nome: 'Crescente', icone: SETA_QUE_SOBE, dica: 'Crescente: o mais longe primeiro' },
-      ]}
-      escolhida={sentido ?? 'decresc'}
+      opcoes={
+        vencidosNaFrente
+          ? [
+              { id: 'cresc', ...decrescente, dica: 'Decrescente: o prazo mais longe primeiro' },
+              { id: 'decresc', ...crescente, dica: 'Crescente: o prazo mais antigo primeiro' },
+            ]
+          : [
+              { id: 'decresc', ...decrescente, dica: 'Decrescente: o mais perto de hoje primeiro' },
+              { id: 'cresc', ...crescente, dica: 'Crescente: o mais longe primeiro' },
+            ]
+      }
+      escolhida={sentido}
       escolher={ordenar}
     />
   );
@@ -270,6 +282,7 @@ interface MenuDaColunaProps {
   /** o subgrupo desta coluna: as opções (a Etapa só sem as etapas automáticas) e a escolhida (null: nenhum) */
   subgrupo?: { opcoes: readonly SubgrupoDoMenu[]; escolhida: Subgrupo; escolher: (s: Subgrupo) => void };
   sentido?: Sentido;
+  vencidosNaFrente?: boolean;
   ordenar: (s: Sentido) => void;
   atracoes: { id: string; nome: string; n: number }[];
   /** as atrações marcadas; ausente, todas */
@@ -280,7 +293,7 @@ interface MenuDaColunaProps {
 /** O menu ⋮ da coluna (#520, substitui o botão do tamanho): o `BalaoDeEscolha` do app com o "Separar em etapas
     automaticamente" (o `Interruptor`), o subgrupo da coluna (a `EscolhaNoBalao` com ícones; "Nenhum" desliga), a
     ordem pela data e as atrações da coluna para marcar e desmarcar; no pé, "Todas as atrações". */
-export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
+export function MenuDaColuna({ nome, separar, subgrupo, sentido, vencidosNaFrente, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const todas = atracoes.map((a) => a.id);
   const agora = marcadas ?? todas;
@@ -336,6 +349,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
                   <OrdenarPelaData
                     rotulo={`Ordenar ${nome} pela data`}
                     sentido={sentido}
+                    vencidosNaFrente={vencidosNaFrente}
                     ordenar={(s) => {
                       setAncora(null);
                       ordenar(s);
@@ -799,7 +813,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   };
 
   // a volta da revisão: o card de antes à vista, mesmo na coluna ou no subgrupo que voltaram recolhidos (os começos
-  // recolhidos: a Entregue e os dias antigos dela). A tela rola até ele depois da dobra, se ele não estiver na janela
+  // recolhidos: a Entregue, os dias antigos dela e os "dias anteriores"). A tela rola até ele depois da dobra, se ele não estiver na janela
   const revelando = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(revelando.current), []);
   useLayoutEffect(() => {
@@ -808,14 +822,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     if (!card) return;
     p.aoRevelar?.();
     const coluna = card.closest<HTMLElement>('.quadro-coluna');
-    const subgrupo = card.closest<HTMLElement>('.quadro-subgrupo');
     const k = coluna?.dataset.alvo;
     if (!k) return;
     const colunaRecolhida = coluna.hasAttribute('data-recolhida');
-    const dia = subgrupo?.querySelector('.prod-dia[data-recolhido]') ? subgrupo.dataset.sub : undefined;
+    // os subgrupos fechados em volta do card: o dia e, em volta dele, os "dias anteriores"
+    const fechados = [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter((s) => s.contains(card) && s.querySelector(':scope > .prod-dia[data-recolhido]')).map((s) => `${k}|${s.dataset.sub}`);
     if (colunaRecolhida) setRecolhidas((r) => ({ ...r, [k]: false }));
-    if (dia) setSubEscolhidos((r) => ({ ...r, [`${k}|${dia}`]: false }));
-    if (!colunaRecolhida && !dia) return;
+    if (fechados.length) setSubEscolhidos((r) => ({ ...r, ...Object.fromEntries(fechados.map((ks) => [ks, false])) }));
+    if (!colunaRecolhida && !fechados.length) return;
     revelando.current = setTimeout(() => {
       const r = card.getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) card.scrollIntoView({ block: 'center' });
@@ -872,7 +886,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     // a marcada que já não tem card nesta coluna: o nome vem de outro card do quadro
     const nomesMarcados = marcadas?.map((id) => nomeDaAtracao(id, [...col.cards, ...p.blocos.flatMap((b) => Object.values(b.colunas).flat())])).join(', ');
     const doFiltro = comAsAtracoes(col.cards, marcadas).filter((c) => !saiuDaColuna(k, c));
-    const vencidosNaFrente = p.edicao && col.etapa === 'produzindo';
+    const vencidosNaFrente = col.etapa === 'produzindo';
     const ordem = { ...ordemDe(k), vencidosNaFrente };
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
     const chegaAqui = noAr && sobre && aceita && !emCasa && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
@@ -894,13 +908,13 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     } else {
       const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;
       const porSubgrupo = { dia: porDia, status: porStatus, etapa: porEtapa, atracao: porAtracao }[subgrupo];
-      const subs: SubgrupoNaColuna[] = porSubgrupo(comChegada, ordem, hoje);
-      corpo = (
+      const todos = porSubgrupo(comChegada, ordem, hoje);
+      const emSubgrupos = (subs: SubgrupoNaColuna[]): ReactNode => (
         <Vagas itens={subs} chave={(s) => s.id}>
           {(s) => {
             const ks = `${k}|${s.id}`;
             // o subgrupo recolhido abre enquanto a vaga de chegada estiver nele
-            const fechado = (subEscolhidos[ks] ?? (!p.buscando && col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje))) && !s.cards.some((c) => ehChegada(c.id));
+            const fechado = (subEscolhidos[ks] ?? (!p.buscando && (!!s.dias || diaRecolhidoDeInicio(col.etapa, s.dia, hoje)))) && !s.cards.some((c) => ehChegada(c.id));
             const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
             return (
               <div className="quadro-subgrupo" data-sub={s.id}>
@@ -914,13 +928,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                 />
                 {fechado && <GrifosRecolhidos cards={s.cards} />}
                 <Dobra soAberta={!precisaMontar(s.cards)} dobrada={fechado}>
-                  {cards(k, blocos(s.cards), sigla, misturada)}
+                  {s.dias ? <div className="quadro-coluna-dentro">{emSubgrupos(s.dias)}</div> : cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
               </div>
             );
           }}
         </Vagas>
       );
+      corpo = emSubgrupos(vencidosNaFrente && subgrupo === 'dia' ? juntarOsAnteriores(todos, hoje) : todos);
     }
     const n = col.cards.length;
     const fechada = recolhida(k, col);
@@ -977,6 +992,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
               separar={p.edicao ? undefined : { ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
               subgrupo={{ opcoes: subgruposDoMenu(escolha, j.id), escolhida: subgrupo, escolher: (s) => p.mudarEscolha(escolherOSubgrupo(escolha, j.id, col.id, s), true) }}
               sentido={ordem.sentido}
+              vencidosNaFrente={vencidosNaFrente}
               ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje, vencidosNaFrente))}
               atracoes={atracoesDaColuna(col.cards)}
               marcadas={marcadas}

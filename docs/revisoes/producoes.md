@@ -50,6 +50,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Tem o filtro de atrações da coluna.
 - [ ] Com o subgrupo de dia, tem a ordem por data, crescente ou decrescente.
+- [ ] Na Produzindo, no design e na edição, no Kanban e na Lista, os cards vão da data mais antiga para a mais nova, com os vencidos na frente. Os dias de mais de uma semana ficam recolhidos numa divisória só, "dias anteriores", que abre com os dias dentro. No menu, essa ordem é a "Crescente" e vem escolhida; a "Decrescente" começa no prazo mais longe. Quem já tinha escolhido uma ordem fica com ela (decisão do usuário, 29/12/2026, #645).
 - [ ] Na opção PROMeiro, as praças ficam juntas numa coluna só, com a etiqueta da praça no card; a Filmes fica na coluna dela. O menu ⋮ das duas tem a opção "Separar em etapas automaticamente", ligada de início. Ligada, a coluna fica inteira enquanto todos os cards dela estão na Entrada e se separa sozinha em Entrada, Produzindo e Entregue (as praças misturadas) quando algum card está em Produzindo ou Entregue; volta a uma coluna quando isso deixa de valer. Desligada, fica numa coluna só. A troca anima.
 - [ ] Tem o subgrupo da coluna (pedido do usuário, 12/12/2026: "na tela de produções também precisamos migrar os subgrupos para dentro do menu ... das colunas e acrescentar a opção de etapa quando separar em etapas automaticamente não estiver ligado."). Com "Nenhum", a coluna fica numa lista só.
 - [ ] O subgrupo do menu ⋮ é uma pílula (a `EscolhaNoBalao`, desde que passou a ter mais de 3 opções com a Atração): o ícone e o nome do escolhido e a setinha, só na largura do que tem, e o balão com cada opção e o ícone dela. Antes era um seletor em segmento, que ocupava só a largura das opções (pedido do usuário, 12/12/2026: "não gosto do espaço enorme vazio").
@@ -202,7 +203,7 @@ Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje,
 
 - [ ] É a mesma tela do design (a Dock, o quadro, a Lista e o card leve), sem os blocos por praça (pedido do usuário, 28/12/2026).
 - [ ] As três etapas ficam sempre à vista, também no dia sem claquete, e o "+ pedido" fica na Entrada; o menu ⋮ não tem o "Separar em etapas automaticamente".
-- [ ] Na Produzindo, os vencidos ficam na frente, o mais atrasado primeiro.
+- [ ] Na Produzindo, os vencidos ficam na frente, como no design (#645).
 - [ ] No card, a bolinha é a do editor; os designers ficam pequenos ao lado, cada nome inteiro na sua linha; com 3 ou mais, o primeiro e o "+N", com os outros na dica.
 - [ ] O Produzir fica escrito; o "Entregar →" fica escrito quando cabe na linha de quem está no card (sem lugar, só a seta), e a volta é só a seta, à esquerda dele e antes dele no Tab, com "Voltar para a Entrada" para o leitor de tela. No toque, os botões têm 44 px.
 - [ ] O seu card tem o fundo tingido e o fio da cor de destaque em volta, aqui e nas Produções do design (#171); o prioritário que é seu tem o fundo da prioridade e o mesmo fio.

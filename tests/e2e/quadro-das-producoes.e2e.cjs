@@ -28,6 +28,8 @@
 //   desligado e some ao ligar, com a coluna de volta ao subgrupo padrão; a 390 px, sem rolar de lado; ao abrir o menu, a
 //   seta do crescente já nasce virada para cima;
 // - o subgrupo da atração (`oSubgrupoDaAtracao`): os grupos de A a Z, o "Sem atração" no fim, guardado.
+// - a Produzindo pela data (`aProduzindoPelaData`, #645): os vencidos na frente, os de mais de uma semana recolhidos nos
+//   "dias anteriores", no Kanban e na Lista; no menu, a ordem de início é a crescente.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
 //   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
@@ -1000,6 +1002,54 @@ async function oSubgrupoDaAtracao(m) {
     for (const a of antes) m.db.prepare('UPDATE producoes SET atracao = ?, etapa = ? WHERE id = ?').run(a.atracao, a.etapa, a.id);
   }
   ok('o subgrupo da atração: de A a Z, o "Sem atração" no fim, guardado');
+}
+
+/** #645: a Produzindo vai da data mais antiga para a mais nova; os dias de mais de uma semana, nos "dias anteriores". */
+async function aProduzindoPelaData(m) {
+  const NOMES = { 'Show da Noite%': -12, 'Festa na Praça%': -9, 'Cozinha de Vó%': -1, 'Novela Sinfonia%': 2 };
+  const doBanco = (nome) => m.db.prepare('SELECT id, etapa, prazo_em FROM producoes WHERE claquete LIKE ?').all(nome);
+  const antes = Object.keys(NOMES).flatMap(doBanco);
+  const diaEm = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  for (const [nome, n] of Object.entries(NOMES)) for (const { id } of doBanco(nome)) m.db.prepare("UPDATE producoes SET etapa = 'produzindo', prazo_em = ? WHERE id = ?").run(`${diaEm(n)}T18:00:00-03:00`, id);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  try {
+    await pronto(p);
+    const produzindo = coluna(p, 'promeiro:pracas/produzindo');
+    const grupos = () => produzindo.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo') && !s.parentElement.closest('.quadro-subgrupo')).map((s) => s.dataset.sub));
+    const anteriores = produzindo.locator('.quadro-subgrupo[data-sub="anteriores"]');
+    const conferir = async (onde) => {
+      const dias = await grupos();
+      const comData = dias.filter((d) => d !== 'anteriores' && d !== 'sem-data');
+      assert.equal(dias[0], 'anteriores', `${onde}: os dias anteriores na frente (${dias})`);
+      assert.deepEqual(comData, [...comData].sort(), `${onde}: da data mais antiga para a mais nova`);
+      assert.ok(comData.includes(diaEm(-1)) && comData[0] >= diaEm(-7), `${onde}: ontem fora dos anteriores (${comData})`);
+      assert.ok((await anteriores.locator(':scope > .prod-dia[data-recolhido]').count()) === 1, `${onde}: os anteriores começam recolhidos`);
+    };
+    await conferir('Kanban');
+    await capturar(p, 'produzindo-pela-data-1440-light');
+    await anteriores.locator(':scope > .prod-dia button').first().click();
+    await assentou(p);
+    assert.deepEqual(await anteriores.locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((s) => s.dataset.sub)), [diaEm(-12), diaEm(-9)], 'os dias dentro dos anteriores');
+    assert.ok(await anteriores.locator('.prod-card', { hasText: 'Show da Noite' }).first().isVisible(), 'aberta, os cards à vista');
+    await capturar(p, 'produzindo-pela-data-aberta-1440-light');
+    await abrirOMenu(p, produzindo, 'Produzindo');
+    const escolhida = menuAberto(p).locator('.quadro-ordenar [aria-checked="true"]');
+    assert.match(`${await escolhida.getAttribute('title')} ${await escolhida.getAttribute('aria-label')} ${await escolhida.innerText()}`, /Crescente/, 'a ordem de início é a crescente');
+    await fecharOMenu(p);
+    // na Lista, o mesmo; os anteriores que a pessoa abriu voltam recolhidos na próxima visita
+    await p.getByRole('radio', { name: 'Lista' }).click();
+    await assentou(p);
+    await p.reload();
+    await pronto(p);
+    await conferir('Lista');
+    await p.getByRole('radio', { name: 'Kanban' }).click();
+    await assentou(p);
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, prazo_em = ? WHERE id = ?').run(a.etapa, a.prazo_em, a.id);
+  }
+  ok('a Produzindo da data mais antiga para a mais nova, com os "dias anteriores" recolhidos, no Kanban e na Lista');
 }
 
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
@@ -2098,7 +2148,7 @@ async function osAcertosDaRevisao() {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada, osAcertosDaRevisao]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, aProduzindoPelaData, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada, osAcertosDaRevisao]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

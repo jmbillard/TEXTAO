@@ -1709,8 +1709,8 @@ quadro, a Dock e o card), com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
 um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
-editando é Produzindo, editada é Entregue (os últimos 7 dias). As três ficam sempre à vista, e na Produzindo os vencidos
-vêm na frente. No card, a bolinha é a do editor, e "Produzir", "← Entrada" e "Entregar →" mudam o estado
+editando é Produzindo, editada é Entregue (os últimos 7 dias). As três ficam sempre à vista, e na Produzindo, como nas
+Produções do design, os vencidos vêm na frente, com os de mais de uma semana nos **dias anteriores**. No card, a bolinha é a do editor, e "Produzir", "← Entrada" e "Entregar →" mudam o estado
 (o "Entregar →" é o "Entregar" do card aberto); "meus cards" são as claquetes do próprio editor; as escolhas (o
 layout, os filtros, as praças) ficam guardadas à parte das do design; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).

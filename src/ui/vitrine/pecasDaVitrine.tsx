@@ -289,9 +289,9 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
     />
   );
 }
-function OrdenarNaVitrine() {
+function OrdenarNaVitrine({ vencidosNaFrente }: { vencidosNaFrente?: boolean }) {
   const [s, setS] = useState<Sentido>('decresc');
-  return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} ordenar={setS} />;
+  return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} vencidosNaFrente={vencidosNaFrente} ordenar={setS} />;
 }
 function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
   const [escolha, setEscolha] = useState(() => mudarOSeparar(QUADRO_DE_FABRICA, 'promeiro:pracas', separado));
@@ -1908,7 +1908,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('aberta', () => <DockComumNaVitrine comeca="aberta" />), v('recolhida', () => <DockComumNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockComumNaVitrine comeca="faixa" />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
-  OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
+  OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />), v('na Produzindo, da mais antiga para a mais nova', () => <OrdenarNaVitrine vencidosNaFrente />)] },
   MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
   PessoaNoCard: {
     grupo: 'card',
