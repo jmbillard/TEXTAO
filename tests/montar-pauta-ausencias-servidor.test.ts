@@ -14,7 +14,7 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { porProducoes } from './fixtures/producoes-falsas';
-import { editorDoNome, quemPodeFaltar } from '../src/modelo/ausencias';
+import { editorDoNome, foraNaPauta, quemPodeFaltar } from '../src/modelo/ausencias';
 // @ts-expect-error módulo JS sem tipos
 import { criarArmazemDosCadastros } from '../servidor/cadastro-do-promeiro.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -245,6 +245,14 @@ describe('a ausência antiga, guardada só com o primeiro nome', () => {
     lidas.marcar(folga('Rui Bastos'), CHEFE);
     expect(editorDaPosicao()).toBe('');
     expect(lidas.painel(SEXTA, SEXTA).fora.map((a: Ausencia) => a.editor)).toEqual(['Rui Bastos']);
+  });
+
+  it('com duas no mesmo dia, a coluna "Ausentes" e a Pauta dizem o mesmo motivo: o da primeira', () => {
+    const { lidas } = montar();
+    lidas.marcar(folga('Rui Bastos'), CHEFE);
+    lidas.marcar({ ...folga('Rui Bastos'), tipo: 'licenca' }, CHEFE);
+    expect(lidas.painel(SEXTA, SEXTA).fora.map((a: Ausencia) => a.tipo)).toEqual(['folga']);
+    expect(foraNaPauta(lidas.noPeriodo(SEXTA, SEXTA), [SEXTA], true).map((f) => f.motivo)).toEqual(['folga']);
   });
 
   it('com dois possíveis, fica como está', () => {

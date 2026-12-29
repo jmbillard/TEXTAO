@@ -154,6 +154,8 @@ function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, 
       className={`resumo-do-mandar${fechando ? ' fechando' : ''}`}
       // P28 (teste de uso, 19/12/2026): o segundo clique no botão que abriu não fecha o resumo
       ancoraFica
+      // em janela baixa, o resumo fica na tela: o meio rola e o pé fica à vista
+      naTela
       // #613: aberto pelo teclado (o Ctrl+Enter), o foco abre no botão que manda: o Enter manda, com ou sem avisos; o
       // Tab leva aos avisos
       focoEm=".resumo-do-mandar-mandar"

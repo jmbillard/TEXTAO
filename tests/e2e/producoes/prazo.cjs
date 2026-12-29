@@ -258,6 +258,16 @@ async function oBalaoNaTela(p, painel, sugerido) {
         await p.waitForTimeout(100);
         const fim = await medir();
         assert.ok(fim.ultimaAVista && !fim.haMais, `${onde}: a última opção se alcança`);
+        // ida e volta pelo calendário: o teto é refeito para o que está na tela, e é a lista que rola
+        await balao.locator('li button', { hasText: 'outra data' }).tap();
+        await balao.locator('.prazo-calendario').waitFor();
+        await p.waitForTimeout(200);
+        await balao.locator('.prazo-calendario-voltar').tap();
+        await balao.locator('.prazo-calendario').waitFor({ state: 'detached' });
+        await p.waitForTimeout(300);
+        const volta = await medir();
+        assert.ok(volta.rola && volta.haMais && volta.pe <= volta.janela, `${onde}: de volta do calendário, a lista rola (${JSON.stringify(volta)})`);
+        assert.equal(await balao.getAttribute('data-com-teto'), null, `${onde}: de volta do calendário, sem o teto no balão todo`);
       } else assert.ok(m.ultimaAVista, `${onde}: tudo à vista`);
       await p.keyboard.press('Escape');
       await balao.waitFor({ state: 'detached' });

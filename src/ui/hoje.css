@@ -331,7 +331,7 @@
 .aviso-curto-abre:hover .aviso-curto-frase { color: var(--ultra-tinta, var(--ultra)); }
 
 /* a data do título que abre a Sua semana: a letra da data do Hoje, o turno e a setinha que vira */
-.data-da-sua-semana { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
+.data-da-sua-semana { display: inline-flex; align-items: baseline; align-content: center; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
 .data-da-sua-semana:hover, .data-da-sua-semana[aria-expanded='true'] { color: var(--tinta2); }
 .data-da-sua-semana-turno { font-variant-numeric: tabular-nums; }
 .data-da-sua-semana > svg { align-self: center; transition: transform var(--medio) var(--suave); }
@@ -432,10 +432,11 @@
   .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
   .sua-semana-listas { flex-direction: column; }
   .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
-  /* com os enfeites, o vão do varal (e o da contagem) embaixo do título; as taças ficam na linha dele, à direita, na
-     folga guardada (Enfeites.tsx) */
+  /* com os enfeites, o vão do varal (e o da contagem) embaixo do título; as taças ficam na linha dele, à direita, numa
+     folga só da primeira linha (Enfeites.tsx): a data que desce usa a largura toda */
   .pagina.hoje:has(> .enfeites:is([data-tema='natal'], [data-contagem])) .hoje-cabeca { padding-bottom: 20px; }
-  .pagina.hoje:has(> .enfeites[data-tema='ano-novo']) .hoje-cabeca { padding-right: 36px; }
+  .pagina.hoje:has(> .enfeites[data-tema='ano-novo']) .hoje-cabeca h1 { display: block; }
+  .pagina.hoje:has(> .enfeites[data-tema='ano-novo']) .hoje-cabeca h1::before { content: ''; float: right; width: 36px; height: 1em; }
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }

@@ -538,6 +538,38 @@ async function principal() {
       await cel.p.setViewportSize(tela);
       await cel.p.locator('.escrita-reprovar-pe .botao-texto').tap();
       await cel.p.waitForSelector('.escrita-balao-reprovar', { state: 'detached' });
+      // aberto com o aparelho já deitado: a folha também (janela baixa no toque), e com o teclado deixando 150 px o campo
+      // do motivo fica à vista enquanto se digita
+      await cel.p.setViewportSize({ width: 844, height: 390 });
+      await cel.p.locator('.escrita-reprovar:visible').first().tap();
+      await cel.p.waitForSelector('.escrita-balao-reprovar textarea:focus');
+      const deitado = (quando, inteiro = 30) =>
+        cel.p
+          .waitForFunction((inteiro) => {
+            if (document.getAnimations().some((a) => a.effect?.target?.closest?.('.escrita-balao-reprovar'))) return false;
+            const r = (s) => document.querySelector(s).getBoundingClientRect();
+            const [balao, botao, campo, rolagem] = ['.escrita-balao-reprovar', '.escrita-reprovar-confirmar', '.escrita-balao-reprovar textarea', '.escrita-balao-reprovar .cfg-escolher-rolagem'].map(r);
+            const chao = visualViewport.height;
+            const aVista = Math.min(campo.bottom, rolagem.bottom, chao) - Math.max(campo.top, rolagem.top, 0);
+            return balao.top >= 0 && balao.bottom <= chao && botao.top >= balao.top && botao.bottom <= balao.bottom && aVista >= Math.min(inteiro, campo.height) - 0.5;
+          }, inteiro, { timeout: 5000 })
+          .catch(async () => assert.fail(`${quando}: ${JSON.stringify(await cel.p.evaluate(() => ['.escrita-balao-reprovar', '.escrita-reprovar-confirmar', '.escrita-balao-reprovar textarea'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())))}`));
+      await deitado('o Reprovar aberto já deitado');
+      await capturar(cel.p, `10c-reprovar-deitado-${tema === 'dark' ? 'escuro' : 'claro'}`);
+      await cel.p.evaluate(() => {
+        Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 150 });
+        visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await cel.p.keyboard.type('Faltou o horário da reprise.');
+      await deitado('o Reprovar deitado, com o teclado e 150 px à vista: o campo inteiro', Infinity);
+      await capturar(cel.p, `10d-reprovar-deitado-com-teclado-${tema === 'dark' ? 'escuro' : 'claro'}`);
+      await cel.p.evaluate(() => {
+        delete visualViewport.height;
+        visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await cel.p.locator('.escrita-reprovar-pe .botao-texto').tap();
+      await cel.p.waitForSelector('.escrita-balao-reprovar', { state: 'detached' });
+      await cel.p.setViewportSize(tela);
       // os botões de baixo alinham com a faixa e com a barra da folha
       const bordas = await cel.p.evaluate(() => ['.escrita-aprovacao.na-folha', '.pagina-escrita .dock-faixa-caixa', '.polegar-do-aprovador .escrita-reprovar'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
       assert.deepEqual(bordas, [12, 12, 12], 'a mesma borda esquerda');
@@ -579,6 +611,25 @@ async function principal() {
     await capturar(celM.p, '11b-barrado-sem-praca-celular-escuro');
     await resumoNoCelular.locator('.resumo-do-mandar-pe .botao-texto').tap();
     await resumoNoCelular.waitFor({ state: 'detached' });
+    // em janela baixa, o resumo cabe na tela, com o pé sempre à vista e o meio rolando
+    const tela = celM.p.viewportSize();
+    for (const janela of [{ width: 390, height: 300 }, { width: 844, height: 300 }]) {
+      await celM.p.setViewportSize(janela);
+      await celM.p.locator('.polegar-enviar:visible, .escrita-mandar:visible').first().tap();
+      await resumoNoCelular.waitFor();
+      await celM.p
+        .waitForFunction(() => {
+          const balao = document.querySelector('.resumo-do-mandar').getBoundingClientRect();
+          const botao = document.querySelector('.resumo-do-mandar-mandar').getBoundingClientRect();
+          const rola = document.querySelector('.resumo-do-mandar .cfg-escolher-rolagem');
+          return balao.top >= 0 && balao.bottom <= innerHeight && botao.top >= balao.top && botao.bottom <= balao.bottom && rola.scrollHeight > rola.clientHeight;
+        }, null, { timeout: 5000 })
+        .catch(async () => assert.fail(`o resumo a ${janela.width}×${janela.height}: ${JSON.stringify(await resumoNoCelular.boundingBox())}`));
+      await capturar(celM.p, `11d-resumo-janela-baixa-${janela.width}-escuro`);
+      await resumoNoCelular.locator('.resumo-do-mandar-pe .botao-texto').tap();
+      await resumoNoCelular.waitFor({ state: 'detached' });
+    }
+    await celM.p.setViewportSize(tela);
     await (await praca(celM.p)).locator('.escolha-no-balao').tap();
     await celM.p.locator('.escolha-no-balao-lista').waitFor();
     await capturar(celM.p, '11c-escolher-a-praca-celular-escuro');

@@ -19,6 +19,11 @@
   width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; max-height: 220px; padding: 8px 10px; border: 1px solid var(--regua-forte);
   border-radius: 8px; background: var(--papel); color: var(--tinta); font: 14px/1.45 var(--sans); overflow-wrap: anywhere;
 }
+/* o aparelho deitado, com o teclado: sobram poucos px, e o campo encolhe para caber inteiro acima do pé */
+@media (max-height: 500px) {
+  :root[data-teclado] .escrita-balao-reprovar.folha-que-sobe { padding-block: 6px; }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo textarea { min-height: 0; height: 40px; }
+}
 .escrita-reprovar-corpo p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--tinta3); }
 .escrita-reprovar-pe { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: 2px 8px 4px; padding-top: 8px; border-top: 1px solid var(--regua); }
 

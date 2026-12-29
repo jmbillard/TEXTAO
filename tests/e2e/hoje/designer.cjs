@@ -783,6 +783,20 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const fx of [0.1, 0.4, 0.7])
         for (const fy of [0.2, 0.6, 0.95]) assert.equal(await tocar(nome.x + nome.width * fx, nome.y + nome.height * fy), 'card', `o toque em ${fx}x${fy} do nome da claquete`);
       assert.equal(await tocar(pilula.x + pilula.width / 2, pilula.y + pilula.height / 2), 'campanha', 'o toque na etiqueta');
+      // com duas campanhas, a pílula e o "+N" no mesmo centro
+      const { campanha: outra } = await comoLia('/campanhas', { nome: 'Verão' });
+      await comoLia(`/campanhas/${outra.id}/producoes`, { producoes, liga: true });
+      await p.reload();
+      const fileira = item.locator('.campanhas.compacta');
+      await fileira.locator('.campanha-mais').waitFor();
+      await fileira.scrollIntoViewIfNeeded();
+      await capturar(p, 'hoje-designer-celular-duas-campanhas', false);
+      const desalinho = await fileira.evaluate((e) => {
+        const centro = (s) => e.querySelector(s).getBoundingClientRect().top + e.querySelector(s).getBoundingClientRect().height / 2;
+        return Math.abs(centro('.campanha') - centro('.campanha-mais'));
+      });
+      assert.ok(desalinho < 0.6, `a pílula e o "+N" no mesmo centro (${desalinho})`);
+      await comoLia(`/campanhas/${outra.id}/producoes`, { producoes, liga: false });
       assert.deepEqual(erros, []);
       await ctx.close();
       await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes, liga: false });
