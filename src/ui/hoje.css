@@ -185,7 +185,7 @@
 /* a escala da equipe por cima do Hoje (#320): a cabeça (o título, as abas, a busca e o ×) e a semana */
 .hoje-escala-aberta { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .hoje-escala-aberta-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
-/* na escala da equipe, como antes, a etiqueta da troca e do plantão em cada célula; no celular ela não cabe */
+/* na escala da equipe, a etiqueta da troca e do plantão em cada célula; no celular ela não cabe */
 .hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: block; align-self: center; padding: 0; background: none; font-size: 8.5px; letter-spacing: 0.02em; }
 .hoje-escala-grade .secao-trello-topo { padding-top: 14px; }
 .hoje-escala-aberta-cabeca h2 { margin: 0 auto 0 0; font: 400 26px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
