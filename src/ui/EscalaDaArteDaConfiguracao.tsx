@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
 import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import { horarioEntendido, lerHorario } from '../modelo/escala';
-import { horaCurta } from '../modelo/prazo';
+import { horaCurta, horasNoCelular } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, diasDaEscalaDesde, diasDaSemana, segundaDaSemana, segundasDosDias } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
@@ -331,8 +331,8 @@ function SemanaDaArte({
       celulas: celulas.map((cel): CelulaDaSemana => {
         const t = textoDaCelula(cel, hor);
         const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'ausente' : 'livre';
-        const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno?.nome ?? DIA_SEM_HORARIO}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
-        return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
+        const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno?.nome ?? DIA_SEM_HORARIO}${t.sub ? `, ${t.sub}` : ''}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
+        return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, noCelular: cel.trabalhou && t.sub ? horasNoCelular(t.sub) : undefined, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
       }),
     }));
     // #384: a linha da supervisão do plantão, quando há alguém marcado (ou uma troca na semana)

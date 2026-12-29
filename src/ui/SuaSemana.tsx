@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { somarDias } from '../modelo/agendaDeFilmes';
+import { horaCurta, horasNoCelular } from '../modelo/prazo';
 import { DIAS_DA_SUA_SEMANA, diasDaSuaSemana, folgasEFerias, type DiaNaEscala, type LinhaDaEscalaDaEquipe, type MinhaEscala, type PeriodoNaEscala } from '../modelo/minhaEscala';
 import { Dobra } from './ArtesQueRecolhem';
 import { ProximosPlantoes, celulaDoDia } from './EscalaNoHoje';
@@ -17,16 +18,10 @@ import { Vagas } from './vagas';
    pessoa a partir de hoje, que abre pela data do título do Hoje, em todas as vistas (no lugar do bloco Minha escala, que saiu).
    O CSS mora em hoje.css. */
 
-/** A hora sem o "h" das horas cheias: "14", "7h30". */
-const hora = (h: string) => {
-  const [hh, mm] = h.split(':');
-  return mm && mm !== '00' ? `${Number(hh)}h${mm}` : String(Number(hh));
-};
-
-/** O dia em poucas letras: as horas do turno ("14–23", ou "14h–23h" com `h`), o nome do turno sem as horas, a folga, o
-    motivo da ausência; o dia sem escala fica vazio. */
-export function turnoDoDia(d: DiaNaEscala, h = ''): string {
-  if (d.estado === 'trabalha') return d.inicio && d.fim ? `${hora(d.inicio)}${h}–${hora(d.fim)}${h}` : d.turno;
+/** O dia em poucas letras: as horas do turno ("14h–23h"), o nome do turno sem as horas, a folga, o motivo da ausência;
+    o dia sem escala fica vazio. */
+export function turnoDoDia(d: DiaNaEscala): string {
+  if (d.estado === 'trabalha') return d.inicio && d.fim ? `${horaCurta(d.inicio)}–${horaCurta(d.fim)}` : d.turno;
   if (d.estado === 'folga') return 'folga';
   if (d.estado === 'ausente') return d.motivo || 'ausente';
   return '';
@@ -34,7 +29,7 @@ export function turnoDoDia(d: DiaNaEscala, h = ''): string {
 
 /** A data do título, que abre a Sua semana: a data, o turno de hoje e a setinha, num texto-botão. */
 export function DataDaSuaSemana({ data, dia, aberta, alternar }: { data: string; dia: DiaNaEscala | null; aberta: boolean; alternar: () => void }) {
-  const turno = dia ? turnoDoDia(dia, 'h') : '';
+  const turno = dia ? turnoDoDia(dia) : '';
   return (
     <button type="button" className="botao-texto data-da-sua-semana" aria-expanded={aberta} aria-controls="hoje-sua-semana" title={aberta ? 'Fechar a sua semana' : 'Abrir a sua semana'} onClick={alternar}>
       {data}
@@ -103,7 +98,8 @@ const COLUNA_MINIMA = 60;
 function celulaCurta(nome: string, dia: string, d: DiaNaEscala | undefined): CelulaDaSemana {
   if (!d) return { dia, estado: 'livre', titulo: '', sub: '', marca: '', rotulo: `${nome}: sem escala` };
   const base = celulaDoDia(nome, d);
-  return { ...base, titulo: turnoDoDia(d) || (d.estado === 'trabalha' && d.plantao ? 'plantão' : base.titulo), sub: '' };
+  const titulo = turnoDoDia(d) || (d.estado === 'trabalha' && d.plantao ? 'plantão' : base.titulo);
+  return { ...base, titulo, sub: '', ilha: '', noCelular: base.noCelular && horasNoCelular(titulo) };
 }
 
 /** A pessoa na primeira coluna: a bolinha e o nome. */

@@ -57,6 +57,10 @@ export function horaCurta(hora: string): string {
   return `${Number(h)}h${m && m !== '00' ? m : ''}`;
 }
 
+/** O período como a célula estreita da escala escreve no celular: "8h–17h" vira "8–17"; os minutos ficam com o "h"
+    ("7h30–16h30"). */
+export const horasNoCelular = (periodo: string): string => periodo.replace(/h(?!\d)/g, '');
+
 /** O prazo de antes do #222 (só o dia, AAAA-MM-DD) como o prazo de agora: o dia, às 18h de São Paulo (a hora do prazo
     do card no Trello de antes). O que já é um prazo fica; o que não é nada vira null. */
 export function prazoDoDiaDeAntes(v: string | null | undefined): string | null {
