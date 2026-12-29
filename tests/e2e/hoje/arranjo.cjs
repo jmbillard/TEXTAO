@@ -100,9 +100,11 @@ async function conferirOsAlinhos(p, onde) {
     const titulo = vivos('.hoje-pilha-demandas .hoje-grupo h2.titulo-da-agenda')[0];
     for (const r of vivos('.hoje-pilha-demandas .pauta-recado .cartao-aviso-rotulo'))
       if (titulo && Math.abs(tinta(r) - caixa(titulo).left) > 0.5) ruins.push(`o recado em ${tinta(r)}, o título em ${caixa(titulo).left}`);
+    // a primeira letra da claquete na linha curta, na mesma coluna da dos itens inteiros
     for (const c of vivos('.hoje-curta .prod-claquete')) {
-      const vizinho = vivos('.hoje-grupo-corpo.em-linhas .prod-card.item > .prod-identidade').find((i) => i.closest('.hoje-grupo') === c.closest('.hoje-grupo'));
-      if (vizinho && Math.abs(caixa(c).left - caixa(vizinho).left) > 0.5) ruins.push(`a linha curta em ${caixa(c).left}, o item em ${caixa(vizinho).left}`);
+      const coluna = c.closest('.hoje-pilha') ?? document;
+      for (const vizinho of vivos('.hoje-grupo-corpo.em-linhas .prod-card.item > .prod-identidade .prod-claquete').filter((i) => coluna.contains(i)))
+        if (Math.abs(tinta(c) - tinta(vizinho)) > 0.5) ruins.push(`a claquete da linha curta em ${tinta(c)}, a do item em ${tinta(vizinho)}`);
     }
     for (const n of vivos('.hoje-numero'))
       if (parseFloat(getComputedStyle(n).borderTopWidth) && getComputedStyle(n).boxShadow.includes(' 0px -1px 0px')) ruins.push(`o fio dobrado em ${n.dataset.numero}`);

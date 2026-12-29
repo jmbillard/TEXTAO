@@ -327,7 +327,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 7. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtor-da-edicao');
     else
-      for (const largura of [1440, 1024, 390]) {
+      for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do Produtor da edição a ${largura} px`);
         await coerente(p, `o Hoje do Produtor da edição a ${largura} px`);

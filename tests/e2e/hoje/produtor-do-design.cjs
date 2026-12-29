@@ -396,7 +396,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 8. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtora-do-design');
     else
-      for (const largura of [1440, 1024, 390]) {
+      for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje da Produtora do design a ${largura} px`);
         await coerente(p, `o Hoje da Produtora do design a ${largura} px`);
@@ -452,7 +452,7 @@ async function rodar({ soOsEstilos = false } = {}) {
         await ctx.close();
       }
       // nenhuma coluna vazia: a Rosa tem só a coluna do meio e nenhum aviso
-      for (const largura of [1440, 1024, 390]) {
+      for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { email: ROSA, celular: largura === 390, largura, semEsperar: true });
         await p.locator('.hoje-grupo[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
         await quieta(p);
