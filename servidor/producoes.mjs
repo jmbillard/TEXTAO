@@ -46,6 +46,7 @@ import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete, vocabularioRegistrado } from '../src/modelo/vocabularios.ts';
 import { codigosRegistrados } from '../src/modelo/codigosDeVersao.ts';
+import { atrDoPadeiro, leituraDaAtracao, programaDaMeta } from './atracao-da-producao.mjs';
 import { criarLeituraGuardada } from './leitura-guardada.mjs';
 import { hojeEmSaoPaulo, prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
 import { prazoSugerido } from '../src/modelo/prazoSugerido.ts';
@@ -293,9 +294,6 @@ function semAsDuvidasDaVersao(db) {
   db.prepare('INSERT INTO producoes_migracoes (nome, em) VALUES (?, ?)').run(nome, new Date().toISOString());
   if (n) console.log(`[producoes] as dúvidas da versão saíram de ${n} Produções (#395)`);
 }
-
-/** A claquete que nomeia a sessão antes do filme, como a exibição ("SESSÃO DD/MM - TÍTULO"): a sessão é a atração (#312). */
-const SESSAO_ANTES_DO_FILME = /\S\s+\d{1,2}\/\d{1,2}\s+-\s+\S/;
 
 /** As etiquetas do card no Trello guardadas na Produção (#282), pelo nome; [] sem nenhuma ou ilegível. */
 const etiquetasDaLinha = (l) => {
@@ -2187,12 +2185,13 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * e o Roteiro ligado (o mock-up: o roteiro anexado na ficha da claquete).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function naPauta(desde, atracaoDaClaquete = null) {
+  function naPauta(desde, atracaoDaClaquete = () => '') {
     const hoje = hojeEmSaoPaulo();
     // guardada pelo dia: quem pede "os últimos 120 dias" manda um instante novo a cada vez
     const doDia = String(desde).slice(0, 10);
     const linhas = guardada.ler(`naPauta|${hoje}|${doDia}`, () => q.daPauta.all(doDia).map((l) => comoNaPauta(l, hoje)));
-    return linhas.filter((x) => x.naTela.entradaEm === null || x.naTela.entradaEm >= desde).map((x) => comAAtracaoNaPauta(x, atracaoDaClaquete));
+    const leitura = leituraDaAtracao(atracaoDaClaquete);
+    return linhas.filter((x) => x.naTela.entradaEm === null || x.naTela.entradaEm >= desde).map((x) => comAAtracaoNaPauta(x, leitura));
   }
 
   /** A `naPauta` sem a atração da claquete, a mesma lista enquanto nada muda: o cruzamento da Pauta só lê as chaves dela
@@ -2202,7 +2201,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   /** As Produções pedidas como a `naPauta` mostra, de qualquer data de entrada (o card aberto, a página da campanha). */
   function naPautaPorId(ids) {
     const hoje = hojeEmSaoPaulo();
-    return q.daPautaPorId.all(JSON.stringify([...ids])).map((l) => comAAtracaoNaPauta(comoNaPauta(l, hoje), null));
+    const leitura = leituraDaAtracao(() => '');
+    return q.daPautaPorId.all(JSON.stringify([...ids])).map((l) => comAAtracaoNaPauta(comoNaPauta(l, hoje), leitura));
   }
 
   /** A linha do banco como a pauta mostra (`naTela`), e o que a atração dela lê. O resultado fica guardado (`guardada`):
@@ -2229,7 +2229,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       ...comALetraEVersao(l),
       ...(l.escrito_de ? { escrito: l.escrito_de } : {}),
     };
-    return { naTela, roteiro: l.roteiro_id, atracao: { atracao: l.atracao, filme_titulo: l.filme_titulo, claquete: l.claquete, programa: programaDaLinha(l) } };
+    return { naTela, roteiro: l.roteiro_id, atracao: { atracao: l.atracao, filme_titulo: l.filme_titulo, claquete: l.claquete, programa: programaDaMeta(l.roteiro_meta) } };
   }
 
   /** Quantas artes são de cada designer (#541), só nas Produções em que alguém foi posto numa arte: a arte de duas
@@ -2243,27 +2243,22 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   }
 
   /** A Produção da pauta com a atração, por último: ela depende do cadastro, e o resto só do banco. */
-  function comAAtracaoNaPauta(x, atracaoDaClaquete) {
-    const atracao = atracaoPeloPrograma(x.atracao, x.atracao.programa, atracaoDaClaquete ?? (() => ''));
-    return { ...x.naTela, ...(atracao ? { atracao } : {}), ...atracaoDoFilme(x.atracao, x.atracao.programa, atracaoDaClaquete ?? (() => '')), ...(x.roteiro ? { roteiro: x.roteiro } : {}) };
+  function comAAtracaoNaPauta(x, leitura) {
+    const { nome, vemDe } = leitura.da(x.atracao);
+    return { ...x.naTela, ...(nome ? { atracao: nome } : {}), ...(vemDe === 'filme' ? { atracaoDoFilme: true } : {}), ...(x.roteiro ? { roteiro: x.roteiro } : {}) };
   }
 
   /**
    * Quantas Produções cada atração tem (a correção de grafia, #116), todas (as arquivadas também): a atração vem do
-   * Roteiro ligado ou, sem ele, de `atracaoDaClaquete`.
+   * Roteiro ligado ou, sem ele, de `atracaoDaClaquete`. Fica de fora a escolhida no card, que é mais nova que esta conta
+   * (#160): a Produção com outra escolhida, ou com ela desligada, ainda conta na ficha errada (#648).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    * @returns { [nome da atração]: n }
    */
   function porAtracao(atracaoDaClaquete = () => '') {
     const saida = {};
     for (const l of q.paraContar.all()) {
-      let programa = '';
-      try {
-        programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
-      } catch {
-        // meta ilegível: a atração sai da claquete
-      }
-      const nome = programa || atracaoDaClaquete(l.claquete);
+      const nome = programaDaMeta(l.roteiro_meta) || atracaoDaClaquete(l.claquete);
       if (nome) saida[nome] = (saida[nome] ?? 0) + 1;
     }
     return saida;
@@ -2279,17 +2274,17 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
   function naTela(desde, atracaoDaClaquete = () => '') {
-    return q.naTela.all(desde).map(paraATela(atracaoDaClaquete));
+    return q.naTela.all(desde).map(paraATela(leituraDaAtracao(atracaoDaClaquete)));
   }
 
-  /** Uma Produção das Pendências: a atração lida como na tela (`atracaoDaLinha`) e a escolhida no card (null: nenhuma) */
-  const daPendencia = (atracaoDaClaquete) => (l) => ({
+  /** Uma Produção das Pendências: a atração lida como na tela e a escolhida no card (null: nenhuma) */
+  const daPendencia = (leitura) => (l) => ({
     id: l.id,
     claquete: l.claquete ?? '',
     praca: l.praca ?? '',
     cardId: l.card_id ?? null,
     entrega: (l.etapa === 'entregue' ? l.entrega_em : l.prazo_em) || null,
-    atracao: atracaoDaLinha(l, atracaoDaClaquete),
+    atracao: leitura.da(l).nome,
     escolhida: l.atracao ?? null,
     // o Roteiro que ainda está no PROMeiro
     roteiro: l.roteiro_meta != null ? (l.roteiro_id ?? null) : null,
@@ -2298,18 +2293,18 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
 
   /**
    * As Produções das Pendências (#597): as não arquivadas nem apagadas que entraram desde `desde` (ISO), de qualquer
-   * etapa, com a atração lida como na tela (`atracaoDaLinha`), a entrega (o dia em que saiu ou, antes disso, o prazo) e o
+   * etapa, com a atração lida como na tela, a entrega (o dia em que saiu ou, antes disso, o prazo) e o
    * Roteiro ligado com o redator dele (#598).
    * @returns [{ id, claquete, praca, cardId, entrega, atracao, escolhida, roteiro, redator }]
    */
   function dasPendencias(desde, atracaoDaClaquete = () => '') {
-    return q.dasPendencias.all(desde).map(daPendencia(atracaoDaClaquete));
+    return q.dasPendencias.all(desde).map(daPendencia(leituraDaAtracao(atracaoDaClaquete)));
   }
 
   /** Uma Produção como `dasPendencias` a lê, de qualquer jeito (arquivada, apagada); null sem ela. */
   function umaDasPendencias(id, atracaoDaClaquete = () => '') {
     const l = q.umaDasPendencias.get(id);
-    return l ? daPendencia(atracaoDaClaquete)(l) : null;
+    return l ? daPendencia(leituraDaAtracao(atracaoDaClaquete))(l) : null;
   }
 
   /**
@@ -2324,7 +2319,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       const dia = diaNaAgenda({ exibicao: l.exibe, entrada: l.entrada_em, entrega: l.entrega_em, prazo: l.prazo_em }, criterio);
       if (dia ? dia >= de && dia <= ate : l.etapa !== 'entregue') ids.push(l.id);
     }
-    const tela = paraATela(atracaoDaClaquete);
+    const tela = paraATela(leituraDaAtracao(atracaoDaClaquete));
     const cards = q.variasNaTela.all(JSON.stringify(ids)).map((l) => ({ roteiro: l.roteiro_id ?? null, andamento: { ...andamentoDaProducao(l), prazo: l.prazo_em || null, producao: l.id, card: tela(l) } }));
     return { ha: datas.length > 0, cards };
   }
@@ -2332,12 +2327,12 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   /** Uma Produção como o card da tela de produções mostra (a de `naTela`); null sem ela ou arquivada. */
   function umaNaTela(id, atracaoDaClaquete = () => '') {
     const l = q.umaNaTela.get(id);
-    return l ? paraATela(atracaoDaClaquete)(l) : null;
+    return l ? paraATela(leituraDaAtracao(atracaoDaClaquete))(l) : null;
   }
 
   /** Várias Produções como `umaNaTela`, numa leitura só: Map(id → card), sem as que não estão na tela. */
   function variasNaTela(ids, atracaoDaClaquete = () => '') {
-    return new Map(q.variasNaTela.all(JSON.stringify([...new Set(ids)])).map(paraATela(atracaoDaClaquete)).map((c) => [c.id, c]));
+    return new Map(q.variasNaTela.all(JSON.stringify([...new Set(ids)])).map(paraATela(leituraDaAtracao(atracaoDaClaquete))).map((c) => [c.id, c]));
   }
 
   /** Uma Produção como o card da tela mostra, também a arquivada (#180: a página da campanha), com `arquivada` e a
@@ -2345,7 +2340,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   function daCampanha(id, atracaoDaClaquete = () => '') {
     const l = q.umaDaCampanha.get(id);
     // a entrada (#256, o começo da barra do Gantt): a da produção da arte ou, sem ela, a criação no PROMeiro
-    return l ? { ...paraATela(atracaoDaClaquete)(l), entradaEm: l.entrada_em ?? l.criada_em ?? null, arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
+    return l ? { ...paraATela(leituraDaAtracao(atracaoDaClaquete))(l), entradaEm: l.entrada_em ?? l.criada_em ?? null, arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
   }
 
   /**
@@ -2362,14 +2357,15 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     if (!palavrasDaBusca(termo).length) return { cards: [], total: 0, pagina: 0, mais: false };
     // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
     // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
+    const leitura = leituraDaAtracao(atracaoDaClaquete);
     const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
       // a regra das palavras é a mesma do navegador (#350: a busca na visualização, src/modelo/buscaDasProducoes.ts)
       // #458: a mesma regra do card em todas as telas: também o apelido da Produção e as keys da atração
-      const atracao = atracaoDaLinha(l, atracaoDaClaquete);
+      const atracao = leitura.da(l).nome;
       return bateNosCampos(termo, [l.claquete, apelidoDe(l.id), atracao, ...keysDe(atracao), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)]);
     });
-    const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(atracaoDaClaquete));
+    const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(leitura));
     return { cards, total: achadas.length, pagina: n, mais: (n + 1) * porPagina < achadas.length };
   }
 
@@ -2389,27 +2385,18 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     return { ...(redator ? { redator } : {}), ...(editor ? { editor } : {}) };
   }
 
-  /** A atração do Roteiro ligado, ou ''. */
-  function programaDaLinha(l) {
-    try {
-      return String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
-    } catch {
-      // meta ilegível: a atração sai da claquete
-      return '';
-    }
-  }
-
   /**
-   * As Produções que mostram a atração, também as entregues e as arquivadas, com de onde o nome sai.
+   * As Produções que mostram a atração, também as entregues e as arquivadas, com de onde o nome sai. O nome que veio da
+   * claquete conta como `filme` quando o título do filme também é da atração: a troca de nome grava a escolhida nele.
    * @param ehDela (nome) => boolean
    * @returns [{ id, nome, vemDe: 'escolhida' | 'roteiro' | 'filme' | 'claquete', roteiro (o id do Roteiro ligado) }]
    */
   function comAAtracao(ehDela, atracaoDaClaquete) {
+    const leitura = leituraDaAtracao(atracaoDaClaquete);
     return q.comAAtracao.all().flatMap((l) => {
-      const nome = atracaoDaLinha(l, atracaoDaClaquete);
+      const { nome, vemDe } = leitura.da(l);
       if (!nome || !ehDela(nome)) return [];
-      const vemDe = l.atracao != null ? 'escolhida' : programaDaLinha(l) ? 'roteiro' : ehDela(l.filme_titulo) ? 'filme' : 'claquete';
-      return [{ id: l.id, nome, vemDe, roteiro: l.roteiro_id }];
+      return [{ id: l.id, nome, vemDe: vemDe === 'claquete' && ehDela(l.filme_titulo) ? 'filme' : vemDe, roteiro: l.roteiro_id }];
     });
   }
 
@@ -2417,27 +2404,6 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   function anotarNomeDaAtracao(id, antes, depois, quem) {
     const em = new Date().toISOString();
     q.anotarDoCadastro.run(randomUUID(), id, antes, depois, quem.email, quem.nome, em, ORIGEM_PROMEIRO, em);
-  }
-
-  /** A atração da Produção: a escolhida no card aberto (#160; '' é a desligada) vale sobre as outras; depois a do
-      Roteiro ligado; depois a da claquete (`atracaoDaClaquete`: a sessão, pelo começo). No card da sessão e no card do
-      filme (o da prévia), o filme é só o vínculo (o pôster e os caminhos do filme, #282, #312): a claquete que nomeia a
-      sessão antes do filme ("SESSÃO DE SÁBADO 26/12 - SHREK (2001)") com a sessão fora do cadastro deixa o card sem
-      atração, e o seletor oferece cadastrar (#281). Só o card de filme antigo da produção da arte, cuja claquete é o
-      próprio filme ("Filme da Tarde 21/11"), fica com o filme. A mesma na tela de produções e na Pauta. */
-  function atracaoDaLinha(l, atracaoDaClaquete) {
-    return l.atracao ?? atracaoPeloPrograma(l, programaDaLinha(l), atracaoDaClaquete);
-  }
-  function atracaoPeloPrograma(l, programa, atracaoDaClaquete) {
-    if (l.atracao != null) return l.atracao;
-    const filme = String(l.filme_titulo ?? '').trim();
-    return programa || atracaoDaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : filme);
-  }
-
-  /** A atração é só o título do filme (sem escolha no card, sem a do Roteiro e sem a da claquete): o filme sem sessão. O
-      valor segue nos caminhos e na busca; a tela não o mostra como atração. */
-  function atracaoDoFilme(l, programa, atracaoDaClaquete) {
-    return l.atracao == null && !programa && !atracaoDaClaquete(l.claquete) && !!atracaoPeloPrograma(l, programa, atracaoDaClaquete) ? { atracaoDoFilme: true } : {};
   }
 
   /** O pedido avulso que acabou de chegar à Produção na Entrada (#211): criado ou juntado nas últimas 24 horas. */
@@ -2479,7 +2445,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     return { aProduzir: artesAProduzir(l), entregues: feitas.filter((a) => a.feita).length, ...(feitas.length ? { lista: feitas.map(daArte) } : {}) };
   }
 
-  function paraATela(atracaoDaClaquete) {
+  function paraATela(leitura) {
     // o histórico do prazo sugerido, lido uma vez por leitura (e só quando algum card precisa)
     let historico = null;
     const sugerido = (l, exibe) => {
@@ -2492,11 +2458,13 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em);
       // o prazo sugerido (#293): a proposta pela exibição, para aceitar com um toque; nunca é prazo até alguém aceitar
       const sugestao = sugerido(l, exibe);
+      const atracao = leitura.da(l);
       return {
         id: l.id,
         claquete: l.claquete,
-        atracao: atracaoDaLinha(l, atracaoDaClaquete),
-        ...atracaoDoFilme(l, programaDaLinha(l), atracaoDaClaquete),
+        atracao: atracao.nome,
+        // o nome é só o título do filme: segue nos caminhos e na busca, e a tela não o mostra como atração
+        ...(atracao.vemDe === 'filme' ? { atracaoDoFilme: true } : {}),
         praca: l.praca ?? '',
         etapa: l.etapa,
         marcador: l.marcador ?? '',
@@ -2550,7 +2518,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
   function paraOPadeiro(atracaoDaClaquete = () => '') {
-    return q.doPadeiro.all().map((l) => doPadeiroDaLinha(l, atracaoDaClaquete));
+    const leitura = leituraDaAtracao(atracaoDaClaquete);
+    return q.doPadeiro.all().map((l) => doPadeiroDaLinha(l, leitura));
   }
 
   /**
@@ -2560,16 +2529,17 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
   function noIndice(desde, atracaoDaClaquete = () => '') {
-    return q.doIndice.all(desde).map((l) => ({ ...doPadeiroDaLinha(l, atracaoDaClaquete), fim: l.etapa === 'entregue' || l.etapa === 'arquivada' || !!l.arquivada }));
+    const leitura = leituraDaAtracao(atracaoDaClaquete);
+    return q.doIndice.all(desde).map((l) => ({ ...doPadeiroDaLinha(l, leitura), fim: l.etapa === 'entregue' || l.etapa === 'arquivada' || !!l.arquivada }));
   }
 
   /** Uma linha das Produções no formato da lista do Padeiro (paraOPadeiro). */
-  function doPadeiroDaLinha(l, atracaoDaClaquete) {
+  function doPadeiroDaLinha(l, leitura) {
     let meta = {};
     try {
       meta = JSON.parse(l.roteiro_meta ?? 'null') ?? {};
     } catch {
-      // meta ilegível: sem redator nem editor, e a atração sai da claquete
+      // meta ilegível: sem redator nem editor
     }
     const doMeta = (campo) => String(meta?.[campo] ?? '').trim();
     const artes = artesDoChecklist({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
@@ -2580,7 +2550,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       card: l.card_id ?? '',
       at: l.entrada_em ?? null,
       fim: false,
-      atr: l.atracao ?? (doMeta('programa') || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete)),
+      atr: atrDoPadeiro(l, leitura),
       fil: !!(l.filme_id || l.filme_titulo),
       filme: l.filme_id ?? '',
       praca: l.praca ?? '',
@@ -2933,7 +2903,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
      * entraram desde `desde`, as que ainda vão ao ar (desde `hoje`) e as abertas, como o card da tela, com a entrada.
      */
     paraOPedido(desde, hoje, atracaoDaClaquete = () => '') {
-      const aTela = paraATela(atracaoDaClaquete);
+      const aTela = paraATela(leituraDaAtracao(atracaoDaClaquete));
       return q.paraOPedido.all(desde, hoje).map((l) => ({ ...aTela(l), entradaEm: l.entrada_em ?? null }));
     },
     /** Guarda o ajuste à mão da prioridade (#247; null tira). */

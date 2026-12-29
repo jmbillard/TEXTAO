@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
-import { abrirBanco, atracaoPelaClaquete } from '../servidor/app.mjs';
+import { abrirBanco } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete';

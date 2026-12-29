@@ -13,6 +13,7 @@ import * as presenca from 'y-protocols/awareness';
 import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { criarVocabulario } from './vocabulario.mjs';
+import { atracaoPelaClaquete } from './atracao-da-producao.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
 import { criarCargaDaPauta } from './pauta-do-promeiro.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
@@ -72,8 +73,7 @@ import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDoArquivo, registrarVocabulario } from '../src/modelo/vocabularios.ts';
-import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
-import { chaveSemPraca, pracaComDe, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semAPracaPadrao, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
+import { chaveSemPraca, pracaComDe, pracaDaSigla, pracaNaLinha, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, semAPracaPadrao, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { NA_ANTERIOR, SUBSTITUIU, acertarNArtesUmaVez, conteudoEscrito, metaNaDeAgora, soUmTrechoAMais, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, soOTexto, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -123,7 +123,7 @@ import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido,
 import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
-import { codigosArrumados, codigosDaConfiguracao, codigosRegistrados, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
+import { codigosArrumados, codigosDaConfiguracao, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
 import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
@@ -196,7 +196,6 @@ import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
-import { lembrarPeloTexto } from '../src/modelo/lembrar.ts';
 import { confirmaATroca, conexoesDaTela, lerQuadros, mudancasDaBaseNova, religarNoQuadroNovo } from './configuracao-conexoes.mjs';
 import { VARIAVEIS_DO_CARD, cardDoPedido, conferirSecaoDoCard, mudancasDoCard, secaoDoCard } from './configuracao-card.mjs';
 import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
@@ -468,21 +467,6 @@ async function identificar(req, env, { teste = false, sessoes = null } = {}) {
 /* ---------- keys sem cadastro ---------- */
 
 const semAcentoMin = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-/**
- * A atração que a claquete reconhece pelas keys dos cadastros, com a regra do navegador (`acharPrograma`): a estrutura
- * da claquete (#448), a key mais longa no começo da cabeça, fora do parêntese (também depois da praça escrita na frente,
- * "RIO"); sem key, o nome da atração (8 letras ou mais) na cabeça. O que só está dentro do parêntese não decide.
- * @param programas [{ nome, chaves }]  @returns o nome, ou '' se nenhuma reconhece
- */
-export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistradas()) {
-  let lidas = atracoesLidas.get(programas);
-  // os códigos de versão também decidem: o parêntese que é código não é complemento
-  if (lidas?.pracas !== pracas || lidas.codigos !== codigosRegistrados()) atracoesLidas.set(programas, (lidas = { pracas, codigos: codigosRegistrados(), ler: lembrarPeloTexto((c) => atracaoPelaEstrutura(c, programas, pracas).naCabeca[0] ?? '') }));
-  return lidas.ler(String(claquete ?? ''));
-}
-/* a atração de cada claquete, lembrada por lista de atrações: a mesma claquete é lida em toda tela */
-const atracoesLidas = new WeakMap();
 
 /** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
 const NAO_E_DA_ARTE = 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).';

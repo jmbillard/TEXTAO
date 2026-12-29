@@ -60,7 +60,9 @@ vi.mock('../servidor/leitura-guardada.mjs', async (original) => {
 });
 
 // @ts-expect-error módulo JS sem tipos
-import { abrirBanco, atracaoPelaClaquete, criarApp } from '../servidor/app.mjs';
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarVersaoDoBanco } from '../servidor/leitura-guardada.mjs';
 // @ts-expect-error módulo JS sem tipos

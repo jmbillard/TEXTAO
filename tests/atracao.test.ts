@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { acharPrograma, registrarVocabulario } from '../src/modelo/vocabularios';
 // @ts-expect-error módulo JS sem tipos
-import { atracaoPelaClaquete } from '../servidor/app.mjs';
+import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
 
 describe('atração pela claquete', () => {
   registrarVocabulario({

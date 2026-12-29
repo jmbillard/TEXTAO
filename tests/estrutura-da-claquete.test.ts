@@ -7,7 +7,7 @@ import { cruzarComAProducao, linhaDaPauta, type ProducaoNaPauta } from '../src/m
 import { valoresDosTokens } from '../src/modelo/tokensDoCaminho';
 import { acharPrograma, atracoesDaKeyEmConflito, atracoesSugeridasPorDentro, registrarVocabulario } from '../src/modelo/vocabularios';
 // @ts-expect-error módulo JS sem tipos
-import { atracaoPelaClaquete } from '../servidor/app.mjs';
+import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
 
 /* A estrutura da claquete (GLOSSARY, "Estrutura da claquete"; #448): a cabeça, fora do parêntese, é onde a key vale; o
    complemento, entre parênteses, é parte do nome e diferencia as peças; o que está dentro dele só sugere a atração. O
