@@ -128,9 +128,9 @@
 .pauta-item { --pilula: 20px; --linha: 24px; }
 @media (max-width: 700px) { .pauta-item { --pilula: 26px; --linha: 26px; } }
 /* no toque, a área de 44 px das versões passa da linha, por cima do vazio da claquete */
-@media (pointer: coarse) { .pauta-item:has(button.versao-da-claquete) { --linha: 26px; } .pauta-item .pauta-item-direita { position: relative; z-index: 2; } }
-/* o nome comprido fica por cima da área das bolinhas, que sobe até a linha dele */
-@media (pointer: coarse) { .pauta-item .pauta-claquete-botao > * { width: fit-content; max-width: 100%; z-index: 3; } }
+@media (pointer: coarse) { .pauta-item:has(button.versao-da-claquete) { --linha: 26px; } .pauta-item .pauta-item-direita { position: relative; z-index: 1; } }
+/* o nome comprido fica por cima da área das bolinhas, que sobe até a linha dele, e por baixo do cabeçalho preso do dia */
+@media (pointer: coarse) { .pauta-item .pauta-claquete-botao > * { width: fit-content; max-width: 100%; z-index: 2; } }
 .pauta-item .pa-bolinhas-que-abrem { min-height: var(--linha); }
 .pauta-item .versao-da-claquete { margin-block: calc((var(--linha) - var(--pilula)) / 2); }
 /* o "editando" fica numa linha dele, embaixo das versões; na coluna larga, ao lado */
@@ -145,6 +145,7 @@
 .pauta-item .balao-info-botao { position: absolute; top: 2px; right: 4px; width: 22px; height: 20px; z-index: 1; }
 .pauta-item .balao-info-texto { padding: 0 0 4px 12px; }
 .pauta-item .campanhas { position: relative; z-index: 1; padding-left: 12px; }
+@media (pointer: coarse) { .pauta-item .campanhas { z-index: 0; } }
 /* linhas de altura inteira: a bolinha cai no pixel, e as iniciais ficam no centro também a 1x */
 .pauta-nome-com-versoes { position: relative; display: block; padding-left: 12px; font: 600 13.5px/18px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 /* o "até 20/9" do período (#346), depois do nome, no texto de apoio (estilos.css: .ate-do-periodo) */

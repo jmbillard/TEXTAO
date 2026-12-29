@@ -270,6 +270,16 @@ async function naDemonstracao(b) {
         assert.ok(linhas.every((h) => h <= 26), `Pauta, ${width}: a área do toque não abre vão nas linhas (${linhas})`);
         await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(button.versao-da-claquete)', [['button.versao-da-claquete', 'a versão']]);
       });
+      if (width === 820)
+        await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
+          const porCima = await p.locator('.pauta-claquete-botao').first().evaluate(async (b) => {
+            scrollBy(0, b.getBoundingClientRect().top - 10);
+            await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+            const c = b.firstElementChild.getBoundingClientRect();
+            return { y: c.y, claquete: !!document.elementFromPoint(c.x + 20, c.y + c.height / 2)?.closest('.pauta-item') };
+          });
+          assert.ok(porCima.y < 40 && !porCima.claquete, `Pauta, 820: a claquete rola por baixo do cabeçalho do dia (${JSON.stringify(porCima)})`);
+        });
       await na('teo.arantes', '#/designer', '.ficha', toque, async (p) => {
         await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
         await p.locator('.artes-da-revisao button.b').first().waitFor();
