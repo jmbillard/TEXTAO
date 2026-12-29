@@ -63,3 +63,6 @@ describe('a carga de uma lista de cards', () => {
     expect(carga).toEqual({ andamento: 4, atrasadas: 2, produzindo: 1, entrada: 1 });
   });
 });
+
+describe('o filme sem sessão não tem atração à vista', () => {
+});

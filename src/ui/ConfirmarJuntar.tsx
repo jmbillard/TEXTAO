@@ -19,6 +19,7 @@ import {
   type Parte,
 } from '../modelo/escolhasDoJuntar';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { pessoaPeloNome } from '../modelo/cardResumido';
 import { novoId } from '../modelo/tipos';
 import type { CardNaComparacao } from '../modelo/pendencias';
 import { diaEHoraDoPrazo, horaCurta } from '../modelo/prazo';
@@ -264,7 +265,7 @@ export function ConfirmarJuntar({ sai: um, fica: outro, juntar, cancelar, gravan
       return (
         <span className="cu-pessoas">
           {nomes.map((n) => (
-            <PessoaNoCard key={n} p={{ email: '', papel: 'Designer', ...lidas!.pessoas.find((x) => nomeComparavel(x.nome) === nomeComparavel(n)), nome: n }} />
+            <PessoaNoCard key={n} p={{ ...pessoaPeloNome(lidas!.pessoas, n, 'Designer'), nome: n }} />
           ))}
         </span>
       );

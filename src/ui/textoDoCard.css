@@ -27,7 +27,7 @@
 .cu-texto-pe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--regua); font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); }
 .cu-texto-redator { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .cu-texto-redator .cu-texto-quem { font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
-.cu-texto-revisao { font-size: 13px; }
+.cu-texto-revisao { display: inline-flex; align-items: center; font-size: 13px; }
 /* #417: o pé na linha da seção recolhida, sem o fio de cima. #471: na ponta direita da barra recolhida, numa linha */
 .cu-texto-pe.recolhida { flex: none; flex-wrap: nowrap; gap: 12px; margin-left: auto; padding: 0; border-top: 0; white-space: nowrap; }
 
@@ -67,7 +67,7 @@
   .cu-texto-cabeca { padding: 0 0 8px; }
   .cu-texto-sobre, .cu-texto-pe { padding-left: 0; padding-right: 0; }
   .cu-texto-rolar { overflow: visible; padding: 0 0 6px; }
-  .cu-texto-revisao { min-height: 44px; display: inline-flex; align-items: center; }
+  .cu-texto-revisao { min-height: 44px; }
 }
 
 /* #459 e #501: o Roteiro do card da designer sempre numa coluna (o vídeo e o áudio, um embaixo do outro); o do editor,

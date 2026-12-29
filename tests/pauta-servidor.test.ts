@@ -206,7 +206,7 @@ describe('a Semana da Pauta', () => {
     const { ana } = await comServidor({ env: { ...TEABLE_FALSO, TEABLE_PG_ESQUEMA: 'bseFalso' } });
     const r = await ana('/api/pauta/semana?inicio=2026-11-23');
     expect(r.status).toBe(503);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/Postgres do Teable/);
+    expect(((await r.json()) as { erro: string }).erro).toBe('A Pauta não respondeu.');
   });
 
   it('com o Postgres fora do ar, diz que não respondeu', async () => {
@@ -270,7 +270,7 @@ describe('o Dia da Pauta (#97)', () => {
     const sem = await comServidor({ env: { ...TEABLE_FALSO, TEABLE_PG_ESQUEMA: 'bseFalso' } });
     const r = await sem.ana('/api/pauta/dia?dia=2026-11-24');
     expect(r.status).toBe(503);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/Postgres do Teable/);
+    expect(((await r.json()) as { erro: string }).erro).toBe('A Pauta não respondeu.');
     await parar?.();
     const fora = await comServidor();
     fora.teable.estado.fora = true;

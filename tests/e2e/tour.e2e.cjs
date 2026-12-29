@@ -131,6 +131,8 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
     db,
     async descer() {
       await vite.close();
+      // os trabalhos de tempo em tempo param antes de o banco fechar
+      await app.fechar();
       await new Promise((ok) => servidor.close(ok));
       servidor.closeAllConnections?.();
       db.close?.();

@@ -117,7 +117,7 @@ const CONTRARIO = {
  * @param deps.designers () => os designers ativos do cadastro: [{ nome, membro }]
  * @param deps.depois async (id) => o que muda depois no destino (as etiquetas automáticas)
  * @param deps.tela o que a rota lê da tela: { pode(eu), recusaNaPraca(eu, id), podePrazo(eu, id), porDe(eu),
- *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async () => as
+ *   leitura: async () => { atracaoDaClaquete, keysDe }, apelidoDe(id), claqueteDe(id), umCard(card), cards(cards), pessoas: async (o que se mostra) => as
  *   pessoas dos cards, mudou() avisa as telas abertas }
  * @returns { partes, juntar, desfazer, mudouDesde, voltou, ondeEsta, voltando, parada, vez, arquivouAtrasado, avisos,
  *   tentarDeNovo, deixarAssim, deixado, voltarAAvisar, emCurso, retomar, rota, caminhos }
@@ -194,13 +194,14 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const artes = itensDasArtes(p).map(({ nome, feita }) => ({ nome, feita }));
     const naTela = artesFeitas(p);
     const roteiro = p.roteiroId ? producoes.roteiroDe(id) : null;
+    const doCard = producoes.umaNaTela(id, atracaoDaClaquete);
     return {
       id,
       claquete: p.claquete,
       apelido: tela.apelidoDe(id) ?? '',
       praca: p.praca,
       etapa: p.etapa,
-      atracao: producoes.umaNaTela(id, atracaoDaClaquete)?.atracao ?? '',
+      atracao: (doCard?.atracaoDoFilme ? '' : doCard?.atracao) ?? '',
       prazo: p.prazoEm,
       descricao: p.descricao,
       roteiro: p.roteiroId ? { id: String(p.roteiroId), em: roteiro?.criadoEm ?? null, versao: Math.max(Number(roteiro?.meta.versao) || 1, roteiro?.meta.v2De ? 2 : 1) } : null,
@@ -234,7 +235,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const { recusa: r } = osDois(producao, destino);
     if (r) return r;
     const { atracaoDaClaquete } = await tela.leitura();
-    const pessoas = await tela.pessoas();
+    // as pessoas saem dos nomes que os dois cards mostram
+    const pessoas = await tela.pessoas([producao, destino].map((id) => comPartes(id, atracaoDaClaquete)));
     // os cards podem ter mudado enquanto as pessoas eram lidas
     const agoraOsDois = osDois(producao, destino);
     if (agoraOsDois.recusa) return agoraOsDois.recusa;

@@ -8,7 +8,7 @@
    desenha. */
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
-import { ehCardDeFilme } from './filmeNoCard.ts';
+import { atracaoAVista, ehCardDeFilme } from './filmeNoCard.ts';
 
 /** Os subgrupos de antes do menu da coluna, os do quadro todo (o padrão das colunas). */
 export const SUBGRUPOS = ['dia', 'status'] as const;
@@ -174,10 +174,10 @@ export const SEM_ATRACAO = 'Sem atração';
 export function porAtracao(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
   const grupos = new Map<string, { nome: string; cards: CardDaProducao[] }>();
   for (const c of naOrdemLivre(cards, ordem, hoje)) {
-    const chave = nomeComparavel(c.atracao);
+    const chave = nomeComparavel(atracaoAVista(c));
     const grupo = grupos.get(chave);
     if (grupo) grupo.cards.push(c);
-    else grupos.set(chave, { nome: chave ? c.atracao.trim() : SEM_ATRACAO, cards: [c] });
+    else grupos.set(chave, { nome: chave ? atracaoAVista(c).trim() : SEM_ATRACAO, cards: [c] });
   }
   // a chave vazia (sem atração) no fim; uma atração chamada "Sem atração" tem a chave dela
   return [...grupos]
@@ -186,18 +186,18 @@ export function porAtracao(cards: readonly CardDaProducao[], ordem: OrdemDaColun
 }
 
 /** O nome da atração na tela: como o primeiro card a escreve, ou "Sem atração" (a chave vazia). */
-export const nomeDaAtracao = (chave: string, cards: readonly CardDaProducao[]) => (chave ? (cards.find((c) => nomeComparavel(c.atracao) === chave)?.atracao.trim() ?? chave) : SEM_ATRACAO);
+export const nomeDaAtracao = (chave: string, cards: readonly CardDaProducao[]) => (chave ? (cards.find((c) => nomeComparavel(atracaoAVista(c)) === chave)?.atracao.trim() ?? chave) : SEM_ATRACAO);
 
 /** As atrações da coluna para o filtro, de A a Z: o id é a chave do `nomeComparavel`, como no subgrupo da atração
     (#643: "novela" e "Novela" são uma linha só); vazio, os cards sem atração. */
 export function atracoesDaColuna(cards: readonly CardDaProducao[]): { id: string; nome: string; n: number }[] {
   const n = new Map<string, number>();
-  for (const c of cards) n.set(nomeComparavel(c.atracao), (n.get(nomeComparavel(c.atracao)) ?? 0) + 1);
+  for (const c of cards) n.set(nomeComparavel(atracaoAVista(c)), (n.get(nomeComparavel(atracaoAVista(c))) ?? 0) + 1);
   return [...n].map(([id, x]) => ({ id, nome: nomeDaAtracao(id, cards), n: x })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** Os cards da coluna que o filtro deixa à vista (as chaves marcadas; sem elas, todos). */
-export const comAsAtracoes = (cards: readonly CardDaProducao[], marcadas?: readonly string[]) => (marcadas ? cards.filter((c) => marcadas.includes(nomeComparavel(c.atracao))) : [...cards]);
+export const comAsAtracoes = (cards: readonly CardDaProducao[], marcadas?: readonly string[]) => (marcadas ? cards.filter((c) => marcadas.includes(nomeComparavel(atracaoAVista(c)))) : [...cards]);
 
 /* ---------- o arrasto ---------- */
 

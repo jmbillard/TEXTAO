@@ -16,3 +16,9 @@ export function tituloDoFilmeNoCard(titulo: string, ano: number | null | undefin
   if (!Number.isInteger(ano) || !t) return t;
   return new RegExp(`\\(${ano}\\)\\s*$`).test(t) ? t : `${t} (${ano})`;
 }
+
+/** A atração à vista: o filme sem sessão não tem (a `atracaoDoFilme` do servidor, que usa o título nos caminhos e na
+    busca). A atração ligada com o mesmo nome do filme é escolha de alguém e aparece. */
+export function atracaoAVista(c: { atracao?: string | null; atracaoDoFilme?: boolean }): string {
+  return c.atracaoDoFilme ? '' : (c.atracao ?? '');
+}

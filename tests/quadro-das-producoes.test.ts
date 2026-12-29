@@ -397,3 +397,19 @@ describe('a vaga de chegada do arrasto é o lugar do card largado (relato de 17/
     expect(ids([festa, show])).toEqual(['festa', 'show']);
   });
 });
+
+describe('o filme sem sessão não tem atração à vista', () => {
+  const filme = card('filme', { atracao: 'O Farol', atracaoDoFilme: true });
+  const sem = card('sem');
+  const ligada = card('ligada', { atracao: 'O Farol' });
+  it('cai no "Sem atração" no subgrupo e no filtro da coluna; a ligada com o mesmo nome tem o grupo dela', () => {
+    expect(porAtracao([filme, sem, ligada], {}, HOJE).map((g) => [g.nome, g.cards.map((c) => c.id).sort()])).toEqual([
+      ['O Farol', ['ligada']],
+      ['Sem atração', ['filme', 'sem']],
+    ]);
+    expect(atracoesDaColuna([filme, sem, ligada]).map((a) => [a.nome, a.n])).toEqual([
+      ['O Farol', 1],
+      ['Sem atração', 2],
+    ]);
+  });
+});

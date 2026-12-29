@@ -238,6 +238,20 @@ async function naPagina(navegador, url, ids, video = '') {
     await semUnha(p, 'a página');
     await capturar(p, '03-pagina-claro');
 
+    // a Pauta fora do ar: a frase do servidor, uma vez só
+    {
+      const outra = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' }, `#/campanhas/${ids.aurora}`);
+      await outra.ctx.route((u) => u.pathname === `/api/campanhas/${ids.aurora}`, async (r) => {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: { ...(await res.json()), pauta: { linhas: [], erro: 'A Pauta não respondeu.' } } });
+      });
+      await outra.p.reload();
+      const nota = outra.p.locator('.camp-pagina .prod-sem-ligacao');
+      await nota.waitFor();
+      assert.equal((await nota.textContent()).trim(), 'A Pauta não respondeu.');
+      await outra.ctx.close();
+    }
+
     // ligar pelo "+ Ligar Produções": a sugerida da mesma atração no alto, sem buscar; e várias pela busca
     await p.getByRole('button', { name: 'Ligar Produções' }).click();
     const painel = p.locator('.camp-ligar.aberto');
@@ -255,6 +269,10 @@ async function naPagina(navegador, url, ids, video = '') {
     await painel.getByRole('searchbox').fill('aurora teaser');
     await painel.locator('.prod-achado-abrir.ja-esta', { hasText: 'já está na campanha' }).waitFor();
     await semUnha(p, 'o ligar Produções');
+    // com as peças do app: um jeito só de fechar, sem texto que explica a tela e a praça no selo dela
+    assert.equal(await painel.getByRole('button', { name: 'Fechar' }).count(), 0, 'fecha pelo "Ligar Produções", o botão que abre');
+    assert.doesNotMatch(await painel.textContent(), /um clique escolhe|ninguém pegou/);
+    assert.ok(await painel.locator('.prod-achado-praca .selo-da-praca').count(), 'a praça no selo');
     await capturar(p, '05-ligar-varias');
     await painel.getByRole('button', { name: 'Ligar 3 Produções' }).click();
     for (const k of ['Novela Aurora Abertura', 'Cozinha de Vó', 'Show da Noite']) await p.locator('.gantt-claq', { hasText: k }).waitFor();
@@ -264,6 +282,11 @@ async function naPagina(navegador, url, ids, video = '') {
     // o Desfazer tira as três
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length === 3);
+    // o Esc no campo vazio fecha, e o foco volta ao botão que abre
+    await p.getByRole('button', { name: 'Ligar Produções' }).click();
+    await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).press('Escape');
+    await p.locator('.camp-ligar:not(.aberto)').waitFor({ state: 'attached' });
+    assert.ok(await p.evaluate(() => document.activeElement?.classList.contains('camp-abrir-ligar')), 'o foco volta ao "Ligar Produções"');
     // e ligar de novo a Cozinha e o Show (o resto do teste conta com elas)
     await p.getByRole('button', { name: 'Ligar Produções' }).click();
     await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).fill('cozinha');
@@ -366,6 +389,8 @@ async function osPapeis(navegador, url, ids) {
     await p.keyboard.press('Enter');
     await p.locator('.camp-titulo-nome', { hasText: 'Chamadas de Natal' }).waitFor();
     await p.locator('.camp-nada', { hasText: 'nenhuma Produção na campanha' }).waitFor();
+    const margem = (s) => p.locator(s).first().evaluate((e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect().left; });
+    assert.ok(Math.abs((await margem('.camp-nada')) - (await margem('.camp-numeros, .camp-titulo'))) <= 1, 'o aviso na margem da página');
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();

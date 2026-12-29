@@ -47,7 +47,7 @@ import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
-import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
+import { atracaoAVista, ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { NOMES_NO_MAXIMO, bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../modelo/cardDasProducoes';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetaDoCard, EtiquetasDoCard, useTomDasEtiquetas } from './Etiquetas';
@@ -423,8 +423,8 @@ function IdentidadeDoCard({ c, forma: { itensDoMenu, comoNome, mudou } }: { c: C
           {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
         </Vagas>
       )}
-      {/* #440: a atração embaixo do título; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {c.atracao && <span className="prod-atracao">{c.atracao}</span>}
+      {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
+      {atracaoAVista(c) && <span className="prod-atracao">{atracaoAVista(c)}</span>}
     </>
   );
 }
@@ -606,6 +606,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const seu = !!voce && escolhida === undefined && daBolinha.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
+  const atracao = atracaoAVista(c);
   const total = c.artes.aProduzir ?? 0;
   const feitas = c.artes.entregues;
   // #569: a conta de toda tela ("2 de 3"); no card entregue, nenhuma (#382)
@@ -704,10 +705,10 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
           }
         </Vagas>
       </span>
-      {c.atracao && (
+      {atracao && (
         <span className="prod-leve-atracao">
           <Icone nome="atracao" tam={13} traco={1.9} />
-          <span>{c.atracao}</span>
+          <span>{atracao}</span>
         </span>
       )}
     </span>
@@ -764,15 +765,13 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
             <span className="prod-leve-titulo">
               {daEtapa}
               {claquete}
-              {daPraca}
             </span>
-            {c.atracao && <span className="prod-leve-atracao">{c.atracao}</span>}
+            {atracao && <span className="prod-leve-atracao">{atracao}</span>}
           </span>
-          {!naEdicao && daBolinha.length > 0 && (
-            <span className="prod-bolinhas prod-leve-gente">
-              {daBolinha.slice(0, 2).map((n) => (
-                <Bolinha key={n} p={{ ...designerPeloNome(n), papel: papelDaBolinha }} dica={n} />
-              ))}
+          {daPraca}
+          {!naEdicao && c.designers.length > 0 && (
+            <span className="prod-leve-gente">
+              <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={null} />
             </span>
           )}
           {/* sem a conta (o entregue), o lugar dela fica vazio: a bolinha na mesma coluna das outras linhas */}

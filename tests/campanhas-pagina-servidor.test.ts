@@ -142,6 +142,24 @@ describe('a página da campanha (#180)', () => {
     expect(aoTrello).toEqual([]);
   });
 
+  it('traz quem os cards mostram, com o e-mail (a cor da bolinha): o cadastro e as contas que aparecem neles', async () => {
+    const { db, p, criada, pagina } = await preparado();
+    const conta = db.prepare('INSERT INTO usuarios (email, nome, visto_em) VALUES (?, ?, ?)');
+    conta.run('gil@empresa.com', 'Gil Porto', ha(0));
+    conta.run('rui@empresa.com', 'Rui Fora', ha(0));
+    // duas contas com o mesmo nome: não se escolhe uma delas
+    conta.run('ivo.um@empresa.com', 'Ivo Prado', ha(0));
+    conta.run('ivo.dois@empresa.com', 'Ivo Prado', ha(0));
+    db.prepare("UPDATE producoes SET designers = ? WHERE id = ?").run(JSON.stringify(['Ana Souza', 'Gil Porto', 'Ivo Prado']), p.novela);
+    const c = await criada('Lançamento Sinfonia', [p.novela]);
+    const { pessoas } = (await pagina(c.id)) as unknown as { pessoas: { nome: string; email: string }[] };
+    expect(pessoas.find((x) => x.nome === 'Ana Souza')?.email).toBe('ana@empresa.com');
+    // quem só tem a conta vem com o e-mail quando está num card; as outras contas não vão na resposta
+    expect(pessoas.find((x) => x.nome === 'Gil Porto')?.email).toBe('gil@empresa.com');
+    expect(pessoas.map((x) => x.email)).not.toContain('rui@empresa.com');
+    expect(pessoas.map((x) => x.email).filter((e) => e.startsWith('ivo.'))).toEqual([]);
+  });
+
   it('sem a Pauta ligada, a página abre do mesmo jeito, com o motivo; a campanha que não existe é 404', async () => {
     const { p, criada, pagina, davi } = await preparado({ comPauta: false });
     const c = await criada('Sem pauta', [p.novela]);

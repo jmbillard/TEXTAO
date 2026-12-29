@@ -441,10 +441,14 @@ function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
       ler();
     };
     const ler = () => {
+      // na Lista (e no celular em pé) a grade não rola: o que passa da caixa por um instante (uma vaga abrindo) não é
+      // coluna escondida
+      const { overflowX, overflowY } = getComputedStyle(q);
+      const [deLado, dePe] = [overflowX !== 'visible', overflowY !== 'visible'];
       marcar('data-rolado', q.scrollTop > 1);
-      marcar('data-mais-a-esquerda', q.scrollLeft > 1);
-      marcar('data-mais-a-direita', q.scrollWidth - q.clientWidth - q.scrollLeft > 1);
-      marcar('data-mais-embaixo', q.scrollHeight - q.clientHeight - q.scrollTop > 1);
+      marcar('data-mais-a-esquerda', deLado && q.scrollLeft > 1);
+      marcar('data-mais-a-direita', deLado && q.scrollWidth - q.clientWidth - q.scrollLeft > 1);
+      marcar('data-mais-embaixo', dePe && q.scrollHeight - q.clientHeight - q.scrollTop > 1);
     };
     medir();
     // o que está em cima do quadro pode estar abrindo a vaga (o topo dos achados): mede de novo quando ela assenta

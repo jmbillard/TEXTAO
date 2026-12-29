@@ -53,6 +53,7 @@ import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard
 import { apagarOCard, fraseDoApagar } from './apagarDoCard';
 import { DialogoEntreCards } from './EntreCards';
 import { useFecharCardAberto } from './CardAberto';
+import { atracaoAVista } from '../modelo/filmeNoCard';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
@@ -653,8 +654,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const postosNoCard = new Map((lida?.anexos ?? []).flatMap((a) => (a.daConversa ? [[a.daConversa, { trelloFalhou: a.trelloFalhou }] as const] : [])));
   const ligarAtracao = (nome: string) => {
     fecharMenu();
-    if (nome === card.atracao) return;
-    mudou({ ...card, atracao: nome });
+    if (nome === atracaoAVista(card)) return;
+    mudou({ ...card, atracao: nome, atracaoDoFilme: false });
     void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => {
       if (!ok) return mudou(card);
       setTrocou('atracao');
@@ -665,7 +666,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #281: a atração cadastrada pelo seletor fica ligada; o desfazer volta à de antes (pelo card de agora)
   ligarAgora.current = ligarAtracao;
   const ligarACadastrada = (nome: string) => {
-    const antes = card.atracao;
+    const antes = atracaoAVista(card);
     ligarAtracao(nome);
     return () => ligarAgora.current(antes);
   };
@@ -910,7 +911,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       atracoes={lida?.atracoes ?? []}
       ligar={ligarAtracao}
       cadastrar={cadastro.cadastrar && ((nome, opcoes) => cadastro.cadastrar!(nome, { ...opcoes, ligar: ligarACadastrada }))}
-      desligar={card.atracao ? () => ligarAtracao('') : undefined}
+      desligar={atracaoAVista(card) ? () => ligarAtracao('') : undefined}
       fechar={fecharMenu}
       claquete={card.claquete}
     />
@@ -1486,6 +1487,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     busca={false}
                     emOrdem
                     largura={240}
+                    pelaEsquerda
                     ancora={ancora}
                     opcoes={COLUNAS.map((e) => ({ id: e, nome: ROTULO_DA_COLUNA[e], nota: daArte || !posicao ? '' : NOTA_DA_EDICAO[EDICAO_DA_ETAPA[e]], desligada: false }))}
                     candidatos={[]}
@@ -1512,13 +1514,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     varios
                     busca={(escolhasDaArte ?? []).length > 8}
                     largura={280}
+                    pelaEsquerda
                     ancora={ancora}
                     opcoes={(escolhasDaArte ?? []).map((e) => ({ id: e.nome, nome: e.nome, nota: '', desligada: false }))}
                     candidatos={[]}
                     atuais={(card.etiquetas ?? []).filter((e) => !e.automatica).flatMap((e) => (escolhasDaArte ?? []).filter((x) => etiquetaComparavel(x.nome) === etiquetaComparavel(e.nome)).map((x) => x.nome))}
                     escolher={(nome) => mudarAEtiquetaDaArte(nome, !(card.etiquetas ?? []).some((e) => !e.automatica && etiquetaComparavel(e.nome) === etiquetaComparavel(nome)))}
                     fechar={fecharMenu}
-                    pe={<p className="cu-balao-nota">As automáticas seguem a regra: não se põem nem se tiram aqui.</p>}
                   />
                 )}
                 {/* as da edição (#237), na claquete da posição da Pauta; quem edita põe e tira. #349: só na visão de quem edita
@@ -1541,6 +1543,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     varios
                     busca={false}
                     largura={280}
+                    pelaEsquerda
                     ancora={ancora}
                     opcoes={listaDaEdicao.filter((e) => !e.automatica).map((e) => ({ id: e.id, nome: e.nome, nota: '', desligada: false }))}
                     candidatos={[]}
@@ -1583,7 +1586,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </TituloDoCard>
               <div className="cu-cab-atracao">
               <span className="cu-pessoa-lugar">
-                <ValorDoSeletor valor={semAtracao ? '' : card.atracao} convite={podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={card.atracao || undefined} />
+                <ValorDoSeletor valor={atracaoAVista(card)} convite={podeNoCard ? 'ligar uma atração' : 'sem atração'} aberto={menu === 'atracao'} alternar={abrirMenu('atracao')} muda={podeNoCard} esperando={!lida} trocou={trocou === 'atracao'} rotulo="Atração" titulo={atracaoAVista(card) || undefined} />
               </span>
               {menuDaAtracao(menu === 'atracao')}
               </div>

@@ -379,6 +379,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const fecharONome = () => ((voltarAoLapis.current = true), setRenomeando(false));
   const [indo, setIndo] = useState(false);
   const [ligando, setLigando] = useState(false);
+  const botaoDeLigar = useRef<HTMLButtonElement>(null);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const desfazer = useCaixinha();
   // o Gantt (#256): a escala e o agrupamento, lembrados por pessoa; as arquivadas entram pelo filtro, só nesta visita
@@ -569,7 +570,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
               )}
               <span className="camp-cabeca-acoes">
                 {voce?.podeMudar && (
-                  <button type="button" className={`botao camp-abrir-ligar${ligando ? ' aberto' : ''}`} aria-expanded={ligando} onClick={() => setLigando((l) => !l)}>
+                  <button ref={botaoDeLigar} type="button" className={`botao camp-abrir-ligar${ligando ? ' aberto' : ''}`} aria-expanded={ligando} onClick={() => setLigando((l) => !l)}>
                     <Icone nome="mais" tam={14} traco={2.2} /> Ligar Produções
                   </button>
                 )}
@@ -584,7 +585,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
             <NumerosDaPagina pecas={abertas} hoje={hoje} agora={agora} />
             {pagina.pauta.erro && (
               <p className="prod-sem-ligacao" role="note">
-                A Pauta não respondeu agora: {pagina.pauta.erro}
+                {pagina.pauta.erro}
               </p>
             )}
             {(recusa || prazo.recusa) && (
@@ -602,9 +603,10 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 </button>
               </p>
             )}
-            {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
+            {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => (setLigando(false), botaoDeLigar.current?.focus())} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
             {noGantt.length > 0 ? (
               <GanttDaCampanha
+                pessoas={pagina.pessoas}
                 pecas={noGantt}
                 hoje={hoje}
                 agora={agora}
@@ -729,9 +731,6 @@ function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { ab
           <button type="button" className="botao primario" disabled={!n || indo} onClick={() => (setIndo(true), void ligar([...escolhidas.keys()]).finally(() => setIndo(false)))}>
             {n ? `Ligar ${plural(n, 'Produção', 'Produções')}` : 'Ligar'}
           </button>
-          <button type="button" className="botao-texto" onClick={fechar}>
-            Fechar
-          </button>
         </div>
         {limpo || sugeridas.length ? (
           <ListaDeAchados
@@ -758,13 +757,10 @@ function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { ab
                 </>
               )
             }
-            dica="um clique escolhe · escolha quantas quiser, de várias buscas"
             nada={limpo && achados && !achados.total && !sugeridas.length && !erro ? 'nenhuma Produção com isso' : null}
             linha={(c) => <AchadoDaProducao c={c} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} escolhida={escolhidas.has(c.id)} jaEsta={dentro.has(c.id)} aoClicar={() => alternar(c)} />}
           />
-        ) : (
-          <Vazio className="prod-nada camp-ligar-dica">busque pela claquete ou pela atração e escolha quantas quiser</Vazio>
-        )}
+        ) : null}
       </div>
     </section>
   );

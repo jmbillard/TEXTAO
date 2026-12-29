@@ -62,7 +62,8 @@
 .gantt-vazio { position: relative; z-index: 1; padding: 18px 16px; }
 
 /* uma linha: a peça, o título do grupo ou a cabeça da raia da pessoa */
-.gantt-linha { position: relative; z-index: 1; min-height: 50px; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--regua) 60%, transparent); }
+/* a linha não abre uma camada: a carga e a exibição de hoje ficam por cima da linha de hoje, e as barras, por baixo */
+.gantt-linha { position: relative; min-height: 50px; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--regua) 60%, transparent); }
 /* a última linha, dentro das vagas do grupo e da peça (#261) */
 .gantt-linhas > .vaga-y:last-child > .vaga-dentro > .gantt-linha:last-child, .gantt-linhas > .vaga-y:last-child > .vaga-dentro > .vaga-y:last-child .gantt-linha { border-bottom: 0; }
 .gantt-linha > * { grid-row: 1; }
@@ -70,9 +71,13 @@
 .gantt-peca { cursor: pointer; }
 .gantt-peca:hover .gantt-nome { background: color-mix(in srgb, var(--neutro) 70%, var(--papel)); }
 .gantt-claq { min-width: 0; font: 600 12.5px/1.3 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
-.gantt-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: 11.5px; color: var(--tinta3); }
+.gantt-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; overflow: hidden; min-width: 0; font-size: 11.5px; color: var(--tinta3); }
 .gantt-sub > * { min-width: 0; overflow-wrap: anywhere; }
-.gantt-sub > .gantt-atrasou::before, .gantt-sub > .gantt-sub-parte::before { content: '·'; margin-right: 6px; color: var(--tinta3); font-weight: 400; }
+/* o ponto mora no vão antes de cada parte: na parte que desce para outra linha, o vão é fora da caixa e o ponto é
+   cortado, então ele não sobra nem no fim de uma linha nem no começo da outra */
+.gantt-sub > .bolinha-estado { margin-right: -6px; }
+.gantt-sub > :not(.bolinha-estado, .bolinha-estado + *) { position: relative; }
+.gantt-sub > :not(.bolinha-estado, .bolinha-estado + *)::before { content: '·'; position: absolute; right: 100%; width: 12px; text-align: center; color: var(--tinta3); font-weight: 400; }
 .gantt-atrasou { font-style: normal; font-weight: 600; color: var(--perigo); }
 .gantt-grupo { min-height: 34px; background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .gantt-grupo .gantt-nome { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 8px; background: color-mix(in srgb, var(--neutro) 45%, var(--papel)); }
@@ -86,10 +91,10 @@
 .gantt-quem b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .gantt-quem small { font-size: 11.5px; color: var(--tinta3); overflow-wrap: anywhere; }
 .gantt-carga { position: relative; z-index: 3; align-self: stretch; display: grid; place-items: center; margin: 10px 1px; border-radius: 6px; font: 600 11px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); animation: gantt-aparecer 0.3s var(--suave) backwards; }
-.gantt-carga.n1 { background: color-mix(in srgb, var(--ultra) 10%, transparent); color: var(--tinta3); }
-.gantt-carga.n2 { background: color-mix(in srgb, var(--ultra) 22%, transparent); }
-.gantt-carga.n3 { background: color-mix(in srgb, var(--ultra) 40%, transparent); color: var(--tinta); }
-.gantt-carga.n4 { background: color-mix(in srgb, var(--perigo) 55%, transparent); color: var(--tinta); }
+.gantt-carga.n1 { background: color-mix(in srgb, var(--ultra) 10%, var(--papel)); color: var(--tinta3); }
+.gantt-carga.n2 { background: color-mix(in srgb, var(--ultra) 22%, var(--papel)); }
+.gantt-carga.n3 { background: color-mix(in srgb, var(--ultra) 40%, var(--papel)); color: var(--tinta); }
+.gantt-carga.n4 { background: color-mix(in srgb, var(--perigo) 55%, var(--papel)); color: var(--tinta); }
 .em-semana .gantt-carga { margin: 14px 0; border-radius: 3px; }
 
 /* a barra: o preenchimento pela etapa e o contorno inteiro */

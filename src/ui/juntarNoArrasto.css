@@ -5,7 +5,7 @@
 .juntar-no-ar { position: fixed; z-index: 61; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: max-content; max-width: min(260px, calc(100vw - 24px)); translate: -24px 0; pointer-events: none; opacity: 0; scale: 1.15; transform-origin: 24px 0; transition: opacity var(--medio) var(--suave), scale var(--medio) var(--suave); }
 .juntar-no-ar[data-toque] { translate: -50% -100%; align-items: center; transform-origin: 50% 100%; }
 .juntar-no-ar[data-visivel] { opacity: 1; scale: 1; }
-.juntar-etiqueta { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 6px 11px 6px 10px; border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 12px/1.35 var(--mono); text-transform: uppercase; overflow-wrap: anywhere; box-shadow: var(--sombra-menu); }
+.juntar-etiqueta { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 6px 11px 6px 10px; border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 12px/1.35 var(--mono); overflow-wrap: anywhere; box-shadow: var(--sombra-menu); }
 .juntar-etiqueta > .bolinha-estado { flex: none; }
 .juntar-pilula { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); box-shadow: var(--sombra-leve); animation: juntar-surge var(--medio) var(--suave) both; }
 .juntar-pilula[data-aviso] { padding-left: 8px; }
