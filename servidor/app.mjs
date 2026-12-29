@@ -3965,13 +3965,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const enviando = new Set();
   /** Os mesmos, pela promessa: a versão nova e o desligar esperam o envio terminar. */
   const enviosEmCurso = new Map();
-  /** O roteiro mexido na espera do desfazer: a mudança desce para o card, como a de quem mexe depois do envio. */
-  function mexidoNaEspera(id, meta, doc) {
-    // a Produção que acabou de nascer ainda não leu o texto: o que ela viu é o que foi enviado
-    for (const pid of producoes.idsDoRoteiro(id))
-      if (!producoes.textoDe(pid)?.visto) producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itensDoTexto(JSON.parse(meta), JSON.parse(doc)) });
-    textoMudou(id, null);
-  }
   /** #645: o Enviar que espera o prazo do desfazer. */
   const envioSegurado = criarEnvioSegurado({
     db,
@@ -3979,9 +3972,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudou: (id, eu) => avisarFila('alterado', id, eu),
     mandar: async ({ id, eu, meta, doc, corpo }) => {
       try {
-        const feito = await enviarAgora(eu, id, { ...q.um.get(id), meta, doc }, corpo);
-        if (feito.corpo.estado === 'enviado' && q.um.get(id)?.doc !== doc) mexidoNaEspera(id, meta, doc);
-        return feito;
+        return await enviarAgora(eu, id, { ...q.um.get(id), meta, doc }, corpo);
       } catch (e) {
         const erro = e instanceof Error ? e.message : String(e);
         console.error(`[roteiros] o envio de ${id} não saiu: ${erro}`);
@@ -4011,6 +4002,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function terminarOEnvio(id) {
     if (envioSegurado.de(id)) await envioSegurado.executar(id);
     await enviosEmCurso.get(id)?.catch(() => {});
+    // o card que ainda não leu o texto fica com o desta versão: a nova desce a partir dele
+    const l = q.um.get(id);
+    for (const pid of l ? producoes.idsDoRoteiro(id) : [])
+      if (!producoes.textoDe(pid, { comHerdado: true })?.visto) checklistDoCard.guardarOTexto(pid, itensDoTexto(JSON.parse(l.meta), JSON.parse(l.doc)), l.atualizado_em);
   }
 
   /** Por que o Desfazer do Enviar não valeu, como a tela diz a quem pediu. */
@@ -4151,7 +4146,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o segundo pedido só ouve que o primeiro está indo
     if (enviosEmCurso.has(id)) return indo;
     enviosEmCurso.set(id, indo);
-    return indo.finally(() => enviosEmCurso.delete(id));
+    // #645: o roteiro mexido na espera ou com o envio no meio: a mudança desce para o card agora
+    return indo.then((r) => (r.corpo.estado === 'enviado' && textoMudou(id, null), r)).finally(() => enviosEmCurso.delete(id));
   }
 
   async function levarAoTrello(eu, id, atual, corpo) {
@@ -4166,6 +4162,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
     const agora = new Date().toISOString();
+    const [meta, doc] = [JSON.parse(atual.meta), JSON.parse(atual.doc)];
     try {
       q.marcarEnvio.run(id, 'enviando', null, null, null, null, agora, eu.email, eu.nome);
       avisarFila('alterado', id, eu);
@@ -4173,8 +4170,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
       const v1 = q.primeiraVersao.get(id);
       const r = await trello.enviar({
-        meta: JSON.parse(atual.meta),
-        doc: JSON.parse(atual.doc),
+        meta,
+        doc,
         ...(v1 ? { docOriginal: JSON.parse(v1.doc), metaOriginal: JSON.parse(v1.meta) } : {}),
         ...(o?.texto ? { textoOriginal: JSON.parse(o.texto) } : {}),
         artes: Array.isArray(corpo.artes)
@@ -4204,6 +4201,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (doCard && doCard.roteiro !== id) passarORoteiroComAVersao(doCard.roteiro, id, eu, doCard.producao);
       // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)
       if (r.card?.id && Array.isArray(r.artes) && producoes.artesDoEnvio(r.card.id, r.artes)) avisarAsTelas();
+      // #645: o que o card tem do roteiro é o que foi enviado; a próxima mudança do texto parte daí
+      if (estado === 'enviado' && r.card?.id) for (const pid of producoes.idsDoRoteiro(id)) if (producoes.cardsDe([pid])[pid] === r.card.id) checklistDoCard.guardarOTexto(pid, itensDoTexto(meta, doc), new Date().toISOString());
       // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
       if (r.card?.id && r.membros?.length) {
         const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));

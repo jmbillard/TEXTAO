@@ -1622,7 +1622,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card (`comHerdado`
     // o traz, com `herdado: true`)
     const herdado = r.envio_estado === ENVIO_HERDADO;
-    if (herdado && !comHerdado) return null;
+    // #645: com o envio no meio, o texto do card ainda é o que está indo; o que mudou desce quando ele termina
+    if ((herdado || r.envio_estado === 'enviando') && !comHerdado) return null;
     try {
       const visto = JSON.parse(r.texto_visto ?? 'null');
       // quem mudou o texto por último (#338): quem revisou (o roteiro de fora, a cópia da fila) ou o dono
