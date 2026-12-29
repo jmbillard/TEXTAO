@@ -58,6 +58,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, segurarOPrazoDoDesfazer, desfazerNaCaixinha } = require('../coerencia.cjs');
 const { variantes } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
+const { conferirOsAlinhos } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -506,6 +507,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('os três títulos na mesma letra (24 px), na mesma altura e na mesma linha, o mesmo recuo e o mesmo intervalo');
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
+      const vista = p.viewportSize();
+      for (const largura of [vista.width, 390]) {
+        await p.setViewportSize({ width: largura, height: vista.height });
+        await quieta(p);
+        await conferirOsAlinhos(p, `o Hoje com avisos a ${largura} px`);
+      }
+      await p.setViewportSize(vista);
+      await quieta(p);
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
       await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-abre`).click();
       await p.locator('[role="dialog"] .cu-cabeca').waitFor();

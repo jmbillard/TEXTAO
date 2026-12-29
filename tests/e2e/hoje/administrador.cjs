@@ -343,7 +343,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(daRota.itens.producoes.length, ARTE.length);
       assert.equal(daRota.itens.duplicadas.length, 1);
       // (a Chefe, designer ativa sem produção nos 60 dias, é a novidade nas Pessoas, a mesma do pontinho do perfil)
-      assert.deepEqual(await pendencias(p), [`Produções ${daRota.itens.producoes.length} Produções ${COZINHA} ${FEIRA} e mais ${daRota.itens.producoes.length - 2} Ver →`, `Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
+      assert.deepEqual(await pendencias(p), [`Produções ${daRota.itens.producoes.length} ${COZINHA} ${FEIRA} e mais ${daRota.itens.producoes.length - 2} Ver →`, `Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 Ver →']);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
       ok('a Administradora vê o bloco Pendências antes de todos (as Produções e as Duplicadas como a rota conta, quem espera o OK e quem tem o OK sem função) e as coordenações');
       await coerente(p, 'o Hoje da Administradora');

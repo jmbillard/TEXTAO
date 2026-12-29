@@ -154,7 +154,7 @@ export const POR_PROPRIEDADE: Record<string, NaVitrine> = {
       v('com o apelido', () => <TituloDoCard claquete="Show da Noite 05/12 SP" apelido="Show: a final" podeMudar versaoDoRoteiro="">Show: a final</TituloDoCard>, largo),
     ],
   },
-  SemanaDaEscala: { grupo: 'configuracao', variacoes: [v('a semana', () => <SemanaDaEscala inicio="2026-11-30" hoje={HOJE} irPara={nada} linhasDe={() => LINHAS_DA_SEMANA} rotulo="A escala da semana" titulo="Semana" vazio="ninguém na escala" />, parada)] },
+  SemanaDaEscala: { grupo: 'configuracao', variacoes: [v('a semana', () => <SemanaDaEscala inicio="2026-11-30" hoje={HOJE} irPara={nada} linhasDe={() => LINHAS_DA_SEMANA} rotulo="A escala da semana" vazio="ninguém na escala" />, parada)] },
   SeletorDoOriginal: { grupo: 'card', variacoes: [v('nas marcações', () => <Estado<'texto' | 'original'> inicial="texto">{(vista, mudar) => <SeletorDoOriginal vista={vista} mudar={mudar} nome="roteiro.docx" />}</Estado>)] },
   IlhaDividida: { grupo: 'listas', variacoes: [v('a ilha com mais de um', () => <IlhaDividida escala={{ dia: HOJE, editor: 'Clara Modelo', ilha: 'Ilha 2', turno: 'Tarde', horario: '14h–23h', divide: [{ editor: 'Edu Exemplo', horario: '18h–23h' }] }} />, largo)] },
   ReaparicaoDaClaquete: {
