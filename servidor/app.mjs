@@ -50,6 +50,7 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
+import { criarEnvioSegurado, ESPERA_DO_DESLIGAR_MS, ESPERA_DO_ENVIO_MS, TENTAR_DE_NOVO_MS } from './envio-segurado.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
 import { criarLeituraDoBancoInteiro } from './leitura-guardada.mjs';
 import { criarPendencias } from './pendencias.mjs';
@@ -317,6 +318,8 @@ export function abrirBanco(caminho) {
   // o texto do original com o sublinhado do redator, trecho a trecho: é dele que sai o PDF do card sem o Stirling
   if (!tem('originais', 'texto')) db.exec('ALTER TABLE originais ADD COLUMN texto TEXT');
   if (!tem('envios', 'artes_novas')) db.exec('ALTER TABLE envios ADD COLUMN artes_novas TEXT; ALTER TABLE envios ADD COLUMN atracao TEXT; ALTER TABLE envios ADD COLUMN acervo_em TEXT');
+  // #645: o envio que não terminou, em JSON: { oque, itens, card, praca, por } (ver `ficouNoMeio`); vazio = terminou
+  if (!tem('envios', 'no_meio')) db.exec('ALTER TABLE envios ADD COLUMN no_meio TEXT');
   // a data de exibição: numa sessão de filme, é ela que diz qual filme (pelo log do bot)
   if (!tem('envios', 'exibicao')) db.exec('ALTER TABLE envios ADD COLUMN exibicao TEXT');
   // as versões da chamada lidas nas artes do roteiro (#120), em JSON, refeitas a cada gravação: a fila as mostra
@@ -640,7 +643,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, esperaDoEnvio = ESPERA_DO_ENVIO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
   // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
   // o PROMEIRO_TEMPOS posto
   const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
@@ -2748,7 +2751,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
               EXISTS (SELECT 1 FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id) AS compartilhado,
               EXISTS (SELECT 1 FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id AND c.email = ?) AS convidado,
               COALESCE((SELECT pode_editar FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id AND c.email = ?), 0) AS pode_editar,
-              e.estado AS envio_estado, e.card_id AS envio_card, e.url AS envio_url, e.erro AS envio_erro, e.em AS envio_em, e.por_nome AS envio_por,
+              e.estado AS envio_estado, e.card_id AS envio_card, e.url AS envio_url, e.erro AS envio_erro, e.em AS envio_em, e.por_nome AS envio_por, e.no_meio AS envio_no_meio,
               EXISTS (SELECT 1 FROM originais o WHERE o.roteiro_id = roteiros.id) AS tem_original
        FROM roteiros LEFT JOIN envios e ON e.roteiro_id = roteiros.id
        WHERE dono_email = ? OR publico = 1 OR id IN (SELECT roteiro_id FROM compartilhamentos WHERE email = ?)
@@ -2759,7 +2762,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
               EXISTS (SELECT 1 FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id) AS compartilhado,
               EXISTS (SELECT 1 FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id AND c.email = ?) AS convidado,
               COALESCE((SELECT pode_editar FROM compartilhamentos c WHERE c.roteiro_id = roteiros.id AND c.email = ?), 0) AS pode_editar,
-              e.estado AS envio_estado, e.card_id AS envio_card, e.url AS envio_url, e.erro AS envio_erro, e.em AS envio_em, e.por_nome AS envio_por,
+              e.estado AS envio_estado, e.card_id AS envio_card, e.url AS envio_url, e.erro AS envio_erro, e.em AS envio_em, e.por_nome AS envio_por, e.no_meio AS envio_no_meio,
               EXISTS (SELECT 1 FROM originais o WHERE o.roteiro_id = roteiros.id) AS tem_original
        FROM roteiros LEFT JOIN envios e ON e.roteiro_id = roteiros.id
        ORDER BY atualizado_em DESC LIMIT 2000`,
@@ -2768,7 +2771,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     guardarTextoOriginal: db.prepare('UPDATE originais SET texto = ? WHERE roteiro_id = ?'),
     guardarOriginal: db.prepare('INSERT OR REPLACE INTO originais (roteiro_id, nome, tipo, dados, em) VALUES (?, ?, ?, ?, ?)'),
     infoOriginal: db.prepare('SELECT nome, tipo, length(dados) AS tamanho, em FROM originais WHERE roteiro_id = ?'),
-    envio: db.prepare('SELECT estado, card_id, url, erro, avisos, em, por_nome FROM envios WHERE roteiro_id = ?'),
+    envio: db.prepare('SELECT estado, card_id, url, erro, avisos, em, por_email, por_nome, no_meio FROM envios WHERE roteiro_id = ?'),
     // o ciclo do roteiro (#102): quando o roteiro chegou à fila
     chegou: db.prepare('SELECT criado_em FROM roteiros WHERE id = ?'),
     guardarArtesNovas: db.prepare('UPDATE envios SET artes_novas = ?, atracao = ?, exibicao = ?, acervo_em = NULL WHERE roteiro_id = ?'),
@@ -2778,6 +2781,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
        WHERE e.estado = 'enviado' AND e.artes_novas IS NOT NULL AND e.acervo_em IS NULL AND e.card_id IS NOT NULL`,
     ),
     noAcervo: db.prepare('UPDATE envios SET acervo_em = ?, atracao = ? WHERE roteiro_id = ?'),
+    enviosNoMeio: db.prepare(`SELECT * FROM envios WHERE estado = 'enviando' OR (no_meio IS NOT NULL AND estado <> '${ENVIO_HERDADO}')`),
+    marcarNoMeio: db.prepare('UPDATE envios SET no_meio = ? WHERE roteiro_id = ?'),
     marcarEnvio: db.prepare('INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     // as da fila, das mais novas para as mais velhas (a contagem das claquetes que mudariam de praça, #73)
     claquetesRecentesDaFila: db.prepare("SELECT json_extract(meta, '$.claquete') AS claquete FROM roteiros WHERE atualizado_em >= ? AND escrito IS NULL ORDER BY atualizado_em DESC, rowid DESC"),
@@ -2928,6 +2933,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os avisos de comentário ainda não vistos (#192): a bolinha na lista de "Roteiros"
     const avisos = escritos ? comentarios.naoVistos(eu.email) : {};
     // a aprovação dos escritos (#425): o estado na lista (a bolinha do "para aprovar" e do "para corrigir")
+    // #645: o que espera o prazo do desfazer aparece como sendo mandado
+    const esperando = envioSegurado.todos();
     const estadosDaAprovacao = escritos ? aprovacao.estados() : {};
     // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
     // começou o tem aberto na folha, e ele some sozinho quando ela sai
@@ -2958,7 +2965,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // o roteiro da fila que saiu do Enviar (#194): o escrito de onde veio ("escrito no PROMeiro")
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
         revisadoPor: l.revisado_email ? { nome: l.revisado_nome, email: l.revisado_email } : null,
-        ...(l.envio_estado ? { trello: { estado: l.envio_estado, card: l.envio_card || undefined, url: l.envio_url ?? undefined, erro: l.envio_erro ?? undefined, em: l.envio_em, por: l.envio_por ?? undefined } } : {}),
+        ...(esperando.has(l.id) ? { trello: { estado: 'enviando', ...esperando.get(l.id) } } : l.envio_estado ? { trello: { estado: l.envio_estado, card: l.envio_card || undefined, url: l.envio_url ?? undefined, erro: l.envio_erro ?? undefined, em: l.envio_em, por: l.envio_por ?? undefined, ...(l.envio_no_meio && l.envio_estado === ENVIO_HERDADO ? { incompleto: true } : {}) } } : {}),
         // #571: a etapa da Produção que a cópia herdou e que espera a revisão: entregue, a Fila não a conta mais
         ...(l.envio_estado === ENVIO_HERDADO ? etapaDaProducaoHerdada(l) : {}),
         temOriginal: !!l.tem_original,
@@ -3962,6 +3969,109 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** Envios em andamento, para o mesmo roteiro não virar dois cards. */
   const enviando = new Set();
+  /** Os mesmos, pela promessa: a versão nova e o desligar esperam o envio terminar. */
+  const enviosEmCurso = new Map();
+  /** O que o envio grava não se perde com outro processo com o banco na mão: tenta de novo até conseguir. */
+  async function comOBanco(gravar) {
+    for (;;) {
+      try {
+        return gravar();
+      } catch (e) {
+        if (!/database is (locked|busy)/i.test(String(e?.message))) throw e;
+        await new Promise((ok) => setTimeout(ok, TENTAR_DE_NOVO_MS));
+      }
+    }
+  }
+  const noMeioDe = (e) => JSON.parse(e?.no_meio ?? 'null');
+  /**
+   * #645: anota o envio que começa (ou o card que acabou de nascer), com o que falta saber para completá-lo depois.
+   * @param noMeio { oque: 'envio' | 'aprovacao' (o card é novo) | 'atualizando' (o card já existia), itens: as artes do
+   *   texto que vai, card: { id, url, nome, lista }, praca, por: quem aprovou, desde: a hora do
+   *   primeiro reenvio ao card }
+   */
+  function anotarNoMeio(id, eu, estado, card, noMeio, em) {
+    q.marcarEnvio.run(id, estado, card?.id ?? null, card?.url ?? null, null, '[]', em, eu.email, eu.nome);
+    q.marcarNoMeio.run(JSON.stringify(noMeio), id);
+  }
+  /**
+   * #645: o envio parou no meio (a queda do servidor, o erro depois de o card nascer). Com o card conhecido, o roteiro
+   * fica com ele e volta a pedir o Enviar, que completa o mesmo card (`levarAoTrello`); sem saber do card, vira erro.
+   * @returns o que contar a quem mandou
+   */
+  function ficouNoMeio(id, motivo) {
+    const e = q.envio.get(id);
+    if (!e) return { estado: 'erro', erro: motivo };
+    const m = noMeioDe(e);
+    const deQuem = [e.em, e.por_email, e.por_nome];
+    if (!e.card_id && m?.oque !== 'atualizando') {
+      q.marcarEnvio.run(id, 'erro', null, null, motivo.slice(0, 500), null, ...deQuem);
+      return { estado: 'erro', erro: motivo };
+    }
+    const avisos = ['o envio parou no meio, confira o card e envie de novo para completar'];
+    q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, JSON.stringify(avisos), ...deQuem);
+    q.marcarNoMeio.run(JSON.stringify(m ?? { oque: 'atualizando' }), id);
+    try {
+      // a Produção do card novo, com as artes que iam, sem esperar o aviso do Trello
+      if (m?.card?.nome && m.card.lista) producaoDoEnvio(m.card, m.praca);
+      if (e.card_id) producoes.ligarORoteiroDoCard(e.card_id);
+      if (m?.card) producoes.artesDoEnvio(e.card_id, m.itens);
+    } catch (erro) {
+      console.warn(`[trello] a Produção do envio de ${id}, que parou no meio, fica para o aviso do Trello: ${erro instanceof Error ? erro.message : erro}`);
+    }
+    return { estado: 'enviado', url: e.url ?? undefined, avisos };
+  }
+  /** A versão nova que fica com o envio da anterior fica também com o que faltou dele. */
+  const herdarOEnvio = (id, e, estado = e.estado) => {
+    q.marcarEnvio.run(id, estado, e.card_id, e.url, estado === e.estado ? e.erro : null, e.avisos, e.em, null, e.por_nome);
+    q.marcarNoMeio.run(e.no_meio, id);
+  };
+  /** #645: o Enviar que espera o prazo do desfazer. */
+  const envioSegurado = criarEnvioSegurado({
+    db,
+    esperaMs: esperaDoEnvio,
+    mudou: (id, eu) => avisarFila('alterado', id, eu),
+    mandar: async ({ id, eu, meta, doc, corpo }) => {
+      try {
+        return await enviarAgora(eu, id, { ...q.um.get(id), meta, doc }, corpo);
+      } catch (e) {
+        const erro = e instanceof Error ? e.message : String(e);
+        console.error(`[roteiros] o envio de ${id} não saiu: ${erro}`);
+        try {
+          // o herdado e o que já nasceu seguem com o estado deles
+          await comOBanco(() => !q.envio.get(id) && q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome));
+          avisarFila('alterado', id, eu);
+        } catch (e2) {
+          console.error(`[roteiros] não anotei o erro do envio de ${id}: ${e2 instanceof Error ? e2.message : e2}`);
+        }
+        return { status: 500, corpo: { estado: 'erro', erro } };
+      }
+    },
+  });
+  // o servidor caiu no meio do envio
+  for (const e of q.enviosNoMeio.all()) envioSegurado.contar(e.roteiro_id, e.por_email, ficouNoMeio(e.roteiro_id, 'o servidor reiniciou no meio do envio: confira no Trello antes de mandar de novo'));
+  envioSegurado.retomar();
+
+  /** O envio de um roteiro que vai ser substituído termina antes: a versão nova herda o card, em vez de criar outro. */
+  async function terminarOEnvio(id) {
+    if (envioSegurado.de(id)) await envioSegurado.executar(id);
+    await enviosEmCurso.get(id)?.catch(() => {});
+    // o card que ainda não leu o texto fica com o desta versão: a nova desce a partir dele
+    const l = q.um.get(id);
+    for (const pid of l ? producoes.idsDoRoteiro(id) : [])
+      if (!producoes.textoDe(pid, { comHerdado: true })?.visto) checklistDoCard.guardarOTexto(pid, itensDoTexto(JSON.parse(l.meta), JSON.parse(l.doc)), l.atualizado_em);
+  }
+
+  /** Por que o Desfazer do Enviar não valeu, como a tela diz a quem pediu. */
+  function porQueNaoDesfez(id, eu) {
+    const espera = envioSegurado.de(id);
+    if (espera) return `${espera.por} mandou este roteiro: só quem mandou desfaz.`;
+    if (enviando.has(id)) return 'Não deu mais tempo de desfazer: o roteiro está sendo enviado agora.';
+    const e = q.envio.get(id);
+    if (e?.estado === 'erro') return `Não há o que desfazer: o envio não saiu (${e.erro}).`;
+    if (e?.estado === 'duplicado') return e.por_email === eu.email ? 'Não há o que desfazer: este roteiro já estava no Trello, e nenhum card novo nasceu.' : `Não há o que desfazer: ${e.por_nome} marcou que este roteiro já está no Trello.`;
+    if (e?.estado === 'enviado') return 'Não deu mais tempo de desfazer: o roteiro já foi enviado.';
+    return 'Não há o que desfazer: este roteiro não foi enviado.';
+  }
 
   async function rotaDoTrello(req, res, eu, id, oque) {
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -4027,8 +4137,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
 
     if (req.method === 'GET') {
+      const espera = envioSegurado.de(id);
+      if (espera) return json(res, 200, { estado: 'enviando', em: espera.em, por: espera.por });
       const e = q.envio.get(id);
-      return json(res, 200, e ? { estado: e.estado, url: e.url, erro: e.erro, avisos: JSON.parse(e.avisos || '[]'), em: e.em, por: e.por_nome } : null);
+      return json(res, 200, e ? { estado: e.estado, url: e.url, erro: e.erro, avisos: JSON.parse(e.avisos || '[]'), em: e.em, por: e.por_nome, volta: envioSegurado.voltaDe(id, eu) } : null);
     }
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const corpo = (await lerCorpo(req)) ?? {};
@@ -4037,43 +4149,104 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(corpo.herdarDe) || !acesso(corpo.herdarDe, eu).editar) return json(res, 404, { erro: 'Roteiro anterior não encontrado.' });
       // ADR 0015: a versão nova entra na Claquete da anterior (o apelido segue), com ou sem card
       claquetes.herdar(id, corpo.herdarDe);
+      await terminarOEnvio(corpo.herdarDe);
       const e = q.envio.get(corpo.herdarDe);
       // #340: com card, igual ao reenvio do escrito (#347): a nova fica com o card e com a Produção (o "herdado") e entra
       // na Fila; o card e o Trello só mudam quando a revisão envia
       if (e && comCardHerdado(e)) {
-        q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
+        herdarOEnvio(id, e, ENVIO_HERDADO);
         // #508: a versão nova que ficou com o card, na linha do tempo dele
         passarORoteiroComAVersao(corpo.herdarDe, id, eu);
         avisarFila('alterado', id, eu);
-      } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
+      } else if (e) herdarOEnvio(id, e);
       return json(res, 200, { herdado: !!e });
     }
     // "é o mesmo roteiro que já está na produção": liga ao card que já existe, sem mandar nada
     if (corpo.jaEsta && typeof corpo.jaEsta.card === 'string' && /^[0-9a-zA-Z]{8,32}$/.test(corpo.jaEsta.card)) {
+      envioSegurado.largar(id);
       q.marcarEnvio.run(id, 'duplicado', corpo.jaEsta.card, `https://trello.com/c/${corpo.jaEsta.card}`, null, null, new Date().toISOString(), eu.email, eu.nome);
       avisarFila('alterado', id, eu);
       return json(res, 200, { estado: 'duplicado', url: `https://trello.com/c/${corpo.jaEsta.card}` });
     }
+    // #645: o Enviar espera o prazo do desfazer aqui; o Desfazer solta, e nada saiu
+    if (corpo.desfazer === true) {
+      if (!envioSegurado.desfazer(id, eu)) return json(res, 409, { erro: porQueNaoDesfez(id, eu) });
+      console.log(`[roteiros] ${eu.email} desfez o envio de ${id}`);
+      return json(res, 200, { desfeito: true });
+    }
+    const espera = envioSegurado.de(id);
+    // o mesmo pedido outra vez (a rede que caiu na resposta) não começa outra espera
+    if (espera && corpo.segurar === true && espera.email === eu.email) return json(res, 200, { estado: 'enviando' });
+    if (espera || enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+    // "enviando" sem envio nenhum em curso: não prende a pessoa, que confere antes de mandar de novo
+    if (q.envio.get(id)?.estado === 'enviando') {
+      const parou = ficouNoMeio(id, 'o envio parou no meio: confira no Trello antes de mandar de novo');
+      avisarFila('alterado', id, eu);
+      if (parou.erro) return json(res, 409, { erro: parou.erro });
+    }
+    const recusa = jaEnviado(q.envio.get(id), corpo);
+    if (recusa) return json(res, recusa.status, recusa.corpo);
+    if (corpo.segurar === true) {
+      const { artes, texto, deNovo } = corpo;
+      envioSegurado.segurar(id, eu, { meta: atual.meta, doc: atual.doc, corpo: { artes, texto, deNovo } });
+      return json(res, 200, { estado: 'enviando' });
+    }
+    const feito = await enviarAgora(eu, id, atual, corpo);
+    return json(res, feito.status, feito.corpo);
+  }
+
+  /** O roteiro que já foi não vai de novo (sem o `deNovo`); o herdado vai, ao card que já existe. */
+  const jaEnviado = (e, corpo) =>
+    e?.estado === 'enviado' && !corpo.deNovo ? { status: 409, corpo: { erro: trello.ligado ? 'Este roteiro já está no Trello.' : 'Este roteiro já está na Produção.', url: e.url } } : null;
+
+  /** O Enviar da revisão, sem espera. @returns { status, corpo } */
+  function enviarAgora(eu, id, atual, corpo) {
+    const indo = levarAoTrello(eu, id, atual, corpo);
+    // o segundo pedido só ouve que o primeiro está indo
+    if (enviosEmCurso.has(id)) return indo;
+    enviosEmCurso.set(id, indo);
+    // #645: o roteiro mexido na espera ou com o envio no meio: a mudança desce para o card agora
+    return indo.then((r) => (r.corpo.estado === 'enviado' && textoMudou(id, null), r)).finally(() => enviosEmCurso.delete(id));
+  }
+
+  async function levarAoTrello(eu, id, atual, corpo) {
+    const antes = q.envio.get(id);
     // #347: o reenvio que ficou com o card (o "herdado"): a revisão envia as artes ao card que já existe
-    const herdado = q.envio.get(id);
     // #426: a cópia do aprovado sem o Trello: a Produção nasceu sem card, e a revisão leva as artes a ela
-    if (herdado?.estado === ENVIO_HERDADO && (herdado.card_id || producoes.idsDoRoteiro(id).length)) return enviarAoCardHerdado(res, eu, id, herdado, atual, corpo);
-    const antes = herdado;
-    if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: trello.ligado ? 'Este roteiro já está no Trello.' : 'Este roteiro já está na Produção.', url: antes.url });
+    // #645: o card novo que ficou pela metade: o mesmo envio de novo, que completa o card
+    const parou = antes?.estado === ENVIO_HERDADO && antes.card_id && trello.ligado ? noMeioDe(antes) : null;
+    const completar = parou && parou.oque !== 'atualizando' ? { id: antes.card_id, url: antes.url, em: antes.em } : null;
+    if (!completar && antes?.estado === ENVIO_HERDADO && (antes.card_id || producoes.idsDoRoteiro(id).length)) return enviarAoCardHerdado(eu, id, antes, atual, corpo);
+    const recusa = jaEnviado(antes, corpo);
+    if (recusa) return recusa;
     // #584 (ADR 0013): sem o Trello, o Enviar do roteiro de fora faz a Produção nascer no PROMeiro, como a aprovação
-    if (!trello.ligado) return enviarSemOTrello(res, eu, id, antes, atual, corpo);
-    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+    if (!trello.ligado) return enviarSemOTrello(eu, id, antes, atual, corpo);
+    if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
     const agora = new Date().toISOString();
-    q.marcarEnvio.run(id, 'enviando', null, null, null, null, agora, eu.email, eu.nome);
-    avisarFila('alterado', id, eu);
+    const [meta, doc] = [JSON.parse(atual.meta), JSON.parse(atual.doc)];
+    const itens = itensDoTexto(meta, doc);
+    const doCard = (card) => producoes.idsDoRoteiro(id).filter((pid) => producoes.cardsDe([pid])[pid] === card);
+    let noMeio = parou ?? { oque: 'envio', itens };
+    let acabou = false;
+    const anotar = (card) => anotarNoMeio(id, eu, completar ? 'enviado' : 'enviando', card, noMeio, agora);
     try {
+      await comOBanco(() => anotar(completar));
+      avisarFila('alterado', id, eu);
+      if (completar) {
+        producoes.ligarORoteiroDoCard(completar.id);
+        // o que mudou no roteiro desde o envio que parou desce como sempre: o que o design já mudou no card fica
+        for (const pid of doCard(completar.id)) {
+          await comOBanco(() => checklistDoCard.guardarOTexto(pid, parou.itens, agora));
+          await checklistDoCard.sincronizar(pid, { forcar: true, quem: { email: eu.email, nome: eu.nome || eu.email } });
+        }
+      }
       const o = q.original.get(id);
       const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
       const v1 = q.primeiraVersao.get(id);
       const r = await trello.enviar({
-        meta: JSON.parse(atual.meta),
-        doc: JSON.parse(atual.doc),
+        meta,
+        doc,
         ...(v1 ? { docOriginal: JSON.parse(v1.doc), metaOriginal: JSON.parse(v1.meta) } : {}),
         ...(o?.texto ? { textoOriginal: JSON.parse(o.texto) } : {}),
         artes: Array.isArray(corpo.artes)
@@ -4083,19 +4256,53 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         original: o ? { nome: o.nome, tipo: o.tipo, dados: Buffer.from(o.dados) } : null,
         endereco: base ? `${base}/#/r/${id}` : '',
         roteiro: id,
+        ...(completar ? { completar } : {}),
+        aoCriarOCard: ({ praca, ...card }) => {
+          noMeio = { ...noMeio, itens, card, praca };
+          void comOBanco(() => !acabou && anotar(card)).catch((e) => console.warn(`[trello] não anotei o card de ${id} no meio do envio: ${e instanceof Error ? e.message : e}`));
+        },
       });
+      acabou = true;
       const estado = r.duplicado ? 'duplicado' : 'enviado';
+      await comOBanco(() => guardarOEnvio(r, estado));
+      if (completar) {
+        const pids = doCard(r.card.id);
+        if (!pids.length) r.avisos.push('confira o checklist do card: a Produção dele ainda não chegou');
+        for (const pid of pids) {
+          await mudancaDeArte.completarOChecklist(pid);
+          if (parou.oque === 'aprovacao' && parou.por) await comOBanco(() => producoes.anotarAAprovacao(pid, 'aprovou', parou.por));
+        }
+        await comOBanco(() => q.marcarNoMeio.run(null, id));
+      }
+      if (r.avisos?.length) console.warn(`[trello] ${id}: ${r.avisos.join(' · ')}`);
+      return { status: 200, corpo: { estado, url: r.card?.url, avisos: r.avisos ?? [] } };
+    } catch (e) {
+      acabou = true;
+      const erro = e instanceof Error ? e.message : String(e);
+      console.error(`[trello] ${id}: ${erro}`);
+      const parou = await comOBanco(() => ficouNoMeio(id, erro));
+      return { status: parou.estado === 'erro' ? 422 : 200, corpo: parou };
+    } finally {
+      enviando.delete(id);
+      avisarFila('alterado', id, eu);
+    }
+
+    /** O fim do envio, no banco: pode rodar de novo inteiro, se o banco estava ocupado no meio. */
+    function guardarOEnvio(r, estado) {
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      if (completar) q.marcarNoMeio.run(JSON.stringify(noMeio), id);
       // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
       if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
       // #515: a resposta "é v2" (o card que já existe recebe este roteiro): a Produção do card passa para ele (ou, sem
       // roteiro, liga a ele logo abaixo), e a versão nova vai para a linha do tempo do card (#508)
-      const doCard = r.v2 && r.card?.id ? producoes.roteiroDoCard(r.card.id) : null;
+      const daV2 = r.v2 && r.card?.id ? producoes.roteiroDoCard(r.card.id) : null;
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
       if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
-      if (doCard && doCard.roteiro !== id) passarORoteiroComAVersao(doCard.roteiro, id, eu, doCard.producao);
+      if (daV2 && daV2.roteiro !== id) passarORoteiroComAVersao(daV2.roteiro, id, eu, daV2.producao);
       // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)
       if (r.card?.id && Array.isArray(r.artes) && producoes.artesDoEnvio(r.card.id, r.artes)) avisarAsTelas();
+      // #645: o que o card tem do roteiro é o que foi enviado; a próxima mudança do texto parte daí
+      if (estado === 'enviado' && r.card?.id) for (const pid of doCard(r.card.id)) checklistDoCard.guardarOTexto(pid, itens, new Date().toISOString());
       // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
       if (r.card?.id && r.membros?.length) {
         const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));
@@ -4118,16 +4325,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
             .then((n) => n && console.log(`[acervo] ${metaAtual.programa}: ${n} ${n === 1 ? 'arte confirmada' : 'artes confirmadas'} na revisão`))
             .catch((e) => console.warn(`[acervo] não guardei as confirmadas de ${id}: ${e instanceof Error ? e.message : e}`));
       }
-      if (r.avisos?.length) console.warn(`[trello] ${id}: ${r.avisos.join(' · ')}`);
-      return json(res, 200, { estado, url: r.card?.url, avisos: r.avisos ?? [] });
-    } catch (e) {
-      const erro = e instanceof Error ? e.message : String(e);
-      console.error(`[trello] ${id}: ${erro}`);
-      q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome);
-      return json(res, 422, { estado: 'erro', erro });
-    } finally {
-      enviando.delete(id);
-      avisarFila('alterado', id, eu);
     }
   }
 
@@ -4144,9 +4341,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * da praça, com as artes do texto revisado, como o aprovado na escrita (#426). Nada falha nem avisa por falta do
    * Trello. O que já tem a Produção (o enviar de novo) leva as artes a ela, como o reenvio herdado.
    */
-  async function enviarSemOTrello(res, eu, id, antes, atual, corpo) {
-    if (producoes.idsDoRoteiro(id).length) return enviarAoCardHerdado(res, eu, id, { card_id: null, url: null, avisos: '[]', ...antes }, atual, corpo);
-    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+  async function enviarSemOTrello(eu, id, antes, atual, corpo) {
+    if (producoes.idsDoRoteiro(id).length) return enviarAoCardHerdado(eu, id, { card_id: null, url: null, avisos: '[]', ...antes }, atual, corpo);
+    if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
     try {
       const meta = JSON.parse(atual.meta);
@@ -4155,7 +4352,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.marcarEnvio.run(id, 'enviado', null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
       avisarAsTelas();
       console.log(`[roteiros] ${eu.email} enviou ${id}: a Produção ${pid} nasceu sem card`);
-      return json(res, 200, { estado: 'enviado', avisos: [], nasceu: true });
+      return { status: 200, corpo: { estado: 'enviado', avisos: [], nasceu: true } };
     } finally {
       enviando.delete(id);
       avisarFila('alterado', id, eu);
@@ -4171,22 +4368,40 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * quem enviou: a Produção, o nome do item no checklist do Trello, o item novo e a coluna das artes do Teable. Nada
    * novo no fluxo do Trello.
    */
-  async function enviarAoCardHerdado(res, eu, id, e, atual, corpo = {}) {
-    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+  async function enviarAoCardHerdado(eu, id, e, atual, corpo = {}) {
+    if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
+    const parou = !!e.no_meio;
+    const desde = noMeioDe(e)?.desde ?? new Date().toISOString();
+    const guardados = parou ? '[]' : (e.avisos ?? '[]');
     try {
-      q.marcarEnvio.run(id, 'enviado', e.card_id, e.url, null, e.avisos ?? '[]', new Date().toISOString(), eu.email, eu.nome);
+      await comOBanco(() => anotarNoMeio(id, eu, 'enviado', { id: e.card_id, url: e.url }, { oque: 'atualizando', desde }, new Date().toISOString()));
+      const jaTem = e.card_id && trello.jaNoCard ? await trello.jaNoCard(e.card_id, parou ? desde : null) : null;
       // a Produção do card que ainda não estava ligada a esta cópia (o card visto depois do reenvio) passa a estar
       if (!producoes.idsDoRoteiro(id).length && e.card_id) producoes.ligarORoteiroDoCard(e.card_id);
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       // #487: o texto revisado desce para a cópia das artes do card (a intocada atualiza, a mexida avisa, a nova entra, a
       // que saiu fica se feita e some se não)
-      for (const pid of producoes.idsDoRoteiro(id)) await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+      for (const pid of producoes.idsDoRoteiro(id)) {
+        await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+        // #645: o reenvio que parou no meio mudou as artes daqui, e nem todas chegaram ao card
+        if (parou && jaTem?.fora !== 'apagado') await mudancaDeArte.completarOChecklist(pid);
+        if (jaTem?.fora) producoes.marcarForaDoTrello(pid, jaTem.fora);
+      }
       avisarAsTelas();
       // #340: como o fluxo antigo (o atualizarCard), o card ganha o PDF da versão nova e o comentário de quem enviou
-      const avisos = e.card_id ? await versaoNovaNoCard(e.card_id, id, atual, corpo, quem) : [];
+      const avisos = [];
+      const semOCard = jaTem?.fora === 'apagado';
+      if (semOCard) avisos.push('o card foi apagado no Trello, e a versão nova ficou só no PROMeiro');
+      else if (e.card_id) avisos.push(...(await versaoNovaNoCard(e.card_id, id, atual, corpo, quem, parou ? jaTem : null)));
+      if (jaTem?.fora === 'arquivado') avisos.push('o card está arquivado no Trello');
+      await comOBanco(() => q.marcarEnvio.run(id, 'enviado', e.card_id, e.url, null, guardados, new Date().toISOString(), eu.email, eu.nome));
       console.log(`[roteiros] ${eu.email} enviou a revisão de ${id} ${e.card_id ? 'ao card que já existia' : 'à Produção (sem card)'}`);
-      return json(res, 200, { estado: 'enviado', url: e.url ?? undefined, avisos });
+      return { status: 200, corpo: { estado: 'enviado', url: semOCard ? undefined : (e.url ?? undefined), avisos, ...(semOCard ? { semOCard } : {}) } };
+    } catch (erro) {
+      const motivo = erro instanceof Error ? erro.message : String(erro);
+      console.error(`[trello] ${id}: ${motivo}`);
+      return { status: 200, corpo: await comOBanco(() => ficouNoMeio(id, motivo)) };
     } finally {
       enviando.delete(id);
       avisarFila('alterado', id, eu);
@@ -4196,9 +4411,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * A versão nova no card que já existe (#340): o PDF dela anexado e o comentário "V2 enviada por Fulano", o que o envio
    * antigo de uma versão nova fazia (o atualizarCard do servidor/trello.mjs). Nada novo no fluxo do Trello. Nunca
-   * lança: o que o Trello recusa vira aviso. @returns os avisos
+   * lança: o que o Trello recusa vira aviso.
+   * @param jaTem no reenvio que parou no meio, o que o card já recebeu dele (trello.jaNoCard), que não vai de novo
+   * @returns os avisos
    */
-  async function versaoNovaNoCard(card, id, linha, corpo, quem) {
+  async function versaoNovaNoCard(card, id, linha, corpo, quem, jaTem = null) {
     if (!trello.ligado || !trello.pdfDoRoteiro || !linha) return [];
     const avisos = [];
     const meta = JSON.parse(linha.meta);
@@ -4211,12 +4428,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         { meta, doc: JSON.parse(linha.doc), ...(v1 ? { docOriginal: JSON.parse(v1.doc), metaOriginal: JSON.parse(v1.meta) } : {}), ...(o?.texto ? { textoOriginal: JSON.parse(o.texto) } : {}), original: o ? { nome: o.nome, tipo: o.tipo, dados: Buffer.from(o.dados) } : null },
         artes,
       );
-      if (pdf) await trello.anexarNoCard(card, { nome: pdf.nome.replace(/(\.pdf)$/i, ` ${marca}$1`), mime: 'application/pdf', dados: pdf.dados });
+      const nome = pdf?.nome.replace(/(\.pdf)$/i, ` ${marca}$1`);
+      if (pdf && !jaTem?.anexos.includes(nome)) await trello.anexarNoCard(card, { nome, mime: 'application/pdf', dados: pdf.dados });
     } catch (e) {
       avisos.push(`anexar o roteiro novo: ${e instanceof Error ? e.message : e}`);
     }
     try {
-      await trello.comentar(card, `${marca} enviada por ${quem.nome}`);
+      if (!jaTem?.comentarios.some((c) => c.startsWith(`${marca} enviada por `))) await trello.comentar(card, `${marca} enviada por ${quem.nome}`);
     } catch (e) {
       avisos.push(`comentar no card: ${e instanceof Error ? e.message : e}`);
     }
@@ -4270,6 +4488,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const corpo = (await lerCorpo(req)) ?? {};
     const acao = corpo.acao;
+    // #645: o Desfazer do Mandar para aprovar e do Reprovar. O aprovar não entra: a Produção já nasceu
+    if (acao === 'desfazer') {
+      const r = aprovacao.desfazer(id, eu);
+      if ('erro' in r) return json(res, 409, { erro: r.erro, aprovacao: aprovacao.deUm(id) });
+      console.log(`[aprovação] ${eu.email} desfez o último passo do roteiro ${id}`);
+      return json(res, 200, { aprovacao: r.aprovacao, podeAprovar: aprova });
+    }
     if (!ehAcaoDaAprovacao(acao)) return json(res, 400, { erro: 'Diga o que fazer: mandar, aprovar ou reprovar.' });
     if (!podeNaAprovacao(acao, { escreve: editar, aprova })) return json(res, 403, { erro: acao === 'mandar' ? 'Só quem escreve o roteiro o manda para aprovação.' : 'Só quem tem a permissão de aprovar roteiro aprova e reprova.' });
     // o mandar e o aprovar guardam o texto: com a sala aberta, ela grava agora, para o passo (e a cópia da fila) levar o
@@ -4350,56 +4575,88 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         for (const pid of ja) producoes.anotarAAprovacao(pid, 'reaprovou', quem, marca || null);
         return { producao: { id: ja[0], nova: false }, fila: copia };
       }
-      const atual = q.um.get(copia);
-      const meta = JSON.parse(atual.meta);
-      const doc = JSON.parse(atual.doc);
-      const itens = itensDoTexto(meta, doc);
-      let aviso = '';
-      if (trello.ligado && trello.enviar) {
-        try {
-          const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
-          const r = await trello.enviar({ meta, doc, artes: artesParaOCardDoTexto(meta, doc), texto: textoDoRoteiro(meta, doc), original: null, endereco: base ? `${base}/#/r/${id}` : '', roteiro: copia });
-          // #433: "duplicado" (a claquete já entrou hoje por outro caminho): o card que já existe é o da Produção de hoje
-          const jaExiste = r.duplicado ? producoesLocais.deHojeComCard(String(meta.claquete)) : null;
-          if (r.duplicado && !jaExiste) throw new Error('a claquete já entrou hoje no Trello por outro caminho, e o PROMeiro não achou o card dela');
-          if (jaExiste) {
-            q.marcarEnvio.run(copia, ENVIO_HERDADO, jaExiste.card, `https://trello.com/c/${jaExiste.card}`, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
-            // a Produção sem roteiro fica com este; a que já tem o dela continua com ele (a cópia fica com o card)
-            producoes.ligarORoteiroDoCard(jaExiste.card);
-            // o card e as artes dele ficam como estão (o Trello ganha): a revisão leva o que mudar, como em toda ligação
-            producoes.anotarAAprovacao(jaExiste.id, 'aprovou', quem);
-            avisarAsTelas();
-            avisarFila('alterado', copia, eu);
-            console.log(`[aprovação] ${meta.claquete} já estava no Trello: o roteiro ${id} ficou ligado ao card que já existe`);
-            return { producao: { id: jaExiste.id, nova: false, ligada: true }, fila: copia };
-          }
-          if (!r.card?.id) throw new Error('o Trello não devolveu o card');
-          q.marcarEnvio.run(copia, ENVIO_HERDADO, r.card.id, r.card.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
-          if (r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
-          producoes.ligarORoteiroDoCard(r.card.id);
-          if (Array.isArray(r.artes)) producoes.artesDoEnvio(r.card.id, r.artes);
-          if (r.avisos?.length) console.warn(`[trello] ${copia}: ${r.avisos.join(' · ')}`);
-        } catch (e) {
-          aviso = `A Produção ficou só no PROMeiro, sem card: ${e instanceof Error ? e.message : e}`.replace(/\.?$/, '.');
-          console.warn(`[aprovação] o card de ${meta.claquete} não foi criado no Trello: ${e instanceof Error ? e.message : e}`);
-        }
-      }
-      let pid = producoes.idsDoRoteiro(copia)[0] ?? null;
-      if (pid) {
-        producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itens });
-        producoes.anotarAAprovacao(pid, 'aprovou', quem);
-      } else {
-        pid = producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itens, roteiro: copia, quem, aprovou: true });
-        if (!q.envio.get(copia)) q.marcarEnvio.run(copia, ENVIO_HERDADO, null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
-      }
-      avisarAsTelas();
-      avisarFila('alterado', copia, eu);
-      console.log(`[aprovação] a Produção de ${meta.claquete} nasceu na aprovação de ${id} (${producoes.uma(pid)?.cardId ? 'com o card do Trello' : 'sem card'})`);
-      return { producao: { id: pid, nova: true }, fila: copia, ...(aviso ? { aviso } : {}) };
+      // #645: o envio da aprovação conta como os outros: o desligar espera, e ninguém manda a cópia no meio dele
+      const nascendo = nascerACopia(id, copia, eu, quem);
+      enviando.add(copia);
+      enviosEmCurso.set(copia, nascendo);
+      return await nascendo.finally(() => {
+        enviando.delete(copia);
+        enviosEmCurso.delete(copia);
+        avisarFila('alterado', copia, eu);
+      });
     } catch (e) {
       console.error(`[aprovação] a Produção de ${id} não nasceu: ${e instanceof Error ? e.stack : e}`);
       return { erro: e instanceof Error ? e.message : String(e) };
     }
+  }
+
+  /** A Produção da cópia que a aprovação pôs na Fila, com o card do Trello ou sem ele (ver `nascerNaAprovacao`). */
+  async function nascerACopia(id, copia, eu, quem) {
+    const atual = q.um.get(copia);
+    const meta = JSON.parse(atual.meta);
+    const doc = JSON.parse(atual.doc);
+    const itens = itensDoTexto(meta, doc);
+    let aviso = '';
+    let comCard = false;
+    if (trello.ligado && trello.enviar) {
+      const agora = new Date().toISOString();
+      let noMeio = { oque: 'aprovacao', itens, por: quem };
+      let acabou = false;
+      try {
+        await comOBanco(() => anotarNoMeio(copia, eu, 'enviando', null, noMeio, agora));
+        const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
+        const r = await trello.enviar({ meta, doc, artes: artesParaOCardDoTexto(meta, doc), texto: textoDoRoteiro(meta, doc), original: null, endereco: base ? `${base}/#/r/${id}` : '', roteiro: copia,
+          aoCriarOCard: ({ praca, ...card }) => {
+            noMeio = { ...noMeio, card, praca };
+            void comOBanco(() => !acabou && anotarNoMeio(copia, eu, 'enviando', card, noMeio, agora)).catch((e) => console.warn(`[trello] não anotei o card de ${copia} no meio do envio: ${e instanceof Error ? e.message : e}`));
+          },
+        });
+        acabou = true;
+        // #433: "duplicado" (a claquete já entrou hoje por outro caminho): o card que já existe é o da Produção de hoje
+        const jaExiste = r.duplicado ? producoesLocais.deHojeComCard(String(meta.claquete)) : null;
+        if (r.duplicado && !jaExiste) throw new Error('a claquete já entrou hoje no Trello por outro caminho, e o PROMeiro não achou o card dela');
+        if (jaExiste) {
+          await comOBanco(() => q.marcarEnvio.run(copia, ENVIO_HERDADO, jaExiste.card, `https://trello.com/c/${jaExiste.card}`, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome));
+          // a Produção sem roteiro fica com este; a que já tem o dela continua com ele (a cópia fica com o card)
+          producoes.ligarORoteiroDoCard(jaExiste.card);
+          // o card e as artes dele ficam como estão (o Trello ganha): a revisão leva o que mudar, como em toda ligação
+          producoes.anotarAAprovacao(jaExiste.id, 'aprovou', quem);
+          avisarAsTelas();
+          avisarFila('alterado', copia, eu);
+          console.log(`[aprovação] ${meta.claquete} já estava no Trello: o roteiro ${id} ficou ligado ao card que já existe`);
+          return { producao: { id: jaExiste.id, nova: false, ligada: true }, fila: copia };
+        }
+        if (!r.card?.id) throw new Error('o Trello não devolveu o card');
+        await comOBanco(() => {
+          q.marcarEnvio.run(copia, ENVIO_HERDADO, r.card.id, r.card.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+          if (r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
+          producoes.ligarORoteiroDoCard(r.card.id);
+          if (Array.isArray(r.artes)) producoes.artesDoEnvio(r.card.id, r.artes);
+        });
+        comCard = true;
+        if (r.avisos?.length) console.warn(`[trello] ${copia}: ${r.avisos.join(' · ')}`);
+      } catch (e) {
+        acabou = true;
+        if (noMeio.card) {
+          await comOBanco(() => ficouNoMeio(copia, ''));
+          comCard = true;
+          aviso = 'O envio ao Trello parou no meio: confira o card e envie pela Fila para completar.';
+        } else aviso = `A Produção ficou só no PROMeiro, sem card: ${e instanceof Error ? e.message : e}`.replace(/\.?$/, '.');
+        console.warn(`[aprovação] o card de ${meta.claquete} não foi criado no Trello: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    let pid = producoes.idsDoRoteiro(copia)[0] ?? null;
+    if (pid) {
+      await comOBanco(() => producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itens }));
+      await comOBanco(() => producoes.anotarAAprovacao(pid, 'aprovou', quem));
+    } else {
+      pid = await comOBanco(() => producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itens, roteiro: copia, quem, aprovou: true }));
+      if (!comCard) await comOBanco(() => q.marcarEnvio.run(copia, ENVIO_HERDADO, null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome));
+    }
+    avisarAsTelas();
+    avisarFila('alterado', copia, eu);
+    console.log(`[aprovação] a Produção de ${meta.claquete} nasceu na aprovação de ${id} (${producoes.uma(pid)?.cardId ? 'com o card do Trello' : 'sem card'})`);
+    return { producao: { id: pid, nova: true }, fila: copia, ...(aviso ? { aviso } : {}) };
   }
 
   /** Os roteiros em aprovação que esta pessoa aprova (o "Para aprovar" do Hoje), do que espera há mais tempo ao mais novo. */
@@ -4590,6 +4847,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (enviandoEscrito.has(id)) return recusa(409, 'Este roteiro já está sendo enviado.');
     enviandoEscrito.add(id);
     try {
+      const copiaDeAntes = q.copiaDoEscrito.get(id);
+      if (copiaDeAntes) await terminarOEnvio(copiaDeAntes.id);
       const agora = new Date().toISOString();
       const anteriorLinha = q.copiaDoEscrito.get(id);
       const anterior = anteriorLinha ? { meta: JSON.parse(anteriorLinha.meta), doc: JSON.parse(anteriorLinha.doc) } : null;
@@ -4620,8 +4879,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // #347: com card, a nova fica com ele, mas entra na Fila (pede a revisão): o texto dela só chega ao card e ao
           // Trello quando a revisão envia (o "herdado"); sem card, como a anterior estava
           // #426: a Produção que nasceu na aprovação, sem card (sem o Trello), também fica com a nova, que pede a revisão
-          if (herdado && (comCardHerdado(herdado) || producoes.idsDoRoteiro(anteriorLinha.id).length)) q.marcarEnvio.run(novo, ENVIO_HERDADO, herdado.card_id, herdado.url, null, herdado.avisos, herdado.em, null, herdado.por_nome);
-          else if (herdado) q.marcarEnvio.run(novo, herdado.estado, herdado.card_id, herdado.url, herdado.erro, herdado.avisos, herdado.em, null, herdado.por_nome);
+          if (herdado && (comCardHerdado(herdado) || producoes.idsDoRoteiro(anteriorLinha.id).length)) herdarOEnvio(novo, herdado, ENVIO_HERDADO);
+          else if (herdado) herdarOEnvio(novo, herdado);
           // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar).
           // #347: só o vínculo: o card e o Trello não mudam no reenvio. #508: a versão nova, na linha do tempo do card
           passarORoteiroComAVersao(anteriorLinha.id, novo, eu);
@@ -10545,10 +10804,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cartaoDosFilmesEmDia = () => cartaoDosFilmes.emDia();
   // #297: o card apagado sai do Trello já, sem esperar o prazo do desfazer (os testes)
   app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
+  // #645: o envio seguro sai já, sem esperar o prazo do desfazer (os testes)
+  app.enviarOSeguradoAgora = (id) => envioSegurado.executar(id);
   // #596: um passo com vários registros nos Resolvidos (os testes; nenhuma ação da tela faz um ainda)
   app.registrarPassoDasPendencias = (passo) => leituraDasPendencias.registrar(passo);
   app.fechar = async () => {
     apagarDoCard.parar();
+    envioSegurado.parar();
     clearInterval(olharDeTempoEmTempo);
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
@@ -10562,7 +10824,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearTimeout(esperaDoWebhook);
     clearTimeout(avisoDasTelas);
     clearTimeout(tentarDeNovo);
-    for (const n of RECRIADOS) await geracao[n]?.parar?.();
+    // o envio em curso termina e anota o card antes de o servidor desligar; o que demorar demais, a próxima subida conta
+    let desistir;
+    await Promise.race([Promise.allSettled(enviosEmCurso.values()), new Promise((ok) => (desistir = setTimeout(ok, ESPERA_DO_DESLIGAR_MS)))]);
+    clearTimeout(desistir);
     for (const ws of naFila.keys()) ws.terminate();
     // o que foi digitado nos últimos instantes ainda não foi gravado: grava antes de desligar
     for (const [id, sala] of salas) {
@@ -10572,6 +10837,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     // o fechar de cada conexão ainda consulta e grava: quem desliga fecha o banco só depois da última
     await Promise.all([...wss.clients].map((ws) => new Promise((ok) => (ws.once('close', ok), ws.terminate()))));
+    // com o texto já no banco: um módulo que demora a parar não leva nada junto
+    for (const n of RECRIADOS) await geracao[n]?.parar?.();
     await cache.fechar();
   };
   /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */

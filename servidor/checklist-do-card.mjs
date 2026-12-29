@@ -62,7 +62,7 @@ export const PENDENTES_MS = 120_000;
  * @param anexados (id, cards) => o que fazer com os cards do Trello anexados ao card, da mesma leitura (#283: o filme
  *   do card de atração da sessão, servidor/filme-do-anexo.mjs)
  * @param mudanca a mudança de arte (servidor/mudanca-de-arte.mjs, #338): por onde o texto e o checklist mudam as artes
- * @returns { sincronizar(id), releitura() }
+ * @returns { sincronizar(id), guardarOTexto(id, itens, quando), releitura() }
  */
 export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date(), mudanca = criarMudancaDeArte({ producoes, trello }), juncao = { emCurso: () => undefined, parada: () => false, vez: () => 0 } }) {
   const lidas = new Map();
@@ -236,6 +236,16 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
   }
 
   /**
+   * As artes do texto que o card tem (a primeira leitura, ou o que acabou de ir no envio, #645): viram o visto, e cada
+   * arte do card ganha o vínculo com a do texto. Nenhuma arte do card muda; a mudança seguinte do texto parte daqui.
+   */
+  function guardarOTexto(id, itens, quando) {
+    const { doCard } = casarPeloTexto(itens, producoes.uma(id)?.artes ?? [], producoes.nomesDasArtes(id).antigos);
+    const vinculos = doCard.flatMap((a, i) => (a === null ? [] : [{ card: a, origem: itens[i] }]));
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro', quando, vinculos }, { textoVisto: itens });
+  }
+
+  /**
    * O texto do roteiro mudado depois do envio (#255, #338): a descida do roteiro para a cópia das artes do card (#487, ADR
    * 0014), pela mudança de arte que vem do roteiro (servidor/mudanca-de-arte.mjs), com quem mudou e a hora do texto. Cada
    * arte é achada no card pelo vínculo (o nome de origem) e desce pela regra dela (src/modelo/checklistDoCard.ts,
@@ -253,12 +263,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
         p = producoes.uma(p.id) ?? p;
       }
       // a primeira leitura: as artes do texto viram o visto, e cada arte do card ganha o vínculo com a do texto
-      const primeira = () => {
-        const { doCard } = casarPeloTexto(agora, p.artes, producoes.nomesDasArtes(p.id).antigos);
-        const vinculos = doCard.flatMap((a, i) => (a === null ? [] : [{ card: a, origem: agora[i] }]));
-        producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em, vinculos }, { textoVisto: agora });
-      };
-      if (!texto.visto) return void primeira();
+      if (!texto.visto) return void guardarOTexto(p.id, agora, texto.em);
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
       // #369: a versão que leva o endereço da vizinha ("HOJE" na arte "VEJA EM EXEMPLO.COM/BBB HOJE"): a leitura de antes
       // do #367 (a versão sem o endereço) vale como a de agora, e o item do card com o nome da versão é a mesma arte
@@ -330,5 +335,5 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     return relendo;
   }
 
-  return { sincronizar, pelasAcoes, releitura };
+  return { sincronizar, pelasAcoes, releitura, guardarOTexto };
 }

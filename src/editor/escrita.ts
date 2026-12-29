@@ -5,6 +5,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { listarMarcas, marcaEm, marcarArte } from './extensoes';
 import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { chaveDeArte } from '../modelo/diferencas';
 import { novoId } from '../modelo/tipos';
 import { arquivosDosTextos, caminhoNaTela } from '../modelo/materialDoRoteiro';
 import { pluginDoTcSemArquivo } from './tcSemArquivo';
@@ -289,6 +290,19 @@ export function palpitesDoNo(no: PMNode): PalpiteDeArte[] {
   if (no.type.name !== 'paragraph' || no.attrs.semPalpiteDeArte || tipoDoNo(no).tipo === 'arte') return [];
   const arte = no.type.schema.marks.arte;
   return palpitesDeArte(textoNoEditor(no)).filter((p) => !no.rangeHasMark(p.ini, p.fim, arte));
+}
+
+/** Os palpites de arte à espera do redator no texto todo, na ordem: os do tracejado, menos o que já é arte noutro trecho.
+    Cada um com o trecho dele e onde começa (o aviso do Mandar para aprovar). */
+export function palpitesDeArteNoDoc(doc: PMNode): { trecho: number; de: number }[] {
+  const jaSaoArte = new Set(listarMarcas(doc, 'arte').map((m) => chaveDeArte(m.texto)));
+  const out: { trecho: number; de: number }[] = [];
+  doc.descendants((no, pos) => {
+    if (!no.isTextblock) return true;
+    for (const p of palpitesDoNo(no)) if (!jaSaoArte.has(chaveDeArte(p.texto))) out.push({ trecho: pos, de: pos + 1 + p.ini });
+    return false;
+  });
+  return out;
 }
 
 /** O palpite de arte em `pos` (dentro dele ou nas pontas): onde está no documento e o trecho dele. */

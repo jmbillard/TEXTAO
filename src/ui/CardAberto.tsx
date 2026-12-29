@@ -5,6 +5,7 @@ import { BALAO_DE_ESCOLHER, dialogoDeCima } from './porCima';
 import { prenderOTab } from './prenderOTab';
 import { useComBalaoNoToque } from './BalaoDeEscolha';
 import { semMovimento } from './util';
+import { voltarFecha } from './voltarFecha';
 import './cardAberto.css';
 
 const FOCO_AO_ABRIR = 'data-foco-ao-abrir';
@@ -108,9 +109,11 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
     return lista;
   }, []);
 
+  const sairDoVoltar = useRef(() => {});
   const pedirParaFechar = useCallback(() => {
     if (fechando.current) return;
     fechando.current = true;
+    sairDoVoltar.current();
     const devolverFoco = () => {
       const o = deOnde.current;
       if (o?.isConnected) (o.matches('button, a, [tabindex]') ? o : (o.querySelector<HTMLElement>('button, a, [tabindex]') ?? o)).focus({ preventScroll: true });
@@ -168,6 +171,10 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   };
   const camadaAgora = useRef<HTMLDivElement | null>(null);
   camadaAgora.current = camada;
+  // #645: no celular, o voltar do aparelho fecha o card
+  const fecharAgora = useRef(pedirParaFechar);
+  fecharAgora.current = pedirParaFechar;
+  useEffect(() => (sairDoVoltar.current = voltarFecha(() => camadaAgora.current, () => fecharAgora.current())), []);
 
   /** Alterna a tela cheia (#473): mede o painel e a conversa antes; o efeito abaixo anima da medida antiga à nova. */
   const alternar = useCallback(() => {

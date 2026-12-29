@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
-import { confirmarOsPalpites, trechosEmPalpiteNoDoc } from '../editor/escrita';
+import { confirmarOsPalpites, palpitesDeArteNoDoc, trechosEmPalpiteNoDoc } from '../editor/escrita';
 import { comoDuracao, duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { fraseDosPalpites, resumoDoEnviar, resumoDoMandar, rotuloDoMandar, textoCorrido, type ArteSemTipo, type AvisoDoMandar, type ResumoDoMandar as Resumo } from '../modelo/resumoDoMandar';
 import { camposDaClaquete, type IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
@@ -79,6 +79,12 @@ function textoDoAviso(a: AvisoDoMandar): ReactNode {
         O texto está <b>igual</b> ao de {a.claquete}, de onde veio
       </>
     );
+  if (a.id === 'parece-arte')
+    return (
+      <>
+        <b>{plural(a.n, 'trecho', 'trechos')}</b> {a.n === 1 ? 'parece arte e não está sublinhado' : 'parecem arte e não estão sublinhados'}
+      </>
+    );
   return (
     <>
       <b>{plural(a.n, 'comentário aberto', 'comentários abertos')}</b> no texto
@@ -89,13 +95,11 @@ function textoDoAviso(a: AvisoDoMandar): ReactNode {
 /** Uma linha do resumo: a bolinha do estado, o texto e a seta; o toque fecha o balão e leva ao lugar dela. */
 function LinhaDoResumo({ id, estado, texto, tocar }: { id: string; estado: string; texto: ReactNode; tocar: () => void }) {
   return (
-    <li>
-      <button type="button" className="resumo-do-mandar-linha" data-linha={id} onClick={tocar}>
-        <BolinhaDeEstado estado={estado} />
-        <span>{texto}</span>
-        <Icone nome="direita" tam={14} traco={2} />
-      </button>
-    </li>
+    <button type="button" className="resumo-do-mandar-linha" data-linha={id} onClick={tocar}>
+      <BolinhaDeEstado estado={estado} />
+      <span>{texto}</span>
+      <Icone nome="direita" tam={14} traco={2} />
+    </button>
   );
 }
 
@@ -239,26 +243,33 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
       aoMandar={aoMandar}
       fechar={fechar}
       corpo={(sair) => {
-        const linha = (id: LinhaDoMandar, estado: string, texto: ReactNode, chave: string = id) => <LinhaDoResumo key={chave} id={id} estado={estado} texto={texto} tocar={() => sair(() => ir(id))} />;
+        const linha = (id: LinhaDoMandar, estado: string, texto: ReactNode) => <LinhaDoResumo id={id} estado={estado} texto={texto} tocar={() => sair(() => ir(id))} />;
+        const avisa: { chave: string; id: LinhaDoMandar; texto: ReactNode }[] = [
+          ...resumo.faltam.map((f) => ({ chave: f, id: f, texto: textoDaFalta(f) })),
+          ...resumo.avisos.map((a) => ({ chave: a.id, id: a.id, texto: textoDoAviso(a) })),
+          // P2: a arte sem tipo só avisa (Jean, 20/12)
+          ...resumo.artesSemTipo.map((a, i) => ({ chave: `arte-${i}`, id: `arte:${a.marca ?? ''}` as const, texto: textoDaArte(a) })),
+        ];
         return (
           <>
             {resumo.barra.length > 0 && (
               <section className="resumo-do-mandar-grupo" aria-label="O que barra">
                 <h3>Barra o mandar</h3>
-                <ul>{resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}</ul>
+                <ul>{resumo.barra.map((f) => <li key={f}>{linha(f, 'falta', textoDaFalta(f))}</li>)}</ul>
               </section>
             )}
-            {resumo.faltam.length + resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
-              <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
-                <h3>Avisa, sem barrar</h3>
-                <ul>
-                  {resumo.faltam.map((f) => linha(f, 'palpite', textoDaFalta(f)))}
-                  {resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}
-                  {/* P2: a arte sem tipo só avisa (Jean, 20/12) */}
-                  {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'palpite', textoDaArte(a), `arte-${i}`))}
-                </ul>
-              </section>
-            )}
+            <Vagas itens={avisa.length ? [avisa] : []} chave={() => 'avisa'}>
+              {(linhas) => (
+                <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
+                  <h3>Avisa, sem barrar</h3>
+                  <ul>
+                    <Vagas itens={linhas} chave={(l) => l.chave} como="li">
+                      {(l) => linha(l.id, 'palpite', l.texto)}
+                    </Vagas>
+                  </ul>
+                </section>
+              )}
+            </Vagas>
             <Vagas itens={palpites ? [palpites] : []} chave={() => 'palpites'}>
               {(p) => (
                 <section className="resumo-do-mandar-grupo resumo-do-mandar-palpites" aria-label="Os palpites">
@@ -270,7 +281,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
                 </section>
               )}
             </Vagas>
-            {resumo.pode && !resumo.faltam.length && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
+            {resumo.pode && !avisa.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
           </>
         );
       }}
@@ -329,7 +340,9 @@ export function ResumoDoEnviar({ ancora, celular = false, vai, pendencias, rotul
               <h3>Avisa, sem barrar</h3>
               <ul>
                 {pendencias.map((p) => (
-                  <LinhaDoResumo key={p.id} id={p.id} estado="palpite" texto={p.texto} tocar={() => sair(() => ir(p.id))} />
+                  <li key={p.id}>
+                    <LinhaDoResumo id={p.id} estado="palpite" texto={p.texto} tocar={() => sair(() => ir(p.id))} />
+                  </li>
                 ))}
               </ul>
             </section>
@@ -355,12 +368,12 @@ export interface OrigemDoTexto {
  */
 export function MandarDaFolha({ editor, meta, siglas, comentariosAbertos, origem, mudarDuracao, avisar, ...balao }: { editor: Editor; meta: Meta; siglas: readonly string[]; comentariosAbertos: number; origem: OrigemDoTexto | null; mudarDuracao?: (seg: number) => void; avisar: (t: string) => void } & Pick<Parameters<typeof ResumoDoMandar>[0], 'ancora' | 'celular' | 'pronto' | 'ir' | 'mandar' | 'fechar'>) {
   const { no, json: doc } = useDocDoEditor(editor);
-  const { segundos, tiposEmPalpite, corrido } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, tiposEmPalpite: trechosEmPalpiteNoDoc(no).length, corrido: textoCorrido(doc) }), [no, doc]);
+  const { segundos, tiposEmPalpite, parecemArte, corrido } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, tiposEmPalpite: trechosEmPalpiteNoDoc(no).length, parecemArte: palpitesDeArteNoDoc(no).length, corrido: textoCorrido(doc) }), [no, doc]);
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
   // P2: a mesma conta da barra do preenchimento (os 7 campos) e as artes ainda sem tipo
   const campos = useMemo(() => camposDaClaquete(meta, doc, new Date(), siglas), [meta, doc, siglas]);
   const artesSemTipo = useMemo(() => artesNaLista(no, doc).filter((a) => !a.subtipo).map((a) => ({ texto: a.texto, marca: a.marca?.id ?? null })), [no, doc]);
-  const resumo = resumoDoMandar({ campos, artesSemTipo, segundos, duracao, comentariosAbertos, tiposEmPalpite, igualA: origem && corrido === origem.texto ? origem.claquete : null });
+  const resumo = resumoDoMandar({ campos, artesSemTipo, segundos, duracao, comentariosAbertos, tiposEmPalpite, parecemArte, igualA: origem && corrido === origem.texto ? origem.claquete : null });
   const confirmarTodos = () => {
     const p = resumo.palpites;
     if (!p) return;

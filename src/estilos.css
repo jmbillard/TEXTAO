@@ -348,9 +348,27 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
   display: inline-flex; align-items: center; justify-content: center;
 }
 
+/* O que flutua no pé (a caixinha do desfazer e o aviso solto) fica 12px acima da barra fixa da tela, em toda tela que
+   tiver uma (#645). `--altura-do-pe` é a altura dela, contada da borda de baixo; a barra nova entra aqui, e nenhuma tela
+   acerta o lugar da caixinha por conta própria. Sem barra, `--lugar-no-pe` é a margem de sempre. */
+body { --altura-do-pe: 0px; --margem-no-pe: 24px; --lugar-no-pe: max(var(--margem-no-pe), env(safe-area-inset-bottom, 0px), calc(var(--altura-do-pe) + min(var(--altura-do-pe), 12px))); }
+body:has(.estatisticas) { --altura-do-pe: var(--altura-do-rodape, 34px); }
+body:has(.barra-da-fileira) { --altura-do-pe: 60px; }
+body:has(.cfg-barra) { --altura-do-pe: 80px; }
+/* a barra que muda de altura ou de lugar, medida (ui/noPe.ts) */
+body:has(.cfg-selecao, .linha-do-tempo, .cc-ficha) { --altura-do-pe: var(--altura-no-pe, 0px); }
+@media (max-width: 600px) {
+  body { --margem-no-pe: 16px; }
+  body:has(.barra-do-polegar) { --altura-do-pe: calc(var(--altura-do-rodape, calc(34px + env(safe-area-inset-bottom, 0px))) + 57px); }
+  body:has(.barra-do-polegar.com-teclado) { --altura-do-pe: calc(var(--teclado, 0px) + 57px); }
+  body:has(.polegar-do-aprovador) { --altura-do-pe: calc(51px + max(6px, env(safe-area-inset-bottom, 0px))); }
+  body:has(.barra-enviar) { --altura-do-pe: calc(69px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.barra-lote.no-celular) { --altura-do-pe: calc(102px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* Avisos e soltar arquivo */
 /* o aviso solto: a mesma pílula preta da caixinha do desfazer (#171), no mesmo lugar, sem o botão */
-.avisos { position: fixed; left: 16px; right: calc(16px + var(--recuo-da-barra, 0px)); bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
+.avisos { position: fixed; left: 16px; right: calc(16px + var(--recuo-da-barra, 0px)); bottom: calc(var(--lugar-no-pe) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; transition: bottom var(--medio) var(--suave); }
 .aviso {
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
@@ -359,7 +377,6 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 }
 /* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir: a caixinha grava a altura
    dela (mais 10px) em `--sobe-do-desfazer`, na raiz; sem a caixinha, a variável some e ele desce de volta */
-@media (max-width: 600px) { .avisos { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); } }
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } }
 .soltar {
   position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--mesa) 86%, transparent);
@@ -588,10 +605,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .entendido { border-top: 1px solid var(--regua); padding-top: 14px; }
 .entendido summary { cursor: pointer; color: var(--tinta2); font-weight: 500; }
 .entendido ul { margin-top: 10px; padding-left: 18px; list-style: disc; color: var(--tinta2); font-size: 13px; line-height: 1.8; }
-.imp-rodape {
-  position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 28px; display: flex; justify-content: flex-end; gap: 10px;
-  background: color-mix(in srgb, var(--mesa) 88%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--regua);
-}
 
 /* =========================================================
    Editor: barra superior
@@ -928,7 +941,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .busca { width: 100%; }
   .importar { padding: 40px 16px 110px; }
   .titulo-serifa.grande { font-size: 32px; }
-  .imp-rodape { padding: 12px 16px; }
   .cab-titulo { font-size: 32px; }
   .mesa { padding: 8px 16px 96px; }
   .cab, .corpo, .corpo.em-colunas, .folha-fim, .colunas-topo { padding-left: 20px; padding-right: 20px; }
@@ -1647,7 +1659,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    card aberto; o "Desfazer" em texto sublinhado, o × que fecha e o trilho do tempo, que encolhe até o fim do prazo.
    Sobe com o surgir e desce esmaecendo. No celular, na largura da tela, com os alvos no tamanho do dedo. */
 .desfazer {
-  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: calc(var(--lugar-no-pe) + var(--sobe-das-outras, 0px)); translate: -50% 0; z-index: 70; transition: bottom var(--medio) var(--suave);
   display: flex; align-items: center; gap: 14px; box-sizing: border-box; max-width: min(560px, calc(100vw - 32px)); overflow: hidden;
   padding: 10px 8px 10px 18px; border-radius: 12px; background: var(--tinta); color: var(--papel);
   box-shadow: var(--sombra-menu); font: 500 13.5px/1.35 var(--sans); animation: surgir 0.25s var(--suave);
@@ -1678,14 +1690,14 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (prefers-reduced-motion: reduce) { .desfazer-trilho { animation: none !important; } }
 /* a pilha (a opção `caixinhas`, #594): uma caixinha em cima da outra, cada uma na sua vaga, que abre e fecha (as Vagas) */
 .desfazer-pilha {
-  position: fixed; left: var(--centro-da-pagina); bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  position: fixed; left: var(--centro-da-pagina); bottom: calc(var(--lugar-no-pe) + var(--sobe-das-outras, 0px)); translate: -50% 0; z-index: 70; transition: bottom var(--medio) var(--suave);
   display: flex; flex-direction: column; align-items: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); pointer-events: none;
 }
 .desfazer-pilha .vaga-dentro { padding-top: 8px; }
 .desfazer-pilha .desfazer { position: relative; inset: auto; translate: none; max-width: none; animation: none; pointer-events: auto; }
 @media (max-width: 600px) {
-  .desfazer-pilha { left: 16px; right: 16px; translate: none; width: auto; max-width: none; align-items: stretch; bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
-  .desfazer { left: 16px; right: 16px; translate: none; max-width: none; bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+  .desfazer-pilha { left: 16px; right: 16px; translate: none; width: auto; max-width: none; align-items: stretch; }
+  .desfazer { left: 16px; right: 16px; translate: none; max-width: none; }
   .desfazer .desfazer-botao { min-height: 44px; padding: 0 8px; font-size: 14px; }
   .desfazer-fechar { width: 44px; height: 44px; }
   .desfazer-texto + .desfazer-fechar { margin-right: -5px; }
@@ -3226,8 +3238,6 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-da-fileira-rotulo { width: 220px; flex: none; display: grid; justify-items: center; font: 600 13.5px/1.2 var(--sans); white-space: nowrap; }
 .barra-da-fileira-rotulo small { font: 500 11px var(--sans); color: var(--tinta2); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .barra-da-fileira-rotulo { width: 150px; } .barra-da-fileira .seta { width: 88px; } }
-/* a caixinha do desfazer fica acima da barra, sem cobrir os botões dela */
-.desfazer.acima-da-barra { bottom: 72px; }
 /* cada card é uma ficha de papel, como as da fila, no desenho da coluna do PDF: a sessão em cima (na fileira de baixo, a
    data, como no cabeçalho da coluna), o pôster na largura do card com o "INÉDITO" numa pílula no pé dele, o título com
    o ano e a data. O que pede atenção ganha a borda quente e a anotação à mão logo abaixo do título. No mouse só muda a
@@ -3655,8 +3665,6 @@ html.com-cursor-meu { min-height: 100%; }
      texto se abre (o nome vai no title e no aria-label, e o corte "Abrir no Tr…" não existe mais) */
   .barra-enviar .no-trello { flex: none; }
   .barra-enviar .no-trello .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; }
-  /* os avisos sobem para cima da barra */
-  body:has(.barra-enviar) .avisos { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; }
 
   /* ---- o lote: a barra escura do computador, no lugar da barra de baixo; em cima a contagem, os fogos e o ✕, embaixo
      as ações ---- */
@@ -3672,7 +3680,6 @@ html.com-cursor-meu { min-height: 100%; }
   .barra-lote.no-celular .acoes-lote { grid-area: acoes; display: flex; justify-content: space-between; margin-left: -10px; }
   .barra-lote.no-celular .botao-texto { min-height: 44px; padding: 0 10px; font-size: 13.5px; }
   .pagina.editor:has(.barra-lote.no-celular) .mesa { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-  body:has(.barra-lote.no-celular) .avisos { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; }
 }
 /* o acervo da atração na lista: do filme e sem acervo ficam marcados; o próprio (o padrão) só aparece ao passar o mouse */
 .acervo-cad { font: 500 12px var(--sans); color: var(--tinta3); background: none; border: 1px dashed var(--regua-forte); border-radius: 999px; padding: 2px 9px; cursor: pointer; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }

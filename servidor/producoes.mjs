@@ -1569,7 +1569,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    */
   function nomesDasArtes(id) {
     const l = q.doId.get(id);
-    if (!l) return { antigos: {}, quando: () => null };
+    if (!l) return { antigos: {}, apagadas: [], quando: () => null };
     const k = chaveDeArte;
     const antes = new Map();
     const horas = new Map();
@@ -1585,7 +1585,7 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
       if (typeof agora === 'string' && k(agora) !== k(original)) antes.set(k(agora), [...(antes.get(k(agora)) ?? []), original]);
     }
     const antigos = Object.fromEntries(artesQueValem(l).map((a) => [a, [...new Set(antes.get(k(a)) ?? [])]]));
-    return { antigos, quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
+    return { antigos, apagadas: lista(l.artes_apagadas), quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
   }
 
   /**
@@ -1622,7 +1622,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
     // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card (`comHerdado`
     // o traz, com `herdado: true`)
     const herdado = r.envio_estado === ENVIO_HERDADO;
-    if (herdado && !comHerdado) return null;
+    // #645: com o envio no meio, o texto do card ainda é o que está indo; o que mudou desce quando ele termina
+    if ((herdado || r.envio_estado === 'enviando') && !comHerdado) return null;
     try {
       const visto = JSON.parse(r.texto_visto ?? 'null');
       // quem mudou o texto por último (#338): quem revisou (o roteiro de fora, a cópia da fila) ou o dono

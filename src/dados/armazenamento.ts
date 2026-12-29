@@ -1,5 +1,6 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
 import type { PessoaPeloNome } from '../modelo/cardResumido';
+import type { VoltaDoEnvio } from '../modelo/botaoDaRevisao';
 import type { CardComPartes, Escolhas as EscolhasDoJuntar, MudancasNasArtes } from '../modelo/escolhasDoJuntar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
@@ -100,6 +101,8 @@ export interface EnvioTrello {
   erro?: string;
   em: string;
   por?: string;
+  /** #645: o envio parou no meio, e o card pode estar incompleto; enviar de novo completa o mesmo card */
+  incompleto?: boolean;
 }
 export interface Versao {
   n: number;
@@ -1157,8 +1160,9 @@ export const versaoNova = {
   },
 };
 
-/** Cria o card no Trello. As artes e o texto saem daqui, do mesmo jeito que o app mostra. */
-export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
+/** Cria o card no Trello. As artes e o texto saem daqui, do mesmo jeito que o app mostra. Com `segurar` (#645, quando é a
+    pessoa que manda), o servidor espera o prazo do desfazer antes de mandar, e a volta é 'enviando'. */
+export async function mandarParaTrello(roteiro: Roteiro, { segurar = false }: { segurar?: boolean } = {}) {
   // o exemplo do tour nunca vai ao Trello (o envio dele é simulado pelo próprio tour)
   if (ehDoTour(roteiro.id)) throw new Error('O roteiro de exemplo do tour não vai ao Trello.');
   const saida = exportar(roteiro);
@@ -1168,9 +1172,14 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
   // continua lá). Cada arte leva a sua complexidade; o servidor calcula a maior das que vão ser produzidas para o card
   return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string; nasceu?: boolean }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
     method: 'POST',
-    body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
+    body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, segurar }),
   });
 }
+
+/** O Desfazer do Enviar (#645): o servidor solta o que estava segurando, e nada sai. Lança quando já saiu. */
+export const desfazerOEnvio = (id: string) => pedir<{ desfeito: true }>(`/api/roteiros/${encodeURIComponent(id)}/trello`, { method: 'POST', body: JSON.stringify({ desfazer: true }) });
+/** O envio de agora, com o que ele respondeu a quem mandou (`volta`); sem envio, null. */
+export const lerOEnvio = (id: string) => pedir<(EnvioTrello & { volta?: VoltaDoEnvio | null }) | null>(`/api/roteiros/${encodeURIComponent(id)}/trello`);
 
 /**
  * O roteiro de um .json exportado volta com o mesmo id; se esse id é de outra pessoa ou foi apagado, com o de `comOutroId`.
@@ -1579,6 +1588,9 @@ export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', 
     // #433: na reaprovação, a resposta de "já foi liberada para exibição?" (`liberada`)
     body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}), ...(conferida ? { conferida } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }),
   });
+/** O Desfazer do Mandar para aprovar e do Reprovar (#645). Lança quando alguém já agiu depois. */
+export const desfazerNaAprovacao = (id: string) =>
+  pedir<{ aprovacao: AprovacaoDoRoteiro | null }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'desfazer' }) });
 /** A aprovação de agora (a releitura ao vivo da faixa). #460: para quem aprova, o que ele leu antes desta volta. */
 export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; leitura?: LeituraDoAprovador | null }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);

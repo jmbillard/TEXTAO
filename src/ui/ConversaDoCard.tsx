@@ -432,6 +432,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
                         rotulo="Responder"
                         dica="Responder… (@ para chamar alguém)"
                         foco
+                        rascunho={`${conversa.producao}|${f.id}`}
                         enviar={async (t) => {
                           await conversa.comentar(t, f.id);
                           setRespondendo(null);
@@ -456,6 +457,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
                 pessoas={pessoas}
                 rotulo="Comentar"
                 dica="Comentar…"
+                rascunho={conversa.producao}
                 enviar={async (t) => {
                   await conversa.comentar(t, undefined, paraMandar.ids);
                   paraMandar.limpar();

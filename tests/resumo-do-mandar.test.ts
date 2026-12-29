@@ -43,6 +43,12 @@ describe('o resumo do Mandar', () => {
     expect(resumoDoMandar({ ...pronto, segundos: 90, duracao: null }).avisos).toEqual([]);
   });
 
+  it('o que parece arte e ninguém confirmou avisa, sem barrar e sem entrar no "Confirmar todos"', () => {
+    const r = resumoDoMandar({ ...pronto, parecemArte: 2 });
+    expect(r).toMatchObject({ pode: true, avisos: [{ id: 'parece-arte', n: 2 }], palpites: null, subtitulo: '1 aviso' });
+    expect(resumoDoMandar({ ...pronto, parecemArte: 0 })).toMatchObject({ avisos: [], subtitulo: 'nada falta' });
+  });
+
   it('os palpites (os tipos e a duração lida do texto) vão à parte e não barram', () => {
     const r = resumoDoMandar({ ...pronto, tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } });
     expect(r).toMatchObject({ pode: true, subtitulo: 'nada falta', palpites: { tipos: 22, duracao: 30 } });

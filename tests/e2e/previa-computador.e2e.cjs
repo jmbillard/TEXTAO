@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdtempSync, mkdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { acimaDaBarra, caberiaACaixinha } = require('./no-pe.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const { png, trelloFalso, ENV_TRELLO, NO_POSTGRES } = require('./filmes-celular.e2e.cjs');
 
@@ -473,8 +474,7 @@ async function fichaDoFilme(p, trello) {
     await titanicDeNovo().waitFor({ state: 'detached', timeout: 10000 });
     await p.locator('.desfazer', { hasText: 'TITANIC saiu da página' }).waitFor();
     // F4: a caixinha do desfazer fica acima da barra da fileira, sem cobrir os botões
-    const [aviso, barra] = await Promise.all([p.locator('.desfazer').boundingBox(), p.locator('.barra-da-fileira').boundingBox()]);
-    assert.ok(aviso.y + aviso.height <= barra.y, `o desfazer acima da barra: ${JSON.stringify({ aviso, barra })}`);
+    await acimaDaBarra(p, '.barra-da-fileira', 'a barra da fileira');
   };
   await tirarOTitanic();
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
@@ -1039,6 +1039,9 @@ async function principal() {
     });
     assert.deepEqual(acoes.map((a) => a.aVista), [true, true], `no iPhone, as ações do card à vista: ${JSON.stringify(acoes)}`);
     await capturar(c, 'iphone-664');
+    // #645: na tela estreita, a caixinha não cobre as ações do card
+    await c.setViewportSize({ width: 360, height: 740 });
+    await caberiaACaixinha(c, '.cc-ficha', 'a prévia a 360');
     assert.deepEqual(erros, [], 'erros na página');
     await celular.close();
 

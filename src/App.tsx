@@ -34,6 +34,7 @@ import { Perfil } from './ui/MenuDoPerfil';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { ouvirOTextoQueSobrou, type TextoQueSobrou } from './dados/textoQueSobrou';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
+import { useDesfazerOMandar, type Mandado } from './ui/desfazerOMandar';
 import { useAvisosDaPautaPorGravar } from './ui/avisosDaPautaPorGravar';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
@@ -48,7 +49,8 @@ import { ehCelular } from './ui/util';
 import { colocarExemplo, exemploNoTrello, ID_DO_EXEMPLO, roteiroDeExemplo } from './tour/exemplo';
 import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDoArquivo, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
 import { reconhecerPraca } from './modelo/pracas';
-import { caminhoDaVolta, origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
+import type { RecorteDaFila } from './ui/fila';
+import { caminhoDaVolta, origemDaLeitura, rotuloDaVolta, depoisDoEnvio, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
 import { fichaAberta, rolarQuandoCouber, type Volta } from './ui/volta';
 
 /** Envio automático ao Trello do roteiro que chega sem pendência. Desligado durante a conferência do acervo:
@@ -436,7 +438,7 @@ export function App() {
 
   // de onde o roteiro aberto para ler veio (#228): o voltar leva de volta para lá, com a rolagem e a ficha; sem origem
   // (o link aberto direto), Roteiros
-  const origemDoRoteiro = useRef<OrigemDaLeitura | null>(null);
+  const origemDoRoteiro = useRef<(OrigemDaLeitura & { recorte?: RecorteDaFila | null }) | null>(null);
   const telaAgora = useRef(tela);
   telaAgora.current = tela;
   const [volta, setVolta] = useState<Volta | null>(null);
@@ -460,9 +462,11 @@ export function App() {
   }, []);
   // o que o Montar a pauta não gravou antes de a pessoa sair
   const pautaPorGravar = useAvisosDaPautaPorGravar(pronto, identidade?.email ?? '', useCallback((dia: string) => ir({ t: 'montar', dia }), [ir]));
-  // a pilha continua montada depois do primeiro aviso, para a vaga do último fechar
-  const avisouDaPauta = useRef(false);
-  if (pautaPorGravar.length) avisouDaPauta.current = true;
+  // #645: o Desfazer do Enviar, do Mandar para aprovar e do Reprovar, que segue à vista na tela seguinte
+  const mandados = useDesfazerOMandar({ avisar, voltarAo: useCallback((m: Mandado) => ir(m.pelaFicha ? { t: 'biblioteca' } : m.oque === 'envio' ? { t: 'editor', id: m.id } : { t: 'roteiros', id: m.id }), [ir]) });
+  // a pilha continua montada depois da primeira caixinha, para a vaga da última fechar
+  const teveCaixinha = useRef(false);
+  if (pautaPorGravar.length || mandados.caixinhas.length) teveCaixinha.current = true;
   /** O seletor de área: a Designer tem o endereço próprio (#/designer), que é a fila. */
   const irParaArea = useCallback(
     (area: Area) => {
@@ -509,6 +513,15 @@ export function App() {
       else rolarQuandoCouber(o.rolagem);
     },
     [ir, origemNaTela],
+  );
+  // #645: a origem guarda o que a pessoa via na Fila quando abriu o roteiro, e o próximo sai dali; quem entra por outra
+  // tela ganha outra origem, sem o recorte
+  const abrirDaFila = useCallback(
+    (id: string, recorte: RecorteDaFila | null) => {
+      ir({ t: 'editor', id });
+      if (origemDoRoteiro.current) origemDoRoteiro.current = { ...origemDoRoteiro.current, recorte };
+    },
+    [ir],
   );
   const rotuloDaLeitura = origemNaTela ? rotuloDaVolta(origemNaTela.hash) : 'Roteiros';
   // a volta vale para a Pauta (ou as Produções, ou o Hoje, #269) que monta agora; fora delas, some
@@ -923,7 +936,7 @@ export function App() {
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} roteiros={roteirosDoHoje} montar={montarNoDia} irDoBlocoPendencias={ir} producoes={(filtros) => ir({ t: 'producoes', filtros })} />}
-      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}${tela.t === 'biblioteca' && tela.banco ? `-${JSON.stringify(tela.banco)}` : ''}`} banco={tela.t === 'biblioteca' ? tela.banco : undefined} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastrarAtracao={(inicio) => ir({ t: 'biblioteca', banco: inicio })} filmes={() => ir({ t: 'filmes' })} configuracao={(pagina) => ir({ t: 'configuracao', pagina })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
+      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}${tela.t === 'biblioteca' && tela.banco ? `-${JSON.stringify(tela.banco)}` : ''}`} banco={tela.t === 'biblioteca' ? tela.banco : undefined} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={abrirDaFila} mandou={mandados.oferecer} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastrarAtracao={(inicio) => ir({ t: 'biblioteca', banco: inicio })} filmes={() => ir({ t: 'filmes' })} configuracao={(pagina) => ir({ t: 'configuracao', pagina })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
           key={tela.area}
@@ -957,7 +970,7 @@ export function App() {
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={etapaDaFolha.current === tela.id ? () => ir({ t: 'etapa', id: tela.id }) : voltarAosRoteiros} rotuloDoVoltar={etapaDaFolha.current === tela.id ? 'Claquete' : folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={etapaDaFolha.current === tela.id ? () => ir({ t: 'etapa', id: tela.id }) : voltarAosRoteiros} rotuloDoVoltar={etapaDaFolha.current === tela.id ? 'Claquete' : folhaDoHoje.current ? 'Hoje' : undefined} mandou={mandados.oferecer} decidiu={folhaDoHoje.current || listaDosRoteiros.current ? voltarAosRoteiros : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'producoes' && (
         <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} filtros={tela.filtros} topo={topoDasProducoes(!!tela.edicao)} />
@@ -969,7 +982,7 @@ export function App() {
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
         </div>
       )}
-      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'biblioteca', banco: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
+      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} depoisDoEnvio={depoisDoEnvio(origemNaTela)} recorte={origemNaTela?.recorte ?? null} mandou={mandados.oferecer} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'biblioteca', banco: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {/* #477: as telas sob demanda trazem a espera delas (telasSobDemanda.tsx); o Comparar abre por cima da Fila, que
           fica no fundo enquanto ele chega */}
       {tela.t === 'comparar' && (
@@ -1004,7 +1017,7 @@ export function App() {
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}
         <CaixinhaDoApagar />
-        {(sobraram || avisouDaPauta.current) && (
+        {(sobraram || teveCaixinha.current) && (
           <CaixinhaDoDesfazer
             caixinhas={[
               ...(sobraram ?? []).map(({ id, claquete, texto }) => ({
@@ -1015,6 +1028,7 @@ export function App() {
                 fechar: () => setSobraram((l) => l!.filter((x) => x.id !== id)),
               })),
               ...pautaPorGravar,
+              ...mandados.caixinhas,
             ]}
           />
         )}

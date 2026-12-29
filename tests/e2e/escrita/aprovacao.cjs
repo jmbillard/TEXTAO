@@ -23,6 +23,7 @@ const { esquemasDaRodada } = require('../variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { acimaDaBarra } = require('../no-pe.cjs');
 
 const { LIA, MARINA, modoFolha, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium;
@@ -61,6 +62,14 @@ async function mandarPeloResumo(p) {
   await p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
   await p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
 }
+/** #645: quem abriu pelo Hoje volta para ele depois de aprovar ou reprovar; o teste abre a folha de novo. */
+async function deVoltaAFolha(p) {
+  await p.waitForFunction(() => /^#?\/?$/.test(location.hash), null, { timeout: 15000 });
+  await p.waitForSelector('.hoje-grupo');
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}`);
+  await liberada(p);
+}
+const caixinha = (p) => p.locator('.desfazer-pilha .desfazer');
 async function esperarFaixa(p, estado) {
   await p.waitForSelector(`.escrita-aprovacao[data-aprovacao="${estado}"]`, { timeout: 10000 });
 }
@@ -299,6 +308,23 @@ async function principal() {
     await semUnha(lia.p, 'o balão do Reprovar');
     await capturar(lia.p, '05-reprovar-computador-escuro');
     await lia.p.click('.escrita-reprovar-confirmar');
+    // #645: reprovado, volta ao Hoje, com o Desfazer à vista; ele devolve o roteiro para aprovação e abre a folha dele
+    await lia.p.waitForFunction(() => /^#?\/?$/.test(location.hash), null, { timeout: 15000 });
+    await caixinha(lia.p).waitFor();
+    assert.match(await caixinha(lia.p).innerText(), /voltou para corrigir\.[\s\S]*Desfazer/);
+    await itemNoHoje(lia.p, 'aprovar').waitFor({ state: 'detached' });
+    await semUnha(lia.p, 'o Desfazer do Reprovar');
+    await capturar(lia.p, '05b-desfazer-o-reprovar-computador-escuro');
+    await caixinha(lia.p).locator('.desfazer-botao').click();
+    await lia.p.waitForFunction((h) => location.hash === h, `#/roteiros/${ID}`);
+    await liberada(lia.p);
+    await esperarFaixa(lia.p, 'em-aprovacao');
+    await esperarFaixa(marina.p, 'em-aprovacao');
+    console.log('ok: o reprovar volta ao Hoje, e o Desfazer devolve o roteiro para aprovação');
+    await lia.p.click('.escrita-reprovar');
+    await lia.p.fill('.escrita-balao-reprovar textarea', 'Falta dizer o horário no fim.');
+    await lia.p.click('.escrita-reprovar-confirmar');
+    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'para-corrigir');
     assert.match(await faixa(lia.p).innerText(), /Para corrigir[\s\S]*Lia[\s\S]*Falta dizer o horário no fim\./);
     console.log('ok: o aprovador acha no Hoje, comenta o trecho e reprova com o motivo');
@@ -374,6 +400,7 @@ async function principal() {
     await escolherNoBalao(await praca(lia.p), 'SP');
     assert.equal(await valorDoBalao(await praca(lia.p)), 'SP');
     await capturar(lia.p, '06b-aprovador-troca-a-praca-computador-escuro');
+    // #645: recarregada, a folha não tem de onde veio, como no link direto: depois de aprovar, fica nela
     await lia.p.click('.escrita-aprovar');
     await esperarFaixa(lia.p, 'aprovado');
     await esperarFaixa(marina.p, 'aprovado');
@@ -630,7 +657,12 @@ async function principal() {
     await celM.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await semRolagemDeLado(celM.p, 'a folha com a praça no celular');
     await salvou(celM.p);
-    assert.equal((await como(MARINA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
+    await celM.p.tap('.polegar-enviar');
+    await resumoNoCelular.locator('.resumo-do-mandar-mandar').tap();
+    await esperarFaixa(celM.p, 'em-aprovacao');
+    await caixinha(celM.p).waitFor();
+    await acimaDaBarra(celM.p, '.barra-do-polegar', 'a folha no celular');
+    await capturar(celM.p, '11d-desfazer-acima-da-barra-celular-escuro');
     assert.equal((await como(LIA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'reprovar', motivo: 'Trocar o dia da reprise.' }) })).status, 200);
     await esperarFaixa(celM.p, 'para-corrigir');
     await semRolagemDeLado(celM.p, 'a faixa para corrigir no celular');

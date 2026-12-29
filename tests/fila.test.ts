@@ -980,7 +980,8 @@ describe('o próximo para revisar (proximoParaRevisar)', () => {
 
   it('pula o roteiro atual e segue a ordem da fila', () => {
     expect(proximo(fila)).toBe('r2');
-    expect(proximo(fila, {}, 'r2')).toBe('r1');
+    expect(proximo(fila, {}, 'r2')).toBe('r3');
+    expect(proximo(fila, {}, 'r3')).toBe('r1');
   });
 
   it('pula o roteiro aberto agora por outra pessoa', () => {
@@ -1005,6 +1006,38 @@ describe('o próximo para revisar (proximoParaRevisar)', () => {
       fila[2],
     ];
     expect(proximo(lista)).toBe('r3');
+  });
+
+  it('#645: com a busca ou o filtro, só o que a pessoa via, na ordem em que via', () => {
+    const agoraMesmo = (ids: string[], prontos = false, lista = [...fila, resumo('pronto', '2026-11-20')], atual = 'r1') => proximoParaRevisar(lista, { email: EU, roteiro: atual }, {}, agora, { ids, soEles: true, prontos })?.id;
+    expect(agoraMesmo(['r1', 'r3'])).toBe('r3');
+    expect(agoraMesmo(['r1'])).toBeUndefined();
+    // a ordem da tela não muda porque alguém mexeu num roteiro depois
+    expect(agoraMesmo(['r3', 'r1', 'r2'])).toBe('r2');
+    // no filtro "prontos", o próximo também é um pronto
+    expect(agoraMesmo(['r1', 'pronto'])).toBeUndefined();
+    expect(agoraMesmo(['r1', 'pronto'], true)).toBe('pronto');
+    // o que outra pessoa mandou enquanto isso sai, mesmo estando no que a pessoa via
+    expect(agoraMesmo(['r1', 'r2', 'r3'], false, [fila[0], { ...fila[1], trello: { estado: 'enviado', em: '2026-11-19T10:00:00Z' } }, fila[2]])).toBe('r3');
+  });
+
+  it('#645: vai para o seguinte ao atual, na ordem que a pessoa via, e dá a volta no fim', () => {
+    const vista = { ids: ['r1', 'r2', 'r3'], soEles: false, prontos: false };
+    const doAtual = (atual: string, lista = fila, recorte = vista) => proximoParaRevisar(lista, { email: EU, roteiro: atual }, {}, agora, recorte)?.id;
+    expect([doAtual('r1'), doAtual('r2'), doAtual('r3')]).toEqual(['r2', 'r3', 'r1']);
+    // o do meio, já enviado e revisado, continua no lugar em que a pessoa o via
+    const enviado = [fila[0], { ...comRevisor(fila[1], EU), trello: { estado: 'enviado' as const, em: '2026-11-19T10:00:00Z' } }, fila[2]];
+    expect(doAtual('r2', enviado)).toBe('r3');
+    // sem busca nem filtro, o que chegou depois entra no fim
+    expect(doAtual('r3', [...fila, resumo('novo', '2026-11-19', ['Sem data'], '2026-11-19T14:00:00Z')])).toBe('novo');
+  });
+
+  it('#645: o roteiro que a pessoa não via na Fila não usa o recorte dela', () => {
+    expect(proximoParaRevisar(fila, { email: EU, roteiro: 'r1' }, {}, agora, { ids: ['r3'], soEles: true, prontos: false })?.id).toBe('r2');
+  });
+
+  it('#645: pula o que está sendo mandado agora', () => {
+    expect(proximo([fila[0], { ...fila[1], trello: { estado: 'enviando', em: '2026-11-19T10:00:00Z' } }, fila[2]])).toBe('r3');
   });
 
   it('ninguém sobrando: não há próximo', () => {
@@ -1094,5 +1127,11 @@ describe('o editor da Fila (#564): lido de onde a revisão e o card leem', () =>
     expect(pedeRevisao(r)).toBe(false);
     registrarVocabulario(null);
     expect(pedeRevisao(r)).toBe(false);
+  });
+
+  it('#645: o roteiro cujo envio parou no meio pede ação, e não conta como pronto', () => {
+    const r = resumo('a', '2026-11-20', []);
+    expect(pedeRevisao(r)).toBe(false);
+    expect(pedeRevisao({ ...r, trello: { estado: 'herdado', incompleto: true, em: '2026-11-20T12:00:00.000Z' } })).toBe(true);
   });
 });

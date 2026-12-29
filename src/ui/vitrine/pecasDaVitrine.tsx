@@ -2021,7 +2021,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />, { inerte: true, largo: true }),
-      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />, { inerte: true, largo: true }),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2, parecemArte: 2 }} />, { inerte: true, largo: true }),
       v('o Enviar da revisão, com pendências', () => <ComOResumoDoEnviar pendencias={[{ id: 'data', texto: 'Falta a data de exibição' }]} />, { inerte: true, largo: true }),
     ],
   },
@@ -2591,6 +2591,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   useEtapaDoCard: { grupo: 'comportamento', sem: GANCHO },
   EtiquetasQueCabem: { grupo: 'comportamento', sem: 'Ajusta as etiquetas dos cursores no editor de texto compartilhado: só existe com ele.' },
   useDesfazerAdiado: { grupo: 'comportamento', sem: GANCHO },
+  useDesfazerOMandar: { grupo: 'comportamento', sem: GANCHO },
   useDescarteDosRoteiros: { grupo: 'comportamento', sem: GANCHO },
   useComecoDeFora: { grupo: 'comportamento', sem: GANCHO },
   useTopoQueVolta: { grupo: 'comportamento', sem: MOVIMENTO },

@@ -18,7 +18,9 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { ehAClaquete, SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela, nomeSemOCodigoSolto } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, comAsProducoes, ehSoProducao, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { SemSaberSeValeu } from '../dados/semResposta';
+import { enviarEConfirmar, type Mandado } from './desfazerOMandar';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, comAsProducoes, ehSoProducao, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type RecorteDaFila, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -76,7 +78,10 @@ const EXEMPLOS: [string, string][] = import.meta.env.VITE_EXEMPLOS
   : [];
 
 interface Props {
-  abrir: (id: string) => void;
+  /** com o que a pessoa via na Fila (null sem busca nem filtro), para o Enviar abrir o próximo dali (#645) */
+  abrir: (id: string, recorte: RecorteDaFila | null) => void;
+  /** #645: mandou pela ficha: o App oferece o Desfazer */
+  mandou?: (m: Mandado) => void;
   /** Coberta pela comparação: continua à vista, borrada, mas não responde. */
   aoFundo?: boolean;
   /** Roteiro cuja claquete já está na produção da arte: compara e decide antes da revisão. */
@@ -154,7 +159,7 @@ function useDigitacao(texto: string, ligar: boolean): [string, boolean] {
   return [texto.slice(0, n), n >= texto.length];
 }
 
-/** O envio ao Trello na ficha: só quando está indo ou deu erro, como uma pendência (com o botão para tentar de novo).
+/** O envio ao Trello na ficha: só quando está indo, deu erro ou parou no meio, como uma pendência (com o botão para tentar de novo).
     Antes de ir não há aviso (o caminho é a revisão); depois de ir, a ficha vira card e a marca leva até ele. */
 function AvisoTrello({ r, mandar }: { r: Resumo; mandar?: () => Promise<void> }) {
   const e = r.trello;
@@ -171,6 +176,22 @@ function AvisoTrello({ r, mandar }: { r: Resumo; mandar?: () => Promise<void> })
         {mandar && (
           <button type="button" className="tentar-trello" onClick={() => void mandar()}>
             Tentar de novo
+          </button>
+        )}
+      </span>
+    );
+  if (e?.incompleto)
+    return (
+      <span className="pendencia erro">
+        O envio parou no meio, confira o card
+        {e.url && (
+          <a className="tentar-trello" href={e.url} target="_blank" rel="noreferrer">
+            Abrir o card
+          </a>
+        )}
+        {mandar && (
+          <button type="button" className="tentar-trello" onClick={() => void mandar()}>
+            Completar
           </button>
         )}
       </span>
@@ -225,7 +246,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const palpite = redator ? estadoDoRedator(r.meta) : null;
   // a pergunta da v2 e a da versão nova também pedem atenção
   const np = producao ? r.meta.naProducao : undefined;
-  const alerta = revisar.length > 0 || !!np || !!versao;
+  const alerta = revisar.length > 0 || !!np || !!versao || !!r.trello?.incompleto;
   // o que o Revisar (e a claquete) abre: a comparação com a versão anterior ou com a produção, ou a revisão
   const entrar = () => (versao && !ehCelular() ? versao.comparar() : np && producao ? producao.comparar() : abrir());
   const semEditor = !editor;
@@ -235,7 +256,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const revisada = !ocupada && !!r.revisadoPor;
   const quem = ocupada ? agora[0] : r.revisadoPor;
   // a folha de quem está revisando cobre só as linhas de cima (sem a do Trello): a principal, a versão, a produção e as pendências
-  const avisoTrello = r.trello?.estado === 'enviando' || r.trello?.estado === 'erro';
+  const avisoTrello = r.trello?.estado === 'enviando' || r.trello?.estado === 'erro' || !!r.trello?.incompleto;
   // no celular (#631), a conta das artes vai na linha do programa, e a claquete fica com a largura toda
   const celular = useTelaDeCelular();
   const conta = <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />;
@@ -837,7 +858,7 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje, banco }: Props) {
+export function Biblioteca({ abrir: abrirRoteiro, mandou, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje, banco }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // a aba da Agenda: o critério ou, para quem vê a Configuração › Atrações, o banco de atrações (#510)
@@ -914,6 +935,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const [deOutros, setDeOutros] = useState<string[]>([]);
   const [colegas, setColegas] = useState<{ nome: string; email: string }[]>([]);
   const [noRoteiro, setNoRoteiro] = useState<Record<string, { nome: string; email: string }[]>>({});
+  const recorte = useRef<RecorteDaFila | null>(null);
+  const abrir = useCallback((id: string) => abrirRoteiro(id, recorte.current), [abrirRoteiro]);
   // R: abre o próximo roteiro que pede revisão, que ninguém revisou e que ninguém está vendo (o primeiro da fila, na
   // ordem da tela: proximoParaRevisar)
   const proximoParaRevisar = useRef<string | null>(null);
@@ -1059,18 +1082,17 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     };
   }, []);
 
-  /** Cria o card no Trello. A ficha mostra "mandando" na hora; o resultado chega pela fila ao vivo. */
+  /** Manda, com o Desfazer (#645). A ficha mostra "mandando" na hora; o resultado chega pela fila ao vivo. */
   const mandar = async (r: Resumo | Roteiro) => {
     setRoteiros((l) => l?.map((x) => (x.id === r.id ? { ...x, trello: { estado: 'enviando', em: new Date().toISOString() } } : x)) ?? l);
     try {
       const completo = 'doc' in r ? r : roteiroDa(await armazenamento.ler(r.id));
       if (!completo) throw new Error('Roteiro não encontrado.');
-      const res = await mandarParaTrello(completo);
-      const nome = completo.meta.claquete || 'O roteiro';
-      if (res.estado === 'duplicado') avisar(`${nome} já tinha entrado hoje pelo upload antigo. Não criei outro card.`);
-      else if (res.avisos?.length) avisar(`${nome} foi para o Trello, mas: ${res.avisos[0]}${res.avisos.length > 1 ? ` (e mais ${res.avisos.length - 1})` : ''}.`);
+      const nome = claqueteParaMostrar(completo.meta, null, r.id) || 'O roteiro';
+      await enviarEConfirmar(r.id, nome, () => mandarParaTrello(completo, { segurar: true }), avisar);
+      mandou?.({ id: r.id, nome, oque: 'envio', pelaFicha: true });
     } catch (e) {
-      avisar(`Não foi para o Trello: ${e instanceof Error ? e.message : 'o servidor não respondeu'}`);
+      avisar(e instanceof SemSaberSeValeu ? e.message : `Não foi para o Trello: ${e instanceof Error ? e.message : 'o servidor não respondeu'}`);
     }
     void carregar();
   };
@@ -1157,6 +1179,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     .filter((r) => !filtroEstado || (pendente.has(r.id) && (filtroEstado === 'revisar' ? pedeRevisao(r) : !pedeRevisao(r))));
   // a fila é a revisão dos roteiros: os filmes da grade não entram (os cards deles ficam no Trello e no FilmeBOT)
   const { proximos, exibidos } = agruparPorDia(visiveis.filter((r) => !noTrello(r)));
+  recorte.current = { ids: proximos.flatMap((g) => g.itens.map((r) => r.id)), soEles: !!termo || !!filtroEstado, prontos: filtroEstado === 'prontos' };
   // os enviados vão para a seção No Trello: a busca vale para eles, os filtros de revisão não
   const enviados = agenda.lista.filter((r) => achado(r) || bateNaAgenda(busca, r, agenda.andamento[r.id]));
   proximoParaRevisar.current = proximoDaFila(visiveis, { email: eu }, noRoteiro)?.id ?? null;

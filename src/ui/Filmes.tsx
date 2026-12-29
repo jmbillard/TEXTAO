@@ -854,7 +854,7 @@ function PreviaAberta({
         resumo={!naFileira.proxima}
         erro={p.estado === "erro"}
       />
-      <CaixinhaDoDesfazer caixinha={caixinha} className="acima-da-barra" />
+      <CaixinhaDoDesfazer caixinha={caixinha} />
     </main>
   );
 }

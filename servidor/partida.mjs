@@ -136,5 +136,6 @@ for (const sinal of ['SIGINT', 'SIGTERM'])
       db.close();
       process.exit(0);
     });
-    setTimeout(() => process.exit(0), 2000).unref();
+    // o `fechar` espera o envio em curso por até 5 s
+    setTimeout(() => process.exit(0), 8000).unref();
   });

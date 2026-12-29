@@ -19,6 +19,7 @@ const revisao = (mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
   ordem: [],
   eu: { email: 'bia@exemplo.com', roteiro: 'atual' },
   presenca: {},
+  abreOProximo: true,
   complexidade: 'Média',
   atalho: 'Ctrl+Enter',
   ...mais,
@@ -39,10 +40,16 @@ describe('o botão principal da revisão', () => {
   it('com o próximo na fila, o Enviar diz que abre ele depois', () => {
     expect(decidirOBotao(revisao({ ordem: FILA }))).toMatchObject({
       rotulo: 'Enviar',
-      dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média e abre ANTES (Ctrl+Enter)',
+      dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média e abre PROX (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
     });
+  });
+
+  it('#645: quem não veio da Fila volta para onde estava, e o Enviar não promete abrir ninguém', () => {
+    const b = decidirOBotao(revisao({ ordem: FILA, abreOProximo: false }));
+    expect(b.dica).toBe('Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)');
+    expect(b.oQueFaz).toBe('Cria o card com as artes, os campos e o PDF');
   });
 
   it('a V2: Atualizar, que põe as artes novas no card que já existe', () => {
@@ -93,7 +100,7 @@ describe('o botão principal da revisão', () => {
     expect(decidirOBotao(revisao({ envio: { estado }, ordem: FILA }))).toMatchObject({
       visivel: true,
       rotulo: 'Próximo',
-      dica: 'ANTES (Ctrl+Enter)',
+      dica: 'PROX (Ctrl+Enter)',
       travado: false,
       acao: 'proximo',
       icone: 'seta',
@@ -127,7 +134,7 @@ describe('o que o envio faz, no resumo do Enviar (B-S1)', () => {
     expect(decidirOBotao(revisao()).oQueFaz).toBe('Cria o card com as artes, os campos e o PDF');
   });
   it('com o próximo, diz que abre ele depois; sem o Trello, fala da Produção', () => {
-    expect(decidirOBotao(revisao({ ordem: FILA })).oQueFaz).toBe('Cria o card com as artes, os campos e o PDF e abre ANTES');
+    expect(decidirOBotao(revisao({ ordem: FILA })).oQueFaz).toBe('Cria o card com as artes, os campos e o PDF e abre PROX');
     expect(decidirOBotao(revisao({ trelloConectado: false, envioAoTrello: false })).oQueFaz).toBe('Cria a Produção com as artes do roteiro');
   });
 });
@@ -175,7 +182,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
     expect(decidirOBotao(semTrello({ ordem: FILA }))).toMatchObject({
       visivel: true,
       rotulo: 'Enviar',
-      dica: 'Cria a Produção com as artes do roteiro · complexidade Média e abre ANTES (Ctrl+Enter)',
+      dica: 'Cria a Produção com as artes do roteiro · complexidade Média e abre PROX (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
       icone: null,
@@ -245,7 +252,7 @@ describe('o exemplo do tour', () => {
 
 describe('a revisão que não pode mandar', () => {
   it('só leitura: Próximo, quando há próximo', () => {
-    expect(decidirOBotao(revisao({ leitura: true, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', dica: 'ANTES (Ctrl+Enter)', travado: false, acao: 'proximo', icone: 'seta' });
+    expect(decidirOBotao(revisao({ leitura: true, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', dica: 'PROX (Ctrl+Enter)', travado: false, acao: 'proximo', icone: 'seta' });
   });
 
   it('ainda não liberada: travada, e o clique não faz nada', () => {
@@ -258,8 +265,8 @@ describe('o próximo para revisar e as setas da fila (filaDaRevisao)', () => {
   const EU = { email: 'bia@exemplo.com', roteiro: 'atual' };
   const ids = (f: ReturnType<typeof filaDaRevisao>) => ({ proximo: f.proximo?.id, restam: f.restam, anterior: f.anterior?.id, seguinte: f.seguinte?.id });
 
-  it('o próximo é o primeiro da ordem, fora o atual; as setas andam ao lado dele', () => {
-    expect(ids(filaDaRevisao(FILA, EU, {}))).toEqual({ proximo: 'antes', restam: 2, anterior: 'antes', seguinte: 'prox' });
+  it('o próximo é o seguinte ao atual, com a volta no fim; as setas andam ao lado dele', () => {
+    expect(ids(filaDaRevisao(FILA, EU, {}))).toEqual({ proximo: 'prox', restam: 2, anterior: 'antes', seguinte: 'prox' });
   });
 
   it('pula quem alguém já revisou e quem outra pessoa está com aberto; as setas não pulam ninguém', () => {
@@ -269,7 +276,7 @@ describe('o próximo para revisar e as setas da fila (filaDaRevisao)', () => {
   });
 
   it('o roteiro aberto só por mim (outra aba) não conta como ocupado', () => {
-    expect(filaDaRevisao(FILA, EU, { antes: [{ email: 'Bia@Exemplo.com' }] }).proximo?.id).toBe('antes');
+    expect(filaDaRevisao(FILA, EU, { prox: [{ email: 'Bia@Exemplo.com' }] }).proximo?.id).toBe('prox');
   });
 
   it('no fim da fila, a seguinte volta ao começo; sozinho, não há seta', () => {
@@ -302,6 +309,7 @@ describe('o aviso depois do envio (avisoDoEnvio)', () => {
   });
 
   it('foi, mas com avisos: o primeiro e quantos mais', () => {
+    expect(avisoDoEnvio({ estado: 'enviado', avisos: ['o card foi apagado'], semOCard: true }, true)).toBe('O card foi apagado no Trello: a versão nova ficou só no PROMeiro.');
     expect(avisoDoEnvio({ estado: 'enviado', url: 'u', avisos: ['sem PDF'] }, true)).toBe('Foi para o Trello, mas: sem PDF.');
     expect(avisoDoEnvio({ estado: 'enviado', url: 'u', avisos: ['sem PDF', 'sem data', 'sem editor'] }, true)).toBe('Foi para o Trello, mas: sem PDF (e mais 2).');
   });

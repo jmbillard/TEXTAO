@@ -186,6 +186,8 @@ roteiro**. Qualquer redator do roteiro manda (quem escreve nele). Espera o texto
 Desde o #433, o roteiro só vai com o **título** e com a **praça**: sem um deles, o botão fica apagado, o clique diz o
 motivo ("Falta a praça…", "Falta o título…") e leva ao que falta, e o servidor recusa (`faltaParaMandar`). Com o título
 obrigatório, nenhum card nasce "SEM CLAQUETE".
+O balão que ele abre também avisa, sem barrar, quantos trechos **parecem arte e não estão sublinhados** (o **Palpite de
+arte** que ninguém confirmou nem recusou, #645); o clique leva ao primeiro.
 _Evitar_: enviar para aprovação, submeter
 
 **Aprovação do roteiro**:
@@ -214,7 +216,8 @@ Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (
 quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
 reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
 e os comentários) o volta sozinho para "em aprovação", por quem mudou. Os avisos ficam no PROMeiro: o **Para aprovar** e
-o **Voltou para você** do Hoje e a bolinha laranja no caminho dos Roteiros e no item da lista. A regra é
+o **Voltou para você** do Hoje e a bolinha laranja no caminho dos Roteiros e no item da lista. Depois de aprovar ou
+reprovar, o aprovador volta para a tela de onde abriu o roteiro (#645); por link direto, fica na folha. A regra é
 `src/modelo/aprovacao.ts`; os passos ficam no SQLite (`servidor/aprovacao-do-roteiro.mjs`).
 _Evitar_: revisão (é da arte), validação, liberar
 
@@ -263,7 +266,8 @@ veem. O fio é o do **comentário** da escrita (responder, o @nome), sem trecho.
 a qualquer momento; o administrador também apaga o dos outros; o apagar se desfaz. Quem foi chamado com @ ganha o
 **aviso** na bolinha das Produções do topo, que leva ao card com a conversa aberta. Os **novos** são os dos outros desde
 a última vez que a pessoa abriu a conversa daquele card: o balão do cabeçalho sacode e mostra "N novos" (não é a
-bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
+bolinha da etapa), e a conversa abre sozinha. O texto escrito e não enviado continua no campo quando a conversa ou o
+card fecham, até recarregar a página (#645). Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
 _Evitar_: chat, mensagens, comentários do Trello
 
 **Arquivo da conversa**:
@@ -492,7 +496,8 @@ e o rótulo com dois-pontos ("LETTERING: …", "GC: …", "Cartela: …") ficam 
 positivos decididos): o "logo" advérbio fora do parêntese ("LOGO MAIS, NA NOVELA", "logo depois", "logo após",
 "Logo, …"), o termo no meio da fala ("VOLTE LOGO", "FAÇA SUA ASSINATURA", "ela assina o contrato"), a palavra maior
 ("logotipo", "logomarca"), o trecho do tipo arte e o que já tem arte sublinhada. O trecho continua com o tipo dele (o
-`((…))` segue nota de edição); só o pedaço sublinhado vira arte.
+`((…))` segue nota de edição); só o pedaço sublinhado vira arte. Para quem escreve, o balão do Mandar para aprovar diz
+"N trechos parecem arte e não estão sublinhados" (#645), pela mesma regra do tracejado.
 _Evitar_: arte automática, arte sugerida
 
 **Artes a produzir**:
@@ -724,10 +729,13 @@ já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
 
 **Próximo para revisar**:
-O roteiro que o Enviar do editor e a tecla R da fila abrem: o primeiro da fila que pede revisão, que ninguém revisou e
-que nenhuma outra pessoa está com aberto agora. Sem nenhum, volta para a fila. Abrir à mão o roteiro de um colega
+O roteiro que o Enviar do editor e a tecla R da fila abrem: o que pede revisão, que ninguém revisou e que nenhuma outra
+pessoa está com aberto agora. O Enviar vai para o seguinte ao atual, na ordem em que a pessoa via a Fila, e dá a volta no
+fim; o R, na Fila, abre o primeiro. Sem nenhum, volta para a fila. Quem abriu o roteiro com uma busca ou um filtro na Fila
+segue só pelos que via, e quem entrou nele por outra tela não leva a busca de antes (#645). O Enviar abre o próximo só para quem chegou pela Fila: quem
+veio do Hoje ou do card volta para onde estava, e quem abriu por link fica no roteiro. Abrir à mão o roteiro de um colega
 continua livre (é a edição simultânea), com o aviso "Fulana está revisando este roteiro.".
-_Evitar_: seguinte (a seta que anda pela fila, sem pular ninguém)
+_Evitar_: "o seguinte" sozinho (é o da seta, que anda pela fila sem pular ninguém)
 
 **Pendência** (do roteiro):
 Algo que impede ou pede atenção antes do envio (sem data, claquete repetida…; o editor não é pendência, é da Pauta); algumas são dispensáveis.
@@ -2182,7 +2190,9 @@ _Evitar_: versão editada, versão pronta (a pronta é a arte)
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
 ocupa a tela toda. A tela de Produções, a Pauta, os Filmes e o card da Agenda abrem nele (#171); as
-Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista.
+Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista. No celular, o
+voltar do aparelho fecha o que está por cima, um por gesto (o balão, a conversa, a linha do tempo, o card), e só sem
+card aberto sai da tela (#645). No computador, o voltar do navegador troca de tela.
 
 **Card aberto universal** (#233):
 O card aberto de uma Produção, o mesmo na Pauta (cada linha abre o card dela; o card não troca de praça) e nas Produções, no lugar da ficha da claquete e do card aberto de antes. No computador, 1060 px em duas
@@ -2216,6 +2226,16 @@ _Evitar_: ficha do card no Trello (a de antes), balão do card
 A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para voltar: a frase do que aconteceu, o
 "Desfazer" sublinhado e o × que fecha. Uma só em todas as telas (#171), por cima do card aberto, com o prazo de 8 s
 em toda parte e o trilho do tempo, um fio claro que encolhe até o fim.
+O Enviar da revisão, o Mandar para aprovar e o Reprovar também se desfazem (#645). A caixinha continua à vista na tela
+seguinte, uma por roteiro, e o Desfazer leva de volta ao roteiro dela. O Enviar espera no servidor
+(`servidor/envio-segurado.mjs`): nada vai ao Trello nem à Produção antes do prazo, e fechar a aba não perde o envio. Vai
+o roteiro da hora do Enviar; o que alguém mexe na espera desce para o card depois, como em todo roteiro já enviado. A
+versão nova que chega na espera herda o card da anterior, e as artes dela descem para ele. Se o servidor cai no meio do
+envio, do Aprovar ou do reenvio, o roteiro volta à Fila com o aviso, e enviar de novo completa o mesmo card; sem saber se
+o card nasceu, a Fila manda conferir no Trello. Sem rede, o Desfazer tenta de novo até o fim do prazo. Quando a resposta
+do Enviar, do Mandar ou do Reprovar se perde, a tela pergunta ao servidor como ficou e, sem conseguir, diz que não sabe. O
+Mandar para aprovar e o Reprovar valem na hora, e o Desfazer tira o passo (só quem fez, e só enquanto é o último). O
+Aprovar não tem Desfazer: a Produção já nasceu.
 _Evitar_: toast, snackbar
 _Evitar_: modal, popup
 

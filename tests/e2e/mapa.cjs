@@ -37,7 +37,7 @@ const TELAS = {
   },
   card: {
     fontes: ui(
-      'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
+      'ProducaoAberta', 'CardAberto', 'voltarFecha', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
       'LinhaDoTempoDoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao', 'useDicasNoCard',
       'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'MarcaDoPalpite', 'marcaDoPalpite', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
     ),
@@ -48,7 +48,7 @@ const TELAS = {
   },
   revisao: {
     fontes: ui(
-      'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'PerguntaDaLiberacao', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'ondaDaArte', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
+      'TelaEditor', 'desfazerOMandar', 'InformacoesDaRevisao', 'Comparar', 'PerguntaDaLiberacao', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'ondaDaArte', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
       'redatorDaRevisao', 'sugestoesDaRevisao', 'trocaDoRoteiro', 'trocaDaFolha', 'versoesMontadas', 'VisorDocx', 'VisorOriginal', 'VisorPdf', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'LinkQuebrado',
       'linkQuebrado', 'gradeDosPontos', 'pontosDaFolha', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/tour/']),
@@ -60,7 +60,7 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'Dock', 'porCima', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'BotaoNovoRoteiro', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'comentariosDoRoteiro', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
+      'TelaDeEscrita', 'desfazerOMandar', 'Dock', 'porCima', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'BotaoNovoRoteiro', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'comentariosDoRoteiro', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [
@@ -138,11 +138,11 @@ const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
  */
 const COMUNS = ui(
   'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
-  'icones', 'msDoToken', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'Presentes', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'teclasDaComposicao', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
+  'icones', 'msDoToken', 'noPe', 'pecas', 'Claquete', 'ponteiros', 'prenderOTab', 'Presentes', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'teclasDaComposicao', 'telasSobDemanda', 'TextoDaBolinha', 'topoQueVolta', 'TituloDaPagina', 'tituloDaPagina', 'util', 'vagas', 'volta',
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
-const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs', 'dia.cjs', 'meio-dia.cjs'];
+const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs', 'em-partes.cjs', 'dia.cjs', 'meio-dia.cjs', 'no-pe.cjs'];
 const PRIMEIRA_DA_AJUDA = { 'chegar.cjs': 'abrir-o-card' };
 
 /** Os arquivos que são só de uma bateria (a conferência que ela chama): mexeu neles, roda a bateria. */

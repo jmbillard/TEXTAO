@@ -9,7 +9,7 @@ import { comoDuracao } from './tempoDaChamada';
 import { textoDoTrecho } from './trecho';
 import type { NoJSON } from './tipos';
 
-export type AvisoDoMandar = { id: 'tempo'; segundos: number; duracao: number } | { id: 'igual'; claquete: string } | { id: 'comentarios'; n: number };
+export type AvisoDoMandar = { id: 'tempo'; segundos: number; duracao: number } | { id: 'igual'; claquete: string } | { id: 'comentarios'; n: number } | { id: 'parece-arte'; n: number };
 
 /** Os palpites que o "Confirmar todos" confirma: quantos tipos de trecho e a duração lida do texto (null sem ela). */
 export interface PalpitesDoMandar {
@@ -47,6 +47,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * @param segundos o tempo da chamada (`tempoDaChamada`)
  * @param duracao a duração da claquete, a escolhida ou a lida do texto (`duracaoDaChamada`)
  * @param tiposEmPalpite quantos trechos estão em palpite (`trechosEmPalpite`)
+ * @param parecemArte quantos palpites de arte ninguém confirmou nem recusou (`palpitesDeArteNoDoc`)
  * @param igualA a claquete de onde o texto veio ("a partir do último"), quando ele ainda está igual
  */
 export function resumoDoMandar(e: {
@@ -56,6 +57,7 @@ export function resumoDoMandar(e: {
   duracao: { seg: number; palpite: boolean } | null;
   comentariosAbertos: number;
   tiposEmPalpite: number;
+  parecemArte?: number;
   igualA: string | null;
 }): ResumoDoMandar {
   const vazios = e.campos.filter((c) => !c.feito).map((c) => c.id);
@@ -66,6 +68,7 @@ export function resumoDoMandar(e: {
   if (e.duracao && e.segundos > e.duracao.seg) avisos.push({ id: 'tempo', segundos: e.segundos, duracao: e.duracao.seg });
   if (e.igualA) avisos.push({ id: 'igual', claquete: e.igualA });
   if (e.comentariosAbertos > 0) avisos.push({ id: 'comentarios', n: e.comentariosAbertos });
+  if (e.parecemArte) avisos.push({ id: 'parece-arte', n: e.parecemArte });
   const duracaoEmPalpite = e.duracao?.palpite ? e.duracao.seg : null;
   const palpites = e.tiposEmPalpite > 0 || duracaoEmPalpite !== null ? { tipos: e.tiposEmPalpite, duracao: duracaoEmPalpite } : null;
   // P2: a arte sem tipo só avisa (Jean, 20/12: "Só avisar")
