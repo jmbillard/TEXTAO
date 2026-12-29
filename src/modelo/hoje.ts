@@ -795,8 +795,8 @@ export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraD
     const id = nomeComparavel(f.servico).toLowerCase() === 'trello' ? 'trello' : 'teable';
     if (linhas.some((i) => i.id === id)) continue;
     const doTrello = id === 'trello';
-    linhas.push({ id, titulo: `${doTrello ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: f.desde || null, ir: { t: 'configuracao', pagina: doTrello ? 'trello' : 'sistema' }, ver: doTrello ? 'Ver o Trello e praças na Configuração' : 'Ver o Sistema na Configuração' });
+    linhas.push({ id, titulo: `${doTrello ? 'Trello' : 'Banco de dados'} fora do ar`, estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: f.desde || null, ir: { t: 'configuracao', pagina: doTrello ? 'trello' : 'sistema' }, ver: doTrello ? 'Ver o Trello e praças na Configuração' : 'Ver o Sistema na Configuração' });
   }
-  if (recusados.length) linhas.push({ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: recusados.length, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: recusados.map((r) => r.item), claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' });
+  if (recusados.length) linhas.push({ id: 'recusados', titulo: 'Cadastros recusados', estado: 'falta', n: recusados.length, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: recusados.map((r) => r.item), claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' });
   return linhas;
 }

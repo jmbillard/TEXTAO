@@ -269,11 +269,11 @@ async function recusados(b) {
 
     registros.KEY_atracoes.push({ id: 'recKeyDeOutra', fields: { key: 'SHOW', atracoes: [] } });
     await chefe('/cadastros/atracoes', { nome: 'Show Inventado de Nome Bem Comprido', keys: ['SHOW'], categoria: 'SHOWS' });
-    await conferir(1, 'Recusados pelo Teable 1 cadastro a key SHOW, da atração Show Inventado de Nome Bem Comprido Ver →');
+    await conferir(1, 'Cadastros recusados 1 cadastro a key SHOW, da atração Show Inventado de Nome Bem Comprido Ver →');
     // o redator que só o Teable tem; a key dele espera por ele e não entra na conta
     registros.redatores.push({ id: 'recRedDeLa', fields: { redator: 'Rui Campos' } });
     await chefe('/cadastros/redatores', { nome: 'Rui Campos' });
-    await conferir(2, 'Recusados pelo Teable 2 cadastros a key SHOW, da atração Show Inventado de Nome Bem Comprido, o redator Rui Campos Ver →');
+    await conferir(2, 'Cadastros recusados 2 cadastros a key SHOW, da atração Show Inventado de Nome Bem Comprido, o redator Rui Campos Ver →');
 
     const { ctx, p, erros } = await abrir(b, s);
     await p.locator('[data-resumo="recusados"]').getByRole('button', { name: 'Ver o Sistema na Configuração' }).click();

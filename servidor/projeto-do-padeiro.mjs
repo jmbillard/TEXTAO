@@ -122,14 +122,17 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
   async function teable(env, metodo, caminho, corpo) {
     const url = String(env.TEABLE_URL ?? '').trim().replace(/\/+$/, '');
     const token = String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim();
-    if (!url || !token) throw new Error('o Teable não está configurado');
+    if (!url || !token) throw new Error('o banco de dados não está configurado');
     const r = await buscar(`${url}/api${caminho}`, {
       method: metodo,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) throw new Error(`HTTP ${r.status}${r.status === 401 || r.status === 403 ? ': o token do Teable não tem permissão' : ''}`);
+    if (!r.ok) {
+      console.warn(`[padeiro] o Teable respondeu HTTP ${r.status}`);
+      throw new Error(r.status === 401 || r.status === 403 ? 'o PROMeiro não tem permissão para gravar no banco de dados' : 'o banco de dados não aceitou');
+    }
     return r.json().catch(() => ({}));
   }
   const idDaTabela = (env, nome) => String(env.tabelas?.[nome]?.id ?? '');
@@ -140,7 +143,7 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
     if (!tabela) return 'a tabela projetos não está na base';
     try {
       const r = await teable(env, 'POST', `/table/${encodeURIComponent(tabela)}/record`, { fieldKeyType: 'name', typecast: true, records: [{ fields: linhaDoProjeto(envio) }] });
-      return r?.records?.[0]?.id ? '' : 'o Teable não devolveu a linha';
+      return r?.records?.[0]?.id ? '' : 'o banco de dados não devolveu a linha';
     } catch (e) {
       return motivo(e);
     }
@@ -163,7 +166,7 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
     if (!tabela || !trello?.producaoDosCards) return 'a produção da arte não está configurada';
     const base = String(env.TEABLE_PG_ESQUEMA ?? '').trim();
     if (!base || env.tabelas?.ARTE_producao?.esquema !== base) return 'a produção da arte não está na base do PROMeiro';
-    if (!String(env.TEABLE_URL ?? '').trim() || !String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim()) return 'o Teable não está configurado';
+    if (!String(env.TEABLE_URL ?? '').trim() || !String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim()) return 'o banco de dados não está configurado';
     const linha = ((await trello.producaoDosCards([cardId])) ?? []).find((l) => l.card === cardId);
     if (!linha) return 'fora';
     const antes = Array.isArray(linha.inteira?.atracao) ? linha.inteira.atracao : typeof linha.inteira?.atracao === 'string' ? JSON.parse(linha.inteira.atracao || '[]') : [];

@@ -153,8 +153,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       signal: AbortSignal.timeout(15_000),
     });
     if (!r.ok) {
-      const msg = (await r.text().catch(() => '')).slice(0, 200);
-      throw Object.assign(new Error(r.status === 403 || r.status === 401 ? 'O token do Teable não tem permissão para gravar nesta tabela.' : `O Teable respondeu ${r.status}: ${msg}`), { status: 422 });
+      console.warn(`[cadastros] o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+      throw Object.assign(new Error(r.status === 403 || r.status === 401 ? 'O PROMeiro não tem permissão para gravar neste cadastro. Fale com o administrador.' : 'O banco de dados não aceitou a mudança. Tente de novo em instantes.'), { status: 422 });
     }
     return r.status === 204 ? {} : r.json().catch(() => ({}));
   }
@@ -179,7 +179,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     if (doPROMeiro) return doPROMeiro.criar(tabela, fields);
     const r = await teable('POST', `/table/${encodeURIComponent(tabela)}/record`, { fieldKeyType: 'name', typecast: true, records: [{ fields }] });
     const rec = r.records?.[0];
-    if (!rec?.id) throw Object.assign(new Error('O Teable não devolveu o registro criado.'), { status: 422 });
+    if (!rec?.id) throw Object.assign(new Error('O banco de dados não devolveu o registro criado.'), { status: 422 });
     return rec;
   }
   const mudarRegistro = (tabela, id, fields) =>
@@ -501,7 +501,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       const atual = await ler();
       const a = atual.atracoes.find((x) => x.id === id);
       exigir(a, 'Esta atração não está mais nos cadastros.');
-      exigir(temAcervo, 'A tabela de atrações do Teable não tem a coluna do acervo.');
+      exigir(temAcervo, 'A tabela de atrações não tem a coluna do acervo. Fale com o administrador.');
       await mudarRegistro(t.atracoes, id, { acervo: OPCOES_DO_ACERVO[qual] });
       await depois();
       return { id, nome: a.nome, acervo: qual };

@@ -142,7 +142,7 @@ describe('a falha no meio', () => {
     const { chefe, teable, ligadoA, da } = await comServidor();
     teable.estado.falhar = (metodo: string, caminho: string) => metodo === 'PATCH' && caminho === TABELA('exibicoes');
     const r = await corpoDe<{ erro: string }>(await juntar(chefe), 502);
-    expect(r.erro).toMatch(/^Parei ao passar as artes, as keys, as regras e as ligações: o Teable respondeu 500 em exibicoes\./);
+    expect(r.erro).toMatch(/^Parei ao passar as artes, as keys, as regras e as ligações: o banco de dados não respondeu, tente de novo em instantes\./);
     expect(ligadoA(da('ARTES_acervo', 'recArte2')!.fields.atracao)).toEqual(['recAtr2']);
     expect(ligadoA(da('KEY_atracoes', 'recKey2')!.fields.atracoes)).toEqual(['recAtr2']);
     expect(ligadoA(da('ARTE_producao', 'recProd2')!.fields.atracao)).toEqual(['recAtr2']);

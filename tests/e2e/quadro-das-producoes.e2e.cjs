@@ -2060,6 +2060,61 @@ async function osAcertosDaRevisao() {
       assert.deepEqual(erros, []);
       await ctx.close();
     }
+    // a Lista com nome comprido, pôster e de nenhum a cinco designers por linha
+    for (const [onde, contexto] of [['celular', CELULAR], ['tablet', { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }]]) {
+      const { ctx, p, erros } = await abrirAjustado(contexto);
+      const POSTER = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="46" height="69"/>';
+      const GENTE = [[], ['Lia Motta', 'Bruno Reis'], ['Lia Motta', 'Bruno Reis', 'Caio Dias'], ['Lia Motta', 'Bruno Reis', 'Caio Dias', 'Duda Melo', 'Enzo Sá']];
+      await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+        const res = await r.fetch();
+        const json = ajustar(await res.json(), true);
+        const cards = json.blocos.flatMap((b) => Object.values(b.colunas).flat());
+        cards.forEach((c, i) => Object.assign(c, { designers: GENTE[i % GENTE.length] }, c.claquete === CLAQUETE ? { poster: POSTER, filme: true } : {}));
+        await r.fulfill({ response: res, json });
+      });
+      await p.reload();
+      await pronto(p);
+      await lista(p, (l) => l.tap());
+      if (onde === 'celular') {
+        const selos = await p.locator('.prod-card.leve .prod-leve-sigla').evaluateAll((es) => es.filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().right)));
+        assert.ok(selos.length > 3 && Math.max(...selos) - Math.min(...selos) <= 1, `celular: o selo da praça na mesma coluna (${selos})`);
+      } else {
+        const { linhas, larguras } = await p.locator('.prod-card.leve', { hasText: 'Copa dos Campeões' }).evaluate((card) => {
+          const e = card.querySelector('.prod-claquete');
+          const larguras = [card, ...card.children, e].map((x) => `${x.classList[0]} ${Math.round(x.getBoundingClientRect().width)}`);
+          return { linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), larguras };
+        });
+        assert.ok(linhas <= 3, `tablet: o nome comprido com pôster não passa de três linhas (${linhas}; ${larguras.join(', ')})`);
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    // no tablet o nome vai até duas linhas, com o inteiro na dica; no computador ele quebra quanto precisar
+    for (const [onde, contexto, clicar] of [['tablet', { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, (l) => l.tap()], ['computador', COMPUTADOR, (l) => l.click()]]) {
+      const { ctx, p, erros } = await abrirAjustado(contexto);
+      await clicar(p.locator('.prod-card', { hasText: 'Copa dos Campeões' }).locator('.prod-claquete'));
+      const painel = p.getByRole('dialog');
+      if (onde === 'tablet') {
+        await painel.locator('.botao-de-incluir', { hasText: '+ arte' }).tap();
+        await painel.locator('.pa-nova-arte-campo input').fill('VINHETA DE ABERTURA');
+        await painel.locator('.pa-nova-arte-campo input').press('Enter');
+      }
+      const medir = async (t) => {
+        const b = painel.locator('.pa-arte .txt b').filter({ hasText: t }).first();
+        await b.waitFor();
+        await assentou(p);
+        return b.evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1, dica: e.getAttribute('data-dica') ?? e.getAttribute('title') }));
+      };
+      const curto = await medir('VINHETA DE ABERTURA');
+      const longo = await medir('GRANDE FINAL');
+      if (onde === 'tablet') {
+        const soOCurto = await medir(/^VINHETA DE ABERTURA$/);
+        assert.ok(!soOCurto.corta && soOCurto.linhas <= 2, `tablet: o nome da arte aparece inteiro (${JSON.stringify(soOCurto)})`);
+        assert.deepEqual({ linhas: longo.linhas, dica: longo.dica }, { linhas: 2, dica: ARTE }, `tablet: o nome comprido em duas linhas, com o inteiro na dica`);
+      } else assert.ok(!longo.corta && !curto.corta, `computador: o nome da arte inteiro (${JSON.stringify({ curto, longo })})`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
     {
       const { ctx, p, erros } = await abrirAjustado({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }, { email: CHEFE });
       await p.getByRole('radio', { name: 'Kanban' }).first().tap();
@@ -2085,6 +2140,22 @@ async function osAcertosDaRevisao() {
       await p.locator('input:focus, [role="listbox"]').first().waitFor();
       await assentou(p);
       assert.equal(await p.getByRole('button', { name: 'Desligar a atração' }).count() + (await p.getByText('Desligar a atração').count()), 0, 'o filme sem sessão não oferece desligar a atração que ele não tem');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    // o desfazer do "Cadastrar «nome»" no filme sem sessão volta a "sem atração escolhida" (null), e não a desligada ('')
+    {
+      const { ctx, p, erros } = await abrirAjustado(COMPUTADOR);
+      const pedidos = [];
+      p.on('request', (r) => r.url().endsWith('/api/producoes/atracao') && pedidos.push(r.postDataJSON().atracao));
+      await p.locator('.prod-card', { hasText: 'Show da Noite' }).locator('.prod-claquete').click();
+      await p.getByRole('dialog').locator('.cu-cab-atracao button:not([disabled])').first().click();
+      await p.locator('input:focus').fill('Farol Aceso');
+      await p.getByRole('option', { name: 'Cadastrar «Farol Aceso»' }).click();
+      await p.getByRole('button', { name: 'Cadastrar e ligar' }).click();
+      await p.locator('.desfazer', { hasText: 'Farol Aceso cadastrada' }).getByRole('button', { name: 'Desfazer' }).click();
+      await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
+      assert.deepEqual(pedidos, ['Farol Aceso', null]);
       assert.deepEqual(erros, []);
       await ctx.close();
     }

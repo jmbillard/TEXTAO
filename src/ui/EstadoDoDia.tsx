@@ -73,7 +73,7 @@ export function EstadoDoDia({ dados, gravacao, desfazer }: { dados: DiaDaEscala;
                 {h.desfeitaEm && ` · desfeita ${quando(h.desfeitaEm)}`}
               </li>
             ))}
-            {pub && noTeable?.ligada && noTeable.gravadoEm && !noTeable.erro && <li>gravada no Teable {quando(noTeable.gravadoEm)}</li>}
+            {pub && noTeable?.ligada && noTeable.gravadoEm && !noTeable.erro && <li>gravada no banco de dados {quando(noTeable.gravadoEm)}</li>}
           </ol>
           {pub && desfazer && (
             <button type="button" className="botao-texto" onClick={() => (setAberto(false), desfazer())}>

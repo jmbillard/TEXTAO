@@ -40,7 +40,7 @@ describe('os nomes que a pauta não reconhece', () => {
   it('sem o endereço do Teable, diz onde mudar; sem a permissão, sem o ignorar', () => {
     montar({ nomes: NOMES, teable: '' });
     expect(caixa.querySelector('a.cfg-no-teable')).toBeNull();
-    expect(caixa.textContent).toContain('na tabela dos editores do Teable');
+    expect(caixa.textContent).toContain('na tabela dos editores');
     expect(caixa.querySelector('button')).toBeNull();
   });
 

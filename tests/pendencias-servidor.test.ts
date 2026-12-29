@@ -322,8 +322,8 @@ describe('os Resolvidos das Pendências', () => {
     expect((await s.post('/api/pendencias/apagar', { producao: semCard, fica: null })).status).toBe(200);
     const linhaSaiu = (await s.ler()).itens.resolvidos[0];
     await passarDoPrazo(s, semCard);
-    expect((await passoDe(s, linhaSaiu.id))!.itens[0].naoDesfaz).toBe('A linha já saiu do Teable: o desfazer passou do prazo.');
-    expect(await (await desfazer(s, linhaSaiu)).json()).toEqual({ erro: 'Não desfiz. A linha já saiu do Teable: o desfazer passou do prazo.' });
+    expect((await passoDe(s, linhaSaiu.id))!.itens[0].naoDesfaz).toBe('A linha já foi apagada do banco de dados: o desfazer passou do prazo.');
+    expect(await (await desfazer(s, linhaSaiu)).json()).toEqual({ erro: 'Não desfiz. A linha já foi apagada do banco de dados: o desfazer passou do prazo.' });
     // o card que saiu do Trello e já foi recriado (o registro marca o apagar como recriado)
     const { sai, passo } = await apagar(s);
     await passarDoPrazo(s, sai.producao!);
@@ -616,7 +616,7 @@ describe('a Manutenção das Pendências', () => {
     expect(r.status).toBe(200);
     expect(await avisos(s)).toEqual([]);
     const passo = await ultimoPasso(s);
-    expect(passo).toMatchObject({ lista: 'manutencao', texto: 'Sem Card Fictício 22/12 SP: a linha fica no Teable', itens: [{ verbo: 'Voltar a avisar', naoDesfaz: null }] });
+    expect(passo).toMatchObject({ lista: 'manutencao', texto: 'Sem Card Fictício 22/12 SP: a linha fica no banco de dados', itens: [{ verbo: 'Voltar a avisar', naoDesfaz: null }] });
     expect((await desfazer(s, passo)).status).toBe(200);
     expect((await avisos(s)).map((a) => a.id)).toEqual([`apagar:${sem}`]);
     expect((await s.post('/api/pendencias/deixar-no-teable', { producao: await idDoRegistro(s, 'recTres') })).status).toBe(409);

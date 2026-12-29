@@ -101,12 +101,12 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
   let banco = null;
   async function sql(texto, params = []) {
     if (consultar) return consultar(texto, params);
-    if (!env.TEABLE_PG_URL) throw new RecusaDoFilme(503, 'O PROMeiro está sem o Postgres do Teable.');
+    if (!env.TEABLE_PG_URL) throw new RecusaDoFilme(503, 'O PROMeiro está sem o banco de dados dos filmes. Fale com o administrador.');
     banco ??= await abrirPg(env.TEABLE_PG_URL);
     return (await banco.query(texto, params)).rows;
   }
   const ligado = () => {
-    if (!t.filmes || !teable.filmes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela filmes do Teable.');
+    if (!t.filmes || !teable.filmes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela dos filmes. Fale com o administrador.');
   };
 
   /** O filme do cadastro, ou a recusa 404. */
@@ -138,7 +138,8 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
     try {
       return await f();
     } catch (e) {
-      throw new RecusaDoFilme(502, `O Teable não recebeu ${oque}: ${e instanceof Error ? e.message : e}`);
+      console.warn(`[filmes] o Teable não recebeu ${oque}: ${e instanceof Error ? e.message : e}`);
+      throw new RecusaDoFilme(502, `O banco de dados não recebeu ${oque}. Tente de novo em instantes.`);
     }
   }
 
@@ -209,7 +210,8 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
     try {
       origem = (await posterNoTeable(id, filme.titulo, { mime, dados })) || origem;
     } catch (e) {
-      aviso = `O Teable não recebeu o pôster (${e instanceof Error ? e.message : e}): ficou só no PROMeiro.`;
+      console.warn(`[filmes] o Teable não recebeu o pôster: ${e instanceof Error ? e.message : e}`);
+      aviso = 'O banco de dados não recebeu o pôster: ficou só no PROMeiro. Tente enviar de novo em instantes.';
     }
     anexos.guardarPoster(id, { mime, dados, origem });
     const mudanca = historico.anotar({ filme: id, campo: 'poster', antes: anterior ? 'pôster' : '', depois: desfazendo ? 'o de antes' : 'pôster', poster: anterior }, eu);
@@ -226,7 +228,8 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
     try {
       await trello.teableAtualizar(teable.filmes, id, { poster: [] });
     } catch (e) {
-      aviso = `O Teable não tirou o pôster (${e instanceof Error ? e.message : e}).`;
+      console.warn(`[filmes] o Teable não tirou o pôster: ${e instanceof Error ? e.message : e}`);
+      aviso = 'O pôster saiu do PROMeiro, mas continua no banco de dados. Fale com o administrador.';
     }
     anexos.tirarPoster(id);
     return { mudanca: historico.anotar({ filme: id, campo: 'poster', antes: 'pôster', depois: '' }, eu), aviso };
@@ -241,10 +244,10 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
    */
   async function trocarFilmeDaExibicao(exibicaoId, filmeId, eu) {
     ligado();
-    if (!t.exibicoes || !teable.exibicoes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela exibicoes do Teable.');
-    if (!DA_EXIBICAO.test(String(exibicaoId ?? ''))) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
+    if (!t.exibicoes || !teable.exibicoes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela das exibições. Fale com o administrador.');
+    if (!DA_EXIBICAO.test(String(exibicaoId ?? ''))) throw new RecusaDoFilme(404, 'Esta exibição não está no banco de dados.');
     const e = (await sql(`SELECT "__id", "filme", "card_ID", "link", "exibicao", "sessao", "data_de_exibicao", "inedito" FROM ${t.exibicoes} WHERE "__id" = $1`, [exibicaoId])).find((x) => String(x.__id) === exibicaoId);
-    if (!e) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
+    if (!e) throw new RecusaDoFilme(404, 'Esta exibição não está no banco de dados.');
     const novo = await umFilme(filmeId).catch(() => {
       throw new RecusaDoFilme(400, 'Escolha um filme do cadastro.');
     });

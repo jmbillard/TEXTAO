@@ -289,14 +289,14 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
         ) : (
           <>
             <p className="cor-linha">
-              A pauta inteira, lida do Teable. O padrão das versões é uma letra
+              A pauta inteira. O padrão das versões é uma letra
               por versão, maiúscula, entre parênteses, no fim da claquete: (A)
               amanhã, (H) hoje, (N) nesta, (P) próxima, (D) dia, (M) mês, e
               os códigos inteiros, como (MNT) e (PRO). Os códigos que valem estão
               na Configuração › Edição. Só o código muda; o resto da claquete
               fica como está.
               {podeAplicar &&
-                " Marque as que quer e aplique: o PROMeiro grava no Teable e guarda o valor antigo, para desfazer."}
+                " Marque as que quer e aplique: o PROMeiro grava na pauta e guarda o valor antigo, para desfazer."}
             </p>
             {escrita && !escrita.pode && (
               <p className="cor-aviso" role="note">
@@ -932,7 +932,7 @@ function Grupo({
                           <span
                             className="cor-etiqueta"
                             data-motivo="key"
-                            title="A fórmula da key no Teable ainda não entende o (M): gravar mudaria a key da linha."
+                            title="A fórmula da key na pauta ainda não entende o (M): gravar mudaria a key da linha."
                           >
                             espera a key nova
                           </span>
@@ -1017,7 +1017,7 @@ function Registro({
       icone="historico"
       titulo="Correções aplicadas"
       conta={dados ? { n: total, rotulo: plural(total, "correção", "correções") } : undefined}
-      ajuda={`O registro de cada correção gravada no Teable: o que era, o que ficou, quem aplicou e quando.${celular ? "" : " Desfazer grava o valor antigo de volta, se a linha não mudou desde então; numa junção de atrações, recria a ficha que saiu e religa as artes."}`}
+      ajuda={`O registro de cada correção gravada: o que era, o que ficou, quem aplicou e quando.${celular ? "" : " Desfazer grava o valor antigo de volta, se a linha não mudou desde então; numa junção de atrações, recria a ficha que saiu e religa as artes."}`}
       resumo="o que mudou, quem aplicou e quando"
     >
       <NadaNaSecao termo={termo} onde="nas Correções aplicadas" nada={!falha && buscou && !total} />

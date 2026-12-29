@@ -35,11 +35,11 @@ const mudouDepois = (atual, vista) => !!(hora(atual) && hora(vista) && Date.pars
 /** Por que uma correção não foi aplicada ou desfeita, na tela. */
 export const TEXTOS = {
   mudou: 'A linha mudou desde a proposta: leia a pauta de novo.',
-  'mudou-desde-entao': 'A linha mudou desde então no Teable: o valor antigo não foi gravado de volta.',
-  sumiu: 'A linha não existe mais na pauta do Teable.',
-  key: 'Espera a fórmula nova da key no Teable, que ainda não entende o (M).',
+  'mudou-desde-entao': 'A linha mudou desde então na pauta: o valor antigo não foi gravado de volta.',
+  sumiu: 'A linha não existe mais na pauta.',
+  key: 'Espera a fórmula nova da key na pauta, que ainda não entende o (M).',
   base: 'A tabela da pauta não está na base do PROMeiro: a correção só mostra as propostas.',
-  teable: 'O Teable não está configurado para gravar (o endereço e o token).',
+  teable: 'O PROMeiro não está configurado para gravar na pauta. Fale com o administrador.',
 };
 /** As letras com acento e sem ele, na mesma ordem (o Postgres do Teable pode não ter a extensão unaccent). */
 const ACENTOS = 'áàâãäéèêëíìîïóòôõöúùûüÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜ';
@@ -139,7 +139,10 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
       signal: AbortSignal.timeout(15_000),
     });
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão para gravar na pauta' : `o Teable respondeu ${r.status}`);
+    if (!r.ok) {
+      console.warn(`[correcoes] o Teable respondeu ${r.status}`);
+      throw new Error(r.status === 401 || r.status === 403 ? 'o PROMeiro não tem permissão para gravar na pauta, fale com o administrador' : 'o banco de dados não respondeu, tente de novo em instantes');
+    }
     return r.json().catch(() => ({}));
   }
   const gravarClaquete = (registro, claquete) => pedir('PATCH', registro, { fieldKeyType: 'name', typecast: true, record: { fields: { claquete } } });
@@ -188,7 +191,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
         certas.push({ id: pedida.id, registro: id, de: p.de, para: p.para });
       } catch (e) {
         console.warn(`[correcoes] não gravei ${pedida.id}: ${e instanceof Error ? e.message : e}`);
-        falha('erro', `Não gravei no Teable: ${e instanceof Error ? e.message : e}.`);
+        falha('erro', `Não gravei na pauta: ${e instanceof Error ? e.message : e}.`);
       }
     }
     return { certas, falhas };

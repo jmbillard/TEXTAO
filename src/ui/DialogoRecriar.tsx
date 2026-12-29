@@ -55,7 +55,7 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
       ) : (
         <>
           <p className="dica">
-            <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
+            <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o banco de dados sabem. Nada é lido do Trello.
           </p>
           <h3 className="recriar-sub">O que volta</h3>
           <table className="recriar-efeitos">
@@ -123,7 +123,7 @@ function ResultadoDoRecriar({ recriado, codigo, claquete, fechar }: { recriado: 
       </p>
       <ul className="recriar-feito">
         <li>O card novo está na entrada{recriado.comentou ? `, e o card …${codigoDoCard(recriado.fica)} ganhou o comentário.` : '.'}</li>
-        <li>{recriado.linha ? 'A linha da produção do card novo está no Teable.' : 'Sem a linha da produção do card novo: ela aparece quando o n8n ler o card.'}</li>
+        <li>{recriado.linha ? 'A linha da produção do card novo está gravada.' : 'Sem a linha da produção do card novo: ela aparece quando o n8n ler o card.'}</li>
         <li>
           {recriado.religadas
             ? `${plural(recriado.religadas, 'arte do acervo voltou', 'artes do acervo voltaram')} para o card novo.`

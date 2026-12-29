@@ -227,7 +227,7 @@ export function FormDaIlha({ estado, desenho, fechar }: { estado: EstadoDasIlhas
           <input className="entrada-cad" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="opcional" disabled={!pode} />
         </label>
         <p className="efeito">
-          Fica no PROMeiro, não vai ao Teable nem ao Trello.
+          Fica no PROMeiro, não vai ao Trello.
           {!pode && <> <b>Só quem tem a permissão das ilhas cadastra.</b></>}
         </p>
         <div className="acoes">

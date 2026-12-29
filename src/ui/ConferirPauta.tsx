@@ -69,7 +69,7 @@ export function ConferirODia({ dados, posicoes, xaras, recado, hoje, publicando,
   const n = c.paraOlhar.length;
   const semGrupo = !n && !c.soParaSaber.length && !c.conferidas.length;
   const nome = dados.dia === diaVizinho(hoje, 1) ? 'amanhã' : dados.dia === hoje ? 'hoje' : diaMes(dados.dia);
-  const ondeVai = dados.noTeable?.ligada ? ', e o dia vai para o Teable' : temConector('teable') ? ', junto com o que vem do Teable' : '';
+  const ondeVai = dados.noTeable?.ligada ? ', e o dia vai para o banco de dados' : temConector('teable') ? ', junto com o que vem da planilha' : '';
   // o nome da pessoa como na posição; onde a dúvida é o próprio nome, ele fica como foi escrito
   const comNomeCurto = (p: Pendencia, texto: string) => (p.tipo.startsWith('Nome ') ? texto : ps.reduce((t, { editor }) => (editor.trim() ? t.replaceAll(editor.trim(), nomeNoDia(editor, xaras)) : t), texto));
   const grupo = (titulo: string, itens: readonly Pendencia[], qual: 'olhar' | 'saber' | 'conferida') =>
@@ -184,7 +184,7 @@ export function DiaPublicado({ dados, posicoes, xaras, recado, voltar, desfazer,
     resumoDoDia(ps, dados.dia, recado),
     semEditor > 0 && `${plural(semEditor, 'claquete', 'claquetes')} ainda sem editor`,
     !!pub?.pendencias && `${plural(pub.pendencias, 'pendência ficou', 'pendências ficaram')} para olhar`,
-    teable?.gravadoEm && !teable.erro && `gravada no Teable às ${hora(teable.gravadoEm)}`,
+    teable?.gravadoEm && !teable.erro && `gravada no banco de dados às ${hora(teable.gravadoEm)}`,
   ].filter(Boolean);
   return (
     <div className="publicada">

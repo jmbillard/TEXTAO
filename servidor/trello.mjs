@@ -525,8 +525,14 @@ export function criarTrello(env, deps = {}) {
       body: JSON.stringify({ typecast: true, records: [{ fields: campos }] }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao gravar em ${tabelaId}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    if (!r.ok) throw await recusaDoBanco(r, `ao gravar em ${tabelaId}`);
     return r.json().catch(() => ({}));
+  }
+
+  /** O erro que a tela lê quando o banco recusa; o que ele respondeu fica no log. */
+  async function recusaDoBanco(r, oque) {
+    console.warn(`[teable] ${r.status} ${oque}: ${String((await r.text?.().catch(() => '')) ?? '').slice(0, 160)}`);
+    return new Error('O banco de dados não aceitou a gravação. Tente de novo em instantes.');
   }
 
   async function teableAtualizar(tabelaId, recId, campos) {
@@ -537,14 +543,14 @@ export function criarTrello(env, deps = {}) {
       body: JSON.stringify({ fieldKeyType: 'name', typecast: true, record: { fields: campos } }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao atualizar ${tabelaId}`);
+    if (!r.ok) throw await recusaDoBanco(r, `ao atualizar ${tabelaId}`);
     return r.json().catch(() => ({}));
   }
 
   /** Muda vários registros de uma vez ([{ id, fields }], pelo nome do campo): o espelho das pastas dos filmes (#315). */
   async function teableAtualizarVarios(tabelaId, registros) {
-    if (!c.teable.url || !c.teable.token) throw new Error('O Teable não está configurado (TEABLE_URL e TEABLE_TOKEN).');
-    if (!tabelaId) throw new Error('sem a tabela no Teable');
+    if (!c.teable.url || !c.teable.token) throw new Error('O banco de dados não está configurado. Fale com o administrador.');
+    if (!tabelaId) throw new Error('O banco de dados não está configurado. Fale com o administrador.');
     if (!registros?.length) return [];
     const r = await buscar(`${c.teable.url}/api/table/${encodeURIComponent(tabelaId)}/record`, {
       method: 'PATCH',
@@ -552,13 +558,13 @@ export function criarTrello(env, deps = {}) {
       body: JSON.stringify({ fieldKeyType: 'name', typecast: true, records: registros }),
       signal: AbortSignal.timeout(30_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao atualizar ${tabelaId}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    if (!r.ok) throw await recusaDoBanco(r, `ao atualizar ${tabelaId}`);
     return r.json().catch(() => ({}));
   }
 
   /** Sobe um arquivo para um campo de anexo do Teable (o pôster no cadastro do filme): o registro volta com o campo. */
   async function teableAnexar(tabelaId, recId, campoId, { nome, tipo, dados }) {
-    if (!c.teable.url || !c.teable.token) throw new Error('O Teable não está configurado (TEABLE_URL e TEABLE_TOKEN).');
+    if (!c.teable.url || !c.teable.token) throw new Error('O banco de dados não está configurado. Fale com o administrador.');
     const form = new FormData();
     form.append('file', new Blob([dados], { type: tipo }), nome);
     const r = await buscar(`${c.teable.url}/api/table/${encodeURIComponent(tabelaId)}/record/${encodeURIComponent(recId)}/${encodeURIComponent(campoId)}/uploadAttachment`, {
@@ -567,7 +573,7 @@ export function criarTrello(env, deps = {}) {
       body: form,
       signal: AbortSignal.timeout(30_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao anexar em ${tabelaId}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    if (!r.ok) throw await recusaDoBanco(r, `ao anexar em ${tabelaId}`);
     return r.json().catch(() => ({}));
   }
 
@@ -1093,7 +1099,7 @@ export function criarTrello(env, deps = {}) {
     const filmeId = (Array.isArray(filme) ? filme[0] : filme)?.id;
     const r = await teableCriar(c.teable.producao, { ...campos, card_ID: card, ...(filmeId ? { filme: { id: filmeId } } : {}) });
     const registro = r?.records?.[0]?.id ?? null;
-    if (!registro) throw new Error('O Teable não devolveu a linha criada.');
+    if (!registro) throw new Error('O banco de dados não devolveu a linha criada.');
     return { registro: String(registro), criada: true };
   }
 
@@ -1105,7 +1111,7 @@ export function criarTrello(env, deps = {}) {
       signal: AbortSignal.timeout(15_000),
     });
     // a linha que já sumiu (o n8n tirou quando o card saiu do Trello) já está como devia
-    if (!r.ok && r.status !== 404) throw new Error(`Teable respondeu ${r.status} ao tirar a linha da produção da arte`);
+    if (!r.ok && r.status !== 404) throw await recusaDoBanco(r, 'ao tirar a linha da produção da arte');
   }
 
   /** Versão nova: artes que faltam no checklist, o roteiro novo anexado, um comentário e a linha do Teable em dia. */

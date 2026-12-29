@@ -168,7 +168,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
     const titulo = tituloDoCadastro(lido.titulo);
     const r = await trello.teableCriar(c.teable.filmes, { titulo, cadastrado_em: agora, ...(ano ? { ano_de_producao: ano } : {}) });
     const rec = r?.records?.[0];
-    if (!rec?.id) throw new Error('o Teable não devolveu o filme novo');
+    if (!rec?.id) throw new Error('o banco de dados não devolveu o filme novo');
     const f = rec.fields ?? {};
     return { id: rec.id, titulo, projeto_win: f['projeto win'] ?? '', projeto_mac: f['projeto mac'] ?? '', output_win: f['output win'] ?? '', output_mac: f['output mac'] ?? '', poster: [], novo: true };
   }

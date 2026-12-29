@@ -853,7 +853,7 @@ async function desfazerNoComputador(navegador, url, tema) {
   await nova.locator('.acoes-imp .botao-texto', { hasText: 'desfazer' }).click();
   await nova.locator('.remover-conferir .botao-texto', { hasText: 'Desfazer' }).click();
   await nova.locator('.nao-voltaram').waitFor();
-  assert.match(await nova.locator('.nao-voltaram').textContent(), /^1 linha não voltou: alguém mexeu nela no Teable depois da importação\. Confira à mão\./);
+  assert.match(await nova.locator('.nao-voltaram').textContent(), /^1 linha não voltou: alguém mexeu nela depois da importação\. Confira à mão\./);
   assert.deepEqual(await nova.locator('.nao-voltaram li').evaluateAll((ls) => ls.map((l) => [...l.children].map((c) => c.textContent).join(' | '))), ['ESTREIA | CRT | continua no acervo']);
   await ficha.locator('.total-acervo', { hasText: '5' }).waitFor();
   await p.locator('.aviso, [role=status]', { hasText: '1 linha não voltou: veja em Importações.' }).first().waitFor();

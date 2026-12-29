@@ -1335,7 +1335,7 @@ export const VITRINE: Record<string, NaVitrine> = {
         />
       ), { largo: true }),
       v('fora do Trello, com a duplicada apagada hoje', () => <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'fora:p3', producao: 'p3', tipo: 'fora', como: 'movido', url: 'https://trello.com/c/ficticio', artes: { entregues: 0, total: 0 }, apagadaHoje: '9ddf' }} acoes={ACOES_DO_AVISO} />, { largo: true }),
-      v('o apagar que parou no Teable', () => (
+      v('o apagar que parou no banco de dados', () => (
         <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'apagar:p4', producao: 'p4', titulo: 'Giro do Bairro 02/12 RJ', praca: 'RJ', codigo: '4186', tipo: 'apagar', por: 'Ana Exemplo', teable: true, trello: false, erro: 'tempo esgotado' }} acoes={ACOES_DO_AVISO} recusa="Parou de novo: tempo esgotado." />
       ), { largo: true }),
       v('o juntar que o Trello não deixou voltar', () => (
@@ -1430,7 +1430,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       ), { largo: true }),
       v('a claquete repetida, sem prazo, com a recusa do servidor', () => (
         <div className="pendencias">
-          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida opcoes={OPCOES_DA_VITRINE} escolher={nada} recusa="O Teable recusou: fora do ar. Nada mudou no PROMeiro." />
+          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida opcoes={OPCOES_DA_VITRINE} escolher={nada} recusa="O banco de dados recusou a mudança. Nada mudou no PROMeiro." />
         </div>
       ), { largo: true }),
     ],
@@ -1836,7 +1836,7 @@ export const VITRINE: Record<string, NaVitrine> = {
 
   // ---------------------------------------------------------------- avisos
   CartaoDeAviso: { grupo: 'avisos', variacoes: [v('o recado', () => <CartaoDeAviso rotulo="Recado do dia">A ilha 3 fica fechada à tarde.</CartaoDeAviso>, { largo: true })] },
-  FalhaDaLeitura: { grupo: 'avisos', variacoes: [v('a Fila', () => <FalhaDaLeitura tentar={() => {}}>Não deu para ler a Fila.</FalhaDaLeitura>), v('o erro do servidor', () => <FalhaDaLeitura tentar={() => {}}>O Teable não respondeu. A Pauta volta quando ele voltar.</FalhaDaLeitura>)] },
+  FalhaDaLeitura: { grupo: 'avisos', variacoes: [v('a Fila', () => <FalhaDaLeitura tentar={() => {}}>Não deu para ler a Fila.</FalhaDaLeitura>), v('o erro do servidor', () => <FalhaDaLeitura tentar={() => {}}>O banco de dados não respondeu. A Pauta volta quando ele voltar.</FalhaDaLeitura>)] },
   LinkQuebrado: {
     grupo: 'avisos',
     nota: 'Os casos sem lápide sorteiam o desenho (cena cortada, claquete ou investigação); aqui, os que não sorteiam.',

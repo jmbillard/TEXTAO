@@ -275,7 +275,7 @@ export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<Item
     icone: 'paginas',
     unidade: { um: 'caso', varios: 'casos' },
     claquetes: true,
-    desligada: 'As Duplicadas estão desligadas: falta configurar no servidor a produção da arte (o TEABLE_PG_URL e a tabela ARTE_producao na base do Teable).',
+    desligada: 'As Duplicadas estão desligadas: a produção da arte não está configurada no servidor. Fale com o administrador.',
     praca: (c) => c.praca,
     titulo: (c) => c.titulo,
     textos: (c) => [c.titulo, ...c.cards.flatMap((x) => [x.claquete, x.codigo])],

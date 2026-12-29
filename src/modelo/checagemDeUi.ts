@@ -12,7 +12,7 @@
 
 import { parseSync } from 'vite';
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido' | 'texto-fora-da-peca' | 'tamanho-da-bolinha';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido' | 'texto-fora-da-peca' | 'tamanho-da-bolinha' | 'banco-na-tela';
 
 export interface Achado {
   tipo: TipoDeAchado;

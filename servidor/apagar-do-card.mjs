@@ -82,7 +82,7 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
     // a juntada a outro card (#495) volta pelo desfazer do juntar, que devolve também o card de destino
     if (p.apagada.como === 'juntada') return { status: 409, corpo: { erro: 'Esse card foi juntado a outro: desfaça a junção.' } };
     if (executando.has(id) || p.apagada.trello === 'feito') return { status: 409, corpo: { erro: 'O card já saiu do Trello: recrie pelos Resolvidos das Pendências.' } };
-    if (p.apagada.teable === 'feito') return { status: 409, corpo: { erro: 'A linha já saiu do Teable: o desfazer passou do prazo.' } };
+    if (p.apagada.teable === 'feito') return { status: 409, corpo: { erro: 'A linha já foi apagada do banco de dados: o desfazer passou do prazo.' } };
     agendados.get(id)?.();
     agendados.delete(id);
     producoes.devolver(id);
@@ -164,7 +164,7 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
   async function tirarDoTeable(id, p, { linha }) {
     try {
       const t = teable();
-      if (!t?.pode) throw new Error('o Teable não está configurado');
+      if (!t?.pode) throw new Error('o banco de dados não está configurado');
       const fica = vivaQueFica(id);
       const religadas = fica?.teableRegistro ? await t.religarAcervo({ de: p.teableRegistro, para: fica.teableRegistro }) : [];
       if (linha) await t.apagarLinha(p.teableRegistro);
@@ -193,7 +193,7 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
     if (!a) return 'A Produção já voltou.';
     if (a.em !== marca) return 'A Produção foi apagada de novo depois deste passo.';
     if (a.trello === 'feito') return copia.recusaDoRecriar(a.registro)?.erro ?? null;
-    if (a.teable === 'feito' && a.trello !== 'pendente') return 'A linha já saiu do Teable: o desfazer passou do prazo.';
+    if (a.teable === 'feito' && a.trello !== 'pendente') return 'A linha já foi apagada do banco de dados: o desfazer passou do prazo.';
     return null;
   }
 
@@ -245,7 +245,7 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
   function deixarNoTeable(id) {
     const a = typeof id === 'string' && id ? producoes.uma(id)?.apagada : null;
     const falhou = queFalhou(a);
-    if (!falhou) return { status: 409, corpo: { erro: 'Este apagar não parou no Teable.' } };
+    if (!falhou) return { status: 409, corpo: { erro: 'Este apagar não parou no banco de dados.' } };
     if (!falhou.teable || falhou.trello) return { status: 409, corpo: { erro: 'O card ainda espera sair do Trello: tente de novo.' } };
     producoes.mudarApagada(id, { ...a, teable: 'deixada' });
     return { status: 200, corpo: { feito: true, producao: id }, marca: a.em };
@@ -254,7 +254,7 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
   /** O desfazer do `deixarNoTeable`: o apagar volta a ter parado no Teable. @returns { producao } | { erro } */
   function voltarAAvisar(id) {
     const a = producoes.uma(id)?.apagada;
-    if (a?.teable !== 'deixada') return { erro: 'Este apagar não está mais deixado no Teable.' };
+    if (a?.teable !== 'deixada') return { erro: 'Este apagar não está mais deixado no banco de dados.' };
     producoes.mudarApagada(id, { ...a, teable: 'falhou' });
     return {};
   }

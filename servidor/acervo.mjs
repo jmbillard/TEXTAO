@@ -28,6 +28,9 @@ import { chaveDeArte as chaveDoTexto } from '../src/modelo/diferencas.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /** A arte do jeito de comparar: sem acento, sem caixa, sem pontuação nas pontas, espaços simples. */
+const SEM_RESPOSTA = 'O banco de dados não respondeu. Tente de novo em instantes.';
+const SEM_ACERVO = 'O acervo de artes não está configurado. Fale com o administrador.';
+
 export const chaveDeArte = (texto) => chaveDoTexto(String(texto ?? ''));
 const nomeComparavel = (s) => chaveDeArte(s);
 
@@ -288,7 +291,10 @@ export function criarAcervo(env, deps = {}) {
       ...(corpo ? { body: JSON.stringify(corpo) } : {}),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} no acervo: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    if (!r.ok) {
+      console.warn(`[acervo] o Teable respondeu ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+      throw new Error(SEM_RESPOSTA);
+    }
     return r.json().catch(() => ({}));
   }
 
@@ -355,7 +361,10 @@ export function criarAcervo(env, deps = {}) {
   /** As opções do campo tipo do acervo (as siglas), lidas na hora pela API: a importação só grava um tipo daqui. */
   async function tiposDoAcervo() {
     const r = await buscar(`${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} nos campos do acervo.`);
+    if (!r.ok) {
+      console.warn(`[acervo] o Teable respondeu ${r.status} nos campos da tabela`);
+      throw new Error(SEM_RESPOSTA);
+    }
     const campos = await r.json();
     const tipo = (Array.isArray(campos) ? campos : []).find((c) => c?.name === 'tipo');
     return (tipo?.options?.choices ?? []).map((c) => String(c?.name ?? '')).filter(Boolean);
@@ -369,7 +378,7 @@ export function criarAcervo(env, deps = {}) {
     const comONome = t.atracoes ? await consultar(`SELECT "__id" AS id FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1)`, [atracao]) : [];
     // o registro de outra ficha daqui, que lá ainda tem o nome antigo dela, não é o desta
     const a = comONome.find((x) => x.id && !(daqui.length && fichas.some((f) => f.noTeable === x.id)));
-    if (!a) throw Object.assign(new Error(daqui.length ? `A atração ${atracao} ainda não chegou ao Teable, onde o acervo fica.` : `A atração ${atracao} não está nos cadastros.`), { status: 422 });
+    if (!a) throw Object.assign(new Error(daqui.length ? `A atração ${atracao} ainda não chegou ao banco de dados, onde o acervo fica. Tente de novo em instantes.` : `A atração ${atracao} não está nos cadastros.`), { status: 422 });
     return a.id;
   }
   /** As linhas do acervo próprio da atração (sem as de filme), com o id. */
@@ -504,7 +513,7 @@ export function criarAcervo(env, deps = {}) {
    * @returns { antes, depois, novas, ganharamTipo, renomeadas: [{ id, antes, depois }], semMudanca }
    */
   async function gravarImportacao(atracao, csv, escolhas = {}, { anotar = () => {}, regras = {}, lembrar = () => {}, confirmouAtracao = false } = {}) {
-    if (!ligado || !grava) throw new Error('O acervo de artes não está configurado (a tabela ARTES_acervo na base do Teable).');
+    if (!ligado || !grava) throw new Error(SEM_ACERVO);
     const id = await idDaAtracao(atracao);
     const tipos = await tiposDoAcervo();
     esquecer();
@@ -611,7 +620,7 @@ export function criarAcervo(env, deps = {}) {
    * @returns { antes, depois, novas, ganharamTipo, renomeadas, semMudanca }
    */
   async function retomarImportacao(registro, { anotar = () => {} } = {}) {
-    if (!ligado || !grava) throw new Error('O acervo de artes não está configurado (a tabela ARTES_acervo na base do Teable).');
+    if (!ligado || !grava) throw new Error(SEM_ACERVO);
     esquecer();
     adotar(registro, await linhasDa(registro.atracao));
     await executar(registro, anotar);
@@ -627,7 +636,7 @@ export function criarAcervo(env, deps = {}) {
    *   ("continua no acervo", "não voltou a “X”", "o tipo não voltou")
    */
   async function desfazerImportacao(registro) {
-    if (!ligado || !grava) throw new Error('O acervo de artes não está configurado (a tabela ARTES_acervo na base do Teable).');
+    if (!ligado || !grava) throw new Error(SEM_ACERVO);
     esquecer();
     const linhas = await linhasDa(registro.atracao);
     adotar(registro, linhas);
@@ -704,7 +713,7 @@ export function criarAcervo(env, deps = {}) {
 
   /** Pacote gráfico novo: todas as artes da atração saem do acervo (apagadas). @returns quantas */
   async function zerar(atracao) {
-    if (!ligado || !grava) throw new Error('O acervo de artes não está configurado (a tabela ARTES_acervo na base do Teable).');
+    if (!ligado || !grava) throw new Error(SEM_ACERVO);
     esquecer();
     const ids = (await linhasDa(atracao)).map((l) => l.id);
     await apagarLinhas(ids);

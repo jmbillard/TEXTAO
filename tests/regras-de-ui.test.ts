@@ -4,9 +4,10 @@
    e um TSX de exemplo, montados aqui, em memória. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { acharBolinhasSemNome, acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharTamanhosDeBolinhaPorFora, acharTextoForaDaBolinha, acharTokensRepetidos, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
-import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+import { BANCO_NA_TELA_CONHECIDO, CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
 const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
@@ -25,7 +26,37 @@ function novos(achados: Achado[], excecoes: Record<string, ExcecaoDeArquivo>): s
   });
 }
 
+const paraAchar = [...listar(join(RAIZ, 'src')), ...listar(join(RAIZ, 'servidor'))]
+  .filter((f) => /\.(tsx?|mjs)$/.test(f))
+  .map((f) => ({ nome: relative(RAIZ, f).split('\\').join('/'), conteudo: readFileSync(f, 'utf8') }));
+
+/** "Teable" ou "Postgres" num texto do código (string, template ou texto do JSX): o que pode chegar à tela. O que vai
+    direto ao `console` fica de fora, como os comentários e os nomes (`TEABLE_URL`, `teable`). */
+function acharBancoNaTela(arquivo: string, conteudo: string): Achado[] {
+  const achados: Achado[] = [];
+  const andar = (n: any) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(andar);
+    if (n.type === 'CallExpression' && n.callee?.object?.name === 'console') return;
+    const texto = n.type === 'Literal' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : n.type === 'JSXText' ? n.value : null;
+    if (typeof texto === 'string' && /\b(Teable|Postgres)\b/.test(texto)) achados.push({ tipo: 'banco-na-tela', arquivo, linha: conteudo.slice(0, n.start).split('\n').length, trecho: texto.trim().slice(0, 80) });
+    Object.values(n).forEach(andar);
+  };
+  andar(parseAst(conteudo, { lang: arquivo.endsWith('.tsx') ? 'tsx' : arquivo.endsWith('.ts') ? 'ts' : 'js' }));
+  return achados;
+}
+
 describe('as regras de UI (#447)', () => {
+  it('nenhum texto que a equipe lê diz "Teable" nem "Postgres", além da Configuração do administrador e do que vai ao log', () => {
+    const achados = paraAchar.flatMap((f) => acharBancoNaTela(f.nome, f.conteudo));
+    expect(novos(achados, BANCO_NA_TELA_CONHECIDO), 'diga o que aconteceu e o que fazer ("o banco de dados"); a parte técnica vai para o log').toEqual([]);
+  });
+
+  it('a busca do "Teable" pega o texto do JSX, o template e a string, e deixa o console e os nomes', () => {
+    const tsx = "// o Teable\nconsole.warn('o Teable caiu');\nconst url = env.TEABLE_URL;\nexport const A = () => <p title={`no Teable ${x}`}>Abrir no Teable {'sem o Postgres'}</p>;";
+    expect(acharBancoNaTela('src/ui/exemplo.tsx', tsx).map((a) => a.linha)).toEqual([4, 4, 4]);
+  });
+
   it('nenhuma cor solta (hex, rgb, hsl) fora da definição dos tokens, além das exceções conhecidas', () => {
     const achados = arquivos.flatMap((f) => acharCoresSoltas(f.nome, f.conteudo));
     expect(novos(achados, CORES_SOLTAS_CONHECIDAS), 'use um token de src/estilos.css (ou, se for mesmo preciso, ponha na lista de tests/ui-excecoes.ts com o motivo)').toEqual([]);

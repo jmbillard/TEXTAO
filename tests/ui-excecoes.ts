@@ -181,3 +181,32 @@ export const DURACOES_SOLTAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
   'src/ui/versoesDaClaquete.css': { max: 1, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
   'src/ui/vitrine/vitrine.css': { max: 1, motivo: 'movimento com o tempo à mão de antes da checagem global (#619): passar para os tokens aos poucos' },
 };
+
+/** "Teable" ou "Postgres" em texto do código, por arquivo: só a Configuração do administrador explica a cópia no Teable; o resto aqui não chega à equipe. */
+export const BANCO_NA_TELA_CONHECIDO: Record<string, ExcecaoDeArquivo> = {
+  'servidor/anexos.mjs': { max: 2, motivo: 'o `falhou` do pôster só vai para o log' },
+  'servidor/app.mjs': { max: 15, motivo: 'o que só o administrador lê (a escolha da base, a virada da pauta, a carga, o espelho dos filmes, a conferência e o diagnóstico depois do deploy, o `filmesDesligados` dele)' },
+  'servidor/cadastro-do-promeiro.mjs': { max: 6, motivo: 'a cópia dos cadastros no Teable: o motivo aparece em Configuração › Sistema, do administrador' },
+  'servidor/configuracao-conexoes.mjs': { max: 1, motivo: 'Configuração do administrador' },
+  'servidor/configuracao-fora-do-ar.mjs': { max: 1, motivo: 'o nome do serviço, na Configuração do administrador' },
+  'servidor/configuracao-historico.mjs': { max: 6, motivo: 'o histórico da Configuração, só do administrador' },
+  'servidor/configuracao-pessoas.mjs': { max: 1, motivo: 'Configuração › Pessoas e papéis, só do administrador' },
+  'servidor/configuracao-portainer.mjs': { max: 2, motivo: 'o "Pode apagar do Portainer", só do administrador' },
+  'servidor/exibicao.mjs': { max: 1, motivo: 'o que falta para ligar os filmes: só o administrador lê' },
+  'servidor/partida.mjs': { max: 2, motivo: 'o log da subida do servidor' },
+  'servidor/pauta.mjs': { max: 4, motivo: 'o estado do banco da pauta, no log e na conferência do administrador' },
+  'servidor/tabelas-do-teable.mjs': { max: 1, motivo: 'a descoberta das tabelas: o log e Configuração › Sistema' },
+  'servidor/trello.mjs': { max: 3, motivo: 'a conferência depois do deploy, do administrador' },
+  'servidor/vocabulario.mjs': { max: 1, motivo: 'o erro da leitura das atrações, na conferência do administrador' },
+  'src/modelo/andamento.ts': { max: 1, motivo: 'o Andamento, só do administrador' },
+  'src/modelo/espelhoDosFilmes.ts': { max: 2, motivo: 'o espelho dos filmes: explica a cópia no Teable na Configuração do administrador' },
+  'src/modelo/papeis.ts': { max: 1, motivo: 'a dica da semeadura, em Configuração › Pessoas e papéis' },
+  'src/modelo/tabelasDoTeable.ts': { max: 3, motivo: 'os avisos das tabelas, em Configuração › Sistema' },
+  'src/ui/Andamento.tsx': { max: 1, motivo: 'o Andamento, só do administrador' },
+  'src/ui/AtracoesDaConfiguracao.tsx': { max: 1, motivo: 'o aviso do servidor sem o Teable, na versão que só o administrador lê' },
+  'src/ui/BancoDaConfiguracao.tsx': { max: 2, motivo: 'Configuração › Sistema, só do administrador' },
+  'src/ui/CargaDasProducoes.tsx': { max: 3, motivo: 'a carga, em Configuração › Sistema' },
+  'src/ui/FilmesDaConfiguracao.tsx': { max: 7, motivo: 'o espelho dos filmes: explica a cópia no Teable ao administrador' },
+  'src/ui/SistemaDaConfiguracao.tsx': { max: 28, motivo: 'Configuração › Sistema, só do administrador: as conexões e a cópia no Teable' },
+  'src/ui/ViradaDaConfiguracao.tsx': { max: 5, motivo: 'a virada da pauta, em Configuração › Sistema' },
+};
