@@ -3,6 +3,7 @@
 // Sobe o servidor do PROMeiro e o Vite com um banco temporário e dados fictícios, faz o tour inteiro clicando como a
 // pessoa faria e confere que nenhum pedido saiu para salvar roteiro nem para o Trello, que no fim o exemplo não está
 // na fila nem na agenda, que o servidor guardou o tour como visto e que "Fazer o tour" recomeça e funciona de novo.
+// O Sair no meio do tour também guarda o visto, antes de a sessão acabar.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:tour
 // O e-mail da pessoa vai no cabeçalho do Access, injetado pelo próprio servidor de teste (inclusive no WebSocket, que
@@ -268,6 +269,90 @@ async function tourVisto(api) {
   return (await r.json()).tour?.revisao ?? null;
 }
 
+/**
+ * O Sair do menu do perfil no meio do tour: a marca de visto está no servidor quando o pedido de sair chega lá (depois
+ * dele a sessão acabou e a marca seria recusada), e o convite não volta na entrada seguinte. Pelo Access e pela senha
+ * da rede local, com o mouse e o teclado, várias vezes seguidas; volta sim, volta não, a rede atrasa a marca.
+ */
+async function sairNoMeioDoTour(navegador, conferir) {
+  const SENHA = 'uma senha de teste bem comprida';
+  const amb = await subir({ env: { CADASTRO_ADMINS: LIA }, semCabecalho: true });
+  const marca = () => amb.db.prepare('SELECT tour_revisao_em FROM usuarios WHERE email = ?').get(LIA)?.tour_revisao_em ?? null;
+  const entrarPelaSenha = async (p) => {
+    await p.fill('#entrar-email', LIA);
+    await p.fill('#entrar-senha', SENHA);
+    await p.click('.espera-entrar .botao');
+  };
+  try {
+    await semear(amb.api);
+    const cabecalho = { 'cf-access-authenticated-user-email': LIA };
+    const r = await fetch(`${amb.api}/configuracao/senha`, { method: 'PUT', headers: { ...cabecalho, 'content-type': 'application/json' }, body: JSON.stringify({ nova: SENHA }) });
+    if (!r.ok) throw new Error(`a senha da rede: ${r.status}`);
+    for (const origem of ['acesso', 'senha']) {
+      const { ctx, p, erros } = await contexto(navegador, 'about:blank', { extraHTTPHeaders: origem === 'acesso' ? cabecalho : {} });
+      let naSaida;
+      let atraso = 0;
+      await ctx.route('**/api/eu/tour', async (rota) => {
+        await new Promise((ok) => setTimeout(ok, atraso));
+        await rota.continue().catch(() => {});
+      });
+      await ctx.route('**/cdn-cgi/access/logout', (rota) => ((naSaida = marca()), rota.fulfill({ contentType: 'text/html', body: '<p id="saiu">saiu</p>' })));
+      await ctx.route('**/api/sair', (rota) => ((naSaida = marca()), rota.continue()));
+      const abrir = async () => {
+        await p.goto('about:blank');
+        await p.goto(`${amb.url}#/designer`);
+        if (origem === 'senha') await entrarPelaSenha(p);
+        await p.waitForSelector('.convite-compacto, .fila-vazia', { timeout: 30000 });
+      };
+      const semMarca = [];
+      const voltou = [];
+      const voltas = ['mouse', 'teclado', 'mouse', 'teclado', 'mouse', 'teclado', 'mouse no editor', 'teclado no editor'];
+      for (const [i, volta] of voltas.entries()) {
+        amb.db.prepare('UPDATE usuarios SET tour_revisao_em = NULL WHERE email = ?').run(LIA);
+        naSaida = undefined;
+        atraso = i % 2 ? 400 : 0;
+        await abrir();
+        await balaoPronto(p);
+        await p.click('.tour-balao .botao.primario:has-text("Começar")');
+        await noPasso(p, 1);
+        if (volta.endsWith('editor')) {
+          await p.click('.convite-compacto-acoes .botao:not(.primario)');
+          await noPasso(p, 2);
+          await p.click(`.ficha[data-ancora="ficha:${ID}"] .ficha-acoes .botao`);
+          await noPasso(p, 3);
+        }
+        const saiu = p.locator(origem === 'acesso' ? '#saiu' : '[data-espera="entrar"]');
+        if (volta.startsWith('mouse')) {
+          await p.click('.perfil-botao');
+          await p.click('.perfil-sair');
+        } else {
+          await p.focus('.perfil-botao');
+          await p.keyboard.press('Enter');
+          await p.focus('.perfil-sair');
+          await p.keyboard.press('Enter');
+        }
+        await saiu.waitFor({ timeout: 15000 });
+        if (!naSaida) semMarca.push(`${i + 1} (${volta})`);
+        await abrir();
+        await p.waitForTimeout(800);
+        if (await p.$('.tour')) voltou.push(`${i + 1} (${volta})`);
+        // sai de novo, para a volta seguinte começar da porta
+        if (origem === 'senha') {
+          await p.click('.perfil-botao');
+          await p.click('.perfil-sair');
+          await saiu.waitFor({ timeout: 15000 });
+        }
+      }
+      conferir(!semMarca.length, `Sair no meio do tour (${origem}), ${voltas.length} vezes: a marca chega antes de a sessão acabar${semMarca.length ? `; sem ela: ${semMarca.join(', ')}` : ''}`);
+      conferir(!voltou.length, `depois do Sair (${origem}), o convite do tour não volta${voltou.length ? `; voltou: ${voltou.join(', ')}` : ''}`);
+      conferir(!erros.length, `Sair no meio do tour (${origem}): nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
+      await ctx.close();
+    }
+  } finally {
+    await amb.descer();
+  }
+}
+
 async function principal() {
   const amb = await subir();
   const navegador = await chromium.launch();
@@ -277,6 +362,8 @@ async function principal() {
     if (!ok) falhou = true;
   };
   try {
+    // com SO=sair, só o Sair no meio do tour
+    if (process.env.SO === 'sair') return await sairNoMeioDoTour(navegador, conferir);
     await semear(amb.api);
     conferir((await tourVisto(amb.api)) === null, 'antes: o servidor diz que a Lia não viu o tour');
     const { ctx, p, proibidos, erros } = await contexto(navegador, `${amb.url}#/designer`);
@@ -341,14 +428,15 @@ async function principal() {
     conferir(proibidos.length === 0, `nenhum pedido de salvar roteiro nem ao Trello${proibidos.length ? `: ${proibidos.join(', ')}` : ''}`);
     conferir(erros.length === 0, `nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
     await ctx.close();
+    await sairNoMeioDoTour(navegador, conferir);
   } catch (e) {
     conferir(false, e instanceof Error ? e.message : String(e));
   } finally {
     await navegador.close();
     await amb.descer();
+    process.exitCode = falhou ? 1 : 0;
   }
-  process.exit(falhou ? 1 : 0);
 }
 
 module.exports = { subir, semear, contexto, fazerOTour, balaoPronto, noPasso };
-if (require.main === module) void principal();
+if (require.main === module) void principal().finally(() => process.exit());

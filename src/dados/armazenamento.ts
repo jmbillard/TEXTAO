@@ -1613,11 +1613,17 @@ export async function lerMeusRoteiros(area: AreaDosRoteiros, de?: string): Promi
   return pedir<MeusRoteiros>(`/api/meus-roteiros?area=${area}${de === undefined ? '' : `&de=${encodeURIComponent(de)}`}`);
 }
 
+let marcaDoTour: Promise<unknown> = Promise.resolve();
 /** A pessoa viu o tour da revisão (terminou, pulou ou disse "Agora não"): o servidor guarda e o convite não volta. */
 export async function marcarTourVisto() {
   if (armazenamento.tipo !== 'servidor') return;
-  await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
+  const pedido = pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }), keepalive: true });
+  marcaDoTour = pedido.catch(() => {});
+  await pedido;
 }
+/** A marca do tour que está a caminho chegou, falhou ou passou de 2 s sem resposta. Depois do fim da sessão o servidor a
+    recusaria: o Sair espera por aqui. */
+export const marcaDoTourChegou = () => Promise.race([marcaDoTour, new Promise((ok) => setTimeout(ok, 2000))]);
 
 /** A pessoa viu o tour de uma tela (#434): o servidor guarda, por pessoa. Na demonstração, o visto fica no navegador (#579). */
 export async function marcarTourDaTelaVisto(tela: string) {

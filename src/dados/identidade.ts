@@ -1,5 +1,5 @@
 import type { Pessoa } from '../modelo/tipos';
-import { conectar, sairDaRede, type Origem } from './armazenamento';
+import { conectar, marcaDoTourChegou, sairDaRede, type Origem } from './armazenamento';
 import type { Area } from '../modelo/areas';
 import { sairDaDemo, type EstadoDaDemo } from './demonstracao';
 
@@ -94,6 +94,7 @@ export const SAIR_DO_ACESSO = '/cdn-cgi/access/logout';
 
 /** Sai: pelo Access, o logout dele; pela rede local (#213), a sessão encerrada e a tela de entrar de novo. */
 export async function sair(origem: Origem) {
+  await marcaDoTourChegou();
   if (origem === 'demo') {
     await sairDaDemo();
     return void location.reload();
