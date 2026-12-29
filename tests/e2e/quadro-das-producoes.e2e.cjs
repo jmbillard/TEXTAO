@@ -421,6 +421,8 @@ async function oLargadoVemAVista(m) {
       await pronto(p);
       const { entrada, produzindo, nome, card } = await umaEntradaComCard(p);
       await card.scrollIntoViewIfNeeded();
+      // o começo da Produzindo fica na janela: o dedo não larga fora dela
+      await produzindo.evaluate((e) => scrollBy(0, Math.max(0, e.getBoundingClientRect().top - innerHeight * 0.6)));
       await assentou(p);
       const caixa = await naColuna(entrada, nome).boundingBox();
       const alvo = await produzindo.boundingBox();

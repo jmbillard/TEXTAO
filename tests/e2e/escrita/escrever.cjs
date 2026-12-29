@@ -125,6 +125,8 @@ async function aMarinaEscreve(navegador, url) {
   const comandos = await p.locator('.menu-da-barra [data-comando]').evaluateAll((bs) => bs.map((b) => b.dataset.comando));
   assert.deepEqual(comandos, ['locucao', 'arte', 'sonora', 'edicao', 'trilha', 'locutor', 'producao', 'locacao', 'comentario', 'timecode', 'arquivo', 'texto']);
   await p.keyboard.type('lo');
+  // o menu filtra um quadro depois da tecla
+  await p.waitForFunction((n) => document.querySelectorAll('.menu-da-barra [data-comando]').length === n, 3);
   assert.deepEqual(await p.locator('.menu-da-barra [data-comando]').evaluateAll((bs) => bs.map((b) => b.dataset.comando)), ['locucao', 'locutor', 'locacao']);
   await capturar(p, '02-barra-claro');
   await p.keyboard.press('Escape');
@@ -134,6 +136,8 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.press('Backspace');
   // a locação: o "/loca" e o Enter; o "/" sai do texto
   await p.keyboard.type('/loca');
+  // o menu filtra um quadro depois da tecla
+  await p.waitForFunction((n) => document.querySelectorAll('.menu-da-barra [data-comando]').length === n, 1);
   assert.deepEqual(await p.locator('.menu-da-barra [data-comando]').evaluateAll((bs) => bs.map((b) => b.dataset.comando)), ['locacao']);
   await p.keyboard.press('Enter');
   await p.waitForSelector('.menu-da-barra', { state: 'detached' });
