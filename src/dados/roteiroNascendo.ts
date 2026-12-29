@@ -189,6 +189,7 @@ function nascer(claquete: ClaqueteDoNovo | undefined, comeco: { texto: string; c
       ouvintes.add(f);
       return () => void ouvintes.delete(f);
     },
+    gravouTudo,
     aoEntregar: (f) => void (fechar = f),
     tentarJa: () => {
       if (estado === 'nasceu' || tentando) return;

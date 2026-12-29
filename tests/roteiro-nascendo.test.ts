@@ -166,6 +166,7 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
       // nem a que traz só o que se escreveu nesta página, ou só o que veio na sala retomada
       for (const oDaqui of [true, false]) {
         s.salas[0].gravarEmParte(oDaqui);
+        expect(n.gravouTudo()).toBe(false);
         expect(textosDaEtapa(ANA.email)).toEqual([guardado]);
       }
       // a sala que fecha sem gravar também não

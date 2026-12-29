@@ -150,7 +150,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     const conferir = () => {
       const criacao = sala.nascimento?.ler();
       if (primeira && criacao === 'nasceu') prazoDaPrimeira ??= setTimeout(aoFalharAPrimeira, PRIMEIRA_CONEXAO_MS);
-      if (!sala.pendente()) setGravacao('salvo');
+      if (sala.nascimento ? sala.nascimento.gravouTudo() : !sala.pendente()) setGravacao('salvo');
       else if (criacao === 'recusado') setGravacao('recusada');
       else setGravacao(conectado || criacao === 'criando' || (criacao === 'nasceu' && primeira) ? 'salvando' : 'sem-conexao');
     };

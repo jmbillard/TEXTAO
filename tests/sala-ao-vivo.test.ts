@@ -138,7 +138,9 @@ describe('a sala ao vivo', () => {
     let criacao: ReturnType<Nascimento['ler']> = 'criando';
     let avisar = () => {};
     const aoEntregar = vi.fn();
-    Object.assign(sala, { pendente: () => true, nascimento: { ler: () => criacao, ouvir: (f: () => void) => ((avisar = f), () => {}), cursor: 'end', aoEntregar } satisfies Nascimento });
+    // na retomada, o texto é da página de antes: nada daqui está pendente, e o servidor ainda não o tem
+    let gravou = false;
+    Object.assign(sala, { pendente: () => false, nascimento: { ler: () => criacao, ouvir: (f: () => void) => ((avisar = f), () => {}), gravouTudo: () => gravou, cursor: 'end', aoEntregar } satisfies Nascimento });
     const focar = vi.fn();
     const estado = EditorState.create({ schema: new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*' }, text: {} } }) });
     const editor = { ...editorDeMentira(), state: estado, view: { dispatch: vi.fn(), focus: focar } };
@@ -151,6 +153,9 @@ describe('a sala ao vivo', () => {
       act(() => avisar());
       expect(visto.gravacao).toBe(gravacao);
     }
+    gravou = true;
+    act(() => avisar());
+    expect(visto.gravacao).toBe('salvo');
     // a tela sai antes da primeira gravação: quem fecha a sala é o nascimento
     act(() => raiz.render(null));
     act(() => void vi.advanceTimersByTime(0));
@@ -162,7 +167,7 @@ describe('a sala ao vivo', () => {
     const nascida = () => {
       const { sala, avisar } = salaDeMentira();
       comTexto(sala);
-      Object.assign(sala, { pendente: () => true, nascimento: { ler: () => 'nasceu', ouvir: () => () => {}, cursor: 'end', aoEntregar: vi.fn() } satisfies Nascimento });
+      Object.assign(sala, { pendente: () => true, nascimento: { ler: () => 'nasceu', ouvir: () => () => {}, gravouTudo: () => false, cursor: 'end', aoEntregar: vi.fn() } satisfies Nascimento });
       montar({ sala, editor: null, inicial: roteiro(), escreve: true, aoMudarMeta: () => {} });
       return avisar;
     };

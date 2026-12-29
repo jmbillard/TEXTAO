@@ -40,6 +40,8 @@ export interface Nascimento {
   /** o servidor está criando, não respondeu (e tenta de novo), recusou (e espera a pessoa) ou criou */
   ler(): 'criando' | 'sem-conexao' | 'recusado' | 'nasceu';
   ouvir(f: () => void): () => void;
+  /** a sala gravou o que se escreveu aqui e o que veio da página de antes, na retomada (`Sala.pendente` só conta o daqui) */
+  gravouTudo(): boolean;
   /** onde o cursor começa no texto */
   cursor: number | 'end';
   /** a tela saiu: `fechar` a sala quando ela tiver gravado; null, a tela voltou */

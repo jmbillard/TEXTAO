@@ -649,7 +649,11 @@ caso('recarregar entre 0 e 2 s, com o Enter logo em seguida: um roteiro só, com
         await seguirSemResposta(p, cdp, s, linha, 'HOJE', chegou);
         await p.waitForTimeout(espera);
         await p.unroute(PEDIDO_DE_CRIAR);
+        // o servidor só responde depois do Enter: com a folha já aberta, ele seria outro trecho
+        let soltar;
+        const deuOEnter = new Promise((ok) => (soltar = ok));
         await p.route((u) => u.pathname.startsWith('/api/roteiros'), async (r) => {
+          await deuOEnter;
           await new Promise((ok) => setTimeout(ok, atraso));
           await r.continue().catch(() => {});
         });
@@ -658,6 +662,7 @@ caso('recarregar entre 0 e 2 s, com o Enter logo em seguida: um roteiro só, com
         await p.goto(`${s.url}?de-novo#/roteiros/novo`, { waitUntil: 'commit' });
         await p.waitForSelector('.etapa-linha-campo, .folha-escrita');
         await semEsperar(cdp, [TECLA.enter], 0);
+        soltar();
         await p.waitForSelector('.folha-escrita:not(.chegando)');
         await conferir(p, s, linha, ['HOJE']);
         await ctx.close();
