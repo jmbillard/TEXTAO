@@ -432,8 +432,10 @@
   .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
   .sua-semana-listas { flex-direction: column; }
   .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
-  /* com os enfeites, o vão do varal embaixo do título (Enfeites.tsx) */
-  .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
+  /* com os enfeites, o vão do varal (e o da contagem) embaixo do título; as taças ficam na linha dele, à direita, na
+     folga guardada (Enfeites.tsx) */
+  .pagina.hoje:has(> .enfeites:is([data-tema='natal'], [data-contagem])) .hoje-cabeca { padding-bottom: 20px; }
+  .pagina.hoje:has(> .enfeites[data-tema='ano-novo']) .hoje-cabeca { padding-right: 36px; }
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }
