@@ -754,6 +754,10 @@ async function recomecar(navegador, url, partida) {
   const teo = await abrir(navegador, url, '#/designer/producoes', TEO);
   await teo.p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
   await teo.p.locator('.card-aberto .cu-cabeca').waitFor();
+  // o Caio, com a folha aberta e escrevendo quando a demonstração recomeça: a sala fecha antes do banco
+  const caio = await abrir(navegador, url, '#/roteiros/demo-flor-de-sal', CAIO);
+  await caio.p.locator('.folha-escrita:not(.chegando)').waitFor({ timeout: 40000 });
+  await caio.p.locator('.ProseMirror[contenteditable="true"]').first().click();
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', RECOMECA);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
@@ -767,12 +771,18 @@ async function recomecar(navegador, url, partida) {
   assert.match(await secao.innerText(), /Não tem desfazer/);
   await regrasDeUI(p, 'a seção da demonstração', '.cfg-secao[data-secao="demonstracao"], .cfg-secao[data-secao="demonstracao"] *');
   await capturar(p, '10-recomecar-confirmar-escuro');
+  // escreve até o aviso chegar, sem espaço: ele acionaria o botão do aviso
+  const escrita = (async () => {
+    while (!(await caio.p.locator('.demo-recomecou').count())) await caio.p.keyboard.type('FICTICIO', { delay: 20 });
+  })();
   await secao.locator('[data-demo="confirmar"]').click();
   const aviso = marina.p.locator('.demo-recomecou');
   await aviso.waitFor({ timeout: 30000 });
   assert.match(await aviso.innerText(), /Bento Aguiar recomeçou a demonstração/);
   await regrasDeUI(marina.p, 'o aviso de que a demonstração recomeçou', '.demo-recomecou, .demo-recomecou *');
   await capturar(marina.p, '10b-recomecou-aviso-escuro');
+  await escrita;
+  await caio.ctx.close();
   // o Tab fica no aviso, também com o foco perdido na página, e o Esc não fecha o que está atrás
   await teo.p.locator('.demo-recomecou').waitFor({ timeout: 30000 });
   for (const [quem, q] of [['na tela', marina.p], ['com um card aberto', teo.p]])

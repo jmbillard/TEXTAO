@@ -10556,6 +10556,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       clearTimeout(sala.prazo);
       if (q.um.get(id)) sala.gravar();
     }
+    // o fechar de cada conexão ainda consulta e grava: quem desliga fecha o banco só depois da última
+    await Promise.all([...wss.clients].map((ws) => new Promise((ok) => (ws.once('close', ok), ws.terminate()))));
     await cache.fechar();
   };
   /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */
