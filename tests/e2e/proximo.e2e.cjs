@@ -168,8 +168,10 @@ async function principal() {
     await acimaDaBarra(bia.p, '.estatisticas', '820');
     await bia.p.setViewportSize({ width: 390, height: 844 });
     await acimaDaBarra(bia.p, '.barra-enviar', '390');
+    // o botão só vem com o roteiro carregado
+    await bia.p.locator('.barra-enviar button', { hasText: 'Enviar' }).waitFor();
     const noEnviar = await bia.p.evaluate(() => {
-      const botao = [...document.querySelectorAll('.barra-enviar button')].find((b) => /Enviar|Próximo/.test(b.innerText));
+      const botao = [...document.querySelectorAll('.barra-enviar button')].find((b) => /Enviar/.test(b.innerText));
       const r = botao.getBoundingClientRect();
       return botao.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     });
