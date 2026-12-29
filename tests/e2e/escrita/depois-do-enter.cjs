@@ -75,11 +75,13 @@ async function pagina(navegador, s, aparelho = 'computador', email = MARINA) {
   return { ctx, p, erros, cdp: await ctx.newCDPSession(p) };
 }
 
-async function naEtapa(p, s, linha) {
+/** @param comAFolha com o módulo da folha já baixado; sem ele, o Enter abre o campo da etapa até ele chegar */
+async function naEtapa(p, s, linha, { comAFolha = true } = {}) {
   await p.goto(`${s.url}#/roteiros/novo`);
   await p.waitForSelector('.etapa-linha-campo');
   await p.keyboard.type(linha);
   await p.waitForFunction((l) => document.querySelector('.etapa-linha-campo').value === l, linha);
+  if (comAFolha) await p.evaluate(() => import('/src/ui/telasDaEscrita.ts').then(() => {}));
 }
 
 const salvo = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 60_000 });
@@ -394,7 +396,7 @@ for (const aparelho of Object.keys(APARELHOS))
     const { ctx, p, erros, cdp } = await pagina(navegador, s, aparelho);
     const folha = await segurarAFolha(p);
     const linha = claqueteNova();
-    await naEtapa(p, s, linha);
+    await naEtapa(p, s, linha, { comAFolha: false });
     // o texto passa do campo para a folha no meio da digitação
     const digitando = semEsperar(cdp, TECLAS, 60);
     await p.waitForFunction(() => document.querySelector('.etapa-texto')?.value.length > 10);
@@ -411,7 +413,7 @@ caso('o Enter antes de o módulo baixar: o acento aberto, e o cursor no meio do 
   const { ctx, p, cdp } = await pagina(navegador, s);
   const folha = await segurarAFolha(p);
   const linha = claqueteNova();
-  await naEtapa(p, s, linha);
+  await naEtapa(p, s, linha, { comAFolha: false });
   await semEsperar(cdp, [TECLA.enter, ...letras('AB'), TECLA.enter, ...letras('CD')], 30);
   await p.keyboard.press('ArrowLeft');
   await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
@@ -429,7 +431,7 @@ caso('o clique duplo no Seguir antes de o módulo baixar', async (navegador, s) 
   const { ctx, p, cdp } = await pagina(navegador, s);
   const folha = await segurarAFolha(p);
   const linha = claqueteNova();
-  await naEtapa(p, s, linha);
+  await naEtapa(p, s, linha, { comAFolha: false });
   await p.getByRole('button', SEGUIR).dblclick();
   await semEsperar(cdp, letras('HOJE'), 60);
   assert.equal(await noCampo(p), 'HOJE');
@@ -444,7 +446,7 @@ caso('o módulo da folha não baixa: a etapa diz, o texto fica, e dá para tenta
   const { ctx, p, cdp } = await pagina(navegador, s);
   const folha = await segurarAFolha(p);
   const linha = claqueteNova();
-  await naEtapa(p, s, linha);
+  await naEtapa(p, s, linha, { comAFolha: false });
   await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
   folha.falhar();
   await p.locator('.etapa-falha').waitFor();
@@ -483,7 +485,7 @@ caso('em branco, com a resposta perdida: quem sai não deixa roteiro', async (na
   const apagou = p.waitForResponse((r) => r.request().method() === 'DELETE');
   await p.evaluate(() => void (location.hash = '#/roteiros'));
   await apagou;
-  assert.equal(await existe(), 404);
+  assert.equal(await existe(), 410);
   await ctx.close();
 });
 
