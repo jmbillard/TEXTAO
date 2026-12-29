@@ -80,9 +80,10 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
   const [janela, setJanela] = useState({ ini: 0, fim: 1 });
   const medir = useCallback(() => {
     const r = rolo.current;
-    const canto = r?.querySelector<HTMLElement>('.gantt-canto');
-    if (!r || !canto) return null;
-    const nome = canto.offsetWidth;
+    const trilho = r?.querySelector<HTMLElement>('.gantt-trilho');
+    if (!r || !trilho) return null;
+    // a coluna do nome; no celular, com o nome em cima da barra, ela não tem largura
+    const nome = parseFloat(getComputedStyle(trilho).getPropertyValue('--nome')) || 0;
     const tw = Math.max(1, r.scrollWidth - nome);
     return { r, nome, tw, dia: tw / n };
   }, [n]);

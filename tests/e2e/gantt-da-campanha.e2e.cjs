@@ -384,6 +384,31 @@ async function minimapaLongo(navegador, url, id) {
   }
 }
 
+/** No celular (#645), a faixa do nome tem a largura à vista e fica em cima da barra; os dias usam a largura toda; por
+    pessoa, o título da coluna vai em cima dos meses. */
+async function nomeEmCimaDaBarra(p, onde) {
+  const tortos = await p.evaluate(() => {
+    const caixa = (e) => e.getBoundingClientRect();
+    const rolo = caixa(document.querySelector('.gantt-rolo'));
+    const ruins = [];
+    for (const linha of document.querySelectorAll('.vaga-y:not(.saindo) > .vaga-dentro > .gantt-linha')) {
+      const nome = caixa(linha.querySelector('.gantt-nome'));
+      const quem = linha.querySelector('.gantt-nome').innerText.slice(0, 40);
+      if (Math.abs(nome.width - rolo.width) > 1 || Math.abs(nome.left - rolo.left) > 1) ruins.push(`${quem}: a faixa fora da largura à vista`);
+      const barra = linha.querySelector('.gantt-barra, .gantt-carga');
+      if (barra && caixa(barra).top < nome.bottom - 0.5) ruins.push(`${quem}: a barra por baixo do nome`);
+    }
+    const primeiro = document.querySelector('.gantt-grade > span');
+    if (Math.abs(caixa(primeiro).left - caixa(document.querySelector('.gantt-trilho')).left) > 0.5) ruins.push('sobrou a coluna do nome');
+    const canto = document.querySelector('.gantt-canto');
+    const porPessoa = document.querySelector('.gantt-trilho').dataset.agrupamento === 'pessoa';
+    if (!!canto.offsetHeight !== porPessoa) ruins.push('o título da coluna só aparece por pessoa');
+    if (porPessoa && caixa(canto).bottom > caixa(document.querySelector('.gantt-mes')).top + 0.5) ruins.push('o título da coluna fora de cima dos meses');
+    return ruins;
+  });
+  assert.deepEqual(tortos, [], `${onde}: o nome em cima da barra`);
+}
+
 /** As capturas dos outros temas e do celular, cada agrupamento, com as mesmas regras de UI. */
 async function nosOutros(navegador, url, id) {
   const APARELHOS = { computador: { viewport: { width: 1440, height: 900 } }, celular: devices['iPhone 13'] };
@@ -399,7 +424,10 @@ async function nosOutros(navegador, url, id) {
       for (const ag of ['praca', 'atracao', 'pessoa']) {
         await p.locator(`.gantt-agrupamento [data-agrupamento="${ag}"]`).click();
         await p.waitForFunction((a) => document.querySelector('.gantt-trilho')?.dataset.agrupamento === a, ag);
-        if (onde === 'celular') await semRolagemDeLado(p, `${onde} ${ag} (${nome})`);
+        if (onde === 'celular') {
+          await semRolagemDeLado(p, `${onde} ${ag} (${nome})`);
+          await nomeEmCimaDaBarra(p, `${onde} ${ag} (${nome})`);
+        }
         await regrasDeUI(p, `${onde} ${ag} (${nome})`);
         await capturar(p, `${onde}-${ag}-${nome}`);
       }

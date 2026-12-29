@@ -162,6 +162,30 @@
   .gantt-claq { font-size: 11.5px; }
   .gantt-legenda { gap: 6px 14px; padding: 10px 12px 12px; }
 }
+/* #645, no celular: a claquete e a etapa numa faixa em cima da barra, da largura à vista (a do rolo) e presa à esquerda;
+   a coluna do nome fica sem largura, e os dias, com a largura toda */
+@media (max-width: 600px) {
+  .gantt-rolo { container: gantt-rolo / inline-size; }
+  .gantt-trilho { --nome: 0px; }
+  .gantt-grade > span:first-child { box-shadow: none; }
+  .gantt-canto { display: none; }
+  /* por pessoa, a faixa do nome também tem a carga do dia: o título dela fica numa faixa em cima dos meses */
+  [data-agrupamento='pessoa'] .gantt-canto { display: flex; grid-row: 1; grid-column: 1 / -1; justify-self: start; box-sizing: border-box; width: 100cqi; padding: 8px 12px 0; box-shadow: none; }
+  [data-agrupamento='pessoa'] .gantt-dias { grid-template-rows: auto auto auto; }
+  [data-agrupamento='pessoa'] .gantt-mes { grid-row: 2; }
+  [data-agrupamento='pessoa'] :is(.gantt-dia, .gantt-semana) { grid-row: 3; }
+  .gantt-linha { grid-template-rows: auto auto; padding-bottom: 8px; }
+  .gantt-linha > * { grid-row: 2; }
+  /* a faixa fica por cima da linha de hoje, que só corre pelas barras */
+  .gantt-linha > .gantt-nome { grid-row: 1; grid-column: 1 / -1; justify-self: start; box-sizing: border-box; width: 100cqi; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 0 10px; padding: 8px 12px 6px; box-shadow: none; }
+  .gantt-claq { font-size: 12.5px; }
+  .gantt-peca .gantt-claq { flex-basis: 100%; }
+  .gantt-raia-cab .gantt-nome { align-items: center; }
+  .gantt-grupo { padding-bottom: 0; }
+  /* o fio de baixo do grupo, inteiro por cima da linha de hoje */
+  .gantt-grupo .gantt-nome { box-shadow: 0 1px 0 color-mix(in srgb, var(--regua) 60%, var(--papel)); }
+  .gantt-linha > .gantt-carga { min-height: 24px; margin-block: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .gantt-barra, .gantt-atraso, .gantt-resto, .gantt-prazo, .gantt-exibe, .gantt-rotulo, .gantt-carga { animation: none !important; }
   .gantt-mapa-janela { transition: none; }
