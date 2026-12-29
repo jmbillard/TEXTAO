@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Atalhos } from './ui/Atalhos';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
 import { ehAbaDasPendencias, veAsPendencias, type IdDaLista } from './modelo/pendencias';
@@ -40,8 +41,8 @@ import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores
 import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
-import { TelaDaEtapa, VeuDaTroca } from './ui/TelaDaEtapa';
-import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
+import { VeuDaTroca, copiaDaEtapa } from './ui/VeuDaTroca';
+import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDaEtapa, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -521,15 +522,17 @@ export function App() {
   const comecarNovo = useCallback(() => ir({ t: 'etapa' }), [ir]);
   const roteirosDoHoje = useMemo(() => ({ abrirEscrito, comecarNovo, abrirRoteiro: (id: string) => ir({ t: 'area', area: 'redator', roteiro: id }) }), [abrirEscrito, comecarNovo, ir]);
   const levarAEscrita = useCallback((id: string) => ir({ t: 'roteiros', id }, { substituir: true }), [ir]);
-  // a etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela; o Seguir abre a folha por baixo do véu, com a etapa
+  // a etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela; o Seguir abre a folha por baixo do véu, na mesma
+  // vez da tecla (o que se digita em seguida já cai nela, e o teclado do celular continua aberto), com a etapa
   // do roteiro no histórico logo antes (o voltar do navegador volta para ela, preenchida), e o voltar da folha também
   const etapaDaFolha = useRef<string | null>(null);
   // fora da etapa e da folha daquele roteiro, a folha volta a voltar para a lista
   if (!(tela.t === 'roteiros' && tela.id && tela.id === etapaDaFolha.current)) etapaDaFolha.current = null;
-  const [veu, setVeu] = useState<(() => void) | null>(null);
+  const [veu, setVeu] = useState<{ etapa: HTMLElement | null } | null>(null);
   const seguirDaEtapa = useCallback(
     (id: string) =>
-      setVeu(() => () => {
+      flushSync(() => {
+        setVeu({ etapa: copiaDaEtapa() });
         etapaDaFolha.current = id;
         ir({ t: 'etapa', id }, { substituir: true });
         ir({ t: 'roteiros', id });
@@ -991,8 +994,8 @@ export function App() {
       <DesenhosDeCursor />
       {recomecou !== null && <AvisoDeQueRecomecou por={recomecou} />}
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
-      {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
-      {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
+      {/* a passagem da etapa da claquete para a folha (rodada 8): a folha já está aberta por baixo */}
+      {veu && <VeuDaTroca key="veu" etapa={veu.etapa} fim={() => setVeu(null)} />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}

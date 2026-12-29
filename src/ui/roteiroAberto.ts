@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { armazenamento } from '../dados/armazenamento';
 import { abrirSala } from '../dados/colaboracao';
+import type { RoteiroNascendo } from '../dados/roteiroNascendo';
 import { abrirRoteiro, marcaDeSalvo, type OpcoesDoRoteiroAberto } from '../dados/roteiroAberto';
 import type { Pessoa, Roteiro } from '../modelo/tipos';
 import { useAoMudar } from './aoVivo';
@@ -18,6 +19,8 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
   pessoa?: Pessoa;
   /** abre a sala ao vivo (só com o servidor) */
   comSala: boolean;
+  /** o Novo roteiro que o servidor ainda está criando: a folha abre com a sala dele, e a gravação daqui espera ele nascer */
+  nascendo?: RoteiroNascendo | null;
   /** a folha fica editável ao liberar (padrão: `escreve`) */
   editavel?: boolean;
   /** ao liberar uma folha editável, o cursor vai para o fim do texto */
@@ -32,8 +35,12 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
   editor: Omit<OpcoesDoEditor, 'inicial' | 'sala' | 'pessoa'>;
 }
 
-export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, aoTrocar, editor: opcoesDoEditor }: Opcoes) {
-  const [sala] = useState(() => (comSala ? abrirSala(inicial.id, inicial.troca, inicial.atualizadoEm) : null));
+const semOuvir = () => () => {};
+/** O servidor já criou o roteiro (sem `nascendo`, já existia). */
+export const useNasceu = (nascendo: RoteiroNascendo | null) => useSyncExternalStore(nascendo?.ouvir ?? semOuvir, () => !nascendo || nascendo.ler() === 'nasceu');
+
+export function useRoteiroAberto({ inicial, pessoa, comSala, nascendo = null, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, aoTrocar, editor: opcoesDoEditor }: Opcoes) {
+  const [sala] = useState(() => nascendo?.sala ?? (comSala ? abrirSala(inicial.id, inicial.troca, inicial.atualizadoEm) : null));
   const montarRef = useRef(montar);
   montarRef.current = montar;
   const aoFalharRef = useRef(aoFalhar);
@@ -71,9 +78,10 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve,
   }, [nucleo, editor, sala]);
 
   const { sincronizado, liberado, presentes, gravacao } = useSalaAoVivo(sala, editor, { inicial, pessoa, escreve, editavel, focarAoLiberar, aoMudarMeta: nucleo.receberMeta });
+  const nasceu = useNasceu(nascendo);
   useEffect(() => {
-    if (liberado) nucleo.liberar();
-  }, [nucleo, liberado]);
+    if (liberado && nasceu) nucleo.liberar();
+  }, [nucleo, liberado, nasceu]);
 
   useEffect(() => {
     if (!sala) return;

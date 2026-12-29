@@ -298,8 +298,8 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
 }
 
 /** A marca de salvo do Roteiro aberto: a gravação daqui junto com a da sala (o que ela diz do texto). */
-export function marcaDeSalvo(salvamento: Salvamento, sala: 'salvo' | 'salvando' | 'sem-conexao'): Salvamento {
-  if (salvamento === 'erro' || sala === 'sem-conexao') return 'erro';
+export function marcaDeSalvo(salvamento: Salvamento, sala: 'salvo' | 'salvando' | 'sem-conexao' | 'recusada'): Salvamento {
+  if (salvamento === 'erro' || sala === 'sem-conexao' || sala === 'recusada') return 'erro';
   return salvamento === 'salvando' || sala === 'salvando' ? 'salvando' : 'salvo';
 }
 

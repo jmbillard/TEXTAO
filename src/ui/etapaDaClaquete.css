@@ -41,8 +41,10 @@
 
 /* a passagem da etapa para a folha (rodada 8, item 5): um véu da cor da mesa cobre a tela num instante, a folha abre e
    se arruma por baixo dele, e o véu sai devagar quando tudo já está no lugar */
-.etapa-veu { position: fixed; inset: 0; z-index: 80; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
-.etapa-veu[data-fase='saindo'] { animation: etapa-veu-sai var(--dobra) var(--suave) both; pointer-events: none; }
+.etapa-veu { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: var(--mesa); }
+.etapa-veu > .pagina { position: absolute; inset: 0; }
+.etapa-veu::after { content: ''; position: absolute; inset: 0; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
+.etapa-veu[data-saindo] { animation: etapa-veu-sai var(--dobra) var(--suave) both; pointer-events: none; }
 @keyframes etapa-veu-entra { from { opacity: 0; } }
 @keyframes etapa-veu-sai { to { opacity: 0; } }
 
@@ -51,5 +53,5 @@
   .etapa-linha > .campo-que-quebra { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .etapa-veu { animation: none; }
+  .etapa-veu { display: none; }
 }

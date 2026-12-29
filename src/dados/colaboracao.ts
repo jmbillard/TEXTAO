@@ -28,6 +28,18 @@ export interface Sala {
   segurada: () => boolean;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
+  /** O roteiro desta sala ainda não nasceu no servidor, ou nasceu e a sala ainda não gravou (`roteiroNascendo.ts`):
+      quem a conecta é ele, e a tela que sai não a fecha. */
+  nascimento?: Nascimento;
+}
+
+/** O nascimento do Novo roteiro, para a tela que está com ele aberto. */
+export interface Nascimento {
+  /** o servidor está criando, não respondeu (e tenta de novo), recusou (idem) ou criou */
+  ler(): 'criando' | 'sem-conexao' | 'recusado' | 'nasceu';
+  ouvir(f: () => void): () => void;
+  /** a tela saiu: `fechar` a sala quando ela tiver gravado; null, a tela voltou */
+  aoEntregar(fechar: (() => void) | null): void;
 }
 
 /** A mensagem do y-websocket com o texto (e o resto do documento) que os colegas mudaram. */

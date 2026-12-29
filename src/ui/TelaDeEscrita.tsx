@@ -33,7 +33,7 @@ import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Presentes';
-import { useRoteiroAberto } from './roteiroAberto';
+import { useRoteiroAberto, useNasceu } from './roteiroAberto';
 import { exibicaoDoTitulo, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
@@ -57,6 +57,9 @@ import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { roteiroNascendo, type RoteiroNascendo } from '../dados/roteiroNascendo';
+import { focarJa } from '../editor/focarJa';
+import { largarOEnterSegurado } from './enterSegurado';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -144,10 +147,14 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
-  const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
+  // o Novo roteiro que o servidor ainda está criando: a folha abre com o que a etapa montou, sem esperar a leitura
+  const [nascendo] = useState(() => (envio ? null : roteiroNascendo(id)));
+  useNasceu(nascendo);
+  const [leitura, setLeitura] = useState<Leitura | undefined>(() => (nascendo ? { estado: 'ok', roteiro: nascendo.roteiro() } : undefined));
   const [ultimo, setUltimo] = useState<UltimoEnvio | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
+    if (nascendo && !tentativa) return;
     let vivo = true;
     if (envio)
       void lerOEnvio(id).then((l) => {
@@ -159,7 +166,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
     return () => {
       vivo = false;
     };
-  }, [id, tentativa, envio]);
+  }, [id, tentativa, envio, nascendo]);
   const deFora = !envio && leitura?.estado === 'ok' && !leitura.roteiro.escrito;
   useEffect(() => {
     if (deFora) abrirNaRevisao(id);
@@ -173,16 +180,18 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar ?? 'Roteiros'} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
+  return <Folha key={leitura.roteiro.id} inicial={nascendo && !tentativa ? nascendo.roteiro() : leitura.roteiro} nascendo={nascendo} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
-function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+function Folha({ inicial, nascendo, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; nascendo: RoteiroNascendo | null; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
+  // antes de o roteiro nascer, só se escreve: o que é do servidor (os comentários, a aprovação, o descartar) espera
+  const nasceu = useNasceu(nascendo);
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
   const escreve = !envio && !apagado && (meu || !!inicial.podeEditar);
   // os comentários são do roteiro escrito: o envio do roteiro fechado abre sem eles
-  const comenta = !apagado && (!envio || envio.comenta);
+  const comenta = nasceu && !apagado && (!envio || envio.comenta);
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);
   const [compartilhando, setCompartilhando] = useState(false);
@@ -204,7 +213,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
   const [pedidoDeComentario, setPedidoDeComentario] = useState(0);
   /** comentar o trecho selecionado (#192): o botão Comentar, o Ctrl+Alt+M e o "Comentário sobre o texto" do /comentario */
   const comentarOTexto = useCallback(() => setPedidoDeComentario((n) => n + 1), []);
-  const comentarios = useComentariosDoRoteiro(inicial.id, avisar);
+  const comentarios = useComentariosDoRoteiro(inicial.id, avisar, nasceu);
   const [abertos, setAbertos] = useState(0);
   // as sugestões da revisão (#196) que esperam a decisão: o Enviar diz que elas não vão
   const [sugestoes, setSugestoes] = useState(0);
@@ -238,6 +247,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
     inicial,
     pessoa,
     comSala: armazenamento.tipo === 'servidor' && !inicial.semSala && !envio,
+    nascendo,
     salaGrava: true,
     escreve,
     // a folha abre com o cursor no texto, pronta para digitar
@@ -274,7 +284,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
       // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
       autofocus: escreve ? 'end' : false,
       // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
-      dicasNoCard: armazenamento.tipo === 'servidor' && !envio,
+      dicasNoCard: armazenamento.tipo === 'servidor' && !envio && nasceu,
       editorProps: {
         attributes: { class: 'texto texto-escrita', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro', ...(escreve ? {} : { 'aria-readonly': 'true' }) },
         transformPastedHTML: prepararColagem,
@@ -328,7 +338,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
     editor.chain().setContent(comeco.doc, true).focus('end').run();
     const novos: Partial<Meta> = { ...comeco.meta, ...(metaDeAgora().titulo.trim() || !comeco.titulo ? {} : { titulo: comeco.titulo }) };
     nucleo.mudarMeta(novos);
-    if (arquivo) void guardarOriginal(inicial.id, arquivo, original).catch(() => {});
+    if (arquivo) void Promise.resolve(nascendo?.nasceu).then(() => guardarOriginal(inicial.id, arquivo, original)).catch(() => {});
     const trechos = (comeco.doc.content ?? []).filter((p) => (p.content ?? []).length).length;
     setColou((n) => n + 1);
     avisar(`${arquivo ? arquivo.name : 'O texto colado'} entrou na folha: ${plural(trechos, 'trecho', 'trechos')}, ${plural(comeco.nArtes, 'arte', 'artes')}.`);
@@ -336,7 +346,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
 
   // a aprovação (#425): a faixa no topo e o Mandar para aprovar no lugar do Enviar. #426: aprovado, o roteiro vai sozinho
   // para a fila e a Produção nasce; o Enviar fica só para o escrito enviado antes da aprovação existir
-  const comServidor = armazenamento.tipo === 'servidor' && !envio;
+  const comServidor = armazenamento.tipo === 'servidor' && !envio && nasceu;
   // #426: o aprovar leva a claquete que o Enviar proporia, com as atrações e a pauta deste navegador (a arte confere na fila)
   const conferidaDoAprovar = useCallback((): ClaqueteConferida => {
     const r = nucleo.roteiro();
@@ -446,12 +456,13 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
     const tecla = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyS') return;
       e.preventDefault();
+      nascendo?.tentarJa();
       nucleo.gravarJa();
       setPiscouOSalvo((n) => n + 1);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [escreve, nucleo]);
+  }, [escreve, nucleo, nascendo]);
   // P3 (teste de uso, 19/12/2026): com o Mandar para aprovar no lugar do Enviar, o Ctrl+Enter abre o resumo do Mandar
   const mandarPelaTecla = useRef<() => void>(() => undefined);
   const teclaDoEnviar = podeEnviar && !enviando ? () => abrirEnviar() : podeMandar && liberado && !aprovacao.agindo ? () => mandarPelaTecla.current() : undefined;
@@ -503,7 +514,7 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
 
   // descartar (#231): o autor, o próprio antes do Enviar; quem apaga o de outra pessoa, qualquer um. Vai ao desfazer do
   // App, e a folha volta à lista
-  const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
+  const comoDescarta = descartar && nasceu ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
   const [menuAberto, setMenuAberto] = useState(false);
   // a Decupagem (#460): os TCs do texto; o cartão da lateral e a folha que sobe na tela estreita
   const lida = useDecupagem(editor);
@@ -551,10 +562,11 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
       setTimeout(() => {
         if (montadas.get(id) || descartado.current) return;
         descartado.current = true;
-        descartarRef.current?.pedir({ id, nome: '', emBranco: true });
+        if (nascendo && nascendo.ler() !== 'nasceu') nascendo.desistir();
+        else descartarRef.current?.pedir({ id, nome: '', emBranco: true });
       }, 0);
     };
-  }, [inicial.id]);
+  }, [inicial.id, nascendo]);
 
   // o painel de quem vê fecha no clique fora e no Esc
   const caixaDoPainel = useRef<HTMLSpanElement>(null);
@@ -811,7 +823,11 @@ function Folha({ inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pe
             // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
             // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto
             mudarTitulo={mudarTitulo}
-            irParaOTexto={() => editor?.commands.focus('start')}
+            irParaOTexto={() => {
+              if (!editor) return;
+              largarOEnterSegurado();
+              focarJa(editor, 'start');
+            }}
             naFolha={naFolha}
             ultimoAprovado={!!envio}
             claquetes={claquetes}

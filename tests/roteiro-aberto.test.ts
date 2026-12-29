@@ -332,6 +332,7 @@ describe('Roteiro aberto: a marca de salvo', () => {
     expect(marcaDeSalvo('salvo', 'salvando')).toBe('salvando');
     expect(marcaDeSalvo('salvando', 'salvo')).toBe('salvando');
     expect(marcaDeSalvo('salvando', 'sem-conexao')).toBe('erro');
+    expect(marcaDeSalvo('salvo', 'recusada')).toBe('erro');
     expect(marcaDeSalvo('erro', 'salvo')).toBe('erro');
   });
 });

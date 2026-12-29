@@ -7394,6 +7394,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const origem = deFora && typeof corpo.origem === 'string' && corpo.origem.trim() ? corpo.origem.trim().slice(0, 255) : null;
       const nArtes = deFora && Number.isInteger(corpo.nArtes) && corpo.nArtes >= 0 ? corpo.nArtes : 0;
       q.inserirEscrito.run(id, eu.email, eu.nome, JSON.stringify(meta), JSON.stringify(doc), nArtes, origem, agora, agora);
+      // a folha que já está aberta à espera dele (a etapa da claquete) preenche a sala: outra aba que o abra agora espera
+      const aba = String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64);
+      if (aba) reservas.set(id, { ate: Date.now() + 20_000, aba });
       versionar(id, eu, JSON.stringify(meta), JSON.stringify(doc), deFora ? (origem ? 'começou do arquivo' : 'começou do colado') : 'começou', agora);
       console.log(`[roteiros] ${eu.email} começou o roteiro ${id}${deFora ? (origem ? ' de um arquivo' : ' de um texto colado') : ''}`);
       return json(res, 201, { ...paraFora(q.um.get(id), eu), podeEditar: true });

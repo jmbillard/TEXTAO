@@ -91,15 +91,13 @@ export interface PropsDaEtapa {
   seguir: (c: ClaqueteDaEtapa) => void;
   /** o texto do botão de seguir (diz para onde vai) */
   rotuloDoSeguir: string;
-  /** o roteiro está sendo criado ou gravado */
-  seguindo?: boolean;
   /** os nomes (o cadastro do app, sem este) */
   vocabulario?: VocabularioDaLinha;
   /** o que vai à esquerda do botão de seguir */
   acoes?: ReactNode;
 }
 
-export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, seguindo = false, vocabulario, acoes }: PropsDaEtapa) {
+export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, vocabulario, acoes }: PropsDaEtapa) {
   const v = useMemo(() => vocabulario ?? vocabularioDoApp(), [vocabulario]);
   const [linha, setLinha] = useState(() => rascunho ?? (inicial ? linhaDaClaquete(inicial, v) : ''));
   // o que se escolheu na claquete sem palavra na linha: o redator começa como quem entrou; do roteiro que já existe, o
@@ -160,10 +158,10 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     setLinha(aceitarNaLinha(linha, s));
     requestAnimationFrame(() => campo.current?.focus());
   };
-  const pedirSeguir = () => {
-    if (!seguindo) seguir(claquete);
-  };
+  const pedirSeguir = () => seguir(claquete);
   const tecla = (e: TeclaNoCampo<HTMLTextAreaElement>) => {
+    // o Enter segurado no "Novo roteiro" chega aqui repetindo: só o Enter novo segue
+    if (e.key === 'Enter' && e.repeat) return;
     if (sugestoes.length && comFoco) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -303,7 +301,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
       </div>
       <div className="etapa-acoes">
         {acoes}
-        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Enter na linha)`} disabled={seguindo} aria-busy={seguindo || undefined} onClick={pedirSeguir}>
+        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Enter na linha)`} onClick={pedirSeguir}>
           {rotuloDoSeguir}
         </button>
       </div>

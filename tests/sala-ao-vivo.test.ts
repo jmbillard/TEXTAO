@@ -7,7 +7,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { Editor } from '@tiptap/react';
-import type { Sala } from '../src/dados/colaboracao';
+import { EditorState } from '@tiptap/pm/state';
+import { Schema } from '@tiptap/pm/model';
+import type { Nascimento, Sala } from '../src/dados/colaboracao';
 import { metaVazia, type Meta, type Roteiro } from '../src/modelo/tipos';
 
 const servidor = vi.hoisted(() => ({ roteiro: undefined as unknown, ler: 0 }));
@@ -127,6 +129,32 @@ describe('a sala ao vivo', () => {
     expect(sala.meta.has('editor')).toBe(false);
     expect(editor.commands.focus).toHaveBeenCalledWith('end');
     expect(visto.liberado).toBe(true);
+  });
+
+  it('a do Novo roteiro abre liberada, com o cursor já no texto, sem conectar; a gravação conta como o servidor respondeu', () => {
+    const { sala } = salaDeMentira();
+    comTexto(sala);
+    let criacao: ReturnType<Nascimento['ler']> = 'criando';
+    let avisar = () => {};
+    const aoEntregar = vi.fn();
+    Object.assign(sala, { pendente: () => true, nascimento: { ler: () => criacao, ouvir: (f: () => void) => ((avisar = f), () => {}), aoEntregar } satisfies Nascimento });
+    const focar = vi.fn();
+    const estado = EditorState.create({ schema: new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*' }, text: {} } }) });
+    const editor = { ...editorDeMentira(), state: estado, view: { dispatch: vi.fn(), focus: focar } };
+    montar({ sala, editor, inicial: roteiro(), escreve: true, focarAoLiberar: true, aoMudarMeta: () => {} });
+    expect(visto).toMatchObject({ sincronizado: true, liberado: true, gravacao: 'salvando' });
+    expect(focar).toHaveBeenCalledOnce();
+    expect(sala.provedor.connect).not.toHaveBeenCalled();
+    for (const [estadoDaCriacao, gravacao] of [['sem-conexao', 'sem-conexao'], ['recusado', 'recusada']] as const) {
+      criacao = estadoDaCriacao;
+      act(() => avisar());
+      expect(visto.gravacao).toBe(gravacao);
+    }
+    // a tela sai antes da primeira gravação: quem fecha a sala é o nascimento
+    act(() => raiz.render(null));
+    act(() => void vi.advanceTimersByTime(0));
+    expect(aoEntregar).toHaveBeenLastCalledWith(expect.any(Function));
+    expect(sala.provedor.destroy).not.toHaveBeenCalled();
   });
 
   it('o editável é o da tela na hora de liberar (o celular trava a revisão), e sem editável não foca', () => {

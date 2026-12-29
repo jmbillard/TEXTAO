@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { msDoToken } from '../src/ui/msDoToken';
-import { VeuDaTroca } from '../src/ui/TelaDaEtapa';
+import { VeuDaTroca } from '../src/ui/VeuDaTroca';
 import { EtapaDaClaquete } from '../src/ui/EtapaDaClaquete';
 
 /* As durações do editor de roteiro (#610): o movimento anda nos tokens (`--rapido`, `--medio`, `--dobra`, `--aceso`), no
@@ -33,19 +33,21 @@ describe('a duração de um token', () => {
 });
 
 describe('o que o editor espera anda nos tokens (#610)', () => {
-  it('o véu da troca cobre no --rapido e sai no --dobra', () => {
+  it('o véu da troca cobre a cópia da etapa no --rapido e sai no --dobra', () => {
     vi.useFakeTimers();
     token('--rapido', '0.3s');
     token('--dobra', '0.5s');
-    const trocar = vi.fn();
+    const etapa = document.createElement('div');
     const fim = vi.fn();
-    act(() => raiz.render(createElement(VeuDaTroca, { trocar, fim })));
+    act(() => raiz.render(createElement(VeuDaTroca, { etapa, fim })));
+    const veu = document.querySelector('.etapa-veu')!;
     act(() => void vi.advanceTimersByTime(299));
-    expect(trocar).not.toHaveBeenCalled();
+    expect(veu.contains(etapa)).toBe(true);
     act(() => void vi.advanceTimersByTime(1));
-    expect(trocar).toHaveBeenCalledOnce();
+    expect(veu.contains(etapa)).toBe(false);
     // o véu espera a folha se arrumar (900 ms) e sai no --dobra
     act(() => void vi.advanceTimersByTime(900 + 499));
+    expect(veu.hasAttribute('data-saindo')).toBe(true);
     expect(fim).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(fim).toHaveBeenCalledOnce();

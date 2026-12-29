@@ -61,6 +61,15 @@ describe('a etapa da claquete', () => {
     expect(seguir).toHaveBeenCalledWith({ titulo: 'AVENIDA2(PROLOGO)', programa: 'Avenida Brasil 2', redator: 'Caio Teste', praca: 'RJ', selo: '', duracaoAlvoSeg: 45, dataExibicao: '' });
   });
 
+  it('o Enter que continua apertado do botão "Novo roteiro" não segue', () => {
+    montar();
+    escrever('45s');
+    tecla('Enter', { repeat: true });
+    expect(seguir).not.toHaveBeenCalled();
+    tecla('Enter');
+    expect(seguir).toHaveBeenCalledOnce();
+  });
+
   it('do roteiro que já existe, a linha volta escrita e o Seguir devolve a mesma claquete', () => {
     const c: ClaqueteDaEtapa = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45, dataExibicao: '' };
     montar({ inicial: c });

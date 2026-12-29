@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { recarregarSeSumiu, redeEconomica } from '../dados/versaoNova';
 
 /* As telas carregadas sob demanda (#477). O pacote inicial leva a casca, o Hoje, a Fila, as Produções e a Pauta; as
@@ -14,7 +14,8 @@ const modulos = {
   configuracao: () => import('./Configuracao'),
   vitrine: () => import('./Vitrine'),
   montar: () => import('./MontarPauta'),
-  escrita: () => import('./TelaDeEscrita'),
+  // a etapa da claquete vem no módulo da folha: quando ela aparece, a folha já abre no mesmo Enter
+  escrita: () => import('./telasDaEscrita'),
   revisao: () => import('./TelaEditor'),
   campanhas: () => import('./Campanhas'),
   pendencias: () => import('./Pendencias'),
@@ -33,12 +34,13 @@ const modulos = {
 export type TelaSobDemanda = keyof typeof modulos;
 
 const pedidos = new Map<TelaSobDemanda, Promise<unknown>>();
+const baixados = new Map<TelaSobDemanda, unknown>();
 /** Baixa o módulo da tela, uma vez só; a falha (rede caiu) deixa tentar de novo no próximo pedido. */
 function baixar<T>(tela: TelaSobDemanda): Promise<T> {
   let p = pedidos.get(tela) as Promise<T> | undefined;
   if (!p) {
     p = (modulos[tela] as () => Promise<T>)();
-    p.catch(() => pedidos.delete(tela));
+    p.then((m) => baixados.set(tela, m), () => pedidos.delete(tela));
     pedidos.set(tela, p);
   }
   return p;
@@ -66,15 +68,18 @@ function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K, espera:
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (m) => ({ default: m[nome] as ComponentType<any> }),
         (erro) => {
-          renovar.set(peca, () => (atual = preguicosa()));
+          renovar.set(Peca, () => (atual = preguicosa()));
           return recarregarSeSumiu(erro);
         },
       ),
     );
   let atual = preguicosa();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const peca = (props: any) => {
+  const Peca = (props: any) => {
+    // o módulo já baixado monta na mesma vez: o `lazy` mostraria a espera antes, e as teclas dela se perderiam
+    const [Direta] = useState(() => (baixados.get(tela) as M | undefined)?.[nome] as ComponentType<unknown> | undefined);
     const Lazy = atual;
+    if (Direta) return <Direta {...props} />;
     if (espera === 'fora') return <Lazy {...props} />;
     return (
       <Suspense fallback={espera === 'pagina' ? <EsperaDaTela topo={props.topo} /> : null}>
@@ -82,13 +87,14 @@ function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K, espera:
       </Suspense>
     );
   };
-  return peca as unknown as M[K];
+  return Peca as unknown as M[K];
 }
 
 export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configuracao'>('configuracao', 'Configuracao');
 export const Vitrine = sobDemanda<typeof import('./Vitrine'), 'Vitrine'>('vitrine', 'Vitrine');
 export const MontarPauta = sobDemanda<typeof import('./MontarPauta'), 'MontarPauta'>('montar', 'MontarPauta');
-export const TelaDeEscrita = sobDemanda<typeof import('./TelaDeEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
+export const TelaDaEtapa = sobDemanda<typeof import('./telasDaEscrita'), 'TelaDaEtapa'>('escrita', 'TelaDaEtapa');
+export const TelaDeEscrita = sobDemanda<typeof import('./telasDaEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
 export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'>('revisao', 'TelaEditor');
 export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
 export const PaginaDaCampanha = sobDemanda<typeof import('./Campanhas'), 'PaginaDaCampanha'>('campanhas', 'PaginaDaCampanha');

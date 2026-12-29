@@ -1,17 +1,18 @@
 /* A tela da etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela (#/roteiros/novo), e o roteiro que veio dela
-   volta para ela com a claquete preenchida (#/roteiros/<id>/claquete). No Novo, o Seguir cria o roteiro no servidor já
-   com a claquete; no que já existe, o Seguir deixa a claquete para a folha gravar (`guardarDaEtapa`). A linha do Novo
+   volta para ela com a claquete preenchida (#/roteiros/<id>/claquete). No Novo, o Seguir abre a folha na hora e o
+   servidor cria o roteiro por trás (`dados/roteiroNascendo.ts`); no que já existe, o Seguir deixa a claquete para a folha gravar (`guardarDaEtapa`). A linha do Novo
    que ficou sem seguir volta como estava (o rascunho, neste navegador). A troca para a folha passa por um véu (rodada 8:
    "seguir para a decupagem faz tudo sambar na tela… deveria ser uma transição clara e suave"). */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { armazenamento, comecarPelaClaquete } from '../dados/armazenamento';
+import { armazenamento } from '../dados/armazenamento';
+import { comecarRoteiroNascendo, haRoteiroPorNascer, roteiroNascendo } from '../dados/roteiroNascendo';
 import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
 import type { Pessoa } from '../modelo/tipos';
 import { EtapaDaClaquete } from './EtapaDaClaquete';
 import { claqueteDaMeta, claqueteLembrada, guardarDaEtapa, metaDoRoteiroNovo } from './claqueteDaEtapa';
 import { BotaoDeVoltar } from './pecas';
 import { abrirNaDecupagem } from './folha/workspaceGuardado';
-import { msDoToken } from './msDoToken';
+import { largarOEnterSegurado } from './enterSegurado';
 
 const RASCUNHO = 'promeiro.etapa.rascunho';
 const lerRascunho = () => {
@@ -30,28 +31,6 @@ const guardarRascunho = (linha: string) => {
   }
 };
 
-/** Quanto o véu espera a folha se arrumar antes de sair; o cobrir e o sair são os do CSS (`--rapido` e `--dobra`). */
-const ARRUMAR_MS = 900;
-
-/** O véu da troca: cobre a tela, a troca acontece por baixo, e ele sai devagar. Quem pede menos movimento vê a troca direta. */
-export function VeuDaTroca({ trocar, fim }: { trocar: () => void; fim: () => void }) {
-  const [fase, setFase] = useState<'cobrindo' | 'coberto' | 'saindo'>('cobrindo');
-  useEffect(() => {
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      trocar();
-      fim();
-      return;
-    }
-    const cobrir = msDoToken('--rapido');
-    const t1 = setTimeout(() => (trocar(), setFase('coberto')), cobrir);
-    const t2 = setTimeout(() => setFase('saindo'), cobrir + ARRUMAR_MS);
-    const t3 = setTimeout(fim, cobrir + ARRUMAR_MS + msDoToken('--dobra'));
-    return () => (clearTimeout(t1), clearTimeout(t2), clearTimeout(t3));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <div className="etapa-veu" data-fase={fase} aria-hidden="true" />;
-}
-
 export function TelaDaEtapa({
   id,
   topo,
@@ -67,7 +46,7 @@ export function TelaDaEtapa({
   pessoa?: Pessoa;
   voltar: () => void;
   rotuloDoVoltar: string;
-  /** a etapa terminou: a folha do roteiro abre (o app cobre a troca com o véu, `VeuDaTroca`) */
+  /** a etapa terminou: a folha do roteiro abre na mesma vez da tecla, por baixo do véu do app (`VeuDaTroca`) */
   seguiu: (id: string) => void;
   avisar: (t: string) => void;
 }) {
@@ -88,29 +67,31 @@ export function TelaDaEtapa({
       vivo = false;
     };
   }, [id, inicial, avisar, voltar]);
-  const [seguindo, setSeguindo] = useState(false);
+  // com um roteiro ainda por nascer, o rascunho é a linha dele: o Novo começa em branco
+  const [rascunho] = useState(() => (id || haRoteiroPorNascer() ? undefined : lerRascunho()));
   const seguir = useCallback(
-    async (c: ClaqueteDaEtapa) => {
-      setSeguindo(true);
-      try {
-        if (id) {
-          guardarDaEtapa(id, c, inicial);
-          seguiu(id);
-          return;
-        }
-        const novo = await comecarPelaClaquete(c.titulo, metaDoRoteiroNovo(c));
-        // o servidor põe de redator quem começa: outro nome escolhido na etapa vai pela folha
-        guardarDaEtapa(novo.id, c);
-        guardarRascunho('');
-        // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa), só ele (#610)
-        abrirNaDecupagem(novo.id);
-        seguiu(novo.id);
-      } catch (e) {
-        setSeguindo(false);
-        avisar(e instanceof Error ? e.message : 'Não consegui começar o roteiro.');
+    (c: ClaqueteDaEtapa) => {
+      largarOEnterSegurado();
+      if (id) {
+        guardarDaEtapa(id, c, inicial);
+        // o roteiro que o servidor ainda não criou: o Seguir tenta de novo
+        roteiroNascendo(id)?.tentarJa();
+        return seguiu(id);
       }
+      const linha = lerRascunho();
+      const novo = comecarRoteiroNascendo(
+        { titulo: c.titulo, redator: c.redator, deFora: metaDoRoteiroNovo(c) },
+        {
+          pessoa,
+          aoNascer: () => lerRascunho() === linha && guardarRascunho(''),
+          aoFalhar: (e) => avisar(e.message || 'Não consegui começar o roteiro.'),
+        },
+      );
+      // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa), só ele (#610)
+      abrirNaDecupagem(novo);
+      seguiu(novo);
     },
-    [id, inicial, avisar, seguiu],
+    [id, inicial, pessoa, avisar, seguiu],
   );
   return (
     <div className="pagina">
@@ -121,12 +102,11 @@ export function TelaDaEtapa({
           <EtapaDaClaquete
             key={id ?? 'novo'}
             inicial={inicial ?? undefined}
-            rascunho={id ? undefined : lerRascunho()}
+            rascunho={rascunho}
             mudouALinha={id ? undefined : guardarRascunho}
             redator={id ? '' : (pessoa?.nome ?? '')}
-            seguir={(c) => void seguir(c)}
+            seguir={seguir}
             rotuloDoSeguir={id ? 'Seguir para o roteiro' : 'Seguir para a decupagem'}
-            seguindo={seguindo}
           />
         )}
       </main>
