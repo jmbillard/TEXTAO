@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, motivoDaClaquete, moverADemanda, noMontar, publicarODia, repetirAEscala, type ClaquetesDoMontar, type DaProducao } from '../dados/armazenamento';
 import { useApelidos } from '../dados/apelidos';
-import type { DemandaParaDistribuir } from '../modelo/ausencias';
+import { quemPodeFaltar, type DemandaParaDistribuir } from '../modelo/ausencias';
 import { xarasDe } from '../modelo/cardResumido';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semAsClaquetes, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import { demandaNoPadrao, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala, type TurnoDaEscala } from '../modelo/escala';
@@ -921,6 +921,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
   const [comRecado, setComRecado] = useState(false);
   useEffect(() => setComRecado(false), [diaDosDados]);
   const xaras = useMemo(() => xarasDe([...editores, ...escala.map((p) => p.editor)]), [editores, escala]);
+  const podemFaltar = useMemo(() => quemPodeFaltar(editores, escala.map((p) => p.editor)), [editores, escala]);
   const arraste = useMemo(() => ({ iniciar, arrastado, sobre }), [iniciar, arrastado, sobre]);
   const abrirOColar = () => (setColado(''), setColando(true));
   const acoes = useAcoesFixas({ mudar: daPosicao, tirar: tirarPosicao, apagar: apagarDaPosicao, focar: setFoco, mover: (id: string, v: string) => moverPeloMenu('demanda', id, v) });
@@ -1060,7 +1061,7 @@ export function MontarPauta({ dia: pedido, irPara, voltar, pessoa, topo }: Props
                         </>
                       )}
                       <GrupoSemEscala key={`escala ${pessoasSemEscala ? atual.dia : ''}`} pessoas={pessoasSemEscala} xaras={xaras} destinos={destinosDaPessoa} escalar={pode.escala ? acoesDaColuna.escalar : undefined} arraste={arraste} />
-                      <GrupoAusentes key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} xaras={xaras} antes={gravarAgora} mudou={acoesDaColuna.mudou} foraNoDia={avisarFora} soLer={!pode.escala} />
+                      <GrupoAusentes key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={podemFaltar} xaras={xaras} antes={gravarAgora} mudou={acoesDaColuna.mudou} foraNoDia={avisarFora} soLer={!pode.escala} />
                       {pode.pauta && <GrupoDeFora key={`fora ${atual.dia}`} deFora={lidoDoDia ? lidoDoDia.deFora : undefined} erro={lidoDoDia?.erroDeFora ?? ''} />}
                     </aside>
                     <div className="montar-grade" ref={grade}>
