@@ -10,6 +10,7 @@ import { FundoDasFolhas, useFolhasA4 } from './FolhasA4';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { Icone, type NomeIcone } from './icones';
+import { msDoToken } from './msDoToken';
 import { useMedia } from './useMedia';
 
 /* O que fica fora do texto na folha de escrita (#460), com as peças da revisão: o minimapa (`MinimapaDoRoteiro`) na
@@ -79,8 +80,8 @@ export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, mapa }: {
     a.style.minHeight = paginas ? `${paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro}px` : '';
   });
   useGradeDosPontos(folha, artigo);
-  // escondido no menu da folha, o mapa sai com a animação dele (0,26 s) enquanto a folha desliza para o lugar
-  const noMapa = usePresenca(mapa, 260);
+  // escondido no menu da folha, o mapa sai com a animação dele enquanto a folha desliza para o lugar
+  const noMapa = usePresenca(mapa, msDoToken('--minimapa'));
   if (!artigo) return null;
   // o minimapa é a primeira coluna da grade da escrita (`.escrita`), ao lado da folha: a faixa de cima, que começa nele,
   // fica alinhada com o conteúdo (o `e2e:folha-alinhada`)
