@@ -7,7 +7,7 @@
 // composição, o colar, o desfazer, o colega que abre o roteiro logo que ele nasce, a volta à claquete com o servidor fora
 // do ar, o Enter segurado (no botão, na linha e no Título), o Enter duplo, a letra logo depois do Enter no Título, o clique
 // e o toque durante o véu, a sala que não conecta, o Enter antes de o módulo da folha baixar, a resposta que se perde, a
-// recusa e a outra pessoa na sessão.
+// recusa, a outra pessoa na sessão, e o texto do campo da etapa ao recarregar e ao fechar a aba.
 //
 // `SO=trecho` roda só os casos com o trecho no nome. Nomes e e-mails fictícios. Precisa do Playwright com o Chromium,
 // instalado globalmente: NODE_PATH=$(npm root -g) PARTE=depois-do-enter npm run e2e:escrita
@@ -465,6 +465,118 @@ caso('o módulo da folha não baixa: a etapa diz, o texto fica, e dá para tenta
   await p.waitForSelector('.texto-escrita');
   await semEsperar(cdp, letras(' ESTREIA'), 30);
   await conferir(p, s, linha, ['HOJE TEM ESTREIA']);
+  await ctx.close();
+});
+
+/** Recarrega a página, dizendo que sim se o navegador perguntar, e abre o Novo. */
+async function recarregarNoNovo(p, s) {
+  p.once('dialog', (d) => d.accept());
+  await p.goto(`${s.url}?de-novo#/roteiros/novo`);
+  await p.waitForSelector('.etapa-linha-campo');
+}
+
+caso('a folha não baixa: o texto do campo e a linha voltam ao recarregar, e nasce um roteiro só', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const folha = await segurarAFolha(p);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha, { comAFolha: false });
+  await semEsperar(cdp, [TECLA.enter, ...letras('HOJE'), TECLA.enter, ...letras('amanhã')], 30);
+  folha.falhar();
+  await p.locator('.etapa-falha').waitFor();
+  await recarregarNoNovo(p, s);
+  assert.equal(await noCampo(p), 'HOJE\namanhã');
+  assert.equal(await p.locator('.etapa-linha-campo').inputValue(), linha);
+  // fechar a aba depois de ir para Roteiros também não o perde
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  await p.waitForSelector('.etapa-texto', { state: 'detached' });
+  await p.close();
+  const outra = await ctx.newPage();
+  await outra.goto(`${s.url}#/roteiros/novo`);
+  await outra.waitForSelector('.etapa-texto');
+  assert.equal(await noCampo(outra), 'HOJE\namanhã');
+  await outra.locator('.etapa-linha-campo').press('Enter');
+  await conferir(outra, s, linha, ['HOJE', 'amanhã']);
+  await recarregarNoNovo(outra, s);
+  await outra.waitForTimeout(1000);
+  assert.equal(await outra.locator('.etapa-texto').count(), 0, 'o texto que está no servidor não volta ao campo');
+  assert.equal(await outra.locator('.etapa-linha-campo').inputValue(), '');
+  await ctx.close();
+});
+
+for (const chegou of [true, false])
+  caso(`recarregar depois do Seguir, com o texto do campo, ${chegou ? 'e o pedido chegou ao servidor' : 'e o pedido não chegou'}`, async (navegador, s) => {
+    const { ctx, p, cdp } = await pagina(navegador, s);
+    const folha = await segurarAFolha(p);
+    const linha = claqueteNova();
+    await naEtapa(p, s, linha, { comAFolha: false });
+    await p.route(PEDIDO_DE_CRIAR, async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      if (chegou) await r.fetch();
+      await r.abort('connectionreset');
+    });
+    await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
+    folha.soltar();
+    await p.waitForSelector('.escrita-salvo[data-salvamento="erro"]');
+    const id = await idAberto(p);
+    await recarregarNoNovo(p, s);
+    await p.unroute(PEDIDO_DE_CRIAR);
+    if (chegou) {
+      await p.waitForFunction(() => document.querySelector('.etapa-linha-campo').value === '');
+      assert.equal(await p.locator('.etapa-texto').count(), 0);
+      await p.evaluate((i) => void (location.hash = `#/roteiros/${i}`), id);
+      await p.waitForSelector('.folha-escrita:not(.chegando)');
+    } else {
+      await p.waitForSelector('.etapa-texto');
+      assert.equal(await noCampo(p), 'HOJE');
+      await p.locator('.etapa-linha-campo').press('Enter');
+      await p.waitForSelector('.texto-escrita');
+    }
+    await conferir(p, s, linha, ['HOJE']);
+    assert.equal(await idAberto(p), id);
+    await ctx.close();
+  });
+
+caso('sem armazenamento no navegador: fechar pergunta, mesmo fora da etapa', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  await p.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error('cheio');
+    };
+  });
+  const folha = await segurarAFolha(p);
+  await naEtapa(p, s, claqueteNova(), { comAFolha: false });
+  await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
+  folha.falhar();
+  await p.locator('.etapa-falha').waitFor();
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  await p.waitForSelector('.etapa-texto', { state: 'detached' });
+  const perguntou = p.waitForEvent('dialog');
+  await p.close({ runBeforeUnload: true });
+  await (await perguntou).dismiss();
+  await ctx.close();
+});
+
+caso('no celular, o aviso da folha que não baixou aparece na tela, com o foco no campo', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s, 'celular');
+  const folha = await segurarAFolha(p);
+  await naEtapa(p, s, claqueteNova(), { comAFolha: false });
+  await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
+  folha.falhar();
+  await p.waitForFunction(() => {
+    const r = document.querySelector('.etapa-falha')?.getBoundingClientRect();
+    return r && r.top >= 0 && r.bottom <= innerHeight;
+  }, null, { timeout: 10_000 });
+  assert.equal(await p.evaluate(() => document.activeElement.className), 'etapa-texto');
+  await ctx.close();
+});
+
+caso('o Seguir com o mouse: o primeiro Enter na folha vale', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await p.getByRole('button', SEGUIR).click();
+  await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 60);
+  await conferir(p, s, linha, ['', 'HOJE']);
   await ctx.close();
 });
 

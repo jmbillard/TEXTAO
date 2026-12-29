@@ -19,6 +19,7 @@ vi.mock('../src/dados/armazenamento', () => ({ comecarPelaClaquete: s.criar, des
 
 import { haRoteiroPorNascer, roteiroNascendo } from '../src/dados/nascimentos';
 import { comecarRoteiroNascendo } from '../src/dados/roteiroNascendo';
+import { atualizarTextoDaEtapa, textosDaEtapa, type TextoDaEtapa } from '../src/dados/textoDaEtapa';
 
 const criado = (id: string, titulo: string) => ({ id, meta: { titulo }, atualizadoEm: '2027-01-02T10:00:00.000Z' });
 const semRede = () => new Error('Sem conexão.');
@@ -107,6 +108,68 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
     expect(fechar()).toBe(true);
     s.salas[0].gravar();
     expect(fechar()).toBe(false);
+  });
+
+  it.each([[408, 'sem-conexao'], [429, 'sem-conexao'], [502, 'sem-conexao'], [403, 'recusado'], [413, 'recusado']])('o %i do servidor deixa o roteiro em %s', async (status, estado) => {
+    s.criar.mockRejectedValueOnce(Object.assign(new Error('Não deu.'), { status }));
+    const n = comecar();
+    await passar();
+    expect(n.ler()).toBe(estado);
+    await passar(10_000);
+    expect(s.criar).toHaveBeenCalledTimes(estado === 'recusado' ? 1 : 2);
+    n.tentarJa();
+  });
+
+  it('a sala grande demais para o pedido vai como começou, e o texto chega pela conexão', async () => {
+    s.criar.mockRejectedValueOnce(semRede()).mockRejectedValueOnce(semRede());
+    const n = comecar();
+    const folha = n.sala.doc.getXmlFragment('doc');
+    const escrever = (letras: number) => (folha.get(0) as Y.XmlElement).insert(0, [new Y.XmlText('a'.repeat(letras))]);
+    const noPedido = (i: number) => {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, fromBase64((s.criar.mock.calls[i][3] as { sala: string }).sala));
+      return doc.getXmlFragment('doc').toString().replace(/<[^>]*>/g, '').length;
+    };
+    await passar();
+    escrever(400_000);
+    await passar(5000);
+    expect(noPedido(1)).toBe(400_000);
+    escrever(200_000);
+    await passar(10_000);
+    expect(noPedido(2)).toBe(0);
+  });
+
+  describe('o texto do campo da etapa, guardado no navegador', () => {
+    const ANA = { nome: 'Ana Prado', email: 'ana.prado@exemplo.com' };
+    const seguir = (texto: string, antes: TextoDaEtapa | null = null) =>
+      roteiroNascendo(comecarRoteiroNascendo({ titulo: 'FLOR DE SAL 7/1', redator: 'Ana Prado', deFora: {}, comeco: { texto, cursor: 0, guardado: atualizarTextoDaEtapa(ANA.email, antes, texto, 'FLOR DE SAL 7/1') } }, { pessoa: ANA, aoNascer, aoFalhar }))!;
+    const folhaDe = (doc: Y.Doc) => doc.getXmlFragment('doc').toArray().map((t) => t.toString().replace(/<[^>]*>/g, ''));
+
+    it('fica até a sala gravar, e não só até o roteiro nascer', async () => {
+      const n = seguir('HOJE');
+      expect(textosDaEtapa(ANA.email)).toMatchObject([{ id: n.roteiro().id, texto: 'HOJE', sala: expect.any(String) }]);
+      await passar();
+      expect(n.ler()).toBe('nasceu');
+      expect(textosDaEtapa(ANA.email)).toHaveLength(1);
+      s.salas[0].gravar();
+      expect(textosDaEtapa(ANA.email)).toEqual([]);
+    });
+
+    it('quem recarregou e segue de novo usa o mesmo id, e o que o servidor já tem não se repete', async () => {
+      const antes = seguir('HOJE\nTEM');
+      const noServidor = new Y.Doc();
+      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(antes.sala.doc));
+      const [guardado] = textosDaEtapa(ANA.email);
+      const igual = seguir('HOJE\nTEM', guardado);
+      expect(igual.roteiro().id).toBe(antes.roteiro().id);
+      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(igual.sala.doc));
+      expect(folhaDe(noServidor)).toEqual(['HOJE', 'TEM']);
+      // mudou o texto no campo antes de seguir: vale o de agora
+      const mudado = seguir('AMANHÃ', textosDaEtapa(ANA.email)[0]);
+      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(mudado.sala.doc));
+      expect(folhaDe(noServidor)).toEqual(['AMANHÃ']);
+      await passar();
+    });
   });
 
   it('quem pede de novo não espera, e dois pedidos nunca vão juntos', async () => {

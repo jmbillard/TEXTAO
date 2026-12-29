@@ -32,7 +32,7 @@
 .etapa-da-claquete > .vaga-y { margin-top: -20px; }
 .etapa-texto { display: block; box-sizing: border-box; width: 100%; margin-top: 20px; padding: 12px 14px; field-sizing: content; min-height: 6lh; max-height: 50vh; resize: none; border: 1px solid var(--regua-forte); border-radius: 12px; background: var(--papel); color: var(--tinta); font: 400 16px/1.5 var(--sans); }
 .etapa-falha { margin: 0; animation: surgir var(--medio) var(--suave); font: 400 14px/1.4 var(--sans); color: var(--tinta2); }
-.etapa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+.etapa-acoes { scroll-margin-bottom: 16px; display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
 
 /* a cápsula: o termo lido voa da linha até o campo, que acende ao receber; até o pouso, o campo espera */
 .etapa-capsula-voando { position: fixed; z-index: 70; display: inline-flex; align-items: center; padding: 0 8px; margin-left: -2px; border-radius: 999px; transform-origin: left center; pointer-events: none; font: 400 22px/1 var(--sans); color: var(--tinta); background: color-mix(in srgb, var(--ultra) 30%, var(--papel)); box-shadow: var(--sombra-leve); white-space: nowrap; will-change: transform, opacity; }

@@ -5,7 +5,7 @@
    abre em seguida, noutra aba, entra no mesmo documento. Enquanto o servidor não responde, tenta de novo sozinho, sempre
    com o mesmo id: nunca nascem dois. Se ele recusa, espera a pessoa. O que se escreveu fica nesta página até a primeira
    gravação, mesmo com a folha fechada (`nascimentos.ts`). */
-import { toBase64 } from 'lib0/buffer';
+import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from 'yjs';
 import { metaDoNovo, tituloLimpo } from '../modelo/escrito';
 import { docVazio, novoId, type Meta, type Pessoa, type Roteiro } from '../modelo/tipos';
@@ -13,6 +13,7 @@ import { palpiteDoTipo } from '../modelo/trecho';
 import { comecarPelaClaquete, descartarRoteiro } from './armazenamento';
 import { abrirSala, type Nascimento } from './colaboracao';
 import { guardarNascimento, tirarNascimento, type RoteiroNascendo } from './nascimentos';
+import { guardarTextoDaEtapa, marcarNascendo, tirarTextoDaEtapa, type TextoDaEtapa } from './textoDaEtapa';
 
 const TENTAR_DEPOIS_MS = 5000;
 const TENTAR_NO_MAXIMO_MS = 30_000;
@@ -26,19 +27,25 @@ const respondeu = (e: unknown) => {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 };
 
+const textoDaFolha = (folha: Y.XmlFragment) => folha.toArray().map((t) => (t as Y.XmlElement).toArray().join('')).join('\n');
+
 /**
  * Começa um roteiro pela claquete da etapa e devolve o id dele; quem abre a folha o acha em `roteiroNascendo`.
- * @param comeco o que já se escreveu enquanto a folha não chegava, e onde o cursor ficou nele
+ * @param comeco o que já se escreveu enquanto a folha não chegava, onde o cursor ficou nele, e como está guardado
  * @param aoFalhar a primeira falha, e a de cada tentativa que a pessoa pediu
  */
-export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { titulo: string; redator: string; deFora: Partial<Meta>; comeco?: { texto: string; cursor: number } }, { pessoa, aoNascer, aoFalhar }: { pessoa?: Pessoa; aoNascer: () => void; aoFalhar: (e: Error) => void }): string {
-  const id = novoId();
+export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { titulo: string; redator: string; deFora: Partial<Meta>; comeco?: { texto: string; cursor: number; guardado?: TextoDaEtapa | null } }, { pessoa, aoNascer, aoFalhar }: { pessoa?: Pessoa; aoNascer: () => void; aoFalhar: (e: Error) => void }): string {
+  const guardado = comeco?.guardado;
+  const id = guardado?.id ?? novoId();
   const agora = new Date().toISOString();
   const meta = metaDoNovo(tituloLimpo(titulo), redator, deFora);
   let roteiro: Roteiro = { id, meta, doc: docVazio(meta.layout), revisao: 1, criadoEm: agora, atualizadoEm: agora, criadoPor: pessoa, publico: true, meu: true, podeEditar: true, compartilhadoCom: [], escrito: 'sendo-escrito', aprovacao: null, troca: 0 };
   const sala = abrirSala(id, roteiro.troca);
   const texto = comeco?.texto ?? '';
+  // quem seguiu com este texto antes de recarregar: o servidor pode já ter a sala, e o que ela tem não entra de novo
+  if (guardado?.sala) Y.applyUpdate(sala.doc, fromBase64(guardado.sala));
   sala.doc.transact(() => {
+    const folha = sala.doc.getXmlFragment('doc');
     const trechos = texto.split('\n').map((linha) => {
       // o trecho já com o tipo que a folha daria a ele: mudar o tipo na primeira letra redesenharia o trecho, e o Chromium
       // largaria a composição do acento ("´á")
@@ -49,11 +56,17 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
       if (linha) trecho.insert(0, [new Y.XmlText(linha)]);
       return trecho;
     });
-    sala.doc.getXmlFragment('doc').insert(0, trechos);
+    if (!folha.length || textoDaFolha(folha) !== texto) {
+      folha.delete(0, folha.length);
+      folha.insert(0, trechos);
+    }
     for (const [k, v] of Object.entries(meta)) sala.meta.set(k, v);
   });
 
   const salaDoComeco = Y.encodeStateAsUpdate(sala.doc);
+  const email = pessoa?.email ?? '';
+  if (guardado) guardarTextoDaEtapa(email, { ...guardado, texto, sala: toBase64(salaDoComeco) });
+  const largar = guardado && marcarNascendo(id);
 
   let estado: ReturnType<Nascimento['ler']> = 'criando';
   let recusa = '';
@@ -80,6 +93,8 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
   const entregou = () => {
     if (sala.nascimento !== este) return;
     sala.nascimento = undefined;
+    if (!sala.pendente()) tirarTextoDaEtapa(email, id);
+    largar?.();
     tirarNascimento(id);
     fechar?.();
   };
@@ -143,6 +158,8 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
     desistir: () => {
       desistiu = true;
       clearTimeout(prazo);
+      tirarTextoDaEtapa(email, id);
+      largar?.();
       tirarNascimento(id);
       destruir();
       if (semResposta && !tentando) descartar();

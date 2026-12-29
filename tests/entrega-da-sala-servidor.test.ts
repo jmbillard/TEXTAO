@@ -798,6 +798,25 @@ describe('sem o documento guardado, mas sem troca: o texto de quem saiu sem rede
     expect(await ate(() => !volta.pendente(), 3000)).toBe(true);
   }, 30_000);
 
+  it('no escrito no PROMeiro, a aba que conecta antes da gravação só ouve que gravou depois dela', async () => {
+    await salvar('por-gravar', 'DA PRIMEIRA');
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'por-gravar'").run();
+    const volta = abrirSala('por-gravar');
+    naoEntregues.push(volta);
+    escrever(volta, 'HOJE TEM ESTREIA');
+    const s = await entrar('por-gravar');
+    const observa = await entrar('por-gravar');
+    Y.applyUpdate(s.doc, Y.encodeStateAsUpdate(volta.doc));
+    expect(await ate(() => textoDaSala(observa).includes('HOJE TEM ESTREIA'))).toBe(true);
+    let noBanco: string | undefined;
+    volta.aoGravar(() => {
+      if (!volta.pendente()) noBanco ??= (db.prepare("SELECT doc FROM roteiros WHERE id = 'por-gravar'").get() as { doc: string }).doc;
+    });
+    volta.provedor.connect();
+    expect(await ate(() => noBanco !== undefined)).toBe(true);
+    expect(noBanco).toContain('HOJE TEM ESTREIA');
+  }, 30_000);
+
   it('no escrito no PROMeiro, o texto entregue também fica gravado no roteiro, com quem o escreveu', async () => {
     await salvar('sem-doc-escrito', 'DA PRIMEIRA');
     db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = 'sem-doc-escrito'").run();

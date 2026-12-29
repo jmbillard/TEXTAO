@@ -6,7 +6,8 @@ const TOQUE_DUPLO_MS = 500;
 export function largarOEnterSegurado() {
   let soltou = false;
   const tecla = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || (soltou && e.repeat)) return parar();
+    // sem o soltar (a tecla solta fora da página), o Enter novo depois do toque duplo é da pessoa
+    if (e.key !== 'Enter' || (e.repeat ? soltou : passou)) return parar();
     e.preventDefault();
     e.stopPropagation();
     if (!e.repeat) parar();

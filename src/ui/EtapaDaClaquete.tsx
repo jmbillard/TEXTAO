@@ -89,7 +89,8 @@ export interface PropsDaEtapa {
   mudouALinha?: (linha: string) => void;
   /** quem entrou: o redator do roteiro novo */
   redator?: string;
-  seguir: (c: ClaqueteDaEtapa) => void;
+  /** @param peloTeclado a tecla que seguiu ainda pode estar apertada */
+  seguir: (c: ClaqueteDaEtapa, peloTeclado: boolean) => void;
   /** o texto do botão de seguir (diz para onde vai) */
   rotuloDoSeguir: string;
   /** os nomes (o cadastro do app, sem este) */
@@ -163,7 +164,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     setLinha(aceitarNaLinha(linha, s));
     requestAnimationFrame(() => campo.current?.focus());
   };
-  const pedirSeguir = () => seguir(claquete);
+  const pedirSeguir = (peloTeclado: boolean) => seguir(claquete, peloTeclado);
   const tecla = (e: TeclaNoCampo<HTMLTextAreaElement>) => {
     // o Enter segurado no "Novo roteiro" chega aqui repetindo: só o Enter novo segue
     if (e.key === 'Enter' && e.repeat) return;
@@ -182,7 +183,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     }
     // P15 (teste de uso, 19/12/2026): o Enter na linha faz o mesmo que o Seguir (antes, só o Ctrl+Enter)
     if (e.key === 'Enter') {
-      if (!e.shiftKey) pedirSeguir();
+      if (!e.shiftKey) pedirSeguir(true);
     }
   };
   // a claquete ajusta a palavra da linha: troca o pedaço reconhecido pelo valor novo, ou guarda a escolha à parte
@@ -309,7 +310,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
       </Vagas>
       <div className="etapa-acoes">
         {acoes}
-        <button type="button" className="botao primario" title={abrindo ? undefined : `${rotuloDoSeguir} (Enter na linha)`} aria-busy={abrindo || undefined} onClick={pedirSeguir}>
+        <button type="button" className="botao primario" title={abrindo ? undefined : `${rotuloDoSeguir} (Enter na linha)`} aria-busy={abrindo || undefined} onClick={(e) => pedirSeguir(e.detail === 0)}>
           {abrindo ? 'Abrindo…' : rotuloDoSeguir}
         </button>
       </div>
