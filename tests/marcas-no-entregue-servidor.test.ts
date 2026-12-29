@@ -56,10 +56,11 @@ const acervoDeAntes = (): LinhaDoAcervo[] => [
 ];
 
 function acervoFalso() {
-  const estado = { linhas: acervoDeAntes(), fora: false, patches: [] as { id: string; fields: Record<string, unknown> }[][] };
+  const estado = { linhas: acervoDeAntes(), fora: false, preso: false, presas: 0, patches: [] as { id: string; fields: Record<string, unknown> }[][] };
   let n = 0;
   const consultar = async (sql: string, params: unknown[] = []) => {
     if (estado.fora) throw new Error('banco fora');
+    if (estado.preso && ++estado.presas) return new Promise<never>(() => {});
     if (sql.includes('"bseBase"."acervo"')) return estado.linhas;
     if (sql.includes('"producao"')) return linhas().filter((l) => l.fields.card_ID === params[0]).map((l) => ({ id: l.id, card_ID: l.fields.card_ID }));
     if (sql.includes('"atracoes"') && sql.includes('"acervo"')) return [{ atracao: 'Jogo Final', acervo: 'próprio' }];
@@ -95,7 +96,7 @@ const ARTES_DO_ENVIO = [
   { texto: 'CHAMADA', tipos: ['RDP', 'CRT'], complexidade: 1, usoDeIa: 0 },
 ];
 
-async function preparado({ noAcervoEm = ha(1), espera = 20 }: { noAcervoEm?: string | null; espera?: number } = {}) {
+async function preparado({ noAcervoEm = ha(1), espera = 20, filmes }: { noAcervoEm?: string | null; espera?: number; filmes?: unknown[] } = {}) {
   const db = abrirBanco(':memory:') as Banco;
   const em = ha(1);
   const meta = { claquete: 'Jogo Final 20/12 SP', programa: 'Jogo Final' };
@@ -116,7 +117,10 @@ async function preparado({ noAcervoEm = ha(1), espera = 20 }: { noAcervoEm?: str
     buscarNoTeable: teable,
     abrirPg: teable.abrirPg,
     cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }),
-    trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: trello }),
+    trello: (env: unknown, deps: Record<string, unknown>) => {
+      const t = criarTrello(env, { ...deps, buscar: trello });
+      return filmes ? { ...t, filmesProximos: async () => filmes } : t;
+    },
   });
   await app.tabelasProntas;
   await app.releituraPronta;
@@ -278,6 +282,29 @@ describe('o acervo acompanha a marca mudada no card', () => {
     expect(estado.linhas.find((l) => l.arte === 'PLACAR')).toMatchObject({ complexidade: 3, uso_IA: 2 });
     expect(estado.linhas.find((l) => l.arte === 'CHAMADA')).toMatchObject({ complexidade: 1 });
   });
+
+  it('a V2 que entra no mesmo card não apaga a marca que esperava', async () => {
+    const { marcar, ana, da } = await preparado({ noAcervoEm: null, espera: 60_000 });
+    await marcar('fogo', 'PLACAR', 3);
+    await ana('/api/andamento');
+    await vi.waitFor(() => expect(da('a1').complexidade).toBe(3), { timeout: 3000 });
+  });
+
+  it('a passada dos filmes não apaga a marca que esperava', async () => {
+    const filme = { id: 'recEx', filme: 'recFilme', card: card(4), data: '2026-11-30', sessao: 'Jogo Final', titulo: 'Filme', ano: null, status: ['FINALIZADO'], entregue: true, artes: ['PLACAR'], existentes: [] };
+    const { marcar, ana, da } = await preparado({ espera: 60_000, filmes: [filme] });
+    await marcar('fogo', 'PLACAR', 3);
+    await ana('/api/filmes');
+    await vi.waitFor(() => expect(da('a1').complexidade).toBe(3), { timeout: 3000 });
+  });
+
+  it('desligar não espera a gravação do acervo que não volta', async () => {
+    const { marcar, app, estado } = await preparado({ espera: 1 });
+    estado.preso = true;
+    await marcar('fogo', 'PLACAR', 3);
+    await vi.waitFor(() => expect(estado.presas).toBeGreaterThan(0), { timeout: 3000 });
+    await app.fechar();
+  }, 5000);
 
   it('a janela do After também muda a Entregue, e a ação repetida não sobe o nível de novo nem grava de novo', async () => {
     const { base, como, jogo, levado, da } = await preparado();

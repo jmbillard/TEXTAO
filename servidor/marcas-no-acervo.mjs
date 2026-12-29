@@ -34,6 +34,8 @@ export function criarMarcasNoAcervo(db, { acervo, aindaVaiEntrar, espera }) {
     for (const l of linhas) marcas.set(l.chave, { ...marcas.get(l.chave), [CAMPOS[l.marca]]: l.nivel });
     try {
       const n = await acervo().atualizarMarcas({ card, marcas });
+      // desligando: o banco pode já estar fechado; o que ficou anotado vai na próxima subida
+      if (parado) return;
       foram(linhas);
       if (n) console.log(`[acervo] a complexidade e o uso de IA de ${n} ${n === 1 ? 'arte' : 'artes'} do card ${card} atualizados`);
     } catch (e) {
@@ -61,14 +63,11 @@ export function criarMarcasNoAcervo(db, { acervo, aindaVaiEntrar, espera }) {
       relogio.unref?.();
       relogios.set(card, relogio);
     },
-    /** O que está anotado do card agora: quem vai registrar as artes dele lê antes, e `foram` depois. */
-    anotadas: (card) => q.doCard.all(card),
-    foram,
-    async parar() {
+    /** Sem esperar a gravação em curso: o que está anotado está no disco. */
+    parar() {
       parado = true;
       for (const r of relogios.values()) clearTimeout(r);
       relogios.clear();
-      await vez;
     },
   };
 }

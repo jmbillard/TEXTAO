@@ -4685,7 +4685,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!saiu || !f.card || !artes.length || (daTarde && !f.filme) || q.filmeNoAcervo.get(chave)) continue;
         try {
           // a complexidade e o uso de IA que alguém marcou no card vão junto; a arte sem marca entra sem eles
-          const anotadas = marcasDoAcervo.anotadas(f.card);
           const doCard = niveisNoAcervo(producoes.doRoteiro({ roteiro: null, card: f.card })?.id);
           const marcadas = artes.map((texto) => {
             const n = doCard.get(chaveDeArte(texto));
@@ -4693,7 +4692,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           });
           const n = await acervo.registrar({ atracao: f.sessao, data: f.data, card: f.card, artes: marcadas });
           q.filmeFoiAoAcervo.run(chave, new Date().toISOString());
-          marcasDoAcervo.foram(anotadas);
           if (n) console.log(`[acervo] ${f.titulo}: ${n} ${n === 1 ? 'arte nova' : 'artes novas'} do card ${f.card}`);
         } catch (erro) {
           console.warn(`[acervo] não registrei o filme ${f.titulo}: ${erro instanceof Error ? erro.message : erro}`);
@@ -4701,6 +4699,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     } finally {
       registrandoFilmes = false;
+      // a arte que já estava no acervo não muda no registro: a marca anotada vai agora
+      void marcasDoAcervo.levar();
     }
   }
   // os cards de filme que saíram (finalizados ou entregues) levam as artes ao acervo do filme. A fila não mostra mais
@@ -4775,7 +4775,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         try {
           // a complexidade e o uso de IA são os de agora no card (o card aberto e a janela do After os marcam depois do
           // envio); a arte que não está nele (ou sem Produção) leva os do Roteiro e, sem marca, os do envio
-          const anotadas = marcasDoAcervo.anotadas(e.card_id);
           const doCard = niveisNoAcervo(producoes.doRoteiro({ roteiro: e.roteiro_id, card: e.card_id })?.id);
           const usoDeIa = usoDeIaDoRoteiro(e.roteiro_id);
           const artes = JSON.parse(e.artes_novas)
@@ -4786,7 +4785,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
             });
           const n = await acervo.registrar({ atracao, data: e.exibicao, card: e.card_id, artes });
           q.noAcervo.run(new Date().toISOString(), atracao, e.roteiro_id);
-          marcasDoAcervo.foram(anotadas);
           void marcasDoAcervo.levar(e.card_id);
           semAtracaoNoAcervo.delete(e.card_id);
           if (n) console.log(`[acervo] ${atracao}: ${n} ${n === 1 ? 'arte nova' : 'artes novas'} do card ${e.card_id}`);
@@ -10613,7 +10611,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearTimeout(esperaDoWebhook);
     clearTimeout(avisoDasTelas);
     clearTimeout(tentarDeNovo);
-    await marcasDoAcervo.parar();
+    marcasDoAcervo.parar();
     for (const n of RECRIADOS) await geracao[n]?.parar?.();
     for (const ws of naFila.keys()) ws.terminate();
     // o que foi digitado nos últimos instantes ainda não foi gravado: grava antes de desligar
