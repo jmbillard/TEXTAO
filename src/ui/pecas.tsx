@@ -883,7 +883,7 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
 const SEM_SUGERIDOS: readonly SugestaoRedator[] = [];
 
 /** Os nomes da lista que batem com o texto, sem acento; fora os de `fora`. */
-const nomesQueBatem = (texto: string, nomes: readonly string[], fora: ReadonlySet<string>) => {
+export const nomesQueBatem = (texto: string, nomes: readonly string[], fora: ReadonlySet<string>) => {
   const t = semAcento(texto.trim());
   return nomes.filter((o) => (!t || semAcento(o).includes(t)) && !fora.has(o));
 };

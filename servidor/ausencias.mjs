@@ -77,7 +77,7 @@ export function criarAusencias(db, { editores = () => [] } = {}) {
     ativa: db.prepare('SELECT id FROM escala_ausencias WHERE id = ? AND apagada_em IS NULL'),
     apagar: db.prepare('UPDATE escala_ausencias SET apagada_por = ?, apagada_em = ? WHERE id = ?'),
     // as que tocam o período (de <= último e até >= primeiro), pela data de início
-    noPeriodo: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND de <= ? AND ate >= ? ORDER BY de, editor'),
+    noPeriodo: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND de <= ? AND ate >= ? ORDER BY de, editor, em'),
     desde: db.prepare('SELECT id, editor, tipo, de, ate, observacao FROM escala_ausencias WHERE apagada_em IS NULL AND ate >= ? ORDER BY de, editor, em'),
     todas: db.prepare('SELECT id, editor, tipo, de, ate, observacao, por, em, apagada_por, apagada_em FROM escala_ausencias ORDER BY em DESC'),
     posicoes: db.prepare('SELECT id, dia, turno, editor FROM escala_posicoes WHERE dia >= ? AND dia <= ? ORDER BY dia, ordem'),
@@ -96,7 +96,7 @@ export function criarAusencias(db, { editores = () => [] } = {}) {
     const lista = editores();
     return (nome) => editorDoNome(String(nome ?? ''), lista) || nome;
   };
-  const daLinha = (l, pessoa = pessoas()) => ({ id: l.id, editor: pessoa(l.editor), tipo: l.tipo, de: l.de, ate: l.ate, observacao: l.observacao });
+  const daLinha = (l, pessoa) => ({ id: l.id, editor: pessoa(l.editor), tipo: l.tipo, de: l.de, ate: l.ate, observacao: l.observacao });
   const lidas = (linhas) => {
     const pessoa = pessoas();
     return linhas.map((l) => daLinha(l, pessoa));
@@ -194,7 +194,8 @@ export function criarAusencias(db, { editores = () => [] } = {}) {
       const ausencias = lidas(q.desde.all(desde));
       const noPublicado = ausencias.flatMap((a) => onde(a.editor, a.de, a.ate).filter((e) => e.publicado).map((e) => ({ ausencia: a.id, editor: a.editor, dia: e.dia, turnos: e.turnos })));
       // a mesma pessoa marcada duas vezes (a antiga pelo primeiro nome e a de agora) conta uma
-      const umaPorChave = (lista, chave) => [...new Map(lista.map((x) => [chave(x), x])).values()];
+      // vale a primeira, como na Pauta (`foraNaPauta`)
+      const umaPorChave = (lista, chave) => lista.filter((x, i) => lista.findIndex((y) => chave(y) === chave(x)) === i);
       return {
         dia,
         ausencias,

@@ -8,7 +8,7 @@ import { EscolhaNoBalao, useComBalaoNoToque } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
-import { BotaoDeIncluir, ListaDeNomes } from './pecas';
+import { BotaoDeIncluir, ListaDeNomes, nomesQueBatem } from './pecas';
 import { nomeCurto } from '../modelo/cardResumido';
 import { GrupoDaColuna } from './ColunaDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
@@ -211,11 +211,15 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   const [saiu, setSaiu] = useState(false);
   const quemRef = useRef<HTMLDivElement>(null);
   const escrito = nomeComparavel(form.editor);
+  // a mesma conta das sugestões da `ListaDeNomes`: com alguém na lista, a frase não diz que não há ninguém
+  const naLista = nomesQueBatem(form.editor, editores, new Set()).length > 0;
   const frase =
-    escrito && !quemE && (saiu || !editores.some((e) => nomeComparavel(e).includes(escrito)))
+    escrito && !quemE && (saiu || !naLista)
       ? comEsseNome(form.editor, editores).length > 1
         ? 'Há mais de uma pessoa com esse nome: escolha na lista.'
-        : 'Ninguém com esse nome: escolha um da lista.'
+        : naLista
+          ? 'Escolha o nome na lista.'
+          : 'Ninguém com esse nome: escolha um da lista.'
       : '';
   const escrever = (editor: string) => (setSaiu(false), mudar({ ...form, editor }));
   const valido = !!quemE && !!form.de && !!ate && ate >= form.de;

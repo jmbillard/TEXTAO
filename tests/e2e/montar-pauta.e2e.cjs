@@ -898,6 +898,13 @@ async function ausencias(navegador, url, api) {
   await dialogo.getByRole('combobox', { name: 'Quem' }).click();
   await dialogo.getByRole('option', { name: 'Elis Furtado' }).waitFor();
   await capturar(p, '128-ausencia-quem');
+  // com a pessoa na lista (o sobrenome), a frase não diz que não há ninguém
+  await dialogo.getByRole('combobox', { name: 'Quem' }).fill('Teixeira');
+  await dialogo.getByRole('combobox', { name: 'Quem' }).press('Tab');
+  await dialogo.getByText('Escolha o nome na lista.').waitFor();
+  // a frase de antes sai pela vaga
+  await dialogo.getByText(/Ninguém com esse nome/).waitFor({ state: 'detached' });
+  assert.equal(await marcar.isDisabled(), true);
   await dialogo.getByRole('combobox', { name: 'Quem' }).fill('elis');
   await dialogo.getByText(`Elis está na escala em ${curto(amanha)} (tarde)`).waitFor();
   assert.equal(await marcar.isDisabled(), false);
@@ -961,6 +968,23 @@ async function ausencias(navegador, url, api) {
   await capturar(lia.p, '10-pauta-fora');
   const doChefe = await (await fetch(`${api}/pauta/dia?dia=${amanha}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
   assert.deepEqual(doChefe.fora.map((f) => f.motivo), [`férias até ${diaMes(mais(amanha, 3))}`, 'folga'], 'a administradora vê o motivo');
+
+  // o freela (na escala, sem cadastro) também pode faltar; e o primeiro nome que dois têm pede a escolha
+  const vaga = turno(p, 'Madrugada').locator('.montar-celula').first().locator('input[data-campo="editor"]');
+  await vaga.fill('Rui Alves');
+  await vaga.press('Tab');
+  await painel.getByRole('button', { name: 'Marcar ausência' }).click();
+  await dialogo.waitFor();
+  const quem = dialogo.getByRole('combobox', { name: 'Quem' });
+  await quem.fill('Rui');
+  await quem.press('Tab');
+  await dialogo.getByText('Há mais de uma pessoa com esse nome: escolha na lista.').waitFor();
+  await quem.fill('Alves');
+  await dialogo.getByRole('option', { name: 'Rui Alves' }).click();
+  assert.equal(await quem.inputValue(), 'Rui Alves');
+  assert.equal(await dialogo.getByRole('button', { name: 'Marcar folga' }).isDisabled(), false, 'o freela marca');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
 
   assert.equal(escritasNoTeable.length, 0, 'nada foi escrito nos cadastros');
   assert.deepEqual(erros, [], 'ausências: erros na página');
