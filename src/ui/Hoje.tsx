@@ -420,17 +420,18 @@ export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: 
   );
 }
 
-/** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais. */
-function ClaquetesDoResumo({ nomes, versoesDe }: { nomes: readonly string[]; versoesDe?: (nome: string) => VersoesDaChamada | undefined }) {
+/** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais (do `total`, quando nem todas vêm com o nome). */
+function ClaquetesDoResumo({ nomes, total = nomes.length, versoesDe }: { nomes: readonly string[]; total?: number; versoesDe?: (nome: string) => VersoesDaChamada | undefined }) {
   if (!nomes.length) return null;
+  const aVista = nomes.slice(0, 2);
   return (
     <span className="hoje-resumo-claquetes">
-      {nomes.slice(0, 2).map((n, i) => (
+      {aVista.map((n, i) => (
         <span key={i} className="prod-claquete">
           <NomeDaClaquete naPauta nome={n} versoes={versoesDe?.(n)} />
         </span>
       ))}
-      {nomes.length > 2 && <span className="hoje-chegou">e mais {nomes.length - 2}</span>}
+      {total > aVista.length && <span className="hoje-chegou">e mais {total - aVista.length}</span>}
     </span>
   );
 }
@@ -912,6 +913,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   // os do Produtor da edição (#275)
   const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
   const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao));
+  // a atrasada que já diz "sem editor" na linha dela entra só na conta do Sobrou, sem o nome de novo (#645)
+  const jaDizSemEditor = new Set(daEdicao.filter((a) => !a.curta && !a.editor).map((a) => a.card.id));
+  const sobrouSemLinha = sobrou.filter((x) => !jaDizSemEditor.has(x.producao));
   const amanha = lido?.amanha ?? null;
   const ausencias = (lido?.ausencias ?? []).filter((a) => casaAAusencia(a, busca));
   // o No ar hoje do Convidado liberado (#276), sem o card apagado no card aberto
@@ -1154,11 +1158,12 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     }
     if (id === 'edicao') {
-      const nomesQueSobraram = sobrou.map((x) => apelidoDaProducao(x.producao) || x.claquete);
-      const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
+      const nomesQueSobraram = sobrouSemLinha.map((x) => apelidoDaProducao(x.producao) || x.claquete);
+      const sobrouNaBusca = buscando ? sobrouSemLinha.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
       // a linha do que sobrou abre e fecha a vaga dela junto com as atrasadas
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
-      const n = daEdicao.length + (sobrou.length ? 1 : 0);
+      // o número do bloco conta claquetes: a atrasada que também sobrou conta uma vez
+      const n = new Set([...daEdicao.map((a) => a.card.id), ...sobrou.map((x) => x.producao)]).size;
       return (
         <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
           <ul className="hoje-lista">
@@ -1181,7 +1186,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     <span className="hoje-resumo-n">
                       <NumeroQueConta valor={sobrou.length} um="hoje" varios="hoje" />
                     </span>
-                    <ClaquetesDoResumo nomes={nomesQueSobraram} />
+                    <ClaquetesDoResumo nomes={nomesQueSobraram} total={sobrou.length} />
                   </ResumoNoHoje>
                 )
               }

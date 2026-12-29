@@ -614,7 +614,8 @@ vê como qualquer editor). **Hoje na edição**: a **arte atrasada** do que a ed
 hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido), com quem edita ("com Téo Barreto" ou
 "sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
 "seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Distribuir** (o Montar a pauta de hoje; pôr a claquete num editor é
-pauta, não escala, #370).
+pauta, não escala, #370). A atrasada que já diz "sem editor" na linha dela entra na conta do que sobrou, sem o nome de
+novo, e o número do bloco conta claquetes, cada uma uma vez (#645).
 **Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão
 ausentes),
 com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
