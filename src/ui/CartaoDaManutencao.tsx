@@ -78,7 +78,7 @@ function fatosDoApagar(a: ApagarQueParou) {
 
 function fatosDoJuntar(a: JuntarQueParou) {
   const outro = `${a.outro.titulo || 'outro card'}${a.outro.codigo ? ` (${a.outro.codigo})` : ''}`;
-  const parou = 'O Trello não aceitou voltar tudo: confira os dois cards lá.';
+  const parou = a.erro?.includes('banco de dados') ? 'O banco de dados não aceitou voltar a atração: confira o card que ficou.' : 'O Trello não aceitou voltar tudo: confira os dois cards lá.';
   return [a.desfeita ? `O juntar com ${outro} foi desfeito${quando(a.em)}. No PROMeiro, os dois cards estão como antes.` : `O juntar com ${outro} não valeu${quando(a.em)}. No PROMeiro, nada mudou.`, a.erro ? `${parou} (${a.erro})` : parou];
 }
 

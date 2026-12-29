@@ -12,7 +12,12 @@ export function erroDoBanco(status) {
 /** O texto que vai para o log, sem chave nem endereço com credencial. */
 function semSegredo(texto, chave) {
   const limpo = chave ? texto.split(chave).join('***') : texto;
-  return limpo.replace(/(\/\/)[^\s/"']*@/g, '$1***@').replace(/(bearer\s+|teable_)[\w.+/=-]+/gi, '$1***').slice(0, 200);
+  return limpo
+    .replace(/(\/\/)[^\s/"']*@/g, '$1***@')
+    .replace(/(bearer\s+|basic\s+|teable_|access_token=)[\w.+/=%-]+/gi, '$1***')
+    .replace(/("token"\s*:\s*")[^"]*/gi, '$1***')
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '***')
+    .slice(0, 200);
 }
 
 /** O status e o texto de uma resposta com erro, para o log. */
@@ -21,15 +26,16 @@ export async function respostaParaOLog(r, chave = '') {
 }
 
 /** O pedido ao banco: a resposta, qualquer que seja; a com erro vai para o log, e a falta de resposta vira `erroDoBanco`. */
-export async function pedirAoBanco(buscar, url, init, rotulo) {
+export async function pedirAoBanco(buscar, url, init, rotulo, { registrar404 = false } = {}) {
   const chave = String(init.headers?.authorization ?? '').replace(/^Bearer\s+/i, '');
   let r;
   try {
     r = await buscar(url, init);
   } catch (e) {
-    console.warn(`${rotulo} o Teable não respondeu: ${semSegredo(e instanceof Error ? e.message : String(e), chave)}`);
+    const causa = e?.cause?.code ? ` (${e.cause.code})` : '';
+    console.warn(`${rotulo} o Teable não respondeu: ${semSegredo(e instanceof Error ? e.message : String(e), chave)}${causa}`);
     throw erroDoBanco(0);
   }
-  if (!r.ok && r.status !== 404) console.warn(`${rotulo} o Teable respondeu ${await respostaParaOLog(r.clone?.() ?? r, chave)}`);
+  if (!r.ok && (r.status !== 404 || registrar404)) console.warn(`${rotulo} o Teable respondeu ${await respostaParaOLog(r.clone?.() ?? r, chave)}`);
   return r;
 }

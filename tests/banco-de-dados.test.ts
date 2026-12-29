@@ -33,4 +33,26 @@ describe('a falha do banco de dados', () => {
     expect(linha).not.toMatch(/chave-ficticia|abc\.def|s3nha/);
     log.mockRestore();
   });
+
+  it('o log mascara o e-mail, o access_token, o "token" e o Basic', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const texto = 'de ana@empresa.com; /x?access_token=abc123&y=1; {"token":"segredo-um"}; Authorization: Basic dXN1YXJpbzpzZW5oYQ==';
+    await pedirAoBanco(async () => new Response(texto, { status: 422 }), 'https://teable.exemplo/api', {}, '[teste]');
+    const linha = log.mock.calls.join();
+    expect(linha).not.toMatch(/ana@empresa|abc123|segredo-um|dXN1YXJpbzpzZW5oYQ/);
+    expect(linha).toContain('&y=1');
+    log.mockRestore();
+  });
+
+  it('o 404 vai para o log, e a falta de resposta diz o código da causa', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await pedirAoBanco(async () => new Response('tabela não encontrada', { status: 404 }), 'https://teable.exemplo/api', {}, '[acervo]', { registrar404: true });
+    expect(log.mock.calls.join()).toContain('[acervo] o Teable respondeu 404: tabela não encontrada');
+    const semResposta = async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    };
+    await expect(pedirAoBanco(semResposta, 'https://teable.exemplo/api', {}, '[padeiro]')).rejects.toThrow('não respondeu');
+    expect(log.mock.calls.join()).toContain('[padeiro] o Teable não respondeu: fetch failed (ENOTFOUND)');
+    log.mockRestore();
+  });
 });

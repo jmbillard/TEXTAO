@@ -129,7 +129,7 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(15_000),
-    }, '[padeiro]');
+    }, '[padeiro]', { registrar404: true });
     if (!r.ok) throw r.status === 401 || r.status === 403 ? new Error('o PROMeiro não tem permissão para gravar no banco de dados') : erroDoBanco(r.status);
     return r.json().catch(() => ({}));
   }

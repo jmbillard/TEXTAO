@@ -67,8 +67,10 @@ const SEM_PERMISSAO_DO_PRAZO = { status: 403, corpo: { erro: 'Mudar o prazo do c
 const OCUPADA = { status: 409, corpo: { erro: 'Um destes cards está sendo juntado agora. Tente de novo daqui a pouco.' } };
 const VOLTANDO = { status: 409, corpo: { erro: 'Um destes cards ainda está voltando no Trello de uma junção que falhou. Tente de novo daqui a pouco.' } };
 const motivo = (e) => (e instanceof Error ? e.message : String(e));
-/** O Trello recusou o pedido em si: repetir não adianta. O excesso (429), o tempo (408) e o acesso (401, 403) passam. */
-const naoAceita = (erro) => / respondeu 4(?!01|03|08|29)\d\d /.test(erro);
+/** O Trello ou o banco de dados recusou o pedido em si: repetir não adianta. O excesso (429), o tempo (408) e o acesso (401, 403) passam. */
+const naoAceita = (e) => !!e?.recusa || / respondeu 4(?!01|03|08|29)\d\d /.test(motivo(e));
+const doBanco = (erro) => erro.includes('banco de dados');
+const frase = (erro) => erro.charAt(0).toUpperCase() + erro.slice(1);
 /** Quantas recusas seguidas antes de seguir sem aquela volta, com o aviso na Manutenção das Pendências. */
 const LIMITE_DE_RECUSAS = 5;
 /** Por quanto tempo depois de terminar a junção ainda responde pelo arquivamento atrasado do card que saía. */
@@ -290,7 +292,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
    * @returns { sai, fica, partes, escolhas, mudancas, ficam, semMarca (as chaves das artes que saem), incluir: [{ item, nome }], renomear, designersNovos, designersQueSaem,
    *   reabre, claquete, prazo, atracao (undefined: não muda), marcas: { fogo, ia } }
    */
-  function plano(sai, fica, { por, escolhas, artes, partes: lidas }) {
+  function plano(sai, fica, { por, escolhas, artes, partes: lidas, atracaoDaClaquete }) {
     const daLista = (id) => escolhas[id] ?? 'juntar';
     const doSai = (id) => escolhas[id] === 'sai';
     const [daFica, daSai] = [itensDasArtes(fica), itensDasArtes(sai)];
@@ -325,7 +327,13 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
 
     const claquete = doSai('nome') ? sai.claquete : fica.claquete;
     const prazo = doSai('prazo') ? sai.prazoEm : fica.prazoEm;
-    const atracao = doSai('atracao') && lidas.sai.atracao !== lidas.fica.atracao ? lidas.sai.atracao : undefined;
+    let atracao = doSai('atracao') && lidas.sai.atracao !== lidas.fica.atracao ? lidas.sai.atracao : undefined;
+    // o filme não grava o "sem atração": se o nome e o roteiro que ficam ainda dizem a mesma, a escolha não muda nada
+    if (atracao === '' && fica.filmeTitulo) {
+      const comORoteiro = doSai('roteiro') ? sai : fica;
+      const programa = comORoteiro.roteiroId ? String(producoes.roteiroDe(comORoteiro.id)?.meta.programa ?? '').trim() : '';
+      if ((programa || atracaoDaClaquete(claquete)) === lidas.fica.atracao) atracao = undefined;
+    }
     const campo = (nome, antes, depois) => ((antes ?? '') === (depois ?? '') ? [] : [{ tipo: 'campo', campo: nome, antes: antes || null, depois: depois || null }]);
     const mudancas = [
       ...todas('apagar').map((item) => ({ tipo: 'arte-apagada', antes: item, depois: null })),
@@ -517,7 +525,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         await aplicar(t, v, l);
       } catch (e) {
         erro = motivo(e);
-        const recusado = naoAceita(erro);
+        const recusado = naoAceita(e);
         if (!pular || !recusado) {
           const sobram = [...recusados, ...faltam, v];
           guardar(sobram);
@@ -573,7 +581,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     const conferidas = conferirEscolhas({ escolhas, artes }, lidas.fica, lidas.sai);
     if ('erro' in conferidas) return { status: 400, corpo: conferidas };
     if (conferidas.escolhas.prazo === 'sai' && sai.prazoEm !== fica.prazoEm && !tela.podePrazo(eu, fica.id)) return SEM_PERMISSAO_DO_PRAZO;
-    const p = { ...plano(sai, fica, { por, ...conferidas, partes: lidas }), visto: vistoDe(lidas.sai, lidas.fica) };
+    const p = { ...plano(sai, fica, { por, ...conferidas, partes: lidas, atracaoDaClaquete }), visto: vistoDe(lidas.sai, lidas.fica) };
     // o designer que entra no card do Trello precisa do membro (a mesma regra do card aberto)
     if (noTrello(fica)) {
       const semMembro = p.designersNovos.find((n) => !membroDe(n)?.membro);
@@ -626,13 +634,13 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
           const feito = await passo.fazer(previa);
           previa(feito === false ? [] : passo.volta());
         } catch (e) {
-          if (/ respondeu 4\d\d /.test(motivo(e)) && !passo.emPartes) previa([]);
+          if ((e?.recusa || / respondeu 4\d\d /.test(motivo(e))) && !passo.emPartes) previa([]);
           throw e;
         }
       }
       return '';
     } catch (e) {
-      return `O ${recusou} recusou: ${motivo(e)}`;
+      return recusou === 'banco de dados' ? frase(motivo(e)) : `O Trello recusou: ${motivo(e)}`;
     }
   }
 
@@ -643,8 +651,9 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     q.estado.run('voltando', id);
     const erro = await voltarAParada(q.um.get(id));
     if (!erro) return 'Nada mudou.';
-    console.warn(`[juntar] a junção ${id} não voltou no Trello: ${erro}`);
-    return 'No PROMeiro nada mudou, mas o Trello ainda não voltou ao que era: o PROMeiro continua tentando.';
+    console.warn(`[juntar] a junção ${id} não voltou: ${erro}`);
+    const onde = lerJson(q.um.get(id).voltas, []).every((v) => v.tipo === 'atracao-no-teable') ? 'banco de dados' : 'Trello';
+    return `No PROMeiro nada mudou, mas o ${onde} ainda não voltou ao que era: o PROMeiro continua tentando.`;
   }
 
   const recusa = (erro) => Object.assign(new Error(erro), { recusa: { status: 409, corpo: { erro } } });
@@ -814,7 +823,10 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       // daqui em diante o desfazer termina, agora ou pela `retomar`
       if (q.um.get(l.id).estado !== 'desfazendo') q.desfazendo.run(JSON.stringify(por), l.id);
       const erro = await voltarAParada(q.um.get(l.id));
-      if (erro) return { status: 502, corpo: { erro: `O desfazer ainda não terminou (${erro}). O PROMeiro continua tentando, e os dois cards voltam sozinhos.` } };
+      if (erro) {
+        const depois = q.um.get(l.id).tentativas ? 'O PROMeiro tenta mais algumas vezes; se a recusa continuar, o aviso vai para a Manutenção das Pendências.' : 'O PROMeiro continua tentando, e os dois cards voltam sozinhos.';
+        return { status: 502, corpo: { erro: `O desfazer ainda não terminou (${erro}). ${depois}` } };
+      }
       return { status: 200, corpo: { feito: true, producao: sai, destino: l.fica } };
     });
   }
@@ -831,7 +843,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     try {
       visto = (await vistoDoQueFicou(l, sobram, trello())) ?? (await vistoDeAntes(j, trello()));
     } catch (e) {
-      if (!naoAceita(motivo(e))) return motivo(e);
+      if (!naoAceita(e)) return motivo(e);
       visto = j.promeiro.visto;
     }
     db.exec('BEGIN');
@@ -934,14 +946,14 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       if (seguidas < LIMITE_DE_RECUSAS) return r.erro;
       r = await voltarNoTrello(l, r.sobram, t, { pular: true });
       if (r.erro && !r.recusado) return r.erro;
-      if (r.sobram.length) console.warn(`[juntar] o Trello não aceita ${r.sobram.length} volta(s) da junção de ${l.sai} em ${l.fica}: ${r.erro}`);
+      if (r.sobram.length) console.warn(`[juntar] ${r.sobram.length} volta(s) não aceita(s) na junção de ${l.sai} em ${l.fica}: ${r.erro}`);
     }
     if (l.estado === 'desfazendo') return terminarDeDesfazer(l, { sobram: r.sobram, erro: r.erro });
     let visto;
     try {
       visto = await vistoDoQueFicou(l, r.sobram, t);
     } catch (e) {
-      if (!naoAceita(motivo(e))) return motivo(e);
+      if (!naoAceita(e)) return motivo(e);
     }
     if (visto) producoes.guardarChecklistVisto(l.fica, visto);
     q.falhou.run(agora(), comoResto(r.sobram), r.erro || null, l.id);
@@ -1008,7 +1020,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
     if (!a) return Promise.resolve(semAviso);
     return ocupando([a.producao, a.outra], async () => {
       const erro = await voltarOResto(q.um.get(a.id));
-      return erro ? { status: 502, corpo: { erro: `O Trello recusou de novo: ${erro}` } } : { status: 200, corpo: { feito: true, producao } };
+      return erro ? { status: 502, corpo: { erro: doBanco(erro) ? `${frase(erro)}.` : `O Trello recusou de novo: ${erro}` } } : { status: 200, corpo: { feito: true, producao } };
     });
   }
   /** "Deixar assim": o Trello fica como está, e o aviso sai. @returns com a `marca`, para o `voltarAAvisar` */

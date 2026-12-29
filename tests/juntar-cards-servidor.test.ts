@@ -652,6 +652,17 @@ describe('juntar cards com as escolhas (#608)', () => {
     if (trocas().length) expect(trocas().at(-1)?.depois || '').toBe(aVistaAntes);
   });
 
+  it('no filme com a atração lida do nome, o "sem atração" do outro card não tira o vínculo nem escreve que ela saiu', async () => {
+    const producaoDaArte = linhas();
+    producaoDaArte[2].fields.atracao = [{ id: 'recAtrJornal', title: 'Jornal da Noite' }];
+    const { db, juntarCom, aberta, b, c } = await preparado({ producaoDaArte, atracoes: [JORNAL] });
+    db.prepare("UPDATE producoes SET filme_titulo = 'DUNA (2021)', filme_por = 'mao' WHERE id = ?").run(c);
+    expect((await juntarCom(b, c, { atracao: 'sai' })).status).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND campo = 'atracao'").get(c)).toEqual({ n: 0 });
+    expect(producaoDaArte[2].fields.atracao).toEqual([{ id: 'recAtrJornal', title: 'Jornal da Noite' }]);
+    expect((await aberta(c)) as unknown).toMatchObject({ card: { atracao: 'Jornal da Noite' } });
+  });
+
   it('num filme sem sessão, a atração escolhida do outro card é gravada e entra na linha do tempo', async () => {
     const { juntarCom, b, c, gravada, trocas } = await comFilmes([NOVELA]);
     expect((await juntarCom(b, c, { nome: 'sai', atracao: 'sai' })).status).toBe(200);
@@ -728,7 +739,7 @@ describe('juntar cards com as escolhas (#608)', () => {
     }
     trello.estado.recusar = null;
     teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
-    expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O banco de dados recusou/);
+    expect((await juntarCom(b, c, escolhas, mudancas)).corpo.erro).toMatch(/^O banco de dados não respondeu, tente de novo em instantes\. /);
     // o Teable que falhou pode ter gravado: a volta espera ele responder
     teable.estado.falhar = null;
     await retomar();
@@ -1138,7 +1149,7 @@ describe('a volta que para no meio não perde conteúdo (#608)', () => {
     let n = 0;
     trello.estado.recusar = (p) => p.metodo !== 'GET' && ++n >= ate;
     const parou = await desfazer(b);
-    expect([parou.status, parou.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não terminou.*voltam sozinhos/)]);
+    expect([parou.status, parou.corpo.erro]).toEqual([502, expect.stringMatching(/ainda não terminou.*Manutenção das Pendências/)]);
     // o checklist pela metade não muda o card que fica, nem pela leitura nem pelas ações
     await avisar('addChecklistToCard', { ...doCard(53, 'Jornal'), checklist: { id: trello.estado.checklists.find((l) => l.card === card(53))?.id ?? 'x', name: 'ARTES' } });
     await avisar('deleteCheckItem', { ...doCard(53, 'Jornal'), checklist: { id: 'x', name: 'ARTES' }, checkItem: { id: 'y', name: 'CHROMA', state: 'incomplete' } });
@@ -1278,6 +1289,39 @@ describe('a volta que para no meio não perde conteúdo (#608)', () => {
     expect(trello.cardDe(card(53)).nome).toBe('Jornal da Noite 21/12 SP');
     expect((await manutencao()).manutencao).toEqual([]);
     expect((await juntar(b, a)).status).toBe(200);
+  });
+
+  it('o banco que recusa a atração no desfazer conta as recusas, termina na 5ª e avisa na Manutenção', async () => {
+    const { juntarCom, desfazer, b, c, db, teable, retomar, como, linha, post } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 422 : false);
+    const parou = await desfazer(b);
+    expect(parou.status).toBe(502);
+    expect(parou.corpo.erro).toMatch(/não aceitou a gravação.*Manutenção das Pendências/);
+    expect(parou.corpo.erro).not.toMatch(/voltam sozinhos/);
+    expect(db.prepare('SELECT estado, tentativas FROM juntadas').get()).toEqual({ estado: 'desfazendo', tentativas: 1 });
+    for (let i = 0; i < 4; i++) await retomar();
+    expect([estadoDe(db), linha(b).apagada]).toEqual(['desfeita', null]);
+    const { itens } = (await (await como('chefe@empresa.com')('/api/pendencias')).json()) as EntradaDasPendencias;
+    expect(itens.manutencao).toEqual([expect.objectContaining({ tipo: 'juntar', producao: c, desfeita: true, erro: expect.stringMatching(/banco de dados não aceitou/) })]);
+    const outra = await (await post(como('chefe@empresa.com'), '/api/pendencias/voltar-o-trello', { producao: c })).json();
+    expect(outra).toEqual({ erro: 'O banco de dados não aceitou a gravação, fale com o administrador.' });
+  });
+
+  it('o banco que recusa a atração no juntar diz a recusa uma vez e não deixa volta pendurada', async () => {
+    const { juntarCom, b, c, db, teable } = await cheio();
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 422 : false);
+    const r = await juntarCom(b, c, TUDO);
+    expect(r.corpo.erro).toBe('O banco de dados não aceitou a gravação, fale com o administrador. Nada mudou.');
+    expect(estadoDe(db)).toBe('falhou');
+  });
+
+  it('o desfazer com o banco sem permissão espera, sem contar recusa', async () => {
+    const { juntarCom, desfazer, b, c, db, teable } = await cheio();
+    expect((await juntarCom(b, c, TUDO)).status).toBe(200);
+    teable.estado.falhar = (metodo: string) => (metodo === 'PATCH' ? 401 : false);
+    expect((await desfazer(b)).corpo.erro).toMatch(/voltam sozinhos/);
+    expect(db.prepare('SELECT estado, tentativas FROM juntadas').get()).toEqual({ estado: 'desfazendo', tentativas: 0 });
   });
 
   it('o desfazer que o Trello nunca aceita termina no PROMeiro, com o aviso', async () => {

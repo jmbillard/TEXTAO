@@ -294,7 +294,7 @@ export function criarAcervo(env, deps = {}) {
       headers: { authorization: `Bearer ${api.token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
       ...(corpo ? { body: JSON.stringify(corpo) } : {}),
       signal: AbortSignal.timeout(20_000),
-    }, '[acervo]').catch(() => {
+    }, '[acervo]', { registrar404: true }).catch(() => {
       throw daFalha(0);
     });
     if (!r.ok) throw daFalha(r.status);
@@ -363,7 +363,7 @@ export function criarAcervo(env, deps = {}) {
 
   /** As opções do campo tipo do acervo (as siglas), lidas na hora pela API: a importação só grava um tipo daqui. */
   async function tiposDoAcervo() {
-    const r = await pedirAoBanco(buscar, `${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) }, '[acervo] nos campos da tabela:').catch(() => {
+    const r = await pedirAoBanco(buscar, `${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) }, '[acervo] nos campos da tabela:', { registrar404: true }).catch(() => {
       throw daFalha(0);
     });
     if (!r.ok) throw daFalha(r.status);
