@@ -437,8 +437,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .barra-topo .troca-da-demo { animation: abrir var(--medio) var(--suave); }
   /* sem o roteiro, a etiqueta e o botão de reabrir pedem lugar: o logo e os botões estreitam (a altura do toque fica) */
   .barra-topo:has(.etiqueta-da-demo) .bib-marca .logo-app { font-size: 18px; }
-  .barra-topo:has(.etiqueta-da-demo) .caminhos-do-topo > a { min-width: 32px; }
-  .barra-topo:has(.etiqueta-da-demo) .caminhos-do-topo .caminho-conta.no-icone { left: calc(50% + 6px); }
   .barra-topo:has(.etiqueta-da-demo) :is(.abrir-o-roteiro, .caminho-area button) { width: 28px; min-width: 28px; padding-inline: 0; }
   .barra-topo:has(.etiqueta-da-demo) .lupa-do-topo { width: 32px; }
   .barra-topo:has(.etiqueta-da-demo) .lupa-do-topo .busca.lupa:not(.aberta) { width: 32px; min-width: 32px; }

@@ -436,7 +436,7 @@ async function oTopoEstreito(navegador, url) {
           // o toque: cada caminho com a sua área de 44 px de altura, sem cobrir a do vizinho
           const links = [...nav.querySelectorAll(':scope > a')].filter((a) => r(a).width > 0).map(r);
           return {
-            areas: links.every((l, i) => l.height >= 44 && l.width >= 31.5 && (!i || l.left >= links[i - 1].right - 0.5)),
+            areas: links.every((l, i) => l.height >= 44 && l.width >= 35.5 && (!i || l.left >= links[i - 1].right - 0.5)),
             perfil: r(barra.querySelector('.perfil')).right <= innerWidth,
             icone: [...nav.querySelectorAll(':scope > a svg')].some(inteiro),
             etiqueta: (barra.querySelector('.etiqueta-da-demo')?.getBoundingClientRect().width ?? 0) > 0,
