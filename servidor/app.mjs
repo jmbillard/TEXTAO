@@ -1028,7 +1028,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (corpo && !ids) return json(res, 400, { erro: 'Quais fichas do grupo?' });
     if (juntar) return juntarAtracoes(res, eu, ids, corpo);
     const lido = await cadastros.ler();
-    if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações não estão ligados ao Teable.' });
+    if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações ainda não estão ligados. Fale com o administrador.' });
     const fichas = lido.atracoes.map(({ id, nome, categoria }) => ({ id, nome, categoria }));
     if (marcar) {
       const grupo = atracoesParecidas.naoSaoAMesma(fichas, ids, eu.email);
@@ -1070,7 +1070,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ids.forEach((id) => juntando.add(id));
     try {
       const lido = await cadastros.ler(true);
-      if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações não estão ligados ao Teable.' });
+      if (!lido.ligado) return json(res, 503, { erro: 'Os cadastros de atrações ainda não estão ligados. Fale com o administrador.' });
       const fichas = lido.atracoes.map(({ id, nome: n, categoria }) => ({ id, nome: n, categoria }));
       if (!atracoesParecidas.grupoAtual(fichas, ids)) return json(res, 409, { erro: 'O grupo mudou desde que a tela leu as atrações. Leia de novo.' });
       const outra = lido.atracoes.find((a) => !ids.includes(a.id) && a.nome.toLowerCase() === nome.toLowerCase());
@@ -6182,7 +6182,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       return json(res, 405, { erro: 'Método não permitido.' });
     } catch (e) {
-      return json(res, e.status && e.status < 600 ? e.status : 422, { erro: e instanceof Error ? e.message : 'Não consegui falar com o Teable.' });
+      return json(res, e.status && e.status < 600 ? e.status : 422, { erro: e instanceof Error ? e.message : 'Não consegui falar com o banco de dados. Tente de novo em instantes.' });
     }
   }
 
@@ -6429,7 +6429,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDoEspelhoDosFilmes(req, res, eu) {
     if (req.method === 'GET') return json(res, 200, secaoDoEspelho());
     if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não liga o espelho dos filmes no Teable.' });
+    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não liga o espelho dos filmes.' });
     const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
     const nomes = {};
     for (const c of CAMPOS_DO_ESPELHO) {
@@ -7492,7 +7492,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Só administradores (CADASTRO_ADMINS) e só atração de acervo próprio.
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'acervo')) return json(res, 403, { erro: 'Quem não tem a permissão do acervo não importa o acervo.' });
-      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
+      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar. Fale com o administrador.' });
       const corpo = (await lerCorpo(req, LIMITE_CORPO, 'CSV')) ?? {};
       const atracao = typeof corpo.atracao === 'string' ? corpo.atracao.trim().slice(0, 200) : '';
       if (!atracao) return json(res, 400, { erro: 'Qual atração?' });
@@ -7564,7 +7564,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const desfazer = caminho.endsWith('desfazer');
       if (!pode(eu, 'acervo')) return json(res, 403, { erro: `Quem não tem a permissão do acervo não ${desfazer ? 'desfaz' : 'retoma'} a importação.` });
-      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
+      if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar. Fale com o administrador.' });
       const corpo = (await lerCorpo(req)) ?? {};
       const linha = typeof corpo.id === 'string' ? importacoes.uma(corpo.id) : null;
       if (!linha) return json(res, 404, { erro: 'Essa importação não está no histórico.' });
@@ -9892,18 +9892,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       contas.set(chave, contas.has(chave) ? null : u);
     }
     const noCadastro = new Set(doCadastro.map((p) => nomeComparavel(p.nome)));
-    const citados = textosDe(daResposta);
+    const foraDoCadastro = new Map([...contas].filter(([chave, u]) => u && !noCadastro.has(chave)));
+    const citados = citadas(daResposta, foraDoCadastro);
     return [
       ...doCadastro.map((p) => (p.email ? p : { ...p, email: contas.get(nomeComparavel(p.nome))?.email ?? '' })),
-      ...[...contas].filter(([chave, u]) => u && !noCadastro.has(chave) && citados.has(chave)).map(([, u]) => ({ nome: u.nome, email: u.email, papel: '' })),
+      ...[...foraDoCadastro.values()].filter((u) => citados.has(u)).map((u) => ({ nome: u.nome, email: u.email, papel: '' })),
     ];
   }
-  /** Os textos curtos (um nome de pessoa cabe neles) de uma resposta, para comparar com os nomes das contas. */
-  function textosDe(valor, textos = new Set()) {
+  // quase tudo o que o `nomeComparavel` custa numa resposta grande: cada texto é normalizado uma vez só
+  const comparados = new Map();
+  /** As contas (`nome comparável` → conta) que algum texto da resposta cita. Um nome de pessoa cabe em 120 letras. */
+  function citadas(valor, contas, achadas = new Set()) {
+    if (!contas.size) return achadas;
     if (typeof valor === 'string') {
-      if (valor.length <= 120) textos.add(nomeComparavel(valor));
-    } else if (valor && typeof valor === 'object') for (const v of Object.values(valor)) textosDe(v, textos);
-    return textos;
+      if (valor.length <= 120) {
+        let chave = comparados.get(valor);
+        if (chave === undefined) {
+          if (comparados.size >= 100_000) comparados.clear();
+          comparados.set(valor, (chave = nomeComparavel(valor)));
+        }
+        const conta = contas.get(chave);
+        if (conta) achadas.add(conta);
+      }
+    } else if (valor && typeof valor === 'object') for (const chave in valor) citadas(valor[chave], contas, achadas);
+    return achadas;
   }
   /** O Roteiro ligado como o card aberto mostra (#233, #255, #391): a versão, quando chegou, as artes do texto, o selo
       e o tempo. null sem Roteiro. @param roteiro producoes.roteiroDe */
@@ -10216,7 +10228,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[padeiro] não li os filmes recentes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
       }
-      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.' });
+      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem a agenda dos filmes. Fale com o administrador.' });
       // #312: as pastas gravadas na tabela dos filmes, pelo mesmo campo de sempre (projeto e output)
       const filmes = filmesRecentes({ ...comAsPastasGravadas(linhas), hoje, poster: posterDoPadeiro });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), filmes });
@@ -10232,7 +10244,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[padeiro] não li os projetos recentes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os projetos recentes agora.' });
       }
-      if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable.' });
+      if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem o registro dos projetos. Fale com o administrador.' });
       const chaves = chavesDosDesigners(keys);
       return json(res, 200, { atualizado_em: horaDeBrasilia(), designers: mapaDeNomes(chaves), projetos: projetosRecentes(registros, { chaves }) });
     }
@@ -10244,7 +10256,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!aep || aep.length > 1000 || !/\.aep$/i.test(aep) || /[\u0000-\u001f]/.test(aep)) return json(res, 400, { erro: 'Mande o caminho do .aep.' });
       try {
         const feito = await geracao.projetosRecentes.apagarDoAep(aep);
-        if (!feito) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable, ou sem escrita nela.' });
+        if (!feito) return json(res, 503, { erro: 'O PROMeiro está sem o registro dos projetos, ou sem permissão para gravar nele. Fale com o administrador.' });
         console.log(`[padeiro] .aep que sumiu do disco: ${feito.apagados} registro(s) apagado(s)`);
         return json(res, 200, feito);
       } catch (e) {
@@ -10441,10 +10453,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const lido = await cadastros.ler().catch((e) => {
       throw indisponivel(e instanceof Error ? e.message : String(e));
     });
-    if (!lido?.ligado) throw indisponivel('falta o cadastro das atrações (o Teable).');
+    if (!lido?.ligado) throw indisponivel('falta o cadastro das atrações.');
     const doTeable = await geracao.indiceDoBuscar.doTeable().catch((e) => {
       console.warn(`[padeiro] não li o Postgres do Teable para o índice do buscar: ${e instanceof Error ? e.message : e}`);
-      throw indisponivel('o Teable não respondeu.');
+      throw indisponivel('o banco de dados não respondeu.');
     });
     const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
     const desde = new Date(Date.now() - DIAS_DO_TRELLO * 86_400_000).toISOString();
