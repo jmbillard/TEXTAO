@@ -13,7 +13,7 @@ import * as presenca from 'y-protocols/awareness';
 import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { criarVocabulario } from './vocabulario.mjs';
-import { atracaoPelaClaquete } from './atracao-da-producao.mjs';
+import { atracaoPelaClaquete, criarAtracaoDaProducao } from './atracao-da-producao.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
 import { criarCargaDaPauta } from './pauta-do-promeiro.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
@@ -773,7 +773,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
-  const producoes = criarProducoes(db, { marcarNoRoteiro, membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
+  // #648: a atração de cada Produção, com o cadastro e as praças da configuração de agora
+  const atracaoDaProducao = criarAtracaoDaProducao({ programas: () => vocabulario.agora().programas, pracas: () => pracas });
+  const producoes = criarProducoes(db, { atracao: atracaoDaProducao, marcarNoRoteiro, membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
   // a complexidade e o uso de IA mudados no card vão também ao acervo que ele já levou
   const marcasDoAcervo = criarMarcasNoAcervo(db, {
     acervo: () => acervo,

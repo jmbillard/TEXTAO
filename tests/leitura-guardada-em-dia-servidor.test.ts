@@ -62,7 +62,7 @@ vi.mock('../servidor/leitura-guardada.mjs', async (original) => {
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
+import { atracaoPelaClaquete, criarAtracaoDaProducao } from '../servidor/atracao-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarVersaoDoBanco } from '../servidor/leitura-guardada.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -91,6 +91,8 @@ type Producoes = {
   guardarPelaVersao: (v: () => number) => void;
   anotar: (eventos: unknown[], pracas?: unknown, o?: unknown) => unknown;
 };
+
+const montarAsProducoes = (db: DatabaseSync): Producoes => criarProducoes(db, { atracao: criarAtracaoDaProducao({ programas: () => [], pracas: () => PRACAS_DE_FABRICA }) });
 
 let parar: (() => Promise<void>) | null = null;
 beforeEach(() => espia.chaves.clear());
@@ -129,9 +131,9 @@ async function subir() {
   for (const n of [1, 2, 3]) inserir.run(`antiga${n}`, `Antiga ${n}`, ha(10 + n), ha(8 + n).slice(0, 10), ha(20), ha(20));
   const base = `http://localhost:${(servidor.address() as AddressInfo).port}`;
   const como = (email: string) => (caminho: string, corpo?: unknown, method = 'POST') => fetch(base + caminho, { ...(corpo ? { method, body: JSON.stringify(corpo) } : {}), headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
-  const guardada: Producoes = criarProducoes(db);
+  const guardada: Producoes = montarAsProducoes(db);
   guardada.guardarPelaVersao(app.mudancas.versaoDasProducoes);
-  const nova: Producoes = criarProducoes(db);
+  const nova: Producoes = montarAsProducoes(db);
   const ler = (p: Producoes) => ({ pauta: p.naPauta(ha(120)), repartida: p.naPautaRepartida(`${ha(120).slice(0, 10)}T12:00:00.000Z`), prazo: p.sugerirPrazo({ praca: 'SP', artes: null, exibe: new Date(Date.now() + 20 * DIA).toISOString().slice(0, 10) }) });
   const emDia = (passo: string) => expect(ler(guardada), passo).toEqual(ler(nova));
   return { db, app, linha, noTrello, como, ana: como('ana@empresa.com'), guardada, nova, ler, emDia, novela: String(nova.naPauta('').find((p) => p.claquete.startsWith('Novela'))?.id) };
@@ -216,7 +218,7 @@ describe('a leitura guardada das Produções e os gatilhos das mudanças', () =>
       return st;
     };
     espia.chaves.clear();
-    ler(criarProducoes(db));
+    ler(montarAsProducoes(db));
     expect(nova.naPauta('').length).toBeGreaterThan(0);
     db.prepare = prepare;
     // nenhuma leitura guardada do código ficou sem rodar aqui
@@ -490,7 +492,7 @@ describe('publicar a pauta não faz reler as Produções', () => {
     await app.releituraPronta;
     await app.pessoasProntas;
     const desde = `${ha(120).slice(0, 10)}T12:00:00.000Z`;
-    const producoes: Producoes = criarProducoes(db);
+    const producoes: Producoes = montarAsProducoes(db);
     producoes.guardarPelaVersao(app.mudancas.versaoDasProducoes);
     const antes = producoes.naPautaRepartida(desde);
     db.prepare("INSERT INTO escala_publicacoes (id, dia, em, pendencias, posicoes) VALUES ('x', '2026-12-26', 'x', 0, '[]')").run();

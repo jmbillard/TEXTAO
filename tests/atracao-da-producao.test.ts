@@ -68,7 +68,7 @@ const daClaquete = (claquete: string) => atracaoPelaClaquete(claquete, PROGRAMAS
 
 beforeAll(() => {
   const db = abrirBanco(':memory:');
-  producoes = criarProducoes(db);
+  producoes = criarProducoes(db, { atracao: criarAtracaoDaProducao({ programas: () => PROGRAMAS, pracas: () => PRACAS_DE_FABRICA }) });
   const roteiro = db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'a@exemplo.com', 'A', ?, '{}', ?, ?)");
   const producao = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, atracao, filme_titulo, roteiro_id, arquivada, prazo_em, entrada_em, entrega_em, criada_em, atualizada_em) VALUES (?, ?, 'SP', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
   // com o prazo definido, nenhuma leitura calcula o prazo sugerido
@@ -138,6 +138,14 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
 
   it('a Pauta', () => {
     confereNaTela(producoes.naPauta(DESDE, daClaquete), () => true);
+  });
+
+  it('quem não diz de onde ler a claquete recebe a mesma atração: a Pauta repartida, a pedida pelo id e a campanha', () => {
+    confereNaTela(producoes.naPauta(DESDE), () => true);
+    confereNaTela(producoes.naPautaRepartida(DESDE), () => true);
+    confereNaTela(producoes.naPautaPorId(linhas.map((l) => l.id)), () => true);
+    confereNaTela(linhas.map((l) => producoes.daCampanha(l.id)), () => true);
+    confereNaTela(producoes.naTela(DESDE));
   });
 
   it('as Pendências, com a escolhida à parte', () => {
@@ -217,5 +225,19 @@ describe('a leitura da atração com o cadastro de agora', () => {
   it('sem as duas funções, para na partida', () => {
     expect(() => criarAtracaoDaProducao()).toThrow(TypeError);
     expect(() => criarAtracaoDaProducao({ programas: lista })).toThrow(TypeError);
+  });
+});
+
+describe('a Pauta repartida segue o cadastro', () => {
+  it('é a mesma lista enquanto nada muda, e outra com a atração nova depois de o cadastro mudar', () => {
+    const db = abrirBanco(':memory:');
+    let programas = [{ nome: 'Novela Inventada', chaves: ['NINV'] }];
+    const p = criarProducoes(db, { atracao: criarAtracaoDaProducao({ programas: () => programas, pracas: () => PRACAS_DE_FABRICA }) });
+    p.guardarPelaVersao(() => 1);
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES ('p', 'NINV 5/12', 'SP', 'entrada', ?, ?, ?)").run(EM, EM, EM);
+    const antes = p.naPautaRepartida(DESDE);
+    expect([antes[0].atracao, p.naPautaRepartida(DESDE) === antes]).toEqual(['Novela Inventada', true]);
+    programas = [{ nome: 'Novela de Nome Novo', chaves: ['NINV'] }];
+    expect(p.naPautaRepartida(DESDE)[0].atracao).toBe('Novela de Nome Novo');
   });
 });

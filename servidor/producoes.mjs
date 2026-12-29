@@ -644,6 +644,12 @@ const daLinha = (l) => ({
   atualizadaEm: l.atualizada_em,
 });
 
+const SEM_A_ATRACAO = {
+  comoAgora() {
+    throw new Error('As Produções foram montadas sem a leitura da atração (criarAtracaoDaProducao).');
+  },
+};
+
 /**
  * @param db o SQLite do PROMeiro
  * @returns vazia (nenhuma Produção guardada?), carregar (a carga inicial, uma por vez), contagem (por etapa, para
@@ -656,8 +662,10 @@ const daLinha = (l) => ({
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
  * @param comTrello () => o Trello está configurado (#582)? Sem ele, nenhuma Produção é "sem card": o card não existe
+ * @param atracao a atração da Produção com o cadastro de agora (servidor/atracao-da-producao.mjs, `criarAtracaoDaProducao`);
+ *   sem ela, as leituras que mostram a atração falham, em vez de mostrar outra
  */
-export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
+export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = null, membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -2174,8 +2182,10 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
   }
 
   // as leituras do histórico inteiro, que muitas telas pedem: guardadas enquanto nenhuma Produção, Roteiro ou envio muda
-  // (nem as praças, os códigos de versão e as atrações, que leem a data e as versões da claquete)
-  const guardada = criarLeituraGuardada(db, () => [pracasRegistradas(), codigosRegistrados(), vocabularioRegistrado()]);
+  // (nem as praças, os códigos de versão e as atrações, que leem a data e as versões da claquete, nem o cadastro que dá a
+  // atração da `naPautaRepartida`)
+  const guardada = criarLeituraGuardada(db, () => [pracasRegistradas(), codigosRegistrados(), vocabularioRegistrado(), atracao.comoAgora()]);
+  const lendo = (atracaoDaClaquete) => (atracaoDaClaquete ? leituraDaAtracao(atracaoDaClaquete) : atracao.comoAgora());
 
   /**
    * As Produções que entraram desde `desde` (ISO), como a Pauta mostra (#96, src/modelo/pauta.ts,
@@ -2185,29 +2195,29 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * e o Roteiro ligado (o mock-up: o roteiro anexado na ficha da claquete).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function naPauta(desde, atracaoDaClaquete = () => '') {
+  function naPauta(desde, atracaoDaClaquete) {
     const hoje = hojeEmSaoPaulo();
     // guardada pelo dia: quem pede "os últimos 120 dias" manda um instante novo a cada vez
     const doDia = String(desde).slice(0, 10);
     const linhas = guardada.ler(`naPauta|${hoje}|${doDia}`, () => q.daPauta.all(doDia).map((l) => comoNaPauta(l, hoje)));
-    const leitura = leituraDaAtracao(atracaoDaClaquete);
+    const leitura = lendo(atracaoDaClaquete);
     return linhas.filter((x) => x.naTela.entradaEm === null || x.naTela.entradaEm >= desde).map((x) => comAAtracaoNaPauta(x, leitura));
   }
 
-  /** A `naPauta` sem a atração da claquete, a mesma lista enquanto nada muda: o cruzamento da Pauta só lê as chaves dela
-      uma vez. `desde` precisa ser o mesmo instante para o mesmo dia. */
+  /** A `naPauta`, a mesma lista enquanto nada muda: o cruzamento da Pauta só lê as chaves dela uma vez. `desde` precisa
+      ser o mesmo instante para o mesmo dia. */
   const naPautaRepartida = (desde) => guardada.ler(`naPautaRepartida|${hojeEmSaoPaulo()}|${desde}`, () => naPauta(desde));
 
   /** As Produções pedidas como a `naPauta` mostra, de qualquer data de entrada (o card aberto, a página da campanha). */
   function naPautaPorId(ids) {
     const hoje = hojeEmSaoPaulo();
-    const leitura = leituraDaAtracao(() => '');
+    const leitura = atracao.comoAgora();
     return q.daPautaPorId.all(JSON.stringify([...ids])).map((l) => comAAtracaoNaPauta(comoNaPauta(l, hoje), leitura));
   }
 
   /** A linha do banco como a pauta mostra (`naTela`), e o que a atração dela lê. O resultado fica guardado (`guardada`):
-      só pode depender da linha, do dia (`hoje`) e do que `criarLeituraGuardada` recebe (as praças, os códigos de versão
-      e o vocabulário). Nada de outra configuração, de arquivo nem da hora: a tela ficaria com o dado velho, e o teste
+      só pode depender da linha, do dia (`hoje`) e do que `criarLeituraGuardada` recebe (as praças, os códigos de versão,
+      o vocabulário e o cadastro das atrações). Nada de outra configuração, de arquivo nem da hora: a tela ficaria com o dado velho, e o teste
       dos gatilhos só vê o que sai do banco. */
   function comoNaPauta(l, hoje) {
     const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
@@ -2255,10 +2265,11 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    * @returns { [nome da atração]: n }
    */
-  function porAtracao(atracaoDaClaquete = () => '') {
+  function porAtracao(atracaoDaClaquete) {
     const saida = {};
+    const leitura = lendo(atracaoDaClaquete);
     for (const l of q.paraContar.all()) {
-      const nome = programaDaMeta(l.roteiro_meta) || atracaoDaClaquete(l.claquete);
+      const nome = programaDaMeta(l.roteiro_meta) || leitura.daClaquete(l.claquete);
       if (nome) saida[nome] = (saida[nome] ?? 0) + 1;
     }
     return saida;
@@ -2273,8 +2284,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * existe (sem o id).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function naTela(desde, atracaoDaClaquete = () => '') {
-    return q.naTela.all(desde).map(paraATela(leituraDaAtracao(atracaoDaClaquete)));
+  function naTela(desde, atracaoDaClaquete) {
+    return q.naTela.all(desde).map(paraATela(lendo(atracaoDaClaquete)));
   }
 
   /** Uma Produção das Pendências: a atração lida como na tela e a escolhida no card (null: nenhuma) */
@@ -2297,14 +2308,14 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * Roteiro ligado com o redator dele (#598).
    * @returns [{ id, claquete, praca, cardId, entrega, atracao, escolhida, roteiro, redator }]
    */
-  function dasPendencias(desde, atracaoDaClaquete = () => '') {
-    return q.dasPendencias.all(desde).map(daPendencia(leituraDaAtracao(atracaoDaClaquete)));
+  function dasPendencias(desde, atracaoDaClaquete) {
+    return q.dasPendencias.all(desde).map(daPendencia(lendo(atracaoDaClaquete)));
   }
 
   /** Uma Produção como `dasPendencias` a lê, de qualquer jeito (arquivada, apagada); null sem ela. */
-  function umaDasPendencias(id, atracaoDaClaquete = () => '') {
+  function umaDasPendencias(id, atracaoDaClaquete) {
     const l = q.umaDasPendencias.get(id);
-    return l ? daPendencia(leituraDaAtracao(atracaoDaClaquete))(l) : null;
+    return l ? daPendencia(lendo(atracaoDaClaquete))(l) : null;
   }
 
   /**
@@ -2312,35 +2323,35 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * (`diaNaAgenda`) e as abertas sem data nele (a entregue sem data é história: acumularia para sempre). Cada uma com o card da tela e o andamento, como o /api/andamento dá.
    * @returns { ha (existe alguma Produção), cards: [{ roteiro, andamento }] }
    */
-  function naAgenda({ de, ate, criterio, atracaoDaClaquete = () => '' }) {
+  function naAgenda({ de, ate, criterio, atracaoDaClaquete }) {
     const datas = guardada.ler('daAgenda', () => q.daAgenda.all().map((l) => ({ ...l, exibe: diaNoAr(l.exibicao_em, l.claquete, l.entrada_em ?? l.criada_em) || '' })));
     const ids = [];
     for (const l of datas) {
       const dia = diaNaAgenda({ exibicao: l.exibe, entrada: l.entrada_em, entrega: l.entrega_em, prazo: l.prazo_em }, criterio);
       if (dia ? dia >= de && dia <= ate : l.etapa !== 'entregue') ids.push(l.id);
     }
-    const tela = paraATela(leituraDaAtracao(atracaoDaClaquete));
+    const tela = paraATela(lendo(atracaoDaClaquete));
     const cards = q.variasNaTela.all(JSON.stringify(ids)).map((l) => ({ roteiro: l.roteiro_id ?? null, andamento: { ...andamentoDaProducao(l), prazo: l.prazo_em || null, producao: l.id, card: tela(l) } }));
     return { ha: datas.length > 0, cards };
   }
 
   /** Uma Produção como o card da tela de produções mostra (a de `naTela`); null sem ela ou arquivada. */
-  function umaNaTela(id, atracaoDaClaquete = () => '') {
+  function umaNaTela(id, atracaoDaClaquete) {
     const l = q.umaNaTela.get(id);
-    return l ? paraATela(leituraDaAtracao(atracaoDaClaquete))(l) : null;
+    return l ? paraATela(lendo(atracaoDaClaquete))(l) : null;
   }
 
   /** Várias Produções como `umaNaTela`, numa leitura só: Map(id → card), sem as que não estão na tela. */
-  function variasNaTela(ids, atracaoDaClaquete = () => '') {
-    return new Map(q.variasNaTela.all(JSON.stringify([...new Set(ids)])).map(paraATela(leituraDaAtracao(atracaoDaClaquete))).map((c) => [c.id, c]));
+  function variasNaTela(ids, atracaoDaClaquete) {
+    return new Map(q.variasNaTela.all(JSON.stringify([...new Set(ids)])).map(paraATela(lendo(atracaoDaClaquete))).map((c) => [c.id, c]));
   }
 
   /** Uma Produção como o card da tela mostra, também a arquivada (#180: a página da campanha), com `arquivada` e a
       entrada (`entradaEm`, #256); null sem ela. */
-  function daCampanha(id, atracaoDaClaquete = () => '') {
+  function daCampanha(id, atracaoDaClaquete) {
     const l = q.umaDaCampanha.get(id);
     // a entrada (#256, o começo da barra do Gantt): a da produção da arte ou, sem ela, a criação no PROMeiro
-    return l ? { ...paraATela(leituraDaAtracao(atracaoDaClaquete))(l), entradaEm: l.entrada_em ?? l.criada_em ?? null, arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
+    return l ? { ...paraATela(lendo(atracaoDaClaquete))(l), entradaEm: l.entrada_em ?? l.criada_em ?? null, arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
   }
 
   /**
@@ -2352,12 +2363,12 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * @param campanhasDe (id) => [{ nome }]: as campanhas da Produção (servidor/campanhas.mjs, `porProducao`)
    * @returns { cards, total (as achadas, em todas as páginas), pagina, mais (há a página seguinte) }
    */
-  function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete = () => '', campanhasDe = () => [], apelidoDe = () => '', keysDe = () => [] } = {}) {
+  function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete, campanhasDe = () => [], apelidoDe = () => '', keysDe = () => [] } = {}) {
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     if (!palavrasDaBusca(termo).length) return { cards: [], total: 0, pagina: 0, mais: false };
     // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
     // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
-    const leitura = leituraDaAtracao(atracaoDaClaquete);
+    const leitura = lendo(atracaoDaClaquete);
     const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
       // a regra das palavras é a mesma do navegador (#350: a busca na visualização, src/modelo/buscaDasProducoes.ts)
@@ -2517,8 +2528,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * do checklist) e os designers (`designers`, os nomes da coluna, #153). Nada do Trello.
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function paraOPadeiro(atracaoDaClaquete = () => '') {
-    const leitura = leituraDaAtracao(atracaoDaClaquete);
+  function paraOPadeiro(atracaoDaClaquete) {
+    const leitura = lendo(atracaoDaClaquete);
     return q.doPadeiro.all().map((l) => doPadeiroDaLinha(l, leitura));
   }
 
@@ -2528,8 +2539,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
    * FINALIZADO ou arquivado do índice do n8n.
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function noIndice(desde, atracaoDaClaquete = () => '') {
-    const leitura = leituraDaAtracao(atracaoDaClaquete);
+  function noIndice(desde, atracaoDaClaquete) {
+    const leitura = lendo(atracaoDaClaquete);
     return q.doIndice.all(desde).map((l) => ({ ...doPadeiroDaLinha(l, leitura), fim: l.etapa === 'entregue' || l.etapa === 'arquivada' || !!l.arquivada }));
   }
 
@@ -2902,8 +2913,8 @@ export function criarProducoes(db, { marcarNoRoteiro = null, membroDoToken = () 
      * As Produções que a sugestão do Pedido avulso lê (#211, src/modelo/pedidoAvulso.ts): as não arquivadas que
      * entraram desde `desde`, as que ainda vão ao ar (desde `hoje`) e as abertas, como o card da tela, com a entrada.
      */
-    paraOPedido(desde, hoje, atracaoDaClaquete = () => '') {
-      const aTela = paraATela(leituraDaAtracao(atracaoDaClaquete));
+    paraOPedido(desde, hoje, atracaoDaClaquete) {
+      const aTela = paraATela(lendo(atracaoDaClaquete));
       return q.paraOPedido.all(desde, hoje).map((l) => ({ ...aTela(l), entradaEm: l.entrada_em ?? null }));
     },
     /** Guarda o ajuste à mão da prioridade (#247; null tira). */
