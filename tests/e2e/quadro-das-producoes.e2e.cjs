@@ -1255,7 +1255,7 @@ async function aAuditoria(m) {
 
   // S2 e S5: sem a linha "sem atração"; o "sem card" em ícone, o pé numa linha
   assert.equal(await cardEm(entrada, 'Show da Noite').locator('.prod-leve-atracao').count(), 0, 'sem atração, sem a linha');
-  assert.equal(await festa.locator('.prod-leve-atracao').count(), 1, 'com atração, a linha');
+  assert.equal(await festa.locator('.prod-leve-atracao').count(), 0, 'a atração que a claquete já diz não se repete');
   assert.doesNotMatch(await p.locator('.quadro-grade').innerText(), /sem atração/);
   const cozinha = p.locator('.quadro-grade .prod-card.leve:has(.prod-leve-sem-card)').first();
   assert.equal(await cozinha.locator('.prod-leve-sem-card[aria-label="sem card no Trello"] svg').count(), 1, 'o "sem card" em ícone');
