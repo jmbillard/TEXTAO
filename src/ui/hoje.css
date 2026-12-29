@@ -33,7 +33,8 @@
 .prod-card.item > .hoje-artes { grid-area: artes; }
 /* só o copiar: o ícone embaixo da seta da cabeça */
 .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -6px; }
-@media (max-width: 700px) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -12px; } }
+@media (max-width: 700px), (pointer: coarse) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -12px; } }
+@media (pointer: coarse) and (min-width: 601px) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -15px; } }
 .prod-card.item > .prod-linha { grid-area: linha; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 14px; margin: 4px 0 0; font-size: 12px; }
 .prod-card.item > .prod-pe { grid-area: pe; margin: 4px 0 0; }
 .prod-card.item > :is(.prod-linha, .prod-pe):empty { margin: 0; }
@@ -189,17 +190,27 @@
 .hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: block; align-self: center; padding: 0; background: none; font-size: 8.5px; letter-spacing: 0.02em; }
 .hoje-escala-grade .secao-trello-topo { padding-top: 14px; }
 .hoje-escala-aberta-cabeca h2 { margin: 0 auto 0 0; font: 400 26px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
-/* no celular, a semana cabe sem rolar de lado: o nome curto e só as horas na célula */
 @media (max-width: 700px) {
   .hoje-escala-rotulo { padding-inline: 16px; }
   .hoje-escala-plantao, .hoje-escala-plantoes .vazio-a-mao { padding-inline: 16px; }
-  /* os sete dias sem rolar de lado: só as horas na célula (o turno sem horas continua escrito) */
-  .hoje-escala-grade { --sua-semana-pessoas: 68px; }
-  .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 0; letter-spacing: 0; overflow-wrap: normal; }
-  .hoje-escala-grade .cfg-arte-celula.trabalha b:has(~ small), .hoje-escala-grade .cfg-arte-celula.excecao b:has(~ small) { display: none; }
-  .hoje-escala-grade .cfg-arte-conteudo small { font-size: 9.5px; overflow-wrap: anywhere; }
+}
+/* no celular, a semana da escala da equipe cabe sem rolar de lado: a coluna dos nomes em 76 px (nenhum nome parte no
+   meio), sem recuo à esquerda, o cabeçalho na linha dos nomes; a ilha só na dica e no rótulo */
+@media (max-width: 767px) {
+  .sua-semana.hoje-escala-grade { --sua-semana-pessoas: 76px; }
+  .sua-semana.hoje-escala-grade .cfg-arte-quem, .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 0 4px; }
+  .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { letter-spacing: 0; overflow-wrap: normal; }
   .hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: none; }
 }
+/* a 360 px a célula fica em uns 33 px: 2 px entre os dias, e o "trabalha" cabe inteiro */
+@media (max-width: 380px) {
+  .sua-semana.hoje-escala-grade { --sua-semana-vao: 2px; }
+  .sua-semana.hoje-escala-grade .cfg-arte-conteudo b { letter-spacing: -0.03em; }
+}
+/* sem o "Semana", as setas e o período no lugar dele, na margem */
+.hoje-escala-grade .semana-nav { grid-area: titulo; justify-self: start; margin-left: -8px; }
+@media (max-width: 700px) { .hoje-escala-grade .semana-nav { margin-left: -14px; } }
+.hoje-escala-grade .linha-criterio { display: none; }
 
 /* os blocos do Produtor da edição (#275). O resumo (o que sobrou, a pauta de amanhã, as claquetes sem Produção): o
    desenho do item, sem o hover de quem abre (não é card); o título na letra da claquete do item, os números do app
@@ -291,6 +302,16 @@
 .hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > h2.titulo-da-agenda { white-space: nowrap; }
 @container cabeca-com-sub (max-width: 379px) {
   .hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > .hoje-bloco-sub { order: 1; flex-basis: 100%; box-sizing: border-box; padding-left: calc(22px + 10px); }
+}
+/* a cabeça de uma linha centra o título na altura dela; a de duas, mais alta, abre a mesma folga em volta do título (o
+   que vem embaixo não desce), para o título ficar à mesma altura nas duas */
+.hoje-grupo > .hoje-bloco-cabeca { --alto-da-cabeca: 60px; --corpo-do-titulo: 24px; }
+@media (max-width: 700px) { .hoje-grupo > .hoje-bloco-cabeca { --alto-da-cabeca: 54px; } }
+@media (max-width: 600px) { .hoje-grupo > .hoje-bloco-cabeca { --corpo-do-titulo: 22px; } }
+@container cabeca-com-sub (max-width: 379px) {
+  .hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > * { --folga-do-titulo: calc((var(--alto-da-cabeca) - var(--corpo-do-titulo) * 1.15) / 2 - 10px); }
+  .hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > h2.titulo-da-agenda { margin-block: var(--folga-do-titulo); }
+  .hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > .hoje-bloco-sub { margin-top: calc(-1 * var(--folga-do-titulo)); }
 }
 /* o grupo sem nada, numa linha só (#630): o título não quebra; a frase do vazio encolhe e quebra ao lado dele */
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
@@ -449,6 +470,7 @@
   .hoje-pagina > .sua-semana-dobra:not([data-dobrada]) { margin-top: -8px; }
   /* com os enfeites, o vão do varal embaixo do título (Enfeites.tsx) */
   .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
-  /* o × no tamanho do dedo */
-  .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -10px 0 0; }
 }
+/* o × no tamanho do dedo, também no tablet; a janela estreita do computador fica como o celular */
+@media (max-width: 700px), (pointer: coarse) { .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -10px 0 0; } }
+@media (pointer: coarse) and (min-width: 601px) { .aviso-curto > .botao-icone.pequeno { margin-right: -13px; } }

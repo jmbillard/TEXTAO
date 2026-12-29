@@ -272,7 +272,7 @@ export function TituloDaAgenda({ icone = 'fila', id, className = '', children }:
     calendário, sem as abas, com o filtro na conta e as `SetasDoPeriodo` no nav. `navNaConta`: no celular, o nav vem
     depois da conta, na linha dela (a troca Grade · Tabela do banco), e a ordem do foco segue a da tela. */
 export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, navNaConta = false, celular }: { titulo: string; icone?: NomeIcone; abas?: ReactNode; conta: ReactNode; nav?: ReactNode; navNaConta?: boolean; celular: boolean }) {
-  const cabeca = <TituloDaAgenda icone={icone}>{titulo}</TituloDaAgenda>;
+  const cabeca = titulo && <TituloDaAgenda icone={icone}>{titulo}</TituloDaAgenda>;
   const naConta = conta && <span className="secao-trello-conta">{conta}</span>;
   const aNav = nav && <span className="semana-nav">{nav}</span>;
   if (celular)

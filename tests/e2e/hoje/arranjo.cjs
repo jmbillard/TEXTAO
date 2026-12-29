@@ -97,6 +97,9 @@ async function conferirOsAlinhos(p, onde) {
       return r.getClientRects()[0]?.left;
     };
     for (const h of vivos('.hoje-grupo:not([data-vazio]) h2.titulo-da-agenda')) if (caixa(h).height > 1.6 * parseFloat(getComputedStyle(h).fontSize)) ruins.push(`o título "${h.textContent}" em duas linhas`);
+    // o título na mesma altura em toda cabeça, a de uma linha e a de duas (com o turno ou o dia embaixo)
+    const alturas = vivos('.hoje-grupo:not([data-vazio]) > .hoje-bloco-cabeca > h2.titulo-da-agenda').map((h) => [h.textContent, caixa(h).top - caixa(h.parentElement).top]);
+    for (const [nome, y] of alturas) if (Math.abs(y - alturas[0][1]) > 0.5) ruins.push(`o título "${nome}" a ${y} px do alto da cabeça, "${alturas[0][0]}" a ${alturas[0][1]}`);
     const titulo = vivos('.hoje-pilha-demandas .hoje-grupo h2.titulo-da-agenda')[0];
     for (const r of vivos('.hoje-pilha-demandas .pauta-recado .cartao-aviso-rotulo'))
       if (titulo && Math.abs(tinta(r) - caixa(titulo).left) > 0.5) ruins.push(`o recado em ${tinta(r)}, o título em ${caixa(titulo).left}`);

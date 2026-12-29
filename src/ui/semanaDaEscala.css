@@ -61,9 +61,11 @@
 /* no celular, como o seletor de dias: o "voltar para hoje" na linha do título, e o período na linha dele, com as setas
    nas pontas; a altura é a mesma em toda semana */
 @media (max-width: 767px) {
-  .cfg-arte-semana.sua-semana .cfg-arte-nav .secao-trello-topo { display: grid; grid-template: 'titulo voltar' auto 'nav nav' auto / auto minmax(0, 1fr); align-items: center; row-gap: 0; }
+  .cfg-arte-semana.sua-semana .cfg-arte-nav .secao-trello-topo { display: grid; grid-template: 'titulo voltar' auto 'nav nav' auto / auto minmax(0, 1fr); align-items: baseline; row-gap: 0; }
   .cfg-arte-semana.sua-semana .cfg-arte-nav h2 { grid-area: titulo; }
   .cfg-arte-semana.sua-semana .cfg-arte-nav .secao-trello-conta { grid-area: voltar; justify-self: end; }
-  .cfg-arte-semana.sua-semana .cfg-arte-nav .semana-nav { grid-area: nav; width: 100%; margin: 0; }
-  .cfg-arte-semana.sua-semana .cfg-arte-nav .semana-setas { display: flex; justify-content: space-between; width: 100%; }
+  .cfg-arte-semana.sua-semana:not(.hoje-escala-grade) .cfg-arte-nav .semana-nav { grid-area: nav; width: 100%; margin: 0; }
+  .cfg-arte-semana.sua-semana:not(.hoje-escala-grade) .cfg-arte-nav .semana-setas { display: flex; justify-content: space-between; width: 100%; }
+  /* a escala da equipe não tem o "Semana": as setas e o período no lugar dele, com o "voltar para hoje" na mesma linha */
+  .cfg-arte-semana.sua-semana.hoje-escala-grade .cfg-arte-nav .secao-trello-topo { align-items: center; }
 }

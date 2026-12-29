@@ -260,14 +260,45 @@ const apertos = (p) =>
       }
     }
     if (document.querySelector('.hoje-escala-aberta .cfg-arte-quem .pauta-avatar')) ruins.push('pessoa sem a bolinha da cor dela');
+    // as horas: no celular na forma curta ("7–16"), com o inteiro na dica e no rótulo; na tela larga, "7h–16h"
+    const celular = innerWidth < 768;
+    for (const c of document.querySelectorAll('#hoje-sua-semana:not([data-dobrada]) .cfg-arte-celula > *, .hoje-escala-aberta .cfg-arte-celula > *')) {
+      const escrito = [...c.querySelectorAll('b, small')].map((x) => x.textContent).join(' ');
+      if (celular && /\dh–|–\d+h\b/.test(escrito)) ruins.push(`no celular, "${escrito}"`);
+      if (!celular && /(^|\s)\d+–\d+(\s|$)/.test(escrito)) ruins.push(`na tela larga, "${escrito}"`);
+      if (celular && /^\d[\dh]*–/.test(escrito) && !(/\dh–/.test(c.getAttribute('aria-label')) && /\dh–/.test(c.getAttribute('title') ?? c.getAttribute('data-dica') ?? ''))) ruins.push(`"${escrito}" sem as horas na dica e no rótulo`);
+    }
+    const escala = document.querySelector('.hoje-escala-aberta');
+    if (escala) {
+      if (escala.querySelector('h2.titulo-da-agenda')) ruins.push('o "Semana" embaixo do título da janela');
+      const tinta = (no) => {
+        const r = document.createRange();
+        r.selectNodeContents(no);
+        return [...r.getClientRects()];
+      };
+      // no celular, o cabeçalho dos nomes na linha vertical deles, e nenhum nome parte no meio
+      if (celular) {
+        const cabeca = tinta(escala.querySelector('.cfg-arte-linha.cabeca .cfg-arte-quem'))[0];
+        for (const nome of escala.querySelectorAll('.cfg-arte-linha[data-pessoa] .cfg-arte-quem-nome')) {
+          const no = nome.firstChild;
+          for (const m of no.textContent.matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(no, m.index);
+            r.setEnd(no, m.index + m[0].length);
+            if (r.getClientRects().length > 1) ruins.push(`o nome "${m[0]}" partido`);
+          }
+          if (Math.abs(tinta(no)[0].left - cabeca.left) > 0.5) ruins.push(`o nome em ${tinta(no)[0].left}, o cabeçalho em ${cabeca.left}`);
+        }
+      }
+    }
     return [...new Set(ruins)];
   });
 
 /** As capturas de uma pessoa: o Hoje, a Sua semana e a escala da equipe aberta, no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, email, visao) {
-  for (const [aparelho, largura] of [['computador', 1440], ['tablet', 820], ['celular', 390]])
+  for (const [aparelho, largura] of [['computador', 1440], ['tablet', 820], ['celular', 390], ['estreito', 360]])
     for (const modo of temasDaRodada()) {
-      const celular = aparelho === 'celular';
+      const celular = aparelho === 'celular' || aparelho === 'estreito';
       const { ctx, p, erros } = await abrir(b, s, email, { celular, modo, largura });
       const onde = `${visao} no ${aparelho} ${modo}`;
       await capturar(p, `hoje-escala-${visao}-${aparelho}-${modo}-bloco`);
@@ -439,7 +470,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await linhasAVista(), ['você'], 'só a sua linha');
       assert.equal(await grade.locator('.cfg-arte-divisor button').getAttribute('aria-expanded'), 'false');
       const minha = (dia) => grade.locator(`.cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7–16/);
+      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7h–16h/, 'na tela larga, as horas com o h');
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
       assert.equal(await minha(sabado).getAttribute('data-destaque'), 'plantao', 'o plantão do sábado');
       // a página seguinte (de 7 em 7) chega ao fim dos 21 dias, com as férias; o "voltar para hoje" volta
@@ -543,6 +574,21 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.hoje-escala-aberta').getByRole('button', { name: /hoje/i }).first().click();
       await p.waitForFunction((a) => document.querySelector('.hoje-escala-aberta .cfg-arte-dia')?.dataset.dia === a, antes);
       ok('o Escala da equipe da Sua semana abre a escala da equipe por cima do Hoje: a Nina primeiro, em destaque; as setas andam a semana');
+      // o "voltar para hoje" entra e sai sem mexer na grade
+      const tela = p.viewportSize();
+      const topoDaGrade = () => p.locator('.hoje-escala-aberta .cfg-arte-grade').evaluate((g) => Math.round(g.getBoundingClientRect().top - g.closest('.cfg-arte-semana').getBoundingClientRect().top));
+      for (const width of [360, 390, 720]) {
+        await p.setViewportSize({ width, height: 844 });
+        await quieta(p);
+        const sem = await topoDaGrade();
+        await p.getByRole('button', { name: 'Próxima semana' }).click();
+        await p.locator('.hoje-escala-aberta').getByRole('button', { name: /voltar para hoje/i }).waitFor();
+        await quieta(p);
+        assert.equal(await topoDaGrade(), sem, `a ${width} px, a grade não se mexe com o "voltar para hoje"`);
+        await p.locator('.hoje-escala-aberta').getByRole('button', { name: /voltar para hoje/i }).click();
+        await p.waitForFunction((a) => document.querySelector('.hoje-escala-aberta .cfg-arte-dia')?.dataset.dia === a, antes);
+      }
+      await p.setViewportSize(tela);
       // a busca (o mesmo texto da lupa do topo) filtra as pessoas
       await p.locator('.hoje-escala-busca input').fill('vera');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-escala-aberta .cfg-arte-linha[data-pessoa]').length === 1);
@@ -608,7 +654,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       await quieta(p);
       const minha = (dia) => p.locator(`#hoje-sua-semana .cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7–16/);
+      assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7h–16h/, 'na tela larga, as horas com o h');
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
       assert.equal(await minha(sabado).getAttribute('data-destaque'), 'plantao', 'o plantão do sábado');
       // #384: nos próximos plantões, os dias em que ela supervisiona o plantão (o domingo, só a supervisão), com a etiqueta
@@ -639,7 +685,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
       await quieta(p);
       const minha = (dia) => p.locator(`#hoje-sua-semana .cfg-arte-linha.voce .cfg-arte-celula[data-dia="${dia}"]`);
-      assert.match(await minha(hoje).innerText(), /14–22/);
+      assert.match(await minha(hoje).innerText(), /14h–22h/);
       // a ilha fica fora da célula curta, no nome que o leitor de tela lê (e no sub da Minha pauta)
       assert.match(await minha(hoje).locator(':scope > span').getAttribute('aria-label'), /AVID 3/);
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
@@ -652,6 +698,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const editores = await linhas(p);
       assert.deepEqual(editores[0], ['Téo Barreto', true]);
       assert.ok(editores.some(([n]) => n === 'Bruno Regis'));
+      assert.deepEqual(await celula(p, 'Téo Barreto', hoje).locator('small').allInnerTexts(), ['14h–22h', 'AVID 3'], 'as horas e a ilha, cada uma na sua linha, sem o "·"');
       if (mais(hoje, 2) < mais(await p.locator('.hoje-escala-aberta .cfg-arte-dia').first().getAttribute('data-dia'), 7)) {
         assert.equal(await celula(p, 'Bruno Regis', mais(hoje, 2)).getAttribute('data-estado'), 'ausente');
         assert.match(await celula(p, 'Bruno Regis', mais(hoje, 2)).innerText(), /^ausente$/, 'na equipe, só "ausente"');

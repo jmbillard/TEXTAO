@@ -62,7 +62,6 @@ describe('a hora escrita na tela', () => {
 
   it('o turno da Sua semana não dobra o "h" na meia hora', () => {
     const dia = { estado: 'trabalha', inicio: '09:30', fim: '18:00', turno: '' } as DiaNaEscala;
-    expect(turnoDoDia(dia, true)).toBe('9h30–18h');
-    expect(turnoDoDia(dia)).toBe('9h30–18');
+    expect(turnoDoDia(dia)).toBe('9h30–18h');
   });
 });

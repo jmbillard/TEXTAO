@@ -3760,7 +3760,7 @@ const segundaDesta = () => {
 /** A escala do design abre na semana de segunda a domingo, como no protótipo; o dia dela (0 segunda a 6 domingo). */
 const diaDaJanela = (k) => maisDias(segundaDesta(), k);
 /** A semana no cartão: a separação e a linha de base do rótulo; os dias sem encostar; e, rolando até o fim, a pessoa à vista. */
-async function semanaDoCartao(secao, onde) {
+async function semanaDoCartao(secao, onde, umaLinha) {
   const m = await secao.evaluate(async (s) => {
     const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
     const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
@@ -3779,9 +3779,9 @@ async function semanaDoCartao(secao, onde) {
     grade.scrollLeft = 0;
     return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h2')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
-  assert.ok(m.fios[1] >= 14 && m.fios[1] - m.fios[0] <= 12, `${onde}: a Semana afastada do fio como a supervisão (${m.fios} px)`);
-  // o topo é o da Agenda: o título e a data na mesma linha (o alinhamento dentro dela é o da peça)
-  assert.ok(m.linhaDeBase <= 6, `${onde}: "Semana" na linha da data (${m.linhaDeBase} px)`);
+  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
+  // abaixo de 768 px o período tem a linha dele, e a do título é do "voltar para hoje"
+  if (umaLinha) assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
   assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
   assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
@@ -3882,7 +3882,7 @@ async function escalaDaArte(navegador, url, tema) {
   // com a coluna da Configuração aberta, no tablet e no notebook, nada passa do cartão: a semana que não cabe rola nele
   for (const largura of [601, 700, 768, 1024, 1440]) {
     await naLargura(p, largura);
-    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`);
+    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`, largura >= 768);
     await cabecaDaTabela(p, '.cfg-escala-arte .cfg-tabela-padrao', `escala do design ${nome}, ${largura} px`);
     const passam = await secao.evaluate((s) => {
       const fim = s.getBoundingClientRect().right;
@@ -3927,6 +3927,15 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(domingo).locator('b', { hasText: 'Plantão' }).waitFor();
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
+  // no celular, as horas na forma curta, com o inteiro na dica e no rótulo
+  const { width } = p.viewportSize();
+  await naLargura(p, 390);
+  await celula(sabado).locator('b', { hasText: /^8–17$/ }).waitFor();
+  const botao = celula(sabado).locator(':scope > [aria-label]'); // no celular, sem o botão de mudar
+  assert.match((await botao.getAttribute('title')) ?? (await botao.getAttribute('data-dica')), /8h–17h/); // a dica do app troca o title
+  assert.match(await botao.getAttribute('aria-label'), /8h–17h/);
+  await naLargura(p, width);
+  await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
 
   // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
   // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)

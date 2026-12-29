@@ -30,6 +30,11 @@ export interface CelulaDaSemana {
   estado: EstadoDaCelula;
   titulo: ReactNode;
   sub: string;
+  /** a ilha, na linha dela */
+  ilha?: string;
+  /** no celular, o que a célula estreita escreve no lugar do título e das linhas de baixo (as horas curtas, "7–16"); o
+      inteiro fica na dica e no rótulo */
+  noCelular?: string;
   marca: string;
   rotulo: string;
   /** O plantão e a folga, marcados na grade da Sua semana (hoje-colunas). */
@@ -71,7 +76,7 @@ export interface LinhaDaSemana {
  * @param linhasDe as linhas da semana de segunda a domingo pedida (a tela junta as duas que os sete dias tocam); null enquanto lê
  * @param vazio o que vai no lugar das linhas quando não há ninguém
  */
-export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, quem = 'Pessoa', vazio, className = '' }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; quem?: string; vazio: ReactNode; className?: string }) {
+export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, quem = 'Pessoa', vazio, className = '', semTitulo = false }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; quem?: string; vazio: ReactNode; className?: string; /** o painel que já tem o título dele (a escala da equipe): as setas e o período ficam no lugar do "Semana" */ semTitulo?: boolean }) {
   const celular = useMedia('(max-width: 767px)');
   const raiz = useRef<HTMLDivElement>(null);
   // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida
@@ -90,14 +95,14 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
       {/* o topo e as setas da Agenda e da Sua semana */}
       <div className="cfg-arte-nav">
         <TopoDaAgenda
-          titulo="Semana"
+          titulo={semTitulo ? '' : 'Semana'}
           icone="calendario"
           celular={celular}
           // no celular o "voltar para hoje" vai na linha do título, com o lugar guardado: a grade não se mexe
           conta={celular && voltar}
           nav={
             <>
-              {!celular && voltar}
+              {!celular && !semTitulo && voltar}
               <SetasDoPeriodo
                 periodo={
                   <b className="cfg-arte-periodo" aria-hidden="true">
@@ -107,6 +112,8 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
                 anterior={() => irPara(semanaVizinha(inicio, -1))}
                 proxima={() => irPara(semanaVizinha(inicio, 1))}
               />
+              {/* sem o título, as setas ficam na margem: o "voltar para hoje" vem depois, para elas não andarem */}
+              {!celular && semTitulo && voltar}
             </>
           }
         />
@@ -122,29 +129,34 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
 }
 
 /** Uma linha da grade: a pessoa e uma célula por dia. */
-function LinhaDaGrade({ l, hoje }: { l: LinhaDaSemana; hoje: string }) {
+function LinhaDaGrade({ l, hoje, celular }: { l: LinhaDaSemana; hoje: string; celular: boolean }) {
   return (
     <div className={`cfg-arte-linha${l.voce ? ' voce' : ''}`} role="row" {...l.atributos}>
       <span role="rowheader" className="cfg-arte-quem">
         <span className="desliza cfg-arte-quem-dentro">{l.quem}</span>
       </span>
       {l.celulas.map((cel) => {
+        const curto = celular && !!cel.noCelular;
+        const dica = curto ? [cel.titulo, cel.sub, cel.ilha].filter(Boolean).join(', ') : undefined;
         const conteudo = (
           <span className="desliza cfg-arte-conteudo">
             {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
-            {cel.titulo ? <b>{cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
-            {cel.sub && <small>{cel.sub}</small>}
+            {cel.titulo ? <b>{curto ? cel.noCelular : cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
+            {!curto && cel.sub && <small>{cel.sub}</small>}
+            {!curto && cel.ilha && <small className="cfg-arte-ilha">{cel.ilha}</small>}
             {cel.estado === 'ausente' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
           </span>
         );
         return (
           <span key={cel.dia} role="cell" className={`cfg-arte-celula ${cel.estado}${cel.dia === hoje ? ' hoje' : ''}`} data-dia={cel.dia} data-estado={cel.estado} data-destaque={cel.destaque}>
             {cel.abrir ? (
-              <button type="button" aria-haspopup="dialog" aria-label={`${cel.rotulo}. Mudar`} onClick={(e) => cel.abrir!(e.currentTarget.getBoundingClientRect())}>
+              <button type="button" aria-haspopup="dialog" title={dica} aria-label={`${cel.rotulo}. Mudar`} onClick={(e) => cel.abrir!(e.currentTarget.getBoundingClientRect())}>
                 {conteudo}
               </button>
             ) : (
-              <span aria-label={cel.rotulo}>{conteudo}</span>
+              <span title={dica} aria-label={cel.rotulo}>
+                {conteudo}
+              </span>
             )}
           </span>
         );
@@ -195,6 +207,8 @@ function useColunaDosNomes() {
  */
 export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas: 'deitadas' | 'empilhadas' }) {
   const [primeira, ...resto] = linhas ?? [];
+  // a pastilha empilhada é a do celular
+  const celular = pastilhas === 'empilhadas';
   const grade = useColunaDosNomes();
   const corpo = !linhas ? (
     <p className="cfg-lendo">Lendo…</p>
@@ -202,7 +216,7 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
     vazio
   ) : equipe ? (
     <>
-      <LinhaDaGrade l={primeira} hoje={hoje} />
+      <LinhaDaGrade l={primeira} hoje={hoje} celular={celular} />
       {/* a equipe é lida depois da tela: o divisor abre a vaga dele, e o que está embaixo desliza */}
       <Vagas itens={resto.length ? [resto.length] : []} chave={() => 'divisor'}>
         {(n) => (
@@ -214,11 +228,11 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
         )}
       </Vagas>
       <Vagas itens={equipe.aberta ? resto : []} chave={(l) => l.chave}>
-        {(l) => <LinhaDaGrade l={l} hoje={hoje} />}
+        {(l) => <LinhaDaGrade l={l} hoje={hoje} celular={celular} />}
       </Vagas>
     </>
   ) : (
-    linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} />)
+    linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} celular={celular} />)
   );
   return (
     <div ref={grade} className="cfg-arte-grade em-colunas nomes-inteiros" role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
