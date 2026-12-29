@@ -105,6 +105,8 @@ async function andarPeloTour(p, passosDoCatalogo, onde, { capturar = null, andar
 
 /** O cartão dos atalhos da tela, pela linha Atalhos do menu do perfil (#645). */
 async function abrirOsAtalhos(p) {
+  // a tela que ainda chega remonta a barra do topo, e o menu aberto fecha
+  await p.waitForLoadState('networkidle').catch(() => {});
   await p.locator('.perfil-botao').click();
   await p.getByRole('button', { name: /^Atalhos/ }).click();
   await p.locator('.atalhos-cartao[aria-modal="true"]').waitFor();
