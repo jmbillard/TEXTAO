@@ -34,6 +34,20 @@ export function quandoFoi(em: string, agora = new Date()): string {
 
 export { plural } from './util';
 
+/** O e-mail que faz as vezes do nome passa para a linha de baixo depois do "@", sem partir o que cabe. */
+export const quebraNoArroba = (nome: string) => {
+  const depois = nome.indexOf('@') + 1;
+  return depois ? (
+    <>
+      {nome.slice(0, depois)}
+      <wbr />
+      {nome.slice(depois)}
+    </>
+  ) : (
+    nome
+  );
+};
+
 export const comForaDoAr = (resumo: string, f: ForaDoAr | undefined) => (f ? `${resumo} · ${f.servico} fora do ar` : resumo);
 
 /** A linha curta de quando o Trello ou o Teable está fora do ar (#79): desde quando, de quando são os nomes, e que

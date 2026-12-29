@@ -28,6 +28,9 @@ function quando(iso: string) {
   return `${dia} às ${hora}`;
 }
 
+/** A hora digitada no nome do botão: na forma da tela quando já é uma hora, como está enquanto se digita. */
+const horaDita = (h: string) => (/^\d{1,2}:\d\d$/.test(h) ? horaCurta(h) : h || 'horas');
+
 /** A linha de estado: o endereço que falta na Configuração › Teams (nada é mandado), ou o último envio. */
 export function EstadoDoCartao({ teams }: { teams: CartaoDoTeamsDaConfiguracao }) {
   if (teams.falta.length)
@@ -75,15 +78,15 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                     onChange={(e) => trocar(i, { hora: e.target.value })}
                     onBlur={() => horaNoPadrao(h.hora) !== h.hora && trocar(i, { hora: horaNoPadrao(h.hora) })}
                   />
-                  <span className="cfg-teams-dias" role="group" aria-label={`Dias das ${h.hora || 'horas'}`}>
+                  <span className="cfg-teams-dias" role="group" aria-label={`Dias das ${horaDita(h.hora)}`}>
                     {ORDEM_NA_TELA.map((d) => (
                       <button key={d} type="button" className="cfg-teams-dia" aria-pressed={h.dias.includes(d)} aria-label={DIAS_DA_SEMANA[d]} title={DIAS_DA_SEMANA[d]} onClick={() => alternar(i, d)}>
                         <TextoDaBolinha texto={LETRA[d]} />
                       </button>
                     ))}
                   </span>
-                  <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${h.hora || 'horas'}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
-                  <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${h.hora || 'horas'}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
+                  <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${horaDita(h.hora)}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
+                  <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${horaDita(h.hora)}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
                     <Icone nome="lixo" tam={13} />
                   </button>
                 </>

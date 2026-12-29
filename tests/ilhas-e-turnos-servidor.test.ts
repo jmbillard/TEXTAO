@@ -194,9 +194,9 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       const conferida = await (await chefe('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnos: novos }) })).json();
       expect(conferida.ok).toBe(true);
       expect(conferida.muda).toEqual([
-        { oque: 'Manhã', antes: '6h às 15h', depois: '7h às 16h' },
-        { oque: 'Plantão', antes: '—', depois: '10h às 19h' },
-        { oque: 'Noite', antes: '20h às 2h', depois: '—' },
+        { oque: 'Manhã', antes: '6h–15h', depois: '7h–16h' },
+        { oque: 'Plantão', antes: '—', depois: '10h–19h' },
+        { oque: 'Noite', antes: '20h–2h', depois: '—' },
       ]);
       const r = await chefe('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnos: novos }) });
       expect(r.status).toBe(200);
@@ -210,9 +210,9 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       // o histórico da Configuração diz o que mudou, pelos nomes
       const hist = await (await chefe('/api/configuracao/historico')).json();
       expect(hist.entradas[0].linhas).toEqual([
-        { oque: 'Turnos da edição · Manhã', antes: '6h às 15h', depois: '7h às 16h' },
-        { oque: 'Turnos da edição · Plantão', antes: '—', depois: '10h às 19h' },
-        { oque: 'Turnos da edição · Noite', antes: '20h às 2h', depois: '—' },
+        { oque: 'Turnos da edição · Manhã', antes: '6h–15h', depois: '7h–16h' },
+        { oque: 'Turnos da edição · Plantão', antes: '—', depois: '10h–19h' },
+        { oque: 'Turnos da edição · Noite', antes: '20h–2h', depois: '—' },
       ]);
     });
 
@@ -271,7 +271,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect(salva.turnos.salvo).toEqual(daEdicao);
       expect((await ler()).turnos).toEqual(daEdicao);
       const hist = await (await chefe('/api/configuracao/historico')).json();
-      expect(hist.entradas[0].linhas).toEqual([{ oque: 'Turnos do design · Tarde', antes: '—', depois: '12h às 21h' }]);
+      expect(hist.entradas[0].linhas).toEqual([{ oque: 'Turnos do design · Tarde', antes: '—', depois: '12h–21h' }]);
       expect(hist.entradas[0].voltar).toEqual({ pode: true });
     });
 

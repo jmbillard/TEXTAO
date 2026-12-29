@@ -20,6 +20,9 @@
   .cfg-teams-h { grid-template-columns: 80px minmax(0, 1fr) auto; }
   .cfg-teams-dias { grid-column: 1 / -1; grid-row: 2; }
 }
+@container cartao-do-teams (max-width: 300px) {
+  .cfg-teams-h { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 6px; padding-inline: 8px; }
+}
 @media (max-width: 640px) {
   .cfg-teams-h { grid-template-columns: 80px minmax(0, 1fr) auto; padding: 8px 10px; }
   .cfg-teams-dias { grid-column: 1 / -1; grid-row: 2; }

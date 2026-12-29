@@ -11,7 +11,7 @@ import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
 import { AbaDosCadastros } from './CadastrosDaEquipe';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
-import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural, quebraNoArroba } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -86,20 +86,6 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
 
 type Item = { tipo: 'pessoa'; p: PessoaComPapel } | { tipo: 'mistura'; p: PessoaComPapel; mistura: string } | { tipo: 'novidade'; x: NovidadeDoQuadro };
 type Escolha = { quem: string; o: 'papel' | 'pracas'; ancora: DOMRect } | null;
-/** O e-mail que faz as vezes do nome passa para a linha de baixo depois do "@", sem partir o que cabe. */
-const quebraNoArroba = (nome: string) => {
-  const depois = nome.indexOf('@') + 1;
-  return depois ? (
-    <>
-      {nome.slice(0, depois)}
-      <wbr />
-      {nome.slice(depois)}
-    </>
-  ) : (
-    nome
-  );
-};
-
 const GRUPO = '\u0000grupo';
 const NOVA = '\u0000nova';
 

@@ -204,8 +204,8 @@ describe('os turnos da Configuração', () => {
     expect(c.ok).toBe(true);
     expect(c.itens.map((i) => i.tipo)).toEqual(['ok']);
     expect(c.muda).toEqual([
-      { oque: 'Turnos do design · Manhã', antes: '7h às 16h', depois: '8h às 17h' },
-      { oque: 'Turnos do design · Noite', antes: '16h às 0h30', depois: '—' },
+      { oque: 'Turnos do design · Manhã', antes: '7h–16h', depois: '8h–17h' },
+      { oque: 'Turnos do design · Noite', antes: '16h–0h30', depois: '—' },
     ]);
     // os da edição ficam como eram, com o nome novo da seção
     expect(conferirTurnos([], turnosDaConfiguracao()).itens[0].titulo).toBe('Turnos da edição');

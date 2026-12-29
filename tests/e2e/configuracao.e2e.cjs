@@ -2745,7 +2745,7 @@ async function secaoTurnos(navegador, url, app, tema) {
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Manhã | 6h às 15h | 7h às 16h', 'Plantão | — | 10h às 19h', 'Noite | 20h às 2h | —']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Manhã | 6h–15h | 7h–16h', 'Plantão | — | 10h–19h', 'Noite | 20h–2h | —']);
   assert.match(await dialogo.locator('.cfg-checks li.aviso').textContent(), /Noite sai da grade/);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
@@ -2873,7 +2873,7 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos do design · Manhã | 7h às 16h | 8h às 17h', 'Turnos do design · Tarde | — | 12h às 21h']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos do design · Manhã | 7h–16h | 8h–17h', 'Turnos do design · Tarde | — | 12h–21h']);
   await capturar(p, `39-turnos-da-arte-conferir-${nome}`);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
@@ -4593,6 +4593,117 @@ async function auditoriaDeUi(navegador, url) {
   }
 }
 
+/** As larguras em que a coluna da Configuração estreita o cartão, e um e-mail no lugar do nome: num servidor só dele. */
+async function semanaEstreita(navegador) {
+  const s = await subir({ env: { CADASTRO_ADMINS: LIA } });
+  const EMAIL = 'maximilianofrancisco.albuquerque@exemplo.com';
+  await s.app.mudarConfiguracao({ PRACAS: null });
+  const chamar = async (caminho, metodo, corpo) => {
+    const r = await fetch(new URL(caminho, s.url), { method: metodo, headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    assert.ok(r.ok, `${caminho}: ${r.status} ${await r.text()}`);
+  };
+  const pessoas = [['ana@exemplo.com', 'Ana Beatriz Souza'], ['leo@exemplo.com', 'Leonardo Prado'], [EMAIL, '']];
+  for (const [email, nome] of pessoas) {
+    await chamar('/api/configuracao/pessoas', 'POST', { acao: 'adicionar', email, nome, papel: 'designer', pracas: null });
+    await chamar('/api/escala-da-arte/padrao', 'PUT', { email, turno: 'manha', dias: [1, 2, 3, 4, 5] });
+  }
+  const hoje = new Date();
+  const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7), 12).toISOString().slice(0, 10);
+  await chamar('/api/escala-da-arte/supervisao', 'PUT', { ordem: ['leo@exemplo.com'], inicio: segunda });
+  await chamar('/api/padeiro/cadastro', 'POST', { usuario: 'maximilianofrancisco.albuquerque.figueiredo', computador: 'MAC-ARTE-07', sistema: 'macOS 15.1', sigla: 'MF' });
+  const em = async (largura, pagina, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' }, { hash: `#/configuracao/${pagina}` });
+    await p.locator(pronto).first().waitFor();
+    await p.evaluate(() => document.fonts.ready);
+    await p.waitForTimeout(600);
+    await medir(p);
+    await capturar(p, `estreita-${pagina}-${largura}`);
+    assert.deepEqual(erros, [], `${pagina} a ${largura} px: erros na página`);
+    await ctx.close();
+  };
+  const falhas = [];
+  const conferir = (ok, texto) => ok || falhas.push(texto);
+  for (const largura of [360, 390, 601, 640, 720, 767, 820])
+    await em(largura, 'design', '.cfg-escala-arte .cfg-arte-linha[data-supervisao]', async (p) => {
+      const secao = p.locator('.cfg-escala-arte');
+      const medida = () => secao.evaluate((s) => {
+        const semana = s.querySelector('.cfg-arte-semana');
+        const grade = semana.querySelector('.cfg-arte-grade');
+        const r = (q) => semana.querySelector(q).getBoundingClientRect();
+        const g = grade.getBoundingClientRect();
+        const coluna = parseFloat(getComputedStyle(grade.querySelector('.cfg-arte-linha')).gridTemplateColumns);
+        const inteiros = [...grade.querySelectorAll('[role="columnheader"][data-dia]')].filter((d) => d.getBoundingClientRect().left >= g.left + coluna - 1 && d.getBoundingClientRect().right <= g.left + grade.clientWidth + 1).length;
+        const partidas = [];
+        const textos = document.createTreeWalker(grade, NodeFilter.SHOW_TEXT);
+        for (let t = textos.nextNode(); t; t = textos.nextNode())
+          for (const m of t.textContent.matchAll(/\S+/g)) {
+            if (/@|\.com/.test(m[0])) continue;
+            const a = document.createRange();
+            a.setStart(t, m.index);
+            a.setEnd(t, m.index + m[0].length);
+            if (new Set([...a.getClientRects()].map((x) => Math.round(x.top))).size > 1) partidas.push(m[0]);
+          }
+        const voltar = semana.querySelector('.voltar-hoje:not(.fora)')?.getBoundingClientRect();
+        const titulo = r('.cfg-arte-nav h2');
+        return { topo: Math.round(g.top - semana.getBoundingClientRect().top), coluna: Math.round(coluna), inteiros, partidas: [...new Set(partidas)], voltar: voltar && { linha: Math.abs(voltar.top + voltar.height / 2 - titulo.top - titulo.height / 2), passa: Math.round(voltar.right - semana.getBoundingClientRect().right) } };
+      });
+      const antes = await medida();
+      conferir(antes.coluna <= 170, `${largura} px: a coluna das pessoas com ${antes.coluna} px`);
+      if (largura === 601) conferir(antes.inteiros >= 3, `601 px: ${antes.inteiros} dias inteiros à vista`);
+      await secao.getByRole('button', { name: 'Próxima semana' }).click();
+      await secao.locator('.voltar-hoje:not(.fora)').waitFor();
+      await p.waitForTimeout(700);
+      const depois = await medida();
+      if (largura < 768) {
+        conferir(depois.topo === antes.topo, `${largura} px: o "voltar para hoje" empurrou a grade (${antes.topo} → ${depois.topo})`);
+        conferir(depois.voltar.linha <= 10 && depois.voltar.passa <= 1, `${largura} px: "voltar para hoje" fora da linha do título ${JSON.stringify(depois.voltar)}`);
+      }
+      conferir(!depois.partidas.length, `${largura} px: palavra partida na grade: ${depois.partidas}`);
+    });
+  await em(390, 'padeiros', '.item-pad .usuario-pad', async (p) => {
+    const sozinha = await p.locator('.item-pad').first().evaluate((e) => e.querySelector('.nome svg').getBoundingClientRect().bottom <= e.querySelector('.usuario-pad').getBoundingClientRect().top + 1);
+    conferir(!sozinha, 'Padeiros a 390 px: a chave sozinha na linha de cima do nome');
+  });
+  await em(390, 'design', '.cfg-turno-h', async (p) => {
+    const horas = await p.locator('.cfg-turno-h').allTextContents();
+    conferir(horas.includes('7h–16h') && !horas.some((h) => h.includes('às')), `os turnos na leitura: ${horas}`);
+  });
+  // o que passava do cartão a 601 px
+  const passam = (p) => p.evaluate(() => [...document.querySelectorAll('.cfg-secao')].flatMap((s) => {
+    const fim = s.getBoundingClientRect().right;
+    const textos = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+    const fora = [];
+    for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+      if (!t.textContent.trim() || !t.parentElement.checkVisibility() || t.parentElement.closest('.cfg-leitor, .so-leitor')) continue;
+      const a = document.createRange();
+      a.selectNodeContents(t);
+      if (a.getBoundingClientRect().right > fim + 0.5) fora.push(t.textContent.trim().slice(0, 30));
+    }
+    return fora;
+  }));
+  await em(601, 'sistema', '.cfg-hist-curto-l', async (p) => {
+    await p.getByRole('button', { name: 'Ver o histórico' }).click();
+    await p.locator('.cfg-hist td').first().waitFor();
+    await p.waitForTimeout(600);
+    const fora = await passam(p);
+    conferir(!fora.length, `histórico a 601 px: passa do cartão ${JSON.stringify(fora)}`);
+  });
+  for (const [pagina, pronto] of [['sistema', '.cfg-hist-curto-l'], ['trello', '.cfg-praca-linha']])
+    await em(601, pagina, pronto, async (p) => {
+      const fora = await passam(p);
+      conferir(!fora.length, `${pagina} a 601 px: passa do cartão ${JSON.stringify(fora)}`);
+    });
+  await em(601, 'edicao', '.cfg-teams-pauta .escolha-no-balao-valor', async (p) => {
+    const cortadas = await p.locator('.cfg-teams-pauta .escolha-no-balao-valor').evaluateAll((es) => es.filter((e) => {
+      e.textContent = 'a pauta de amanhã';
+      return e.scrollWidth > e.clientWidth;
+    }).length);
+    conferir(!cortadas, `Edição a 601 px: ${cortadas} pílulas da pauta cortadas`);
+  });
+  await s.descer();
+  assert.deepEqual(falhas, []);
+}
+
 /** Os acertos da revisão da passada: a escolha que grava, o nome que não cabe, a semana no cartão estreito e os Filmes. */
 async function acertosDaRevisao(navegador, url) {
   const em = async (largura, hash, pronto, medir) => {
@@ -4902,6 +5013,7 @@ async function principal() {
     if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
     if (rodar('alinhamentoDaPassada')) await alinhamentoDaPassada(navegador, s.url);
     if (rodar('acertosDaRevisao')) await acertosDaRevisao(navegador, s.url);
+    if (rodar('semanaEstreita')) await semanaEstreita(navegador);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);

@@ -313,8 +313,8 @@ describe('montar a pauta: o cartão do Teams (#135)', () => {
     expect(r.ok).toBe(false);
     expect(r.itens.filter((i: { tipo: string }) => i.tipo === 'erro').map((i: { detalhe: string }) => i.detalhe)).toEqual([
       'a hora "25:00" não é uma hora.',
-      'o horário das 07:29 está sem dia da semana.',
-      'dois horários às 07:29 na segunda.',
+      'o horário das 7h29 está sem dia da semana.',
+      'dois horários às 7h29 na segunda.',
     ]);
   });
 });

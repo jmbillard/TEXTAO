@@ -130,7 +130,7 @@ const DIA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit',
 function nomeDoRoteiro(r: NonNullable<CardComPartes['roteiro']>, outro: CardComPartes['roteiro']) {
   const dia = r.em ? DIA.format(new Date(r.em)) : 'data desconhecida';
   const mesmo = !!outro?.em && !!r.em && outro.versao === r.versao && DIA.format(new Date(outro.em)) === dia;
-  return `${r.versao > 1 ? `a V${r.versao}, de` : 'o de'} ${dia}${mesmo ? `, ${diaEHoraDoPrazo(r.em!).hora}` : ''}`;
+  return `${r.versao > 1 ? `a V${r.versao}, de` : 'o de'} ${dia}${mesmo ? `, ${horaCurta(diaEHoraDoPrazo(r.em!).hora)}` : ''}`;
 }
 
 /** O prazo com o dia da semana e a data ("sex, 18/12 às 15h"): os dois se comparam sem o "hoje" e o "amanhã". */

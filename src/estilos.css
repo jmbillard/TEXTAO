@@ -1807,6 +1807,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .item-cad { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; padding: 14px 18px; border-top: 1px solid var(--regua); align-items: center; }
 .lista-topo + .item-cad { border-top: 0; }
 .item-cad .nome { font: 600 15px var(--sans); color: var(--tinta); display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+/* a chave anda com o nome: sozinha, ela subia para a linha de cima */
+.item-cad .quem-pad { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.item-cad .quem-pad svg { flex: none; }
+.item-cad .usuario-pad { min-width: 0; overflow-wrap: anywhere; }
 .item-cad .cat { font: 600 10.5px var(--sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--tinta3); background: var(--neutro); border-radius: 999px; padding: 3px 8px; }
 .item-cad .keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .item-cad .lado-cad { display: flex; align-items: center; gap: 12px; color: var(--tinta3); font: 500 12.5px var(--sans); }

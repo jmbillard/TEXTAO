@@ -80,11 +80,7 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 /* o editor da regra */
 .cfg-editor { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 4px 12px 12px 98px; }
 .cfg-editor .espaco { flex: 1; }
-.cfg-editor-onde { display: inline-flex; background: var(--neutro); border-radius: 9px; padding: 3px; }
-.cfg-editor-onde button { border: 0; background: none; font: 500 12.5px var(--sans); color: var(--tinta2); padding: 5px 10px; border-radius: 7px; cursor: pointer; }
-.cfg-editor-onde button[aria-checked='true'] { background: var(--segmento-ativo); color: var(--tinta); box-shadow: var(--sombra-leve); }
 .cfg-regra-fixa { margin: 0; display: inline-flex; align-items: center; min-height: 32px; font: 500 12.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
-.cfg-editor-onde button:disabled { cursor: default; opacity: 0.5; }
 .cfg-editor-campo { display: flex; flex-direction: column; gap: 3px; font: 500 11.5px var(--sans); color: var(--tinta3); }
 .cfg-editor-campo input { height: 32px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12.5px var(--mono); padding: 0 9px; width: 180px; text-transform: uppercase; }
 .cfg-editor-campo input::placeholder { text-transform: none; font-family: var(--sans); font-weight: 400; }
@@ -193,7 +189,6 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-sigla-nova::placeholder { font: 400 12px var(--sans); text-transform: none; color: var(--tinta3); }
 .cfg-sigla-nova:focus, .cfg-palavras-nova:focus-within { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 22%, transparent); }
 .entrada-cad.chips.cfg-palavras-nova { min-height: 28px; width: 180px; border-style: dashed; }
-.cfg-regra .cfg-editor-onde button { padding: 3px 9px; }
 .cfg-mais { margin-top: -2px; }
 .cfg-mais .botao-texto { font-weight: 600; }
 .cfg-n8n .cfg-exc-texto span { text-transform: none; }
@@ -545,6 +540,8 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-abrir { font: 500 14px var(--sans); }
 .cfg-hist-curto { list-style: none; margin: 0; padding: 0; }
 .cfg-hist-curto:empty { display: none; }
+/* o e-mail sem espaço quebra dentro do cartão */
+.cfg-hist-curto-l span, .cfg-hist-q, .cfg-hist-l { overflow-wrap: anywhere; }
 .cfg-hist-curto-l { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--regua); font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
 .cfg-hist-curto > li:first-child .cfg-hist-curto-l { border-top: 0; padding-top: 0; }
 .cfg-hist-curto small { font: 400 12.5px var(--sans); color: var(--tinta3); }
@@ -999,25 +996,26 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 @container corpo-do-grupo (max-width: 560px) {
   .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { column-gap: 8px; }
   .cfg-escala-arte .cfg-arte-nav .linha-criterio { display: none; }
-  .cfg-escala-arte .cfg-arte-nav .semana-nav .botao-texto { margin-right: 2px; }
-}
-/* e na janela de 601 px, menores */
-@container corpo-do-grupo (max-width: 340px) {
-  .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { flex-wrap: nowrap; column-gap: 4px; }
-  .cfg-escala-arte .cfg-arte-nav .secao-trello-topo h2 { gap: 6px; font-size: 19px; }
-  .cfg-escala-arte .cfg-arte-nav .semana-nav { gap: 0; }
-  .cfg-escala-arte .cfg-arte-nav .semana-setas { gap: 0; }
-  .cfg-escala-arte .cfg-arte-nav .semana-setas > .botao-icone { width: 26px; }
-  .cfg-escala-arte .cfg-arte-nav .semana-nav b { padding: 0; font-size: 12.5px; }
 }
 .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
 /* no computador, a semana que não cabe no cartão rola dentro dele, com a borda da matriz dos papéis: esmaece enquanto há
    mais dias à direita */
 @media (min-width: 601px) {
-  .cfg-escala-arte .sua-semana .cfg-arte-grade.em-colunas { overflow-x: auto; overflow-y: hidden; scroll-padding-inline: calc(max(var(--sua-semana-pessoas), var(--quem-min, 0px)) + var(--sua-semana-vao)) 52px; -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
-  .cfg-escala-arte .sua-semana .em-colunas > :is(.cfg-arte-linha, .cfg-arte-corpo) { min-width: calc(max(var(--sua-semana-pessoas), var(--quem-min, 0px)) + 7 * (60px + var(--sua-semana-vao))); }
+  .cfg-escala-arte .sua-semana .cfg-arte-grade.em-colunas { overflow-x: auto; overflow-y: hidden; scroll-padding-inline: calc(var(--quem-col) + var(--sua-semana-vao)) 52px; -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
+  .cfg-escala-arte .sua-semana .em-colunas > :is(.cfg-arte-linha, .cfg-arte-corpo) { min-width: calc(var(--quem-col) + 7 * (var(--dia-min, 60px) + var(--sua-semana-vao))); }
   /* a pessoa fica à esquerda, por cima dos dias que passam: o fundo do cartão cobre também o vão até o primeiro dia */
   .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-quem, .cfg-arte-fundos > :first-child) { position: sticky; left: 0; z-index: 1; margin-right: calc(-1 * var(--sua-semana-vao)); background: var(--cartao); }
+}
+/* no cartão estreito (a coluna do assunto a 601 px), a coluna dos nomes e os dias encolhem: três dias à vista */
+@media (min-width: 601px) {
+  @container corpo-do-grupo (max-width: 420px) {
+    .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-pessoas: 68px; --quem-teto: 76px; --sua-semana-vao: 4px; --dia-min: 58px; }
+  }
+}
+/* no celular, o vão menor: o turno e o "trabalha" cabem inteiros no dia */
+@media (max-width: 600px) {
+  .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-vao: 2px; --quem-teto: 24%; }
+  .cfg-escala-arte .sua-semana .cfg-arte-conteudo b { font-size: clamp(7px, 23cqi, 9.5px); }
 }
 .cfg-tabela-padrao { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
 /* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
@@ -1222,4 +1220,18 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* S9: no celular, a célula da semana do design mostra só o turno (o horário fica no toque) */
 @media (max-width: 700px) {
   .cfg-secao .cfg-arte-semana .cfg-arte-conteudo small { display: none; }
+}
+/* a coluna do assunto a 601 px: as marcas da praça descem, e a regra quebra dentro do cartão */
+@container corpo-do-grupo (max-width: 420px) {
+  .cfg-praca-linha { grid-template-columns: 18px 58px minmax(0, 1fr); }
+  .cfg-praca-linha.sem-alca { grid-template-columns: 58px minmax(0, 1fr); }
+  .cfg-praca-linha .cfg-marcas { grid-column: -2 / -1; justify-content: flex-start; flex-wrap: wrap; }
+  .cfg-praca-linha .cfg-marcas:empty { display: none; }
+  .cfg-praca-linha :is(.cfg-ed, .cfg-exemplo) { white-space: normal; }
+  /* as três colunas do Histórico não cabem: cada mudança em pilha, como no celular, com o "Voltar" embaixo */
+  .cfg-hist, .cfg-hist tbody, .cfg-hist tr { display: block; }
+  .cfg-hist tr { padding: 12px 0; border-top: 1px solid var(--regua); }
+  .cfg-hist tr:first-child { border-top: 0; }
+  .cfg-hist td, .cfg-hist td:first-child, .cfg-hist td:last-child.cfg-hist-acao { display: block; width: auto; border: 0; padding: 0; text-align: left; white-space: normal; }
+  .cfg-hist td + td { margin-top: 6px; }
 }

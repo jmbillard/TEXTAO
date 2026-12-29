@@ -1,5 +1,4 @@
-import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { Dobra } from './ArtesQueRecolhem';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { diasDaEscalaDesde, segundasDosDias, semanaVizinha } from '../modelo/pauta';
 import { CabecaDoDia } from './SanfonaDaSemana';
 import { periodoPorExtenso } from './fila';
@@ -29,7 +28,7 @@ export type EstadoDaCelula = 'trabalha' | 'excecao' | 'ausente' | 'livre';
 export interface CelulaDaSemana {
   dia: string;
   estado: EstadoDaCelula;
-  titulo: string;
+  titulo: ReactNode;
   sub: string;
   marca: string;
   rotulo: string;
@@ -74,7 +73,6 @@ export interface LinhaDaSemana {
  */
 export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, quem = 'Pessoa', vazio, className = '' }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; quem?: string; vazio: ReactNode; className?: string }) {
   const celular = useMedia('(max-width: 767px)');
-  const idDoVoltar = useId();
   const raiz = useRef<HTMLDivElement>(null);
   // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida
   const lida = !!linhasDosDias(diasDaEscalaDesde(inicio), linhasDe);
@@ -95,14 +93,8 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
           titulo="Semana"
           icone="calendario"
           celular={celular}
-          // no celular o "voltar para hoje" vai numa linha embaixo, que só abre fora de hoje
-          conta={
-            celular && (
-              <Dobra id={idDoVoltar} dobrada={!foraDeCasa}>
-                {voltar}
-              </Dobra>
-            )
-          }
+          // no celular o "voltar para hoje" vai na linha do título, com o lugar guardado: a grade não se mexe
+          conta={celular && voltar}
           nav={
             <>
               {!celular && voltar}

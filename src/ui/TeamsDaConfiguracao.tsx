@@ -1,3 +1,4 @@
+import { horaCurta } from '../modelo/prazo';
 import { useCallback, useEffect, useState } from 'react';
 import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, souAdministrador, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -45,9 +46,6 @@ export function resumoDoTeams(t: EstadoDoTeams): ResumoDaPagina {
   return { n: 0, cor: t.falha ? 'falta' : 'ok', destaque: t.falha ? 'não consegui ler os cartões' : '', partes: [] };
 }
 
-/** "14h", "14h30". */
-const horaEscrita = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
-
 /** O cartão do plantão (#389): a hora do card na véspera (quem pode muda ali mesmo), o aviso do card que não saiu ou o
     último envio. */
 function HoraDoPlantao({ c, pode, mudou, avisar }: { c: WebhookDoTeams; pode: boolean; mudou: (l: WebhookDoTeams[]) => void; avisar: (t: string) => void }) {
@@ -61,7 +59,7 @@ function HoraDoPlantao({ c, pode, mudou, avisar }: { c: WebhookDoTeams; pode: bo
     setFalha('');
     try {
       mudou(await salvarHoraDoPlantao(hora));
-      avisar(`O card do plantão sai na véspera, às ${horaEscrita(hora)}.`);
+      avisar(`O card do plantão sai na véspera, às ${horaCurta(hora)}.`);
     } catch (e) {
       setFalha(e instanceof Error ? e.message : String(e));
     } finally {
@@ -90,7 +88,7 @@ function HoraDoPlantao({ c, pode, mudou, avisar }: { c: WebhookDoTeams; pode: bo
           )}
         </form>
       ) : (
-        <p className="cfg-teams-w-quem">sai na véspera, às {horaEscrita(salva)}</p>
+        <p className="cfg-teams-w-quem">sai na véspera, às {horaCurta(salva)}</p>
       )}
       {falha && <p className="cfg-falha">{falha}</p>}
       {c.aviso ? (

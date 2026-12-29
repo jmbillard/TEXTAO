@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
 import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import { horarioEntendido, horarioNaTela, lerHorario } from '../modelo/escala';
+import { Bolinha } from './pecasDoCard';
 import { horaCurta } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, diasDaEscalaDesde, diasDaSemana, segundaDaSemana, segundasDosDias } from '../modelo/pauta';
@@ -9,7 +10,7 @@ import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { Vazio } from './pecas';
-import { SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { SecaoDaConfiguracao, casaComABusca, plural, quandoFoi, quebraNoArroba } from './pecasDaConfiguracao';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { Vagas } from './vagas';
 import { TextoDaBolinha } from './TextoDaBolinha';
@@ -219,7 +220,7 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
             return (
               <div className="cfg-tp-linha" role="row" data-email={p.email}>
                 <span role="cell" className="c-nome">
-                  <b className="entrou">{p.nome}</b>
+                  <b className="entrou">{quebraNoArroba(p.nome)}</b>
                 </span>
                 <span role="cell" className="c-turno">
                   {semPonto ? (
@@ -326,7 +327,7 @@ function SemanaDaArte({
     const hor = (id: string) => horarioNaTela(d.turnos.find((t) => t.id === id)?.horario ?? '');
     const linhas = semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }): LinhaDaSemana => ({
       chave: pessoa.email,
-      quem: <span className="cfg-arte-quem-nome">{pessoa.nome}</span>,
+      quem: <span className="cfg-arte-quem-nome">{quebraNoArroba(pessoa.nome)}</span>,
       atributos: { 'data-email': pessoa.email },
       celulas: celulas.map((cel): CelulaDaSemana => {
         const t = textoDaCelula(cel, hor);
@@ -343,13 +344,22 @@ function SemanaDaArte({
       atributos: { 'data-supervisao': '' },
       celulas: diasDaSemana(m).map((dia): CelulaDaSemana => {
         const s = supervisaoNoDia(dia, d.supervisao);
-        const titulo = s ? nomeDe(s.email) : '';
+        const quem = s ? nomeDe(s.email) : '';
+        // na célula estreita, a bolinha das iniciais no lugar do nome, que partiria no meio
+        const titulo = s && (
+          <>
+            <span className="cfg-arte-nome-inteiro">{quebraNoArroba(quem)}</span>
+            <span className="cfg-arte-nome-curto">
+              <Bolinha p={{ nome: quem, email: s.email, papel: '' }} dica={quem} />
+            </span>
+          </>
+        );
         // o feriado (dia de semana) só abre para quem muda; o fim de semana, sempre que há alguém marcado
         const abre = podeMudar && d.supervisao.rodizio.ordem.length > 0;
         // #394: o rodízio não pula sozinho: o supervisor de folga ou de férias no dia vem avisado, para a troca à mão
         const falta = ausenciaDoSupervisor(dia, d, d.turnos);
         const sub = falta ? (falta.motivo === 'ferias' ? 'de férias' : 'de folga') : '';
-        return { dia, estado: falta ? 'ausente' : s ? (s.motivo === 'troca' ? 'excecao' : 'trabalha') : 'livre', titulo, sub, marca: '', rotulo: `Supervisão do plantão, ${diaCurto(dia)}: ${titulo || 'ninguém'}${sub ? `, ${sub}: troque à mão` : ''}`, abrir: abre ? (ancora) => setDaSupervisao({ dia, ancora }) : undefined };
+        return { dia, estado: falta ? 'ausente' : s ? (s.motivo === 'troca' ? 'excecao' : 'trabalha') : 'livre', titulo, sub, marca: '', rotulo: `Supervisão do plantão, ${diaCurto(dia)}: ${quem || 'ninguém'}${sub ? `, ${sub}: troque à mão` : ''}`, abrir: abre ? (ancora) => setDaSupervisao({ dia, ancora }) : undefined };
       }),
     };
     return [...linhas, supervisao];
@@ -453,7 +463,7 @@ function RodizioDaSupervisaoNaArte({ pessoas, rodizio, podeMudar, mudar }: { pes
           <li key={email} className="cfg-supervisao-pessoa" data-email={email}>
             <button type="button" className="cfg-supervisao-marca" aria-pressed="true" disabled={!podeMudar} aria-label={`${nome(email)}: supervisiona plantão (${i + 1}º no rodízio). Desmarcar`} onClick={() => mudar({ ...rodizio, ordem: ordem.filter((x) => x !== email) }, `${nome(email)} não supervisiona`)}>
               <span className="cfg-supervisao-n">{i + 1}</span>
-              {nome(email)}
+              <span>{quebraNoArroba(nome(email))}</span>
             </button>
             {podeMudar && ordem.length > 1 && (
               <span className="cfg-turno-ordem">
@@ -471,7 +481,7 @@ function RodizioDaSupervisaoNaArte({ pessoas, rodizio, podeMudar, mudar }: { pes
           podeMudar ? (
             <li key={p.email} className="cfg-supervisao-pessoa" data-email={p.email}>
               <button type="button" className="cfg-supervisao-marca" aria-pressed="false" aria-label={`${p.nome}: não supervisiona plantão. Marcar`} onClick={() => mudar({ ...rodizio, ordem: [...ordem, p.email] }, `${p.nome} supervisiona`)}>
-                {p.nome}
+                <span>{quebraNoArroba(p.nome)}</span>
               </button>
             </li>
           ) : null,

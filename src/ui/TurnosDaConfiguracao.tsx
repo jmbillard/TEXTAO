@@ -1,4 +1,4 @@
-import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala } from '../modelo/escala';
+import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala, horarioNaTela } from '../modelo/escala';
 import { DOS_TURNOS, type QualTurno } from '../modelo/turnos';
 import { useRef } from 'react';
 import { Icone } from './icones';
@@ -93,7 +93,7 @@ export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Pr
               ) : (
                 <>
                   <b className="cfg-turno-nome">{t.nome}</b>
-                  <span className="cfg-turno-h">{t.horario}</span>
+                  <span className="cfg-turno-h">{horarioNaTela(t.horario)}</span>
                 </>
               )}
             </div>

@@ -99,8 +99,10 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
   return (
     <div className={`item-cad item-pad pad-${p.estado}${p.pedidoNovo ? ' pad-novo' : ''}`} data-padeiro={p.id}>
       <div className="nome">
-        <Icone nome="chave" tam={15} />
-        <span className="usuario-pad">{p.estado === 'revogada' ? <Riscado className="apagado">{p.usuario}</Riscado> : p.usuario}</span>
+        <span className="quem-pad">
+          <Icone nome="chave" tam={15} />
+          <span className="usuario-pad">{p.estado === 'revogada' ? <Riscado className="apagado">{p.usuario}</Riscado> : p.usuario}</span>
+        </span>
         <span className="computador-pad">{p.estado === 'revogada' ? <Riscado className="apagado">em {p.computador}</Riscado> : <>em {p.computador}</>}</span>
         <span className={`estado-pad ${p.estado}`}>{ROTULOS[p.estado]}</span>
         {p.pedidoNovo && <span className="novo-pad">pedido novo do mesmo computador</span>}

@@ -3,7 +3,7 @@
    ordem é a da grade. São duas listas com as mesmas regras (#175): os turnos da edição (madrugada, manhã, tarde e
    noite: os da escala, do Montar a pauta e da Pauta) e os turnos da arte (manhã e noite), que por enquanto só ficam
    guardados. O mesmo módulo serve ao navegador e ao servidor: só sintaxe que o Node apaga. */
-import { horarioEntendido, horarioNoPadrao, lerHorario, TURNOS_DE_FABRICA, type TurnoDaEscala } from './escala.ts';
+import { horarioEntendido, horarioNaTela, horarioNoPadrao, lerHorario, TURNOS_DE_FABRICA, type TurnoDaEscala } from './escala.ts';
 
 type Ambiente = Record<string, string | undefined>;
 
@@ -109,13 +109,13 @@ export function oQueMudaNosTurnos(novos: readonly TurnoDaEscala[], salvos: reado
   const muda: MudancaNosTurnos[] = [];
   for (const t of novos) {
     const antes = salvos.find((s) => s.id === t.id);
-    if (!antes) muda.push({ oque: t.nome, antes: '—', depois: t.horario || '—' });
+    if (!antes) muda.push({ oque: t.nome, antes: '—', depois: horarioNaTela(t.horario) || '—' });
     else {
       if (antes.nome !== t.nome) muda.push({ oque: `Nome de ${antes.nome}`, antes: antes.nome, depois: t.nome });
-      if (antes.horario !== t.horario) muda.push({ oque: t.nome, antes: antes.horario || '—', depois: t.horario || '—' });
+      if (antes.horario !== t.horario) muda.push({ oque: t.nome, antes: horarioNaTela(antes.horario) || '—', depois: horarioNaTela(t.horario) || '—' });
     }
   }
-  for (const s of salvos) if (!novos.some((t) => t.id === s.id)) muda.push({ oque: s.nome, antes: s.horario || '—', depois: '—' });
+  for (const s of salvos) if (!novos.some((t) => t.id === s.id)) muda.push({ oque: s.nome, antes: horarioNaTela(s.horario) || '—', depois: '—' });
   const ordem = (l: readonly TurnoDaEscala[]) => l.filter((t) => novos.some((n) => n.id === t.id) && salvos.some((s) => s.id === t.id)).map((t) => t.id);
   if (ordem(novos).join() !== ordem(salvos).join()) muda.push({ oque: 'Ordem', antes: salvos.map((t) => t.nome).join(', '), depois: novos.map((t) => t.nome).join(', ') });
   return muda;
