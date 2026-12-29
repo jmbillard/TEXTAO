@@ -619,12 +619,14 @@ async function aAberturaDeQuemMonta(navegador, url) {
  * clique fixa.
  */
 async function aEspiada(navegador, url) {
+  // o dia aberto e o espiado são sempre a terça e a segunda, rode no dia que rodar: o painel da espiada (240 px) avança
+  // sobre a esquerda do dia aberto
+  const [outro, aberto] = [segunda, mais(segunda, 1)];
   for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, `#/pauta/dia/${aberto}`, null, CARLA, AS_15_30);
     await comFora(ctx);
     await p.locator('.pauta-sanfona').waitFor();
-    const outro = diasDe(segunda).find((d) => d !== hoje);
     const espiar = async () => {
       // depois do Esc, a parada só vale de novo quando o mouse anda; e a grade assenta antes de medir
       await p.mouse.move(5, 5);
@@ -665,7 +667,7 @@ async function aEspiada(navegador, url) {
     await espiado.waitFor();
     await p.waitForTimeout(600);
     const fixo = await p.locator('.sanfona-dia.aberto .sanfona-aberto').boundingBox();
-    await p.mouse.move(fixo.x + 40, fixo.y + 60);
+    await p.mouse.move(fixo.x + fixo.width - 40, fixo.y + 60);
     await espiado.waitFor({ state: 'detached' });
     // o clique na espiada fixa o dia
     await espiar();
@@ -675,8 +677,8 @@ async function aEspiada(navegador, url) {
     assert.equal(hash(p), `#/pauta/dia/${outro}`);
     assert.equal(await p.locator('.sanfona-dia.espiando').count(), 0);
     // o clique no corpo de um dia fechado também fixa
-    await p.locator(`.sanfona-dia[data-dia="${hoje}"] .sanfona-fechado`).click();
-    await p.locator(`.sanfona-dia.aberto[data-dia="${hoje}"]`).waitFor();
+    await p.locator(`.sanfona-dia[data-dia="${aberto}"] .sanfona-fechado`).click();
+    await p.locator(`.sanfona-dia.aberto[data-dia="${aberto}"]`).waitFor();
     assert.deepEqual(erros, [], `espiada ${nome}: erros na página`);
     await ctx.close();
   }
