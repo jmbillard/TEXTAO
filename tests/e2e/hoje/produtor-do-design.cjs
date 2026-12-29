@@ -418,7 +418,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       // carregando (o /api/inicio atrasado) e lido: os mesmos blocos, nenhum aparece para sumir
       const blocosDe = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.querySelectorAll('.hoje-grupo')].filter((g) => !g.closest('.saindo')).map((g) => g.dataset.bloco));
-      for (const [email, esperados, lido] of [[ROSA, ['panorama', 'equipe', 'semdesigner'], '[data-bloco="equipe"] .hoje-pessoa'], [TATI, ['meus', 'chegou'], '[data-bloco="chegou"] .prod-card']]) {
+      for (const [email, esperados, lido] of [[ROSA, ['equipe', 'panorama', 'semdesigner'], '[data-bloco="equipe"] .hoje-pessoa'], [TATI, ['meus', 'chegou'], '[data-bloco="chegou"] .prod-card']]) {
         const { ctx, p, erros } = await abrir(b, s, { email, semEsperar: true });
         let soltar;
         const presa = new Promise((ok) => (soltar = ok));
@@ -451,7 +451,7 @@ async function rodar({ soOsEstilos = false } = {}) {
         ok('com a leitura que falhou, as Demandas sem a faixa vazia embaixo da cabeça (#630)');
         await ctx.close();
       }
-      // nenhuma coluna vazia: a Rosa tem só a coluna do meio e nenhum aviso
+      // nenhuma coluna vazia: a Rosa não tem bloco dela, só os da equipe, e nenhum aviso
       for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { email: ROSA, celular: largura === 390, largura, semEsperar: true });
         await p.locator('.hoje-grupo[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });

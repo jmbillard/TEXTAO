@@ -26,7 +26,7 @@ import './configuracao.css';
 const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
     'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
-  arte: 'Os turnos do design, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala do design, logo abaixo.',
+  arte: 'Os turnos do design, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala do design.',
   plantao:
     'Os horários do plantão do design: no plantão, cada pessoa tem o seu no dia, escolhido daqui (ou escrito à mão, enquanto o padrão não fecha). Ainda estão em teste: quando o padrão fechar, basta ajustar a lista. Tirar um não muda os plantões já marcados.',
 };
