@@ -38,7 +38,7 @@ import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './BotaoNovoRoteiro';
 import { NumeroQueConta } from './topoDaAgenda';
-import { Vagas } from './vagas';
+import { DURACAO_VAGA, Vagas } from './vagas';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
 import { agoraSemRodeio, dataPorExtenso, haQuantoTempo, plural, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
@@ -711,6 +711,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   // a caixinha do × do aviso e do Atribuir (#274); a das outras ações (a etapa, o prazo) vem dos hooks delas
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
+  // #651: o que a primeira leitura abre já terminou de abrir
+  const [assentado, setAssentado] = useState(false);
+  const leu = !!lido;
+  useEffect(() => {
+    if (!leu) return;
+    const t = setTimeout(() => setAssentado(true), semMovimento() ? 0 : DURACAO_VAGA + 40);
+    return () => clearTimeout(t);
+  }, [leu]);
   const roteiros = lido?.roteiros ?? null;
   const reler = useRef<() => unknown>(() => {});
   useRelerQuandoMudar(useCallback(() => reler.current(), []), { aoVoltar: true });
@@ -1106,8 +1114,10 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               {itemDoRoteiro}
             </Vagas>
           </ul>
+          {/* #651: o lugar do botão é reservado desde o começo, e ele só aparece quando as vagas da primeira leitura
+              pararam de empurrá-lo (ou quando ela falha) */}
           {caminhosDosRoteiros && (
-            <div className="hoje-bloco-pe">
+            <div className={`hoje-bloco-pe${assentado || erro ? '' : ' esperando'}`}>
               <BotaoNovoRoteiro comecar={caminhosDosRoteiros.comecarNovo} />
             </div>
           )}

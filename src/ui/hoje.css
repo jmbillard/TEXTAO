@@ -68,7 +68,8 @@
 .hoje-volta .hoje-aviso-frase { font-size: 12.5px; -webkit-line-clamp: 2; }
 .prod-card.item > .prod-acoes .hoje-continuar { height: 32px; min-height: 32px; padding: 0 14px; font-size: 13px; }
 /* o pé do bloco: o Novo roteiro do Escrevendo */
-.hoje-bloco-pe { display: flex; padding: 4px 18px 16px; }
+.hoje-bloco-pe { display: flex; padding: 4px 18px 16px; transition: opacity var(--rapido) var(--suave); }
+.hoje-bloco-pe.esperando { visibility: hidden; opacity: 0; transition: none; }
 /* a cabeça dos blocos (a que recolhe também) mora em estilos.css: é a mesma da lateral do roteiro (#343) */
 
 /* as artes do item: as pílulas da arte (a `ArteDaProducao` com `chip`), a bolinha numerada e o nome; a feita, riscada */

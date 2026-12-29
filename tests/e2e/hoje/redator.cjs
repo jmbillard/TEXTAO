@@ -426,9 +426,21 @@ async function rodar({ soOsEstilos = false } = {}) {
           olho.disconnect();
           window.__primeira = { linhas: corpo.querySelectorAll('.hoje-roteiro').length, animacoes: corpo.getAnimations().length };
         }).observe(document, { subtree: true, childList: true });
+        // #651: as alturas em que o Novo roteiro esteve à vista, quadro a quadro
+        window.__novo = new Set();
+        const olhar = () => {
+          const botao = document.querySelector('.hoje .novo-roteiro');
+          if (botao && getComputedStyle(botao).visibility === 'visible') window.__novo.add(Math.round(botao.getBoundingClientRect().top + scrollY));
+          requestAnimationFrame(olhar);
+        };
+        requestAnimationFrame(olhar);
       });
       await p.reload();
       assert.deepEqual(await (await p.waitForFunction(() => window.__primeira)).jsonValue(), { linhas: 16, animacoes: 0 }, 'o primeiro carregamento entra direto, sem animar a altura');
+      await p.waitForTimeout(600);
+      const topos = await p.evaluate(() => [...window.__novo]);
+      // a tela entra subindo alguns pixels; o salto de antes era de uma linha ou mais
+      assert.ok(topos.length && Math.max(...topos) - Math.min(...topos) <= 4, `o Novo roteiro nasce no lugar em que fica: ${topos}`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
