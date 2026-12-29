@@ -991,6 +991,9 @@ async function oSubgrupoDaAtracao(m) {
     await p.reload();
     await pronto(p);
     assert.deepEqual(await grupos(), esperado, 'a escolha guardada');
+    const atracaoNoCard = (nome) => cardEm(entrada, nome).locator('.prod-leve-atracao').allInnerTexts();
+    assert.deepEqual(await atracaoNoCard('Festa na Praça'), ['Águas da Praça'], 'a atração que a claquete não diz segue à vista');
+    assert.deepEqual(await atracaoNoCard('Show da Noite'), [], 'a que ela diz não se repete');
     await capturar(p, 'subgrupo-coluna-atracao-1440-light');
     assert.deepEqual(erros, []);
   } finally {

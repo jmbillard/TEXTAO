@@ -97,6 +97,12 @@ describe('a atração que o nome do card já diz não se repete', () => {
     for (const nome of ['Cozinha de Vó 28/12 SP', 'COZINHA DE VO 28/12', 'Cozinha de Vó 28/12 (MA) SP', 'Cozinha de Vó 28/12 B V2', 'Cozinha de Vó B', 'Cozinha de Vó'])
       expect(atracaoAlemDoNome('Cozinha de Vó', nome), nome).toBe('');
   });
+  it('na dúvida, a atração aparece: a letra ou a praça antes da data fazem parte do nome', () => {
+    expect(atracaoAlemDoNome('Plano', 'Plano B 28/12 SP')).toBe('Plano');
+    expect(atracaoAlemDoNome('Bom Dia', 'Bom Dia SP 28/12 DF')).toBe('Bom Dia');
+    expect(atracaoAlemDoNome('Bom Dia SP', 'Bom Dia SP 28/12 DF')).toBe('');
+    expect(atracaoAlemDoNome('Plano B', 'Plano B 28/12 SP')).toBe('');
+  });
   it('o que o nome não diz fica', () => {
     expect(atracaoAlemDoNome('Cozinha de Vó', 'Receita da Semana 28/12 SP')).toBe('Cozinha de Vó');
     expect(atracaoAlemDoNome('Cozinha de Vó', 'Cozinha 28/12')).toBe('Cozinha de Vó');
