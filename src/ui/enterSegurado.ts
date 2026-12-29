@@ -1,15 +1,31 @@
-/** O Enter que levou a pessoa ao texto ainda está apertado: as repetições dele não abrem trechos vazios até ela soltar. */
+/** Quanto depois do primeiro um Enter ainda é o toque duplo. */
+const TOQUE_DUPLO_MS = 500;
+
+/** O Enter que levou a pessoa ao texto não abre trechos vazios nele: as repetições dele até ela soltar e o segundo Enter
+    de um toque duplo ficam de fora. Qualquer outra tecla encerra. */
 export function largarOEnterSegurado() {
-  const repeticao = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || !e.repeat) return parar();
+  let soltou = false;
+  const tecla = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || (soltou && e.repeat)) return parar();
     e.preventDefault();
     e.stopPropagation();
+    if (!e.repeat) parar();
+  };
+  const aoSoltar = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    soltou = true;
+    if (passou) parar();
   };
   const parar = () => {
-    window.removeEventListener('keydown', repeticao, true);
-    window.removeEventListener('keyup', soltou, true);
+    clearTimeout(prazo);
+    window.removeEventListener('keydown', tecla, true);
+    window.removeEventListener('keyup', aoSoltar, true);
   };
-  const soltou = (e: KeyboardEvent) => e.key === 'Enter' && parar();
-  window.addEventListener('keydown', repeticao, true);
-  window.addEventListener('keyup', soltou, true);
+  let passou = false;
+  const prazo = setTimeout(() => {
+    passou = true;
+    if (soltou) parar();
+  }, TOQUE_DUPLO_MS);
+  window.addEventListener('keydown', tecla, true);
+  window.addEventListener('keyup', aoSoltar, true);
 }

@@ -4,6 +4,7 @@
    Pelo servidor inteiro (criarApp), com o Teable de mentira dos cadastros. Nomes e e-mails inventados. */
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -77,6 +78,27 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
     expect(novo.doc).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
     // o mesmo id de novo não cria outro
     expect((await comecar(marina, { id: 'escrito-novo-1' })).status).toBe(409);
+  });
+
+  it('a folha que abriu antes de o roteiro nascer manda a sala: ele nasce com o texto, e ninguém mais recebe a vez de preencher', async () => {
+    const doc = new Y.Doc();
+    const trecho = new Y.XmlElement('paragraph');
+    trecho.insert(0, [new Y.XmlText('HOJE TEM ESTREIA')]);
+    doc.getXmlFragment('doc').insert(0, [trecho]);
+    doc.getMap('meta').set('titulo', 'Com a sala');
+    const sala = Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+    // com outra pessoa na sessão, não nasce no nome dela
+    const doJulio = await comecar(julio, { id: 'escrito-sala-1', titulo: 'Com a sala', de: 'marina.teles@empresa.com', sala });
+    expect(doJulio.status).toBe(403);
+    expect((await ler(marina, 'escrito-sala-1')).status).toBe(404);
+
+    const r = await comecar(marina, { id: 'escrito-sala-1', titulo: 'Com a sala', de: 'Marina.Teles@empresa.com', sala });
+    expect(r.status).toBe(201);
+    expect((await r.json()).doc.content[0].content).toEqual([{ type: 'text', text: 'HOJE TEM ESTREIA' }]);
+    const outraAba = await (await marina('/api/roteiros/escrito-sala-1', { headers: { 'x-aba-do-editor': 'outra-aba' } })).json();
+    expect(outraAba.semear).toBeUndefined();
+    const versoes = await (await marina('/api/roteiros/escrito-sala-1/versoes')).json();
+    expect(versoes.map((v: { motivo: string; por: { nome: string } }) => [v.motivo, v.por.nome])).toEqual([['começou', 'Marina Teles']]);
   });
 
   it('o texto digitado se salva e volta ao reler, com o tipo do trecho; o status continua o de rascunho', async () => {

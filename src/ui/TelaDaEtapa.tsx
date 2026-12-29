@@ -1,12 +1,15 @@
 /* A tela da etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela (#/roteiros/novo), e o roteiro que veio dela
    volta para ela com a claquete preenchida (#/roteiros/<id>/claquete). No Novo, o Seguir abre a folha na hora e o
-   servidor cria o roteiro por trás (`dados/roteiroNascendo.ts`); no que já existe,
-   o Seguir deixa a claquete para a folha gravar (`guardarDaEtapa`). A linha do Novo que ficou sem seguir volta como
+   servidor cria o roteiro por trás (`dados/roteiroNascendo.ts`); no que já existe, o Seguir deixa a claquete para a
+   folha gravar (`guardarDaEtapa`). A etapa vem no pacote inicial e pede o módulo da folha ao montar: quem segue antes de
+   ele chegar escreve num campo da própria etapa, e a folha abre sozinha com esse texto. A linha do Novo que ficou sem seguir volta como
    estava (o rascunho, neste navegador). A troca para a folha passa por um véu (rodada 8:
    "seguir para a decupagem faz tudo sambar na tela… deveria ser uma transição clara e suave"). */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { armazenamento } from '../dados/armazenamento';
-import { comecarRoteiroNascendo, haRoteiroPorNascer, roteiroNascendo } from '../dados/roteiroNascendo';
+import { haRoteiroPorNascer, roteiroNascendo } from '../dados/nascimentos';
+import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
 import type { Pessoa } from '../modelo/tipos';
 import { EtapaDaClaquete } from './EtapaDaClaquete';
@@ -14,6 +17,7 @@ import { claqueteDaMeta, claqueteLembrada, guardarDaEtapa, metaDoRoteiroNovo } f
 import { BotaoDeVoltar } from './pecas';
 import { abrirNaDecupagem } from './folha/workspaceGuardado';
 import { largarOEnterSegurado } from './enterSegurado';
+import { adiantarTela, baixarAEscrita, escritaBaixada } from './telasSobDemanda';
 
 const RASCUNHO = 'promeiro.etapa.rascunho';
 const lerRascunho = () => {
@@ -31,6 +35,12 @@ const guardarRascunho = (linha: string) => {
     // sem armazenamento, a linha vale até sair da tela
   }
 };
+
+/** O que se escreveu na etapa enquanto a folha não chegava; quem sai antes o acha ao voltar ao Novo. */
+let textoEmEspera = '';
+
+/** Quanto se espera o acento em composição fechar; o teclado do celular compõe a palavra inteira. */
+const COMPOSICAO_MS = 2000;
 
 export function TelaDaEtapa({
   id,
@@ -70,8 +80,29 @@ export function TelaDaEtapa({
   }, [id, inicial, avisar, voltar]);
   // com um roteiro ainda por nascer, o rascunho é a linha dele: o Novo começa em branco
   const [rascunho] = useState(() => (id || haRoteiroPorNascer() ? undefined : lerRascunho()));
+
+  const [escrevendo, setEscrevendo] = useState(() => !id && !!textoEmEspera);
+  const [abertura, setAbertura] = useState<{ abrindo: boolean; falha?: string }>({ abrindo: false });
+  const { abrindo, falha } = abertura;
+  const texto = useRef<HTMLTextAreaElement>(null);
+  const compondo = useRef(false);
+  const abrirQuandoFechar = useRef<(() => void) | null>(null);
+  const naTela = useRef(true);
+  useEffect(() => {
+    naTela.current = true;
+    adiantarTela('escrita');
+    texto.current?.setSelectionRange(textoEmEspera.length, textoEmEspera.length);
+    const perguntar = (e: BeforeUnloadEvent) => textoEmEspera && e.preventDefault();
+    window.addEventListener('beforeunload', perguntar);
+    return () => {
+      naTela.current = false;
+      window.removeEventListener('beforeunload', perguntar);
+    };
+  }, []);
+
   const seguir = useCallback(
     (c: ClaqueteDaEtapa) => {
+      if (abrindo) return;
       largarOEnterSegurado();
       if (id) {
         guardarDaEtapa(id, c, inicial);
@@ -79,25 +110,50 @@ export function TelaDaEtapa({
         roteiroNascendo(id)?.tentarJa();
         return seguiu(id);
       }
-      const linha = lerRascunho();
-      const novo = comecarRoteiroNascendo(
-        { titulo: c.titulo, redator: c.redator, deFora: metaDoRoteiroNovo(c) },
-        {
-          pessoa,
-          aoNascer: () => lerRascunho() === linha && guardarRascunho(''),
-          aoFalhar: (e) => avisar(e.message || 'Não consegui começar o roteiro.'),
+      const abrir = ({ comecarRoteiroNascendo }: NonNullable<ReturnType<typeof escritaBaixada>>) => {
+        if (!naTela.current) return;
+        const linha = lerRascunho();
+        const comeco = texto.current ? { texto: texto.current.value, cursor: texto.current.selectionEnd } : undefined;
+        textoEmEspera = '';
+        const novo = comecarRoteiroNascendo(
+          { titulo: c.titulo, redator: c.redator, deFora: metaDoRoteiroNovo(c), comeco },
+          {
+            pessoa,
+            aoNascer: () => lerRascunho() === linha && guardarRascunho(''),
+            aoFalhar: (e) => avisar(e.message || 'Não consegui começar o roteiro.'),
+          },
+        );
+        // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa), só ele (#610)
+        abrirNaDecupagem(novo);
+        seguiu(novo);
+      };
+      const escrita = escritaBaixada();
+      if (escrita) return abrir(escrita);
+      flushSync(() => {
+        setEscrevendo(true);
+        setAbertura({ abrindo: true });
+      });
+      texto.current?.focus();
+      baixarAEscrita().then(
+        (m) => {
+          if (!compondo.current) return abrir(m);
+          const prazo = setTimeout(() => abrirQuandoFechar.current?.(), COMPOSICAO_MS);
+          abrirQuandoFechar.current = () => {
+            abrirQuandoFechar.current = null;
+            clearTimeout(prazo);
+            abrir(m);
+          };
         },
+        async (e) => setAbertura({ abrindo: false, falha: (await fraseDoQueNaoChegou(e)) ?? 'Não consegui abrir a folha.' }),
       );
-      // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa), só ele (#610)
-      abrirNaDecupagem(novo);
-      seguiu(novo);
     },
-    [id, inicial, pessoa, avisar, seguiu],
+    [id, inicial, pessoa, avisar, seguiu, abrindo],
   );
   return (
     <div className="pagina">
       {topo}
-      <main className="tela-da-etapa">
+      {/* com a folha a caminho, o segundo toque de um clique duplo não tira o foco do texto */}
+      <main className="tela-da-etapa" onMouseDown={abrindo ? (e) => e.target !== texto.current && e.preventDefault() : undefined}>
         <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} className="etapa-voltar" />
         {inicial !== undefined && (
           <EtapaDaClaquete
@@ -107,7 +163,26 @@ export function TelaDaEtapa({
             mudouALinha={id ? undefined : guardarRascunho}
             redator={id ? '' : (pessoa?.nome ?? '')}
             seguir={seguir}
-            rotuloDoSeguir={id ? 'Seguir para o roteiro' : 'Seguir para a decupagem'}
+            rotuloDoSeguir={id ? 'Seguir para o roteiro' : falha ? 'Tentar de novo' : 'Seguir para a decupagem'}
+            abrindo={abrindo}
+            acoes={falha && <p className="etapa-falha" role="alert">{falha}</p>}
+            espera={
+              escrevendo && (
+                <textarea
+                  ref={texto}
+                  className="etapa-texto"
+                  rows={4}
+                  aria-label="O texto do roteiro"
+                  defaultValue={textoEmEspera}
+                  onInput={(e) => void (textoEmEspera = e.currentTarget.value)}
+                  onCompositionStart={() => void (compondo.current = true)}
+                  onCompositionEnd={() => {
+                    compondo.current = false;
+                    abrirQuandoFechar.current?.();
+                  }}
+                />
+              )
+            }
           />
         )}
       </main>

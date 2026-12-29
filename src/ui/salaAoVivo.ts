@@ -19,8 +19,11 @@ import { focarJa } from '../editor/focarJa';
    nem entram no desfazer. A sala do Novo roteiro (`sala.nascimento`) já vem preenchida, e a folha abre liberada, com o
    cursor no texto na mesma vez da tecla que a abriu. */
 
+/** Quanto a primeira conexão da sala pode demorar antes de a marca dizer que falta conexão. */
+const PRIMEIRA_CONEXAO_MS = 10_000;
+
 /** O que a sala diz da gravação: tudo gravado, gravando o que esta aba mudou, sem conexão com o que falta gravar, ou o
-    servidor não aceitou criar o roteiro (e a sala tenta de novo). */
+    servidor não aceitou criar o roteiro. */
 export type GravacaoDaSala = 'salvo' | 'salvando' | 'sem-conexao' | 'recusada';
 
 interface Opcoes {
@@ -131,6 +134,9 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     const { nascimento } = sala;
     nascimento?.aoEntregar(null);
     let conectado = sala.provedor.wsconnected === true;
+    // a primeira conexão do roteiro que acabou de nascer ainda é a criação dele; se ela falha ou demora, falta conexão
+    let primeira = !!nascimento && !sala.provedor.wsUnsuccessfulReconnects;
+    let prazoDaPrimeira: ReturnType<typeof setTimeout> | undefined;
     if (sala.provedor.synced) setSincronizado(true);
     const aoSincronizar = (ok: boolean) => ok && setSincronizado(true);
     // a presença muda a cada tecla e a cada movimento de mouse dos colegas: só redesenha quando muda quem está aqui
@@ -143,18 +149,23 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     };
     const conferir = () => {
       const criacao = sala.nascimento?.ler();
+      if (primeira && criacao === 'nasceu') prazoDaPrimeira ??= setTimeout(aoFalharAPrimeira, PRIMEIRA_CONEXAO_MS);
       if (!sala.pendente()) setGravacao('salvo');
       else if (criacao === 'recusado') setGravacao('recusada');
-      else setGravacao(conectado || criacao === 'criando' ? 'salvando' : 'sem-conexao');
+      else setGravacao(conectado || criacao === 'criando' || (criacao === 'nasceu' && primeira) ? 'salvando' : 'sem-conexao');
+    };
+    const aoFalharAPrimeira = () => {
+      primeira = false;
+      conferir();
     };
     const aoMudar = (_u: Uint8Array, origem: unknown) => origem !== sala.provedor && conferir();
     const aoMudarConexao = ({ status }: { status: string }) => {
-      // a primeira conexão do roteiro que acabou de nascer ainda é a criação dele
-      conectado = status === 'connected' || (status === 'connecting' && !!sala.nascimento);
+      conectado = status === 'connected';
       conferir();
     };
     sala.provedor.on('sync', aoSincronizar);
     sala.provedor.on('status', aoMudarConexao);
+    sala.provedor.on('connection-close', aoFalharAPrimeira);
     sala.provedor.awareness.on('change', aoMudarPresenca);
     sala.meta.observe(aoMudarMeta);
     sala.doc.on('update', aoMudar);
@@ -166,6 +177,8 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     return () => {
       sala.provedor.off('sync', aoSincronizar);
       sala.provedor.off('status', aoMudarConexao);
+      sala.provedor.off('connection-close', aoFalharAPrimeira);
+      clearTimeout(prazoDaPrimeira);
       sala.provedor.awareness.off('change', aoMudarPresenca);
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
@@ -190,7 +203,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       // mudar o modo não é uma edição: não avisa o onUpdate
       editor.setEditable(editavelRef.current, false);
       if (focarAoLiberar && editavelRef.current) {
-        if (sala.nascimento) focarJa(editor, 'end');
+        if (sala.nascimento) focarJa(editor, sala.nascimento.cursor);
         else editor.commands.focus('end');
       }
       setLiberado(true);

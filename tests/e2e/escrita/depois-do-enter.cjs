@@ -5,7 +5,9 @@
 // o servidor normal, 3 s atrasado, fora do ar e recusando, no computador e no celular (390 px, com toque). O texto tem de
 // ficar inteiro na folha e no servidor, num roteiro só, com a primeira versão no histórico. Também: o acento em
 // composição, o colar, o desfazer, o colega que abre o roteiro logo que ele nasce, a volta à claquete com o servidor fora
-// do ar, o Enter segurado (no botão, na linha e no Título) e a letra logo depois do Enter no Título.
+// do ar, o Enter segurado (no botão, na linha e no Título), o Enter duplo, a letra logo depois do Enter no Título, o clique
+// e o toque durante o véu, a sala que não conecta, o Enter antes de o módulo da folha baixar, a resposta que se perde, a
+// recusa e a outra pessoa na sessão.
 //
 // `SO=trecho` roda só os casos com o trecho no nome. Nomes e e-mails fictícios. Precisa do Playwright com o Chromium,
 // instalado globalmente: NODE_PATH=$(npm root -g) PARTE=depois-do-enter npm run e2e:escrita
@@ -34,6 +36,7 @@ const letras = (texto) => [...texto].map((c) => ({ key: c, text: c, windowsVirtu
 const TECLAS = [TECLA.enter, ...letras('HOJE TEM ESTREIA NA CIDADEX'), TECLA.apagar, TECLA.enter, ...letras('amanhã é outro dia, à noite')];
 const TEXTO = ['HOJE TEM ESTREIA NA CIDADE', 'amanhã é outro dia, à noite'];
 
+const RECUSA = 'Quem começa um roteiro é quem tem a permissão de escrever roteiros.';
 /** Como o servidor responde ao criar. `volta`: o que põe o servidor no lugar, depois de o teste conferir a falha. */
 const SERVIDORES = {
   normal: async () => null,
@@ -49,7 +52,7 @@ const SERVIDORES = {
     return () => p.unroute(PEDIDO_DE_CRIAR);
   },
   recusando: async (p) => {
-    await p.route(PEDIDO_DE_CRIAR, (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ erro: 'Quem começa um roteiro é quem tem a permissão de escrever roteiros.' }) }) : r.continue()));
+    await p.route(PEDIDO_DE_CRIAR, (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ erro: RECUSA }) }) : r.continue()));
     return () => p.unroute(PEDIDO_DE_CRIAR);
   },
 };
@@ -113,14 +116,22 @@ for (const aparelho of Object.keys(APARELHOS))
         await naEtapa(p, s, linha);
         const volta = await armar(p);
         // o aviso sai sozinho antes de quem digita devagar terminar: espera por ele desde já
-        const aviso = volta && p.locator('.aviso').first().waitFor();
+        const aviso = servidor === 'fora do ar' && p.locator('.aviso').first().waitFor();
         await semEsperar(cdp, TECLAS, ritmo);
         await p.waitForFunction((n) => document.querySelector('.texto-escrita')?.editor?.getText().length >= n, TEXTO.join('').length, { timeout: 5000 }).catch(() => {});
         assert.deepEqual(await trechos(p), TEXTO, 'o texto na folha');
         if (volta) {
           await p.waitForSelector('.escrita-salvo[data-salvamento="erro"]');
-          await aviso;
-          await volta();
+          if (servidor === 'recusando') {
+            // o motivo fica à vista, e só a pessoa tenta de novo
+            await p.getByText(RECUSA).waitFor();
+            await volta();
+            await p.getByRole('button', { name: 'Tentar de novo' }).click();
+            await p.getByText(RECUSA).waitFor({ state: 'detached' });
+          } else {
+            await aviso;
+            await volta();
+          }
         }
         await conferir(p, s, linha, TEXTO);
         assert.deepEqual(erros, []);
@@ -289,6 +300,204 @@ caso('o Enter segurado na linha: a folha abre sem trecho vazio', async (navegado
   await segurarOEnter(cdp);
   await semEsperar(cdp, letras('HOJE'), 15);
   await conferir(p, s, linha, ['HOJE']);
+  await ctx.close();
+});
+
+caso('o Enter duas vezes rápido na linha: a folha abre sem trecho vazio', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await semEsperar(cdp, [TECLA.enter, TECLA.enter, ...letras('HOJE'), TECLA.enter, ...letras('amanhã')], 100);
+  await conferir(p, s, linha, ['HOJE', 'amanhã']);
+  await ctx.close();
+});
+
+/* o clique durante o véu: o foco fica na folha, e nada nela recebe o clique */
+const SEGUIR = { name: 'Seguir para a decupagem' };
+const NO_VEU = {
+  'o clique duplo no Seguir': (p) => p.getByRole('button', SEGUIR).dblclick(),
+  'dois cliques no Seguir a 150 ms': async (p) => {
+    const b = await p.getByRole('button', SEGUIR).boundingBox();
+    await p.mouse.click(b.x + 20, b.y + 10);
+    await p.waitForTimeout(150);
+    await p.mouse.click(b.x + 20, b.y + 10);
+  },
+  'o clique em outra parte da tela durante o véu': async (p) => {
+    await p.getByRole('button', SEGUIR).click();
+    await p.waitForTimeout(200);
+    for (const [x, y] of [[200, 60], [720, 500], [1300, 800]]) await p.mouse.click(x, y);
+  },
+};
+for (const [nome, clicar] of Object.entries(NO_VEU))
+  for (const menosMovimento of [false, true]) {
+    // sem o véu à vista, o clique em outra parte da tela é na folha mesmo
+    if (menosMovimento && nome.includes('outra parte')) continue;
+    caso(`${nome}${menosMovimento ? ', com menos movimento' : ''}`, async (navegador, s) => {
+      const { ctx, p, cdp } = await pagina(navegador, s);
+      if (menosMovimento) await p.emulateMedia({ reducedMotion: 'reduce' });
+      const linha = claqueteNova();
+      await naEtapa(p, s, linha);
+      await clicar(p);
+      await semEsperar(cdp, TECLAS.slice(1), 100);
+      await conferir(p, s, linha, TEXTO);
+      await ctx.close();
+    });
+  }
+
+caso('o toque na tela do celular durante o véu', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s, 'celular');
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await p.getByRole('button', SEGUIR).tap();
+  for (const [x, y] of [[200, 500], [60, 30], [300, 700]]) {
+    await p.waitForTimeout(150);
+    await p.touchscreen.tap(x, y);
+  }
+  await semEsperar(cdp, TECLAS.slice(1), 100);
+  await conferir(p, s, linha, TEXTO);
+  await ctx.close();
+});
+
+caso('nasceu e a sala não conecta: a marca diz, fechar pergunta, e o texto chega depois', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  let fora = true;
+  await p.routeWebSocket(/\/colab\//, (ws) => (fora ? ws.close({ code: 1011 }) : void ws.connectToServer()));
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await semEsperar(cdp, TECLAS, 15);
+  await p.waitForSelector('.escrita-salvo[data-salvamento="erro"]', { timeout: 15_000 });
+  const perguntou = p.waitForEvent('dialog');
+  await p.close({ runBeforeUnload: true });
+  const pergunta = await perguntou;
+  assert.equal(pergunta.type(), 'beforeunload');
+  await pergunta.dismiss();
+  fora = false;
+  await conferir(p, s, linha, TEXTO);
+  await ctx.close();
+});
+
+/** Segura o módulo da folha; `soltar` o deixa passar, e `falhar` o derruba dali em diante. */
+async function segurarAFolha(p) {
+  let soltar;
+  let falhando = false;
+  const presa = new Promise((ok) => (soltar = ok));
+  await p.route(/telasDaEscrita/, async (r) => {
+    await presa;
+    return falhando ? r.abort('connectionrefused') : r.continue();
+  });
+  return { soltar, falhar: () => ((falhando = true), soltar()), voltar: () => (falhando = false) };
+}
+const noCampo = (p) => p.locator('.etapa-texto').inputValue();
+
+for (const aparelho of Object.keys(APARELHOS))
+  caso(`o Enter antes de o módulo da folha baixar, no ${aparelho}`, async (navegador, s) => {
+    const { ctx, p, erros, cdp } = await pagina(navegador, s, aparelho);
+    const folha = await segurarAFolha(p);
+    const linha = claqueteNova();
+    await naEtapa(p, s, linha);
+    // o texto passa do campo para a folha no meio da digitação
+    const digitando = semEsperar(cdp, TECLAS, 60);
+    await p.waitForFunction(() => document.querySelector('.etapa-texto')?.value.length > 10);
+    await p.getByRole('button', { name: 'Abrindo…' }).waitFor();
+    assert.equal(await p.locator('.etapa-linha-campo').inputValue(), linha);
+    folha.soltar();
+    await digitando;
+    await conferir(p, s, linha, TEXTO);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  });
+
+caso('o Enter antes de o módulo baixar: o acento aberto, e o cursor no meio do texto', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const folha = await segurarAFolha(p);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await semEsperar(cdp, [TECLA.enter, ...letras('AB'), TECLA.enter, ...letras('CD')], 30);
+  await p.keyboard.press('ArrowLeft');
+  await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  folha.soltar();
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator('.texto-escrita').count(), 0, 'a folha espera o acento');
+  await cdp.send('Input.insertText', { text: 'é' });
+  await p.waitForSelector('.texto-escrita');
+  await semEsperar(cdp, letras('xy'), 30);
+  await conferir(p, s, linha, ['AB', 'CéxyD']);
+  await ctx.close();
+});
+
+caso('o clique duplo no Seguir antes de o módulo baixar', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const folha = await segurarAFolha(p);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await p.getByRole('button', SEGUIR).dblclick();
+  await semEsperar(cdp, letras('HOJE'), 60);
+  assert.equal(await noCampo(p), 'HOJE');
+  folha.soltar();
+  await p.waitForSelector('.texto-escrita');
+  await semEsperar(cdp, letras(' TEM'), 60);
+  await conferir(p, s, linha, ['HOJE TEM']);
+  await ctx.close();
+});
+
+caso('o módulo da folha não baixa: a etapa diz, o texto fica, e dá para tentar de novo', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const folha = await segurarAFolha(p);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
+  folha.falhar();
+  await p.locator('.etapa-falha').waitFor();
+  await semEsperar(cdp, letras(' TEM'), 30);
+  assert.equal(await noCampo(p), 'HOJE TEM');
+  // quem sai da etapa e volta acha o texto
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  await p.waitForSelector('.etapa-texto', { state: 'detached' });
+  await p.evaluate(() => void (location.hash = '#/roteiros/novo'));
+  await p.waitForSelector('.etapa-texto');
+  assert.equal(await noCampo(p), 'HOJE TEM');
+  await p.getByRole('button', SEGUIR).click();
+  await p.locator('.etapa-falha').waitFor();
+  folha.voltar();
+  await p.getByRole('button', { name: 'Tentar de novo' }).click();
+  await p.waitForSelector('.texto-escrita');
+  await semEsperar(cdp, letras(' ESTREIA'), 30);
+  await conferir(p, s, linha, ['HOJE TEM ESTREIA']);
+  await ctx.close();
+});
+
+caso('em branco, com a resposta perdida: quem sai não deixa roteiro', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  await naEtapa(p, s, '');
+  await p.route(PEDIDO_DE_CRIAR, async (r) => {
+    if (r.request().method() !== 'POST') return r.continue();
+    await r.fetch();
+    await r.abort('connectionreset');
+  });
+  const perdida = p.waitForEvent('requestfailed', (r) => PEDIDO_DE_CRIAR(new URL(r.url())));
+  await semEsperar(cdp, [TECLA.enter], 15);
+  await perdida;
+  const id = await idAberto(p);
+  const existe = async () => (await fetch(`${s.api}/roteiros/${id}`, { headers: cabecalhos(MARINA) })).status;
+  assert.equal(await existe(), 200);
+  const apagou = p.waitForResponse((r) => r.request().method() === 'DELETE');
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  await apagou;
+  assert.equal(await existe(), 404);
+  await ctx.close();
+});
+
+caso('outra pessoa na sessão antes de o roteiro nascer: não nasce no nome dela', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  await naEtapa(p, s, linha);
+  await ctx.setExtraHTTPHeaders({ 'cf-access-authenticated-user-email': LIA });
+  await semEsperar(cdp, TECLAS, 15);
+  await p.getByText('O roteiro ainda não foi salvo.').waitFor();
+  assert.equal((await fetch(`${s.api}/roteiros/${await idAberto(p)}`, { headers: cabecalhos(LIA) })).status, 404);
+  await ctx.setExtraHTTPHeaders({ 'cf-access-authenticated-user-email': MARINA });
+  await p.getByRole('button', { name: 'Tentar de novo' }).click();
+  await conferir(p, s, linha, TEXTO);
   await ctx.close();
 });
 

@@ -39,8 +39,9 @@ function salaDeMentira() {
     awareness: { on: () => {}, off: () => {}, setLocalStateField: () => {}, getStates: () => new Map() },
   };
   const sala = { doc, provedor, meta: doc.getMap('meta'), comentarios: doc.getMap('comentarios'), aoGravar: () => () => {}, pendente: () => false } as unknown as Sala;
-  const sincronizar = () => ouvintes.get('sync')?.forEach((f) => f(true));
-  return { sala, sincronizar };
+  const avisar = (ev: string, ...a: unknown[]) => ouvintes.get(ev)?.forEach((f) => f(...a));
+  const sincronizar = () => avisar('sync', true);
+  return { sala, sincronizar, avisar };
 }
 /** Põe um parágrafo no texto da sala, como se outra aba já o tivesse preenchido. */
 const comTexto = (sala: Sala) => sala.doc.getXmlFragment('doc').insert(0, [new Y.XmlElement('paragraph')]);
@@ -137,7 +138,7 @@ describe('a sala ao vivo', () => {
     let criacao: ReturnType<Nascimento['ler']> = 'criando';
     let avisar = () => {};
     const aoEntregar = vi.fn();
-    Object.assign(sala, { pendente: () => true, nascimento: { ler: () => criacao, ouvir: (f: () => void) => ((avisar = f), () => {}), aoEntregar } satisfies Nascimento });
+    Object.assign(sala, { pendente: () => true, nascimento: { ler: () => criacao, ouvir: (f: () => void) => ((avisar = f), () => {}), cursor: 'end', aoEntregar } satisfies Nascimento });
     const focar = vi.fn();
     const estado = EditorState.create({ schema: new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*' }, text: {} } }) });
     const editor = { ...editorDeMentira(), state: estado, view: { dispatch: vi.fn(), focus: focar } };
@@ -155,6 +156,30 @@ describe('a sala ao vivo', () => {
     act(() => void vi.advanceTimersByTime(0));
     expect(aoEntregar).toHaveBeenLastCalledWith(expect.any(Function));
     expect(sala.provedor.destroy).not.toHaveBeenCalled();
+  });
+
+  it('a do Novo roteiro que nasceu e não conecta deixa de dizer "salvando" na primeira falha, ou quando ela demora', () => {
+    const nascida = () => {
+      const { sala, avisar } = salaDeMentira();
+      comTexto(sala);
+      Object.assign(sala, { pendente: () => true, nascimento: { ler: () => 'nasceu', ouvir: () => () => {}, cursor: 'end', aoEntregar: vi.fn() } satisfies Nascimento });
+      montar({ sala, editor: null, inicial: roteiro(), escreve: true, aoMudarMeta: () => {} });
+      return avisar;
+    };
+    const avisar = nascida();
+    expect(visto.gravacao).toBe('salvando');
+    act(() => avisar('connection-close', null));
+    expect(visto.gravacao).toBe('sem-conexao');
+    // a segunda tentativa já não é a criação
+    act(() => avisar('status', { status: 'connecting' }));
+    expect(visto.gravacao).toBe('sem-conexao');
+    act(() => avisar('status', { status: 'connected' }));
+    expect(visto.gravacao).toBe('salvando');
+
+    nascida();
+    expect(visto.gravacao).toBe('salvando');
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(visto.gravacao).toBe('sem-conexao');
   });
 
   it('o editável é o da tela na hora de liberar (o celular trava a revisão), e sem editável não foca', () => {

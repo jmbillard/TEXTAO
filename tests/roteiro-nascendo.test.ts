@@ -1,6 +1,7 @@
 /* O Novo roteiro que nasce por trás da folha (`dados/roteiroNascendo.ts`): a folha já tem a sala, e o servidor cria o
    roteiro com o mesmo id quantas vezes precisar pedir. A sala e o servidor aqui são de mentira; o Y.Doc é de verdade. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromBase64 } from 'lib0/buffer';
 import * as Y from 'yjs';
 
 const s = vi.hoisted(() => ({ salas: [] as { gravar: () => void; provedor: { connect: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn>; params: Record<string, string> } }[], criar: vi.fn(), descartar: vi.fn(async () => {}) }));
@@ -16,9 +17,11 @@ vi.mock('../src/dados/colaboracao', () => ({
 }));
 vi.mock('../src/dados/armazenamento', () => ({ comecarPelaClaquete: s.criar, descartarRoteiro: s.descartar }));
 
-import { comecarRoteiroNascendo, haRoteiroPorNascer, roteiroNascendo } from '../src/dados/roteiroNascendo';
+import { haRoteiroPorNascer, roteiroNascendo } from '../src/dados/nascimentos';
+import { comecarRoteiroNascendo } from '../src/dados/roteiroNascendo';
 
 const criado = (id: string, titulo: string) => ({ id, meta: { titulo }, atualizadoEm: '2027-01-02T10:00:00.000Z' });
+const semRede = () => new Error('Sem conexão.');
 const recusa = () => Object.assign(new Error('Sem permissão.'), { status: 403 });
 const aoNascer = vi.fn();
 const aoFalhar = vi.fn();
@@ -55,13 +58,13 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
   });
 
   it('na falha avisa uma vez e pede de novo com o mesmo id, com a claquete de agora', async () => {
-    s.criar.mockRejectedValueOnce(new Error('Sem conexão.')).mockRejectedValueOnce(recusa());
+    s.criar.mockRejectedValueOnce(semRede()).mockRejectedValueOnce(Object.assign(new Error('Caiu.'), { status: 502 }));
     const n = comecar();
     await passar();
     expect(n.ler()).toBe('sem-conexao');
     n.sala.meta.set('titulo', 'FLOR DE SAL 8/1');
     await passar(5000);
-    expect(n.ler()).toBe('recusado');
+    expect(n.ler()).toBe('sem-conexao');
     await passar(10_000);
     expect(n.ler()).toBe('nasceu');
     expect(aoFalhar).toHaveBeenCalledOnce();
@@ -69,8 +72,45 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
     expect(s.criar.mock.calls.map((c) => c[1])).toEqual(['FLOR DE SAL 7/1', 'FLOR DE SAL 8/1', 'FLOR DE SAL 8/1']);
   });
 
+  it('na recusa para, com o motivo à vista, até a pessoa tentar de novo', async () => {
+    s.criar.mockRejectedValueOnce(recusa());
+    const n = comecar();
+    await passar();
+    expect([n.ler(), n.recusa()]).toEqual(['recusado', 'Sem permissão.']);
+    expect(aoFalhar).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('online'));
+    await passar(120_000);
+    expect(s.criar).toHaveBeenCalledOnce();
+    n.tentarJa();
+    expect(n.recusa()).toBe('');
+    await passar();
+    expect(n.ler()).toBe('nasceu');
+  });
+
+  it('o pedido leva a sala e quem começou; o texto escrito antes da folha já vai nela, com o cursor no lugar', async () => {
+    const id = comecarRoteiroNascendo({ titulo: 'FLOR DE SAL 7/1', redator: 'Ana Prado', deFora: {}, comeco: { texto: 'HOJE\n\nà noite', cursor: 8 } }, { pessoa: { nome: 'Ana Prado', email: 'ana.prado@exemplo.com' }, aoNascer, aoFalhar });
+    const { de, sala } = s.criar.mock.calls[0][3] as { de: string; sala: string };
+    expect(de).toBe('ana.prado@exemplo.com');
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, fromBase64(sala));
+    expect(doc.getXmlFragment('doc').toArray().map((t) => t.toString().replace(/<[^>]*>/g, ''))).toEqual(['HOJE', '', 'à noite']);
+    // HOJE ocupa de 1 a 5, o trecho em branco é o 7, e o "à noite" começa no 9: o cursor vem depois do "à "
+    expect(roteiroNascendo(id)!.cursor).toBe(11);
+    await passar();
+  });
+
+  it('fechar a página pergunta até a sala gravar, e não só até o roteiro nascer', async () => {
+    const fechar = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(fechar()).toBe(false);
+    comecar();
+    await passar();
+    expect(fechar()).toBe(true);
+    s.salas[0].gravar();
+    expect(fechar()).toBe(false);
+  });
+
   it('quem pede de novo não espera, e dois pedidos nunca vão juntos', async () => {
-    s.criar.mockRejectedValueOnce(recusa()).mockRejectedValueOnce(recusa());
+    s.criar.mockRejectedValueOnce(semRede()).mockRejectedValueOnce(semRede());
     const n = comecar();
     n.tentarJa();
     expect(s.criar).toHaveBeenCalledOnce();
@@ -107,5 +147,18 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
     await passar();
     expect(s.descartar).toHaveBeenCalledWith(aCaminho.roteiro().id, { emBranco: true });
     expect(s.salas[1].provedor.connect).not.toHaveBeenCalled();
+  });
+
+  it('com a resposta perdida, quem desiste em branco apaga o que o servidor pode ter criado, até ele responder', async () => {
+    s.criar.mockRejectedValueOnce(semRede());
+    s.descartar.mockRejectedValueOnce(semRede());
+    const n = comecar();
+    await passar();
+    n.desistir();
+    await passar(4000);
+    expect(s.descartar).toHaveBeenCalledOnce();
+    await passar(60_000);
+    expect(s.descartar).toHaveBeenCalledTimes(2);
+    expect(s.criar).toHaveBeenCalledOnce();
   });
 });

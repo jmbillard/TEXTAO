@@ -16,7 +16,7 @@ import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
 import { fraseDoQueNaoChegou } from '../dados/versaoNova';
 import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
-import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
+import { casoDaLeitura, FaixaDaRecusa, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { useComentariosDoRoteiro } from './comentariosDoRoteiro';
@@ -33,7 +33,7 @@ import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Presentes';
-import { useRoteiroAberto, useNasceu } from './roteiroAberto';
+import { useRoteiroAberto, useNasceu, useRecusa } from './roteiroAberto';
 import { exibicaoDoTitulo, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
@@ -57,7 +57,7 @@ import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
 import { TextoDaBolinha } from './TextoDaBolinha';
-import { roteiroNascendo, type RoteiroNascendo } from '../dados/roteiroNascendo';
+import { roteiroNascendo, type RoteiroNascendo } from '../dados/nascimentos';
 import { focarJa } from '../editor/focarJa';
 import { largarOEnterSegurado } from './enterSegurado';
 import './escrita.css';
@@ -186,6 +186,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
 function Folha({ inicial, nascendo, apagado, lerDeNovo, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; nascendo: RoteiroNascendo | null; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   // antes de o roteiro nascer, só se escreve: o que é do servidor (os comentários, a aprovação, o descartar) espera
   const nasceu = useNasceu(nascendo);
+  const recusa = useRecusa(nascendo);
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
@@ -798,6 +799,7 @@ function Folha({ inicial, nascendo, apagado, lerDeNovo, voltar, rotuloDoVoltar, 
           polegar={celular && naFolha}
         />
       )}
+      {nascendo && <FaixaDaRecusa motivo={recusa} tentar={nascendo.tentarJa} />}
       <FaixaDoApagado lapide={apagado} texto={apagado ? exportar(nucleo.naTela()).texto.completo : ''} />
       {(envio || !escreve) && !apagado && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}

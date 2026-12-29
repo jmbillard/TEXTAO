@@ -1623,11 +1623,13 @@ export const comecarRoteiro = (titulo = '', deFora?: { doc: NoJSON; meta: Partia
   pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: novoId(), titulo, ...deFora }) });
 
 /** O roteiro em branco que a etapa da claquete começa (Jean, 19/12): o título e os campos de fora da meta (a atração, a
-    praça, a duração e a classificação); o redator é quem começa, como no Novo roteiro. A vez de preencher a sala vem para
-    esta aba, que já tem a folha aberta. Repetir o pedido com o mesmo `id` não cria outro. */
-export async function comecarPelaClaquete(id: string, titulo: string, meta: Partial<Meta>): Promise<Roteiro> {
+    praça, a duração e a classificação); o redator é quem começa, como no Novo roteiro. Repetir o pedido com o
+    mesmo `id` não cria outro.
+    @param comeco `de`: o e-mail de quem começou (com outra pessoa na sessão, o servidor recusa); `sala`: o documento da
+      folha que já está aberta, em base64 */
+export async function comecarPelaClaquete(id: string, titulo: string, meta: Partial<Meta>, comeco: { de?: string; sala: string }): Promise<Roteiro> {
   try {
-    return await pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', headers: { 'x-aba-do-editor': abaDoEditor() }, body: JSON.stringify({ id, titulo, meta }) });
+    return await pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo, meta, ...comeco }) });
   } catch (e) {
     // o roteiro já existe: o pedido de antes chegou, e só a resposta se perdeu
     const lido = (e as { status?: number }).status === 409 ? await lerDoServidor(id, true) : undefined;

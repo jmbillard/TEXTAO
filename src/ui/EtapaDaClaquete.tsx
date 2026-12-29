@@ -25,6 +25,7 @@ import { diaQueExiste } from './claqueteDaEtapa';
 import { Claquete } from './Claquete';
 import { CampoQueQuebra } from './pecas';
 import { msDoToken } from './msDoToken';
+import { Vagas } from './vagas';
 import './etapaDaClaquete.css';
 
 /* ---------- a cápsula que voa ---------- */
@@ -95,9 +96,13 @@ export interface PropsDaEtapa {
   vocabulario?: VocabularioDaLinha;
   /** o que vai à esquerda do botão de seguir */
   acoes?: ReactNode;
+  /** a folha está a caminho: a claquete para, e o botão diz que está abrindo */
+  abrindo?: boolean;
+  /** onde se escreve enquanto a folha não chega, embaixo da claquete */
+  espera?: ReactNode;
 }
 
-export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, vocabulario, acoes }: PropsDaEtapa) {
+export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, vocabulario, acoes, abrindo = false, espera }: PropsDaEtapa) {
   const v = useMemo(() => vocabulario ?? vocabularioDoApp(), [vocabulario]);
   const [linha, setLinha] = useState(() => rascunho ?? (inicial ? linhaDaClaquete(inicial, v) : ''));
   // o que se escolheu na claquete sem palavra na linha: o redator começa como quem entrou; do roteiro que já existe, o
@@ -250,7 +255,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const abertas = sugestoes.length > 0 && comFoco;
   return (
     <div className="etapa-da-claquete" ref={raiz}>
-      <div className="etapa-linha" title={linha || comFoco ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
+      <div className="etapa-linha" inert={abrindo} title={linha || comFoco ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
         <CampoQueQuebra
           ref={campo}
           className="etapa-linha-campo"
@@ -282,7 +287,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
           </ul>
         )}
       </div>
-      <div className="etapa-claquete">
+      <div className="etapa-claquete" inert={abrindo}>
         <Claquete
           dados={dados}
           escrita={{
@@ -299,10 +304,13 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
           }}
         />
       </div>
+      <Vagas itens={espera ? [espera] : []} chave={() => 'espera'}>
+        {(e) => e}
+      </Vagas>
       <div className="etapa-acoes">
         {acoes}
-        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Enter na linha)`} onClick={pedirSeguir}>
-          {rotuloDoSeguir}
+        <button type="button" className="botao primario" title={abrindo ? undefined : `${rotuloDoSeguir} (Enter na linha)`} aria-busy={abrindo || undefined} onClick={pedirSeguir}>
+          {abrindo ? 'Abrindo…' : rotuloDoSeguir}
         </button>
       </div>
     </div>

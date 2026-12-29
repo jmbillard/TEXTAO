@@ -35,9 +35,11 @@ export interface Sala {
 
 /** O nascimento do Novo roteiro, para a tela que está com ele aberto. */
 export interface Nascimento {
-  /** o servidor está criando, não respondeu (e tenta de novo), recusou (idem) ou criou */
+  /** o servidor está criando, não respondeu (e tenta de novo), recusou (e espera a pessoa) ou criou */
   ler(): 'criando' | 'sem-conexao' | 'recusado' | 'nasceu';
   ouvir(f: () => void): () => void;
+  /** onde o cursor começa no texto */
+  cursor: number | 'end';
   /** a tela saiu: `fechar` a sala quando ela tiver gravado; null, a tela voltou */
   aoEntregar(fechar: (() => void) | null): void;
 }

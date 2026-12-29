@@ -14,7 +14,6 @@ const modulos = {
   configuracao: () => import('./Configuracao'),
   vitrine: () => import('./Vitrine'),
   montar: () => import('./MontarPauta'),
-  // a etapa da claquete vem no módulo da folha: quando ela aparece, a folha já abre no mesmo Enter
   escrita: () => import('./telasDaEscrita'),
   revisao: () => import('./TelaEditor'),
   campanhas: () => import('./Campanhas'),
@@ -93,7 +92,6 @@ function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K, espera:
 export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configuracao'>('configuracao', 'Configuracao');
 export const Vitrine = sobDemanda<typeof import('./Vitrine'), 'Vitrine'>('vitrine', 'Vitrine');
 export const MontarPauta = sobDemanda<typeof import('./MontarPauta'), 'MontarPauta'>('montar', 'MontarPauta');
-export const TelaDaEtapa = sobDemanda<typeof import('./telasDaEscrita'), 'TelaDaEtapa'>('escrita', 'TelaDaEtapa');
 export const TelaDeEscrita = sobDemanda<typeof import('./telasDaEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
 export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'>('revisao', 'TelaEditor');
 export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
@@ -106,6 +104,11 @@ export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 
 export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer', 'fora');
 export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard', 'fora');
 export const VisorDocx = sobDemanda<typeof import('./VisorDocx'), 'default'>('visorDocx', 'default', 'fora');
+
+type ModuloDaEscrita = typeof import('./telasDaEscrita');
+/** O módulo da escrita, para a etapa da claquete abrir a folha na mesma vez da tecla; `undefined` se ainda não chegou. */
+export const escritaBaixada = () => baixados.get('escrita') as ModuloDaEscrita | undefined;
+export const baixarAEscrita = () => baixar<ModuloDaEscrita>('escrita');
 
 /** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
 export function adiantarTela(tela: TelaSobDemanda | undefined) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { armazenamento } from '../dados/armazenamento';
 import { abrirSala } from '../dados/colaboracao';
-import type { RoteiroNascendo } from '../dados/roteiroNascendo';
+import type { RoteiroNascendo } from '../dados/nascimentos';
 import { abrirRoteiro, marcaDeSalvo, type OpcoesDoRoteiroAberto } from '../dados/roteiroAberto';
 import type { Pessoa, Roteiro } from '../modelo/tipos';
 import { useAoMudar } from './aoVivo';
@@ -38,6 +38,8 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
 const semOuvir = () => () => {};
 /** O servidor já criou o roteiro (sem `nascendo`, já existia). */
 export const useNasceu = (nascendo: RoteiroNascendo | null) => useSyncExternalStore(nascendo?.ouvir ?? semOuvir, () => !nascendo || nascendo.ler() === 'nasceu');
+/** Por que o servidor recusou criar o roteiro; vazio sem recusa. */
+export const useRecusa = (nascendo: RoteiroNascendo | null) => useSyncExternalStore(nascendo?.ouvir ?? semOuvir, () => nascendo?.recusa() ?? '');
 
 export function useRoteiroAberto({ inicial, pessoa, comSala, nascendo = null, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, aoTrocar, editor: opcoesDoEditor }: Opcoes) {
   const [sala] = useState(() => nascendo?.sala ?? (comSala ? abrirSala(inicial.id, inicial.troca, inicial.atualizadoEm) : null));
