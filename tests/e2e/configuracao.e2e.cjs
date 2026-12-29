@@ -320,6 +320,9 @@ const colar = (entrada, texto) =>
   }, texto);
 const ordem = (p) => p.locator('.cfg-praca').evaluateAll((ls) => ls.map((l) => l.dataset.sigla));
 
+/** O nome de quem tem o foco dentro da página da Configuração; vazio, com o foco fora dela. */
+const focoNaPagina = (p) => p.evaluate(() => (document.activeElement?.closest('main.cfg') ? document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim() : ''));
+
 async function noComputador(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecar(app, { excecoes: false });
@@ -463,6 +466,8 @@ async function noComputador(navegador, url, app, tema) {
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   assert.equal(await p.locator('.cfg-modal').count(), 0);
   assert.equal(await barra(p), '');
+  await p.waitForTimeout(600);
+  assert.match(await focoNaPagina(p), /./, 'salvo, o foco fica na página, não cai no corpo');
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
   assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'IN']);
   assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP').regra, { onde: 'fim', palavras: ['SP', 'PAULISTA'] });
@@ -1632,6 +1637,8 @@ async function conexoes(navegador, url, app, teable, tema) {
   await trocar.click();
   await p.locator('.aviso', { hasText: 'Quadro trocado' }).waitFor();
   assert.equal(await dialogo.count(), 0);
+  await p.waitForTimeout(500);
+  assert.equal(await p.locator(`${CONEXOES} .cfg-con-l`, { hasText: 'Quadro do Trello' }).locator('.botao').evaluate((b) => b === document.activeElement), true, 'trocado o quadro, o foco volta ao "Trocar…" dele');
   // ligado de novo pelo nome: o quadro novo vale, e a IN, sem listas lá, vira exceção
   assert.equal(await resumo(p, CONEXOES), 'Trello: Arte · Promo 2027 · Teable: Base falsa');
   assert.equal(app.modulos().env.TRELLO_QUADRO, 'quadroNovo');
@@ -1647,6 +1654,20 @@ async function conexoes(navegador, url, app, teable, tema) {
   await p.locator(CONEXOES).waitFor();
   await semRolagemDeLado(p, `conexões ${nome}, quadro trocado`);
   await capturar(p, `43-quadro-trocado-${nome}`);
+  // o Trello cai na troca: o "Trocar…" desliga, e o foco vai ao título da página
+  await p.route('**/api/configuracao/trocar', async (r) => {
+    const secoes = await p.evaluate(() => fetch('/api/configuracao').then((x) => x.json()));
+    secoes.conexoes.trelloForaDoAr = { servico: 'trello', desde: new Date().toISOString() };
+    await r.fulfill({ json: secoes });
+  });
+  await p.locator(`${CONEXOES} .cfg-con-l`, { hasText: 'Quadro do Trello' }).locator('.botao').click();
+  await dialogo.locator('.cfg-escolher-conexao button').click();
+  await dialogo.locator('input').fill((await dialogo.locator('h2 em').textContent()).trim());
+  await trocar.click();
+  await dialogo.waitFor({ state: 'detached' });
+  await p.waitForTimeout(500);
+  assert.equal(await focoNaPagina(p), 'Sistema', 'com o "Trocar…" desligado, o foco vai ao título');
+  await p.unroute('**/api/configuracao/trocar');
 
   // o aviso no topo: o acervo sem a coluna complexidade (a gravação da complexidade não funciona)
   teable.faltando.ARTES_acervo = ['complexidade'];
@@ -3189,6 +3210,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     await capturar(p, `93-produtor-conferir-${nome}`);
     await p.locator('.cfg-modal .botao.primario', { hasText: 'Salvar' }).click();
     await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+    await p.waitForTimeout(600);
+    assert.equal(await focoNaPagina(p), 'Horário padrão de Manhã', 'salvo, o foco volta ao campo que mudou');
     // as outras páginas não abrem: o endereço do Sistema volta para a primeira dela (as Preferências)
     await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
     await p.locator('.cfg-cabeca h1', { hasText: 'Preferências' }).waitFor();

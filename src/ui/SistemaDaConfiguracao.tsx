@@ -15,7 +15,7 @@ import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useFocoNoDialogo } from './porCima';
-import { CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi, tituloParaOFoco } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -148,7 +148,9 @@ export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' |
   const [trocandoAgora, setTrocandoAgora] = useState(false);
   const atual = o === 'quadro' ? conexoes.quadro?.id : conexoes.base?.id;
   const janela = useRef<HTMLDivElement>(null);
-  useFocoNoDialogo(janela);
+  // o "Trocar…" desliga quando o serviço cai na troca: o foco vai ao título da página
+  const [origem] = useState(() => document.activeElement);
+  useFocoNoDialogo(janela, () => (origem?.isConnected && !origem.matches(':disabled') ? null : tituloParaOFoco()));
   useEffect(() => {
     (o === 'quadro' ? lerQuadrosDoTrello() : lerBasesDoTeable()).then(setOpcoes, (e) => setFalha(e instanceof Error ? e.message : String(e)));
   }, [o]);

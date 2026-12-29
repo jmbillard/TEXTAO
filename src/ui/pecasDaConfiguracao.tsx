@@ -193,20 +193,29 @@ export const COR_DA_OPCAO: Record<string, string> = { green: 'verde', yellow: 'a
 
 /* ---------- conferir e salvar ---------- */
 
+/** O título da página da Configuração, pronto para receber o foco quando não há mais aonde voltar. */
+export function tituloParaOFoco() {
+  const titulo = document.querySelector<HTMLElement>('main.cfg .titulo-da-pagina');
+  titulo?.setAttribute('tabindex', '-1');
+  return titulo;
+}
+
 export function DialogoDeConferir({
   conferencia,
   novas,
   voltar,
   salvar,
+  volta,
 }: {
   conferencia: { estado: 'conferindo' } | { estado: 'pronta'; r: ConferenciaDasPracas; salvando?: boolean };
   novas: string[];
   voltar: () => void;
   salvar: () => void;
+  /** acha quem recebe o foco ao fechar: a barra do "Conferir e salvar" sai com o diálogo aberto e volta outra */
+  volta?: () => HTMLElement | null;
 }) {
   const janela = useRef<HTMLDivElement>(null);
-  // a barra do "Conferir e salvar" sai com o diálogo aberto e volta outra
-  useFocoNoDialogo(janela, () => document.querySelector<HTMLElement>('.cfg-barra-salvar'));
+  useFocoNoDialogo(janela, volta);
   useEffect(() => {
     const salvando = conferencia.estado === 'pronta' && conferencia.salvando;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !salvando && voltar();

@@ -13,7 +13,7 @@ import { BotaoDeVoltar, FalhaDaLeitura } from './pecas';
 import { useIlhas } from './IlhasNosCadastros';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
-import { DialogoDeConferir, plural } from './pecasDaConfiguracao';
+import { DialogoDeConferir, plural, tituloParaOFoco } from './pecasDaConfiguracao';
 import { PaginaDaEdicao, PaginaDoDesign } from './PautaEEscalaDaConfiguracao';
 import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
@@ -167,6 +167,15 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLDivElement & HTMLElement>(null);
+  // para onde o foco vai ao fechar o Conferir: a barra; se ela não volta (salvou), o último controle mexido; se ele saiu
+  // com o editor da praça, o título da página
+  const mexido = useRef<HTMLElement | null>(null);
+  const depoisDeConferir = () => {
+    const barra = document.querySelector<HTMLElement>('.cfg-barra-salvar');
+    if (barra) return barra;
+    if (mexido.current?.isConnected && !mexido.current.closest('.cfg-editor, .cfg-praca.nova, [inert], :disabled')) return mexido.current;
+    return tituloParaOFoco();
+  };
   const vista = emPendencias ? 'pendencias' : noAndamento ? 'andamento' : doSistema ? doSistema : naGrafia ? 'grafia' : aberta;
   const paginaAntes = useRef(vista);
   useLayoutEffect(() => {
@@ -192,7 +201,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             {nasPendencias(contouAsPendencias)}
           </div>
         ) : !naLista && (
-        <main className="cfg" data-pagina={vista} ref={principal}>
+        <main className="cfg" data-pagina={vista} ref={principal} onFocus={(ev) => (mexido.current = ev.target)}>
           {celular && voltarALista}
           {noAndamento ? (
             <PaginaDoAndamento />
@@ -242,7 +251,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
           </button>
         </div>
       )}
-      {e.conferencia && <DialogoDeConferir conferencia={e.conferencia} novas={e.novas} voltar={() => e.setConferencia(null)} salvar={() => void e.salvar()} />}
+      {e.conferencia && <DialogoDeConferir conferencia={e.conferencia} novas={e.novas} voltar={() => e.setConferencia(null)} salvar={() => void e.salvar()} volta={depoisDeConferir} />}
     </div>
   );
 }
