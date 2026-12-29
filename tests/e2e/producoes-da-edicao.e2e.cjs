@@ -636,6 +636,157 @@ async function soQuemLevaMuda(navegador, url, api) {
   console.log('ok: solto sem a pessoa levar, o card não muda de etapa; levado até a borda, a tela rola e ele muda');
 }
 
+/** As claquetes a mais do `oLugarQueAPessoaLevou`: a Produzindo com fila, para a ordem e a rolagem. */
+const PROSAS = ['A', 'B', 'C', 'D'].map((l) => `Prosa ${l} ${diaMes(hoje)} SP`);
+
+/** O lugar em que o card cai é o que a pessoa levou, na coluna e na ordem: quem foi e voltou, mesmo perto da borda, não
+    muda nada; o vizinho que outra pessoa tira não muda a ordem; e quem já nasceu perto da borda consegue empurrar. */
+async function oLugarQueAPessoaLevou(navegador, url, api) {
+  const falhas = [];
+  let casos = 0;
+  const TELAS = [
+    ['390', 'dedo', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ['820', 'dedo', { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true }],
+    ['1440', 'mouse', {}],
+  ];
+  const funcoes = [['editor', PAULA], ['designer', DORA]].filter(([f]) => !process.env.FUNCAO || f === process.env.FUNCAO);
+  for (const [largura, tipo, contexto] of TELAS)
+    for (const [funcao, email] of funcoes)
+      for (const layout of ['kanban', 'lista']) {
+        for (const c of [SHOW, ...PROSAS]) await mudar(api, hoje, c, 'editando');
+        // sem subgrupo, a ordem na coluna é livre
+        const chave = funcao === 'editor' ? 'producoes.edicao' : 'producoes';
+        const semSubgrupo = { [`${chave}.quadro`]: { subgrupo: null, subgrupos: {}, ordem: {}, semSeparar: [] }, [`${chave}.ordemDosCards`]: {} };
+        assert.equal((await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify(semSubgrupo) })).status, 200);
+        const { ctx, p, erros } = await entrar(navegador, url, email, { ...contexto, funcao });
+        await escolherOLayout(p, layout);
+        await abrirAEntregue(p);
+        /** Outra pessoa muda a etapa do card, e a tela lê de novo (como ao voltar para a janela). */
+        const outraPessoa = async (nomes, etapa) => {
+          for (const nome of nomes) {
+            const claquete = [SHOW, ...PROSAS].find((c) => nome.startsWith(c.split(diaMes(hoje))[0]));
+            if (funcao === 'editor') await mudar(api, hoje, claquete, etapa === 'entrada' ? 'entrada' : 'editando');
+            else await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': DORA }, body: JSON.stringify({ producao: await cardDe(p, nome).getAttribute('data-producao'), etapa, arrasto: true }) });
+          }
+          const foi = etapa === 'entrada';
+          await p.evaluate(() => dispatchEvent(new Event('focus')));
+          await p.waitForFunction(([c, nomes, foi]) => { const la = [...document.querySelectorAll(`${c} .prod-claquete-texto`)].filter((e) => !e.closest('.saindo')).map((e) => e.textContent.trim()); return nomes.every((n) => la.includes(n) !== foi); }, [COLUNA('produzindo'), nomes, foi], { timeout: 15000 });
+        };
+        const original = p.viewportSize();
+        const naPilha = layout === 'lista' || largura === '390';
+        const escritas = [];
+        p.on('request', (r) => r.method() !== 'GET' && /producoes|pauta|preferencias/.test(r.url()) && escritas.push(new URL(r.url()).pathname));
+        const fila = () => naColuna(p, 'produzindo');
+        const rolagem = () => p.evaluate(() => Math.round(scrollY + document.querySelector('.quadro-grade').scrollTop));
+        const ponto = (nome) => cardDe(p, nome).evaluate((c) => { const b = c.querySelector('.barra-das-artes-trilho, .prod-leve-conta').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+        /** A borda de baixo que rola: a da janela ou a do quadro, a que vier antes. */
+        const oPe = () => p.evaluate(() => Math.min(innerHeight, Math.floor(document.querySelector('.quadro-grade').getBoundingClientRect().bottom)));
+        /** Põe o card no meio da tela ou, com a `folga`, a tantos px dessa borda. */
+        const por = async (nome, folga) => {
+          await p.setViewportSize(original);
+          await cardDe(p, nome).evaluate((c) => c.scrollIntoView({ block: 'center' }));
+          await p.waitForTimeout(300);
+          const a = await ponto(nome);
+          if (!folga) return a;
+          if (naPilha) await p.evaluate((dy) => scrollBy({ top: dy, behavior: 'instant' }), a.y - original.height + folga);
+          // o quadro acompanha a altura da janela só depois de o conteúdo deixar de caber
+          else for (let i = 0; i < 8; i++) {
+            const sobra = (await oPe()) - (await ponto(nome)).y - folga;
+            if (Math.abs(sobra) < 1.5) break;
+            await p.setViewportSize({ width: original.width, height: Math.round(p.viewportSize().height - sobra) });
+            await p.waitForTimeout(200);
+          }
+          await p.waitForTimeout(350);
+          return ponto(nome);
+        };
+        if (naPilha) await p.addStyleTag({ content: 'body { padding-block: 1300px !important; }' });
+        const conferir = async (onde, antes, nota = '') => {
+          casos++;
+          const depois = await fila();
+          if (JSON.stringify(depois) === JSON.stringify(antes) && !escritas.length) return;
+          falhas.push(`${largura} ${tipo} ${funcao} ${layout}: ${onde}: ${antes} → ${depois} ${escritas} ${nota}`);
+          // desfaz, para o próximo caso partir da mesma fila
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click({ timeout: 3000 }).catch(() => {});
+          await p.waitForTimeout(500);
+        };
+        const pes = [];
+
+        // foi e voltou, a 16 px do pé, com o último da Produzindo (embaixo dele, a Entregue)
+        let antes = await fila();
+        let a = await por(antes.at(-1), 16);
+        pes.push((await oPe()) - a.y);
+        escritas.length = 0;
+        let d = await ponteiroPeloCdp(p, tipo);
+        await d.levantar(a.x, a.y);
+        await d.andar(a.x, a.y - 40, 5);
+        await p.waitForTimeout(200);
+        await d.andar(a.x, a.y, 5);
+        await p.waitForTimeout(500);
+        await d.soltar();
+        await conferir('subiu 40 px, voltou e esperou', antes);
+
+        // a 14 px do pé, empurrar até a borda rola a tela; de volta ao ponto, soltar não muda nada
+        antes = await fila();
+        a = await por(antes[1], 14);
+        const pe = await oPe();
+        pes.push(pe - a.y);
+        escritas.length = 0;
+        d = await ponteiroPeloCdp(p, tipo);
+        await d.levantar(a.x, a.y);
+        const parada = await rolagem();
+        await d.andar(a.x, pe - 2, 4);
+        await p.waitForTimeout(900);
+        const rolou = (await rolagem()) - parada;
+        if (rolou <= 0) falhas.push(`${largura} ${tipo} ${funcao} ${layout}: a ${Math.round(pe - a.y)} px do pé, empurrar não rola`);
+        await d.andar(a.x, a.y, 3);
+        await d.soltar();
+        await conferir('empurrou, a tela rolou e voltou ao ponto', antes, `rolou ${rolou}`);
+        assert.ok(pes.every((x) => x > 8 && x < 20), `${largura} ${funcao} ${layout}: o card perto do pé (${pes})`);
+
+        // 15 px de lado, e outra pessoa tira os dois de cima
+        antes = await fila();
+        const prosaC = antes.findIndex((nome) => nome.startsWith('Prosa C'));
+        a = await por(antes[prosaC]);
+        escritas.length = 0;
+        d = await ponteiroPeloCdp(p, tipo);
+        await d.levantar(a.x, a.y);
+        await d.andar(a.x + 15, a.y, 3);
+        const deCima = antes.slice(prosaC - 2, prosaC);
+        await outraPessoa(deCima, 'entrada');
+        await p.waitForTimeout(600);
+        await d.soltar();
+        await conferir('outra pessoa tirou os dois de cima', antes.filter((nome) => !deCima.includes(nome)));
+        await outraPessoa(deCima, 'produzindo');
+
+        if (tipo === 'mouse' && funcao === 'editor' && layout === 'kanban') {
+          // a roda, girada com o card no ar, tira a proteção: solto sem andar, ele cai onde a coluna parou
+          await p.setViewportSize({ width: original.width, height: 480 });
+          antes = await fila();
+          await p.evaluate(() => document.querySelector('.quadro-grade').scrollTo(0, 0));
+          await p.waitForTimeout(500);
+          a = await ponto(antes[0]);
+          await p.mouse.move(a.x, a.y);
+          await p.mouse.down();
+          await p.mouse.move(a.x + 8, a.y, { steps: 2 });
+          await p.mouse.move(a.x, a.y, { steps: 2 });
+          await p.mouse.wheel(0, 260);
+          await p.waitForTimeout(700);
+          await p.mouse.up();
+          await p.waitForTimeout(700);
+          casos++;
+          const depois = await fila();
+          if (JSON.stringify(depois) === JSON.stringify(antes)) falhas.push(`${largura} ${tipo} ${funcao} ${layout}: a roda rolou a coluna, e o card não foi junto`);
+        }
+        assert.deepEqual(erros, []);
+        await p.setViewportSize(original);
+        await escolherOLayout(p, 'kanban');
+        await ctx.close();
+      }
+  console.log('    ', casos, 'casos;', falhas.length ? `falhas:\n${falhas.join('\n')}` : 'nenhuma falha');
+  assert.deepEqual(falhas, []);
+  console.log('ok: o card cai no lugar que a pessoa levou, na coluna e na ordem, e perto da borda dá para empurrar a tela');
+}
+
 /** O card da pessoa se destaca do comum e do prioritário (#171), igual na edição e nas Produções da arte. */
 async function oSeuCard(navegador, url) {
   const visto = {};
@@ -842,13 +993,14 @@ async function asFotosDo302(navegador, url, db, api) {
   console.log('ok: as capturas do #302 em', PASTA);
 }
 
-async function principal() {
+/** O servidor de teste, com as claquetes a mais (`outras`) na pauta da Carla e na arte. */
+async function servidor(outras = []) {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const registros = {
-    EDICAO_producao: PAUTA,
-    ARTE_producao: ARTE,
+    EDICAO_producao: [...PAUTA, ...outras.map((c, i) => naPauta(`recPtMais${i}`, c, 'Carla', hoje))],
+    ARTE_producao: [...ARTE, ...outras.map((c, i) => arte(`recArMais${i}`, c))],
     editores: [{ id: 'recEdCarla', fields: { editor: 'Carla Duarte', email: CARLA } }, { id: 'recEdPaula', fields: { editor: 'Paula Prado', email: PAULA } }],
     KEY_editores: [],
     designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: DORA, status: 'ativo' } }],
@@ -871,14 +1023,27 @@ async function principal() {
   for (const email of [CHEFE, CARLA, PAULA, DORA, RENATA, SOLTO]) await como(email)('/eu/tour', { method: 'POST' });
   // a Cozinha de ontem, editada pela Carla (o "Entregar" do #233)
   assert.equal((await como(CARLA)('/pauta/editada', { method: 'POST', body: JSON.stringify({ dia: ontem, claquete: COZINHA, estado: 'editada' }) })).status, 200);
+  return s;
+}
 
+async function principal() {
+  const s = await servidor();
   const navegador = await chromium.launch();
   let falhou = false;
+  const comFila = async () => {
+    const outro = await servidor(PROSAS);
+    try {
+      await oLugarQueAPessoaLevou(navegador, outro.url, outro.api);
+    } finally {
+      await outro.descer();
+    }
+  };
   try {
-    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar
+    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar; SO=lugar, só o lugar
     if (process.env.SO === 'fotos302') await asFotosDo302(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'dedo') await oDedo(navegador, s.url, s.api);
     else if (process.env.SO === 'levar') await soQuemLevaMuda(navegador, s.url, s.api);
+    else if (process.env.SO === 'lugar') await comFila();
     else {
       await aEditora(navegador, s.url, s.api);
       await asPrioridades(navegador, s.url);
@@ -887,6 +1052,7 @@ async function principal() {
       await oCelularIgualAoDoDesign(navegador, s.url);
       await oDedo(navegador, s.url, s.api);
       await soQuemLevaMuda(navegador, s.url, s.api);
+      await comFila();
       await oSeuCard(navegador, s.url);
       await oPeDoCard(navegador, s.url, s.api);
       await asPracasDeCadaUm(navegador, s.url);

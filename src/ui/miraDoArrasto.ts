@@ -33,6 +33,8 @@ export interface Ponto {
 export interface LugarNoQuadro {
   k: string;
   antes: string | null;
+  /** aquele card e os de depois dele: se ele sair da coluna com o card no ar, vale o seguinte */
+  seguem?: string[];
 }
 /** O que o sinal mostra; null sem ele. */
 export interface Sinal {

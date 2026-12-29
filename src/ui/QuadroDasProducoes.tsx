@@ -37,8 +37,6 @@ import './quadroDasProducoes.css';
 
 /** No toque, quanto segurar até o card subir (ms). */
 const TOQUE_LONGO = 400;
-/** Quanto a rolagem da roda do mouse segue depois do último giro (ms). */
-const RODA = 400;
 /** Quanto o card no ar fica sobre a coluna recolhida antes de ela abrir (ms). */
 const ABRE_NO_ARRASTO = 350;
 const NO_CELULAR_EM_PE = '(max-width: 600px) and (orientation: portrait)';
@@ -108,7 +106,7 @@ interface NoAr {
   dy: number;
   largura: number;
   /** a coluna embaixo e, sem subgrupo, o card antes do qual ele cai (null: no fim) */
-  sobre: { k: string; resultado: ResultadoDoArrasto; antes: string | null } | null;
+  sobre: (LugarNoQuadro & { resultado: ResultadoDoArrasto }) | null;
   /** o card de depois dele na coluna, para saber quando a vaga é o lugar de onde ele saiu */
   casa: { antes: string | null };
   /** o arrasto pode juntar (o computador e o tablet) */
@@ -117,6 +115,11 @@ interface NoAr {
 
 /** Por onde o card foi pego: dali ele encolhe na etiqueta do Juntar e cresce de volta (#608). */
 const doPonteiro = (p: Ponto) => ({ ['--pegou-x' as string]: `${p.x}px`, ['--pegou-y' as string]: `${p.y}px` });
+
+/** O lugar escrito, para comparar um com o outro. */
+const chaveDe = (l: LugarNoQuadro | null) => l && `${l.k}|${l.antes ?? ''}`;
+/** O card antes do qual o lugar fica agora: o escolhido ou, se ele saiu da coluna no meio do arrasto, o seguinte. */
+const antesAgora = (l: LugarNoQuadro, ids: readonly string[]) => (l.antes === null ? null : ([l.antes, ...(l.seguem ?? [])].find((id) => ids.includes(id)) ?? null));
 
 const CHEGADA = '^';
 const ehChegada = (id: string) => id.endsWith(CHEGADA);
@@ -532,18 +535,19 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const mudarEscolha = (mudanca: Partial<EscolhaDoQuadro>, guardar = true) => p.mudarEscolha({ ...escolha, ...mudanca }, guardar);
 
   // a coluna e o lugar embaixo do ponteiro
-  const embaixo = (x: number, y: number, c: CardDaProducao) => {
+  const embaixo = (x: number, y: number, c: CardDaProducao): LugarNoQuadro | null => {
     const col = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-alvo]');
     const k = col?.dataset.alvo;
     if (!col || !k) return null;
     const lista = [...col.querySelectorAll<HTMLElement>('.quadro-lugar[data-de]')].filter((el) => el.dataset.de !== c.id);
-    const depois = lista.find((el) => {
+    const i = lista.findIndex((el) => {
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2 > y;
     });
+    const seguem = i < 0 ? [] : lista.slice(i).map((el) => el.dataset.de!);
     // a coluna recolhida não tem os cards montados: o largado nela vai para o começo
     const semCards = !lista.length && col.hasAttribute('data-recolhida');
-    return { k, antes: depois?.dataset.de ?? (semCards ? (listas.current.get(k)?.find((id) => id !== c.id) ?? null) : null) };
+    return { k, antes: seguem[0] ?? (semCards ? (listas.current.get(k)?.find((id) => id !== c.id) ?? null) : null), seguem };
   };
   const resultadoDe = (c: CardDaProducao, de: string, em: { k: string }): ResultadoDoArrasto => {
     const origem = lugares.current.get(de);
@@ -589,9 +593,11 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     let ultimo = { x: x0, y: y0 };
     const travaToque = (ev: TouchEvent) => ev.preventDefault();
     const pegou = { x: x0 - r.left, y: y0 - r.top };
-    const casa = { k: de, antes: embaixo(x0, r.top + r.height / 2, c)?.antes ?? null };
+    const daCasa = embaixo(x0, r.top + r.height / 2, c);
+    const casa: LugarNoQuadro = { k: de, antes: daCasa?.antes ?? null, seguem: daCasa?.seguem };
     let vaga: LugarNoQuadro | null = casa;
-    const levada = criarLevada({ subiuEm: { x: x0, y: y0 }, coluna: de, sob: (p) => document.elementFromPoint(p.x, p.y)?.closest<HTMLElement>('[data-alvo]')?.dataset.alvo ?? null });
+    const grade = quadro.current!.getBoundingClientRect();
+    const levada = criarLevada({ subiuEm: { x: x0, y: y0 }, lugar: chaveDe(casa), area: { cima: Math.max(0, grade.top), baixo: Math.min(innerHeight, grade.bottom), esquerda: grade.left, direita: grade.right }, sob: (p) => chaveDe(embaixo(p.x, p.y, c)) });
     /** O lugar até onde a pessoa levou o card; sem a mira, a vaga abre com o ponteiro andando. */
     const levadoAte = (p: Ponto) => (vaga = levada.noMesmoPonto(p) ? casa : levada.foi(p) ? embaixo(p.x, p.y, c) : vaga);
     const { juntar } = agora.current;
@@ -617,12 +623,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             },
           })
         : null;
-    let rodaEm = -Infinity;
-    const aRoda = () => (rodaEm = performance.now());
+    const aRoda = () => subiu && levada.girouARoda();
     const aoRolar = () => {
       if (!subiu) return;
-      const pelaRoda = performance.now() - rodaEm < RODA;
-      if (pelaRoda) levada.rolouPelaPessoa();
+      const pelaRoda = levada.rolou();
       if (mira) mira.rolou();
       else if (pelaRoda) atualizar();
     };
@@ -636,7 +640,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       mira?.mover(ultimo);
       if (!subiu) return;
       const em = mira ? vaga : levadoAte(ultimo);
-      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) }, casa, junta: !!mira };
+      const novo: NoAr = { c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { ...em, resultado: resultadoDe(c, de, em) }, casa, junta: !!mira };
       // enquanto ele passa sobre o mesmo lugar, só o card no ar anda: o quadro não redesenha a cada passo do ponteiro
       if (voando && fantasmaNoAr.current && JSON.stringify(voando.sobre) === JSON.stringify(novo.sobre)) {
         Object.assign(voando, { x: novo.x, y: novo.y });
@@ -682,7 +686,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       if (ultimo.y > innerHeight - 40 && levada.rumoA('baixo')) scrollBy(0, 18);
       else if (ultimo.y < 40 && levada.rumoA('cima')) scrollBy(0, -18);
       if (q?.scrollLeft === antesX && q?.scrollTop === antesTopo && scrollY === antesY) return;
-      levada.rolouPelaPessoa();
+      levada.rolouPelaBorda();
       if (!mira) atualizar();
     }, 30);
     const largar = () => {
@@ -744,7 +748,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const encolhido = !!mira?.encolhido();
       const cai = ev.type === 'pointercancel' ? null : mira ? mira.soltar(ponto) : levadoAte(ponto);
       // no lugar de onde saiu, nada muda, nem a ordem guardada
-      const em = cai?.k === casa.k && cai.antes === casa.antes ? null : cai;
+      const antesEm = (l: LugarNoQuadro) => antesAgora(l, listas.current.get(l.k) ?? []);
+      const emCasa = cai?.k === casa.k && (cai.antes === casa.antes || antesEm(cai) === antesEm(casa));
+      const em = cai && !emCasa ? { k: cai.k, antes: antesEm(cai) } : null;
       largar();
       depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
@@ -913,7 +919,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     let corpo: ReactNode;
     if (!subgrupo) {
       const ids = livre.map((c) => c.id);
-      const naTela = chegaAqui ? comOCardAntes(ids, chegaAqui.id, sobre!.antes).map((id) => (id === chegaAqui.id ? chegaAqui : livre.find((c) => c.id === id)!)) : livre;
+      const naTela = chegaAqui ? comOCardAntes(ids, chegaAqui.id, antesAgora(sobre!, ids)).map((id) => (id === chegaAqui.id ? chegaAqui : livre.find((c) => c.id === id)!)) : livre;
       corpo = naTela.length ? cards(k, blocos(naTela), sigla, misturada) : null;
     } else {
       const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;

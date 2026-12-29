@@ -200,9 +200,9 @@ Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje,
 
 ## O arrasto que não leva
 
-- [ ] Só muda de etapa ou de ordem o card que a pessoa levou, no dedo, na caneta e no mouse, no Kanban e na Lista. Solto onde subiu, nada muda, também perto da borda da tela (29/12/2026).
-- [ ] Ao levantar, o lugar do card fica do tamanho dele: as colunas não andam. A coluna que chega sozinha embaixo do ponteiro parado (o Tempo real) não recebe o card.
-- [ ] A tela só rola sozinha quando o card foi levado na direção da borda.
+- [ ] Só muda de etapa ou de ordem o card que a pessoa levou, no dedo, na caneta e no mouse, no Kanban e na Lista. Solto a até 10 px de onde subiu, nada muda, mesmo que a tela tenha rolado pela borda (29/12/2026). Só a roda do mouse, girada com o card no ar, tira essa proteção.
+- [ ] Ao levantar, o lugar do card fica do tamanho dele: as colunas não andam. A coluna que chega sozinha embaixo do ponteiro parado (o Tempo real) não recebe o card, e o vizinho que entra ou sai sozinho não muda a ordem: vale o lugar que a pessoa levou.
+- [ ] A tela só rola sozinha quando o ponteiro está, na direção da borda, a 24 px ou mais de onde o card subiu. O card que subiu já perto da borda precisa de metade do espaço que restava até ela. Quem foi e voltou não faz a tela rolar.
 
 ## Produções da edição
 

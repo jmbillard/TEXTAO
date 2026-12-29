@@ -1,73 +1,129 @@
 import { describe, expect, it, vi } from 'vitest';
 import { criarLevada } from '../src/ui/levarOCard';
 
-/* Quem levou o card no ar: a pessoa ou a tela. As colunas são faixas da altura, que a "tela" muda no meio do gesto. */
-const naTela = (alturaDaPrimeira: number) => {
-  const tela = { corte: alturaDaPrimeira };
-  const levada = criarLevada({ subiuEm: { x: 50, y: 180 }, coluna: 'produzindo', sob: (p) => (p.x < 0 ? null : p.y < tela.corte ? 'produzindo' : 'entregue') });
+/* Quem levou o item no ar: a pessoa ou a tela. Os lugares são faixas da altura, que a "tela" muda no meio do gesto. O
+   item sobe em (50, 180) numa janela de 300 por 220: sobram 40 px até o pé, 180 até o topo e 50 até a esquerda. */
+const SUBIU = { x: 50, y: 180 };
+const naTela = (corte = 200, subiuEm = SUBIU) => {
+  const tela = { corte };
+  const levada = criarLevada({ subiuEm, lugar: 'produzindo|c', area: { cima: 0, baixo: 220, esquerda: 0, direita: 300 }, sob: (p) => (p.x < 0 ? null : p.y < tela.corte ? 'produzindo|c' : 'entregue|') });
   return { tela, levada };
 };
 
-describe('quem levou o card', () => {
-  it('a pessoa atravessa a divisa: a coluna nova vale na hora', () => {
-    const { levada } = naTela(200);
+describe('quem levou o item', () => {
+  it('a pessoa atravessa a divisa: o lugar novo vale na hora', () => {
+    const { levada } = naTela();
     expect(levada.foi({ x: 50, y: 195 })).toBe(true);
     expect(levada.foi({ x: 50, y: 204 })).toBe(true);
     expect(levada.foi({ x: 50, y: 204 })).toBe(true);
   });
 
-  it('a coluna que chega embaixo do ponteiro parado não vale, nem com o tremor', () => {
-    const { tela, levada } = naTela(200);
+  it('o lugar que chega embaixo do ponteiro parado não vale, nem com o tremor', () => {
+    const { tela, levada } = naTela();
     tela.corte = 100;
     expect(levada.foi({ x: 50, y: 180 })).toBe(false);
     expect(levada.foi({ x: 56, y: 194 })).toBe(false);
     // solto onde está, sem andar de novo
     expect(levada.foi({ x: 56, y: 194 })).toBe(false);
-    // andou de propósito dentro dela: vale
+    // andou de propósito dentro dele: vale
     expect(levada.foi({ x: 56, y: 210 })).toBe(true);
   });
 
-  it('a tela volta ao que era: a coluna de onde ele saiu vale de novo', () => {
-    const { tela, levada } = naTela(200);
+  it('vale para o lugar dentro da coluna: o vizinho que sai sozinho não muda a ordem', () => {
+    const fila = ['a', 'b', 'd', 'e'];
+    const antes = (y: number) => `produzindo|${fila.find((_, i) => i * 50 + 25 > y) ?? ''}`;
+    const levada = criarLevada({ subiuEm: { x: 50, y: 110 }, lugar: 'produzindo|d', area: { cima: 0, baixo: 800, esquerda: 0, direita: 300 }, sob: (p) => antes(p.y) });
+    expect(levada.foi({ x: 65, y: 110 })).toBe(true);
+    fila.splice(0, 2);
+    expect(antes(110)).toBe('produzindo|');
+    expect(levada.foi({ x: 65, y: 110 })).toBe(false);
+  });
+
+  it('a tela volta ao que era: o lugar de onde ele saiu vale de novo', () => {
+    const { tela, levada } = naTela();
     tela.corte = 100;
     levada.foi({ x: 52, y: 182 });
     tela.corte = 200;
     expect(levada.foi({ x: 52, y: 182 })).toBe(true);
   });
 
-  it('a rolagem que a pessoa pediu vale com o ponteiro parado', () => {
-    const { tela, levada } = naTela(200);
-    tela.corte = 100;
-    levada.rolouPelaPessoa();
-    expect(levada.foi({ x: 50, y: 180 })).toBe(true);
-    expect(levada.noMesmoPonto({ x: 50, y: 180 })).toBe(false);
-  });
-
-  it('o mesmo ponto é até 10 px de onde o card subiu', () => {
-    const { levada } = naTela(200);
+  it('o mesmo ponto é até 10 px de onde o item subiu', () => {
+    const { levada } = naTela();
     expect(levada.noMesmoPonto({ x: 56, y: 186 })).toBe(true);
     expect(levada.noMesmoPonto({ x: 50, y: 195 })).toBe(false);
   });
+});
 
-  it('a borda só rola a tela quando o card foi levado na direção dela', () => {
-    const { levada } = naTela(200);
-    expect(levada.rumoA('baixo')).toBe(false);
-    levada.foi({ x: 50, y: 194 });
-    expect(levada.rumoA('baixo')).toBe(false);
-    levada.foi({ x: 50, y: 210 });
-    expect(levada.rumoA('baixo')).toBe(true);
+describe('a tela que rola com o item no ar', () => {
+  it('pela borda: vale o que ficou embaixo do ponteiro, mas o ponto de onde ele subiu continua sem mudar nada', () => {
+    const { tela, levada } = naTela();
+    levada.foi({ x: 50, y: 206 });
+    tela.corte = 100;
+    levada.rolouPelaBorda();
+    expect(levada.foi({ x: 50, y: 206 })).toBe(true);
+    expect(levada.noMesmoPonto({ x: 50, y: 206 })).toBe(false);
+    expect(levada.noMesmoPonto({ x: 50, y: 184 })).toBe(true);
+  });
+
+  it('pela roda, girada com o item no ar: vale o que ficou embaixo, também no ponto de onde ele subiu', () => {
+    const { tela, levada } = naTela();
+    levada.girouARoda();
+    tela.corte = 100;
+    expect(levada.rolou()).toBe(true);
+    expect(levada.foi(SUBIU)).toBe(true);
+    expect(levada.noMesmoPonto(SUBIU)).toBe(false);
+  });
+
+  it('por outro motivo (a tela que se arruma, a roda de antes), a proteção fica', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const { tela, levada } = naTela();
+    tela.corte = 100;
+    expect(levada.rolou()).toBe(false);
+    levada.girouARoda();
+    vi.advanceTimersByTime(600);
+    expect(levada.rolou()).toBe(false);
+    expect(levada.noMesmoPonto(SUBIU)).toBe(true);
+    expect(levada.foi(SUBIU)).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe('a borda que rola a tela', () => {
+  it('só rola na direção em que o item foi levado', () => {
+    const { levada } = naTela();
     expect(levada.rumoA('cima')).toBe(false);
+    levada.foi({ x: 50, y: 160 });
+    expect(levada.rumoA('cima')).toBe(false);
+    levada.foi({ x: 50, y: 150 });
+    expect(levada.rumoA('cima')).toBe(true);
+    expect(levada.rumoA('baixo')).toBe(false);
     expect(levada.rumoA('direita')).toBe(false);
   });
 
-  it('foi e voltou para perto de onde subiu: a borda espera um pouco antes de rolar', () => {
+  it('conta de onde ele subiu até onde está agora: quem foi e voltou não levou', () => {
     vi.useFakeTimers({ toFake: ['performance'] });
-    const { levada } = naTela(200);
+    const { levada } = naTela();
     levada.foi({ x: 50, y: 140 });
     levada.foi({ x: 50, y: 182 });
     expect(levada.rumoA('baixo')).toBe(false);
-    vi.advanceTimersByTime(450);
-    expect(levada.rumoA('baixo')).toBe(true);
+    vi.advanceTimersByTime(5000);
+    expect(levada.rumoA('baixo')).toBe(false);
     vi.useRealTimers();
+  });
+
+  it('perto da borda, basta metade do espaço que restava até ela', () => {
+    // a 14 px do pé
+    const { levada } = naTela(400, { x: 50, y: 206 });
+    expect(levada.rumoA('baixo')).toBe(false);
+    levada.foi({ x: 50, y: 212 });
+    expect(levada.rumoA('baixo')).toBe(false);
+    levada.foi({ x: 50, y: 213 });
+    expect(levada.rumoA('baixo')).toBe(true);
+  });
+
+  it('encostado na borda, parado não rola', () => {
+    const { levada } = naTela(400, { x: 0, y: 220 });
+    expect(levada.rumoA('baixo')).toBe(false);
+    expect(levada.rumoA('esquerda')).toBe(false);
   });
 });
