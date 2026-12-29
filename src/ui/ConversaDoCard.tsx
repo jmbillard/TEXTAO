@@ -457,7 +457,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
                 pessoas={pessoas}
                 rotulo="Comentar"
                 dica="Comentar…"
-                rascunho={String(conversa.producao)}
+                rascunho={conversa.producao}
                 enviar={async (t) => {
                   await conversa.comentar(t, undefined, paraMandar.ids);
                   paraMandar.limpar();
