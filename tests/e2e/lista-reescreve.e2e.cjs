@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirOQueEstaRecolhido } = require('./chegar.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -264,6 +265,9 @@ async function naRevisao(navegador, s, { tema, celular }) {
 /** Abre o card de uma claquete nas Produções. */
 async function abrirOCard(p, claquete) {
   const c = p.locator('.prod-card', { hasText: claquete }).first();
+  // a data da claquete é fixa e já passou: na Produzindo, ela mora nos "dias anteriores", recolhidos
+  await p.locator('.quadro-coluna').first().waitFor({ timeout: 30000 });
+  await abrirOQueEstaRecolhido(p, c);
   await c.waitFor({ timeout: 30000 });
   await c.scrollIntoViewIfNeeded();
   await c.locator('.prod-claquete').first().click();

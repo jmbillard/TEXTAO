@@ -1958,11 +1958,11 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal((await card.locator('.cda-base .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
         assert.equal((await card.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
         assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
-        // #459: as colunas CPX e IA nos dois cards; no do editor, o fogo só para ler (na arte, o Show da Tarde já foi
-        // entregue, e o fogo do entregue também não sobe)
+        // #459: as colunas CPX e IA nos dois cards; no do editor, o fogo só para ler; no do designer ele muda também
+        // depois da entrega (o Show da Tarde já foi entregue)
         assert.ok((await card.locator('.cu-secao[data-secao="artes"] .cx').count()) > 0, `${nome}: o fogo nos dois cards`);
         assert.equal((await card.locator('.cu-status').first().textContent()).trim(), funcao === 'editor' ? 'Entrada' : 'Entregue', `${nome}: a etapa de cada função`);
-        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').first().isDisabled(), true, `${nome}: o fogo não sobe no editor nem no entregue`);
+        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').first().isDisabled(), funcao === 'editor', `${nome}: o fogo só para ler no editor, e aberto ao designer também no entregue`);
         assert.equal((await itensDoMenuDoCard(card)).filter((i) => /Trello/.test(i.nome)).length, funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte (no menu "…")`);
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
         assert.equal(await card.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
