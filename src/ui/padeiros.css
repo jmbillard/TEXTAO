@@ -30,7 +30,8 @@
   .escolha-pad { flex: 1 1 100%; }
 }
 
-/* na página da Configuração (#603): o painel da chave desce com a página, sem grudar, e vem depois da lista */
-.cfg-padeiros > .form-cad { position: static; order: 0; }
-.cfg-padeiros .lista-cad { overflow: hidden; min-width: 0; }
-.cfg-padeiros .lista-cad > .vaga-y:first-child .item-cad { border-top: 0; }
+/* na página da Configuração (#603): as linhas no cartão, sem caixa dentro dele */
+.cfg-padeiros-lista .item-cad { padding-inline: 0; }
+.cfg-padeiros-lista .cad-vazio { padding: 0; }
+.cfg-padeiros-lista > .vaga-y:first-child .item-cad { border-top: 0; }
+.cfg-padeiros-lista .pad-novo { padding-inline: 10px; border-radius: 10px; }

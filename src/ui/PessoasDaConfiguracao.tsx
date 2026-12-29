@@ -12,11 +12,12 @@ import { TabelaDosPapeis } from './PapeisDaConfiguracao';
 import { AbaDosCadastros } from './CadastrosDaEquipe';
 import { noPe } from './noPe';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
-import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural, quebraNoArroba } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { comHoraCurta } from '../modelo/prazo';
 import './configuracao.css';
 
 /* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaDaLista, com o
@@ -37,7 +38,7 @@ import './configuracao.css';
 const naChaveMestra = () => (ehDemonstracao() ? 'na chave-mestra' : 'no CADASTRO_ADMINS do Portainer');
 const ajudaDasPessoas = () =>
   `Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Quem está ${naChaveMestra()} é sempre administrador${ehDemonstracao() ? '' : ' (chave-mestra)'}, ninguém muda o próprio papel e sempre sobra um administrador.`;
-const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const quando = (iso: string) => (iso ? comHoraCurta(new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })) : '');
 const diaCurto = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 const iniciaisDe = (nome: string) =>
   nome
@@ -55,7 +56,7 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
   const { pessoas } = e;
   const [aba, setAba] = useState<'pessoas' | 'papeis' | 'cadastros'>('pessoas');
   const [busca, setBusca] = useBuscaDaTela();
-  const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo !== 'ignorada').length;
+  const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo === 'comPapel').length;
   const nPapeis = pessoas?.papeis?.length ?? 0;
   // o número da aba Cadastros: o que o servidor contou, e o que a aba conta depois de cada mudança
   const [contados, setContados] = useState<number | null>(null);
@@ -340,7 +341,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
   };
 
   const chip = (ativo: boolean, rotulo: string, n: number | null, aoClicar: () => void, chave: string) => (
-    <PilulaDeFiltro key={chave} ligado={ativo} n={n} alternar={aoClicar}>
+    <PilulaDeFiltro key={chave} ligado={ativo} n={n} alternar={aoClicar} semTirar={chave === 'todos' || chave === 'qualquer'}>
       {rotulo}
     </PilulaDeFiltro>
   );
@@ -355,7 +356,6 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
       titulo="Quem usa o PROMeiro"
       conta={{ n: comPapel.length, rotulo: plural(comPapel.length, 'pessoa', 'pessoas') }}
       ajuda={ajudaDasPessoas()}
-      resumo="uma pessoa, um papel e as praças em que ele vale"
       mudaNoComputador
       extra={
         podeMudar && (
@@ -377,7 +377,6 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
           <div className="cfg-precisa" role="region" aria-label="Precisa de você">
             <div className="cfg-precisa-topo">
               <h2>Precisa de você</h2>
-              <span>só aparece aqui quem espera</span>
             </div>
             <ul className="cfg-precisa-lista">
               <Vagas como="li" itens={precisa} chave={(it) => (it.tipo === 'pessoa' ? it.p.email : it.tipo === 'mistura' ? `mistura:${it.p.email}` : it.x.chave)}>
@@ -437,7 +436,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
                   )}
                   <span role="cell" className="c-nome">
                     <b className={p.entrouEm ? 'entrou' : 'ainda-nao'} title={p.entrouEm ? undefined : 'ainda não entrou no PROMeiro'}>
-                      {nomeDe(p)}
+                      {quebraNoArroba(nomeDe(p))}
                     </b>
                     {p.eu && <span className="cfg-selo-voce">você</span>}
                     {p.mestra && (

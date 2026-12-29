@@ -6,8 +6,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { acharBolinhasSemNome, acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharTamanhosDeBolinhaPorFora, acharTextoForaDaBolinha, acharTokensRepetidos, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
-import { BANCO_NA_TELA_CONHECIDO, CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+import { acharBolinhasSemNome, acharEscolhasAMao, acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharTamanhosDeBolinhaPorFora, acharTextoForaDaBolinha, acharTokensRepetidos, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { BANCO_NA_TELA_CONHECIDO, CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, ESCOLHAS_A_MAO_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
 const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
@@ -83,6 +83,24 @@ describe('as regras de UI (#447)', () => {
     const naMono = DO_APP.filter((s) => regras.some((r) => r.seletor === s && r.corpo.includes('var(--mono)')));
     expect(naMono).toEqual([]);
     expect(DO_APP.filter((s) => !regras.some((r) => r.seletor === s && r.corpo.includes('var(--sans)')))).toEqual([]);
+  });
+
+  it('nenhum número de issue no texto da tela', () => {
+    const fontes = [...todos.filter((f) => !f.nome.includes('/vitrine/')), { nome: 'src/modelo/papeis.ts', conteudo: readFileSync(join(RAIZ, 'src', 'modelo', 'papeis.ts'), 'utf8') }].filter((f) => /\.tsx?$/.test(f.nome));
+    // os comentários saem (eles citam issues à vontade), sem mexer no número das linhas
+    const semNotas = (c: string) => c.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const achados = fontes.flatMap((f) => semNotas(f.conteudo).split('\n').flatMap((linha, i) => (/\(#\d{2,4}\)/.test(linha) ? [`${f.nome}:${i + 1}`] : [])));
+    expect(achados).toEqual([]);
+  });
+
+  it('a escolha de uma não é uma fila de botões de texto feita à mão', () => {
+    const achados = arquivos.flatMap((f) => acharEscolhasAMao(f.nome, f.conteudo));
+    expect(novos(achados, ESCOLHAS_A_MAO_CONHECIDAS), 'até 3 opções, o SeletorComIcones; com mais, a EscolhaNoBalao').toEqual([]);
+  });
+
+  it('acha a escolha feita à mão com os atributos em qualquer ordem e com outras classes', () => {
+    const linhas = ['<span role="radiogroup" className="grande cats">', '<div className={`cfg-editor-onde ${x}`} aria-label="x" role="radiogroup">', '<div role="radiogroup" className="catsx">'];
+    expect(acharEscolhasAMao('a.tsx', linhas.join('\n')).map((a) => a.linha)).toEqual([1, 2]);
   });
 
   it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {

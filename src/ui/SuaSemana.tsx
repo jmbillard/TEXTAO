@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { somarDias } from '../modelo/agendaDeFilmes';
+import { horaCurta, horasNoCelular } from '../modelo/prazo';
 import { DIAS_DA_SUA_SEMANA, diasDaSuaSemana, folgasEFerias, type DiaNaEscala, type LinhaDaEscalaDaEquipe, type MinhaEscala, type PeriodoNaEscala } from '../modelo/minhaEscala';
 import { Dobra } from './ArtesQueRecolhem';
 import { ProximosPlantoes, celulaDoDia } from './EscalaNoHoje';
@@ -12,14 +13,13 @@ import { GradeDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './Semana
 import { diaDoNumero, numeroDoDia, useTrocaDaPauta } from './trocaDaPauta';
 import { Bolinha } from './pecasDoCard';
 import { Vagas } from './vagas';
-import { horaCurta } from '../modelo/prazo';
 
 /* A Sua semana (#561; hoje-colunas: a tabela dos 21 dias com a equipe, as próximas folgas e as férias): a escala da
    pessoa a partir de hoje, que abre pela data do título do Hoje, em todas as vistas (no lugar do bloco Minha escala, que saiu).
    O CSS mora em hoje.css. */
 
-/** O dia em poucas letras: as horas do turno ("14h–23h"), o nome do turno sem as horas, a folga, o
-    motivo da ausência; o dia sem escala fica vazio. */
+/** O dia em poucas letras: as horas do turno ("14h–23h"), o nome do turno sem as horas, a folga, o motivo da ausência;
+    o dia sem escala fica vazio. */
 export function turnoDoDia(d: DiaNaEscala): string {
   if (d.estado === 'trabalha') return d.inicio && d.fim ? `${horaCurta(d.inicio)}–${horaCurta(d.fim)}` : d.turno;
   if (d.estado === 'folga') return 'folga';
@@ -98,7 +98,8 @@ const COLUNA_MINIMA = 60;
 function celulaCurta(nome: string, dia: string, d: DiaNaEscala | undefined): CelulaDaSemana {
   if (!d) return { dia, estado: 'livre', titulo: '', sub: '', marca: '', rotulo: `${nome}: sem escala` };
   const base = celulaDoDia(nome, d);
-  return { ...base, titulo: turnoDoDia(d) || (d.estado === 'trabalha' && d.plantao ? 'plantão' : base.titulo), sub: '' };
+  const titulo = turnoDoDia(d) || (d.estado === 'trabalha' && d.plantao ? 'plantão' : base.titulo);
+  return { ...base, titulo, sub: '', ilha: '', noCelular: base.noCelular && horasNoCelular(titulo) };
 }
 
 /** A pessoa na primeira coluna: a bolinha e o nome. */

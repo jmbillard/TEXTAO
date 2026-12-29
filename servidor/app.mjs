@@ -65,7 +65,7 @@ import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres,
 import { criarMudancas } from './mudancas.mjs';
 import { criarAprovacao } from './aprovacao-do-roteiro.mjs';
 import { ehAcaoDaAprovacao, faltaParaMandar, motivoDaFalta, motivoLimpo, paraAprovar, podeNaAprovacao, vaiParaAFila } from '../src/modelo/aprovacao.ts';
-import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
+import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, avisoNaTela, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { conectoresDe } from './conectores.mjs';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
@@ -6549,7 +6549,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
       banco: secaoDoBanco(),
       // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
-      avisoDoTrello: estadoDoAviso(env),
+      avisoDoTrello: avisoNaTela(env, lido.quadro),
       // o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou)
       plantao: { aviso: cartaoDoPlantao.secao().aviso },
       // a fila de reenvio da cópia dos cadastros (#432): o Sistema avisa quando ela fica presa

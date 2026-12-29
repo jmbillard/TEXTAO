@@ -324,13 +324,21 @@ async function rodar({ soOsEstilos = false } = {}) {
       await capturasDe(b, s, TEO, 'hoje-editor-os-dois');
       await capturasDe(b, s, RITA, 'hoje-editor-card-sem-pauta');
     } else
-      for (const largura of [1440, 1024, 390]) {
+      for (const largura of [1440, 1024, 660, 560, 390]) {
         const { ctx, p, erros } = await abrir(b, s, TEO, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do editor a ${largura} px`);
         await coerente(p, `o Hoje do editor a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();
       }
+    // o tablet de toque: o copiar embaixo da seta da cabeça, e o título de duas linhas na altura dos outros
+    for (const modo of CAPTURAS ? ['claro', 'escuro'] : ['claro']) {
+      const { ctx, p, erros } = await abrir(b, s, TEO, { celular: true, largura: 820, modo });
+      await coerente(p, `o Hoje do editor no tablet de toque a 820 px, ${modo}`);
+      await capturar(p, `hoje-editor-tablet-toque-${modo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
     await estilos(b, s, como, false);
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {

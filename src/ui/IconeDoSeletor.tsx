@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { umEnterPorDecisao } from './ConfirmarApagar';
 
 /**
  * O ícone de um seletor (#232): o caminho do topo, a página da coluna da Configuração e a aba com o rabisco. Quando a
@@ -40,7 +41,7 @@ export interface OpcaoDoSeletor<T extends string> {
  * perfil, onde tudo vai de ponta a ponta).
  * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
  */
-export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, soIcone = false, dePe = false, cheio = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; soIcone?: boolean; dePe?: boolean; cheio?: boolean }) {
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, soIcone = false, dePe = false, cheio = false, desligado = false, enterAplica = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; soIcone?: boolean; dePe?: boolean; cheio?: boolean; desligado?: boolean; /** onde a escolha grava no servidor: a seta só move o foco, e Enter ou Espaço aplicam */ enterAplica?: boolean }) {
   const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', cheio && 'cheio', className].filter(Boolean).join(' ');
   return (
     <div
@@ -49,18 +50,21 @@ export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher
       aria-label={rotulo}
       // P29 (teste de uso, 19/12/2026): as setas andam entre as opções, como num grupo de rádio
       onKeyDown={(e) => {
+        // um Enter segurado não repete a gravação
+        if (enterAplica) umEnterPorDecisao(e);
         const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (!passo || e.altKey || e.ctrlKey || e.metaKey) return;
-        const i = opcoes.findIndex((o) => o.id === escolhida);
+        const radios = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+        const i = enterAplica ? radios.indexOf(document.activeElement as HTMLButtonElement) : opcoes.findIndex((o) => o.id === escolhida);
         const prox = opcoes[(i + passo + opcoes.length) % opcoes.length];
         if (!prox) return;
         e.preventDefault();
-        escolher(prox.id);
-        e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[opcoes.indexOf(prox)]?.focus();
+        if (!enterAplica) escolher(prox.id);
+        radios[opcoes.indexOf(prox)]?.focus();
       }}
     >
       {opcoes.map((o) => (
-        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => escolher(o.id)}>
+        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} disabled={desligado} onClick={() => escolher(o.id)}>
           <IconeDoSeletor escolhido={escolhida === o.id}>{o.icone}</IconeDoSeletor>
           {!soIcone && <span className="seletor-com-icones-nome">{o.nome}</span>}
         </button>

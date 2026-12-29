@@ -3,6 +3,8 @@
    a de hoje ou a de amanhã. Sem nada salvo, valem os de fábrica: os do fluxo do n8n que manda o cartão hoje (MANHÃ e
    NOITE). O mesmo módulo serve ao navegador e ao servidor: só sintaxe que o Node apaga. */
 
+import { horaCurta } from './prazo.ts';
+
 type Ambiente = Record<string, string | undefined>;
 
 export type PautaDoHorario = 'hoje' | 'amanha';
@@ -96,9 +98,9 @@ export function oQueMudaNosHorarios(novos: readonly HorarioDoCartao[], salvos: r
     }
     const mesmaHora = restam.findIndex((s) => s.hora === n.hora);
     const antes = mesmaHora >= 0 ? restam.splice(mesmaHora, 1)[0] : null;
-    muda.push({ oque: n.hora, antes: antes ? descricaoDoHorario(antes) : '—', depois: descricaoDoHorario(n) });
+    muda.push({ oque: horaCurta(n.hora), antes: antes ? descricaoDoHorario(antes) : '—', depois: descricaoDoHorario(n) });
   }
-  for (const s of restam) muda.push({ oque: s.hora, antes: descricaoDoHorario(s), depois: '—' });
+  for (const s of restam) muda.push({ oque: horaCurta(s.hora), antes: descricaoDoHorario(s), depois: '—' });
   return muda;
 }
 
@@ -117,12 +119,12 @@ export function conferirHorarios(novos: readonly HorarioDoCartao[], salvos: read
   const vistos = new Set<string>();
   for (const h of novos) {
     if (!ehHora(h.hora)) erro(`a hora "${h.hora}" não é uma hora.`);
-    else if (!h.dias.length) erro(`o horário das ${h.hora} está sem dia da semana.`);
+    else if (!h.dias.length) erro(`o horário das ${horaCurta(h.hora)} está sem dia da semana.`);
     else
       for (const d of h.dias) {
         const c = `${h.hora}|${d}`;
         if (vistos.has(c)) {
-          erro(`dois horários às ${h.hora} na ${DIAS_DA_SEMANA[d]}.`);
+          erro(`dois horários às ${horaCurta(h.hora)} na ${DIAS_DA_SEMANA[d]}.`);
           break;
         }
         vistos.add(c);

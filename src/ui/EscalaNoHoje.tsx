@@ -3,7 +3,7 @@ import { lerEscalaDaEquipe } from '../dados/armazenamento';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diasDaEscalaDesde, segundasDosDias } from '../modelo/pauta';
-import { horaCurta } from '../modelo/prazo';
+import { horaCurta, horasNoCelular } from '../modelo/prazo';
 import { proximosPlantoes, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -34,11 +34,12 @@ const diaCurto = (dia: string) => `${DIAS_CURTOS[new Date(`${dia}T12:00:00Z`).ge
 /** "sáb 5/12". */
 const diaComOMes = (dia: string) => `${diaCurto(dia)}/${Number(dia.slice(5, 7))}`;
 
-/** O que o dia diz: o turno (ou as horas) e, embaixo, as horas e a ilha; a folga; o motivo da ausência; nada. */
-function escritoDoDia(d: DiaNaEscala): { titulo: string; sub: string } {
+/** O que o dia diz: o turno (ou as horas) e, embaixo, cada uma na sua linha, as horas e a ilha; a folga; o motivo da
+    ausência; nada. */
+function escritoDoDia(d: DiaNaEscala): { titulo: string; sub: string; ilha?: string } {
   if (d.estado === 'trabalha') {
     const h = horas(d);
-    return { titulo: d.turno || h || 'trabalha', sub: [d.turno ? h : '', d.ilha].filter(Boolean).join(' · ') };
+    return { titulo: d.turno || h || 'trabalha', sub: d.turno ? h : '', ilha: d.ilha };
   }
   if (d.estado === 'folga') return { titulo: 'folga', sub: '' };
   if (d.estado === 'ausente') return { titulo: d.motivo || 'ausente', sub: '' };
@@ -117,12 +118,13 @@ export function useEquipeNosDias(equipe: EquipeDaEscala | null, dias: readonly s
 
 /** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve, o rótulo para o leitor de tela
     e o destaque do plantão e da folga (a Sua semana). */
-export function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
-  const { titulo, sub } = escritoDoDia(d);
+export function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana & { titulo: string } {
+  const { titulo, sub, ilha } = escritoDoDia(d);
+  const h = d.estado === 'trabalha' ? horas(d) : '';
   const marca = marcaDoDia(d);
   const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'ausente' : 'livre';
   const destaque = d.estado === 'trabalha' && d.plantao ? 'plantao' : d.estado === 'folga' ? 'folga' : undefined;
-  return { dia: d.dia, estado, titulo, sub, marca, destaque, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
+  return { dia: d.dia, estado, titulo, sub, ilha, marca, destaque, noCelular: h && horasNoCelular(h), rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, ilha, marca].filter(Boolean).join(', ')}` };
 }
 
 /**
@@ -179,6 +181,7 @@ export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mu
           inicio={inicio}
           hoje={hoje}
           irPara={setInicio}
+          semTitulo
           linhasDe={linhasDe}
           rotulo={`A escala ${NOME_DA_EQUIPE[equipe].de} na semana`}
           quem={NOME_DA_EQUIPE[equipe].nome}

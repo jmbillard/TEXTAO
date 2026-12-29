@@ -2879,4 +2879,6 @@ export const recarregarAsProducoes = () => pedir<{ linhas: number; novas: number
 export interface AvisoDoTrelloNoSistema {
   ligado: boolean;
   faltam: string[];
+  /** o nome do quadro achado pela lista de uma praça, quando o que falta é TRELLO_QUADRO */
+  quadroAchado?: string;
 }

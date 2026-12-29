@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPlantao, ehPrazo, mesPorExtenso, mesVizinho, semanasDoMes, horaCurta, horaDigitada, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
+import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPlantao, ehPrazo, mesPorExtenso, mesVizinho, semanasDoMes, comHoraCurta, horaCurta, horaDigitada, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
 
 /* O prazo da Produção (#222): o deadline, com dia e hora de São Paulo, separado da exibição. */
 describe('o prazo da Produção (#222)', () => {
@@ -39,6 +39,12 @@ describe('o prazo da Produção (#222)', () => {
   it('a hora curta: "15h", "15h30"', () => {
     expect(horaCurta('15:00')).toBe('15h');
     expect(horaCurta('09:30')).toBe('9h30');
+  });
+
+  it('a data com a hora sai com a hora na forma da tela', () => {
+    expect(comHoraCurta('28/12/2026, 14:00')).toBe('28/12/2026, 14h');
+    expect(comHoraCurta('1/12/2026, 07:29')).toBe('1/12/2026, 7h29');
+    expect(comHoraCurta('sem hora')).toBe('sem hora');
   });
 
   it('o "atrasou" vem só do prazo: passou e não foi entregue; sem prazo, nunca', () => {

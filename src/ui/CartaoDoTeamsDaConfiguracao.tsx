@@ -4,6 +4,7 @@ import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BotaoDeIncluir } from './pecas';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaCurta } from '../modelo/prazo';
 import './cartaoDoTeamsDaConfiguracao.css';
 
 /* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o endereço que falta na Configuração › Teams,
@@ -23,9 +24,12 @@ const PAUTAS_DO_CARTAO = [
 function quando(iso: string) {
   const d = new Date(iso);
   const dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hora = horaCurta(d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   return `${dia} às ${hora}`;
 }
+
+/** A hora digitada no nome do botão: na forma da tela quando já é uma hora, como está enquanto se digita. */
+const horaDita = (h: string) => (/^\d{1,2}:\d\d$/.test(h) ? horaCurta(h) : h || 'horas');
 
 /** A linha de estado: o endereço que falta na Configuração › Teams (nada é mandado), ou o último envio. */
 export function EstadoDoCartao({ teams }: { teams: CartaoDoTeamsDaConfiguracao }) {
@@ -74,21 +78,21 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                     onChange={(e) => trocar(i, { hora: e.target.value })}
                     onBlur={() => horaNoPadrao(h.hora) !== h.hora && trocar(i, { hora: horaNoPadrao(h.hora) })}
                   />
-                  <span className="cfg-teams-dias" role="group" aria-label={`Dias das ${h.hora || 'horas'}`}>
+                  <span className="cfg-teams-dias" role="group" aria-label={`Dias das ${horaDita(h.hora)}`}>
                     {ORDEM_NA_TELA.map((d) => (
                       <button key={d} type="button" className="cfg-teams-dia" aria-pressed={h.dias.includes(d)} aria-label={DIAS_DA_SEMANA[d]} title={DIAS_DA_SEMANA[d]} onClick={() => alternar(i, d)}>
                         <TextoDaBolinha texto={LETRA[d]} />
                       </button>
                     ))}
                   </span>
-                  <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${h.hora || 'horas'}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
-                  <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${h.hora || 'horas'}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
+                  <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${horaDita(h.hora)}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
+                  <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${horaDita(h.hora)}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
                     <Icone nome="lixo" tam={13} />
                   </button>
                 </>
               ) : (
                 <>
-                  <b className="cfg-teams-hora">{h.hora}</b>
+                  <b className="cfg-teams-hora">{horaCurta(h.hora)}</b>
                   <span className="cfg-teams-dias">{ORDEM_NA_TELA.filter((d) => h.dias.includes(d)).map((d) => DIAS_DA_SEMANA[d].slice(0, 3)).join(', ')}</span>
                   <span className="cfg-teams-pauta">{h.pauta === 'amanha' ? 'a pauta de amanhã' : 'a pauta de hoje'}</span>
                 </>

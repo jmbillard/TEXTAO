@@ -68,7 +68,7 @@ export function ListaDePadeiros({ lista, designers, falha, ligar, revogar, busca
     <>
       {falha && <p className="cad-falha">{falha}</p>}
       {!lista && !falha && <p className="cad-vazio">Lendo os Padeiros…</p>}
-      {lista && !lista.length && <p className="cad-vazio">Nenhum Padeiro pediu a chave ainda. Ele pede sozinho, na primeira vez que abre com o endereço do PROMeiro.</p>}
+      {lista && !lista.length && <p className="cad-vazio">Nenhum Padeiro pediu a chave ainda.</p>}
       {lista && !!lista.length && !vistos.length && <NadaNaBusca termo={busca} className="cad-nada" />}
       {lista && !!lista.length && !designers.length && (
         <p className="cad-falha">Nenhum designer ativo na Configuração · Pessoas: sem ele, não há a quem ligar a chave.</p>
@@ -99,8 +99,10 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
   return (
     <div className={`item-cad item-pad pad-${p.estado}${p.pedidoNovo ? ' pad-novo' : ''}`} data-padeiro={p.id}>
       <div className="nome">
-        <Icone nome="chave" tam={15} />
-        <span className="usuario-pad">{p.estado === 'revogada' ? <Riscado className="apagado">{p.usuario}</Riscado> : p.usuario}</span>
+        <span className="quem-pad">
+          <Icone nome="chave" tam={15} />
+          <span className="usuario-pad">{p.estado === 'revogada' ? <Riscado className="apagado">{p.usuario}</Riscado> : p.usuario}</span>
+        </span>
         <span className="computador-pad">{p.estado === 'revogada' ? <Riscado className="apagado">em {p.computador}</Riscado> : <>em {p.computador}</>}</span>
         <span className={`estado-pad ${p.estado}`}>{ROTULOS[p.estado]}</span>
         {p.pedidoNovo && <span className="novo-pad">pedido novo do mesmo computador</span>}
@@ -164,20 +166,6 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
   );
 }
 
-/** O painel da direita: o que é a chave do Padeiro (a contagem dos estados vai no resumo da página). */
-export function PainelDosPadeiros() {
-  return (
-    <aside className="form-cad painel-pad" aria-label="Sobre a chave do Padeiro">
-      <h2>
-        <span className="bolha">
-          <Icone nome="chave" tam={18} />
-        </span>
-        Chave do Padeiro
-      </h2>
-      <p className="dica">
-        Cada Padeiro (um usuário num computador) pede a chave sozinho, com a sigla do designer. Ela chega <b>pendente</b> e só passa a avisar o PROMeiro depois de <b>ligada</b> a um designer cadastrado. Revogada, não volta: o Padeiro pede outra.
-      </p>
-      <p className="dica">O designer vem da Configuração · Pessoas. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.</p>
-    </aside>
-  );
-}
+/** O que é a chave do Padeiro, no "?" do cartão (a contagem dos estados vai no resumo da página). */
+export const ajudaDaChave = () =>
+  `Cada Padeiro (um usuário num computador) pede a chave sozinho, na primeira vez que abre com o endereço do PROMeiro, com a sigla do designer. Ela chega pendente e só passa a avisar o PROMeiro depois de ligada a um designer cadastrado. Revogada, não volta: o Padeiro pede outra. O designer vem da Configuração · Pessoas. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.`;

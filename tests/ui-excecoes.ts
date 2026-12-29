@@ -38,6 +38,11 @@ export const UNHAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
 /** O `SeletorComIcones` com mais de 3 opções (contadas sem rodar): nenhum hoje (o Estilo foi para a `EscolhaNoBalao`). */
 export const SELETORES_COM_MAIS_DE_TRES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
+/** A escolha de uma feita à mão, com botões de texto. */
+export const ESCOLHAS_A_MAO_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
+  'src/ui/IlhasNosCadastros.tsx': { max: 1, motivo: 'o Tipo da ilha, de antes da regra' },
+};
+
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
@@ -98,7 +103,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/MeusRoteiros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['MeusRoteiros'] },
   'src/ui/ModoDeLeitura.tsx': { motivo: 'seção da folha de escrita, saiu da TelaDeEscrita (#460); não é peça reaproveitada', nomes: ['AvisoDeLeitura'] },
   'src/ui/MontarPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['MontarPauta'] },
-  'src/ui/Padeiros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ListaDePadeiros', 'PainelDosPadeiros'] },
+  'src/ui/Padeiros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ListaDePadeiros'] },
   'src/ui/PadeirosDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDosPadeiros'] },
   'src/ui/ParaEscalarNaPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ParaEscalarNaPauta'] },
   'src/ui/Pauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Pauta'] },

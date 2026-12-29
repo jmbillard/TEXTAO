@@ -6,7 +6,9 @@ import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../mod
 import { keyComparavel } from '../modelo/atracoesDaConfiguracao';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { plural, semMovimento } from './util';
 import { usePresenca } from './BuscaDasProducoes';
 import { useFecharNoTab, useFocoDeQuemAbriu } from './porCima';
@@ -191,6 +193,9 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     if (dentro) return; // dentro de um balão, quem fecha com o clique fora é o balão
     const fora = (e: MouseEvent) => {
       if (caixa.current?.contains(e.target as Node)) return;
+      // o balão aberto de dentro do menu (a Categoria do cadastro) vem depois, no corpo da página: escolher nele não fecha
+      const balao = e.target instanceof Element ? e.target.closest('.cfg-escolher') : null;
+      if (balao && caixa.current && caixa.current.compareDocumentPosition(balao) & Node.DOCUMENT_POSITION_FOLLOWING) return;
       /* #459: no `SeletorFlutuante`, o toque no botão que o abriu (o do lado dele, com o `aria-expanded`) não conta como
          fora: o clique nesse botão é que fecha. Senão, o mousedown fechava e o clique abria de novo */
       const gatilho = e.target instanceof Element ? e.target.closest('[aria-expanded]') : null;
@@ -332,18 +337,11 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
   );
 }
 
-/** A escolha da categoria: as opções do campo do Teable, uma marcada (clicar na marcada a tira). A da ficha da atração,
-    da atração nova e do miniformulário do cadastro (#351). */
+/** A escolha da categoria: as opções do campo do Teable e, com uma marcada, "Sem categoria", que a tira. A da ficha
+    da atração, da atração nova e do miniformulário do cadastro (#351). */
 export function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { categorias: string[]; valor: string; mudar: (c: string) => void; desligado?: boolean }) {
-  return (
-    <div className="cats" role="radiogroup" aria-label="Categoria">
-      {categorias.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={valor === c} disabled={desligado} onClick={() => mudar(valor === c ? '' : c)}>
-          {c}
-        </button>
-      ))}
-    </div>
-  );
+  const opcoes = [...categorias.map((c) => ({ id: c, nome: c, icone: 'etiqueta' as const })), ...(valor ? [{ id: '', nome: 'Sem categoria', icone: 'fechar' as const }] : [])];
+  return <EscolhaNoBalao rotulo="Categoria" valor={valor} opcoes={opcoes} escolher={(c) => c !== valor && mudar(c)} disabled={desligado} alvoDeToque />;
 }
 
 /**
@@ -389,7 +387,8 @@ function CadastroRapido({ inicio, claquete, keyDoCadastro, cadastrar, voltar, fe
     );
   };
   return (
-    <div className="cadastro-rapido" role="group" aria-label="Cadastrar atração" onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).classList.contains('editando') && (e.stopPropagation(), fechar())}>
+    // o Esc do balão da categoria chega aqui pelo portal do React: é só dele
+    <div className="cadastro-rapido" role="group" aria-label="Cadastrar atração" onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).classList.contains('editando') && (e.stopPropagation(), fechar())}>
       <label className="campo-cad">
         <span>Nome</span>
         <input ref={campoDoNome} className="entrada-cad" value={nome} aria-label="Nome da atração" onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), salvar())} />
@@ -750,24 +749,17 @@ export function NovoPacote({ nome, avisar, depois }: { nome: string; avisar: (t:
 }
 
 /** O acervo da atração, como aparece na tela (próprio é o padrão). */
-export const ACERVOS: { valor: AcervoDaAtracao; rotulo: string; dica: string }[] = [
-  { valor: 'proprio', rotulo: 'próprio', dica: 'As artes prontas são da atração.' },
-  { valor: 'filme', rotulo: 'do filme', dica: 'Sessão de filme: as artes prontas são do filme do dia.' },
-  { valor: 'sem', rotulo: 'sem acervo', dica: 'Sem acervo: nenhuma arte fica guardada.' },
+export const ACERVOS: { valor: AcervoDaAtracao; rotulo: string; dica: string; icone: NomeIcone }[] = [
+  { valor: 'proprio', rotulo: 'próprio', dica: 'As artes prontas são da atração.', icone: 'arte' },
+  { valor: 'filme', rotulo: 'do filme', dica: 'Sessão de filme: as artes prontas são do filme do dia.', icone: 'filme' },
+  { valor: 'sem', rotulo: 'sem acervo', dica: 'Sem acervo: nenhuma arte fica guardada.', icone: 'semCard' },
 ];
 export const rotuloDoAcervo = (a: AcervoDaAtracao) => ACERVOS.find((x) => x.valor === a)?.rotulo ?? 'próprio';
 
 /** A escolha do acervo: as três opções, uma sempre marcada. */
 export function EscolhaDoAcervo({ valor, mudar, desligado = false }: { valor: AcervoDaAtracao; mudar: (a: AcervoDaAtracao) => void; desligado?: boolean }) {
-  return (
-    <div className="cats" role="radiogroup" aria-label="Acervo">
-      {ACERVOS.map((a) => (
-        <button key={a.valor} type="button" role="radio" aria-checked={valor === a.valor} title={a.dica} disabled={desligado} onClick={() => mudar(a.valor)}>
-          {a.rotulo}
-        </button>
-      ))}
-    </div>
-  );
+  const opcoes = ACERVOS.map((a) => ({ id: a.valor, nome: a.rotulo, dica: a.dica, icone: <Icone nome={a.icone} tam={14} traco={2} /> }));
+  return <SeletorComIcones rotulo="Acervo" dado="acervo" opcoes={opcoes} escolhida={valor} escolher={mudar} desligado={desligado} enterAplica />;
 }
 
 /** O acervo de uma atração da lista: a marca (do filme, sem acervo; o próprio só aparece ao passar o mouse), que abre

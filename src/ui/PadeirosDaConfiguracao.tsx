@@ -1,13 +1,13 @@
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
-import { ListaDePadeiros, PainelDosPadeiros, usePadeiros } from './Padeiros';
+import { ListaDePadeiros, ajudaDaChave, usePadeiros } from './Padeiros';
 
 export { usePadeiros };
-import { CabecaDaPagina, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
 import './configuracao.css';
 
-/* A página Padeiros da Configuração (#603), de quem cuida dos cadastros: a lista dos Padeiros e o painel da chave, que
-   moravam com as Duplicadas. A coluna mostra a bolinha dos pendentes mesmo com outra página aberta (o `usePadeiros` é
+/* A página Padeiros da Configuração (#603), de quem cuida dos cadastros: o cartão da chave, com a lista dos
+   Padeiros, que morava com as Duplicadas. A coluna mostra a bolinha dos pendentes mesmo com outra página aberta (o `usePadeiros` é
    lido em `Configuracao`). Ligar, trocar e revogar valem também no celular, como valiam. */
 
 export type EstadoDosPadeiros = ReturnType<typeof usePadeiros>;
@@ -32,10 +32,11 @@ export function PaginaDosPadeiros({ p, resumo }: { p: EstadoDosPadeiros; resumo:
       <CabecaDaPagina titulo="Padeiros" quem="quem cuida dos cadastros" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar usuário, sigla ou designer" rotulo="Buscar nos Padeiros" />
       <div className="cfg-grade cfg-padeiros">
-        <section className="lista-cad" aria-label="Padeiros">
-          <ListaDePadeiros {...p} busca={busca} />
-        </section>
-        <PainelDosPadeiros />
+        <SecaoDaConfiguracao id="cfg-padeiros" icone="chave" titulo="Chave do Padeiro" conta={p.lista ? { n: p.lista.length, rotulo: plural(p.lista.length, 'Padeiro', 'Padeiros') } : undefined} ajuda={ajudaDaChave()}>
+          <div className="cfg-padeiros-lista" role="region" aria-label="Padeiros">
+            <ListaDePadeiros {...p} busca={busca} />
+          </div>
+        </SecaoDaConfiguracao>
       </div>
     </>
   );

@@ -12,7 +12,7 @@
 
 import { parseSync } from 'vite';
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido' | 'texto-fora-da-peca' | 'tamanho-da-bolinha' | 'banco-na-tela';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'token-repetido' | 'texto-fora-da-peca' | 'tamanho-da-bolinha' | 'banco-na-tela' | 'escolha-a-mao';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -427,4 +427,14 @@ export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string)
       if (!/round\(var\(--(?:bolinha|folga)\b|var\(--(?:letra|entre-letras)\b/.test(d[1]) && !/^0(?:\s+0)*\s*$/.test(d[1])) achados.push({ tipo: 'tamanho-da-bolinha', arquivo, linha: linhaDe(texto, m.index + m[1].length + 1 + d.index), trecho: d[0].trim().slice(0, 60) });
   }
   return achados;
+}
+
+/** A escolha de uma feita à mão com botões de texto (`.cats`, `.cfg-editor-onde` num `radiogroup`) foge do
+    `SeletorComIcones` e da `EscolhaNoBalao`, e a conta das 3 opções nem a vê. */
+export function acharEscolhasAMao(arquivo: string, conteudo: string): Achado[] {
+  if (!arquivo.endsWith('.tsx')) return [];
+  const linhas = semComentarios(conteudo, false).split('\n');
+  // os atributos em qualquer ordem, na mesma linha, e a classe junto de outras
+  const aMao = (l: string) => /role="radiogroup"/.test(l) && /className=(?:"|\{[`'"])(?:[^"`'}]*\s)?(?:cats|cfg-editor-onde)(?![\w-])/.test(l);
+  return linhas.flatMap((l, i) => (aMao(l) ? [{ tipo: 'escolha-a-mao' as const, arquivo, linha: i + 1, trecho: l.trim().slice(0, 80) }] : []));
 }

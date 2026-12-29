@@ -6,7 +6,7 @@ import { rotuloDaIlha } from '../modelo/ilhas';
 import { ParadoNaTroca } from './LugarGuardado';
 import { partes } from './pecasDaPauta';
 import { horaCurta } from '../modelo/prazo';
-import { horaEmSaoPaulo } from '../modelo/pauta';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 import './ladoALado.css';
 
 /* A semana lado a lado com a planilha (#133): na tela de montar, acima da grade, a faixa que compara o dia montado no

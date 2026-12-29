@@ -2,13 +2,13 @@
    que não podem herdar esta grade, #634), o rótulo (sans, --tinta2), a resposta e as ações. Uma camada só: sem fundo
    dentro do cartão. No celular, empilha, com alvos de 44 px. */
 .falta-linha { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
-.falta-rotulo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
+.falta-rotulo { font: 500 12.5px/40px var(--sans); color: var(--tinta2); }
 .falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.falta-linha[data-gravada] .falta-valor { padding-top: 6px; }
+.falta-linha[data-gravada] .falta-valor { padding-top: 10px; }
 .falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; min-width: 0; }
 .falta-resposta { display: flex; align-items: center; gap: 4px 8px; align-self: stretch; width: 100%; min-width: 0; }
-.falta-campo { display: block; flex: 0 1 360px; min-width: 12em; }
-.falta-campo .falta-chips { margin: 0; min-height: 34px; background: var(--papel); }
+.falta-campo { display: block; flex: 0 1 460px; min-width: 12em; }
+.falta-campo .falta-chips { margin: 0; min-height: 40px; }
 .falta-campo .falta-chips .key { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .falta-aviso { display: flex; align-items: baseline; gap: 6px; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
 .falta-botao { height: auto; min-height: 34px; padding: 6px 13px; font-weight: 600; white-space: normal; text-align: left; }
@@ -17,6 +17,7 @@
 /* o caminho (#601): o campo de caminho em linhas, até a largura de um caminho comprido; o gravado em mono, como todo
    caminho */
 .falta-caminho { display: block; width: min(100%, 460px); }
+.falta-caminho .campo-caminho-entrada { min-height: 40px; }
 .falta-caminho-gravado { font: 500 13px var(--mono); color: var(--tinta); }
 
 @media (max-width: 700px) {

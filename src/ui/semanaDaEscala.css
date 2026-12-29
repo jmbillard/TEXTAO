@@ -44,3 +44,36 @@
   .cfg-arte-celula > button { transition: none; }
 }
 .cfg-arte-quem-dentro { display: inline-flex; align-items: center; min-width: 0; }
+/* o nome quebra só entre palavras: a coluna das pessoas cresce até a palavra mais comprida caber (`--quem-min`, medido
+   na grade). No celular, até 27%, para os sete dias não saírem da tela: só a palavra maior que isso quebra. O teto em %
+   fica só no celular, porque numa caixa sem largura definida (a vitrine) ele encolheria a coluna */
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-col: max(var(--sua-semana-pessoas), min(var(--quem-min, 0px), var(--quem-teto, 160px))); }
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: var(--quem-col) repeat(var(--dias), minmax(0, 1fr)); }
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-quem, .cfg-arte-quem-dentro, .cfg-arte-quem-nome) { overflow-wrap: break-word; min-width: 0; }
+/* o e-mail no lugar do nome é uma palavra maior que a coluna: parte onde precisar, sem passar por cima dos dias. Fora
+   da medida (`data-medindo`), que precisa dele inteiro para alargar a coluna */
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros:not([data-medindo]) :is(.cfg-arte-quem-dentro, .cfg-arte-quem-nome):has(wbr) { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-teto: 27%; }
+  /* a bolinha em cima do nome: o nome ocupa a coluna, e a palavra maior que ela quebra (um `max-width` em % zeraria a medida) */
+  .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros .cfg-arte-quem-nome { align-self: stretch; }
+}
+/* a supervisão na célula estreita: as iniciais, com o nome na dica */
+.cfg-arte-semana [data-supervisao] .cfg-arte-celula { container-type: inline-size; }
+.cfg-arte-nome-curto { display: none; }
+.cfg-arte-nome-curto .cu-bolinha { --bolinha: 22px; --letra: 9px; }
+@container (max-width: 72px) {
+  .cfg-arte-nome-inteiro { display: none; }
+  .cfg-arte-nome-curto { display: inline-flex; }
+}
+/* no celular, como o seletor de dias: o "voltar para hoje" na linha do título, e o período na linha dele, com as setas
+   nas pontas; a altura é a mesma em toda semana */
+@media (max-width: 767px) {
+  .cfg-arte-semana.sua-semana .cfg-arte-nav .secao-trello-topo { display: grid; grid-template: 'titulo voltar' auto 'nav nav' auto / auto minmax(0, 1fr); align-items: baseline; row-gap: 0; }
+  .cfg-arte-semana.sua-semana .cfg-arte-nav h2 { grid-area: titulo; }
+  .cfg-arte-semana.sua-semana .cfg-arte-nav .secao-trello-conta { grid-area: voltar; justify-self: end; }
+  .cfg-arte-semana.sua-semana:not(.hoje-escala-grade) .cfg-arte-nav .semana-nav { grid-area: nav; width: 100%; margin: 0; }
+  .cfg-arte-semana.sua-semana:not(.hoje-escala-grade) .cfg-arte-nav .semana-setas { display: flex; justify-content: space-between; width: 100%; }
+  /* a escala da equipe não tem o "Semana": as setas e o período no lugar dele, com o "voltar para hoje" na mesma linha */
+  .cfg-arte-semana.sua-semana.hoje-escala-grade .cfg-arte-nav .secao-trello-topo { align-items: center; }
+}

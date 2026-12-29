@@ -4,6 +4,7 @@
    leitura, diz desde quando ele não responde e trava a edição daquela parte; a API recusa salvar. O "desde" é o da
    primeira falha e também fica guardado (vale depois de reiniciar); a primeira leitura que dá certo apaga. */
 import { lerOQuadro } from './configuracao-pracas.mjs';
+import { comHoraCurta } from '../src/modelo/prazo.ts';
 
 const FORA = 'fora-do-ar';
 const QUADRO = 'quadro-do-trello';
@@ -68,4 +69,4 @@ export async function lerOQuadroComCopia(trello, env, { copia, fora }) {
 
 /** A recusa de salvar a parte que depende do serviço fora do ar. */
 export const recusaForaDoAr = (f) =>
-  `O ${f.servico} está fora do ar desde ${new Date(f.desde).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })}: o que depende dele fica travado até ele voltar. Nada foi salvo.`;
+  `O ${f.servico} está fora do ar desde ${comHoraCurta(new Date(f.desde).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }))}: o que depende dele fica travado até ele voltar. Nada foi salvo.`;

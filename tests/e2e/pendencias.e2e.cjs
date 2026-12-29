@@ -272,6 +272,8 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await doLote.getByRole('button', { name: 'ver os 3' }).click();
   const doItem = (n) => doLote.locator('.pd-passo-itens .vaga-y:not(.saindo) .pd-passo-item').nth(n);
   await doItem(1).getByRole('button', { name: 'devolver a produção' }).waitFor();
+  // o verbo do registro só perde a maiúscula do começo: o nome do domínio fica
+  assert.equal(await texto(doItem(1).getByRole('button', { name: 'devolver a produção' })), 'devolver a Produção');
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, o lote aberto`);
   await capturar(p, `${nome}-10-resolvidos-lote`);

@@ -37,6 +37,14 @@ export const estadoDoAviso = (env) => {
   return { ligado, faltam: ligado ? faltasDoAviso(env) : [] };
 };
 
+/** O `estadoDoAviso` como o Sistema mostra. Sem TRELLO_QUADRO, as Conexões ainda acham um quadro pela lista de uma
+    praça, mas o webhook não é registrado nele: o que falta é a variável, e o nome do quadro vai junto. */
+export function avisoNaTela(env, quadro) {
+  const estado = estadoDoAviso(env);
+  if (quadro?.de !== 'lista' || !estado.faltam.includes(FALTA_O_QUADRO)) return estado;
+  return { ...estado, faltam: estado.faltam.map((f) => (f === FALTA_O_QUADRO ? 'TRELLO_QUADRO' : f)), quadroAchado: quadro.nome || quadro.id };
+}
+
 /** O endereço do webhook: PROMEIRO_URL + a rota (vazio sem PROMEIRO_URL). É também parte do que o Trello assina. */
 export const enderecoDoAviso = (env) => {
   const base = String(env.PROMEIRO_URL ?? '').trim().replace(/\/+$/, '');
@@ -46,6 +54,8 @@ export const enderecoDoAviso = (env) => {
 /** O segredo da aplicação do Trello (colado com espaço ou quebra de linha: vale só o valor). */
 export const segredoDoAviso = (env) => String(env.TRELLO_SEGREDO ?? '').trim();
 
+const FALTA_O_QUADRO = 'o quadro do Trello (Configuração › Conexões)';
+
 /** O que falta para o aviso do Trello funcionar (as variáveis vazias). */
 export function faltasDoAviso(env) {
   const c = configDoTrello(env);
@@ -54,7 +64,7 @@ export function faltasDoAviso(env) {
     !c.token && 'TRELLO_TOKEN',
     !segredoDoAviso(env) && 'TRELLO_SEGREDO',
     !enderecoDoAviso(env) && 'PROMEIRO_URL',
-    !c.quadro && 'o quadro do Trello (Configuração › Conexões)',
+    !c.quadro && FALTA_O_QUADRO,
   ].filter(Boolean);
 }
 

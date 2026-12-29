@@ -114,8 +114,11 @@ async function noComputador(navegador, s, tema, chaves) {
   // a chave nunca vem ao navegador
   assert.ok(!(await p.content()).includes(chaves[0]), 'a chave não aparece na tela');
   // o painel da direita
-  assert.match(await texto(p.locator('.painel-pad')), /Chave do Padeiro/);
-  assert.equal(await p.locator('.painel-pad .contagem-pad').count(), 0, 'a contagem fica só na linha do topo (#603)');
+  // o cartão das outras páginas da Configuração: o título, o "?" e o recolher; nada de painel à parte
+  const cartao = p.locator('.cfg-secao[data-secao="padeiros"]');
+  assert.match(await texto(cartao.locator('.hoje-bloco-cabeca')), /Chave do Padeiro/);
+  assert.equal(await cartao.locator('.cabeca-ajuda').count(), 1);
+  assert.equal(await p.locator('.painel-pad').count(), 0);
   // a busca
   await p.locator('.lupa-da-barra input').focus();
   await p.locator('.lupa-da-barra input').fill('win-arte');

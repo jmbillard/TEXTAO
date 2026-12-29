@@ -27,7 +27,7 @@ export interface EntradaDaEdicao<L extends LinhaDaEdicao = LinhaDaEdicao> {
 }
 
 /** O turno como as telas escrevem a hora: "14h–22h", "8h30–17h"; sem o fim, só o começo. O guardado segue HH:MM. */
-export const turnoEscrito = (t: LinhaDaEdicao['turno']) => (t ? [t.inicio, t.fim].filter(Boolean).map((h) => horaCurta(h!)).join('–') : '');
+export const turnoEscrito = (t: { inicio: string; fim?: string | null } | null | undefined) => (t ? [t.inicio, t.fim].filter(Boolean).map((h) => horaCurta(h!)).join('–') : '');
 
 /**
  * As entradas da seção EDIÇÃO (#439): as linhas pelo dia e, entre as seguidas, as do mesmo editor numa entrada só. O

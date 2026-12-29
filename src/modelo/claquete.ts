@@ -3,10 +3,10 @@
    A praça é do roteiro e da Produção, não da Claquete: cada roteiro e cada card têm uma praça, e o que nasce sozinho
    segue a praça (a letra nova acha a anterior na mesma praça); associadas à mão (#494), as Produções de uma Claquete
    podem ser de praças diferentes (o card do filme e o da sessão que passa o filme). */
-import { chaveDoNome } from './versoesDoRoteiro.ts';
+import { chaveDoNome, nomeESeloNaTela, nomeNaTela } from './versoesDoRoteiro.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { lerDataDaClaquete } from './vocabularios.ts';
-import { pracasRegistradas, type Praca } from './pracas.ts';
+import { pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 
 /** Até quantos dias antes da letra nova a Claquete da letra anterior pode ter nascido. */
 export const DIAS_DA_LETRA = 92;
@@ -28,12 +28,13 @@ export function nomeSemALetra(nome: string, letraGuardada?: string | null, praca
   return { chave, letra };
 }
 
-/** A atração a escrever junto do nome do card ou do roteiro: '' quando o nome já a diz (o que vem antes da data, sem a
-    praça, a letra, a versão e o código é a própria atração). */
+/** A atração a escrever junto do nome do card ou do roteiro: '' quando o nome já a diz. Só conta como dito o que vem
+    antes da data, como está (fora o código das versões); sem a data, o nome sem a praça do fim e sem a letra e a versão
+    que o app reconhece. Na dúvida ("Plano B 28/12" não diz "Plano"), a atração aparece. */
 export function atracaoAlemDoNome(atracao: string, nome: string): string {
   const data = lerDataDaClaquete(nome);
-  const dito = nomeSemALetra(data ? nome.slice(0, data.inicio) : nome).chave;
-  return nomeComparavel(dito) === nomeComparavel(atracao) ? '' : atracao;
+  const ditos = data ? [nomeNaTela(nome.slice(0, data.inicio))] : [nomeESeloNaTela(nome).nome, nomeESeloNaTela(semPracaNoFim(nome.trim())).nome];
+  return ditos.some((d) => nomeComparavel(d) === nomeComparavel(atracao)) ? '' : atracao;
 }
 
 /** Uma Claquete guardada, como a regra da letra a vê. */

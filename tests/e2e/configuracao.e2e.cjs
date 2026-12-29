@@ -715,7 +715,7 @@ const ligacaoDosFilmes = (p, chave) => textos(p.locator(`${FILMES} .cfg-lig[data
 /** As sessões de cada grupo: { 'pelo nome': ['Corujão → CORUJAO', …], 'DOM. MAIOR': ['Domingo Maior'] } */
 const gruposDasSessoes = (p) =>
   p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes`).evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.dataset.grupo, [...g.querySelectorAll('.cfg-sessao')].map((x) => x.textContent.replace(/\s+/g, ' ').trim())])));
-const pracaDosFilmes = (p) => p.locator(`${FILMES} .cfg-filmes-praca [role="radio"][aria-checked="true"]`).allTextContents();
+const pracaDosFilmes = async (p) => [await valorDoBalao(p.locator(`${FILMES} .cfg-filmes-praca`))];
 
 async function secaoFilmes(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -732,7 +732,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   // ou as de fábrica. #411: o cenário roda também sozinho (SO=secaoFilmes) e não conta com o que os outros salvaram
   const salvas = app.modulos().env.PRACAS;
   const comOpcao = salvas ? JSON.parse(salvas).filter((x) => !x.semOpcao).map((x) => x.sigla) : ['G5', 'RJ', 'SP', 'IN'];
-  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), comOpcao);
+  assert.deepEqual(await opcoesDoBalao(filmes.locator('.cfg-filmes-praca')), comOpcao);
   assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();
@@ -788,7 +788,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
   await capturar(p, `33b-filmes-sessoes-agrupadas-${nome}`);
   // a praça dos cards e a pausa da leitura
-  await filmes.locator('.cfg-filmes-praca [role="radio"]', { hasText: 'SP' }).click();
+  await escolherNoBalao(filmes.locator('.cfg-filmes-praca'), 'SP');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   await p.getByLabel('Pausa entre páginas, em segundos').fill('5');
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', 's', 'padrão: 2,5 s']);
@@ -970,7 +970,7 @@ async function filmesNoCelular(navegador, url, tema) {
   assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 à mão');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   // só consulta: a praça não muda, nada de Escolher, desfazer, trocar ou número para digitar
-  assert.equal(await filmes.locator('.cfg-filmes-praca [role="radio"]:not([disabled])').count(), 0);
+  assert.equal(await filmes.locator('.cfg-filmes-praca .escolha-no-balao:not([disabled])').count(), 0);
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
   assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', '5 s', 'configurado']);
@@ -1826,6 +1826,9 @@ async function pessoas(navegador, url, app, tema) {
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
+  // a aba e o cartão contam as mesmas pessoas: quem tem papel
+  const noCartao = (await p.locator('[data-secao="pessoas"] .cabeca-que-recolhe .prod-conta, [data-secao="pessoas"] .prod-conta').first().textContent()).match(/\d+/)[0];
+  assert.equal((await abas.first().textContent()).match(/\d+/)[0], noCartao);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
   await p.locator(PRECISA).waitFor();
@@ -2437,7 +2440,7 @@ async function historico(navegador, url, app, teable, tema) {
 
   // a mais nova primeiro: quem, quando e o antigo → o novo com os nomes (não os ids)
   const ordem = linhaDoHistorico(p, 0);
-  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d\d:\d\d Lia Moraes$/);
+  assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d{1,2}h(\d\d)? Lia Moraes$/);
   assert.deepEqual(await textos(ordem.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, IN → G5, FILMES, VTS, SP, RJ, IN']);
   assert.equal(await ordem.locator('.botao', { hasText: 'Voltar' }).isDisabled(), false);
   const g5 = linhaDoHistorico(p, 1);
@@ -2462,7 +2465,7 @@ async function historico(navegador, url, app, teable, tema) {
   const voltou = linhaDoHistorico(p, 0);
   assert.match(await voltou.getAttribute('class'), /\bvoltou\b/);
   assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, SP, RJ, IN → G5, FILMES, VTS, RJ, SP, IN']);
-  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d\d:\d\d$/);
+  assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d{1,2}h(\d\d)?$/);
   // a linha de que voltou já é o que vale
   assert.equal((await linhaDoHistorico(p, 1).locator('.cfg-hist-acao').textContent()).trim(), 'vale agora');
   await semRolagemDeLado(p, `histórico ${nome}, voltou`);
@@ -2530,7 +2533,7 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   // cada seção do quadro: a linha de estado diz, a linha curta diz desde quando e de quando são os nomes
   const foraDoArNa = async (secao) => {
     assert.match(await resumo(p, secao), /· Trello fora do ar$/);
-    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
+    assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d{1,2}h(\d\d)?\. Vale a última leitura \(hoje, \d{1,2}h(\d\d)?\)\. Mudar fica travado até ele voltar\.$/);
   };
   for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
   // a bolinha da coluna diz também (#218)
@@ -2769,7 +2772,7 @@ async function secaoTurnos(navegador, url, app, tema) {
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Manhã | 6h às 15h | 7h às 16h', 'Plantão | — | 10h às 19h', 'Noite | 20h às 2h | —']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Manhã | 6h–15h | 7h–16h', 'Plantão | — | 10h–19h', 'Noite | 20h–2h | —']);
   assert.match(await dialogo.locator('.cfg-checks li.aviso').textContent(), /Noite sai da grade/);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
@@ -2898,7 +2901,7 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos do design · Manhã | 7h às 16h | 8h às 17h', 'Turnos do design · Tarde | — | 12h às 21h']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos do design · Manhã | 7h–16h | 8h–17h', 'Turnos do design · Tarde | — | 12h–21h']);
   await capturar(p, `39-turnos-da-arte-conferir-${nome}`);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
@@ -3507,7 +3510,7 @@ async function atracoes(navegador, url, tema) {
     // sem pasta no cadastro: o campo já aberto, com o convite
     for (const qual of ['saida', 'projeto']) assert.equal(await ficha(p).locator(`[data-caminho="${qual}"][data-vazio] .campo-caminho-entrada`).getAttribute('placeholder'), 'Digite ou cole o caminho da pasta');
     await capturar(p, `97-atracao-sem-categoria-${nome}`);
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Variedades' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Variedades');
     await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
     await ficha(p).locator('.cda-base[data-completo]').waitFor();
@@ -3596,7 +3599,7 @@ async function atracoes(navegador, url, tema) {
     await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
     await ficha(p).getByLabel('Keys').fill(`PISTA ${nome}`);
     await ficha(p).getByLabel('Keys').press('Enter');
-    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Esporte' }).click();
+    await escolherNoBalao(ficha(p).getByRole('button', { name: 'Categoria', exact: true }), 'Esporte');
     await ficha(p).locator('.botao.primario', { hasText: 'Cadastrar' }).click();
     await linha(p, novaNome).waitFor();
     assert.equal(ATRACOES.at(-1).fields.categoria, 'Esporte');
@@ -3787,7 +3790,7 @@ const segundaDesta = () => {
 /** A escala do design abre na semana de segunda a domingo, como no protótipo; o dia dela (0 segunda a 6 domingo). */
 const diaDaJanela = (k) => maisDias(segundaDesta(), k);
 /** A semana no cartão: a separação e a linha de base do rótulo; os dias sem encostar; e, rolando até o fim, a pessoa à vista. */
-async function semanaDoCartao(secao, onde) {
+async function semanaDoCartao(secao, onde, umaLinha) {
   const m = await secao.evaluate(async (s) => {
     const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
     const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
@@ -3806,9 +3809,9 @@ async function semanaDoCartao(secao, onde) {
     grade.scrollLeft = 0;
     return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h2')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
-  assert.ok(m.fios[1] >= 14 && m.fios[1] - m.fios[0] <= 12, `${onde}: a Semana afastada do fio como a supervisão (${m.fios} px)`);
-  // o topo é o da Agenda: o título e a data na mesma linha (o alinhamento dentro dela é o da peça)
-  assert.ok(m.linhaDeBase <= 6, `${onde}: "Semana" na linha da data (${m.linhaDeBase} px)`);
+  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
+  // abaixo de 768 px o período tem a linha dele, e a do título é do "voltar para hoje"
+  if (umaLinha) assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
   assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
   assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
@@ -3909,7 +3912,7 @@ async function escalaDaArte(navegador, url, tema) {
   // com a coluna da Configuração aberta, no tablet e no notebook, nada passa do cartão: a semana que não cabe rola nele
   for (const largura of [601, 700, 768, 1024, 1440]) {
     await naLargura(p, largura);
-    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`);
+    await semanaDoCartao(secao, `escala do design ${nome}, ${largura} px`, largura >= 768);
     await cabecaDaTabela(p, '.cfg-escala-arte .cfg-tabela-padrao', `escala do design ${nome}, ${largura} px`);
     const passam = await secao.evaluate((s) => {
       const fim = s.getBoundingClientRect().right;
@@ -3950,10 +3953,19 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).isDisabled(), true);
   await aMao.fill('11 as 20');
   await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).click();
-  await caixinha(p).filter({ hasText: 'plantão 11h às 20h' }).waitFor();
+  await caixinha(p).filter({ hasText: /plantão 11h–20h, \d/ }).waitFor();
   await celula(domingo).locator('b', { hasText: 'Plantão' }).waitFor();
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
+  // no celular, as horas na forma curta, com o inteiro na dica e no rótulo
+  const { width } = p.viewportSize();
+  await naLargura(p, 390);
+  await celula(sabado).locator('b', { hasText: /^8–17$/ }).waitFor();
+  const botao = celula(sabado).locator(':scope > [aria-label]'); // no celular, sem o botão de mudar
+  assert.match((await botao.getAttribute('title')) ?? (await botao.getAttribute('data-dica')), /8h–17h/); // a dica do app troca o title
+  assert.match(await botao.getAttribute('aria-label'), /8h–17h/);
+  await naLargura(p, width);
+  await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
 
   // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
   // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)
@@ -4620,7 +4632,323 @@ async function auditoriaDeUi(navegador, url) {
   }
 }
 
+/** As larguras em que a coluna da Configuração estreita o cartão, e um e-mail no lugar do nome: num servidor só dele. */
+async function semanaEstreita(navegador) {
+  const s = await subir({ env: { CADASTRO_ADMINS: LIA } });
+  const EMAIL = 'maximilianofrancisco.albuquerque@exemplo.com';
+  await s.app.mudarConfiguracao({ PRACAS: null });
+  const chamar = async (caminho, metodo, corpo) => {
+    const r = await fetch(new URL(caminho, s.url), { method: metodo, headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    assert.ok(r.ok, `${caminho}: ${r.status} ${await r.text()}`);
+  };
+  const pessoas = [['ana@exemplo.com', 'Ana Beatriz Souza'], ['leo@exemplo.com', 'Leonardo Prado'], [EMAIL, '']];
+  for (const [email, nome] of pessoas) {
+    await chamar('/api/configuracao/pessoas', 'POST', { acao: 'adicionar', email, nome, papel: 'designer', pracas: null });
+    await chamar('/api/escala-da-arte/padrao', 'PUT', { email, turno: 'manha', dias: [1, 2, 3, 4, 5] });
+  }
+  const hoje = new Date();
+  const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7), 12).toISOString().slice(0, 10);
+  await chamar('/api/escala-da-arte/supervisao', 'PUT', { ordem: ['leo@exemplo.com'], inicio: segunda });
+  const sabado = new Date(Date.parse(`${segunda}T12:00:00Z`) + 5 * 864e5).toISOString().slice(0, 10);
+  await chamar('/api/escala-da-arte/excecoes', 'POST', { email: 'ana@exemplo.com', tipo: 'plantao', de: sabado, horario: '11h às 20h' });
+  await chamar('/api/padeiro/cadastro', 'POST', { usuario: 'maximilianofrancisco.albuquerque.figueiredo', computador: 'MAC-ARTE-07', sistema: 'macOS 15.1', sigla: 'MF' });
+  const em = async (largura, pagina, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' }, { hash: `#/configuracao/${pagina}` });
+    await p.locator(pronto).first().waitFor();
+    await p.evaluate(() => document.fonts.ready);
+    await p.waitForTimeout(600);
+    await medir(p);
+    await capturar(p, `estreita-${pagina}-${largura}`);
+    assert.deepEqual(erros, [], `${pagina} a ${largura} px: erros na página`);
+    await ctx.close();
+  };
+  const falhas = [];
+  const conferir = (ok, texto) => ok || falhas.push(texto);
+  for (const largura of [360, 390, 601, 640, 720, 767, 820])
+    await em(largura, 'design', '.cfg-escala-arte .cfg-arte-linha[data-supervisao]', async (p) => {
+      const secao = p.locator('.cfg-escala-arte');
+      const medida = () => secao.evaluate((s) => {
+        const semana = s.querySelector('.cfg-arte-semana');
+        const grade = semana.querySelector('.cfg-arte-grade');
+        const r = (q) => semana.querySelector(q).getBoundingClientRect();
+        const g = grade.getBoundingClientRect();
+        const coluna = parseFloat(getComputedStyle(grade.querySelector('.cfg-arte-linha')).gridTemplateColumns);
+        const inteiros = [...grade.querySelectorAll('[role="columnheader"][data-dia]')].filter((d) => d.getBoundingClientRect().left >= g.left + coluna - 1 && d.getBoundingClientRect().right <= g.left + grade.clientWidth + 1).length;
+        const partidas = [];
+        const textos = document.createTreeWalker(grade, NodeFilter.SHOW_TEXT);
+        for (let t = textos.nextNode(); t; t = textos.nextNode())
+          for (const m of t.textContent.matchAll(/\S+/g)) {
+            if (/@|\.com/.test(m[0])) continue;
+            const a = document.createRange();
+            a.setStart(t, m.index);
+            a.setEnd(t, m.index + m[0].length);
+            if (new Set([...a.getClientRects()].map((x) => Math.round(x.top))).size > 1) partidas.push(m[0]);
+          }
+        const voltar = semana.querySelector('.voltar-hoje:not(.fora)')?.getBoundingClientRect();
+        const titulo = r('.cfg-arte-nav h2');
+        return { topo: Math.round(g.top - semana.getBoundingClientRect().top), coluna: Math.round(coluna), inteiros, partidas: [...new Set(partidas)], voltar: voltar && { linha: Math.abs(voltar.top + voltar.height / 2 - titulo.top - titulo.height / 2), passa: Math.round(voltar.right - semana.getBoundingClientRect().right) } };
+      });
+      const antes = await medida();
+      conferir(antes.coluna <= 170, `${largura} px: a coluna das pessoas com ${antes.coluna} px`);
+      if (largura === 601) conferir(antes.inteiros >= 3, `601 px: ${antes.inteiros} dias inteiros à vista`);
+      await secao.getByRole('button', { name: 'Próxima semana' }).click();
+      await secao.locator('.voltar-hoje:not(.fora)').waitFor();
+      await p.waitForTimeout(700);
+      const depois = await medida();
+      if (largura < 768) {
+        conferir(depois.topo === antes.topo, `${largura} px: o "voltar para hoje" empurrou a grade (${antes.topo} → ${depois.topo})`);
+        conferir(depois.voltar.linha <= 10 && depois.voltar.passa <= 1, `${largura} px: "voltar para hoje" fora da linha do título ${JSON.stringify(depois.voltar)}`);
+      }
+      conferir(!depois.partidas.length, `${largura} px: palavra partida na grade: ${depois.partidas}`);
+      const porCima = await secao.locator('.cfg-arte-quem-nome').evaluateAll((ns) => ns.filter((n) => {
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        return [...r.getClientRects()].some((x) => x.right > n.closest('.cfg-arte-quem').getBoundingClientRect().right + 0.5);
+      }).map((n) => n.textContent.slice(0, 20)));
+      conferir(!porCima.length, `${largura} px: nome por cima dos dias: ${porCima}`);
+      await secao.locator('.voltar-hoje:not(.fora)').click();
+      const plantao = secao.locator(`.cfg-arte-linha[data-email="ana@exemplo.com"] [data-dia="${sabado}"]`);
+      await plantao.locator('b').first().waitFor();
+      await p.waitForTimeout(700);
+      // o vão, o "trabalha" inteiro com folga e a hora que atravessa a meia-noite
+      const m = await secao.evaluate((s) => {
+        const celula = s.querySelector('.cfg-arte-linha[data-email] .cfg-arte-celula');
+        const b = celula.querySelector('b') ?? celula.querySelector('.cfg-arte-conteudo');
+        const medir = (no, texto) => {
+          const antes = no.textContent;
+          no.textContent = texto;
+          const r = document.createRange();
+          r.selectNodeContents(no);
+          const linhas = [...r.getClientRects()].filter((x) => x.width);
+          const c = celula.getBoundingClientRect();
+          const out = { linhas: new Set(linhas.map((x) => Math.round(x.top))).size, folga: Math.min(...linhas.map((x) => Math.min(x.left - c.left, c.right - x.right))), meios: linhas.map((x) => x.left + x.width / 2) };
+          no.textContent = antes;
+          return out;
+        };
+        const pequeno = s.querySelector('.cfg-arte-linha[data-email] .cfg-arte-celula small');
+        return { larguras: [s.querySelector('.cfg-arte-grade').clientWidth, getComputedStyle(celula.parentElement).gridTemplateColumns, b.className, getComputedStyle(b).fontSize, innerWidth - document.documentElement.clientWidth].join(' | '), vao: getComputedStyle(celula.parentElement).columnGap, trabalha: medir(b, 'trabalha'), noite: medir(b, '16–0h30'), sub: pequeno && pequeno.checkVisibility() ? medir(pequeno, '16h–0h30').linhas : 1 };
+      });
+      if (largura < 768) {
+        conferir(m.vao === '2px', `${largura} px: ${m.vao} entre os dias`);
+        conferir(m.trabalha.linhas === 1 && m.trabalha.folga >= 2, `${largura} px: "trabalha" em ${m.trabalha.linhas} linha(s), folga de ${m.trabalha.folga.toFixed(1)} px (${m.larguras})`);
+        conferir(Math.max(...m.noite.meios) - Math.min(...m.noite.meios) <= 1.5 || m.noite.linhas === 1, `${largura} px: a hora em duas linhas fora do centro`);
+      }
+      conferir(largura <= 600 || await plantao.locator('small').first().isVisible(), `${largura} px: o plantão sem as horas à vista`);
+      conferir(m.sub === 1, `${largura} px: "16h–0h30" em ${m.sub} linhas`);
+      conferir(await plantao.getAttribute('data-destaque') === 'plantao', `${largura} px: o plantão sem destaque`);
+      const escrito = (await plantao.locator('b').first().textContent()).trim();
+      conferir(largura <= 600 ? escrito === '11–20' : !/^\d/.test(escrito), `${largura} px: o plantão escrito "${escrito}"`);
+    });
+  await em(390, 'padeiros', '.item-pad .usuario-pad', async (p) => {
+    const sozinha = await p.locator('.item-pad').first().evaluate((e) => e.querySelector('.nome svg').getBoundingClientRect().bottom <= e.querySelector('.usuario-pad').getBoundingClientRect().top + 1);
+    conferir(!sozinha, 'Padeiros a 390 px: a chave sozinha na linha de cima do nome');
+  });
+  await em(390, 'design', '.cfg-turno-h', async (p) => {
+    const horas = await p.locator('.cfg-turno-h').allTextContents();
+    conferir(horas.includes('7h–16h') && !horas.some((h) => h.includes('às')), `os turnos na leitura: ${horas}`);
+  });
+  // o que passava do cartão a 601 px
+  const passam = (p) => p.evaluate(() => [...document.querySelectorAll('.cfg-secao')].flatMap((s) => {
+    const fim = s.getBoundingClientRect().right;
+    const textos = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+    const fora = [];
+    for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+      if (!t.textContent.trim() || !t.parentElement.checkVisibility() || t.parentElement.closest('.cfg-leitor, .so-leitor')) continue;
+      const a = document.createRange();
+      a.selectNodeContents(t);
+      if (a.getBoundingClientRect().right > fim + 0.5) fora.push(t.textContent.trim().slice(0, 30));
+    }
+    return fora;
+  }));
+  await em(601, 'sistema', '.cfg-hist-curto-l', async (p) => {
+    await p.getByRole('button', { name: 'Ver o histórico' }).click();
+    await p.locator('.cfg-hist td').first().waitFor();
+    await p.waitForTimeout(600);
+    const fora = await passam(p);
+    conferir(!fora.length, `histórico a 601 px: passa do cartão ${JSON.stringify(fora)}`);
+  });
+  for (const [pagina, pronto] of [['sistema', '.cfg-hist-curto-l'], ['trello', '.cfg-praca-linha']])
+    await em(601, pagina, pronto, async (p) => {
+      const fora = await passam(p);
+      conferir(!fora.length, `${pagina} a 601 px: passa do cartão ${JSON.stringify(fora)}`);
+    });
+  await em(601, 'edicao', '.cfg-teams-pauta .escolha-no-balao-valor', async (p) => {
+    const cortadas = await p.locator('.cfg-teams-pauta .escolha-no-balao-valor').evaluateAll((es) => es.filter((e) => {
+      e.textContent = 'a pauta de amanhã';
+      return e.scrollWidth > e.clientWidth;
+    }).length);
+    conferir(!cortadas, `Edição a 601 px: ${cortadas} pílulas da pauta cortadas`);
+  });
+  await s.descer();
+  assert.deepEqual(falhas, []);
+}
+
+/** Os acertos da revisão da passada: a escolha que grava, o nome que não cabe, a semana no cartão estreito e os Filmes. */
+async function acertosDaRevisao(navegador, url) {
+  const em = async (largura, hash, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' }, { hash });
+    await p.locator(pronto).first().waitFor();
+    await medir(p);
+    assert.deepEqual(erros, [], `revisão ${hash}: erros na página`);
+    await ctx.close();
+  };
+  // no acervo, a seta só anda; e a categoria marcada, escolhida de novo, não sai
+  await em(1440, '#/configuracao/atracoes', '.cfg-secao', async (p) => {
+    const gravacoes = [];
+    p.on('request', (r) => r.method() !== 'GET' && r.url().includes('/api/') && gravacoes.push(r.postData() ?? ''));
+    await p.evaluate(() => localStorage.setItem('promeiro:banco:vista', 'tabela'));
+    await p.getByRole('button', { name: 'Abrir o banco' }).click();
+    await p.locator('.cfg-ta-linha[data-atracao]').first().click();
+    const ficha = p.locator('.card-aberto .cfg-ficha-atracao');
+    const acervo = ficha.getByRole('radiogroup', { name: 'Acervo' });
+    const marcado = () => acervo.locator('[aria-checked="true"]').getAttribute('aria-label');
+    const antes = await marcado();
+    await acervo.locator('[aria-checked="true"]').focus();
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('ArrowRight');
+    assert.deepEqual([await marcado(), gravacoes.filter((g) => g.includes('acervo'))], [antes, []], 'a seta do acervo gravou');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction((antes) => document.querySelector('.card-aberto [role="radiogroup"][aria-label="Acervo"] [aria-checked="true"]')?.getAttribute('aria-label') !== antes, antes);
+    const categoria = ficha.getByRole('button', { name: /^Categoria/ });
+    const balao = p.locator('.escolha-no-balao-lista');
+    await categoria.click();
+    if ((await categoria.getAttribute('aria-label')) === 'Categoria') await balao.getByRole('button').or(balao.getByRole('option')).first().click();
+    else await p.keyboard.press('Escape');
+    await p.waitForFunction(() => /^Categoria: /.test(document.querySelector('.card-aberto button[aria-label^="Categoria"]')?.getAttribute('aria-label') ?? ''));
+    const escolhida = await categoria.getAttribute('aria-label');
+    const n = gravacoes.length;
+    await categoria.focus();
+    await p.keyboard.press('Enter');
+    await balao.waitFor();
+    await p.keyboard.press('Enter');
+    await balao.waitFor({ state: 'detached' });
+    assert.deepEqual([await categoria.getAttribute('aria-label'), gravacoes.length], [escolhida, n], 'Enter na categoria marcada mudou a atração');
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Categoria'));
+  });
+  // o nome sem espaço não passa do lugar dele, na lista das pessoas e na escala
+  const PALAVRA = 'maximilianofrancisco.albuquerque@exemplo.com';
+  for (const [hash, alvo] of [['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/design', '.cfg-escala-arte .cfg-arte-quem-nome']])
+    await em(390, hash, alvo, async (p) => {
+      const passa = await p.locator(alvo).first().evaluate((e, palavra) => {
+        e.textContent = palavra;
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const caixa = (e.closest('.c-nome, [role="rowheader"]') ?? e).getBoundingClientRect();
+        return Math.round(r.getBoundingClientRect().right - caixa.right);
+      }, PALAVRA);
+      assert.ok(passa <= 0, `${hash}: o nome passa ${passa} px do lugar dele`);
+    });
+  // e a palavra que cabe não parte: a linha da supervisão do plantão
+  for (const largura of [390, 720])
+    await em(largura, '#/configuracao/design', '.cfg-escala-arte .cfg-arte-quem-nome', async (p) => {
+      const nome = p.locator('.cfg-escala-arte .cfg-arte-quem-nome').first();
+      await nome.evaluate((e) => (e.textContent = 'Supervisão do plantão'));
+      await p.waitForTimeout(200);
+      const partidas = await nome.evaluate((e) => [...e.textContent.matchAll(/\S+/g)].filter((m) => {
+        const r = document.createRange();
+        r.setStart(e.firstChild, m.index);
+        r.setEnd(e.firstChild, m.index + m[0].length);
+        return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1;
+      }).map((m) => m[0]));
+      assert.deepEqual(partidas, [], `escala do design, ${largura} px: palavra partida`);
+    });
+  // a semana da escala no cartão estreito: o "voltar para hoje" na linha do título (o período tem a dele), dentro do cartão
+  for (const largura of [390, 601, 640, 700])
+    await em(largura, '#/configuracao/design', '.cfg-escala-arte .cfg-arte-grade', async (p) => {
+      const secao = p.locator('.cfg-escala-arte');
+      await secao.getByRole('button', { name: 'Próxima semana' }).click();
+      await secao.locator('.voltar-hoje:not(.fora)').waitFor();
+      await p.waitForTimeout(600);
+      const m = await secao.evaluate((s) => {
+        const r = (q) => s.querySelector(q).getBoundingClientRect();
+        const [titulo, voltar, corpo] = [r('.cfg-arte-nav h2'), r('.cfg-arte-nav .voltar-hoje'), r('.cfg-secao-corpo')];
+        return { linha: Math.abs(titulo.top + titulo.height / 2 - (voltar.top + voltar.height / 2)), passa: Math.round(voltar.right - corpo.right) };
+      });
+      assert.ok(m.linha <= 10 && m.passa <= 0, `escala do design, ${largura} px: ${JSON.stringify(m)}`);
+    });
+  await em(601, '#/configuracao/filmes', '.cfg-sessao', async (p) => {
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'os Filmes vazam de lado a 601 px');
+  });
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
+/** A passada de UI (28/12/2026): o que se mede no lugar certo, sem mexer em nada. */
+async function alinhamentoDaPassada(navegador, url) {
+  const em = async (largura, hash, pronto, medir) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash });
+    await p.locator(pronto).first().waitFor();
+    await medir(p);
+    assert.deepEqual(erros, [], `passada ${hash}: erros na página`);
+    await ctx.close();
+  };
+  const centro = (l, eixo) => l.first().evaluate((e, eixo) => { const r = e.getBoundingClientRect(); return eixo === 'x' ? r.left + r.width / 2 : r.top + r.height / 2; }, eixo);
+  // no tablet, a pílula da pauta do cartão do Teams cabe inteira
+  await em(820, '#/configuracao/edicao', '.cfg-teams-h', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-teams-h .escolha-no-balao-valor').evaluateAll((vs) => vs.filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent)), []);
+  });
+  // a lixeira das Etiquetas na mesma vertical das outras listas
+  await em(1440, '#/configuracao/edicao', '.cfg-etiqueta-tirar', async (p) => {
+    const da = await centro(p.locator('.cfg-etiqueta-tirar'), 'x');
+    assert.ok(Math.abs(da - (await centro(p.locator('ul.cfg-turnos .cfg-turno button[aria-label^="Tirar"]'), 'x'))) <= 1, 'a lixeira fora da coluna');
+  });
+  // no celular, o título que cabe fica numa linha
+  await em(390, '#/configuracao/edicao', '.cfg-secao h2.titulo-da-agenda', async (p) => {
+    for (const nome of ['Turnos da edição', 'Etiquetas da edição', 'Códigos de versão']) assert.ok((await p.locator('.cfg-secao h2.titulo-da-agenda', { hasText: nome }).boundingBox()).height < 40, `${nome} em duas linhas`);
+  });
+  await em(1440, '#/configuracao/portainer', '.cfg-port .cfg-secao', async (p) => {
+    assert.deepEqual(await p.locator('.cfg-port .cfg-secao').evaluateAll((ss) => ss.slice(1).map((s, i) => Math.round(s.getBoundingClientRect().top - ss[i].getBoundingClientRect().bottom))), [20, 20]);
+  });
+  await em(1440, '#/configuracao/pessoas', '.cfg-tp-linha input.cfg-marca', async (p) => {
+    assert.equal(await p.locator('.cfg-filtro', { hasText: 'Todos' }).evaluate((e) => getComputedStyle(e, '::after').content), 'none', 'o "Todos" não tem filtro a tirar');
+    const linha = p.locator('.cfg-tp-linha', { has: p.locator('input.cfg-marca') }).first();
+    assert.ok(Math.abs((await centro(linha.locator('input.cfg-marca'), 'y')) - (await centro(linha.locator('.c-nome b'), 'y'))) <= 0.5, 'a caixinha fora do meio do nome');
+  });
+  // os rótulos do editor da praça numa altura só
+  await em(1440, '#/configuracao/trello', 'button.cfg-nome-da-praca', async (p) => {
+    await p.locator('button.cfg-nome-da-praca').first().click();
+    await p.locator('.cfg-identidade').first().waitFor();
+    await p.waitForTimeout(500);
+    const topos = await p.locator('.cfg-identidade').first().evaluate((e) => [...e.children].map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
+    assert.equal(new Set(topos).size, 1, topos.join(', '));
+  });
+  // nome de pessoa só quebra entre palavras, na escala e nas listas, do celular ao computador
+  for (const [hash, nomes] of [['#/configuracao/arte', '.cfg-escala-arte [role="rowheader"], .cfg-escala-arte .c-nome b'], ['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/padeiros', '.cfg-padeiros-lista .item-cad b']])
+    for (const largura of [390, 601, 700, 820, 1440]) {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } }, { hash: '#/configuracao/preferencias' });
+      // um nome comprido no lugar de um curto, na resposta do servidor
+      await ctx.route('**/api/**', async (r) => {
+        if (r.request().method() !== 'GET') return r.fallback();
+        // a resposta pode chegar depois de a página fechar
+        await r
+          .fetch()
+          .then(async (resposta) => r.fulfill({ response: resposta, body: (await resposta.text()).replaceAll('Bruno Teixeira', 'Ágata Menezes de Figueiredo') }))
+          .catch(() => {});
+      });
+      await p.evaluate((h) => (location.hash = h), hash);
+      await p.reload();
+      await p.waitForTimeout(1200);
+      const partidas = await p.locator(nomes).evaluateAll((es) =>
+        es.flatMap((e) => {
+          const ruins = [];
+          const textos = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          for (let t = textos.nextNode(); t; t = textos.nextNode())
+            for (const m of t.textContent.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(t, m.index);
+              r.setEnd(t, m.index + m[0].length);
+              if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) ruins.push(m[0]);
+            }
+          return ruins;
+        }),
+      );
+      assert.deepEqual(partidas, [], `${hash} a ${largura} px: nome quebrado no meio da palavra`);
+      assert.deepEqual(erros, []);
+      await ctx.unrouteAll({ behavior: 'ignoreErrors' });
+      await ctx.close();
+    }
+  console.log('ok: a passada: a pílula do Teams, a lixeira, os títulos no celular, o vão do Portainer, o "Todos", a caixinha e o editor da praça');
+}
+
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
 /* ---------- os palcos dos cenários que só consultam (#411) ---------- */
@@ -4762,6 +5090,8 @@ async function principal() {
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
     if (rodar('titulosInteiros')) await titulosInteiros(navegador, s.url);
+    if (rodar('alinhamentoDaPassada')) await alinhamentoDaPassada(navegador, s.url);
+    if (rodar('acertosDaRevisao')) await acertosDaRevisao(navegador, s.url);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);
@@ -4770,6 +5100,8 @@ async function principal() {
     if (rodar('misturaDoRedator')) for (const tema of esquemasDaRodada()) await misturaDoRedator(navegador, s, tema);
     // por último: a Convidada que ele adiciona entraria na conta das novidades das Pessoas
     if (rodar('preferencias')) for (const tema of esquemasDaRodada()) await preferencias(navegador, s.url, tema);
+    // por último: o servidor próprio dele, ao descer, deixa um relógio do juntar que derrubaria os cenários seguintes
+    if (rodar('semanaEstreita')) await semanaEstreita(navegador);
   } finally {
     await navegador.close();
     await s.descer();

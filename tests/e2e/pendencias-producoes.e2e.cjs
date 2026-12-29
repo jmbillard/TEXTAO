@@ -215,6 +215,13 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await capturar(p, `${nome}-4-resolvidos`);
   await passo.getByRole('button', { name: 'Desligar a atração' }).click();
   await p.locator('[data-fim]').waitFor({ timeout: 10000 });
+  // o texto do fim começa na mesma borda do botão embaixo dele
+  const bordas = await p.locator('[data-fim]').evaluate((fim) => {
+    const r = document.createRange();
+    r.selectNodeContents(fim.querySelector('.vazio-a-mao'));
+    return [r.getBoundingClientRect().left, fim.querySelector('.botao')?.getBoundingClientRect().left];
+  });
+  if (bordas[1] !== undefined) assert.ok(Math.abs(bordas[0] - bordas[1]) <= 1, `o texto fora da borda do botão: ${bordas}`);
   await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 12000 });
 
   // o endereço da aba; a recusa do servidor volta ao cartão

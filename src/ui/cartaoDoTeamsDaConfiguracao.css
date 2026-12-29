@@ -2,6 +2,7 @@
    configuracao.css (como a dos turnos). */
 .cfg-teams-estado { margin: 0 0 10px; font: 500 13px var(--sans); color: var(--tinta2); display: flex; align-items: center; gap: 6px; }
 .cfg-teams-estado.falta { color: var(--falta); font-weight: 600; }
+.cfg-teams-estado svg { flex: none; }
 .cfg-teams { list-style: none; margin: 0; padding: 0; border: 1px solid var(--regua); border-radius: 12px; background: var(--cartao); }
 .cfg-teams-h { display: grid; grid-template-columns: 86px auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; }
 .cfg-teams-h + .cfg-teams-h { border-top: 1px solid var(--regua); }
@@ -13,6 +14,15 @@
 .cfg-teams-pauta { font: 500 13px var(--sans); color: var(--tinta2); min-width: 0; }
 .cfg-teams-vazio { margin: 0; font: 500 13px var(--sans); color: var(--tinta3); }
 .no-celular .cfg-teams-h { grid-template-columns: 60px minmax(0, 1fr) auto; }
+/* no cartão estreito (o tablet, com a coluna aberta), os dias descem e a pílula da pauta cabe inteira */
+.cfg-teams { container: cartao-do-teams / inline-size; }
+@container cartao-do-teams (max-width: 560px) {
+  .cfg-teams-h { grid-template-columns: 80px minmax(0, 1fr) auto; }
+  .cfg-teams-dias { grid-column: 1 / -1; grid-row: 2; }
+}
+@container cartao-do-teams (max-width: 300px) {
+  .cfg-teams-h { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 6px; padding-inline: 8px; }
+}
 @media (max-width: 640px) {
   .cfg-teams-h { grid-template-columns: 80px minmax(0, 1fr) auto; padding: 8px 10px; }
   .cfg-teams-dias { grid-column: 1 / -1; grid-row: 2; }

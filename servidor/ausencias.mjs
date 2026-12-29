@@ -174,7 +174,7 @@ export function criarAusencias(db, { editores = () => [] } = {}) {
     },
     /** "Já distribuí": tira a demanda da lista do dia. */
     distribuida(dia, id) {
-      if (typeof id !== 'string' || !ID.test(id)) throw erro('Falta a demanda.');
+      if (typeof id !== 'string' || !ID.test(id)) throw erro('Falta a claquete.');
       q.distribuida.run(dia, id);
     },
     /** As ausências que tocam o período (de `primeiro` a `ultimo`), para a Pauta. */
