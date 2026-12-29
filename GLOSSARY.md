@@ -729,12 +729,13 @@ já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
 
 **Próximo para revisar**:
-O roteiro que o Enviar do editor e a tecla R da fila abrem: o primeiro da fila que pede revisão, que ninguém revisou e
-que nenhuma outra pessoa está com aberto agora. Sem nenhum, volta para a fila. Quem abriu o roteiro com uma busca ou um
-filtro na Fila segue só pelos que via, na mesma ordem (#645). O Enviar abre o próximo só para quem chegou pela Fila: quem
+O roteiro que o Enviar do editor e a tecla R da fila abrem: o que pede revisão, que ninguém revisou e que nenhuma outra
+pessoa está com aberto agora. O Enviar vai para o seguinte ao atual, na ordem em que a pessoa via a Fila, e dá a volta no
+fim; o R, na Fila, abre o primeiro. Sem nenhum, volta para a fila. Quem abriu o roteiro com uma busca ou um filtro na Fila
+segue só pelos que via, e quem entrou nele por outra tela não leva a busca de antes (#645). O Enviar abre o próximo só para quem chegou pela Fila: quem
 veio do Hoje ou do card volta para onde estava, e quem abriu por link fica no roteiro. Abrir à mão o roteiro de um colega
 continua livre (é a edição simultânea), com o aviso "Fulana está revisando este roteiro.".
-_Evitar_: seguinte (a seta que anda pela fila, sem pular ninguém)
+_Evitar_: "o seguinte" sozinho (é o da seta, que anda pela fila sem pular ninguém)
 
 **Pendência** (do roteiro):
 Algo que impede ou pede atenção antes do envio (sem data, claquete repetida…; o editor não é pendência, é da Pauta); algumas são dispensáveis.
@@ -2243,7 +2244,10 @@ A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para v
 em toda parte e o trilho do tempo, um fio claro que encolhe até o fim.
 O Enviar da revisão, o Mandar para aprovar e o Reprovar também se desfazem (#645). A caixinha continua à vista na tela
 seguinte, uma por roteiro, e o Desfazer leva de volta ao roteiro dela. O Enviar espera no servidor
-(`servidor/envio-segurado.mjs`): nada vai ao Trello nem à Produção antes do prazo, e fechar a aba não perde o envio. O
+(`servidor/envio-segurado.mjs`): nada vai ao Trello nem à Produção antes do prazo, e fechar a aba não perde o envio. Vai
+o roteiro da hora do Enviar; o que alguém mexe na espera desce para o card depois, como em todo roteiro já enviado. A
+versão nova que chega na espera herda o card da anterior. Se o servidor cai no meio do envio, o roteiro fica com o card que
+já nasceu, ou com o erro que manda conferir no Trello. Sem rede, o Desfazer tenta de novo até o fim do prazo. O
 Mandar para aprovar e o Reprovar valem na hora, e o Desfazer tira o passo (só quem fez, e só enquanto é o último). O
 Aprovar não tem Desfazer: a Produção já nasceu.
 _Evitar_: toast, snackbar
