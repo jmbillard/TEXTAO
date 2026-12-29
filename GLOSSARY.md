@@ -2241,6 +2241,11 @@ _Evitar_: ficha do card no Trello (a de antes), balão do card
 A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para voltar: a frase do que aconteceu, o
 "Desfazer" sublinhado e o × que fecha. Uma só em todas as telas (#171), por cima do card aberto, com o prazo de 8 s
 em toda parte e o trilho do tempo, um fio claro que encolhe até o fim.
+O Enviar da revisão, o Mandar para aprovar e o Reprovar também se desfazem (#645). A caixinha continua à vista na tela
+seguinte, uma por roteiro, e o Desfazer leva de volta ao roteiro dela. O Enviar espera no servidor
+(`servidor/envio-segurado.mjs`): nada vai ao Trello nem à Produção antes do prazo, e fechar a aba não perde o envio. O
+Mandar para aprovar e o Reprovar valem na hora, e o Desfazer tira o passo (só quem fez, e só enquanto é o último). O
+Aprovar não tem Desfazer: a Produção já nasceu.
 _Evitar_: toast, snackbar
 _Evitar_: modal, popup
 

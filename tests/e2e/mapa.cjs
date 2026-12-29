@@ -37,7 +37,7 @@ const TELAS = {
   },
   card: {
     fontes: ui(
-      'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
+      'ProducaoAberta', 'CardAberto', 'voltarFecha', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
       'LinhaDoTempoDoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'EntreCards', 'entreCards', 'ConfirmarJuntar', 'JanelaDoDialogo', 'janelaDoDialogo', 'EscolhaDaProducao', 'escolhaDaProducao', 'useDicasNoCard',
       'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'MarcaDoPalpite', 'marcaDoPalpite', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
     ),
@@ -48,7 +48,7 @@ const TELAS = {
   },
   revisao: {
     fontes: ui(
-      'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'PerguntaDaLiberacao', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'ondaDaArte', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
+      'TelaEditor', 'desfazerOMandar', 'InformacoesDaRevisao', 'Comparar', 'PerguntaDaLiberacao', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'ondaDaArte', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
       'redatorDaRevisao', 'sugestoesDaRevisao', 'trocaDoRoteiro', 'trocaDaFolha', 'versoesMontadas', 'VisorDocx', 'VisorOriginal', 'VisorPdf', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'LinkQuebrado',
       'linkQuebrado', 'gradeDosPontos', 'pontosDaFolha', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/tour/']),
@@ -60,7 +60,7 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'Dock', 'porCima', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'BotaoNovoRoteiro', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'comentariosDoRoteiro', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
+      'TelaDeEscrita', 'desfazerOMandar', 'Dock', 'porCima', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'BotaoNovoRoteiro', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'comentariosDoRoteiro', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [

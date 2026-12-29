@@ -28,6 +28,9 @@ export function criarTabelaDaAprovacao(db) {
 /** #460: a praça e a duração da meta, como a aprovação guarda. */
 const claqueteDe = (meta) => JSON.stringify({ praca: typeof meta?.praca === 'string' ? meta.praca : '', duracaoAlvoSeg: typeof meta?.duracaoAlvoSeg === 'number' ? meta.duracaoAlvoSeg : null });
 
+/** #645: a caixinha do desfazer fica 8 s à vista; a folga é da rede. */
+export const PRAZO_DO_DESFAZER_MS = 15_000;
+
 const PASSO_DA_ACAO = { mandar: 'mandou', aprovar: 'aprovou', reprovar: 'reprovou' };
 
 export function criarAprovacao(db) {
@@ -37,6 +40,7 @@ export function criarAprovacao(db) {
     ultimo: db.prepare('SELECT n, passo, texto, por_email, em FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
     aprovado: db.prepare("SELECT texto FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND passo = 'aprovou' ORDER BY n DESC LIMIT 1"),
     gravar: db.prepare('INSERT INTO aprovacoes_do_roteiro (roteiro_id, n, passo, por_email, por_nome, em, motivo, texto, claquete) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    tirar: db.prepare("DELETE FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND n = ? AND passo IN ('mandou', 'reprovou')"),
     // #460: os passos que guardam o texto (mandou, mudou, aprovou), do mais novo ao mais velho
     lidos: db.prepare('SELECT passo, texto, claquete FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND texto IS NOT NULL ORDER BY n DESC LIMIT 2'),
     // o último passo de cada roteiro: o estado de todos de uma vez (as listas, o Hoje e os avisos)
@@ -103,6 +107,15 @@ export function criarAprovacao(db) {
       const reprova = acao === 'reprovar';
       gravar(id, PASSO_DA_ACAO[acao], quem, { motivo: reprova ? motivo : '', texto: reprova ? null : textoParaAprovar(doc), claquete: reprova ? null : claqueteDe(meta) });
       return { aprovacao: resumoDaAprovacao(passosDe(id)) };
+    },
+    /**
+     * #645: o mandar ou o reprovar que a pessoa acabou de fazer sai, e o roteiro volta ao estado de antes. Só ela, só o
+     * último passo e só no prazo: se alguém já agiu depois, fica como está. Devolve o resumo, ou { erro }.
+     */
+    desfazer(id, quem) {
+      const u = q.ultimo.get(id);
+      const valeu = u?.por_email === quem.email && Date.now() - Date.parse(u.em) <= PRAZO_DO_DESFAZER_MS && Number(q.tirar.run(id, u.n).changes) === 1;
+      return valeu ? { aprovacao: resumoDaAprovacao(passosDe(id)) } : { erro: 'Não deu mais para desfazer: o roteiro já foi adiante.' };
     },
     /**
      * O texto do roteiro foi gravado (a sala ou o PUT): o aprovado cujo texto mudou volta para aprovação (o passo

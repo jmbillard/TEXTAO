@@ -61,6 +61,14 @@ async function mandarPeloResumo(p) {
   await p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
   await p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
 }
+/** #645: quem abriu pelo Hoje volta para ele depois de aprovar ou reprovar; o teste abre a folha de novo. */
+async function deVoltaAFolha(p, id = ID) {
+  await p.waitForFunction(() => /^#?\/?$/.test(location.hash), null, { timeout: 15000 });
+  await p.waitForSelector('.hoje-grupo');
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${id}`);
+  await liberada(p);
+}
+const caixinha = (p) => p.locator('.desfazer-pilha .desfazer');
 async function esperarFaixa(p, estado) {
   await p.waitForSelector(`.escrita-aprovacao[data-aprovacao="${estado}"]`, { timeout: 10000 });
 }
@@ -281,6 +289,23 @@ async function principal() {
     await semUnha(lia.p, 'o balão do Reprovar');
     await capturar(lia.p, '05-reprovar-computador-escuro');
     await lia.p.click('.escrita-reprovar-confirmar');
+    // #645: reprovado, volta ao Hoje, com o Desfazer à vista; ele devolve o roteiro para aprovação e abre a folha dele
+    await lia.p.waitForFunction(() => /^#?\/?$/.test(location.hash), null, { timeout: 15000 });
+    await caixinha(lia.p).waitFor();
+    assert.match(await caixinha(lia.p).innerText(), /voltou para corrigir\.[\s\S]*Desfazer/);
+    await itemNoHoje(lia.p, 'aprovar').waitFor({ state: 'detached' });
+    await semUnha(lia.p, 'o Desfazer do Reprovar');
+    await capturar(lia.p, '05b-desfazer-o-reprovar-computador-escuro');
+    await caixinha(lia.p).locator('.desfazer-botao').click();
+    await lia.p.waitForFunction((h) => location.hash === h, `#/roteiros/${ID}`);
+    await liberada(lia.p);
+    await esperarFaixa(lia.p, 'em-aprovacao');
+    await esperarFaixa(marina.p, 'em-aprovacao');
+    console.log('ok: o reprovar volta ao Hoje, e o Desfazer devolve o roteiro para aprovação');
+    await lia.p.click('.escrita-reprovar');
+    await lia.p.fill('.escrita-balao-reprovar textarea', 'Falta dizer o horário no fim.');
+    await lia.p.click('.escrita-reprovar-confirmar');
+    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'para-corrigir');
     assert.match(await faixa(lia.p).innerText(), /Para corrigir[\s\S]*Lia[\s\S]*Falta dizer o horário no fim\./);
     console.log('ok: o aprovador acha no Hoje, comenta o trecho e reprova com o motivo');
@@ -357,6 +382,7 @@ async function principal() {
     assert.equal(await valorDoBalao(await praca(lia.p)), 'SP');
     await capturar(lia.p, '06b-aprovador-troca-a-praca-computador-escuro');
     await lia.p.click('.escrita-aprovar');
+    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await esperarFaixa(marina.p, 'aprovado');
     const blocos = (await (await como(LIA)('/producoes/por-praca')).json()).blocos;
@@ -399,6 +425,7 @@ async function principal() {
     // não foi liberada: é a V2
     await lia.p.click('.escrita-aprovar');
     await faixa(lia.p).locator('.pergunta-liberacao .botao', { hasText: 'Não' }).click();
+    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await marina.p.waitForFunction(() => /V2/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
     // muda de novo; agora já foi liberada: é a letra B
@@ -409,6 +436,7 @@ async function principal() {
     await esperarFaixa(lia.p, 'em-aprovacao');
     await lia.p.click('.escrita-aprovar');
     await faixa(lia.p).locator('.pergunta-liberacao .botao', { hasText: 'Sim' }).click();
+    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await marina.p.waitForFunction(() => /\bB\b/.test(document.querySelector('.folha-escrita-claquete')?.textContent ?? ''), null, { timeout: 10000 });
     assert.doesNotMatch(await marina.p.locator('.folha-escrita-claquete').innerText(), /V2/);

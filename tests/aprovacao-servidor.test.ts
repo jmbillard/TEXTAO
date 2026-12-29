@@ -41,6 +41,7 @@ const doc = (...ps: NoJSON[]): NoJSON => ({ type: 'doc', content: ps });
 describe('a aprovação do roteiro (#425)', () => {
   let servidor: Server;
   let base = '';
+  const db = abrirBanco(':memory:');
   const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
     fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const marina = como('marina.teles@empresa.com'); // redatora, a autora
@@ -65,13 +66,44 @@ describe('a aprovação do roteiro (#425)', () => {
   };
 
   beforeAll(async () => {
-    const app = criarApp({ db: abrirBanco(':memory:'), env: {}, cadastros: criarCadastros(ENV, { buscar }) });
+    const app = criarApp({ db, env: {}, cadastros: criarCadastros(ENV, { buscar }) });
     servidor = createServer(app);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
     for (const q of [marina, otto, chefe, davi]) await q('/api/eu');
   });
   afterAll(() => servidor.close());
+
+  it('#645: desfazer o mandar e o reprovar volta ao estado de antes; só quem fez, só o último passo e só no prazo', async () => {
+    await comecar('aprov-desfaz');
+    await agir(marina, 'aprov-desfaz', 'mandar');
+    // o outro redator não desfaz o que ela mandou
+    expect((await agir(otto, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+    expect((await agir(marina, 'aprov-desfaz', 'desfazer')).status).toBe(200);
+    expect(await estado(marina, 'aprov-desfaz')).toBeNull();
+    // desfeito uma vez, não há o que desfazer de novo
+    expect((await agir(marina, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+
+    await agir(marina, 'aprov-desfaz', 'mandar');
+    await agir(chefe, 'aprov-desfaz', 'reprovar', 'Falta a data.');
+    // já reprovado, o mandar dela não se desfaz por baixo
+    expect((await agir(marina, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+    expect((await agir(chefe, 'aprov-desfaz', 'desfazer')).status).toBe(200);
+    expect(await estado(marina, 'aprov-desfaz')).toMatchObject({ estado: 'em-aprovacao', ida: 'primeira', mandou: { email: 'marina.teles@empresa.com' } });
+
+    await agir(chefe, 'aprov-desfaz', 'reprovar', 'Falta a data.');
+    db.prepare("UPDATE aprovacoes_do_roteiro SET em = '2026-01-01T00:00:00.000Z' WHERE passo = 'reprovou' AND roteiro_id = 'aprov-desfaz'").run();
+    expect((await agir(chefe, 'aprov-desfaz', 'desfazer')).status).toBe(409);
+    expect(await estado(marina, 'aprov-desfaz')).toMatchObject({ estado: 'para-corrigir' });
+  });
+
+  it('#645: o aprovar não se desfaz por aqui (a Produção já nasceu)', async () => {
+    await comecar('aprov-fica');
+    await agir(marina, 'aprov-fica', 'mandar');
+    await agir(chefe, 'aprov-fica', 'aprovar');
+    expect((await agir(chefe, 'aprov-fica', 'desfazer')).status).toBe(409);
+    expect(await estado(marina, 'aprov-fica')).toMatchObject({ estado: 'aprovado' });
+  });
 
   it('o caminho inteiro: mandar, reprovar com motivo, corrigir e mandar de novo (a volta), aprovar', async () => {
     await comecar('aprov-1');

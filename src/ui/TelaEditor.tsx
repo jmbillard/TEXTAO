@@ -21,7 +21,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
-import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Lapide, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
+import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, lerOEnvio, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Lapide, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
@@ -31,6 +31,7 @@ import {
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar, type RecorteDaFila } from './fila';
+import type { Mandado } from './desfazerOMandar';
 import type { DepoisDoEnvio } from '../modelo/voltaDoRoteiro';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -418,7 +419,7 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 /** Por que o envio ao Trello está desligado: o administrador lê o que falta; os outros, o que fazer (#643). */
 export const porQueOEnvioDesligado = () => `O envio está desligado neste servidor: ${souAdministrador() ? 'faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.' : 'fale com o administrador.'}`;
 
-export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', depoisDoEnvio = 'ficar', recorte = null, abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; /** #645: para onde a pessoa vai depois do Enviar */ depoisDoEnvio?: DepoisDoEnvio; /** #645: mandou: o App oferece o Desfazer */ /** o que ela via na Fila, com a busca ou o filtro */ recorte?: RecorteDaFila | null; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
+export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', depoisDoEnvio = 'ficar', recorte = null, mandou, abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; /** #645: para onde a pessoa vai depois do Enviar */ depoisDoEnvio?: DepoisDoEnvio; /** #645: mandou: o App oferece o Desfazer */ mandou?: (m: Mandado) => void; /** o que ela via na Fila, com a busca ou o filtro */ recorte?: RecorteDaFila | null; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -442,10 +443,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', depoisDoEnvio 
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} depoisDoEnvio={depoisDoEnvio} recorte={recorte} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha key={leitura.roteiro.troca ?? 0} topo={topo} inicial={leitura.roteiro} apagado={leitura.apagado} lerDeNovo={() => setTentativa((n) => n + 1)} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} depoisDoEnvio={depoisDoEnvio} recorte={recorte} mandou={mandou} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depoisDoEnvio, recorte, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; depoisDoEnvio: DepoisDoEnvio; recorte: RecorteDaFila | null; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depoisDoEnvio, recorte, mandou, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; /** foi apagado com a folha aberta: o texto fica, só para ler e copiar */ apagado?: Lapide; lerDeNovo: () => void; voltar: () => void; rotuloDoVoltar: string; depoisDoEnvio: DepoisDoEnvio; recorte: RecorteDaFila | null; mandou?: (m: Mandado) => void; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -1260,6 +1261,15 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depo
   /* ---------- Trello ---------- */
   const [envio, setEnvio] = useState<EnvioTrello | undefined>();
   const estadoTrello = envio ?? fila.find((r) => r.id === inicial.id)?.trello;
+  // #645: o envio espera o prazo do desfazer no servidor. Com o roteiro ainda aberto, o botão segue o que aconteceu com
+  // ele (saiu, falhou, ou a pessoa desfez)
+  useAoMudar(comServidor ? { roteiros: inicial.id } : null, () => {
+    if (!envio && estadoTrello?.estado !== 'enviando') return;
+    void lerOEnvio(inicial.id).then((e) => {
+      setEnvio(e ?? undefined);
+      if (!e) void armazenamento.listar().then(setFila, () => {});
+    }, () => {});
+  });
   /** O botão principal (Enviar, Atualizar ou Próximo), num estado só: o rótulo, a dica, o travado e a ação saem juntos
       do núcleo, com o próximo para revisar e as setas da fila (ADR 0013: quando há o Enviar sem o Trello). */
   const botao = decidirOBotao({
@@ -1280,16 +1290,15 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, depo
     atalho: atalho('Mod-Enter'),
   });
   const { fila: naFila, noTrello, vaiMandar } = botao;
-  /** Grava o que está na tela e cria o card. */
+  /** Grava o que está na tela e manda. O servidor segura o envio até o prazo do desfazer passar. */
   const mandarTrello = async () => {
     setEnvio({ estado: 'enviando', em: new Date().toISOString() });
     try {
       const atual = nucleo.roteiro();
       await armazenamento.salvar(atual);
-      const r = await mandarParaTrello(atual);
-      setEnvio({ estado: r.estado, url: r.url, em: new Date().toISOString(), por: pessoa?.nome });
-      // #426: a Produção do aprovado sem card (sem o Trello) recebe as artes no PROMeiro
-      avisar(avisoDoEnvio(r, temConector('trello')));
+      const r = await mandarParaTrello(atual, { segurar: true });
+      setEnvio({ estado: r.estado, em: new Date().toISOString(), por: pessoa?.nome });
+      mandou?.({ id: inicial.id, nome: claqueteParaMostrar(atual.meta, null, inicial.id) || 'O roteiro', oque: 'envio' });
       return true;
     } catch (e) {
       const erro = e instanceof Error ? e.message : 'o servidor não respondeu';

@@ -629,8 +629,9 @@ async function aprovar(navegador, url) {
   await item.click();
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 15000 });
   await p.click('.escrita-aprovar');
-  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 15000 });
-  await p.waitForSelector('.avisos .aviso');
+  // #645: quem abriu pelo Hoje volta para ele depois de aprovar
+  await p.waitForSelector('.avisos .aviso', { timeout: 15000 });
+  await item.waitFor({ state: 'detached' });
   assert.match(await p.locator('.avisos .aviso').first().innerText(), /Entrada da arte[\s\S]*para escalar/);
   await capturar(p, '07-aprovado-escuro');
   const fila = (await pedir('/roteiros')).corpo.find((x) => x.escritoDe === ID);

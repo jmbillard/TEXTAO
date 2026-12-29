@@ -10,6 +10,8 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:proximo
 const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { trelloFalso } = require('./editor-celular.e2e.cjs');
 
@@ -25,6 +27,8 @@ try {
 const ANA = { email: 'ana.ficticia@exemplo.com', nome: 'Ana Ficticia' };
 const BIA = { email: 'bia.ficticia@exemplo.com', nome: 'Bia Ficticia' };
 const DONO = 'redacao.ficticia@exemplo.com';
+/** O servidor segura o Enviar até o prazo do desfazer passar (servidor/envio-segurado.mjs). */
+const ESPERA_DO_ENVIO = 10_000;
 const VOCAB = {
   programas: [{ nome: 'Programa Fictício', chaves: ['CHAMADA'], categoria: 'variedades' }],
   redatores: ['Redator Fictício'],
@@ -52,16 +56,29 @@ async function semear(api) {
 }
 
 /** Uma pessoa num contexto próprio do navegador, já no editor do roteiro, com o texto chegado da sala. */
-async function abrirComo(navegador, url, pessoa, id) {
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': pessoa.email } });
+async function abrirComo(navegador, url, pessoa, id, { pelaFila = false, viewport = { width: 1440, height: 900 }, tema = 'light' } = {}) {
+  const ctx = await navegador.newContext({ viewport, colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), extraHTTPHeaders: { 'cf-access-authenticated-user-email': pessoa.email } });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(pessoa.email), url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/r/${id}`);
+  await p.goto(pelaFila ? `${url}#/designer` : `${url}#/r/${id}`);
+  if (pelaFila) await abrirPelaFila(p, id);
   await esperarTexto(p, id);
   return { ctx, p, erros };
+}
+
+/** O Revisar da ficha, na Fila. */
+async function abrirPelaFila(p, id) {
+  await p.locator('.ficha', { hasText: `PROXIMO_${id.replace('proximo', '')}` }).getByRole('button', { name: /^(Revisar|Abrir)$/ }).click({ timeout: 20000 });
+  await p.waitForFunction((h) => location.hash === h, `#/r/${id}`);
+}
+/** Manda pelo resumo, com o Enter. */
+async function mandar(p) {
+  await p.locator('.acao-principal button', { hasText: 'Enviar' }).click();
+  await p.locator('.resumo-do-mandar').waitFor({ timeout: 5000 });
+  await p.keyboard.press('Enter');
 }
 
 /** O texto do roteiro chegou da sala e a folha está liberada (veja a nota sobre o modo estrito em editor-celular). */
@@ -76,6 +93,14 @@ async function esperarTexto(p, id) {
 async function noRoteiro(api, email) {
   return (await fetch(`${api}/no-roteiro`, { headers: cabecalho(email) })).json();
 }
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const capturar = async (p, nome) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+};
 
 async function principal() {
   const falso = trelloFalso();
@@ -96,7 +121,7 @@ async function principal() {
     assert.equal(lista.find((r) => r.id === 'proximo2')?.revisadoPor ?? null, null, 'o roteiro 2 ainda não foi revisado por ninguém');
 
     // a Bia abre o 1 e envia: vai para o 3, não para o 2
-    const bia = await abrirComo(navegador, s.url, BIA, 'proximo1');
+    const bia = await abrirComo(navegador, s.url, BIA, 'proximo1', { pelaFila: true });
     // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai; nada sai até o Enter (ou o botão dele)
     const cards = () => falso.pedidos.filter((x) => x.url.pathname.replace('/1', '') === '/cards' && x.metodo === 'POST').length;
     await bia.p.locator('.acao-principal button', { hasText: 'Enviar' }).click();
@@ -115,8 +140,35 @@ async function principal() {
     await bia.p.keyboard.press('Enter');
     await bia.p.waitForFunction(() => /#\/r\/proximo[23]$/.test(location.hash), null, { timeout: 30000 });
     assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo3', 'depois de enviar o 1, a Bia vai para o 3 (o 2 está com a Ana)');
-    assert.ok(falso.pedidos.some((x) => x.url.pathname.replace('/1', '') === '/cards' && x.metodo === 'POST'), 'o 1 foi para o Trello falso');
-    console.log('ok: a Ana no 2; o Enviar abre o resumo, o Cancelar não manda; a Bia envia o 1 pelo Enter e vai para o 3');
+    // #645: o Desfazer continua à vista no próximo; nada saiu ainda, e ele leva de volta ao roteiro certo
+    const caixinhas = bia.p.locator('.desfazer-pilha .desfazer');
+    await caixinhas.waitFor();
+    assert.match(await caixinhas.innerText(), /PROXIMO_1[\s\S]*vai para o Trello\.[\s\S]*Desfazer/);
+    assert.equal(cards(), 0, 'no prazo do desfazer, nada foi para o Trello');
+    await capturar(bia.p, 'desfazer-no-proximo-1440-claro');
+    await caixinhas.locator('.desfazer-botao').click();
+    await bia.p.waitForFunction(() => location.hash === '#/r/proximo1');
+    await esperarTexto(bia.p, 'proximo1');
+    await caixinhas.waitFor({ state: 'detached' });
+    await bia.p.locator('.acao-principal button', { hasText: 'Enviar' }).waitFor();
+    await bia.p.waitForTimeout(ESPERA_DO_ENVIO + 1500);
+    assert.equal(cards(), 0, 'desfeito, nenhum card nasce depois do prazo');
+    console.log('ok: a Ana no 2; a Bia envia o 1 e vai para o 3; o Desfazer leva de volta ao 1, e nada foi para o Trello');
+
+    // de novo, agora sem desfazer: o card nasce depois do prazo, um só, com a Bia já no 3
+    await mandar(bia.p);
+    await bia.p.waitForFunction(() => location.hash === '#/r/proximo3', null, { timeout: 30000 });
+    for (let t = Date.now(); !cards() && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
+    await bia.p.waitForTimeout(1500);
+    assert.equal(cards(), 1, 'um card só');
+    assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo3', 'e ela continua no 3');
+    // sem próximo (o 2 está com a Ana), o Enviar volta para a Fila
+    await esperarTexto(bia.p, 'proximo3');
+    await mandar(bia.p);
+    await bia.p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 30000 });
+    for (let t = Date.now(); cards() < 2 && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
+    assert.equal(cards(), 2);
+    console.log('ok: sem desfazer, um card só nasce depois do prazo; sem próximo, o Enviar volta para a Fila');
 
     // abrir à mão o roteiro da Ana continua livre, com o aviso discreto
     await bia.p.goto(`${s.url}#/r/proximo2`);

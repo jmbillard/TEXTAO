@@ -238,6 +238,15 @@ async function rodada(navegador, s, { tema, sufixo, celular }) {
   else await p.keyboard.press('Enter');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
   await resumo.waitFor({ state: 'detached' });
+  // 7. #645: o Desfazer do Mandar para aprovar: o roteiro volta a ser escrito, e dá para mandar de novo
+  const caixinha = p.locator('.desfazer-pilha .desfazer');
+  await caixinha.waitFor();
+  assert.match(await caixinha.innerText(), /foi para aprovação\.[\s\S]*Desfazer/);
+  await capturar(p, `05-desfazer-o-mandar-${sufixo}`);
+  await caixinha.locator('.desfazer-botao').click();
+  await p.waitForSelector('.escrita-aprovacao', { state: 'detached', timeout: 10000 });
+  await caixinha.waitFor({ state: 'detached' });
+  await p.locator(celular ? '.barra-do-polegar .polegar-enviar' : '.escrita-barra .escrita-mandar').waitFor();
   assert.deepEqual(erros, []);
   await ctx.close();
 }
