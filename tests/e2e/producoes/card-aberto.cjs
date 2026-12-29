@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
-const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, coluna, comAColunaAberta, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 const { claqueteParada } = require('../chegar.cjs');
 
@@ -1247,7 +1247,68 @@ async function aAlteracaoReabre(navegador, url, db) {
   console.log('ok: a alteração nova no card entregue o volta para a Entrada com os designers, aberta, e a conta volta ao card (#568)');
 }
 
+/** A complexidade e o uso de IA das artes na Produção Entregue: quem pode clica como antes da entrega, no computador e no
+    celular; o card segue Entregue, as marcas ficam depois de recarregar e vão à linha do tempo. O editor só lê. Com
+    CAPTURAS_MARCAS=pasta, grava o card antes e depois dos cliques. */
+async function asMarcasNoEntregue(navegador, url, db, chamadasAoTrello) {
+  const pasta = process.env.CAPTURAS_MARCAS;
+  const novela = () => db.prepare("SELECT etapa, entrega_em, designers, ia_das_artes, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+  const abrirANovela = async (p) => {
+    await cardDe(p, 'Festa na Praça').waitFor({ state: 'attached' });
+    await comAColunaAberta(p, 'SP', 'entregue', () => coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-claquete').evaluate((e) => e.click()));
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pa-arte .pa-ia').first().waitFor();
+    await painel.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
+    return painel;
+  };
+  const rotulos = (painel) => painel.locator('.pa-arte').first().locator('.cx, .pa-ia').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
+  const temas = pasta ? ['light', 'dark'] : ['light'];
+  for (const [largura, aparelho] of [[1440, { viewport: { width: 1440, height: 900 } }], [390, devices['iPhone 13']]]) {
+    for (const tema of temas) {
+      const onde = `entregue a ${largura} (${tema})`;
+      db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ?, designers = '[\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]', fogo_das_artes = '{}', ia_das_artes = '{}' WHERE claquete LIKE 'Novela Sinfonia%'").run(new Date().toISOString());
+      const antes = novela();
+      const { ctx, p, erros } = await abrir(navegador, url, { ...aparelho, deviceScaleFactor: 2, colorScheme: tema });
+      let painel = await abrirANovela(p);
+      const foto = async (quando) => {
+        if (!pasta) return;
+        mkdirSync(pasta, { recursive: true });
+        await p.waitForTimeout(500);
+        await p.screenshot({ path: join(pasta, `${quando}-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+      };
+      assert.deepEqual(await rotulos(painel), ['complexidade: 1 de 3', 'uso de IA: sem IA'], onde);
+      await foto('antes');
+      // em duas artes, um clique atrás do outro, sem esperar a resposta: nenhum se perde nem volta
+      for (const [i, alvo] of [[0, '.cx'], [1, '.cx'], [0, '.pa-ia'], [1, '.pa-ia']]) await painel.locator('.pa-arte').nth(i).locator(alvo).click();
+      await p.waitForFunction((s) => !document.querySelector(s), INDO);
+      const mudadas = ['complexidade: 2 de 3', 'uso de IA: nível 1 de 4'];
+      const segunda = () => painel.locator('.pa-arte').nth(1).locator('.cx, .pa-ia').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
+      assert.deepEqual([await rotulos(painel), await segunda()], [mudadas, mudadas], onde);
+      await foto('depois');
+      const depois = novela();
+      assert.deepEqual([depois.etapa, depois.entrega_em, depois.designers], [antes.etapa, antes.entrega_em, antes.designers], `${onde}: o card segue Entregue, igual`);
+      await p.reload();
+      painel = await abrirANovela(p);
+      assert.deepEqual([await rotulos(painel), await segunda()], [mudadas, mudadas], `${onde}: depois de recarregar`);
+      await abrirOTempo(painel, largura === 390);
+      const frases = await frasesDoTempo(painel);
+      assert.ok(frases.some((f) => /mudou o fogo de HOJE para média/.test(f)) && frases.some((f) => /uso de IA de HOJE/.test(f)), `${onde}: as duas marcas na linha do tempo (${frases.join(' · ')})`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  }
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
+  const edu = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, 'producoes', { email: EDU });
+  await cardDe(edu.p, 'Festa na Praça').waitFor({ state: 'attached' });
+  await comAColunaAberta(edu.p, 'SP', 'entregue', () => coluna(edu.p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-claquete').evaluate((e) => e.click()));
+  await edu.p.getByRole('dialog').locator('.pa-arte').first().waitFor({ state: 'attached' });
+  assert.equal(await edu.p.getByRole('dialog').locator('.pa-arte').locator('.cx:enabled, .pa-ia:enabled').count(), 0, 'o editor não muda as marcas');
+  await edu.ctx.close();
+  console.log('ok: a complexidade e o uso de IA mudam na Produção Entregue, no computador e no celular, e o editor só lê');
+}
+
 const passos = [
+  ['asMarcasNoEntregue', (c) => asMarcasNoEntregue(c.navegador, c.url, c.db, c.chamadasAoTrello)],
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
   ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
   ['aAlteracaoReabre', (c) => aAlteracaoReabre(c.navegador, c.url, c.db)],
@@ -1268,4 +1329,4 @@ const passos = [
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { asMarcasNoEntregue, passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
