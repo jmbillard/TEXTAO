@@ -435,6 +435,8 @@
 /* no celular: a célula do seletor da Agenda (empilhada) e 4 px entre as colunas, como o seletor dela */
 @media (max-width: 767px) {
   .sua-semana { --sua-semana-pessoas: 56px; --sua-semana-vao: 4px; }
+  /* sem o recuo dos lados, "DOM" cabe numa linha também na coluna de 31 px */
+  .sua-semana .cfg-arte-dia .sanfona-celula { padding-inline: 0; }
   .sua-semana .cfg-arte-quem { padding: 5px 4px; font-size: 11px; }
   .sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; }
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
