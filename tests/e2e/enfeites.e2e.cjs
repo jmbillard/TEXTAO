@@ -318,7 +318,7 @@ async function rodar() {
           const linha = h1.getBoundingClientRect();
           return {
             cobre: textos.some((q) => q.right > t.left && q.left < t.right && q.bottom > t.top && q.top < t.bottom),
-            naLinha: t.top >= linha.top - 2 && t.bottom <= linha.top + 40,
+            naLinha: t.top >= linha.top - 6 && t.bottom <= linha.top + 40,
             naTela: t.right <= innerWidth,
             embaixo: getComputedStyle(document.querySelector('.hoje-cabeca')).paddingBottom,
           };

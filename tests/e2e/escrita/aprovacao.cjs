@@ -516,6 +516,8 @@ async function principal() {
       assert.deepEqual(bordas, [12, 12, 12], 'a mesma borda esquerda');
       await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await rolagemParada(cel.p);
+      // a barra volta do balão deslizando: espera assentar
+      await cel.p.waitForFunction(() => Math.abs(document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom - innerHeight) <= 1, null, { timeout: 8000 }).catch(() => {});
       const pe = await cel.p.evaluate(() => ({ barra: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().top, base: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom, texto: [...document.querySelectorAll('.texto-escrita > p')].at(-1).getBoundingClientRect().bottom, altura: innerHeight }));
       assert.ok(Math.abs(pe.base - pe.altura) <= 1, `a barra encosta no pé (${JSON.stringify(pe)})`);
       assert.ok(pe.texto <= pe.barra, `o texto não passa por baixo da barra (${JSON.stringify(pe)})`);
