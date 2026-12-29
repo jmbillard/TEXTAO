@@ -102,7 +102,8 @@ async function principal() {
         while (!n8n.estado.soltar) await new Promise((ok) => setTimeout(ok, 20));
         n8n.estado.soltar();
         const texto = voz.locator('.conversa-transcricao-texto');
-        await p.waitForFunction((t) => [...document.querySelectorAll('.conversa-transcricao-texto')].some((e) => e.textContent === t && e.closest('.artes-dobra').getBoundingClientRect().height > 10), TEXTO);
+        // nesta mensagem: a do aparelho anterior, no mesmo card, já tem este texto
+        await p.waitForFunction(([e, t]) => e.textContent.trim() === t && e.closest('.artes-dobra').getBoundingClientRect().height > 10, [await texto.elementHandle(), TEXTO]);
         await assentou(p);
         assert.equal((await texto.textContent()).trim(), TEXTO, `${nome}: o texto da transcrição`);
         assert.equal(await visivel(caminho), false, `${nome}: o "a caminho" saiu`);
