@@ -106,7 +106,7 @@ describe('tour da revisão: a sequência de passos', () => {
     expect(PASSOS[6].texto).toBe('De verdade, o card iria para o Trello e entraria aqui, na agenda. Este foi só de exemplo.');
   });
 
-  it('recomeçar ("Fazer o tour" no "?"): volta ao primeiro passo, sem passar pelo convite', () => {
+  it('recomeçar (o "Tour desta tela", no cartão dos atalhos e no menu do perfil): volta ao primeiro passo, sem passar pelo convite', () => {
     expect(recomecar()).toEqual(noPasso(0));
     expect(passoAtual(recomecar())?.id).toBe('chegar');
   });

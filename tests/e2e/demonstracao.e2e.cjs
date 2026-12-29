@@ -1172,7 +1172,7 @@ async function aFolhaAbreComTipoDesconhecido(navegador, url) {
   await ctx.close();
 }
 
-/** #436: um botão só no "?" ("Tour desta tela"; na Fila e na revisão, o tour da revisão de sempre), e o mesmo no menu
+/** #436: um botão só no cartão dos atalhos ("Tour desta tela"; na Fila e na revisão, o tour da revisão de sempre), e o mesmo no menu
     do perfil, no computador e no celular (onde não há a linha Atalhos). */
 async function oTourDestaTelaUmBotaoSo(navegador, url) {
   const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
