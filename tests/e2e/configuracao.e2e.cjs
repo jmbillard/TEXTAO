@@ -2837,6 +2837,8 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos do design abrem a página Design');
   assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam no Design');
   assert.equal(await conta(p, ARTE), '2');
+  // #645: a escala antes dos turnos
+  assert.deepEqual((await p.locator('.cfg-grade > .cfg-secao').evaluateAll((ss) => ss.map((s) => s.getAttribute('aria-labelledby')))).slice(0, 2), ['cfg-escala-arte', 'cfg-turnos-arte'], 'a escala do design vem antes dos turnos');
   assert.equal(await resumo(p, ARTE), 'os de fábrica');
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 7h às 16h', 'Noite | 16h às 0h30']);
   await arte.locator('.cfg-turno', { has: p.locator('input[value="Noite"]') }).getByText('vira o dia').waitFor();
