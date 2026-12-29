@@ -428,6 +428,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // dele (o servidor confere); os designers do card, o prazo, a prioridade e apagar o card continuam com quem atribui
   const podeNoCard = artesDoCard.pode.mudar;
   const daArte = funcao === 'designer';
+  // a complexidade e o uso de IA não dependem do rosto do card (a Pauta abre o do editor): só de quem pode
+  const podeAsMarcas = artesDoCard.pode.marcas;
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
   const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
   // a marca "mudou" do Hoje (#271): abrir o card (de qualquer tela) e fechá-lo guardam que a pessoa o viu
@@ -1021,7 +1023,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         )}
         {/* #569: cada lista com a parte dela, embaixo da conta do Design */}
         <h4 className="cu-sub-rotulo">Artes {contador(artes) || null}</h4>
-        {/* #459 e #501: as colunas CPX e IA nos dois cards (no do editor, só para ler: o fogo não sobe) */}
+        {/* #459 e #501: as colunas CPX e IA nos dois cards; o clique é de quem pode, em qualquer um deles */}
         {!comAsArtes ? (
           <ArtesLendo lista={card.artes.lista} fogo apagar={podeNoCard && daArte} />
         ) : artes.length || artesDoCard.apagada ? (
@@ -1036,8 +1038,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     desde={desde.get(a.nome)}
                     marcar={podeMexer ? () => marcar(a) : undefined}
                     renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
-                    subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
-                    subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirIa(a) : undefined}
+                    subirFogo={podeAsMarcas ? () => subirFogo(a) : undefined}
+                    subirIa={podeAsMarcas ? () => subirIa(a) : undefined}
                     apagar={podeNoCard && daArte ? () => apagar(a) : undefined}
                     pessoas={bolinhasDaArte(a)}
                   />
@@ -1064,8 +1066,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             marcar={podeMexer ? marcar : undefined}
             renomear={(a, nome) => renomear(a.nome, nome)}
             podeEditar={artesDoCard.pode.editarOTexto}
-            subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
-            subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? subirIa : undefined}
+            subirFogo={podeAsMarcas ? subirFogo : undefined}
+            subirIa={podeAsMarcas ? subirIa : undefined}
             apagar={podeNoCard && daArte ? apagar : undefined}
             incluir={podeAlteracao ? incluirAAlteracao : undefined}
             escreverNota={podeAlteracao ? escreverANota : undefined}

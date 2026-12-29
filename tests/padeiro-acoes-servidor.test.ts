@@ -206,18 +206,18 @@ describe('o fogo da arte pela janela do After', () => {
     expect(ydocDoShow()).toEqual({ claquete: 'Show da Noite 20/12 SP', complexidade: { HOJE: 3, DOMINGO: 2, [chaveDeArte('AMANHÃ')]: 2 }, redator: 'Redatora' });
   });
 
-  it('não muda depois de Entregue (409); a arte que não está na Produção, 404; nada muda', async () => {
-    const { agir, idDe, linhaDoTempo, db } = await preparado();
+  it('muda também depois de Entregue, sem sair da etapa; a arte que não está na Produção, 404', async () => {
+    const { agir, idDe, linhaDoTempo, trello } = await preparado();
     const jogo = idDe('Jogo Final');
     const entregue = await agir('fogo', { producao: jogo, arte: 'PLACAR' });
-    expect(entregue.status).toBe(409);
-    expect(entregue.corpo.erro).toMatch(/Entregue/);
+    expect(entregue.status).toBe(200);
     expect(entregue.corpo.producao).toMatchObject({ etapa: 'entregue' });
-    expect(JSON.parse((db.prepare("SELECT meta FROM roteiros WHERE id = 'roteiro-jogo'").get() as { meta: string }).meta).complexidade).toBeUndefined();
+    expect(entregue.corpo.producao!.artes.find((a) => a.nome === 'PLACAR')!.fogo).toBe(2);
+    expect((await linhaDoTempo(jogo)).map((e) => e.tipo)).toEqual(['fogo']);
+    expect(trello.pedidos).toEqual([]);
     expect((await agir('fogo', { producao: idDe('Show da Noite'), arte: 'NÃO EXISTE' })).status).toBe(404);
     expect((await agir('fogo', { producao: 'nao-existe', arte: 'HOJE' })).status).toBe(404);
     expect((await agir('fogo', { producao: idDe('Show da Noite') })).status).toBe(400);
-    expect(await linhaDoTempo(jogo)).toEqual([]);
   });
 
   it('sem Roteiro ligado (#174): sobe o nível do mesmo jeito, guardado na Produção, com o evento; a janela mostra o novo', async () => {
@@ -274,14 +274,14 @@ describe('o uso de IA da arte pela janela do After (#548), pelo caminho do fogo'
     expect((await agir('ia', { producao: show, arte: 'AMANHÃ', nivel: 5 })).status).toBe(400);
   });
 
-  it('sem Roteiro ligado: guardado na Produção; a Entregue não muda (409)', async () => {
+  it('sem Roteiro ligado: guardado na Produção; a Entregue muda também', async () => {
     const { agir, idDe, db } = await preparado();
     const festa = idDe('Festa na Praça');
     expect((await agir('ia', { producao: festa, arte: 'LETTERING', nivel: 3 })).corpo.producao!.artes.find((a) => a.nome === 'LETTERING')!.ia).toBe(3);
     expect(JSON.parse((db.prepare('SELECT ia_das_artes FROM producoes WHERE id = ?').get(festa) as { ia_das_artes: string }).ia_das_artes)).toEqual({ LETTERING: 3 });
     const entregue = await agir('ia', { producao: idDe('Jogo Final'), arte: 'PLACAR' });
-    expect(entregue.status).toBe(409);
-    expect(entregue.corpo.erro).toMatch(/uso de IA/);
+    expect(entregue.status).toBe(200);
+    expect(entregue.corpo.producao!.artes.find((a) => a.nome === 'PLACAR')!.ia).toBe(1);
   });
 });
 
@@ -316,7 +316,7 @@ describe('o fogo à prova de repetição (a fila sem rede do Padeiro repete aç�
 });
 
 describe('a ação repetida responde antes das recusas de estado (#155: a fila sem rede reenvia o que perdeu a resposta)', () => {
-  it('fogo: o repetido numa Produção entregue depois responde { repetido: true, producao }; o fogo novo nela continua 409', async () => {
+  it('fogo: o repetido numa Produção entregue depois responde { repetido: true, producao }; o fogo novo nela também vale', async () => {
     const { agir, avisar, idDe, metaDoShow } = await preparado();
     const show = idDe('Show da Noite');
     expect((await agir('fogo', { producao: show, arte: 'AMANHÃ', acao: 'fogo-perdido' })).status).toBe(200);
@@ -325,7 +325,7 @@ describe('a ação repetida responde antes das recusas de estado (#155: a fila s
     expect((await agir('entregar', { producao: show })).status).toBe(200);
     expect(await agir('fogo', { producao: show, arte: 'AMANHÃ', acao: 'fogo-perdido' })).toMatchObject({ status: 200, corpo: { repetido: true, producao: { etapa: 'entregue' } } });
     expect(metaDoShow().complexidade[chaveDeArte('AMANHÃ')]).toBe(2);
-    expect(await agir('fogo', { producao: show, arte: 'AMANHÃ' })).toMatchObject({ status: 409, corpo: { producao: { etapa: 'entregue' } } });
+    expect(await agir('fogo', { producao: show, arte: 'AMANHÃ' })).toMatchObject({ status: 200, corpo: { producao: { etapa: 'entregue' } } });
   });
 
   it('arte: a marcada repetida depois de a designer sair da Produção responde { repetido: true, producao }; a nova dela, 403', async () => {

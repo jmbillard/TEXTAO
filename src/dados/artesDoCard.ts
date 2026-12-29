@@ -127,6 +127,7 @@ type Lista = { artes: readonly ArteDoCard[]; emDuvida: readonly ArteEmDuvida[] }
  * - **mexer** (marcar e renomear): quem atribui arte na praça do card (o administrador também) ou o designer do card;
  * - **mudar** (apagar, o fogo, incluir, apontar a dúvida e o resto do card): quem atribui arte e tem a ligação de
  *   designer, ou o designer do card;
+ * - **marcas** (a complexidade e o uso de IA de cada arte): como o mexer, em qualquer etapa (a Entregue também);
  * - **editarOTexto** de um item (#605, `podeEditarOTexto`): quem mexe, qualquer um; quem edita chamadas, a alteração
  *   que ele incluiu.
  * @param podeAtribuir a pessoa tem "atribuir arte" na praça do card
@@ -134,10 +135,10 @@ type Lista = { artes: readonly ArteDoCard[]; emDuvida: readonly ArteEmDuvida[] }
  * @param designers os designers do card
  * @param edita a pessoa edita chamadas
  */
-export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [], edita = false }: { podeAtribuir: boolean; voce?: string | null; designers?: readonly string[]; edita?: boolean }): { mexer: boolean; mudar: boolean; editarOTexto: (a: ArteDoCard) => boolean } {
+export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [], edita = false }: { podeAtribuir: boolean; voce?: string | null; designers?: readonly string[]; edita?: boolean }): { mexer: boolean; mudar: boolean; marcas: boolean; editarOTexto: (a: ArteDoCard) => boolean } {
   const doCard = podeMexerNaArte({ podeAtribuir: false, voce, designers });
   const mexer = podeAtribuir || doCard;
-  return { mexer, mudar: (!!voce && podeAtribuir) || doCard, editarOTexto: (a) => podeEditarOTexto({ mexe: mexer, edita, alteracao: ehAlteracao(a.nome), incluiu: !!a.incluidaPorVoce }) };
+  return { mexer, mudar: (!!voce && podeAtribuir) || doCard, marcas: mexer, editarOTexto: (a) => podeEditarOTexto({ mexe: mexer, edita, alteracao: ehAlteracao(a.nome), incluiu: !!a.incluidaPorVoce }) };
 }
 
 type Fogo = NonNullable<ArteDoCard['fogo']>;

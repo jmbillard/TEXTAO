@@ -807,12 +807,15 @@ maior complexidade das artes dele, na mesma escala do campo do Trello e da produ
 com a sua. A arte que já existe (✓) fica com a complexidade que o acervo já tem. Nas Produções (o card aberto, a
 janela do After), o **fogo** é essa complexidade, em toda arte, com ou sem roteiro (#174): com Roteiro ligado, fica nele;
 sem roteiro, fica na própria Produção, e passa para o Roteiro quando ele for ligado (o que o Roteiro já marcou vale).
+Muda em qualquer etapa, também com a Produção Entregue, sem reabrir o card: quem muda é o designer do card, quem atribui
+arte (na praça dele) e o administrador. A arte que o card já levou ao acervo recebe o nível novo; a que já estava lá
+antes, ou nasceu de outro card, não muda.
 _Evitar_: dificuldade, peso
 
 **Uso de IA da arte**:
 Quanto da arte foi feito com IA, de 0 a 4: 0 é sem IA (a não marcada); de 1 a 4, as faixas do campo do Trello e do
-`uso_IA` do Teable (05% - 20%, 25% - 45%, 50% - 75%, 80% - 100%). Segue a complexidade (#548): qualquer um do card
-marca, no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
+`uso_IA` do Teable (05% - 20%, 25% - 45%, 50% - 75%, 80% - 100%). Segue a complexidade (#548), inclusive em quem muda,
+em que etapa e no que vai ao acervo (sem IA limpa o campo lá): marca-se no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
 fica nele; sem roteiro, fica na Produção e passa para o Roteiro quando ele for ligado. O card leva o maior nível das
 artes ao Trello e à produção da arte só no envio e na versão nova, e a arte entra no acervo com o dela. Na tela, a
 **estrelinha** com o número do nível ao lado; a linha do tempo e o controle dizem a mesma escala, "nível 3 de 4" (as faixas ficam no Trello e no Teable).

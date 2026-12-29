@@ -361,6 +361,30 @@ export function criarAcervo(env, deps = {}) {
     return novas.length + tipar.length;
   }
 
+  /**
+   * A complexidade e o uso de IA mudados no card depois: valem nas linhas que ele criou, as ligadas à linha dele na
+   * produção da arte (o vínculo claquete) e sem o caminho da importação, todas as de cada arte (uma por tipo). A que já
+   * estava no acervo antes, ou nasceu de outro card, não muda. Sem a linha do card na produção da arte, nada é gravado.
+   * Sem IA (0) limpa o campo.
+   * @param marcas Map chave da arte → { complexidade?, usoDeIa? }
+   * @returns quantas linhas mudaram
+   */
+  async function atualizarMarcas({ card, marcas }) {
+    if (!ligado || !grava || !card || !t.producao || !marcas.size) return 0;
+    const doCard = await consultar(`SELECT "__id" AS id, "card_ID" FROM ${t.producao} WHERE "card_ID" = $1`, [card]);
+    const registros = new Set(doCard.filter((l) => l.card_ID === card).map((l) => l.id));
+    if (!registros.size) return 0;
+    esquecer();
+    const records = (await todas()).flatMap((l) => {
+      const m = registros.has(l.registro) && !l.caminho ? marcas.get(l.chave) : null;
+      if (!m) return [];
+      const fields = { ...(m.complexidade ? { complexidade: m.complexidade } : {}), ...(m.usoDeIa === undefined ? {} : { uso_IA: m.usoDeIa || null }) };
+      return [{ id: l.id, fields }];
+    });
+    for (let i = 0; i < records.length; i += 100) await teable('PATCH', '', { fieldKeyType: 'name', typecast: true, records: records.slice(i, i + 100) });
+    return records.length;
+  }
+
   /** As opções do campo tipo do acervo (as siglas), lidas na hora pela API: a importação só grava um tipo daqui. */
   async function tiposDoAcervo() {
     const r = await pedirAoBanco(buscar, `${api.url}/api/table/${encodeURIComponent(api.tabela)}/field`, { headers: { authorization: `Bearer ${api.token}` }, signal: AbortSignal.timeout(20_000) }, '[acervo] nos campos da tabela:', { registrar404: true }).catch(() => {
@@ -723,5 +747,5 @@ export function criarAcervo(env, deps = {}) {
     return ids.length;
   }
 
-  return { ligado, grava, religar, acervoDe, previaDaImportacao, gravarImportacao, retomarImportacao, desfazerImportacao, semAcervo, ehSessao, esquecerAcervos, filmeDe, doFilme, daAtracao, fichaDa, totais, totaisPorFicha, paraRevisao, registrar, zerar, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado, grava, religar, acervoDe, previaDaImportacao, gravarImportacao, retomarImportacao, desfazerImportacao, semAcervo, ehSessao, esquecerAcervos, filmeDe, doFilme, daAtracao, fichaDa, totais, totaisPorFicha, paraRevisao, registrar, atualizarMarcas, zerar, parar: () => banco?.end?.().catch(() => {}) };
 }
