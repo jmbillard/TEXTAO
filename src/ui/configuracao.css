@@ -990,6 +990,12 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-escala-arte .sua-semana.cfg-parte { padding-top: 14px; }
 /* o topo da semana sem o fio dele: o da `.cfg-parte` já separa */
 .cfg-escala-arte .secao-trello-topo { border-top: 0; padding-top: 0; }
+/* as setas, mais altas que o título, sobem na folga da parte sem empurrá-lo: "Semana" fica à mesma distância do fio que
+   a supervisão, com o período na linha de base dela */
+.cfg-escala-arte .cfg-arte-nav .semana-nav { margin-top: -12px; }
+/* sem o "voltar", a linha de base da fileira seria a do desenho da seta: é a do período, com a altura do botão */
+.cfg-escala-arte .cfg-arte-nav .cfg-arte-periodo { align-self: baseline; line-height: 34px; }
+.cfg-escala-arte .cfg-arte-nav .semana-nav .botao-texto { line-height: 34px; padding-block: 0; }
 /* no cartão estreito (o tablet), sem o vão do critério vazio, o título e as setas continuam numa linha só */
 @container corpo-do-grupo (max-width: 560px) {
   .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { column-gap: 8px; }

@@ -3776,9 +3776,8 @@ async function semanaDoCartao(secao, onde) {
     grade.scrollLeft = 0;
     return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h2')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
-  assert.ok(m.fios[1] >= 14 && m.fios[1] - m.fios[0] <= 12, `${onde}: a Semana afastada do fio como a supervisão (${m.fios} px)`);
-  // o topo é o da Agenda: o título e a data na mesma linha (o alinhamento dentro dela é o da peça)
-  assert.ok(m.linhaDeBase <= 6, `${onde}: "Semana" na linha da data (${m.linhaDeBase} px)`);
+  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
+  assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
   assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
   assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);
@@ -3924,6 +3923,15 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(domingo).locator('b', { hasText: 'Plantão' }).waitFor();
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
+  // no celular, as horas na forma curta, com o inteiro na dica e no rótulo
+  const { width } = p.viewportSize();
+  await naLargura(p, 390);
+  await celula(sabado).locator('b', { hasText: /^8–17$/ }).waitFor();
+  const botao = celula(sabado).locator('button');
+  assert.match(await botao.getAttribute('title'), /8h–17h/);
+  assert.match(await botao.getAttribute('aria-label'), /8h–17h/);
+  await naLargura(p, width);
+  await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
 
   // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
   // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)
