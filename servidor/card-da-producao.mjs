@@ -219,7 +219,11 @@ export function criarCardDaProducao({ producoes }) {
       }
     }
     const g = await gravar(p, mudancas, [], ctx);
-    if (g.status === 200) g.corpo.feito.teable = teable;
+    if (g.status === 200) {
+      g.corpo.feito.teable = teable;
+      // o valor gravado antes, exato (nulo, desligada ou o nome): é o que o desfazer devolve
+      g.corpo.antes = p.atracao;
+    }
     if (jaEstava && g.status === 200) g.corpo.feito.noTeableJaEstava = true;
     if (aviso && g.status === 200) g.corpo.aviso = aviso;
     return g;

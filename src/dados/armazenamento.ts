@@ -2484,8 +2484,8 @@ export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };
     ALTA ou vazio (a falha dele vem no `aviso`). */
 export const mudarPrioridade = (alvo: AlvoDaPrioridade, com: boolean) =>
   pedir<{ alta: boolean; feito: { producoes: string[]; trello: string[] }; aviso?: string }>('/api/prioridade', { method: 'POST', body: JSON.stringify({ ...alvo, com }) });
-/** A atração (#160): o nome no cadastro, ou '' para desligar. */
-export const mudarAtracaoDaProducao = (producao: string, atracao: string | null) => noCardAberto('atracao', { producao, atracao });
+/** A atração (#160): o nome no cadastro, '' para desligar, ou null para ficar sem escolha. `antes` é o valor gravado. */
+export const mudarAtracaoDaProducao = (producao: string, atracao: string | null) => noCardAberto('atracao', { producao, atracao }) as Promise<RespostaDoCardAberto & { antes: string | null }>;
 /** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. #541: `artes`, no
     desfazer do tirar, as artes a que a pessoa volta. */
 export const mudarDesignerDaProducao = (producao: string, designer: string, entra: boolean, artes: readonly string[] = []) => noCardAberto('designer', { producao, designer, entra, ...(artes.length ? { artes } : {}) });

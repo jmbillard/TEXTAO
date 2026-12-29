@@ -138,6 +138,14 @@ describe('o Filme no card aberto (#441)', () => {
     expect(db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(novela)).toEqual({ atracao: null });
   });
 
+  it('ligar a atração responde o valor exato de antes, para o desfazer: nulo, desligada ou o nome', async () => {
+    const { ana, novela } = await preparado();
+    const antes = async (atracao: string | null) => ((await (await ana('/api/producoes/atracao', { method: 'POST', body: JSON.stringify({ producao: novela, atracao }) })).json()) as { antes?: string | null }).antes;
+    expect(await antes('Novela das Nove')).toBeNull();
+    expect(await antes('')).toBe('Novela das Nove');
+    expect(await antes('Novela das Nove')).toBe('');
+  });
+
   it('tirar o filme (null) e o mesmo filme de novo não grava nada', async () => {
     const { abrir, ligar, sessao } = await preparado();
     await ligar(sessao, { id: 'recShrek01', titulo: 'SHREK (2001)' });

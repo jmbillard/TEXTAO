@@ -328,7 +328,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const conversa = useConversa(producao, setRecusa);
   // #281: o "Cadastrar «nome»" do seletor de atração (o erro vai na recusa do card) e o ligar de agora, para o desfazer
   const cadastro = useCadastroDeAtracao(setRecusa);
-  const ligarAgora = useRef<(nome: string | null, titulo?: string) => void>(() => {});
+  const ligarAgora = useRef<(nome: string | null, visivel?: Pick<CardDaProducao, 'atracao' | 'atracaoDoFilme'>) => unknown>(() => {});
   // apagar no card aberto (#297): a confirmação no pé, com o "também no Trello"; apagado, o card fecha e a caixinha do
   // desfazer (a do App, 60 s) continua
   const [confirmaApagar, setConfirmaApagar] = useState<{ trello: boolean; indo?: boolean } | null>(null);
@@ -652,24 +652,24 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     );
   };
   const postosNoCard = new Map((lida?.anexos ?? []).flatMap((a) => (a.daConversa ? [[a.daConversa, { trelloFalhou: a.trelloFalhou }] as const] : [])));
-  // `null` volta ao filme sem sessão, sem atração escolhida; o `titulo` é o que o card mostrava por baixo
-  const ligarAtracao = (nome: string | null, titulo = '') => {
+  // `visivel` é o que o card mostrava, no desfazer: nulo ou '' gravados não dizem o que se lê no lugar
+  const ligarAtracao = async (nome: string | null, visivel?: Pick<CardDaProducao, 'atracao' | 'atracaoDoFilme'>) => {
     fecharMenu();
-    if (nome === atracaoAVista(card)) return;
-    mudou(nome === null ? { ...card, atracao: titulo, atracaoDoFilme: true } : { ...card, atracao: nome, atracaoDoFilme: false });
-    void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => {
-      if (!ok) return mudou(card);
-      setTrocou('atracao');
-      // depois de ligar, os caminhos entram animados
-      if (nome) setCaminhosNovos(true);
-    });
+    if (!visivel && nome === atracaoAVista(card)) return;
+    mudou({ ...card, ...(visivel ?? { atracao: nome ?? '', atracaoDoFilme: false }) });
+    const r = await agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome));
+    if (!r) return mudou(card);
+    setTrocou('atracao');
+    // depois de ligar, os caminhos entram animados
+    if (nome) setCaminhosNovos(true);
+    return r;
   };
-  // #281: a atração cadastrada pelo seletor fica ligada; o desfazer volta à de antes (pelo card de agora)
+  // #281: a atração cadastrada pelo seletor fica ligada; o desfazer volta ao valor de antes (pelo card de agora)
   ligarAgora.current = ligarAtracao;
-  const ligarACadastrada = (nome: string) => {
-    const [antes, doFilme] = [card.atracaoDoFilme ? null : atracaoAVista(card), card.atracaoDoFilme ? card.atracao : ''];
-    ligarAtracao(nome);
-    return () => ligarAgora.current(antes, doFilme);
+  const ligarACadastrada = async (nome: string) => {
+    const visivel = { atracao: card.atracao, atracaoDoFilme: !!card.atracaoDoFilme };
+    const r = await ligarAtracao(nome);
+    return r && (() => void ligarAgora.current(r.antes, visivel));
   };
   /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
       caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */

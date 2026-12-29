@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+// @ts-expect-error módulo JS sem tipos
 import { erroDoBanco, pedirAoBanco } from '../servidor/banco-de-dados.mjs';
 
 /* O que a tela lê quando o banco falha, e o que vai para o log do administrador. Endereços e chaves fictícios. */
-
-const ENV = { TEABLE_URL: 'https://teable.exemplo', TEABLE_TOKEN: 'chave-ficticia' };
 
 describe('a falha do banco de dados', () => {
   it.each([400, 404, 409, 422])('%s é recusa: não aceitou, sem mandar repetir', (status) => {

@@ -2143,8 +2143,10 @@ async function osAcertosDaRevisao() {
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    // o desfazer do "Cadastrar «nome»" no filme sem sessão volta a "sem atração escolhida" (null), e não a desligada ('')
-    {
+    // o desfazer do "Cadastrar «nome»" devolve o valor gravado antes: sem escolha (null) continua null, e não desligada ('')
+    for (const gravada of [null, '']) {
+      const show = () => m.db.prepare("SELECT atracao FROM producoes WHERE claquete LIKE 'Show da Noite%' AND apagada IS NULL").get().atracao;
+      m.db.prepare("UPDATE producoes SET atracao = ? WHERE claquete LIKE 'Show da Noite%'").run(gravada);
       const { ctx, p, erros } = await abrirAjustado(COMPUTADOR);
       const pedidos = [];
       p.on('request', (r) => r.url().endsWith('/api/producoes/atracao') && pedidos.push(r.postDataJSON().atracao));
@@ -2155,7 +2157,8 @@ async function osAcertosDaRevisao() {
       await p.getByRole('button', { name: 'Cadastrar e ligar' }).click();
       await p.locator('.desfazer', { hasText: 'Farol Aceso cadastrada' }).getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
-      assert.deepEqual(pedidos, ['Farol Aceso', null]);
+      for (let t = 0; show() !== gravada && t < 50; t++) await p.waitForTimeout(200);
+      assert.deepEqual([pedidos, show()], [['Farol Aceso', gravada], gravada]);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
