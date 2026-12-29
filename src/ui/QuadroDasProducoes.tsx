@@ -117,9 +117,9 @@ const doPonteiro = (p: Ponto) => ({ ['--pegou-x' as string]: `${p.x}px`, ['--peg
 const CHEGADA = '^';
 const ehChegada = (id: string) => id.endsWith(CHEGADA);
 
-/** As chaves ("coluna|subgrupo") dos subgrupos em volta de `el`: o dia e, em volta dele, os "dias anteriores". `so`: só os que têm esse seletor. */
-const subgruposEmVolta = (coluna: HTMLElement, el: Element, so?: string) =>
-  [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter((s) => s.contains(el) && (!so || s.querySelector(so))).map((s) => `${coluna.dataset.alvo}|${s.dataset.sub}`);
+/** As chaves ("coluna|subgrupo") dos subgrupos da coluna que passam no filtro (o dia e, em volta dele, os "dias anteriores"). */
+const subgruposDe = (coluna: HTMLElement, filtro: (s: HTMLElement) => boolean) =>
+  [...coluna.querySelectorAll<HTMLElement>('.quadro-subgrupo')].filter(filtro).map((s) => `${coluna.dataset.alvo}|${s.dataset.sub}`);
 
 /** As chaves das vagas de uma lista: a do card fica a mesma quando ele muda de lugar (desliza até o lugar novo), e o
     card largado na vaga de chegada fica com a chave dela (a vaga que abriu é a dele; não fecha e abre de novo). */
@@ -747,8 +747,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const encolhido = !!mira?.encolhido();
       const em = mira ? (ev.type === 'pointercancel' ? null : mira.soltar(ponto)) : embaixo(ponto.x, ponto.y, c);
       const coluna = em && quadro.current?.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(em.k)}"]`);
-      const vaga = coluna?.querySelector(`.quadro-lugar[data-de="${CSS.escape(`${c.id}${CHEGADA}`)}"]`);
-      const emVolta = coluna && vaga ? subgruposEmVolta(coluna, vaga) : [];
+      const abertosParaAVaga = coluna ? subgruposDe(coluna, (s) => !!s.querySelector('.quadro-lugar[data-chegada]')) : [];
       largar();
       depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
@@ -763,7 +762,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       if (em && 'etapa' in resultado) {
         pousar();
         // o que abriu para a vaga (os "dias anteriores", o dia) fica aberto: a pessoa vê onde o card caiu
-        if (emVolta.length) recolher(emVolta, false);
+        recolher(abertosParaAVaga, false);
         for (const x of [c, ...(c.associados ?? [])]) agora.current.mudar(x, resultado.etapa);
         if (semSubgrupo) mudarOrdemDe(em.k, { ...ordemDe(em.k), livre: comOCardAntes(listas.current.get(em.k) ?? [], c.id, em.antes) });
         setSaiuDe(`${de}|${c.id}`);
@@ -841,7 +840,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     if (!k) return;
     const colunaRecolhida = coluna.hasAttribute('data-recolhida');
     // os subgrupos fechados em volta do card: o dia e, em volta dele, os "dias anteriores"
-    const fechados = subgruposEmVolta(coluna, card, ':scope > .prod-dia[data-recolhido]');
+    const fechados = subgruposDe(coluna, (s) => s.contains(card) && !!s.querySelector(':scope > .prod-dia[data-recolhido]'));
     if (!colunaRecolhida && !fechados.length) return;
     recolher(colunaRecolhida ? [k, ...fechados] : fechados, false);
     revelando.current = setTimeout(() => {
