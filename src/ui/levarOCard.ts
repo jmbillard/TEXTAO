@@ -7,6 +7,8 @@ import type { Ponto } from './miraDoArrasto';
 const LEVAR = 24;
 /** Até aqui de onde o item subiu, é o mesmo ponto: o tremor da mão (px). */
 const MESMO_PONTO = 10;
+/** A quanto da borda o item chegou nela (px). */
+const QUASE_NA_BORDA = 6;
 /** A rolagem que vem até aqui depois da roda do mouse é dela (ms). */
 const RODA = 400;
 
@@ -64,10 +66,11 @@ export function criarLevada({ subiuEm, lugar, area, sob }: { subiuEm: Ponto; lug
     },
     /** O ponteiro está onde o item subiu: soltar ali não muda nada. */
     noMesmoPonto: (p: Ponto) => !pelaRoda && longe(p, subiuEm) <= MESMO_PONTO,
-    /** A pessoa levou o item na direção da borda. De quem subiu já perto dela, basta metade do espaço que restava. */
+    /** A pessoa levou o item na direção da borda. Quem subiu já perto dela tem de chegar quase nela, e passar do tremor
+        da mão: um escorregão não rola a tela. */
     rumoA(borda: Borda): boolean {
       const andou = { cima: subiuEm.y - ultimo.y, baixo: ultimo.y - subiuEm.y, esquerda: subiuEm.x - ultimo.x, direita: ultimo.x - subiuEm.x }[borda];
-      return andou > 0 && andou >= Math.min(LEVAR, espaco[borda] / 2);
+      return andou >= Math.min(LEVAR, Math.max(espaco[borda] - QUASE_NA_BORDA, MESMO_PONTO + 1));
     },
   };
 }

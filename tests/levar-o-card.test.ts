@@ -111,14 +111,34 @@ describe('a borda que rola a tela', () => {
     vi.useRealTimers();
   });
 
-  it('perto da borda, basta metade do espaço que restava até ela', () => {
-    // a 14 px do pé
-    const { levada } = naTela(400, { x: 50, y: 206 });
-    expect(levada.rumoA('baixo')).toBe(false);
-    levada.foi({ x: 50, y: 212 });
-    expect(levada.rumoA('baixo')).toBe(false);
-    levada.foi({ x: 50, y: 213 });
-    expect(levada.rumoA('baixo')).toBe(true);
+  it('perto da borda, é chegar quase nela: um escorregão não basta', () => {
+    const rola = (sobra: number, andou: number) => {
+      const { levada } = naTela(400, { x: 50, y: 220 - sobra });
+      levada.foi({ x: 50, y: 220 - sobra + andou });
+      return levada.rumoA('baixo');
+    };
+    // a 22 px do pé, até 6 dele
+    expect(rola(22, 12)).toBe(false);
+    expect(rola(22, 15)).toBe(false);
+    expect(rola(22, 16)).toBe(true);
+    // de 30 px em diante, os 24 de sempre
+    expect(rola(30, 16)).toBe(false);
+    expect(rola(30, 24)).toBe(true);
+    expect(rola(44, 23)).toBe(false);
+    // a 14, sempre mais que o tremor da mão
+    expect(rola(14, 10)).toBe(false);
+    expect(rola(14, 11)).toBe(true);
+  });
+
+  it('vale igual nas quatro bordas', () => {
+    const area = { cima: 0, baixo: 100, esquerda: 0, direita: 100 };
+    for (const [borda, de, dx, dy] of [['cima', { x: 50, y: 22 }, 0, -1], ['baixo', { x: 50, y: 78 }, 0, 1], ['esquerda', { x: 22, y: 50 }, -1, 0], ['direita', { x: 78, y: 50 }, 1, 0]] as const) {
+      const levada = criarLevada({ subiuEm: de, lugar: 'a', area, sob: () => 'a' });
+      levada.foi({ x: de.x + dx * 12, y: de.y + dy * 12 });
+      expect(levada.rumoA(borda), borda).toBe(false);
+      levada.foi({ x: de.x + dx * 16, y: de.y + dy * 16 });
+      expect(levada.rumoA(borda), borda).toBe(true);
+    }
   });
 
   it('encostado na borda, parado não rola', () => {

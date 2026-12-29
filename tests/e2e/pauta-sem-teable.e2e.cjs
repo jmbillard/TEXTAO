@@ -118,25 +118,28 @@ async function soltaSemLevar(navegador, url) {
     const cdp = await ctx.newCDPSession(p);
     const alca = lista.filter({ hasText: SHOW }).locator('.arrasto-alca').first();
     const meio = async () => { const b = await alca.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-    for (const [borda, y] of [['cima', 50], ['baixo', opcoes.viewport.height - 40]])
+    const alto = opcoes.viewport.height;
+    // parada perto da borda, e o escorregão na direção dela
+    for (const [borda, y, dy] of [['cima', 50, 0], ['baixo', alto - 40, 0], ['cima', 22, -12], ['cima', 30, -16], ['baixo', alto - 22, 12], ['baixo', alto - 30, 16]])
       for (const ms of [100, 600]) {
         await p.evaluate((dy) => scrollBy({ top: dy, behavior: 'instant' }), (await meio()).y - y);
         await p.waitForTimeout(300);
         const a = await meio();
         if (!(await p.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.arrasto-alca'), a))) continue;
-        const mandar = (acao, x) =>
+        const mandar = (acao, x, y = a.y) =>
           tipo === 'dedo'
-            ? cdp.send('Input.dispatchTouchEvent', { type: { desce: 'touchStart', anda: 'touchMove', sobe: 'touchEnd' }[acao], touchPoints: acao === 'sobe' ? [] : [{ x, y: a.y }] })
-            : cdp.send('Input.dispatchMouseEvent', { type: { desce: 'mousePressed', anda: 'mouseMoved', sobe: 'mouseReleased' }[acao], x, y: a.y, button: 'left', buttons: acao === 'sobe' ? 0 : 1, clickCount: 1 });
+            ? cdp.send('Input.dispatchTouchEvent', { type: { desce: 'touchStart', anda: 'touchMove', sobe: 'touchEnd' }[acao], touchPoints: acao === 'sobe' ? [] : [{ x, y }] })
+            : cdp.send('Input.dispatchMouseEvent', { type: { desce: 'mousePressed', anda: 'mouseMoved', sobe: 'mouseReleased' }[acao], x, y, button: 'left', buttons: acao === 'sobe' ? 0 : 1, clickCount: 1 });
         const parada = await p.evaluate(() => scrollY);
         await mandar('desce', a.x);
         await mandar('anda', a.x + 3);
+        await mandar('anda', a.x + 3, a.y + dy);
         await p.waitForTimeout(ms);
         const rolou = (await p.evaluate(() => scrollY)) - parada;
-        await mandar('sobe', a.x + 3);
+        await mandar('sobe', a.x + 3, a.y + dy);
         await p.waitForTimeout(400);
         const avisos = await p.locator('.avisos .aviso').allInnerTexts();
-        if (rolou || gravou.length || avisos.length || (await textos(lista.locator('.mono'))).join() !== antes.join()) falhas.push(`${tipo}, borda de ${borda}, ${ms} ms: rolou ${rolou}, gravou ${gravou.length}, aviso "${avisos}"`);
+        if (rolou || gravou.length || avisos.length || (await textos(lista.locator('.mono'))).join() !== antes.join()) falhas.push(`${tipo}, borda de ${borda}, andou ${dy} px, ${ms} ms: rolou ${rolou}, gravou ${gravou.length}, aviso "${avisos}"`);
         gravou.length = 0;
       }
     assert.deepEqual(erros, [], 'sem erro na página');

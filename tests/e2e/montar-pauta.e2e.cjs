@@ -1235,6 +1235,21 @@ async function soQuemLevaMuda(navegador, url, api) {
         if (rolou) falhas.push(`${tela} ${tipo}: parada ${ms} ms perto da borda de ${borda}, a página rolou ${rolou} px`);
         await naoMudou(`mexeu 3 px e soltou em ${ms} ms, borda de ${borda}`, antes);
       }
+    // o escorregão na direção da borda, sem chegar nela
+    for (const [borda, sinal] of [['cima', -1], ['baixo', 1]])
+      for (const [folga, andou] of [[22, 12], [30, 16]])
+        for (const ms of [150, 500]) {
+          const antes = await grade();
+          gravou.length = 0;
+          const a = await pegar('Mundo Animal', borda === 'cima' ? folga : alto - folga);
+          const parada = await p.evaluate(() => scrollY);
+          await andar(a.x + 3, a.y + sinal * andou, 4);
+          await p.waitForTimeout(ms);
+          const rolou = (await p.evaluate(() => scrollY)) - parada;
+          await mandar('sobe');
+          if (rolou) falhas.push(`${tela} ${tipo}: escorregou ${andou} px a ${folga} da borda de ${borda}, a página rolou ${rolou} px`);
+          await naoMudou(`escorregou ${andou} px a ${folga} da borda de ${borda} e soltou em ${ms} ms`, antes);
+        }
     {
       // a tela anda sozinha embaixo do ponteiro
       const antes = await grade();
