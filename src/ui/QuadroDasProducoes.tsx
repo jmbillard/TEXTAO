@@ -39,6 +39,8 @@ import './quadroDasProducoes.css';
 const TOQUE_LONGO = 400;
 /** Quanto o card no ar fica sobre a coluna recolhida antes de ela abrir (ms). */
 const ABRE_NO_ARRASTO = 350;
+/** O que a caixinha do desfazer ocupa no pé da janela, no celular, com a frase em três linhas. */
+const LUGAR_DA_CAIXINHA = 120;
 const NO_CELULAR_EM_PE = '(max-width: 600px) and (orientation: portrait)';
 
 export interface PropsDoQuadro {
@@ -538,6 +540,22 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const fantasmaNoAr = useRef<HTMLDivElement>(null);
   /** o card largado onde o quadro aceita: de onde o card no ar estava (ele desce dali até a vaga que abriu) */
   const pouso = useRef<{ id: string; x: number; y: number; encolhido: boolean; pegou: Ponto } | null>(null);
+  /** Rola a tela até o card, depois da dobra ou da vaga, se ele não estiver inteiro à vista. O largado conta também a barra
+      do topo, a faixa da Dock (no celular) e o lugar da caixinha do desfazer, que só chega com a resposta do servidor;
+      vai aos poucos, ou direto com o movimento reduzido. */
+  const revelando = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(revelando.current), []);
+  const trazerAVista = (achar: () => Element | null | undefined, { depoisDeLargar = false } = {}) => {
+    clearTimeout(revelando.current);
+    revelando.current = setTimeout(() => {
+      const card = achar();
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const topo = depoisDeLargar ? Math.max(0, ...[...document.querySelectorAll('.barra-topo, .dock-faixa-caixa')].map((b) => b.getBoundingClientRect().bottom)) : 0;
+      const pe = innerHeight - (depoisDeLargar ? LUGAR_DA_CAIXINHA : 0);
+      if (r.top < topo || r.bottom > pe) card.scrollIntoView({ block: 'center', behavior: depoisDeLargar && !semMovimento() ? 'smooth' : 'auto' });
+    }, 400);
+  };
   const mudarOSinal = useRef<MudarOSinal>(null);
   const lugares = useRef(new Map<string, Lugar>());
   const listas = useRef(new Map<string, string[]>());
@@ -635,6 +653,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const aoRolar = () => subiu && mira?.rolou();
     const subir = () => {
       subiu = true;
+      // com outro card no ar, a tela não corre atrás do que foi largado antes
+      clearTimeout(revelando.current);
       document.documentElement.classList.add(toque ? 'quadro-arrastando-toque' : 'quadro-arrastando');
       getSelection()?.removeAllRanges();
     };
@@ -767,6 +787,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         if (semSubgrupo) mudarOrdemDe(em.k, { ...ordemDe(em.k), livre: comOCardAntes(listas.current.get(em.k) ?? [], c.id, em.antes) });
         setSaiuDe(`${de}|${c.id}`);
         setTimeout(() => setSaiuDe((m) => (m === `${de}|${c.id}` ? null : m)), DURACAO_VAGA + 60);
+        trazerAVista(() => quadro.current?.querySelector(`.quadro-coluna:not([data-recolhida]) .quadro-lugar[data-de="${CSS.escape(c.id)}"]:not(.saindo *)`), { depoisDeLargar: true });
         setAviso(null);
         return;
       }
@@ -828,8 +849,6 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   // a volta da revisão: o card de antes à vista, mesmo na coluna ou no subgrupo que voltaram recolhidos (os começos
   // recolhidos: a Entregue, os dias antigos dela e os "dias anteriores"). A tela rola até ele depois da dobra, se ele não estiver na janela
-  const revelando = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(revelando.current), []);
   useLayoutEffect(() => {
     if (!p.revelar) return;
     const card = quadro.current?.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(p.revelar)}"]`);
@@ -843,10 +862,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const fechados = subgruposDe(coluna, (s) => s.contains(card) && !!s.querySelector(':scope > .prod-dia[data-recolhido]'));
     if (!colunaRecolhida && !fechados.length) return;
     recolher(colunaRecolhida ? [k, ...fechados] : fechados, false);
-    revelando.current = setTimeout(() => {
-      const r = card.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > innerHeight) card.scrollIntoView({ block: 'center' });
-    }, 400);
+    trazerAVista(() => card);
   });
   // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
   // F5 (auditoria, 12/12/2026): na troca entre Kanban e Lista, as colunas e os cards deslizam até o lugar novo e crescem
