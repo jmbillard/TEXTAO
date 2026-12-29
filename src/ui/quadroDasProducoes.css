@@ -176,6 +176,10 @@
 @media (max-width: 1024px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(0, 150px) minmax(96px, 130px); column-gap: 12px; }
 }
+/* na edição, a bolinha, o nome e os dois botões da etapa ficam numa linha só */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card']:has(> .prod-leve-pe > .prod-leve-acoes) { grid-template-columns: minmax(0, 1fr) minmax(0, 200px) minmax(96px, 130px); }
+}
 @media (max-width: 760px) {
   .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { grid-template-columns: minmax(0, 1fr) minmax(96px, 130px); grid-template-areas: 'pilulas pilulas' 'cabeca artes' 'pe pe' 'lista lista'; }
 }
