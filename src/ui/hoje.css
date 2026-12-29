@@ -33,7 +33,8 @@
 .prod-card.item > .hoje-artes { grid-area: artes; }
 /* só o copiar: o ícone embaixo da seta da cabeça */
 .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -6px; }
-@media (max-width: 700px), (pointer: coarse) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -12px; } }
+@media (max-width: 600px) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -3px; } }
+@media (pointer: coarse) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -12px; } }
 @media (pointer: coarse) and (min-width: 601px) { .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { margin-right: -15px; } }
 .prod-card.item > .prod-linha { grid-area: linha; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 14px; margin: 4px 0 0; font-size: 12px; }
 .prod-card.item > .prod-pe { grid-area: pe; margin: 4px 0 0; }
@@ -201,11 +202,6 @@
   .sua-semana.hoje-escala-grade .cfg-arte-quem, .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 0 4px; }
   .sua-semana.hoje-escala-grade .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { letter-spacing: 0; overflow-wrap: normal; }
   .hoje-escala-grade .cfg-arte-celula .cfg-arte-marca { display: none; }
-}
-/* a 360 px a célula fica em uns 33 px: 2 px entre os dias, e o "trabalha" cabe inteiro */
-@media (max-width: 380px) {
-  .sua-semana.hoje-escala-grade { --sua-semana-vao: 2px; }
-  .sua-semana.hoje-escala-grade .cfg-arte-conteudo b { letter-spacing: -0.03em; }
 }
 /* sem o "Semana", as setas e o período no lugar dele, na margem */
 .hoje-escala-grade .semana-nav { grid-area: titulo; justify-self: start; margin-left: -8px; }
@@ -441,9 +437,9 @@
 .sua-semana-lista .hoje-escala-rotulo { padding-inline: 0; }
 .sua-semana-lista .hoje-escala-plantao, .sua-semana-lista .hoje-escala-plantoes .vazio-a-mao { padding-inline: 0; }
 .sua-semana > .botao-texto { justify-self: start; margin-top: 8px; }
-/* no celular: a célula do seletor da Agenda (empilhada) e 4 px entre as colunas, como o seletor dela */
+/* no celular: a célula do seletor da Agenda (empilhada) e 2 px entre as colunas, nas três escalas */
 @media (max-width: 767px) {
-  .sua-semana { --sua-semana-pessoas: 56px; --sua-semana-vao: 4px; }
+  .sua-semana { --sua-semana-pessoas: 56px; --sua-semana-vao: 2px; }
   .sua-semana .cfg-arte-quem { padding: 5px 4px; font-size: 11px; }
   .sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; }
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -452,10 +448,13 @@
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
   /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { margin: 3px 0; padding: 4px 0; }
-  /* até 9,5 px; na coluna mais estreita (a semana dentro do grupo da Configuração), a letra diminui com a coluna até
-     caber a palavra ("trabalha", "Plantão"), no mínimo 8 px; só a palavra que nem assim cabe quebra */
+  /* até 9,5 px, diminuindo com a coluna até 8 px: o "trabalha" cabe inteiro; a hora que não cabe ("16–0h30") vai em
+     duas linhas, centradas */
   .sua-semana .cfg-arte-celula { container-type: inline-size; }
-  .sua-semana .cfg-arte-conteudo b { font-size: clamp(8px, 25cqi - 0.5px, 9.5px); letter-spacing: -0.01em; }
+  .sua-semana .cfg-arte-conteudo b { font-size: clamp(8px, 25cqi - 0.5px, 9.5px); letter-spacing: -0.03em; text-align: center; }
+}
+@media (max-width: 380px) {
+  .sua-semana .cfg-arte-conteudo b { font-size: 8px; letter-spacing: -0.04em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg,
@@ -471,6 +470,9 @@
   /* com os enfeites, o vão do varal embaixo do título (Enfeites.tsx) */
   .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
 }
-/* o × no tamanho do dedo, também no tablet; a janela estreita do computador fica como o celular */
-@media (max-width: 700px), (pointer: coarse) { .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -10px 0 0; } }
+/* com o mouse, na janela estreita, o × continua embaixo da seta */
+@media (max-width: 700px) { .aviso-curto > .hoje-aviso-tirar { margin-right: -13px; } }
+@media (max-width: 600px) { .aviso-curto > .hoje-aviso-tirar { margin-right: -10px; } }
+/* o × no tamanho do dedo */
+@media (pointer: coarse) { .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -10px 0 0; } }
 @media (pointer: coarse) and (min-width: 601px) { .aviso-curto > .botao-icone.pequeno { margin-right: -13px; } }

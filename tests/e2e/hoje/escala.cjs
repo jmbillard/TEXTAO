@@ -291,6 +291,23 @@ const apertos = (p) =>
         }
       }
     }
+    // no celular, 2 px entre os dias e o "trabalha" inteiro, com 2 px de cada lado
+    if (celular)
+      for (const c of document.querySelectorAll('#hoje-sua-semana:not([data-dobrada]) .cfg-arte-linha:not(.cabeca) .cfg-arte-celula:first-of-type, .hoje-escala-aberta .cfg-arte-linha:not(.cabeca) .cfg-arte-celula:first-of-type')) {
+        const b = c.querySelector('b');
+        if (!b || !c.getBoundingClientRect().width) continue;
+        const vao = getComputedStyle(c.parentElement).columnGap;
+        if (vao !== '2px') ruins.push(`${vao} entre os dias`);
+        const antes = b.textContent;
+        b.textContent = 'trabalha';
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const linhas = [...r.getClientRects()].filter((x) => x.width);
+        const caixaDela = c.getBoundingClientRect();
+        const folga = Math.min(...linhas.map((x) => Math.min(x.left - caixaDela.left, caixaDela.right - x.right)));
+        if (linhas.length > 1 || folga < 2) ruins.push(`"trabalha" em ${linhas.length} linha(s), folga de ${folga.toFixed(1)} px`);
+        b.textContent = antes;
+      }
     return [...new Set(ruins)];
   });
 

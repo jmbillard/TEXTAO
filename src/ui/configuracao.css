@@ -1004,6 +1004,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 @container corpo-do-grupo (max-width: 560px) {
   .cfg-escala-arte .cfg-arte-nav .secao-trello-topo { column-gap: 8px; }
   .cfg-escala-arte .cfg-arte-nav .linha-criterio { display: none; }
+  .cfg-escala-arte .cfg-arte-nav .semana-nav .botao-texto { margin-right: 2px; }
 }
 .cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
 /* no computador, a semana que não cabe no cartão rola dentro dele, com a borda da matriz dos papéis: esmaece enquanto há
@@ -1017,13 +1018,31 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* no cartão estreito (a coluna do assunto a 601 px), a coluna dos nomes e os dias encolhem: três dias à vista */
 @media (min-width: 601px) {
   @container corpo-do-grupo (max-width: 420px) {
-    .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-pessoas: 68px; --quem-teto: 76px; --sua-semana-vao: 4px; --dia-min: 58px; }
+    .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-pessoas: 68px; --quem-teto: 88px; --dia-min: 58px; }
   }
 }
-/* no celular, o vão menor: o turno e o "trabalha" cabem inteiros no dia */
+@media (max-width: 767px) {
+  .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-vao: 2px; }
+  /* o plantão se distingue da troca de turno, que aqui mostram só as horas: a borda forte e as horas na cor de destaque,
+     como o seu plantão na Sua semana */
+  .cfg-escala-arte .sua-semana [data-destaque='plantao'] > :is(span, button) { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 16%, var(--cartao)); }
+  .cfg-escala-arte .sua-semana [data-destaque='plantao'] :is(b, small) { color: var(--ultra-tinta, var(--ultra)); }
+}
 @media (max-width: 600px) {
-  .cfg-escala-arte .sua-semana .cfg-arte-grade.nomes-inteiros { --sua-semana-vao: 2px; --quem-teto: 24%; }
-  .cfg-escala-arte .sua-semana .cfg-arte-conteudo b { font-size: clamp(7px, 23cqi, 9.5px); }
+  .cfg-escala-arte .sua-semana.cfg-arte-semana .cfg-arte-grade.nomes-inteiros { --quem-teto: 86px; }
+  /* a grade entra no recuo do cartão: cada dia ganha o que falta para o "trabalha" com folga */
+  .cfg-escala-arte .sua-semana .cfg-arte-grade { margin-right: -10px; }
+}
+@media (max-width: 380px) {
+  .cfg-escala-arte .sua-semana.cfg-arte-semana .cfg-arte-grade.nomes-inteiros { --quem-teto: 63px; }
+  .cfg-escala-arte .sua-semana.cfg-arte-semana .em-colunas .cfg-arte-linha .cfg-arte-quem { padding-right: 1px; }
+}
+/* o dia de 60 px (o tablet): as horas menores, numa linha só ("16h–0h30") */
+@media (min-width: 768px) {
+  .cfg-escala-arte .sua-semana .cfg-arte-celula { container-type: inline-size; }
+  @container (max-width: 66px) {
+    .cfg-escala-arte .sua-semana .cfg-arte-conteudo small { font-size: 9.5px; }
+  }
 }
 .cfg-tabela-padrao { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
 /* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
@@ -1226,7 +1245,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-matriz-rolo { -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
 
 /* S9: no celular, a célula da semana do design mostra só o turno (o horário fica no toque) */
-@media (max-width: 700px) {
+@media (max-width: 600px) {
   .cfg-secao .cfg-arte-semana .cfg-arte-conteudo small { display: none; }
 }
 /* a coluna do assunto a 601 px: as marcas da praça descem, e a regra quebra dentro do cartão */

@@ -45,6 +45,9 @@
 .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-col: max(var(--sua-semana-pessoas), min(var(--quem-min, 0px), var(--quem-teto, 160px))); }
 .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: var(--quem-col) repeat(var(--dias), minmax(0, 1fr)); }
 .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-quem, .cfg-arte-quem-dentro, .cfg-arte-quem-nome) { overflow-wrap: break-word; min-width: 0; }
+/* o e-mail no lugar do nome é uma palavra maior que a coluna: parte onde precisar, sem passar por cima dos dias. Fora
+   da medida (`data-medindo`), que precisa dele inteiro para alargar a coluna */
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros:not([data-medindo]) :is(.cfg-arte-quem-dentro, .cfg-arte-quem-nome):has(wbr) { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-teto: 27%; }
   /* a bolinha em cima do nome: o nome ocupa a coluna, e a palavra maior que ela quebra (um `max-width` em % zeraria a medida) */

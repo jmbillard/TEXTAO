@@ -3,6 +3,7 @@ import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, mar
 import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import { horarioEntendido, horarioNaTela, lerHorario } from '../modelo/escala';
 import { Bolinha } from './pecasDoCard';
+import { useMedia } from './useMedia';
 import { horaCurta, horasNoCelular } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, diasDaEscalaDesde, diasDaSemana, segundaDaSemana, segundasDosDias } from '../modelo/pauta';
@@ -321,6 +322,8 @@ function SemanaDaArte({
   const daCelula = balao ? segundaDaSemana(balao.dia, hoje) : segundaDaSemana(inicio, hoje);
   const dados = semanas[daCelula];
   const semana = dados ? semanaDaArte(pessoas, daCelula, dados, dados.turnos) : null;
+  // o nome do turno só sai onde o dia não o comporta
+  const estreito = useMedia('(max-width: 600px)');
   const linhasDe = (m: string): LinhaDaSemana[] | null => {
     const d = semanas[m];
     if (!d) return null;
@@ -333,7 +336,7 @@ function SemanaDaArte({
         const t = textoDaCelula(cel, hor);
         const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'ausente' : 'livre';
         const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno?.nome ?? DIA_SEM_HORARIO}${t.sub ? `, ${t.sub}` : ''}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
-        return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, noCelular: cel.trabalhou && t.sub ? horasNoCelular(t.sub) : undefined, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
+        return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, noCelular: estreito && cel.trabalhou && t.sub ? horasNoCelular(t.sub) : undefined, marca: t.marca, destaque: cel.trabalhou && cel.motivo === 'plantao' ? 'plantao' : undefined, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
       }),
     }));
     // #384: a linha da supervisão do plantão, quando há alguém marcado (ou uma troca na semana)
@@ -572,7 +575,7 @@ function BalaoDaCelula({
             className="cfg-arte-ferias"
             onSubmit={(e) => {
               e.preventDefault();
-              if (horarioEntendido(h)) marcar({ tipo: 'plantao', de: dia, horario: h.padrao }, `plantão ${h.padrao} ${quando}`);
+              if (horarioEntendido(h)) marcar({ tipo: 'plantao', de: dia, horario: h.padrao }, `plantão ${horarioNaTela(h.padrao)}, ${quando}`);
             }}
           >
             <label>

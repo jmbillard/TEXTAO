@@ -143,7 +143,7 @@ function LinhaDaGrade({ l, hoje, celular }: { l: LinhaDaSemana; hoje: string; ce
             {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
             {cel.titulo ? <b>{curto ? cel.noCelular : cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
             {!curto && cel.sub && <small>{cel.sub}</small>}
-            {!curto && cel.ilha && <small className="cfg-arte-ilha">{cel.ilha}</small>}
+            {!curto && cel.ilha && <small>{cel.ilha}</small>}
             {cel.estado === 'ausente' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
           </span>
         );
@@ -175,10 +175,12 @@ function useColunaDosNomes() {
     const medir = () => {
       const celulas = [...el.querySelectorAll<HTMLElement>('[role="rowheader"]')];
       // primeiro escreve em todas, depois lê, e só então desfaz: um cálculo de layout só
+      el.toggleAttribute('data-medindo', true);
       for (const c of celulas) c.style.width = 'min-content';
       // o `offsetWidth` arredonda para baixo, e a palavra quebraria por uma fração de pixel
       const maior = Math.ceil(Math.max(0, ...celulas.map((c) => c.getBoundingClientRect().width)));
       for (const c of celulas) c.style.width = '';
+      el.toggleAttribute('data-medindo', false);
       el.style.setProperty('--quem-min', `${maior}px`);
     };
     medir();

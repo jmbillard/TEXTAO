@@ -508,7 +508,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
       const vista = p.viewportSize();
-      for (const largura of [vista.width, 390]) {
+      for (const largura of [vista.width, 390, 560, 660]) {
         await p.setViewportSize({ width: largura, height: vista.height });
         await quieta(p);
         await conferirOsAlinhos(p, `o Hoje com avisos a ${largura} px`);
