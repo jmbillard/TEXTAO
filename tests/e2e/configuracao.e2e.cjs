@@ -4637,7 +4637,7 @@ async function acertosDaRevisao(navegador, url) {
   });
   // o nome sem espaço não passa do lugar dele, na lista das pessoas e na escala
   const PALAVRA = 'maximilianofrancisco.albuquerque@exemplo.com';
-  for (const [hash, alvo] of [['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/design', '.cfg-escala-arte [role="rowheader"] .desliza']])
+  for (const [hash, alvo] of [['#/configuracao/pessoas', '.c-nome b'], ['#/configuracao/design', '.cfg-escala-arte .cfg-arte-quem-nome']])
     await em(390, hash, alvo, async (p) => {
       const passa = await p.locator(alvo).first().evaluate((e, palavra) => {
         e.textContent = palavra;
@@ -4650,15 +4650,15 @@ async function acertosDaRevisao(navegador, url) {
     });
   // e a palavra que cabe não parte: a linha da supervisão do plantão
   for (const largura of [390, 720])
-    await em(largura, '#/configuracao/design', '.cfg-escala-arte [role="rowheader"] .desliza', async (p) => {
-      const nome = p.locator('.cfg-escala-arte [role="rowheader"] .desliza').first();
+    await em(largura, '#/configuracao/design', '.cfg-escala-arte .cfg-arte-quem-nome', async (p) => {
+      const nome = p.locator('.cfg-escala-arte .cfg-arte-quem-nome').first();
       await nome.evaluate((e) => (e.textContent = 'Supervisão do plantão'));
       await p.waitForTimeout(200);
       const partidas = await nome.evaluate((e) => [...e.textContent.matchAll(/\S+/g)].filter((m) => {
         const r = document.createRange();
         r.setStart(e.firstChild, m.index);
         r.setEnd(e.firstChild, m.index + m[0].length);
-        return r.getClientRects().length > 1;
+        return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1;
       }).map((m) => m[0]));
       assert.deepEqual(partidas, [], `escala do design, ${largura} px: palavra partida`);
     });

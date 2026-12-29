@@ -326,7 +326,7 @@ function SemanaDaArte({
     const hor = (id: string) => horarioNaTela(d.turnos.find((t) => t.id === id)?.horario ?? '');
     const linhas = semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }): LinhaDaSemana => ({
       chave: pessoa.email,
-      quem: pessoa.nome,
+      quem: <span className="cfg-arte-quem-nome">{pessoa.nome}</span>,
       atributos: { 'data-email': pessoa.email },
       celulas: celulas.map((cel): CelulaDaSemana => {
         const t = textoDaCelula(cel, hor);
@@ -339,7 +339,7 @@ function SemanaDaArte({
     if (!d.supervisao.rodizio.ordem.length && !d.supervisao.trocas.length) return linhas;
     const supervisao: LinhaDaSemana = {
       chave: 'supervisao',
-      quem: 'Supervisão do plantão',
+      quem: <span className="cfg-arte-quem-nome">Supervisão do plantão</span>,
       atributos: { 'data-supervisao': '' },
       celulas: diasDaSemana(m).map((dia): CelulaDaSemana => {
         const s = supervisaoNoDia(dia, d.supervisao);

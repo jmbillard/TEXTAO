@@ -86,6 +86,20 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
 
 type Item = { tipo: 'pessoa'; p: PessoaComPapel } | { tipo: 'mistura'; p: PessoaComPapel; mistura: string } | { tipo: 'novidade'; x: NovidadeDoQuadro };
 type Escolha = { quem: string; o: 'papel' | 'pracas'; ancora: DOMRect } | null;
+/** O e-mail que faz as vezes do nome passa para a linha de baixo depois do "@", sem partir o que cabe. */
+const quebraNoArroba = (nome: string) => {
+  const depois = nome.indexOf('@') + 1;
+  return depois ? (
+    <>
+      {nome.slice(0, depois)}
+      <wbr />
+      {nome.slice(depois)}
+    </>
+  ) : (
+    nome
+  );
+};
+
 const GRUPO = '\u0000grupo';
 const NOVA = '\u0000nova';
 
@@ -435,7 +449,7 @@ export function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, av
                   )}
                   <span role="cell" className="c-nome">
                     <b className={p.entrouEm ? 'entrou' : 'ainda-nao'} title={p.entrouEm ? undefined : 'ainda não entrou no PROMeiro'}>
-                      {nomeDe(p)}
+                      {quebraNoArroba(nomeDe(p))}
                     </b>
                     {p.eu && <span className="cfg-selo-voce">você</span>}
                     {p.mestra && (

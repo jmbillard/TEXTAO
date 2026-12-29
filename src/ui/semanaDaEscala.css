@@ -40,12 +40,14 @@
 }
 .cfg-arte-quem-dentro { display: inline-flex; align-items: center; min-width: 0; }
 /* o nome quebra só entre palavras: a coluna das pessoas cresce até a palavra mais comprida caber (`--quem-min`, medido
-   na grade). No celular, até o teto, para os sete dias não saírem da tela: só a palavra maior que ele quebra. */
-.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-teto: 100%; }
-.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: max(var(--sua-semana-pessoas), min(var(--quem-min, 0px), var(--quem-teto))) repeat(var(--dias), minmax(0, 1fr)); }
-.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-quem, .cfg-arte-quem-dentro, .cfg-arte-quem-nome) { overflow-wrap: break-word; min-width: 0; max-width: 100%; }
+   na grade). No celular, até 27%, para os sete dias não saírem da tela: só a palavra maior que isso quebra. O teto em %
+   fica só no celular, porque numa caixa sem largura definida (a vitrine) ele encolheria a coluna */
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: max(var(--sua-semana-pessoas), var(--quem-min, 0px)) repeat(var(--dias), minmax(0, 1fr)); }
+.sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-quem, .cfg-arte-quem-dentro, .cfg-arte-quem-nome) { overflow-wrap: break-word; min-width: 0; }
 @media (max-width: 600px) {
-  .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros { --quem-teto: 27%; }
+  /* a bolinha em cima do nome: o nome ocupa a coluna, e a palavra maior que ela quebra (um `max-width` em % zeraria a medida) */
+  .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros .cfg-arte-quem-nome { align-self: stretch; }
+  .sua-semana:not(.hoje-escala-grade) .cfg-arte-grade.nomes-inteiros :is(.cfg-arte-linha, .cfg-arte-fundos) { grid-template-columns: max(var(--sua-semana-pessoas), min(var(--quem-min, 0px), 27%)) repeat(var(--dias), minmax(0, 1fr)); }
 }
 /* de 601 a 767 px o topo é o do celular, e a linha dele ainda não quebra em grade: o "voltar para hoje" vai embaixo, sem
    sair do cartão */

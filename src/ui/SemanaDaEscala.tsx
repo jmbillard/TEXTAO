@@ -172,7 +172,8 @@ function useColunaDosNomes() {
       const celulas = [...el.querySelectorAll<HTMLElement>('[role="rowheader"]')];
       // primeiro escreve em todas, depois lê, e só então desfaz: um cálculo de layout só
       for (const c of celulas) c.style.width = 'min-content';
-      const maior = Math.max(0, ...celulas.map((c) => c.offsetWidth));
+      // o `offsetWidth` arredonda para baixo, e a palavra quebraria por uma fração de pixel
+      const maior = Math.ceil(Math.max(0, ...celulas.map((c) => c.getBoundingClientRect().width)));
       for (const c of celulas) c.style.width = '';
       el.style.setProperty('--quem-min', `${maior}px`);
     };
