@@ -321,9 +321,10 @@ async function rodar({ soOsEstilos = false } = {}) {
         await ctx.close();
       }
     // o tablet de toque: o copiar embaixo da seta da cabeça, e o título de duas linhas na altura dos outros
-    {
-      const { ctx, p, erros } = await abrir(b, s, TEO, { celular: true, largura: 820 });
-      await coerente(p, 'o Hoje do editor no tablet de toque a 820 px');
+    for (const modo of CAPTURAS ? ['claro', 'escuro'] : ['claro']) {
+      const { ctx, p, erros } = await abrir(b, s, TEO, { celular: true, largura: 820, modo });
+      await coerente(p, `o Hoje do editor no tablet de toque a 820 px, ${modo}`);
+      await capturar(p, `hoje-editor-tablet-toque-${modo}`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }

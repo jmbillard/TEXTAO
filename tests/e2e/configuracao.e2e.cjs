@@ -3927,8 +3927,8 @@ async function escalaDaArte(navegador, url, tema) {
   const { width } = p.viewportSize();
   await naLargura(p, 390);
   await celula(sabado).locator('b', { hasText: /^8–17$/ }).waitFor();
-  const botao = celula(sabado).locator('button');
-  assert.match(await botao.getAttribute('title'), /8h–17h/);
+  const botao = celula(sabado).locator(':scope > [aria-label]'); // no celular, sem o botão de mudar
+  assert.match((await botao.getAttribute('title')) ?? (await botao.getAttribute('data-dica')), /8h–17h/); // a dica do app troca o title
   assert.match(await botao.getAttribute('aria-label'), /8h–17h/);
   await naLargura(p, width);
   await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
