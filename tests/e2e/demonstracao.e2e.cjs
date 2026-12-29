@@ -196,10 +196,16 @@ async function regrasDeUI(p, onde, seletor) {
   assert.deepEqual(await unhas(p, seletor), [], `${onde}: sem unha`);
   await semRolagemDeLado(p, onde);
 }
-/** A etiqueta "demonstração" no topo, à vista. */
+/** A etiqueta "demonstração" no topo, à vista. Abaixo de 400 px, com o roteiro da demonstração logo abaixo, é ele o
+    aviso: a etiqueta sai da barra. */
 async function etiquetaNoTopo(p, onde) {
   const e = p.locator('.barra-topo .etiqueta-da-demo');
-  await e.waitFor({ timeout: 15000 });
+  await e.waitFor({ state: 'attached', timeout: 15000 });
+  if (await p.evaluate(() => innerWidth < 400 && !!document.querySelector('.roteiro-da-demonstracao:not([data-fechado])'))) {
+    assert.equal(await e.isVisible(), false, `${onde}: a etiqueta fora da barra, o roteiro logo abaixo`);
+    return;
+  }
+  await e.waitFor();
   assert.match(await e.innerText(), /demonstração|demo/i, `${onde}: a etiqueta`);
   const caixa = await e.boundingBox();
   assert.ok(caixa && caixa.width > 20 && caixa.y >= 0 && caixa.y < 90, `${onde}: a etiqueta está no topo, à vista`);
@@ -323,6 +329,9 @@ async function aEntrada(navegador, url) {
     marcada, dentro da tela, sem rolar para o lado. Deixa a lista aberta. */
 async function trocarPelaEtiqueta(p, agora, onde) {
   const e = p.locator('.barra-topo button.etiqueta-da-demo');
+  // no celular estreito, a etiqueta volta à barra com o roteiro fechado
+  if (!(await e.isVisible())) await p.locator('.roteiro-da-demonstracao-fechar').click();
+  await e.waitFor();
   assert.match(await e.getAttribute('aria-label'), /demonstração: trocar de pessoa/, `${onde}: o nome acessível`);
   await e.click();
   const lista = p.locator('.troca-da-demo-lista');
@@ -406,6 +415,66 @@ async function oRoteiroDaDemonstracao(navegador, url) {
   await capturar(cel.p, '02c-roteiro-da-demonstracao-celular-escuro');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
+}
+
+/** A barra do topo nas telas estreitas: o perfil inteiro dentro da tela e pelo menos um caminho com o ícone inteiro.
+    Abaixo de 400 px, a etiqueta sai da barra enquanto o roteiro da demonstração, logo abaixo, já diz o mesmo; fechado
+    ele, ela volta, menor. */
+async function oTopoEstreito(navegador, url) {
+  for (const quem of [PAULA, BENTO, 'rui.bastos@exemplo.com'])
+    for (const width of [320, 360, 390, 412]) {
+      const { ctx, p, erros } = await abrir(navegador, url, '', quem, { viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
+      await roteiroAVista(p, `o topo a ${width}`);
+      const conferir = async (estado, comEtiqueta) => {
+        const onde = `${quem} a ${width} px, ${estado}`;
+        await p.waitForTimeout(900);
+        const m = await p.evaluate(() => {
+          const r = (e) => e.getBoundingClientRect();
+          const barra = document.querySelector('.barra-topo');
+          const nav = barra.querySelector('.caminhos-do-topo');
+          const inteiro = (i) => r(i).width > 0 && r(i).left >= r(nav).left - 0.5 && r(i).right <= r(nav).right + 0.5 && r(i).right <= innerWidth;
+          // o toque: cada caminho com a sua área de 44 px de altura, sem cobrir a do vizinho
+          const links = [...nav.querySelectorAll(':scope > a')].filter((a) => r(a).width > 0).map(r);
+          return {
+            areas: links.every((l, i) => l.height >= 44 && l.width >= 31.5 && (!i || l.left >= links[i - 1].right - 0.5)),
+            perfil: r(barra.querySelector('.perfil')).right <= innerWidth,
+            icone: [...nav.querySelectorAll(':scope > a svg')].some(inteiro),
+            etiqueta: (barra.querySelector('.etiqueta-da-demo')?.getBoundingClientRect().width ?? 0) > 0,
+          };
+        });
+        await capturar(p, `02d-topo-${quem.split('.')[0]}-${width}-${estado.replace(/ /g, '-')}`);
+        assert.deepEqual(m, { areas: true, perfil: true, icone: true, etiqueta: comEtiqueta }, onde);
+        await semRolagemDeLado(p, onde);
+      };
+      await conferir('com o roteiro', width >= 400);
+      await p.locator('.roteiro-da-demonstracao-fechar').click();
+      await p.locator('.roteiro-da-demonstracao[data-fechado]').waitFor({ state: 'attached' });
+      await conferir('sem o roteiro', true);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  console.log('ok: o topo de 320 a 412 px, com e sem o roteiro da demonstração: o perfil, os caminhos e o toque');
+}
+
+/** No toque, a etiqueta da campanha no card das Produções: o alvo sobe 14 px acima da pílula e desce só 10; logo
+    abaixo, o toque é do card. */
+async function oAlvoDaCampanha(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, '#/editor/producoes', 'rui.bastos@exemplo.com', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const abrirCampanha = p.locator('.prod-card:not(.item) .campanhas.compacta .campanha-abrir').first();
+  await abrirCampanha.waitFor({ timeout: 30000 });
+  await abrirCampanha.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(900);
+  const m = await abrirCampanha.evaluate((e) => {
+    const botao = e.getBoundingClientRect();
+    const pilula = e.closest('.campanha').getBoundingClientRect();
+    const naCampanha = (y) => !!document.elementFromPoint(botao.left + botao.width / 2, y)?.closest('.campanha-abrir');
+    return { acima: naCampanha(pilula.top - 13), abaixo: naCampanha(pilula.bottom + 11) };
+  });
+  await capturar(p, '02e-campanha-no-card-celular');
+  assert.deepEqual(m, { acima: true, abaixo: false }, 'o alvo 14 px acima e até 10 px abaixo');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: no toque, logo abaixo da etiqueta da campanha, o toque é do card');
 }
 
 /** "Quem você vai ser?" (#576) a 1440 por 900, a 1366 por 768 e a 390: a Helena sozinha no alto, com a frase dela; as
@@ -1380,6 +1449,10 @@ async function principal() {
       console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio');
       return;
     }
+    // SO=topo: só a barra do topo nas telas estreitas
+    if (process.env.SO === 'topo') return void (await oTopoEstreito(navegador, vite.url));
+    // SO=campanha: só o alvo da etiqueta da campanha no card
+    if (process.env.SO === 'campanha') return void (await oAlvoDaCampanha(navegador, vite.url));
     // SO=roteiro: só o roteiro da demonstração (#578), para conferir depressa
     if (process.env.SO === 'roteiro') {
       await oRoteiroDaDemonstracao(navegador, vite.url);
@@ -1432,6 +1505,8 @@ async function principal() {
     await aEscolhaNosTresTamanhos(navegador, vite.url);
     console.log('ok: quem você vai ser, a 1440, a 1366 e a 390: a Helena no alto, as outras por equipe, todas à vista sem rolar dentro da caixa');
     await oRoteiroDaDemonstracao(navegador, vite.url);
+    await oTopoEstreito(navegador, vite.url);
+    await oAlvoDaCampanha(navegador, vite.url);
     console.log('ok: o roteiro da demonstração em toda tela: os seis passos na ordem, o fechar e o reabrir, a troca pelo passo e o celular sem rolar de lado (#578)');
     const passo = (i) => `o passo ${i + 1} do roteiro, quem ${ROTEIRO.passos[i].faz}`;
     await escreverEMandar(navegador, vite.url);
