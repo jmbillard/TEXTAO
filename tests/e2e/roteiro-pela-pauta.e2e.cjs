@@ -297,6 +297,12 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}/envio`);
   await noEnvio(p);
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), 'Hoje');
+  // de Campanhas, a regra é a da revisão: acende Roteiros
+  await p.evaluate(() => (location.hash = '#/campanhas'));
+  await p.locator('.caminhos-do-topo a[aria-label="Campanhas"][aria-current]').waitFor();
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}/envio`);
+  await noEnvio(p);
+  assert.match(await p.locator('.caminhos-do-topo a[aria-current]').getAttribute('aria-label'), /^Roteiros/);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
   console.log(`ok (${nome}): a ficha da Pauta abre o último aprovado, em leitura, com as colunas, o copiar e o comentar`);
