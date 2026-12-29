@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
+const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, dm, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #247: a prioridade à mão ---------- */
@@ -447,7 +447,8 @@ async function aLinhaDoTempo(navegador, url, db) {
  */
 async function oTituloComESemGrifo(navegador, url, db) {
   // no celular, duas linhas na letra do título (19 px) e uma só na da cabeça encolhida (16 px)
-  const CLAQUETE = 'Novela Sinfonia Capítulo Um 18/12';
+  // a data perto de hoje: na Produzindo, os dias de mais de uma semana começam recolhidos
+  const CLAQUETE = `Novela Sinfonia Capítulo Um ${dm(2)}`;
   const antes = db.prepare("SELECT id, claquete, prioridade, prioridade_a_mao FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
   /** Abre as Produções, mede a claquete no card leve e, no card aberto, o título e a letra do texto dele. */
   const medir = async (contexto, alta) => {
