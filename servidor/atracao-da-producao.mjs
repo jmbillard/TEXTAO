@@ -8,6 +8,7 @@
  * cadastro deixa o card sem atração, e o seletor oferece cadastrar (#281). Só o card de filme antigo da produção da arte,
  * cuja claquete é o próprio filme ("Filme da Tarde 21/11"), fica com o título.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { lembrarPeloTexto } from '../src/modelo/lembrar.ts';
 import { codigosRegistrados } from '../src/modelo/codigosDeVersao.ts';
@@ -65,3 +66,44 @@ export function leituraDaAtracao(daClaquete) {
     #282, que só as telas trocaram. O Padeiro acha a Produção do filme pelo título no `atr`: a ordem só muda depois que ele
     ler o título num campo próprio (#648). */
 export const atrDoPadeiro = (l, leitura) => l.atracao ?? (programaDe(l) || tituloDoFilme(l) || leitura.daClaquete(l.claquete));
+
+/**
+ * A atração da Produção com o cadastro de agora. As duas são funções, lidas a cada `comoAgora()`, porque a configuração
+ * troca as praças e o vocabulário inteiros.
+ * @param programas () => [{ nome, chaves }], síncrona
+ * @param pracas () => as praças da Configuração
+ * @returns { comoAgora() → a leitura (`leituraDaAtracao`) }: a mesma enquanto a lista e as praças forem iguais, para a
+ *   claquete já lida não ser interpretada de novo. Cada listagem pega a leitura uma vez, e não uma por linha: dentro de
+ *   uma transação o cadastro é relido a cada `comoAgora()`
+ */
+export function criarAtracaoDaProducao({ programas, pracas } = {}) {
+  if (typeof programas !== 'function' || typeof pracas !== 'function') throw new TypeError('A atração da Produção precisa das funções `programas` e `pracas`.');
+  let guardada = null;
+  let avisou = false;
+  /** A lista de agora ou, com o cadastro fora do ar, a última boa. */
+  function lista() {
+    try {
+      const lida = programas();
+      avisou = false;
+      return lida;
+    } catch (e) {
+      if (!avisou) console.warn(`[atração] não li o cadastro das atrações, vale ${guardada ? 'a última lista' : 'a lista vazia'}: ${e instanceof Error ? e.message : e}`);
+      avisou = true;
+      return guardada?.programas ?? [];
+    }
+  }
+  return {
+    comoAgora() {
+      const [lida, dasPracas] = [lista(), pracas()];
+      if (guardada?.pracas === dasPracas) {
+        if (guardada.lida === lida) return guardada.leitura;
+        if (isDeepStrictEqual(guardada.programas, lida)) {
+          guardada.lida = lida;
+          return guardada.leitura;
+        }
+      }
+      guardada = { lida, programas: lida, pracas: dasPracas, leitura: leituraDaAtracao((claquete) => atracaoPelaClaquete(claquete, lida, dasPracas)) };
+      return guardada.leitura;
+    },
+  };
+}

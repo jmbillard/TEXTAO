@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { atracaoPelaClaquete } from '../servidor/atracao-da-producao.mjs';
+import { atracaoPelaClaquete, criarAtracaoDaProducao } from '../servidor/atracao-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete';
@@ -165,5 +165,57 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
     const conta: Record<string, number> = {};
     for (const nome of linhas.map(contadaAntiga).filter(Boolean)) conta[nome] = (conta[nome] ?? 0) + 1;
     expect(producoes.porAtracao(daClaquete)).toEqual(conta);
+  });
+});
+
+describe('a leitura da atração com o cadastro de agora', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const lista = () => structuredClone(PROGRAMAS);
+  const montada = () => {
+    const agora = { programas: lista, pracas: PRACAS_DE_FABRICA };
+    return { agora, atracao: criarAtracaoDaProducao({ programas: () => agora.programas(), pracas: () => agora.pracas }) };
+  };
+
+  it('com o mesmo conteúdo, a leitura é a mesma: a claquete já lida não é interpretada de novo', () => {
+    const { atracao } = montada();
+    expect(atracao.comoAgora()).toBe(atracao.comoAgora());
+  });
+
+  it('o cadastro mudado aparece na leitura seguinte, e a de antes continua como era', () => {
+    const { agora, atracao } = montada();
+    const antes = atracao.comoAgora();
+    expect(antes.daClaquete('NOVELA INV 5/12')).toBe('Novela Inventada');
+    agora.programas = () => [{ nome: 'Novela de Nome Novo', chaves: ['NOVELA INV'] }];
+    expect(atracao.comoAgora().daClaquete('NOVELA INV 5/12')).toBe('Novela de Nome Novo');
+    expect(antes.daClaquete('NOVELA INV 5/12')).toBe('Novela Inventada');
+    expect(antes.daClaquete('RIO NOVELA INV 6/12')).toBe('Novela Inventada');
+  });
+
+  it('as praças trocadas na Configuração valem na leitura seguinte', () => {
+    const { agora, atracao } = montada();
+    expect(atracao.comoAgora().daClaquete('Vila Nova Novela Inv 5/12')).toBe('');
+    agora.pracas = [...PRACAS_DE_FABRICA, { ...PRACAS_DE_FABRICA[3], sigla: 'VN', nome: 'Vila Nova', regra: { onde: 'comeco', palavras: ['VILA NOVA'] } }];
+    expect(atracao.comoAgora().daClaquete('Vila Nova Novela Inv 5/12')).toBe('Novela Inventada');
+  });
+
+  it('com o cadastro fora do ar vale a última lista boa, com um aviso só; sem nenhuma, a claquete não acha', () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { agora, atracao } = montada();
+    agora.programas = () => {
+      throw new Error('fora do ar');
+    };
+    expect(atracao.comoAgora().da({ atracao: null, claquete: 'NOVELA INV 5/12', filme_titulo: 'O Farol (2019)' })).toEqual({ nome: 'O Farol (2019)', vemDe: 'filme' });
+    agora.programas = lista;
+    atracao.comoAgora();
+    agora.programas = () => {
+      throw new Error('fora do ar');
+    };
+    expect([atracao.comoAgora(), atracao.comoAgora()].map((l) => l.daClaquete('NOVELA INV 5/12'))).toEqual(['Novela Inventada', 'Novela Inventada']);
+    expect(aviso).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem as duas funções, para na partida', () => {
+    expect(() => criarAtracaoDaProducao()).toThrow(TypeError);
+    expect(() => criarAtracaoDaProducao({ programas: lista })).toThrow(TypeError);
   });
 });

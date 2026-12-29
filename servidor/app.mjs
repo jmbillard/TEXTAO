@@ -874,7 +874,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais, fichas: nomesDasFichas });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable, fichas: nomesDasFichas });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
-    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
+    // guardado enquanto o banco não muda (#648): a atração dos cards o lê várias vezes por pedido
+    const cadastroGuardado = criarLeituraDoBancoInteiro(db);
+    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => cadastroGuardado.ler('vocabulario', () => vocabularioDoCadastro(armazemDosCadastros, env)));
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
@@ -10774,6 +10776,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = geracao;
     g.emCurso += 1;
     try {
+      // a atração dos cards vem da lista guardada, sem espera (#648): só o primeiro pedido, sem lista nenhuma, espera a leitura
+      if (caminho.startsWith('/api/') && caminho !== ROTA_DO_AVISO && !vocabulario.temAtracoes()) await vocabulario.ler();
       // o aviso do Trello (#87) é a única rota fora do login (o Cloudflare Access): confere a assinatura dele
       if (caminho === ROTA_DO_AVISO) await rotaDoAviso(req, res);
       // o que está embaixo dela também pode ter passado pelo Bypass do Access (o caminho cobre os de baixo): não é nada,

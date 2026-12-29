@@ -254,6 +254,9 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
     return emCurso;
   }
 
+  /** A leitura em curso, se a validade passou; null com a lista ainda válida ou sem o Teable. */
+  const relerSeVenceu = () => (!ligado || Date.now() - lidoEm < VALIDADE_MS ? null : reler());
+
   return {
     ligado,
     parar: () => banco?.end?.().catch(() => {}),
@@ -280,10 +283,17 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
         (a tela de produções, a busca, o Hoje). Só a primeira leitura, sem nada guardado (nem a cópia local), espera. A
         atração cadastrada pelo PROMeiro vale na hora (renovar); a cadastrada direto no Teable, na releitura seguinte. */
     async ler() {
-      if (!ligado || Date.now() - lidoEm < VALIDADE_MS) return comoSai(guardado);
-      const lendo = reler();
-      if (!temGuardado) await lendo;
+      const lendo = relerSeVenceu();
+      if (lendo && !temGuardado) await lendo;
       return comoSai(guardado);
     },
+    /** Como `ler`, sem promessa (#648): devolve o guardado, e a releitura vai em segundo plano depois da validade. */
+    agora() {
+      void relerSeVenceu();
+      return comoSai(guardado);
+    },
+    /** Há uma lista de atrações para o `agora()` devolver, ou não há de onde ler outra. Sem ela, quem começa um pedido
+        espera a primeira leitura (`ler`). */
+    temAtracoes: () => !ligado || temGuardado || !!comoSai(guardado).programas.length,
   };
 }

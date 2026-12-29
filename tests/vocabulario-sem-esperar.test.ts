@@ -74,6 +74,30 @@ describe('o vocabulário não faz a tela esperar o Teable', () => {
     expect(nomesDe(await v.ler())).toEqual(['Atração Nova']);
   });
 
+  it('o agora() devolve a guardada sem promessa e, depois da validade, relê por trás', async () => {
+    const pg = postgres();
+    let agora = Date.parse('2026-12-01T12:00:00Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => agora);
+    const v = criarVocabulario(env, fetch, null, null, pg.consultar);
+    expect(v.temAtracoes()).toBe(false);
+    await v.ler();
+    expect(v.temAtracoes()).toBe(true);
+    const leituras = () => pg.consultas.filter((s) => s.includes('"atracoes"')).length;
+    expect([nomesDe(v.agora()), leituras()]).toEqual([['Atração Antiga'], 1]);
+
+    agora += 11 * MINUTO;
+    pg.mudar(['Atração Nova']);
+    expect([v.agora(), v.agora()].map(nomesDe)).toEqual([['Atração Antiga'], ['Atração Antiga']]);
+    await new Promise((ok) => setTimeout(ok, 5));
+    expect([nomesDe(v.agora()), leituras()]).toEqual([['Atração Nova'], 2]);
+  });
+
+  it('com o cadastro do PROMeiro, a primeira leitura do Teable não faz ninguém esperar', () => {
+    const doCadastro = () => ({ programas: [{ nome: 'Do Cadastro', chaves: [] }], redatores: [], editores: [] });
+    const v = criarVocabulario(env, fetch, null, null, postgres().consultar, undefined, doCadastro);
+    expect([v.temAtracoes(), nomesDe(v.agora())]).toEqual([true, ['Do Cadastro']]);
+  });
+
   it('com a cópia local de antes de reiniciar, a primeira leitura também não espera', async () => {
     const pg = postgres();
     const copia = { ler: () => ({ dados: { programas: [{ nome: 'Da Cópia', chaves: [] }] }, em: '2026-11-30T10:00:00.000Z' }), guardar: () => {} };
