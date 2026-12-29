@@ -144,6 +144,30 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
   );
 }
 
+/** O botão ao lado do texto no celular (#645): ao lado do nome quando ele não ganha linha com isso; senão, embaixo dele,
+    ao lado do resto. A medida marca o item com `data-ao-lado`, e o hoje.css faz os dois desenhos. */
+function useAoLadoDoNome() {
+  const item = useRef<HTMLDivElement>(null);
+  const noCelular = useMedia('(max-width: 700px)');
+  const medir = useCallback(() => {
+    const el = item.current;
+    const nome = el?.querySelector<HTMLElement>(':scope > .prod-identidade');
+    if (!noCelular || !el || !nome) return;
+    el.removeAttribute('data-ao-lado');
+    const naLarguraToda = nome.offsetHeight;
+    el.setAttribute('data-ao-lado', '');
+    if (nome.offsetHeight > naLarguraToda) el.removeAttribute('data-ao-lado');
+  }, [noCelular]);
+  useLayoutEffect(medir);
+  useEffect(() => {
+    if (!item.current || typeof ResizeObserver === 'undefined') return;
+    const olho = new ResizeObserver(medir);
+    olho.observe(item.current);
+    return () => olho.disconnect();
+  }, [medir]);
+  return item;
+}
+
 /**
  * O roteiro do Redator no Hoje (#273): o mesmo desenho do item do `CardDaTela` (a bolinha do estado à esquerda, a
  * claquete ou o título e a atração numa linha, o estado do ciclo e o quando embaixo, a marca "mudou" no lugar dela e o
@@ -152,6 +176,7 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
  */
 export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode; /** o que o item pede embaixo (#425: quem mandou para aprovar) */ pedido?: ReactNode }) {
   useApelidos();
+  const item = useAoLadoDoNome();
   const apelido = apelidoDoRoteiro(r.id);
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
@@ -161,6 +186,7 @@ export function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: Rot
   const atracao = [atracaoAlemDoNome(r.atracao, titulo), titulo.split(/\s+/).includes(r.praca) ? '' : r.praca].filter(Boolean).join(' · ');
   return (
     <div
+      ref={item}
       className="prod-card item hoje-roteiro"
       data-roteiro={r.id}
       data-estado={r.estado}
@@ -405,8 +431,9 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
  * embaixo e o botão à direita), para o que não é um card.
  */
 export function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
+  const item = useAoLadoDoNome();
   return (
-    <div className="prod-card item hoje-resumo-item" data-resumo={id}>
+    <div ref={item} className="prod-card item hoje-resumo-item" data-resumo={id}>
       <BolinhaDeEstado estado={estado} />
       <span className="prod-identidade">
         <span className="prod-identidade-texto">

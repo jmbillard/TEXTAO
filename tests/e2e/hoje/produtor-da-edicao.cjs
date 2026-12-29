@@ -34,7 +34,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada, variantes } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
-const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { conferirOArranjo, conferirOBotaoAoLado, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -332,6 +332,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do Produtor da edição a ${largura} px`);
+        if (largura === 390) assert.ok(await conferirOBotaoAoLado(p, 'o Hoje do Produtor da edição a 390 px'), 'há item com o botão');
         await coerente(p, `o Hoje do Produtor da edição a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();

@@ -126,4 +126,32 @@ async function conferirOsAlinhos(p, onde) {
   assert.deepEqual(tortos, [], `${onde}: os alinhamentos`);
 }
 
-module.exports = { pilhasDoArranjo, conferirOArranjo, conferirOsAlinhos };
+/** #645: no celular, o botão sozinho no item fica à direita, no tamanho do dedo, ao lado do texto; o nome não ganha linha com
+    isso (`data-ao-lado` só quando ele cabe ao lado). Devolve quantos itens têm o botão. */
+async function conferirOBotaoAoLado(p, onde) {
+  const { quantos, tortos } = await p.evaluate(() => {
+    const itens = [...document.querySelectorAll('.hoje-arranjo .prod-card.item')].filter((i) => !i.closest('.saindo, [data-recolhido]') && i.querySelector(':scope > .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child'));
+    const tortos = [];
+    for (const item of itens) {
+      const nome = item.querySelector(':scope > .prod-identidade');
+      const botao = item.querySelector(':scope > .prod-acoes > *').getBoundingClientRect();
+      const caixa = item.getBoundingClientRect();
+      const ao = item.hasAttribute('data-ao-lado');
+      const quem = item.innerText.slice(0, 40);
+      const doLado = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado') && (ao || x !== nome) && x.getBoundingClientRect().height && x.innerText.trim());
+      if (doLado.some((x) => x.getBoundingClientRect().right > botao.left)) tortos.push(`${quem}: o texto por baixo do botão`);
+      if (doLado.length && Math.min(...doLado.map((x) => x.getBoundingClientRect().top)) > botao.bottom - 8) tortos.push(`${quem}: o botão noutra linha`);
+      if (Math.abs(botao.height - 44) > 0.5) tortos.push(`${quem}: o botão com ${botao.height} px`);
+      if (Math.abs(caixa.right - parseFloat(getComputedStyle(item).paddingRight) - botao.right) > 1) tortos.push(`${quem}: o botão fora da margem direita`);
+      const comBotao = nome.offsetHeight;
+      item.removeAttribute('data-ao-lado');
+      if (comBotao > nome.offsetHeight) tortos.push(`${quem}: o nome ganhou linha`);
+      if (ao) item.setAttribute('data-ao-lado', '');
+    }
+    return { quantos: itens.length, tortos };
+  });
+  assert.deepEqual(tortos, [], `${onde}: o botão ao lado do texto`);
+  return quantos;
+}
+
+module.exports = { conferirOBotaoAoLado, pilhasDoArranjo, conferirOArranjo, conferirOsAlinhos };
