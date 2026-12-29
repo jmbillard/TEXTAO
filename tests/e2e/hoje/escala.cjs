@@ -284,6 +284,31 @@ async function rodar({ soOsEstilos = false } = {}) {
     }
     /* ---------- os alinhos: a pílula que desce de linha na margem, o "você" que desce no x do nome ---------- */
     if (!SO_ANTES) {
+      // no Ano Novo, a folga das taças é só da primeira linha: a 320, a setinha não cai sozinha
+      {
+        const { ctx, p, erros } = await abrir(b, s, NINA, { largura: 320, celular: true });
+        await p.evaluate(() => {
+          const pagina = document.querySelector('.pagina.hoje');
+          const enfeites = pagina.querySelector(':scope > .enfeites') ?? pagina.appendChild(Object.assign(document.createElement('div'), { className: 'enfeites' }));
+          enfeites.dataset.tema = 'ano-novo';
+        });
+        await quieta(p);
+        const m = await p.evaluate(() => {
+          const data = document.querySelector('.data-da-sua-semana');
+          const meio = (e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2;
+          const h1 = document.querySelector('.hoje-cabeca h1');
+          const d = data.getBoundingClientRect();
+          return {
+            setinha: Math.abs(meio(data.querySelector('svg')) - meio(data.querySelector('.data-da-sua-semana-turno'))) < 3,
+            // na primeira linha, nada entra na folga das taças
+            livre: d.top > h1.getBoundingClientRect().top + 30 || d.right <= document.querySelector('.hoje-cabeca').getBoundingClientRect().right - 36,
+          };
+        });
+        await capturar(p, 'hoje-escala-designer-320-ano-novo', false);
+        assert.deepEqual(m, { setinha: true, livre: true }, 'a 320, a data com a folga das taças só na primeira linha');
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
       // 390 (celular) e 650: a pílula numa linha própria; 1440: o "você" embaixo do nome
       for (const largura of [390, 650, 1440]) {
         const { ctx, p, erros } = await abrir(b, s, NINA, { largura, celular: largura === 390 });
