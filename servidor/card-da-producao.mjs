@@ -192,7 +192,9 @@ export function criarCardDaProducao({ producoes }) {
     const cadastro = ctx.atracoes ?? [];
     const doCadastro = pedida ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(pedida)) : null;
     if (doCadastro === undefined) return { status: 404, corpo: { erro: `A atração ${pedida} não está no cadastro das atrações.` } };
-    const antes = ctx.aTela(p.id)?.atracao || null;
+    // o título do filme sem sessão não é atração: não vira o "antes" do evento nem sai do Teable
+    const naTela = ctx.aTela(p.id);
+    const antes = (naTela?.atracaoDoFilme ? null : naTela?.atracao) || null;
     const depois = doCadastro?.nome ?? '';
     const igual = volta ? p.atracao === null : p.atracao === depois;
     const mudancas = igual ? [] : [{ tipo: 'campo', campo: 'atracao', antes, depois: depois || null, ...(volta ? { volta } : {}) }];
@@ -207,7 +209,8 @@ export function criarCardDaProducao({ producoes }) {
       try {
         r = await ctx.atracaoNoTeable(p.cardId, { nova, tira: doCadastro || volta ? saiu : () => true, viu: (links) => void (jaEstava = !!nova && links.some((x) => x?.id === nova)) });
       } catch (e) {
-        return { status: 502, corpo: { erro: `O Teable recusou: ${e instanceof Error ? e.message : e}. Nada mudou no PROMeiro.` } };
+        console.warn(`[card] o Teable recusou: ${e instanceof Error ? e.message : e}`);
+        return { status: 502, corpo: { erro: 'O banco de dados recusou a mudança. Nada mudou no PROMeiro. Tente de novo em instantes.' } };
       }
       if (!r) teable.push(doCadastro ? 'atracao-ligada' : 'atracao-desligada');
       else if (r !== 'fora') {

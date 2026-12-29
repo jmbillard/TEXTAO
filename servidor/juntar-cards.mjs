@@ -617,7 +617,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       const semLista = passos.find((x) => x.erro);
       if (semLista) return semLista.erro.replace(/: nada mudou\.$/, '');
       for (const passo of passos) {
-        recusou = passo.doTeable ? 'Teable' : 'Trello';
+        recusou = passo.doTeable ? 'banco de dados' : 'Trello';
         antes = voltas.length;
         const previa = (v) => (voltas.splice(antes, Infinity, ...v), guardar());
         previa(passo.previa?.() ?? passo.volta());
@@ -732,9 +732,12 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         // o roteiro que fica no card é da Claquete dele: solta, a leitura seguinte poderia levar o card para a do roteiro
         const { roteiro_id: roteiro, claquete_id: claquete } = q.foto.get(fica.id);
         if (roteiro) q.claqueteDoRoteiro.run(claquete, roteiro);
-        // a atração lida do nome e do roteiro não muda sem a escolha dela
+        // a atração lida do nome e do roteiro não muda sem a escolha dela; sem atração à vista nem escolha (o filme sem
+        // sessão, que só tem o título), nada se grava
         const escolhida = p.atracao ?? p.partes.fica.atracao;
-        if ((producoes.umaNaTela(fica.id, atracaoDaClaquete)?.atracao ?? '') !== escolhida) ({ em } = producoes.doPROMeiro(fica.id, [{ tipo: 'campo', campo: 'atracao', antes: null, depois: escolhida || null }], por));
+        const naTela = producoes.umaNaTela(fica.id, atracaoDaClaquete);
+        const aVista = (naTela?.atracaoDoFilme ? '' : naTela?.atracao) ?? '';
+        if ((p.atracao !== undefined || escolhida) && aVista !== escolhida) ({ em } = producoes.doPROMeiro(fica.id, [{ tipo: 'campo', campo: 'atracao', antes: null, depois: escolhida || null }], por));
       }
       gravarAsMarcas(fica.id, p);
       const osAnexos = mudarOsAnexos(p);

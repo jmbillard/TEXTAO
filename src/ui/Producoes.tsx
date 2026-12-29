@@ -8,7 +8,7 @@ import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { JanelaDoJuntar } from './EntreCards';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
-import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, juntarPessoas, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
@@ -1431,6 +1431,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   // as Produções da edição (#236): a pauta lida e a claquete aberta (o card aberto da Pauta, que lê a Produção dela)
   const [pauta, setPauta] = useState<PautaDaEdicao | null>(lembrada?.pauta ?? null);
+  // a edição junta cards de várias praças: a escalada da pauta pode não estar entre as pessoas do quadro
+  const pessoasDaEdicao = useMemo(() => juntarPessoas(pauta?.pessoas, lido?.pessoas), [pauta, lido]);
   const [naPauta, setNaPauta] = useState<ClaqueteNaTela | null>(null);
   const pautaAgora = useRef(pauta);
   pautaAgora.current = pauta;
@@ -2111,7 +2113,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   return (
     <VoceNasProducoes.Provider value={voce || null}>
       {/* a cor das bolinhas: os designers da tela; na edição (#402), as pessoas da pauta (os editores com o e-mail) */}
-      <PessoasNasProducoes.Provider value={(edicao ? pauta?.pessoas : lido?.pessoas) ?? SEM_PESSOAS}>
+      <PessoasNasProducoes.Provider value={(edicao ? pessoasDaEdicao : lido?.pessoas) ?? SEM_PESSOAS}>
       <EdicaoNasProducoes.Provider value={edicao}>
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">

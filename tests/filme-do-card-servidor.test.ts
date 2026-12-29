@@ -125,6 +125,19 @@ describe('o Filme no card aberto (#441)', () => {
     expect(ligada.atracaoDoFilme).toBeFalsy();
   });
 
+  it('no filme sem sessão, ligar uma atração não põe o título como a de antes, e o `null` volta a como estava', async () => {
+    const { db, ana, abrir, ligar, novela } = await preparado();
+    db.prepare("UPDATE producoes SET claquete = 'CHAMADA ESPECIAL 26/12 SP' WHERE id = ?").run(novela);
+    await ligar(novela, { titulo: 'O Farol' });
+    const atracao = (nome: string | null) => ana('/api/producoes/atracao', { method: 'POST', body: JSON.stringify({ producao: novela, atracao: nome }) });
+    const trocas = async () => (await abrir(novela)).eventos.filter((e) => e.campo === 'atracao').map((e) => [e.antes, e.depois]);
+    expect((await atracao('Novela das Nove')).status).toBe(200);
+    expect(await trocas()).toEqual([[null, 'Novela das Nove']]);
+    expect((await atracao(null)).status).toBe(200);
+    expect((await abrir(novela)).card).toMatchObject({ atracao: 'O Farol', atracaoDoFilme: true });
+    expect(db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(novela)).toEqual({ atracao: null });
+  });
+
   it('tirar o filme (null) e o mesmo filme de novo não grava nada', async () => {
     const { abrir, ligar, sessao } = await preparado();
     await ligar(sessao, { id: 'recShrek01', titulo: 'SHREK (2001)' });
