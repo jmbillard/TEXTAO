@@ -106,15 +106,21 @@ describe('A equipe hoje: a carga na mesma escala', () => {
     carga: { andamento: atrasadas + produzindo + entrada, atrasadas, produzindo, entrada },
     trabalho: { entrada, produzindo, atrasadas, artes: { feitas: 0, total: 0 }, divididos: 0, com: [] },
   });
-  /** O comprimento da barrinha: a fração da largura e, somados, os px das partes e dos vãos entre elas. */
-  const barra = (nome: string) => {
-    const partes = [...caixa.querySelectorAll<HTMLElement>(`[data-pessoa="${nome.toLowerCase()}@exemplo.com"] .prod-barra i`)].filter((i) => i.style.width !== '0px');
-    const [fracao, px] = partes.map((i) => [parseFloat(/([\d.]+)%/.exec(i.style.width)?.[1] ?? '0'), parseFloat(i.style.marginLeft || '0') - parseFloat(/- ([\d.]+)px/.exec(i.style.width)?.[1] ?? '0')]).reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
-    return { fracao: Math.round(fracao), px: Math.round(px * 100) / 100 };
-  };
+  /** As partes da barrinha (a largura de cada uma, em px) e o comprimento dela, com os vãos. */
+  const px = (v: string) => parseFloat(v || '0');
+  const partes = (nome: string) => [...caixa.querySelectorAll<HTMLElement>(`[data-pessoa="${nome.toLowerCase()}@exemplo.com"] .prod-barra i`)];
+  const barra = (nome: string) => Math.round(partes(nome).reduce((t, i) => t + px(i.style.width) + px(i.style.marginLeft), 0) * 100) / 100;
   it('a barra inteira é a de quem tem mais cards; a dos outros, a proporção dela, com uma parte ou com três; sem card, sem barra', async () => {
     await abrir(['ver', 'producoes', 'escala-arte'], { equipe: [pessoa('Ana', 2, 5, 3), pessoa('Beto', 0, 5, 0), pessoa('Caio', 1, 1, 0), pessoa('Duda', 0, 0, 0)] } as unknown as Partial<LeituraDoHoje>);
-    expect(['Ana', 'Beto', 'Caio'].map(barra)).toEqual([{ fracao: 100, px: 0 }, { fracao: 50, px: 0 }, { fracao: 20, px: 0 }]);
+    expect(['Ana', 'Beto', 'Caio'].map(barra)).toEqual([80, 40, 16]);
     expect(caixa.querySelector('[data-pessoa="duda@exemplo.com"] .prod-barra')).toBeNull();
+  });
+  it('quem tem card nunca fica com a barra vazia, nem uma etapa sem a parte dela, e nada passa da trilha (61 contra 2, 3 e 5)', async () => {
+    await abrir(['ver', 'producoes', 'escala-arte'], { equipe: [pessoa('Ana', 1, 1, 59), pessoa('Beto', 1, 1, 0), pessoa('Caio', 1, 1, 1), pessoa('Duda', 0, 5, 0), pessoa('Enzo', 1, 0, 0)] } as unknown as Partial<LeituraDoHoje>);
+    const aVista = (nome: string) => partes(nome).map((i) => px(i.style.width)).filter((l) => l > 0);
+    expect(['Ana', 'Beto', 'Caio', 'Duda', 'Enzo'].map((n) => aVista(n).length)).toEqual([3, 2, 3, 1, 1]);
+    for (const n of ['Ana', 'Beto', 'Caio', 'Duda', 'Enzo']) expect(Math.min(...aVista(n)), n).toBeGreaterThanOrEqual(4);
+    expect(barra('Ana')).toBe(80);
+    expect(barra('Caio')).toBeLessThan(80);
   });
 });

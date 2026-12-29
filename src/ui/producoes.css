@@ -377,7 +377,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-carga b { font-weight: 600; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .prod-carga .tarde b { color: var(--falta); }
 /* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada */
-.prod-carga > .prod-barra { display: flex; gap: 0; width: 80px; height: 4px; border-radius: 3px; overflow: hidden; background: var(--neutro); }
+.prod-carga > .prod-barra { display: flex; gap: 0; height: 4px; border-radius: 3px; overflow: hidden; background: var(--neutro); }
 .prod-barra i { display: block; height: 100%; transition: width var(--medio) var(--suave), margin-left var(--medio) var(--suave); }
 .prod-barra .atrasadas { background: var(--falta); }
 .prod-barra .produzindo { background: var(--ultra); }
