@@ -2,6 +2,7 @@
    aconteceram ("entrou 26/11 9h40 · Rafael pegou 10h02 · 3 de 5 artes · entregue 15h20"). Puro: recebe a Produção
    (o estado de agora) e os eventos como a rota da linha do tempo devolve, e as horas saem no relógio local, como a
    agenda mostra. O dia só aparece na primeira frase com hora e quando muda de uma frase para a outra. */
+import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes, itensDaLinhaDoTempo } from './alteracoes.ts';
 import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
@@ -52,8 +53,12 @@ const instante = (s: string | null | undefined) => {
   const t = s ? Date.parse(s) : NaN;
   return Number.isNaN(t) ? null : new Date(t);
 };
-const diaDe = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`;
-const horaDe = (d: Date) => horaCurta(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
+/** O dia e a hora de São Paulo, seja qual for o fuso da máquina. */
+const diaDe = (d: Date) => {
+  const [, mes, dia] = diaEmSaoPaulo(d).split('-').map(Number);
+  return `${dia}/${mes}`;
+};
+const horaDe = (d: Date) => horaCurta(horaEmSaoPaulo(d));
 
 /** A etapa para onde a Produção foi, em português do dia a dia ("voltou" quando andou para trás no fluxo). */
 function daEtapa(antes: string | null, depois: string | null): string | null {
