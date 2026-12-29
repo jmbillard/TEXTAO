@@ -336,10 +336,16 @@ export function BalaoDeEscolha({
     return () => window.removeEventListener('resize', aoMudarAJanela);
   }, [noPeNoCelular]);
   const jaFoiFolha = useRef(false);
-  jaFoiFolha.current ||= noPeNoCelular && !dentro && window.innerWidth <= 600;
+  // e na janela baixa no toque (o aparelho deitado), onde o balão preso ao botão não cabe
+  jaFoiFolha.current ||= noPeNoCelular && !dentro && (window.innerWidth <= 600 || (window.innerHeight <= 500 && window.matchMedia('(pointer: coarse)').matches));
   const folhaQueSobe = jaFoiFolha.current;
   // o teclado do aparelho cobre o pé da janela sem encolhê-la: a folha sobe o que ele cobre e cabe no que sobra
   const coberto = useTecladoNaTela(folhaQueSobe);
+  // o teclado que abre encolhe a folha: o campo em que se escreve continua à vista no que rola
+  useLayoutEffect(() => {
+    const campo = document.activeElement;
+    if (coberto && campo && caixa.current?.contains(campo)) campo.scrollIntoView({ block: 'nearest' });
+  }, [coberto]);
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
   const noPe = !!evitar && !aoLado;
   // ao lado da faixa, o balão desce até o alto dela, sem passar do chão (a altura só se sabe depois de montar), e
@@ -386,11 +392,14 @@ export function BalaoDeEscolha({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const c = caixa.current;
-    if (!naTela || !c) return;
-    const lista = c.querySelector('ul')!;
+    // no lugar (a Vitrine), quem posiciona é a página
+    if (!naTela || emLinha || !c) return;
+    // o que rola e a lista do próprio balão (o conteúdo de antes pode ter outras)
+    const rolagem = c.querySelector<HTMLElement>(':scope > .cfg-escolher-rolagem')!;
+    const lista = rolagem.querySelector<HTMLElement>(':scope > ul')!;
     const haMais = () => lista.toggleAttribute('data-mais-depois', lista.scrollTop < lista.scrollHeight - lista.clientHeight - 1);
     const ajustar = () => {
-      const rolado = lista.scrollTop;
+      const rolado = [rolagem.scrollTop, lista.scrollTop];
       ['--lista-maxima', 'max-height'].forEach((q) => c.style.removeProperty(q));
       const cabe = window.innerHeight - 2 * FOLGA_DO_BALAO;
       const sobra = c.offsetHeight - cabe;
@@ -403,7 +412,7 @@ export function BalaoDeEscolha({
       const emCima = ancora.top - 6 - altura;
       const topo = embaixo + altura <= window.innerHeight - FOLGA_DO_BALAO ? embaixo : emCima >= FOLGA_DO_BALAO ? emCima : Math.max(FOLGA_DO_BALAO, window.innerHeight - FOLGA_DO_BALAO - altura);
       c.style.top = `${topo + window.scrollY}px`;
-      lista.scrollTop = rolado;
+      [rolagem.scrollTop, lista.scrollTop] = rolado;
       haMais();
     };
     ajustar();
@@ -416,7 +425,8 @@ export function BalaoDeEscolha({
       window.removeEventListener('resize', ajustar);
       olho?.disconnect();
     };
-  }, [naTela]); // eslint-disable-line react-hooks/exhaustive-deps
+    // o conteúdo que troca (a lista e o calendário do prazo) refaz a conta do teto
+  }, [naTela, semLista]); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
   // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe
