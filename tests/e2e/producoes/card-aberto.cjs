@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
-const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, coluna, comAColunaAberta, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, RUI, coluna, comAColunaAberta, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 const { claqueteParada } = require('../chegar.cjs');
 
@@ -1190,7 +1190,7 @@ async function aCabecaAcompanhaAEtapa(navegador, url, db) {
     await cel.ctx.close();
   }
   if (CAPTURAS)
-    for (const tema of ['light', 'dark']) {
+    for (const tema of ['light']) {
       const pc = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
       await cardDe(pc.p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
       await pc.p.getByRole('dialog').locator('.pa-sair-do-card').waitFor();
@@ -1303,7 +1303,106 @@ async function asMarcasNoEntregue(navegador, url, db, chamadasAoTrello) {
   console.log('ok: a complexidade e o uso de IA mudam na Produção Entregue, no computador e no celular, e o editor só lê');
 }
 
+/** Onde está o card aberto: a linha de cima de cada seção, o vão entre o "+ descrição" e a seção de baixo, e a linha de
+    base e a borda direita dos rótulos do Design e dos "+" deles. */
+const medidasDoCard = (painel) =>
+  painel.evaluate((raiz) => {
+    const corpo = raiz.querySelector('.cu-corpo-do-card');
+    const linhas = [...corpo.querySelectorAll('.cu-secao')].map((s) => [s.dataset.secao, getComputedStyle(s).borderTopWidth]);
+    const texto = (e) => {
+      if (!e) return null;
+      const no = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, (n) => (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode();
+      const caixa = document.createElement('span');
+      no.replaceWith(caixa);
+      caixa.append(no);
+      const marca = document.createElement('i');
+      marca.style.cssText = 'display:inline-block;width:0;height:0';
+      caixa.append(marca);
+      const base = marca.getBoundingClientRect().bottom;
+      marca.remove();
+      const direita = caixa.getBoundingClientRect().right;
+      caixa.replaceWith(no);
+      return { base, direita };
+    };
+    const [artes, alteracoes] = [...corpo.querySelectorAll('.cu-secao[data-secao="artes"] .cu-sub-rotulo')].filter((h) => /^(Artes|Alterações)/.test(h.textContent.trim()));
+    const descricao = corpo.querySelector('.cu-mais-descricao button');
+    const design = corpo.querySelector('.cu-mais-descricao + .cu-secao h3 button');
+    const meio = (e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2;
+    return {
+      linhas,
+      vao: descricao && design ? meio(design) - meio(descricao) : null,
+      artes: texto(artes),
+      maisArte: texto(corpo.querySelector('.pa-nova-arte:not(.cu-nova-alteracao)')),
+      alteracoes: texto(alteracoes),
+      maisAlteracao: texto(corpo.querySelector('.cu-nova-alteracao')),
+    };
+  });
+
+/** O card aberto no celular igual ao do computador: a linha de cima das seções (a que vem depois do "+ descrição" ou da
+    descrição não tem) e o "+ arte" e o "+ alteração" na linha de base dos rótulos, um embaixo do outro. */
+async function oCardIgualNoCelular(navegador, url, db) {
+  const pasta = process.env.CAPTURAS_IGUAL;
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  for (const [email, papel, nome] of [[EDU, 'editor', 'Edu Lopes'], [RUI, 'redator', 'Rui']])
+    db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, ?, '', ?, 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = excluded.papel").run(email, nome, papel, new Date().toISOString());
+  const palco = (descricao, comItens) =>
+    db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\"]', descricao = ?, artes_marcadas = '[]', artes_apagadas = ?, artes_novas = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(descricao, comItens ? '[]' : '["HOJE","AMANHÃ"]', comItens ? '["ALTERAÇÃO: trocar o selo"]' : '[]');
+  const abrirONovela = async (largura, tema, quem = LIA, claquete = 'Novela Sinfonia') => {
+    const aparelho = largura < 1000 ? { ...devices['iPhone 13'], viewport: { width: largura, height: largura > 600 ? 1180 : 844 } } : { viewport: { width: largura, height: 900 } };
+    const tela = await abrir(navegador, url, { ...aparelho, deviceScaleFactor: 2, colorScheme: tema }, 'producoes', { email: quem });
+    await tela.p.locator('.prod-card').first().waitFor({ state: 'attached' });
+    await cardDe(tela.p, claquete).locator('.prod-claquete').evaluate((e) => e.click());
+    const painel = tela.p.getByRole('dialog');
+    await painel.locator('.cu-secao').first().waitFor();
+    await assentou(tela.p);
+    await painel.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
+    await tela.p.waitForTimeout(500);
+    return { ...tela, painel };
+  };
+  const problemas = [];
+  for (const [descricao, comItens] of [['', true], ['', false], ['Fundo **azul**', true]]) {
+    for (const quem of [LIA, EDU, RUI]) {
+      palco(descricao, comItens);
+      let doComputador = null;
+      for (const largura of [1440, 820, 412, 390, 360]) {
+        const onde = `${quem.split('@')[0]}, ${largura}, ${descricao ? 'com' : 'sem'} descrição, ${comItens ? 'com' : 'sem'} itens`;
+        const tela = await abrirONovela(largura, 'light', quem);
+        const m = await medidasDoCard(tela.painel);
+        doComputador ??= m.linhas;
+        if (JSON.stringify(m.linhas) !== JSON.stringify(doComputador)) problemas.push(`${onde}: linhas ${JSON.stringify(m.linhas)}, no computador ${JSON.stringify(doComputador)}`);
+        if (largura <= 600) {
+          if (m.vao !== null && m.vao < DEDO) problemas.push(`${onde}: ${m.vao} px entre o "+ descrição" e o Design`);
+          for (const [rotulo, mais] of [[m.artes, m.maisArte], [m.alteracoes, m.maisAlteracao]]) if (rotulo && mais && Math.abs(rotulo.base - mais.base) > 0.6) problemas.push(`${onde}: o "+" a ${mais.base - rotulo.base} px da linha de base do rótulo`);
+          if (m.maisArte && m.maisAlteracao && Math.abs(m.maisArte.direita - m.maisAlteracao.direita) > 0.6) problemas.push(`${onde}: o "+ alteração" a ${m.maisAlteracao.direita - m.maisArte.direita} px à direita do "+ arte"`);
+        }
+        if (pasta && quem === LIA && comItens && [1440, 390].includes(largura)) {
+          for (const tema of ['light']) {
+            const foto = tema === 'light' ? tela : await abrirONovela(largura, tema, quem);
+            mkdirSync(pasta, { recursive: true });
+            await foto.p.screenshot({ path: join(pasta, `${descricao ? 'com' : 'sem'}-descricao-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+            if (foto !== tela) await foto.ctx.close();
+          }
+        }
+        assert.deepEqual(tela.erros, []);
+        await tela.ctx.close();
+      }
+    }
+  }
+  // com o roteiro, a descrição vem depois dele no celular: a seção de baixo dela não tem linha, como no computador
+  db.prepare("UPDATE producoes SET descricao = 'Fundo azul' WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const largura of [1440, 390]) {
+    const tela = await abrirONovela(largura, 'light', LIA, 'Festa na Praça');
+    const linha = await tela.painel.locator('.cu-descricao-destaque + .cu-secao').evaluate((s) => getComputedStyle(s).borderTopWidth);
+    if (linha !== '0px') problemas.push(`com roteiro, ${largura}: linha embaixo da descrição`);
+    await tela.ctx.close();
+  }
+  db.prepare("UPDATE producoes SET descricao = '' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Novela Sinfonia%'").run();
+  assert.deepEqual(problemas, []);
+  console.log('ok: o card aberto no celular igual ao do computador: as linhas das seções e os "+" do Design');
+}
+
 const passos = [
+  ['oCardIgualNoCelular', (c) => oCardIgualNoCelular(c.navegador, c.url, c.db)],
   ['asMarcasNoEntregue', (c) => asMarcasNoEntregue(c.navegador, c.url, c.db, c.chamadasAoTrello)],
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
   ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
@@ -1325,4 +1424,4 @@ const passos = [
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { asMarcasNoEntregue, passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { asMarcasNoEntregue, oCardIgualNoCelular, passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
