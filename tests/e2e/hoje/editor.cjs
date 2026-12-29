@@ -320,6 +320,13 @@ async function rodar({ soOsEstilos = false } = {}) {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
+    // o tablet de toque: o copiar embaixo da seta da cabeça, e o título de duas linhas na altura dos outros
+    {
+      const { ctx, p, erros } = await abrir(b, s, TEO, { celular: true, largura: 820 });
+      await coerente(p, 'o Hoje do editor no tablet de toque a 820 px');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
     await estilos(b, s, como, false);
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {

@@ -515,6 +515,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       await p.setViewportSize(vista);
       await quieta(p);
+      {
+        const tablet = await abrir(b, s, { celular: true });
+        await tablet.p.setViewportSize({ width: 820, height: 900 });
+        await tablet.p.locator('.aviso-curto').first().waitFor();
+        await quieta(tablet.p);
+        await conferirOsAlinhos(tablet.p, 'o Hoje com avisos no tablet de toque a 820 px');
+        await tablet.ctx.close();
+      }
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
       await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-abre`).click();
       await p.locator('[role="dialog"] .cu-cabeca').waitFor();
