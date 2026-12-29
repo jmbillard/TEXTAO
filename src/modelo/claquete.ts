@@ -6,7 +6,7 @@
 import { chaveDoNome, nomeESeloNaTela, nomeNaTela } from './versoesDoRoteiro.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { lerDataDaClaquete } from './vocabularios.ts';
-import { pracasRegistradas, type Praca } from './pracas.ts';
+import { pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 
 /** Até quantos dias antes da letra nova a Claquete da letra anterior pode ter nascido. */
 export const DIAS_DA_LETRA = 92;
@@ -29,12 +29,12 @@ export function nomeSemALetra(nome: string, letraGuardada?: string | null, praca
 }
 
 /** A atração a escrever junto do nome do card ou do roteiro: '' quando o nome já a diz. Só conta como dito o que vem
-    antes da data, como está (fora o código das versões); sem a data, o nome sem a praça e sem a letra e a versão que o
-    app reconhece no fim. Na dúvida ("Plano B 28/12" não diz "Plano"), a atração aparece. */
+    antes da data, como está (fora o código das versões); sem a data, o nome sem a praça do fim e sem a letra e a versão
+    que o app reconhece. Na dúvida ("Plano B 28/12" não diz "Plano"), a atração aparece. */
 export function atracaoAlemDoNome(atracao: string, nome: string): string {
   const data = lerDataDaClaquete(nome);
-  const dito = data ? nomeNaTela(nome.slice(0, data.inicio)) : nomeESeloNaTela(nome).nome;
-  return nomeComparavel(dito) === nomeComparavel(atracao) ? '' : atracao;
+  const ditos = data ? [nomeNaTela(nome.slice(0, data.inicio))] : [nomeESeloNaTela(nome).nome, nomeESeloNaTela(semPracaNoFim(nome.trim())).nome];
+  return ditos.some((d) => nomeComparavel(d) === nomeComparavel(atracao)) ? '' : atracao;
 }
 
 /** Uma Claquete guardada, como a regra da letra a vê. */
