@@ -613,6 +613,11 @@ async function naPaginaInteira(navegador, url, id) {
   await alvosDe44(p, 'iPhone, a página inteira');
   await p.waitForTimeout(400);
   await capturar(p, 'iphone-04b-pagina-inteira');
+  // com o teclado ligado ao aparelho, o Tab anda só pelos pôsteres
+  for (const tecla of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await p.keyboard.press(tecla);
+    assert.ok(await pi.evaluate((e) => e.contains(document.activeElement)), `o ${tecla} fica na página inteira`);
+  }
   // o pôster do Corvo leva até ele
   await pi.getByRole('button', { name: 'O CORVO' }).tap();
   await pi.waitFor({ state: 'detached', timeout: 5000 });
@@ -624,6 +629,7 @@ async function naPaginaInteira(navegador, url, id) {
   await tocarFora(p);
   await pi.waitFor({ state: 'detached', timeout: 5000 });
   assert.deepEqual(await filmeAVista(p), ['2/4', 'O CORVO'], 'o toque fora volta ao atual');
+  assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Ver a página inteira', 'o foco volta à imagem');
   assert.deepEqual(erros, [], 'a página inteira: erros na página');
   await ctx.close();
 }

@@ -769,6 +769,12 @@ async function recomecar(navegador, url, partida) {
   assert.match(await aviso.innerText(), /Bento Aguiar recomeçou a demonstração/);
   await regrasDeUI(marina.p, 'o aviso de que a demonstração recomeçou', '.demo-recomecou, .demo-recomecou *');
   await capturar(marina.p, '10b-recomecou-aviso-escuro');
+  // o Tab fica no aviso, também com o foco perdido na página
+  for (const tecla of ['Tab', 'Shift+Tab', 'perder', 'Tab']) {
+    if (tecla === 'perder') await marina.p.evaluate(() => document.activeElement.blur());
+    else await marina.p.keyboard.press(tecla);
+    if (tecla !== 'perder') assert.ok(await aviso.evaluate((e) => e.contains(document.activeElement)), `o ${tecla} fica no aviso de que recomeçou`);
+  }
   await marina.p.locator('[data-demo="ver-do-comeco"]').click();
   await marina.p.waitForFunction(() => !document.querySelector('.demo-recomecou') && (location.hash === '#/' || location.hash === ''), null, { timeout: 60000 });
   assert.deepEqual(marina.erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);

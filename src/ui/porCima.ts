@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { prenderOTab } from './prenderOTab';
 import { semMovimento } from './util';
 
 /* O Esc é de quem está por cima: um menu, uma lista de escolha, um diálogo ou o balão do comentário aberto fecham antes
@@ -50,8 +51,10 @@ export function useFecharPorCima(aberto: boolean, opcoes: { dentro: (alvo: Eleme
  * Ao fechar, o foco que se perdeu com o que fechou volta a quem abriu: o elemento que tinha o foco na hora de abrir, ou
  * `de`. Se o clique ou a escolha já o levou a outro lugar, fica lá. O Enter que fechou, ainda preso, não abre de novo.
  */
-export function useFocoDeQuemAbriu(aberto: boolean, { de, caixa }: { de?: HTMLElement | null; /** o que fecha e ainda fica um pouco na página, saindo */ caixa?: RefObject<HTMLElement | null> } = {}) {
+export function useFocoDeQuemAbriu(aberto: boolean, { de, volta, caixa }: { de?: HTMLElement | null; /** acha, ao fechar, o botão que saiu da tela com isto aberto e voltou outro */ volta?: () => HTMLElement | null; /** o que fecha e ainda fica um pouco na página, saindo */ caixa?: RefObject<HTMLElement | null> } = {}) {
   const quem = useRef<Element | null>(null);
+  const aoVoltar = useRef(volta);
+  aoVoltar.current = volta;
   const estava = useRef(false);
   if (estava.current !== aberto) {
     estava.current = aberto;
@@ -60,7 +63,7 @@ export function useFocoDeQuemAbriu(aberto: boolean, { de, caixa }: { de?: HTMLEl
   useEffect(() => {
     if (!aberto) return;
     return () => {
-      const botao = quem.current;
+      const botao = aoVoltar.current?.() ?? quem.current;
       const foco = document.activeElement;
       const saindo = caixa?.current;
       const perdido = !foco || foco === document.body || (!!saindo?.inert && saindo.contains(foco));
@@ -77,6 +80,24 @@ export function useFocoDeQuemAbriu(aberto: boolean, { de, caixa }: { de?: HTMLEl
     };
   }, [aberto, caixa]);
   return quem;
+}
+
+/**
+ * O teclado do diálogo (`aria-modal`): ao abrir, o foco vem para a caixa (com `tabIndex={-1}`), menos quando um campo ou
+ * botão dela já o tomou; o Tab anda só dentro dela, mesmo com o foco perdido no corpo da página; ao fechar, o foco volta
+ * a quem abriu. Com outro diálogo aberto por cima, o Tab é dele.
+ */
+export function useFocoNoDialogo(caixa: RefObject<HTMLElement | null>, volta?: () => HTMLElement | null) {
+  useFocoDeQuemAbriu(true, { volta });
+  useEffect(() => {
+    if (!caixa.current?.contains(document.activeElement)) caixa.current?.focus({ preventScroll: true });
+    const tecla = (e: KeyboardEvent) => {
+      const deCima = [...document.querySelectorAll('[aria-modal="true"]')].filter((x) => !x.closest('[inert]')).at(-1);
+      if (e.key === 'Tab' && !e.defaultPrevented && caixa.current && deCima === caixa.current) prenderOTab(e, caixa.current, { trazer: true });
+    };
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  }, [caixa]);
 }
 
 /** Fecha quando o Tab leva o foco para fora: aberto, cobriria quem o recebeu. `dentro` diz o que ainda é dele. */

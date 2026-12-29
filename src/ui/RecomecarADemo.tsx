@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { esperarADemo, recomecarADemo } from '../dados/demonstracao';
 import { Dobra } from './ArtesQueRecolhem';
+import { useFocoNoDialogo } from './porCima';
 
 /** Volta ao começo depois de um recomeço: o Hoje, com tudo lido de novo. */
 const voltarAoComeco = () => {
@@ -69,6 +70,8 @@ export function AvisoDeQueRecomecou({ por }: { por: string }) {
   const [falha, setFalha] = useState('');
   const botao = useRef<HTMLButtonElement>(null);
   useEffect(() => botao.current?.focus(), []);
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoNoDialogo(janela);
   const ver = async () => {
     setEsperando(true);
     setFalha('');
@@ -82,7 +85,7 @@ export function AvisoDeQueRecomecou({ por }: { por: string }) {
   };
   return (
     <div className="demo-recomecou-veu">
-      <div className="demo-recomecou" role="alertdialog" aria-modal="true" aria-labelledby="demo-recomecou-titulo" aria-describedby="demo-recomecou-texto">
+      <div ref={janela} tabIndex={-1} className="demo-recomecou" role="alertdialog" aria-modal="true" aria-labelledby="demo-recomecou-titulo" aria-describedby="demo-recomecou-texto">
         <h2 id="demo-recomecou-titulo">A demonstração recomeçou</h2>
         <p id="demo-recomecou-texto">{por ? `${por} recomeçou a demonstração.` : 'Alguém recomeçou a demonstração.'} O que foi feito nela sumiu, e os dados voltaram ao começo, contados a partir de hoje.</p>
         {falha && (

@@ -3,7 +3,7 @@ import { Riscado } from './Riscado';
 import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
-import { useQueSai } from './porCima';
+import { useFocoNoDialogo, useQueSai } from './porCima';
 import { Icone, type NomeIcone } from './icones';
 import { CabecaQueRecolhe } from './ArtesQueRecolhem';
 import { useTelaDeCelular } from './faixa';
@@ -204,6 +204,9 @@ export function DialogoDeConferir({
   voltar: () => void;
   salvar: () => void;
 }) {
+  const janela = useRef<HTMLDivElement>(null);
+  // a barra do "Conferir e salvar" sai com o diálogo aberto e volta outra
+  useFocoNoDialogo(janela, () => document.querySelector<HTMLElement>('.cfg-barra-salvar'));
   useEffect(() => {
     const salvando = conferencia.estado === 'pronta' && conferencia.salvando;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !salvando && voltar();
@@ -213,7 +216,7 @@ export function DialogoDeConferir({
   const r = conferencia.estado === 'pronta' ? conferencia.r : null;
   return (
     <div className="cfg-veu">
-      <div className="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-conferir-titulo">
+      <div ref={janela} tabIndex={-1} className="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-conferir-titulo">
         <div className="cfg-modal-corpo">
           <span className="cfg-modal-rotulo">Conferir</span>
           <h2 id="cfg-conferir-titulo">{!r ? 'Conferindo…' : r.ok ? 'Tudo confere' : 'Não dá para salvar'}</h2>

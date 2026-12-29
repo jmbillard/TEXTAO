@@ -5,8 +5,9 @@
 // o minimapa, a folha e as listas); os botões das listas da Dock têm o nome fixo, com o `aria-pressed` de à vista e o
 // `aria-expanded` de aberta; na Configuração cada "?" diz de que seção é, a dica do interruptor fica fora do nome, o "?"
 // dos atalhos é o último do Tab e o cartão dele leva o foco e o devolve. Cada menu e balão devolve o foco a quem abriu no
-// Esc, fecha quando o Tab sai dele, não reabre com o Enter preso e sai esmaecendo sem segurar o próximo; o diálogo do
-// Montar a pauta prende o Tab; a Dock guarda o foco ao abrir e recolher, com o anel inteiro. Os passos rodam todos, mesmo com um deles falho.
+// Esc, fecha quando o Tab sai dele, não reabre com o Enter preso e sai esmaecendo sem segurar o próximo; os diálogos do
+// Montar a pauta, de conferir as praças, de trocar a base e o Comparar prendem o Tab; a Dock
+// guarda o foco ao abrir e recolher, com o anel inteiro. Os passos rodam todos, mesmo com um deles falho.
 //
 // Com SO=trecho, só os passos com o trecho no nome.
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:teclado
@@ -62,12 +63,14 @@ const aneisCortados = (p, raiz, rola) =>
   }, [raiz, rola]);
 
 async function dialogoPrende(p, botao, nome) {
-  const abre = p.getByRole('button', { name: botao }).first();
+  const abre = typeof botao === 'string' ? p.locator(botao).first() : p.getByRole('button', { name: botao }).first();
   await abre.focus();
   await p.keyboard.press('Enter');
   const janela = p.getByRole('dialog', { name: nome });
   await janela.waitFor();
   const dentro = () => janela.evaluate((e) => e.contains(document.activeElement));
+  await p.waitForTimeout(300);
+  assert.ok(await dentro(), 'o foco vem para o diálogo ao abrir');
   for (const tecla of ['Tab', 'Shift+Tab'])
     for (let i = 0; i < 14; i++) {
       await p.keyboard.press(tecla);
@@ -363,6 +366,28 @@ async function dialogoPrende(p, botao, nome) {
 
     await passo('o diálogo "Marcar ausência" prende o Tab e devolve o foco', CHEFE, '#/pauta/montar', '.montar-corpo', (p) => dialogoPrende(p, /ausência/i, 'Marcar ausência'));
     await passo('o diálogo "Colar da planilha" prende o Tab e devolve o foco', CHEFE, '#/pauta/montar', '.montar-corpo', (p) => dialogoPrende(p, /planilha/i, 'Colar da planilha'));
+    await passo('o diálogo de conferir as praças prende o Tab e devolve o foco', CHEFE, '#/configuracao/trello', '.cfg-praca .cfg-alca', async (p) => {
+      await p.locator('.cfg-praca .cfg-alca').first().press('ArrowDown');
+      await dialogoPrende(p, '.cfg-barra-salvar', /./);
+    });
+    await passo('o diálogo de trocar a base prende o Tab e devolve o foco', CHEFE, '#/configuracao/sistema', '.cfg-secao', async (p) => {
+      const secao = p.locator('.cfg-secao[data-secao="conexoes"]');
+      if (await secao.getAttribute('data-recolhido') !== null) await secao.locator('.prod-grupo-chev').click();
+      await dialogoPrende(p, '.cfg-con-l:has-text("Base do Teable") .botao', /./);
+    });
+    await passo('o Comparar prende o Tab e devolve o foco ao Revisar', LIA, '#/designer', '.barra-topo', async (p) => {
+      const agora = new Date().toISOString();
+      const exibe = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+      const claquete = `CHAMADA_TECLADO_${Number(exibe.slice(8))}/${Number(exibe.slice(5, 7))}`;
+      const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: TEXTO FICTÍCIO.' }] }] };
+      for (const [id, extra] of [['teclado-a', {}], ['teclado-b', { substitui: 'teclado-a' }]]) {
+        const meta = { claquete, titulo: claquete, programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: exibe, capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Editora Fictícia', locutor: '', selo: '', duracaoAlvoSeg: 30, revisar: ['Data sem programa na grade'], ...extra };
+        const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
+        assert.ok(r.ok, `semear ${id}: ${r.status}`);
+      }
+      await p.reload();
+      await dialogoPrende(p, '.ficha:has(.ficha-versao) .botao.primario:has-text("Revisar")', /^Comparar com/);
+    });
   } finally {
     await b.close();
     await s.descer();

@@ -8,6 +8,7 @@ import type { ProducaoCompleta, Roteiro } from '../modelo/tipos';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone, LogoDoTrello } from './icones';
 import { FalhaDaLeitura, useSaida } from './pecas';
+import { useFocoNoDialogo } from './porCima';
 import { Riscado } from './Riscado';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { dataCurtaComDia } from './util';
@@ -102,6 +103,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // versão nova da fila: as duas folhas com o texto e as diferenças marcadas; os originais, a um toque
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
 
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoNoDialogo(janela);
   // por cima da fila: a página de trás não rola, e Esc fecha
   useEffect(() => {
     const raiz = document.documentElement;
@@ -225,7 +228,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   };
 
   return (
-    <div className="comparar lightbox" role="dialog" aria-modal="true" aria-label={daFila ? 'Comparar com a versão anterior da fila' : 'Comparar com o que já está no Trello'}>
+    <div ref={janela} tabIndex={-1} className="comparar lightbox" role="dialog" aria-modal="true" aria-label={daFila ? 'Comparar com a versão anterior da fila' : 'Comparar com o que já está no Trello'}>
       <header className="cad-topo">
         <button className="voltar-cad" onClick={voltar}>
           <Icone nome="voltar" tam={16} /> Fila
