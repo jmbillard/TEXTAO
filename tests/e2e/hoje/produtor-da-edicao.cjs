@@ -233,7 +233,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. os blocos e Hoje na edição ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['recado', 'pauta'], chegou: ['edicao', 'amanha', 'ausencias', 'proximos'], lado: [] });
+      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['recado', 'pauta', 'ausencias'], chegou: ['edicao', 'amanha', 'proximos'], lado: [] });
       assert.match(await p.locator('.pauta-recado').innerText(), /Reunião de pauta/);
       assert.deepEqual(await claquetes(p, 'pauta'), [SHOW]);
       assert.deepEqual(await claquetes(p, 'edicao'), [COZINHA, VIAGEM]);

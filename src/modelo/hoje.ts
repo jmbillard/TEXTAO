@@ -27,7 +27,7 @@ import type { IdDaListaAResolver, ListaComPendencias } from './pendencias.ts';
 export type IdDoBloco = 'pendencias' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
 /** Os blocos do Hoje em colunas (hoje-colunas): na primeira, o trabalho da pessoa; na segunda, o que chega para ela; no
-    lado, os Avisos. A escala (#320) não vira grupo: é a Sua semana, na data do título. A Fila não mora no corpo: é o
+    lado, os Avisos. No computador e no tablet, os da equipe passam para a primeira (`comAEquipeNaPrimeira`). A escala (#320) não vira grupo: é a Sua semana, na data do título. A Fila não mora no corpo: é o
     número na aba "Fila" do topo. */
 export interface BlocosDoHoje {
   colunas: [IdDoBloco[], IdDoBloco[]];
@@ -92,6 +92,14 @@ export function blocosQueAparecem(permissoes: readonly Permissao[], voce: { desi
   const fora = [...(designer ? [] : DO_DESIGNER), ...(editor ? [] : DO_EDITOR)];
   const fica = (ids: IdDoBloco[]) => ids.filter((id) => !fora.includes(id));
   return { colunas: [fica(blocos.colunas[0]), fica(blocos.colunas[1])], lateral: blocos.lateral };
+}
+
+/** Os blocos da equipe, que o produtor confere de manhã: a escala da arte e as ausências da edição. */
+const DA_EQUIPE: readonly IdDoBloco[] = ['equipe', 'ausencias'];
+/** As colunas do computador e do tablet (#645): os blocos da equipe no fim da primeira, para as duas terminarem perto uma
+    da outra. Numa coluna só (o celular), valem as do `blocosQueAparecem`. */
+export function comAEquipeNaPrimeira({ colunas: [primeira, segunda], lateral }: BlocosDoHoje): BlocosDoHoje {
+  return { colunas: [[...primeira, ...segunda.filter((id) => DA_EQUIPE.includes(id))], segunda.filter((id) => !DA_EQUIPE.includes(id))], lateral };
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */

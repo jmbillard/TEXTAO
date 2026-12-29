@@ -510,7 +510,8 @@ na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o 
 **blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel), no **Hoje em colunas**
 (hoje-colunas, depois da linha de cabeças do #561, em todas as vistas): o trabalho da pessoa | o que chega | os
 **Avisos** (#270) no computador, o trabalho e, ao lado, os Avisos em cima do que chega no tablet, e uma coluna só no
-celular, cada bloco num cartão de grupo. O topo do celular mostra só os caminhos que o papel usa (os outros ficam no
+celular, cada bloco num cartão de grupo. No computador e no tablet, **A equipe hoje** e as **Ausências** ficam embaixo
+do trabalho da pessoa, na primeira coluna; no celular, entre os blocos do que chega (#645). O topo do celular mostra só os caminhos que o papel usa (os outros ficam no
 computador). Os do Designer (de quem atribui arte): **Demandas** e **Chegou**. A lupa do topo busca nos blocos. A
 **Fila** não mora no corpo do Hoje: é o número na aba "Fila" do topo (ver **Fila**). A data do título abre a **Sua
 semana**.

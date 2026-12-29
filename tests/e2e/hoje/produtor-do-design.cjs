@@ -239,8 +239,8 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. os blocos, o Panorama e as linhas curtas ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { segurarOPrazo: true });
-      // o arranjo em colunas (hoje-colunas): as Demandas na primeira; o Panorama, A equipe hoje e o Sem designer na segunda
-      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['meus'], chegou: ['panorama', 'equipe', 'semdesigner'], lado: [] });
+      // o arranjo em colunas (hoje-colunas): as Demandas e A equipe hoje na primeira; o Panorama e o Sem designer na segunda
+      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['meus', 'equipe'], chegou: ['panorama', 'semdesigner'], lado: [] });
       assert.equal(await p.locator('.hoje-grupo[data-bloco="chegou"]').count(), 0, 'o Sem designer no lugar do Chegou');
       const numeros = await p.locator('.hoje-numero').evaluateAll((ns) => ns.map((n) => n.innerText.replace(/\s+/g, ' ').trim()));
       assert.deepEqual(numeros, ['3 atrasadas', '2 sem designer', '5 produzindo', '1 entregue hoje']);

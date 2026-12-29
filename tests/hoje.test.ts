@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, blocosQueAparecem, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, blocosQueAparecem, comAEquipeNaPrimeira, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { LISTAS_A_RESOLVER, type IdDaListaAResolver } from '../src/modelo/pendencias';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
@@ -89,6 +89,18 @@ describe('os blocos do Hoje, pelas permissões', () => {
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
     const novo: Permissao[] = ['ver', 'producoes'];
     expect(blocosDoHoje(novo)).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'escala'] });
+  });
+});
+
+describe('as colunas do computador e do tablet (#645)', () => {
+  const colunas = (permissoes: readonly Permissao[], voce: Parameters<typeof blocosQueAparecem>[1] = null) => comAEquipeNaPrimeira(blocosQueAparecem(permissoes, voce)).colunas;
+  it('A equipe hoje e as Ausências vão para o fim da primeira; o resto fica na ordem', () => {
+    expect(colunas(doPapel('produtor'), { designer: 'Vera' })).toEqual([['meus', 'equipe'], ['panorama', 'semdesigner']]);
+    expect(colunas(doPapel('produtor-edicao'), { designer: null, editor: 'Paulo' })).toEqual([['recado', 'pauta', 'ausencias'], ['escalar', 'edicao', 'amanha', 'proximos']]);
+    expect(colunas(doPapel('admin'))).toEqual([['pendencias', 'aprovar', 'escrevendo', 'voltou', 'equipe', 'ausencias'], ['panorama', 'semdesigner', 'escalar', 'edicao', 'amanha', 'ciclo']]);
+  });
+  it('quem não tem nenhum dos dois não muda', () => {
+    for (const papel of ['designer', 'editor', 'redator', 'convidado']) expect(comAEquipeNaPrimeira(blocosDoHoje(doPapel(papel)))).toEqual(blocosDoHoje(doPapel(papel)));
   });
 });
 

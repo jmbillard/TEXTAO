@@ -4,7 +4,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, comAEquipeNaPrimeira, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -51,6 +51,7 @@ import { turnoEscrito } from '../modelo/entradasDaEdicao';
 import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
+import { useMedia } from './useMedia';
 import { maisDoCard } from '../modelo/cardDasProducoes';
 import { diasDaSuaSemana, pedeASuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
@@ -59,7 +60,8 @@ import './hoje.css';
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Os blocos por assunto vêm das
    permissões (src/modelo/hoje.ts) e, em todas as vistas, são os grupos do arranjo em colunas (`ArranjoDoHoje` e
    `GrupoDoHoje`, hoje-colunas, o visual aprovado na vista do designer, #561): o trabalho da pessoa na primeira coluna,
-   o que chega para ela na segunda e os Avisos curtos no lado; a data do título abre a `SuaSemana`, com a equipe, para
+   com A equipe hoje e as Ausências no fim dela (menos no celular, #645), o que chega na segunda e os Avisos curtos no
+   lado; a data do título abre a `SuaSemana`, com a equipe, para
    quem tem escala. A Fila não mora no corpo: é o número na aba do topo. Os do Designer: as Demandas (os cards dele no
    card leve das Produções; marcar as artes, copiar o output e entregar ficam no card aberto) e o Chegou (o Produzir),
    com as mesmas peças das Produções: o `CardDaTela`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer),
@@ -587,7 +589,11 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
+/** A largura em que o arranjo fica numa coluna só (hoje.css). */
+const NUMA_COLUNA = '(max-width: 767px)';
+
 export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irDoBlocoPendencias, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irDoBlocoPendencias?: IrDoBlocoPendencias; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
+  const numaColuna = useMedia(NUMA_COLUNA);
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
@@ -1363,7 +1369,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   /* as colunas (hoje-colunas): o trabalho da pessoa | o que chega para ela | os Avisos */
   // #630 (A-S1), #636: o bloco de designer ou de editor é de quem tem o papel ou o nome ligado, já desde o carregamento;
   // no "ver como" (#276), o Administrador vê os blocos do papel inteiro, como o papel os vê
-  const naTela = vendoComo() ? blocos : blocosQueAparecem(permissoes, lido?.voce ?? null);
+  const doPapel = vendoComo() ? blocos : blocosQueAparecem(permissoes, lido?.voce ?? null);
+  const naTela = numaColuna ? doPapel : comAEquipeNaPrimeira(doPapel);
   // o recado e o Para escalar só aparecem com o que mostrar: sem nada, nem a vaga (o intervalo da coluna não sobra)
   const temOQueMostrar = (id: IdDoBloco) => {
     if (id === 'recado') return !!pauta?.recado?.length;

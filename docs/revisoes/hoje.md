@@ -91,8 +91,8 @@ Conferida pelos e2e de cada vista (`PARTE=<vista> npm run e2e:hoje`, com o `test
 
 | Item | designer | editor | redator | aprovador¹ | produtor do design | produtor da edição | administrador | convidado |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Primeira coluna | Demandas | Recado, Minha pauta | Escrevendo, Voltou para você | Para aprovar, Escrevendo, Voltou para você | Demandas | Recado, Minha pauta | Precisa de você e os blocos da primeira coluna de cada papel² | No ar hoje |
-| Segunda coluna | Chegou | Próximos dias | O resto do ciclo | O resto do ciclo | Panorama, A equipe hoje, Sem designer | Para escalar³, Hoje na edição, Amanhã, Ausências, Próximos dias | os blocos da segunda coluna de cada papel² | — |
+| Primeira coluna | Demandas | Recado, Minha pauta | Escrevendo, Voltou para você | Para aprovar, Escrevendo, Voltou para você | Demandas, A equipe hoje⁴ | Recado, Minha pauta, Ausências⁴ | Pendências e os blocos da primeira coluna de cada papel² | No ar hoje |
+| Segunda coluna | Chegou | Próximos dias | O resto do ciclo | O resto do ciclo | Panorama, Sem designer | Para escalar³, Hoje na edição, Amanhã, Próximos dias | os blocos da segunda coluna de cada papel² | — |
 | Terceira coluna | Avisos | Avisos | Avisos | Avisos | Avisos | Avisos | Avisos | Avisos |
 | A data como texto-botão, sem o resumo | ok | ok | ok | ok | ok | ok | ok | ok |
 | Sua semana pela data (de quem tem escala) | ok | ok | — | — | ok | ok | ok | — |
@@ -106,3 +106,4 @@ Conferida pelos e2e de cada vista (`PARTE=<vista> npm run e2e:hoje`, com o `test
 ¹ Quem aprova roteiro (a coordenadora de promo da demonstração).
 ² Os blocos seguem as permissões, não o nome do papel (`blocosDoHoje`): o administrador vê os de todos.
 ³ Só na demonstração.
+⁴ No computador e no tablet; no celular, A equipe hoje fica entre o Panorama e o Sem designer, e as Ausências depois de Amanhã (decisão do usuário, 29/12/2026, #645).
