@@ -45,6 +45,22 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   Ao contar ao usuário que delegou, retomou ou recebeu um trabalho, o gestor sempre diz o modelo do agente
   (decisão do usuário, 03/12/2026).
 
+## Economia de tokens
+
+Pedido do usuário (29/12/2026): otimizar o uso ao máximo. Onde esta seção e o resto do guia se chocam, vale esta.
+
+- **Uma revisão por entrega**, por um agente que não participou, atrás do que barra a entrada: dado perdido ou gravado
+  errado, ação que a pessoa não pediu, tela quebrada. O autor corrige e o gestor confere o acerto pelo diff, pelo teste
+  e pela captura. Segunda revisão só quando o acerto mexe em gravação de dados ou no envio ao Trello.
+- **O que não barra vira issue**, e não outra volta do autor. Várias miudezas vão numa issue só.
+- **Teste proporcional:** o arquivo tocado durante o trabalho, a suíte inteira uma vez no fim, e o e2e só da tela
+  mexida. A bateria completa roda uma vez, na juntada, e não por branch.
+- **Relatório de até 20 linhas:** SHA, o que mudou, o que falhou, o que não testou.
+- **No máximo três agentes ao mesmo tempo**, e o modelo mais barato que dá conta. Agente com conversa longa não é
+  retomado para acerto pequeno: um novo, com briefing curto, custa menos.
+- **Captura:** só a tela que mudou, a 390 e 1440. O escuro, só quando a mudança mexe em cor.
+- **Mensagem ao usuário** só quando algo entra no app, quando há defeito que ele precisa saber ou quando depende dele.
+
 ## O briefing
 
 Cada briefing traz, nesta ordem:
