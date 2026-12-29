@@ -23,6 +23,10 @@
 @media (max-height: 500px) {
   :root[data-teclado] .escrita-balao-reprovar.folha-que-sobe { padding-block: 6px; }
   :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo textarea { min-height: 0; height: 40px; }
+  /* o título, o rótulo e a dica saem da vista (os nomes do balão e do campo ficam): nada fica cortado ao meio */
+  :root[data-teclado] .escrita-balao-reprovar.folha-que-sobe .cfg-escolher-titulo { display: none; }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root[data-teclado] .folha-que-sobe .escrita-reprovar-corpo p { display: none; }
 }
 .escrita-reprovar-corpo p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--tinta3); }
 .escrita-reprovar-pe { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: 2px 8px 4px; padding-top: 8px; border-top: 1px solid var(--regua); }

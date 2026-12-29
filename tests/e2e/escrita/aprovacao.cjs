@@ -100,6 +100,24 @@ const capturar = async (p, nome, opcoes = {}) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
 };
+/** Nenhuma linha de texto pela metade na borda do que rola: inteira, ou fora. @returns as cortadas */
+const linhasCortadas = (p, balao) =>
+  p.evaluate((balao) => {
+    const rola = document.querySelector(`${balao} .cfg-escolher-rolagem`);
+    const r = rola.getBoundingClientRect();
+    const [alto, baixo] = [r.top, Math.min(r.bottom, visualViewport.height)];
+    const textos = document.createTreeWalker(rola, NodeFilter.SHOW_TEXT);
+    const cortadas = [];
+    for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+      // o que é só para o leitor de tela não se vê
+      if (t.parentElement.clientWidth === 1) continue;
+      const trecho = document.createRange();
+      trecho.selectNodeContents(t);
+      for (const l of trecho.getClientRects())
+        if ([alto, baixo].some((borda) => l.top < borda - 0.5 && l.bottom > borda + 0.5)) cortadas.push([t.textContent, Math.round(l.top - alto), Math.round(baixo - l.bottom)]);
+    }
+    return cortadas;
+  }, balao);
 /** Espera a página parar de rolar: a mesma posição em dois quadros seguidos. */
 async function rolagemParada(p) {
   await p.waitForFunction(
@@ -535,6 +553,7 @@ async function principal() {
       });
       await cel.p.keyboard.type('Faltou o horário da reprise.');
       await deitado('o Reprovar deitado, com o teclado e 150 px à vista: o campo inteiro', Infinity);
+      assert.deepEqual(await linhasCortadas(cel.p, '.escrita-balao-reprovar'), [], 'o Reprovar deitado, com o teclado: nenhuma letra pela metade');
       await capturar(cel.p, `10d-reprovar-deitado-com-teclado-${tema === 'dark' ? 'escuro' : 'claro'}`);
       await cel.p.evaluate(() => {
         delete visualViewport.height;
@@ -599,6 +618,7 @@ async function principal() {
         }, null, { timeout: 5000 })
         .catch(async () => assert.fail(`o resumo a ${janela.width}×${janela.height}: ${JSON.stringify(await resumoNoCelular.boundingBox())}`));
       await capturar(celM.p, `11d-resumo-janela-baixa-${janela.width}-escuro`);
+      assert.deepEqual(await linhasCortadas(celM.p, '.resumo-do-mandar'), [], `o resumo a ${janela.width}×${janela.height}: nenhuma letra pela metade`);
       await resumoNoCelular.locator('.resumo-do-mandar-pe .botao-texto').tap();
       await resumoNoCelular.waitFor({ state: 'detached' });
     }
