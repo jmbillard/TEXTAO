@@ -26,7 +26,7 @@ export function quandoFoiAprovado(em: string, agora = new Date()): string {
   const dia = diaEmSP(new Date(em));
   const ontem = diaEmSP(new Date(agora.getTime() - 86_400_000));
   const qual = dia === diaEmSP(agora) ? 'hoje' : dia === ontem ? 'ontem' : dataPorExtenso(dia);
-  return `de ${qual} às ${horaCurta(hora)}`;
+  return `de ${qual} às ${hora}`;
 }
 
 export const dataCurta = (iso: string) => {

@@ -53,10 +53,10 @@ describe('o quando relativo da linha do tempo (#295)', () => {
 
 describe('a hora escrita na tela', () => {
   it('é sempre a do app, "9h40" e "8h"', () => {
-    const ontem = new Date(2026, 11, 1, 8, 0);
-    expect(quandoFoi(ontem.toISOString(), new Date(2026, 11, 2, 12, 0))).toBe('ontem, 8h');
-    expect(instanteDaAgenda(new Date(2026, 10, 27, 23, 5).toISOString())).toBe('sex 27/11 23h05');
-    expect(instanteDaAgenda(ontem.toISOString())).toBe('ter 01/12 8h');
+    // a Configuração escreve no relógio da máquina; a agenda, no de São Paulo (UTC-3)
+    expect(quandoFoi(new Date(2026, 11, 1, 8, 0).toISOString(), new Date(2026, 11, 2, 12, 0))).toBe('ontem, 8h');
+    expect(instanteDaAgenda('2026-11-27T23:05:00-03:00')).toBe('sex 27/11 23h05');
+    expect(instanteDaAgenda('2026-12-01T08:00:00-03:00')).toBe('ter 01/12 8h');
     expect(quandoFoiAprovado('2026-12-02T12:05:00.000Z', new Date('2026-12-02T15:00:00.000Z'))).toBe('de hoje às 9h05');
   });
 
