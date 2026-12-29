@@ -271,6 +271,17 @@ async function naDemonstracao(b) {
       }
     });
     ok('10. nos outros estilos, a claquete do Novo roteiro inteira e legível');
+    await na('teo.arantes', '#/designer', '.ficha', { viewport: { width: 1440, height: 900 } }, async (p) => {
+      await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+      await p.locator('.lado .claquete').waitFor();
+      await estilo(p, 'retro');
+      const { folga, contorno } = await p.locator('.lado .claquete').evaluate((c) => {
+        const [a, l] = [c.getBoundingClientRect(), c.closest('.lado').getBoundingClientRect()];
+        return { folga: Math.min(a.left - l.left, a.top - l.top), contorno: Math.max(...[...getComputedStyle(c).boxShadow.matchAll(/(-?\d+)px (-?\d+)px 0px 0px/g)].map((m) => Math.max(-m[1], -m[2]))) };
+      });
+      assert.ok(contorno > 0 && folga >= contorno, `no Retrô, o contorno da claquete tem ${contorno} px e a coluna deixa ${folga}`);
+    });
+    ok('10. no Retrô, o contorno da claquete da revisão aparece inteiro');
   } finally {
     await vite.descer();
     await servidor.descer();
