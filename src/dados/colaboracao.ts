@@ -112,8 +112,9 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
   const ouvintes = new Set<() => void>();
   provedor.messageHandlers[MSG_GRAVADO] = (_e, d) => {
     gravado = Y.decodeStateVector(dec.readVarUint8Array(d));
-    const { ds } = Y.decodeSnapshot(dec.readVarUint8Array(d));
-    porApagar = porApagar.filter((a) => !estaApagado(ds, a));
+    // o servidor de uma versão anterior não diz o que está apagado: vale a gravação
+    const ds = dec.hasContent(d) ? Y.decodeSnapshot(dec.readVarUint8Array(d)).ds : null;
+    porApagar = ds ? porApagar.filter((a) => !estaApagado(ds, a)) : [];
     ouvintes.forEach((f) => f());
   };
   const recebendo = new Set<() => void>();
