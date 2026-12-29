@@ -674,8 +674,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* a coluna das seções: a barra de rolagem fica no vão dela, fora do recuo onde moram o fogo, a IA e a lixeirinha */
 .cu-lado-rola { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: calc(16px + var(--recuo, 0px)) 26px 8px; margin-left: -26px; transition: padding-top var(--dura) var(--suave); }
 .cu-lado-rola > .cu-descricao-destaque:first-child { margin-top: 0; }
-.cu-lado-rola > section.cu-secao:first-of-type, .cu-lado-rola > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
-.cu-lado-rola > .cu-descricao-destaque + .cu-secao { border-top: 0; padding-top: 4px; }
+/* a primeira seção da coluna e a que vem depois da Descrição não têm a linha de cima, no computador e no celular; o
+   "+ descrição" e os avisos antes dela não contam (são `div`) */
+:is(.cu-lado-rola, .cu-rola) > section.cu-secao:first-of-type, :is(.cu-lado-rola, .cu-rola) > .cu-descricao-destaque + .cu-secao { border-top: 0; padding-top: 4px; }
 /* uma coluna: as seções na largura do card; a linha do tempo aberta embaixo, no card todo */
 .cu-corpo-do-card.uma { flex-direction: column; gap: 0; padding-left: 0; }
 .cu-corpo-do-card.uma > .cu-lado-rola { flex: 1 1 auto; min-height: 0; margin-left: 0; padding-left: 28px; }
@@ -752,7 +753,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cu-corpo-do-card { display: block; padding: 0; }
   .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 30px; scroll-padding-block: 6px 30px; transition: padding-top var(--dura) var(--suave); }
-  .cu-rola > .cu-secao[data-secao='texto'], .cu-rola > .cu-secao:first-child { border-top: 0; padding-top: 0; }
+  .cu-rola > section.cu-secao[data-secao='texto'], .cu-rola > section.cu-secao:first-child { border-top: 0; padding-top: 0; }
   .card-aberto .cu:has(> .cu-area) > .cu-pe { gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
   /* #267: no celular a rolagem vai até o pé, e a faixa do papel volta a cobrir a régua que passa logo acima dele. Os
      30 px do `padding-bottom` e do `scroll-padding-bottom` da .cu-rola são os 24 da faixa mais 6 do anel do foco: o fim
@@ -819,6 +820,8 @@ button.cu-titulo:hover { background: var(--neutro); }
   .card-aberto .cu-caminhos-vazio .botao-texto::after { content: ''; position: absolute; inset: -11px -4px; }
   .card-aberto .botao-de-incluir { position: relative; z-index: 1; }
   .card-aberto .cu-mais-descricao { margin-bottom: 4px; }
+  /* a seção que vem sem a linha fica colada no "+ descrição": 44 px entre o centro dele e o do título */
+  .card-aberto .cu-mais-descricao:has(+ section.cu-secao:first-of-type) { margin-bottom: 12px; }
   .card-aberto .pa-nova-arte { margin-top: -2px; }
   /* na linha da arte, a pessoa, a complexidade e a IA em colunas de 44 px (o texto da arte cede o lugar); o fundo da
      pessoa fica no círculo de sempre, dentro da área */
@@ -851,7 +854,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* a área do "+ alteração" desce sem mudar o texto de lugar (o recuo de baixo compensa): subindo mais, ela cobria a IA da
    última arte */
 @media (pointer: coarse) and (max-width: 600px) {
-  .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -8px; padding-bottom: 12px; }
+  /* a linha de base do "+" é a do rótulo, e os dois acabam na mesma borda (o "+ arte", mais estreito que os 44 px, não
+     centra o texto neles) */
+  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { top: -12.9px; justify-content: flex-end; text-align: right; }
+  .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -8px; padding-bottom: 15.8px; }
 }
 
 /* os designers da claquete da Pauta (BolinhasQueAbrem): cada bolinha abre o balão da pessoa */
