@@ -26,7 +26,7 @@
    cima, no fundo da coluna (pelo inherit: numa variável, tingir a coluna recalculava todos os cards dela, #608), com a fenda embaixo quando há card passando (regressão do #450, auditoria de 12/12/2026) */
 @media not ((max-width: 600px) and (orientation: portrait)) {
   .quadro-caixa:not([data-linhas]) .quadro-grade { max-height: var(--altura-do-quadro, none); overflow-y: auto; overscroll-behavior-y: contain; }
-  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo { position: sticky; top: -4px; z-index: 3; margin: calc(-1 * var(--pad-de-cima)) calc(-1 * var(--pad-da-coluna)) 0; padding: var(--pad-de-cima) calc(var(--pad-da-coluna) + 2px) 0; border-radius: 16px 16px 0 0; background: inherit; }
+  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo { position: sticky; top: -4px; z-index: 4; margin: calc(-1 * var(--pad-de-cima)) calc(-1 * var(--pad-da-coluna)) 0; padding: var(--pad-de-cima) calc(var(--pad-da-coluna) + 2px) 0; border-radius: 16px 16px 0 0; background: inherit; }
   .quadro-caixa:not([data-linhas]) .quadro-coluna-topo::after { content: ''; position: absolute; left: var(--pad-da-coluna); right: var(--pad-da-coluna); top: 100%; height: 10px; background: var(--sombra-fenda); opacity: 0; pointer-events: none; transition: opacity var(--rapido) var(--suave); }
   .quadro-caixa:not([data-linhas]) .quadro-grade[data-rolado] .quadro-coluna-topo::after { opacity: 1; }
 }

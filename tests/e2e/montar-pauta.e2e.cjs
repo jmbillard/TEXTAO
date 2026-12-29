@@ -1145,7 +1145,6 @@ async function colunaEArrastar(navegador, url) {
   console.log('ok: a coluna lateral (para distribuir, sem escala, ausentes), o arrastar no mouse e no dedo, e o "Escalar na…" e o "Mover para…" no celular');
 }
 
-/* ---------- Distribuir (#151) ---------- */
 /* ---------- só muda de lugar a claquete que a pessoa levou ---------- */
 /** Com o dedo e com o mouse: perto da borda, mexer 3 px na alça e soltar não rola a página nem muda a pauta; o que a tela
     põe embaixo do ponteiro também não. Levada de verdade (um editor longe, com a página rolando, e a ordem entre
@@ -1319,6 +1318,7 @@ async function soQuemLevaMuda(navegador, url, api) {
   console.log('ok: no Montar, com o dedo e o mouse, só muda de lugar a claquete que a pessoa levou');
 }
 
+/* ---------- Distribuir (#151) ---------- */
 async function distribuirSozinho(navegador, url, api) {
   const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
   const gravar = async (posicoes) => assert.equal((await fetch(`${api}/montar-pauta?dia=${distDia}`, { method: 'PUT', headers: h, body: JSON.stringify({ posicoes }) })).status, 200);
