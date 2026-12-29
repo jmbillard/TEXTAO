@@ -617,6 +617,41 @@ describe('juntar cards com as escolhas (#608)', () => {
     expect((await aberta(c)) as unknown).toMatchObject({ card: { atracao: 'DUNA (2021)', atracaoDoFilme: true } });
   });
 
+  /* As 64 combinações: de quem vêm o nome, o roteiro e a atração × o card que fica ser filme × qual dos dois a claquete
+     liga a uma atração do cadastro. Vale a atração que a pessoa escolheu; o filme nunca fica com '', que tiraria o título
+     dos caminhos e da busca; o desfazer devolve a coluna como estava. */
+  const lados = ['fica', 'sai'] as const;
+  const combinacoes = lados.flatMap((nome) => lados.flatMap((roteiro) => lados.flatMap((atracao) => [false, true].flatMap((filme) => [[], [NOVELA], [JORNAL], [NOVELA, JORNAL]].map((cadastro) => ({ nome, roteiro, atracao, filme, cadastro, ligados: cadastro.length === 2 ? 'os dois' : cadastro[0] === NOVELA ? 'o que sai' : cadastro.length ? 'o que fica' : 'nenhum' }))))));
+  it.each(combinacoes)('nome do $nome, roteiro do $roteiro, atração do $atracao, filme $filme, ligados pela claquete: $ligados', async ({ nome, roteiro, atracao, filme, cadastro }) => {
+    const { db, partes, juntarCom, desfazer, aberta, b, c } = await preparado({ atracoes: cadastro });
+    if (filme) db.prepare("UPDATE producoes SET filme_titulo = 'DUNA (2021)', filme_por = 'mao' WHERE id = ?").run(c);
+    for (const [id, doc, claquete] of [['rotB', b, 'NOVELA SINFONIA 20-12 SP'], ['rotC', c, 'Jornal da Noite 21/12 SP']]) {
+      db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'ana@empresa.com', 'Ana Souza', ?, ?, ?, ?)").run(id, JSON.stringify({ claquete }), JSON.stringify({ type: 'doc', content: [] }), ha(2), ha(2));
+      db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(id, doc);
+    }
+    const gravada = () => (db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(c) as { atracao: string | null }).atracao;
+    const aVista = async () => {
+      const { card } = (await aberta(c)) as unknown as { card: { atracao?: string; atracaoDoFilme?: boolean } };
+      return card.atracaoDoFilme ? '' : (card.atracao ?? '');
+    };
+    const trocas = () => db.prepare("SELECT antes, depois FROM eventos WHERE producao_id = ? AND campo = 'atracao' ORDER BY rowid").all(c) as { antes: string | null; depois: string | null }[];
+    const lidas = (await partes(b, c)).corpo;
+    const escolhida = (atracao === 'sai' ? lidas.sai : lidas.fica).atracao;
+    const [antes, aVistaAntes] = [gravada(), await aVista()];
+
+    expect((await juntarCom(b, c, { nome, roteiro, atracao })).status).toBe(200);
+    const depois = await aVista();
+    if (escolhida || !filme) expect(depois).toBe(escolhida);
+    if (filme) expect(gravada()).not.toBe('');
+    // no filme sem o que gravar, a atração lida do nome novo aparece como em qualquer troca de nome, sem evento
+    if (depois !== aVistaAntes && (escolhida || !filme)) expect(trocas().at(-1)?.depois || '').toBe(depois);
+
+    expect((await desfazer(b)).status).toBe(200);
+    expect(gravada()).toBe(antes);
+    expect(await aVista()).toBe(aVistaAntes);
+    if (trocas().length) expect(trocas().at(-1)?.depois || '').toBe(aVistaAntes);
+  });
+
   it('num filme sem sessão, a atração escolhida do outro card é gravada e entra na linha do tempo', async () => {
     const { juntarCom, b, c, gravada, trocas } = await comFilmes([NOVELA]);
     expect((await juntarCom(b, c, { nome: 'sai', atracao: 'sai' })).status).toBe(200);

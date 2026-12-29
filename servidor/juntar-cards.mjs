@@ -336,7 +336,8 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       ...designersNovos.map((nome) => ({ tipo: 'designer-entrou', antes: null, depois: nome })),
       ...designersDasArtes,
       ...campo('claquete', fica.claquete, claquete),
-      ...campo('atracao', lidas.fica.atracao, atracao ?? lidas.fica.atracao),
+      // o filme não fica com a atração vazia, que tiraria o título dos caminhos e da busca: volta a ser lida (`volta`)
+      ...campo('atracao', lidas.fica.atracao, atracao ?? lidas.fica.atracao).map((m) => (!m.depois && fica.filmeTitulo ? { ...m, volta: true } : m)),
       ...campo('prazo', fica.prazoEm, prazo),
       ...campo('descricao', fica.descricao, doSai('descricao') ? sai.descricao : fica.descricao),
       ...(doSai('roteiro') ? campo('roteiro', fica.roteiroId, sai.roteiroId) : []),
@@ -732,12 +733,20 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         // o roteiro que fica no card é da Claquete dele: solta, a leitura seguinte poderia levar o card para a do roteiro
         const { roteiro_id: roteiro, claquete_id: claquete } = q.foto.get(fica.id);
         if (roteiro) q.claqueteDoRoteiro.run(claquete, roteiro);
-        // a atração lida do nome e do roteiro não muda sem a escolha dela; sem atração à vista nem escolha (o filme sem
-        // sessão, que só tem o título), nada se grava
+      }
+      // vale a atração escolhida: o que o card passa a mostrar (lida do nome e do roteiro novos, ou o "sem atração" de um dos
+      // dois) é conferido com ela. No filme não se grava o "sem atração", para o título não sair dos caminhos e da busca
+      let trocaDeAtracao = null;
+      if (p.atracao !== undefined || doSai('nome') || doSai('roteiro')) {
         const escolhida = p.atracao ?? p.partes.fica.atracao;
         const naTela = producoes.umaNaTela(fica.id, atracaoDaClaquete);
         const aVista = (naTela?.atracaoDoFilme ? '' : naTela?.atracao) ?? '';
-        if ((p.atracao !== undefined || escolhida) && aVista !== escolhida) ({ em } = producoes.doPROMeiro(fica.id, [{ tipo: 'campo', campo: 'atracao', antes: null, depois: escolhida || null }], por));
+        if (aVista !== escolhida && (escolhida || !producoes.uma(fica.id).filmeTitulo)) {
+          const troca = { tipo: 'campo', campo: 'atracao', antes: aVista || null, depois: escolhida || null };
+          ({ em } = producoes.doPROMeiro(fica.id, [troca], por));
+          // o desfazer registra a volta ao que o card mostrava antes de juntar, não ao que o nome novo leria
+          if (p.partes.fica.atracao !== escolhida) trocaDeAtracao = { ...troca, antes: p.partes.fica.atracao || null };
+        }
       }
       gravarAsMarcas(fica.id, p);
       const osAnexos = mudarOsAnexos(p);
@@ -755,7 +764,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
       producoes.apagar(sai.id, { quem: por, como: 'juntada' });
       // o que sobrou de uma junção de antes não mexe mais nestes cards
       q.esquecerResto.run(sai.id, fica.id);
-      q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, conversa: { em: conversaEm, soltos }, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
+      q.feita.run(em, JSON.stringify({ desfaz: doDestino.ids.at(-1), desfazSai: deSai.ids[0], antes, depois: guardada, atracao: trocaDeAtracao, semMarcaNoRoteiro, visto, roteiros, envios, pdfs, anexos: osAnexos, notas: dasNotas, conversa: { em: conversaEm, soltos }, incluir: p.incluir.map(({ item, nome }) => ({ item, nome })), renomear: p.renomear }), id);
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
@@ -834,7 +843,7 @@ export function criarJuntarCards({ db, producoes, anexos, notas, conversa, trell
         const coluna = m.tipo === 'etapa' ? 'etapa' : m.tipo === 'campo' && COLUNA_DO_CAMPO[m.campo];
         return coluna && deAgora[coluna] !== depoisDela[coluna];
       };
-      const contrarias = [...j.plano.mudancas].reverse().filter((m) => !mudouDepois(m)).map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
+      const contrarias = [...j.plano.mudancas, ...(j.promeiro.atracao ? [j.promeiro.atracao] : [])].reverse().filter((m) => !mudouDepois(m)).map((m) => CONTRARIO[m.tipo]?.(m) ?? { tipo: 'cards-juntados', campo: 'desfeita', antes: null, depois: j.plano.sai });
       producoes.doPROMeiro(j.fica.id, contrarias, por, { desfaz: j.promeiro.desfaz, semNiveis: true });
       // cada coluna volta como a foto a guardou; a que outra leitura mudou sem evento fica como está
       for (const c of DA_FOTO) if (c === 'claquete_id' || deAgora[c] === depoisDela[c]) db.prepare(`UPDATE producoes SET ${c} = ? WHERE id = ?`).run(antes[c], j.fica.id);
