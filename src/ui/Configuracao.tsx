@@ -167,8 +167,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLDivElement & HTMLElement>(null);
-  // para onde o foco vai ao fechar o Conferir: a barra; se ela não volta (salvou), o último controle mexido; se ele saiu
-  // com o editor da praça, o título da página
+  // para onde o foco vai ao fechar o Conferir: a barra; se ela não volta (salvou), o último controle que recebeu o
+  // foco; se ele saiu com o editor da praça, o título da página
   const mexido = useRef<HTMLElement | null>(null);
   const depoisDeConferir = () => {
     const barra = document.querySelector<HTMLElement>('.cfg-barra-salvar');
