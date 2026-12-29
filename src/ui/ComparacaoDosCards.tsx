@@ -9,9 +9,9 @@ import { cardDaConfirmacao, ConfirmarJuntar } from './ConfirmarJuntar';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Vagas } from './vagas';
-import './comparacaoDosCards.css';
 import { horaCurta } from '../modelo/prazo';
 import { horaEmSaoPaulo } from '../modelo/pauta';
+import './comparacaoDosCards.css';
 
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio
    entre eles; a coluna em que os cards diferem vai no peso. Nenhum card vem marcado e nada diz qual sai: cada card com

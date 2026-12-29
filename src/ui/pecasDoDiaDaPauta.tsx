@@ -5,8 +5,8 @@ import { Icone, type NomeIcone } from './icones';
 import { BolinhaDeEstado, Conta } from './pecas';
 import { ContaDaColuna } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
-import './diaDaPauta.css';
 import { horarioNaTela } from '../modelo/escala';
+import './diaDaPauta.css';
 
 /** A coluna de uma equipe no dia aberto (Edição, Design): o título, a conta e, embaixo, os turnos dela. */
 export function ColunaDaEquipe({ equipe, titulo, icone, n, rotulo, children }: { equipe: 'edicao' | 'design'; titulo: string; icone: NomeIcone; n: number; rotulo: string; children: ReactNode }) {

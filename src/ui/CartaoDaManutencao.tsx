@@ -10,8 +10,8 @@ import { Icone } from './icones';
 import type { usePassoDasPendencias } from './passoDasPendencias';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { SeloDaPraca } from './SeloDaPraca';
-import './cartaoDaManutencao.css';
 import { horaCurta } from '../modelo/prazo';
+import './cartaoDaManutencao.css';
 
 /* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas. A casca é a mesma nos três tipos:
    o tipo (fora do Trello, apagar que parou, juntar que parou), a claquete com a praça, o código do card com o Trello, o que aconteceu, o

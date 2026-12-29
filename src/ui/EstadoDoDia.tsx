@@ -9,8 +9,8 @@ import { BolinhaDeEstado } from './pecas';
 import { partes } from './pecasDaPauta';
 import { Riscado } from './Riscado';
 import { BOLINHA_DO_DIA } from './SeletorDeDias';
-import './estadoDoDia.css';
 import { horaCurta } from '../modelo/prazo';
+import './estadoDoDia.css';
 
 export type Gravacao = 'gravado' | 'esperando' | 'gravando' | 'erro';
 
