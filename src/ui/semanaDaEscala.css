@@ -51,6 +51,11 @@
    do nome não muda */
 .cfg-arte-quem-nome .voce-a-mao { margin-left: 0; }
 .cfg-arte-quem-nome .espaco-do-voce { font-size: 0; word-spacing: 2px; }
+/* no toque, o dia da Sua semana responde também no vão até a linha vizinha; na linha de um turno só são 30 px de altura */
+@media (pointer: coarse) {
+  .sua-semana .cfg-arte-celula > button { position: relative; }
+  .sua-semana .cfg-arte-celula > button::after { content: ''; position: absolute; inset: -4px 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cfg-arte-celula > button { transition: none; }
 }

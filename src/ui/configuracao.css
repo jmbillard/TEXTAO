@@ -469,6 +469,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-coluna-topo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 6px 14px; }
 .cfg-coluna-titulo { font: 400 25px/1.1 var(--serifa); margin: 0; color: var(--tinta); flex: 1; white-space: nowrap; overflow: hidden; }
 .cfg-coluna-recolher { width: 32px; height: 32px; border-radius: 9px; border: 0; background: none; color: var(--tinta3); display: grid; place-items: center; cursor: pointer; flex: none; }
+@media (pointer: coarse) { .cfg-coluna-recolher { position: relative; } .cfg-coluna-recolher::after { content: ''; position: absolute; inset: -6px; } }
 .cfg-coluna-recolher:hover { background: var(--neutro); color: var(--tinta); }
 .cfg-coluna-recolher svg { transition: transform var(--medio) var(--suave); }
 .cfg-pags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1202,6 +1203,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 }
 /* P25 (teste de uso, 19/12/2026): nenhum alvo de clique com menos de 28 px de altura */
 .cfg-ajuda > button::after { width: max(100%, 28px); height: max(100%, 28px); }
+@media (pointer: coarse) { .cfg-ajuda > button::after { width: 44px; height: 44px; } }
 @media (max-width: 700px) {
   .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after { width: max(100%, 44px); height: max(100%, 44px); }
 }

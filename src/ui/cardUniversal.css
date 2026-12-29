@@ -826,6 +826,8 @@ button.cu-titulo:hover { background: var(--neutro); }
   .card-aberto .pa-artes .pa-bolinhas-da-arte { justify-content: center; min-width: 44px; min-height: 44px; margin-block: -8px; padding: 8px; border-radius: 22px; background-clip: content-box; }
   .card-aberto .pa-artes .cx.com-nivel { min-width: 44px; }
   .card-aberto .pa-artes .pa-ia { min-width: 44px; height: 44px; }
+  .pa-artes .cx.com-nivel { position: relative; }
+  .pa-artes .cx.com-nivel::after { content: ''; position: absolute; inset: -10px 0; }
   /* a pessoa, o "+" e o × de tirar da campanha: as linhas da ficha de 40 em 40 px, com a área de 44 no vão entre elas. A
      da campanha cresce para cima, onde só há o vão da atração, e a da pessoa, para os dois lados */
   .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 36px; }
@@ -841,6 +843,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* os botões de ícone do topo, de 34 px no tablet (no celular já têm 44): o vão entre eles vira área */
 @media (pointer: coarse) and (min-width: 601px) {
   .cu-cab-botoes { gap: 10px; }
+  /* na linha da arte, a nota e o lápis; à direita dele não há vizinho (na revisão, o cartão acaba em 10 px: 42 de largura) */
+  .cu-nota, .lapis-da-arte { position: relative; }
+  .cu-nota::after { content: ''; position: absolute; inset: -7px; }
+  .lapis-da-arte::after { content: ''; position: absolute; inset: -8px -12px -8px -4px; }
   .cu-cab-botoes > button, .cu-sobre .cu-etiqueta-mais { position: relative; }
   .cu-cab-botoes > button::after, .cu-sobre .cu-etiqueta-mais::after { content: ''; position: absolute; inset: -5px; }
 }

@@ -201,6 +201,7 @@ async function naDemonstracao(b) {
           ['.campanha-tirar', 'o × da campanha'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
         ]);
         await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto', [['.pa-arte button.b', 'a bolinha da arte']], false);
+        await alvosDeToque(p, `artes do card, ${width}`, '.card-aberto .pa-artes', [['.lapis-da-arte', 'o lápis da arte'], ['.cx.com-nivel', 'a complexidade'], ['.cu-nota', 'a nota']]);
       });
       await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
         await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(.pauta-aviso-botao)', [['.pauta-aviso-botao', 'o aviso']]);
@@ -211,17 +212,34 @@ async function naDemonstracao(b) {
         await p.locator('.artes-da-revisao button.b').first().waitFor();
         await p.waitForTimeout(600);
         await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.pa-arte button.b', 'a bolinha da arte']], false);
+        await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.cu-nota', 'a nota'], ['.prod-grupo-chev', 'a seta de recolher']]);
+        // o cartão da revisão acaba 10 px à direita do lápis: no tablet, 42 px de largura
+        for (const lapis of await p.locator('.artes-da-revisao .lapis-da-arte').all()) {
+          const a = await areaDeToque(lapis);
+          assert.ok(a.w >= 41.5 && a.h >= 43.5, `revisão, ${width}: o lápis da arte tem ${a.w} x ${a.h}`);
+        }
+      });
+      await na('teo.arantes', '#/designer/producoes', '.perfil-botao', toque, async (p) => {
+        await p.locator('.perfil-botao').click();
+        await alvosDeToque(p, `Tema, ${width}`, '.perfil-painel', [['.segmento button', 'a opção do Tema']]);
       });
     }
     // no celular, a Configuração só se lê
     const tablet = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
     await na('bento.aguiar', '#/configuracao/edicao', '.cfg-etiqueta-tom', tablet, async (p) => {
       await alvosDeToque(p, 'Etiquetas, 820', '.cfg-etiquetas', [['.cfg-etiqueta-tom', 'o tom']]);
+      await alvosDeToque(p, 'Configuração, 820', '.cfg-casca', [['.cfg-ajuda > button', 'o "?"'], ['.prod-grupo-chev', 'a seta de recolher'], ['.cfg-coluna-recolher', 'o recolher da coluna']]);
       await p.locator('.perfil-botao').click();
       await p.locator('.perfil-link').first().waitFor();
       await alvosDeToque(p, 'menu do perfil, 820', '.perfil-painel', [['.perfil-link', 'a linha']]);
     });
-    await na('bento.aguiar', '#/configuracao/design', '.cfg-dia-do-padrao', tablet, (p) => alvosDeToque(p, 'Escala do design, 820', '.cfg-tabela-padrao', [['.cfg-dia-do-padrao', 'o dia']]));
+    await na('bento.aguiar', '#/configuracao/design', '.cfg-dia-do-padrao', tablet, (p) => alvosDeToque(p, 'Escala do design, 820', '.cfg-tabela-padrao', [['.cfg-dia-do-padrao', 'o dia']]).then(async () => {
+      // a linha de um turno só não abre para 44 px de altura: o dia responde na linha inteira, de 30
+      for (const dia of await p.locator('.cfg-arte-celula > button').all()) {
+        const a = await areaDeToque(dia);
+        assert.ok(a.w >= 43.5 && a.h >= 29.5, `o dia da escala tem ${a.w} x ${a.h}`);
+      }
+    }));
     await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-marca', tablet, (p) => alvosDeToque(p, 'Pessoas, 820', '.cfg-tabela-acesso', [['.cfg-marca-area', 'a caixinha']]));
     ok('10. no toque, os alvos miúdos têm 44 px e nenhum cobre o vizinho');
 
