@@ -5,6 +5,7 @@ import { Icone, type NomeIcone } from './icones';
 import { BolinhaDeEstado, Conta } from './pecas';
 import { ContaDaColuna } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
+import { horarioNaTela } from '../modelo/escala';
 import './diaDaPauta.css';
 
 /** A coluna de uma equipe no dia aberto (Edição, Design): o título, a conta e, embaixo, os turnos dela. */
@@ -79,7 +80,7 @@ export interface PropsDoBloco {
 export function BlocoDaPessoa({ nome, papel, eu = false, chamado, ilha = '', sub = [], marcas, horario, semHorario = SEM_HORARIO, andamento = null, solta, recebe, children }: PropsDoBloco) {
   const noTurno = andamento !== null;
   const linhaDeBaixo = [ilha, ...sub].filter(Boolean).join(' · ');
-  const naPontaEscrito = horario || semHorario;
+  const naPontaEscrito = horarioNaTela(horario) || semHorario;
   const { bloco, desce } = useHorarioDesce(`${chamado ?? nome} ${naPontaEscrito} ${noTurno}`);
   const noBalao = [papel, ilha, naPontaEscrito || 'sem turno', noTurno && NO_TURNO].filter(Boolean).join(' · ');
   const naPonta = naPontaEscrito && (

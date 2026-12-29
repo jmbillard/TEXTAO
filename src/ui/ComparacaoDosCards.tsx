@@ -9,6 +9,8 @@ import { cardDaConfirmacao, ConfirmarJuntar } from './ConfirmarJuntar';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Vagas } from './vagas';
+import { horaCurta } from '../modelo/prazo';
+import { horaEmSaoPaulo } from '../modelo/pauta';
 import './comparacaoDosCards.css';
 
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio
@@ -18,9 +20,8 @@ import './comparacaoDosCards.css';
    `EscolhaNoBalao`) quando há mais de um; o card juntado também fecha a vaga. As artes aparecem uma vez: no bloco "Artes de cada card" quando mais de um card tem arte; senão, numa frase no próprio
    card. */
 
-const ENTRADA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 const DIA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
-const quando = (iso: string | null) => (iso ? ENTRADA.format(new Date(iso)).replace(', ', ' ') : 'sem data');
+const quando = (iso: string | null) => (iso ? `${DIA.format(new Date(iso))} ${horaCurta(horaEmSaoPaulo(new Date(iso)))}` : 'sem data');
 const entreguesDe = (c: CardNaComparacao) => c.artes.filter((a) => a.entregue);
 type Acao = 'apagar' | 'juntar';
 

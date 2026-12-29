@@ -8,9 +8,8 @@ describe('as datas no padrão da agenda', () => {
     expect(diaDaAgenda('2026-11-29')).toBe('dom 29/11');
     expect(diaDaAgenda('2026-11-28T15:00:00Z')).toBe('sáb 28/11');
   });
-  it('o instante: o dia e a hora, no fuso de quem vê', () => {
-    const d = new Date(2026, 10, 27, 23, 5);
-    expect(instanteDaAgenda(d.toISOString())).toBe('sex 27/11 23h05');
+  it('o instante: o dia e a hora de São Paulo, seja qual for o fuso da máquina', () => {
+    expect(instanteDaAgenda('2026-11-28T02:05:00Z')).toBe('sex 27/11 23h05');
   });
   it('o que não é data volta como veio', () => {
     expect(diaDaAgenda('sem data')).toBe('sem data');

@@ -233,6 +233,8 @@ async function aMarinaEscreve(navegador, url) {
   const rodape = await p.locator('.rodape-da-escrita').innerText();
   assert.match(rodape, /^\s*\d+(''|'\d*'')?[\s\S]*3\s+artes[\s\S]*\?\s+atalhos\s+\/\s+comandos\s+Tab\s+confirma o tipo\s+Ctrl\+U\s+marcar arte\s+Ctrl\+Alt\+M\s+comentar\s+Ctrl\+Enter\s+mandar\s*$/);
   assert.doesNotMatch(rodape, /palavras|de leitura/, 'os números de antes saíram do rodapé');
+  const tecla = await p.locator('.rodape-da-escrita kbd').first().evaluate((k) => getComputedStyle(k).borderTopWidth);
+  assert.equal(tecla, '1px', 'a tecla do rodapé se vê (com borda, como nas outras telas)');
   await p.click('.texto-escrita > p >> nth=0');
   await p.keyboard.press('End');
   await p.keyboard.type(' E AGORA?');
@@ -332,9 +334,28 @@ async function aLateralParada(navegador, url, id) {
   await p.waitForSelector('.claquete-da-escrita');
   assert.equal(await p.locator('.claquete-da-escrita').getAttribute('data-recolhida'), null, 'a escolha lembrada');
   assert.match(await p.locator('.rodape-da-escrita .tempo-em-numero').innerText(), /de 37''/, 'a duração guardada');
+  // a 1024, a escrita na largura da barra do topo; com a barra colorida, o botão da ponta não encosta nela
+  await p.setViewportSize({ width: 1024, height: 768 });
+  const ponta = await p.evaluate(() => document.querySelector('.escrita-barra > :last-child').getBoundingClientRect().right - document.querySelector('.barra-topo .perfil').getBoundingClientRect().right);
+  assert.ok(Math.abs(ponta) <= 0.5, `a 1024, a escrita acaba onde a barra do topo acaba (${ponta}px)`);
+  const vao = await p.evaluate(() => {
+    document.documentElement.setAttribute('data-estilo', 'gradientes');
+    const v = document.querySelector('.escrita-barra > :last-child').getBoundingClientRect().top - document.querySelector('.barra-topo').getBoundingClientRect().bottom;
+    document.documentElement.removeAttribute('data-estilo');
+    return v;
+  });
+  assert.ok(vao >= 8, `no Gradientes, o botão solto da barra do topo (${vao}px)`);
+  // no tablet, sem os atalhos de teclado (como o rodapé da revisão), e nada do rodapé passa da tela
+  await p.setViewportSize({ width: 820, height: 1180 });
+  const fim = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.rodape-da-escrita *')].map((e) => e.getBoundingClientRect().right)));
+  assert.ok(fim <= 820, `o rodapé dentro da tela a 820 px (vai até ${fim})`);
+  assert.ok(await p.locator('.rodape-da-escrita .atalhos-da-escrita').isHidden(), 'no tablet, sem os atalhos');
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.click('.claquete-cabeca');
   await p.waitForSelector('.claquete-da-escrita[data-recolhida]');
   assert.match(await p.locator('.claquete-resumo').innerText(), /37''/, 'recolhida, o resumo com a duração');
+  // recolhida, a seta para a direita, como as das listas
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.claquete-da-escrita .claquete-cabeca > svg')).transform === 'matrix(0, -1, 1, 0, 0, 0)');
   assert.deepEqual(erros, []);
   await ctx.close();
 }

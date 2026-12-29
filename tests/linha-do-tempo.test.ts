@@ -4,7 +4,8 @@ import { frasesDaLinhaDoTempo, linhaDoTempoDaRevisao, linhaDoTempoDoCard, type E
 /* A Linha do tempo (#89): os eventos da Produção em frases curtas do dia a dia, em ordem. As horas são as do relógio
    local (como a agenda mostra), por isso os instantes saem de datas locais. */
 
-const em = (dia: number, h: number, m = 0, mes = 11) => new Date(2026, mes - 1, dia, h, m).toISOString();
+// a hora de São Paulo (UTC-3), seja qual for o fuso da máquina
+const em = (dia: number, h: number, m = 0, mes = 11) => new Date(Date.UTC(2026, mes - 1, dia, h + 3, m)).toISOString();
 const producao = (p: Partial<ProducaoDaLinha> = {}): ProducaoDaLinha => ({ etapa: 'produzindo', entradaEm: null, entregaEm: null, artes: [], artesQuantidade: null, arquivada: false, ...p });
 const ev = (tipo: EventoDaLinha['tipo'], quando: string, e: Partial<EventoDaLinha> = {}): EventoDaLinha => ({ tipo, antes: null, depois: null, quem: null, quando, ...e });
 
@@ -39,12 +40,12 @@ describe('a linha do tempo da Produção', () => {
       ev('arte-marcada', em(26, 14), { depois: 'B' }),
       ev('arte-marcada', em(26, 14, 5), { depois: 'C' }),
     ];
-    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['1 arte marcada', 'Rafael saiu 26/11 13h00', '3 artes marcadas']);
+    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['1 arte marcada', 'Rafael saiu 26/11 13h', '3 artes marcadas']);
   });
 
   it('o dia aparece de novo quando a próxima frase é de outro dia', () => {
     const eventos = [ev('criada', em(25, 18, 30)), ev('designer-entrou', em(26, 9, 5), { depois: 'Bia' }), ev('arquivada', em(30, 8), { antes: 'entregue', depois: 'arquivada' }), ev('desarquivada', em(1, 9, 0, 12), { antes: 'arquivada', depois: 'entregue' })];
-    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['entrou 25/11 18h30', 'Bia pegou 26/11 9h05', 'arquivada 30/11 8h00', 'desarquivada 1/12 9h00']);
+    expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual(['entrou 25/11 18h30', 'Bia pegou 26/11 9h05', 'arquivada 30/11 8h', 'desarquivada 1/12 9h']);
   });
 
   it('as voltas de etapa e os campos mudados, em português do dia a dia', () => {
@@ -59,13 +60,13 @@ describe('a linha do tempo da Produção', () => {
       ev('campo', em(26, 10, 5), { campo: 'entrega', antes: em(27, 18), depois: null }),
     ];
     expect(frasesDaLinhaDoTempo(producao(), eventos)).toEqual([
-      'voltou para a produção 26/11 9h00',
+      'voltou para a produção 26/11 9h',
       'voltou para a entrada 9h10',
       'prioridade alta 9h20',
       'complexidade média 9h30',
       'praça SP 9h40',
-      'prazo 27/11 18h00',
-      'sem prioridade 10h00',
+      'prazo 27/11 18h',
+      'sem prioridade 10h',
       'sem prazo',
     ]);
   });
@@ -261,9 +262,9 @@ describe('a linha do tempo da revisão (#371)', () => {
 describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeiro (ou o Padeiro) e pelo aviso do Trello, aparece uma vez só', () => {
   // o "pegou" que chega duas vezes (o PROMeiro e o aviso do Trello, segundos depois)
   const repetidos = [
-    ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 5).toISOString(), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
-    ev('etapa', new Date(2026, 11, 3, 10, 2, 6).toISOString(), { antes: 'entrada', depois: 'produzindo', quem: 'Rafael' }),
-    ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 40).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+    ev('designer-entrou', new Date(Date.UTC(2026, 11, 3, 13, 2, 5)).toISOString(), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
+    ev('etapa', new Date(Date.UTC(2026, 11, 3, 13, 2, 6)).toISOString(), { antes: 'entrada', depois: 'produzindo', quem: 'Rafael' }),
+    ev('designer-entrou', new Date(Date.UTC(2026, 11, 3, 13, 2, 40)).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
   ];
 
   it('no resumo', () => {
@@ -277,24 +278,24 @@ describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeir
 
   it('em outro minuto, ou de outra pessoa, continua repetido', () => {
     const outros = [
-      ev('designer-entrou', new Date(2026, 11, 3, 10, 2).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
-      ev('designer-entrou', new Date(2026, 11, 3, 10, 3).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
-      ev('designer-entrou', new Date(2026, 11, 3, 10, 3).toISOString(), { depois: 'Rafael', quem: 'Ana' }),
+      ev('designer-entrou', new Date(Date.UTC(2026, 11, 3, 13, 2)).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-entrou', new Date(Date.UTC(2026, 11, 3, 13, 3)).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-entrou', new Date(Date.UTC(2026, 11, 3, 13, 3)).toISOString(), { depois: 'Rafael', quem: 'Ana' }),
     ];
     expect(linhaDoTempoDoCard(outros).map((i) => i.texto)).toEqual(['Ana atribuiu Rafael', 'Rafael pegou', 'Rafael pegou']);
   });
 
   it('o designer da arte (#541): quem pôs, quem pegou, quem saiu e quem tirou', () => {
     const eventos = [
-      ev('designer-da-arte', new Date(2026, 11, 3, 10, 2).toISOString(), { campo: 'HOJE', depois: 'Rafael', quem: 'Ana' }),
-      ev('designer-da-arte', new Date(2026, 11, 3, 10, 3).toISOString(), { campo: 'SÁBADO', depois: 'Rafael', quem: 'Rafael' }),
-      ev('designer-da-arte', new Date(2026, 11, 3, 10, 4).toISOString(), { campo: 'HOJE', antes: 'Rafael', quem: 'Ana' }),
-      ev('designer-da-arte', new Date(2026, 11, 3, 10, 5).toISOString(), { campo: 'SÁBADO', antes: 'Rafael', quem: 'Rafael' }),
+      ev('designer-da-arte', new Date(Date.UTC(2026, 11, 3, 13, 2)).toISOString(), { campo: 'HOJE', depois: 'Rafael', quem: 'Ana' }),
+      ev('designer-da-arte', new Date(Date.UTC(2026, 11, 3, 13, 3)).toISOString(), { campo: 'SÁBADO', depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-da-arte', new Date(Date.UTC(2026, 11, 3, 13, 4)).toISOString(), { campo: 'HOJE', antes: 'Rafael', quem: 'Ana' }),
+      ev('designer-da-arte', new Date(Date.UTC(2026, 11, 3, 13, 5)).toISOString(), { campo: 'SÁBADO', antes: 'Rafael', quem: 'Rafael' }),
     ];
     expect(linhaDoTempoDoCard(eventos).map((i) => i.texto)).toEqual(['Rafael saiu da arte SÁBADO', 'Ana tirou Rafael da arte HOJE', 'Rafael pegou a arte SÁBADO', 'Ana pôs Rafael na arte HOJE']);
   });
 
-  const no = (s: number) => new Date(2026, 11, 3, 10, 2, s).toISOString();
+  const no = (s: number) => new Date(Date.UTC(2026, 11, 3, 13, 2, s)).toISOString();
   const voltou = (s: number, e: Partial<EventoDaLinha> = {}) => ev('campo', no(s), { campo: 'caminhos', antes: '{"saida":"/x"}', depois: null, quem: 'Lia', origem: 'PROMeiro', ...e });
 
   it('as ações repetidas da própria pessoa aparecem todas: voltar, desfazer e voltar de novo', () => {

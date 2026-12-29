@@ -98,7 +98,7 @@ async function noComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await entrar(navegador, url, { tema });
   const aviso = await p.locator('.escrita-do-envio').innerText();
-  assert.match(aviso, /Você está lendo o último aprovado, de hoje às \d\d:\d\d: a versão que vale para a edição\./);
+  assert.match(aviso, /Você está lendo o último aprovado, de hoje às \d{1,2}h(\d\d)?: a versão que vale para a edição\./);
   assert.match(aviso, /Há um texto novo em aprovação: ele chega aqui quando for aprovado\./);
   assert.match(await p.locator('.folha-escrita-sobre').innerText(), /Roteiro · aprovado$/i);
   // B-F5 (auditoria de 22/12/2026): o aviso empurra a Dock para baixo, e ela termina antes do rodapé, com a sombra

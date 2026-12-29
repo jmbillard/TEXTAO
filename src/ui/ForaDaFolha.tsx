@@ -29,11 +29,12 @@ export const usePaginasNaEscrita = () => !useMedia(SEM_PAGINAS);
     os dados do roteiro (.json, que fica no menu por decisão do usuário, 16/12/2026). */
 export type SaidaDaFolha = 'docx' | 'pdf' | 'lista' | 'json';
 
-/** A linha "Exportar" do "···" da escrita: um título de grupo e as quatro saídas. */
-export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao: Visao; exportar: (saida: SaidaDaFolha) => void }) {
+/** A linha "Exportar" do "···" da escrita e da revisão: um título de grupo e as quatro saídas. Sem `visao` (a revisão),
+    o .docx sai no padrão, com a lista de artes. */
+export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao?: Visao; exportar: (saida: SaidaDaFolha) => void }) {
   // 19/12/2026 ("muito texto nesse menu"): uma linha por item; o arquivo e o que ele leva ficam na dica
   const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; dica?: string }[] = [
-    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', dica: `${nome}.docx: igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
+    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', dica: visao ? `${nome}.docx: igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` : `${nome}.docx: padronizado, com a lista de artes no fim` },
     { saida: 'pdf', icone: 'imprimir', titulo: 'Imprimir ou salvar em PDF' },
     { saida: 'lista', icone: 'copiar', titulo: 'Copiar lista de artes' },
     { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', dica: `${nome}.json: os trechos, os tipos e a claquete, para outro programa` },

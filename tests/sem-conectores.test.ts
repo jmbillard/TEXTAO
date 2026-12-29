@@ -46,7 +46,8 @@ describe('os conectores como o navegador lê', () => {
 });
 
 describe('o ciclo do roteiro sem o Trello', () => {
-  const em = (dia: number, h: number, m: number) => new Date(2026, 10, dia, h, m).toISOString();
+  // em São Paulo (UTC-3), a hora das frases, seja qual for o fuso da máquina
+  const em = (dia: number, h: number, m: number) => new Date(Date.UTC(2026, 10, dia, h + 3, m)).toISOString();
   const c = cicloDoRoteiro({ chegouEm: em(26, 9, 40), enviadoEm: em(26, 11, 2), producao: { etapa: 'entregue', entradaEm: em(26, 11, 3), entregaEm: em(27, 16, 20) }, dataExibicao: '2026-12-20' }, '2026-11-28');
 
   it('com o Trello, o passo Produzindo diz "no Trello", como sempre', () => {

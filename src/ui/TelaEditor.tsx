@@ -41,6 +41,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
+import { ExportarNoMenu } from './ForaDaFolha';
 import { ancoraDoResumo, ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
@@ -81,6 +82,8 @@ import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { trocarAFolha } from './trocaDaFolha';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
+import { horaCurta } from '../modelo/prazo';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -575,7 +578,8 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
   // cortava o último cartão no pé; a mesma peça do Montar a pauta, grudada embaixo da barra do roteiro (72 px) e
   // parando acima da barra das contagens (34 px, fixa no pé) com a folga de sempre
   const lado = useRef<HTMLElement>(null);
-  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 46 });
+  // o pé é o rodapé das contagens: a lateral vai até ele, e o respiro do último cartão é o recuo dela (estilos.css)
+  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 34 });
   const arrastando = useRef(false);
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);
@@ -1747,15 +1751,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
             </button>
           )}
           {!larga && editor && <div className="menu-sep" />}
-          <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('docx')}>
-            <Selo nome="arquivo" /><span className="menu-texto"><strong>Roteiro em Word</strong><small>Padronizado, com a lista de artes no fim</small></span>
-          </button>
-          <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('json')}>
-            <Selo nome="baixar" /><span className="menu-texto"><strong>Dados (.json)</strong><small>Metadados, artes e o roteiro para reabrir</small></span>
-          </button>
-          <div className="menu-sep" />
-          <button role="menuitem" className="menu-item" onClick={() => exportarComo('lista')}><Selo nome="copiar" /><span className="menu-texto">Copiar lista de artes</span></button>
-          <button role="menuitem" className="menu-item" onClick={() => exportarComo('pdf')}><Selo nome="imprimir" /><span className="menu-texto">Imprimir ou salvar em PDF</span></button>
+          <ExportarNoMenu nome={nomeDoArquivo(meta)} exportar={(saida) => void exportarComo(saida)} />
         </div>
       )}
     </div>
@@ -2120,10 +2116,9 @@ const contarPalavras = (s: string) => (s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{
 const numero = (n: number) => n.toLocaleString('pt-BR');
 export const tamanhoLegivel = (b: number) => (b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
 const quandoSubiu = (iso: string) => {
-  const d = new Date(iso);
-  const hoje = new Date();
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === hoje.toDateString() ? `hoje às ${hora}` : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hora}`;
+  const dia = diaEmSaoPaulo(iso);
+  const hora = horaCurta(horaEmSaoPaulo(new Date(iso)));
+  return dia === diaEmSaoPaulo() ? `hoje às ${hora}` : `${dia.slice(8)}/${dia.slice(5, 7)} às ${hora}`;
 };
 /** Palavras por página de roteiro, para estimar quando o arquivo não diz. */
 const PALAVRAS_POR_PAGINA = 250;

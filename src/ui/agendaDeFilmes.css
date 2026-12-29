@@ -32,7 +32,9 @@
 
 /* por data: a semana da Agenda (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
    lugar quando a semana troca (ui/trocaDeSemana.ts) */
-.filmes-dias .coluna-corpo { min-height: 300px; }
+/* os sete dias na mesma altura, a do mais cheio */
+.filmes-dias { align-items: stretch; }
+.filmes-dias .coluna-corpo { flex: 1; min-height: 300px; }
 /* a busca (ui/ListaDeAchados.tsx, a mesma de Produções): no lugar da agenda; cada linha com a capa pequena, o título,
    a sessão, o dia e, na bolinha, se já passou, se passa hoje ou se vai passar */
 .agenda-filmes > .filmes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }

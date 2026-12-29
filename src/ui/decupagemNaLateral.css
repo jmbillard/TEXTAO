@@ -19,7 +19,7 @@
 /* a origem, na vista da edição: a da tabela da edição (mono, o "?" quando o roteiro cita mais de um arquivo) */
 .decupagem-tc-oque small.decupagem-tc-origem { font: 11px/1.5 var(--mono); letter-spacing: 0.02em; color: var(--tinta2); }
 .decupagem-tc-origem .decupagem-incerta { font: 700 12px/1 var(--mono); font-style: normal; color: var(--ultra); }
-.decupagem-vazia { margin: 4px 8px 8px; }
+.decupagem-vazia { margin: 4px 8px 8px -4px; } /* o texto começa onde o subtítulo do cartão começa */
 
 /* ---------- a folha que sobe (abaixo de 1000 px e no celular) ----------
    a moldura tem o tamanho da tela e não pega o toque; a CaixaQueSobe mora nela, presa embaixo (acima da área segura),

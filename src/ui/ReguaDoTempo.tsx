@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { afastarPinos } from '../modelo/afastarPinos';
 import { comoDuracao, type TempoDaChamada } from '../modelo/tempoDaChamada';
 import { TextoDaBolinha } from './TextoDaBolinha';
 import './reguaDoTempo.css';
@@ -52,18 +54,19 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
   const marcas: number[] = [];
   for (let m = 0; m <= escala; m += passo) marcas.push(m);
   // o pino de arte junto do limite cobriria o rótulo da duração: aí o rótulo sobe uma linha
-  const pinoNoLimite = alvo !== null && tempo.pinos.some((p) => p.tipo === 'arte' && Math.abs(p.t - alvo) / escala < PINO_JUNTO_DO_LIMITE);
+  const artes = tempo.pinos.filter((p) => p.tipo === 'arte');
+  // pelo lugar em que ele fica depois de afastado dos vizinhos, numa trilha de 260 px
+  const lugares = afastarPinos(artes.map((p) => p.t / escala), artes.map(() => 17 / 260), 1);
+  const pinoNoLimite = alvo !== null && lugares.some((x) => Math.abs(x - alvo / escala) < PINO_JUNTO_DO_LIMITE);
   return (
     <div className="regua-do-tempo" data-passou={passou || undefined} data-pino-no-limite={pinoNoLimite || undefined}>
-      <div className="regua-pinos" aria-hidden="true">
-        {tempo.pinos
-          .filter((p) => p.tipo === 'arte')
-          .map((p, i) => (
-            <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
-              <TextoDaBolinha texto={p.n ?? ''} />
-            </span>
-          ))}
-      </div>
+      <Pinos>
+        {artes.map((p, i) => (
+          <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
+            <TextoDaBolinha texto={p.n ?? ''} />
+          </span>
+        ))}
+      </Pinos>
       <div className="regua-trilho">
         {tempo.falas.map((f) => (
           <button
@@ -82,21 +85,24 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
           </span>
         )}
       </div>
-      <div className="regua-pinos baixo" aria-hidden="true">
-        {tempo.pinos
-          .filter((p) => p.tipo === 'tc')
-          .map((p, i) => (
-            <span key={`t${i}`} className="regua-pino tc" style={{ left: pct(p.t) }} title={p.titulo}>
-              <PinoDoTimecode />
+      {/* os TCs e a escala logo embaixo da trilha que medem */}
+      <div className="regua-pe" data-com-tc={tempo.pinos.some((p) => p.tipo === 'tc') || undefined}>
+        <Pinos baixo>
+          {tempo.pinos
+            .filter((p) => p.tipo === 'tc')
+            .map((p, i) => (
+              <span key={`t${i}`} className="regua-pino tc" style={{ left: pct(p.t) }} title={p.titulo}>
+                <PinoDoTimecode />
+              </span>
+            ))}
+        </Pinos>
+        <div className="regua-marcas" aria-hidden="true">
+          {marcas.map((m) => (
+            <span key={m} style={{ left: pct(m) }}>
+              {comoDuracao(m)}
             </span>
           ))}
-      </div>
-      <div className="regua-marcas" aria-hidden="true">
-        {marcas.map((m) => (
-          <span key={m} style={{ left: pct(m) }}>
-            {comoDuracao(m)}
-          </span>
-        ))}
+        </div>
       </div>
       <p className="regua-partes">
         <span>
@@ -112,6 +118,32 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
           </span>
         )}
       </p>
+    </div>
+  );
+}
+
+/** A fileira dos pinos: os que cairiam um em cima do outro se afastam (`translate`; o `left` segue sendo o do tempo). */
+function Pinos({ baixo = false, children }: { baixo?: boolean; children: ReactNode }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const afastar = () => {
+    const c = caixa.current;
+    if (!c || !c.clientWidth) return;
+    const pinos = [...c.children] as HTMLElement[];
+    // o lugar pelo tempo (o `style.left` em %), não o medido: no meio da transição o medido ainda é o de antes
+    const larguras = pinos.map((p) => p.offsetWidth);
+    const centros = pinos.map((p, i) => (parseFloat(p.style.left) / 100) * c.clientWidth + parseFloat(getComputedStyle(p).marginLeft) + larguras[i] / 2);
+    afastarPinos(centros, larguras, c.clientWidth).forEach((x, i) => (pinos[i].style.translate = `${(x - centros[i]).toFixed(2)}px 0`));
+  };
+  useLayoutEffect(afastar);
+  useLayoutEffect(() => {
+    if (!caixa.current || typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(afastar);
+    o.observe(caixa.current);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <div ref={caixa} className={`regua-pinos${baixo ? ' baixo' : ''}`} aria-hidden="true">
+      {children}
     </div>
   );
 }

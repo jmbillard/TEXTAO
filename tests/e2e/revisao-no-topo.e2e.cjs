@@ -190,12 +190,68 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const largura = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(largura <= 0, `${onde}: a página não rola para o lado (${largura})`);
 
+  // a gota da complexidade no meio da palavra, no rodapé
+  if (!celular) {
+    const gota = await p.evaluate(() => {
+      const meio = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      return meio(document.querySelector('.estatisticas .cx-card .cx-pe svg path')) - meio(document.querySelector('.estatisticas .cx-card b'));
+    });
+    assert.ok(Math.abs(gota) <= 1.2, `${onde}: a gota no meio da palavra (${gota}px)`);
+  }
+
+  // os três pontos no meio do botão
+  if (!celular) {
+    const pontos = await p.locator('#roteiro-mais').evaluate((b) => {
+      const meio = (r) => r.top + r.height / 2;
+      return meio(b.querySelector('span').getBoundingClientRect()) - meio(b.getBoundingClientRect());
+    });
+    assert.ok(Math.abs(pontos) <= 1, `${onde}: os pontos do "···" no meio do botão (${pontos}px)`);
+  }
+
+  // a barra do roteiro na coluna da barra do app (o último botão acaba onde o perfil acaba), e o voltar, o título e o
+  // salvo na mesma linha de base
+  if (!celular) {
+    const linha = await p.evaluate(() => {
+      const base = (el) => {
+        const no = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, (n) => (n.textContent.trim() ? 1 : 3)).nextNode();
+        const r = document.createRange();
+        r.selectNodeContents(no);
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = getComputedStyle(no.parentElement).font;
+        return r.getClientRects()[0].top + c.measureText('x').fontBoundingBoxAscent;
+      };
+      const q = (s) => document.querySelector(s);
+      return {
+        fim: q('.pagina.editor > .topo .topo-dir').lastElementChild.getBoundingClientRect().right - q('.pagina.editor > .barra-topo .perfil').getBoundingClientRect().right,
+        bases: ['.topo .aberto-voltar', '.topo .trilha strong', '.topo .marca-de-salvo'].map((s) => base(q(s))),
+      };
+    });
+    assert.ok(Math.abs(linha.fim) <= 0.5, `${onde}: a barra do roteiro acaba onde a do app acaba (${linha.fim}px)`);
+    assert.ok(Math.max(...linha.bases) - Math.min(...linha.bases) <= 1, `${onde}: o voltar, o título e o salvo na mesma linha (${linha.bases})`);
+  }
+
   // a lateral cabe na janela (o `useColunaQueCabe`): embaixo da barra do topo do app, o pé dela não passa da janela
   if (!celular) {
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(300);
     const pe = await p.evaluate(() => ({ base: document.querySelector('.lado').getBoundingClientRect().bottom, barra: document.querySelector('.estatisticas')?.getBoundingClientRect().top ?? innerHeight }));
-    assert.ok(pe.base <= pe.barra - 8, `${onde}: a lateral inteira à vista, acima da barra das contagens (${Math.round(pe.base)}, a barra em ${Math.round(pe.barra)})`);
+    assert.ok(pe.base <= pe.barra + 0.5, `${onde}: a lateral não passa da barra das contagens (${Math.round(pe.base)}, a barra em ${Math.round(pe.barra)})`);
+    // com a janela baixa, a lateral rola por dentro até o rodapé (sem tira de fundo cortando um cartão), e no fim dela o
+    // último cartão aparece inteiro
+    await p.setViewportSize({ width: 1440, height: 560 });
+    await p.waitForTimeout(400);
+    const baixa = await p.evaluate(() => {
+      const lado = document.querySelector('.lado');
+      const barra = document.querySelector('.estatisticas').getBoundingClientRect().top;
+      const rola = lado.scrollHeight > lado.clientHeight + 1;
+      lado.scrollTop = lado.scrollHeight;
+      return { rola, vao: barra - lado.getBoundingClientRect().bottom, ultimo: barra - lado.lastElementChild.getBoundingClientRect().bottom };
+    });
+    assert.ok(baixa.rola, `${onde}: com a janela baixa, a lateral rola`);
+    assert.ok(Math.abs(baixa.vao) <= 1, `${onde}: a lateral vai até o rodapé (${baixa.vao}px acima dele)`);
+    assert.ok(baixa.ultimo >= 8, `${onde}: o último cartão inteiro, com o vão (${baixa.ultimo}px)`);
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => window.scrollTo(0, 0));
   }
 
   // 2. o salvo na bolinha (no computador; no celular a barra fica só com o essencial)

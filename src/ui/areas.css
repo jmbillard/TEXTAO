@@ -48,7 +48,7 @@
 .trilha-passo { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; }
 .trilha-passo:first-child { margin-left: 0; }
 .trilha-ciclo i { width: 9px; height: 9px; border-radius: 50%; background: var(--regua-forte); flex: none; }
-.trilha-ciclo i.fora, .trilha-ciclo i.pulou { background: none; box-shadow: inset 0 0 0 1.2px var(--regua-forte); opacity: 0.7; width: 7px; height: 7px; }
+.trilha-ciclo i.fora, .trilha-ciclo i.pulou { background: none; box-shadow: inset 0 0 0 1.2px var(--regua-forte); opacity: 0.7; width: 7px; height: 7px; margin: 0 1px; }
 .trilha-ciclo i.feito { background: var(--tinta3); }
 .trilha-ciclo i.agora { background: var(--ultra); box-shadow: 0 0 0 3px var(--ultra-suave); }
 .trilha-ciclo u { width: 6px; height: 1.5px; background: var(--regua-forte); text-decoration: none; flex: none; }
@@ -63,6 +63,10 @@
 .estado-nome.e-corrigir { color: var(--falta); }
 .estado-nome.e-aprovado { color: var(--ok); }
 .passos-ciclo, .com-quem { font-size: 12px; line-height: 1.4; color: var(--tinta3); }
+/* o "·" antes de cada parte; o da primeira de cada linha cai no recorte: nenhum ponto sobra onde a linha quebra */
+.com-pontos { display: flex; flex-wrap: wrap; margin-left: -12px; clip-path: inset(0 0 0 12px); }
+.com-pontos > span { position: relative; padding-left: 12px; }
+.com-pontos > span::before { content: '·'; position: absolute; left: 4px; }
 .com-quem { color: var(--tinta2); }
 .passo-ciclo { white-space: nowrap; }
 .aviso-meus { margin: 8px 0 0; padding: 18px 20px; border-radius: 14px; background: var(--neutro); color: var(--tinta2); font-size: 14.5px; line-height: 1.55; max-width: 620px; }
@@ -97,7 +101,11 @@
   -webkit-mask-image: linear-gradient(to right, transparent, black var(--quadro-antes, 0px), black calc(100% - var(--quadro-depois, 0px)), transparent);
   mask-image: linear-gradient(to right, transparent, black var(--quadro-antes, 0px), black calc(100% - var(--quadro-depois, 0px)), transparent);
 }
-@media (min-width: 601px) and (max-width: 1099px) { .quadro-rolar { margin-inline: calc(-1 * var(--margem-do-logo)); padding-inline: var(--margem-do-logo); } }
+/* o quadro na coluna da barra do topo, em qualquer largura acima do celular */
+@media (min-width: 601px) {
+  .biblioteca.meus-roteiros.exibe-quadro { padding-inline: var(--margem-do-logo); }
+  .quadro-rolar { margin-inline: calc(-1 * var(--margem-do-logo)); padding-inline: var(--margem-do-logo); }
+}
 .quadro-meus { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 10px; min-width: 800px; align-items: start; }
 .coluna-meus { background: var(--neutro); border-radius: 12px; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 120px; }
 .coluna-meus h4 { margin: 0 4px 2px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); display: flex; justify-content: space-between; gap: 8px; }
@@ -109,11 +117,9 @@
 .coluna-vazia { padding: 0 4px; }
 
 /* por estado: a faixa do ciclo (quantos em cada estado; um toque mostra só aquele) e a lista agrupada */
-/* a faixa e a frase de ajuda (#238): um bloco só, a frase embaixo com espaço; nada por cima de nada, em nenhuma largura */
-.faixa-do-ciclo { display: flex; flex-direction: column; gap: 10px; }
-/* #638: a frase de ajuda não encosta no título do primeiro grupo */
-.faixa-do-ciclo:has(+ .grupo-estado) { margin-bottom: 20px; }
 .faixa-ciclo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; }
+/* #638: a faixa não encosta no título do primeiro grupo */
+.faixa-ciclo:has(+ .grupo-estado) { margin-bottom: 20px; }
 .seg-ciclo {
   border: 0; background: var(--papel); border-radius: 10px; padding: 10px 12px 9px; text-align: left; color: inherit;
   box-shadow: inset 0 0 0 1px var(--regua); display: flex; flex-direction: column; gap: 2px; min-width: 0; transition: box-shadow 0.12s var(--suave);
@@ -124,13 +130,14 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .seg-ciclo span { font-size: 12px; line-height: 1.3; color: var(--tinta2); overflow-wrap: break-word; }
 .seg-ciclo[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ultra); background: color-mix(in srgb, var(--ultra) 5%, var(--papel)); }
 .seg-ciclo[aria-pressed='true'] b { color: var(--ultra); }
-.faixa-nota { margin: 0; font-size: 12px; color: var(--tinta3); }
 .grupo-estado .dia-topo { margin-bottom: 0; }
+/* por dia: o primeiro dia à mesma distância do fio que as outras exibições (o respiro já é o do topo da lista) */
+.meus-roteiros .dias { margin-top: 0; }
 /* cada estado é uma lista própria: os 22px entre um dia e outro na Fila (`.dias`), e sem fio embaixo da última linha */
 .grupo-estado + .grupo-estado { margin-top: 22px; }
 .grupo-estado .linha-meu:last-child { border-bottom: 0; }
 .linhas-meus { list-style: none; margin: 0; padding: 0; }
-.linha-meu { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 11px 6px; border-bottom: 1px solid var(--regua); }
+.linha-meu { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--regua); }
 .linha-meu-quem { min-width: 0; }
 .linha-meu b { font: 600 14.5px var(--mono); overflow-wrap: anywhere; }
 .linha-meu small { display: block; font-size: 12.5px; color: var(--tinta2); }

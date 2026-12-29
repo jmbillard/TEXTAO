@@ -242,9 +242,9 @@ async function cicloNaLista(navegador, url, db) {
   assert.equal(await estadoDe(p, 'NOVELA7_CAP SP'), 'Em revisão');
   const passosDoChef = (await fichaDe(p, 'CHEF_FUTURO SP').locator('.passos-ciclo').innerText()).trim();
   // #436: este servidor não tem o Trello configurado (o envio foi arrumado no banco): o passo diz "na produção"
-  assert.match(passosDoChef, /^chegou \d+\/\d+, \d+h\d\d · na produção \d+\/\d+, \d+h\d\d$/);
+  assert.match(passosDoChef, /^chegou \d+\/\d+, \d+h(\d\d)?\nna produção \d+\/\d+, \d+h(\d\d)?$/);
   assert.equal((await fichaDe(p, 'CHEF_FUTURO SP').locator('.com-quem').innerText()).trim(), 'com Tânia Arruda', 'quem da arte está com o roteiro');
-  assert.match((await fichaDe(p, 'NOVELA7_CAP SP').locator('.passos-ciclo').innerText()).trim(), /^chegou \d+\/\d+, \d+h\d\d$/);
+  assert.match((await fichaDe(p, 'NOVELA7_CAP SP').locator('.passos-ciclo').innerText()).trim(), /^chegou \d+\/\d+, \d+h(\d\d)?$/);
   assert.equal(await fichaDe(p, 'NOVELA7_CAP SP').locator('.com-quem').count(), 0, 'na revisão, ninguém da arte');
   await capturar(p, '08-ciclo-na-lista-claro');
   console.log('ok: cada roteiro mostra o estado do ciclo, os passos com data e quem da arte está com ele');
@@ -253,7 +253,7 @@ async function cicloNaLista(navegador, url, db) {
   producao(db, 'prod-areas-chef', 'cardareaschef', { etapa: 'entregue', designers: ['Tânia Arruda'], entregaEm: new Date().toISOString(), claquete: 'CHEF_FUTURO SP' });
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await fichaDe(p, 'CHEF_FUTURO SP').locator('.estado-nome', { hasText: 'Entregue' }).waitFor();
-  assert.match((await fichaDe(p, 'CHEF_FUTURO SP').locator('.passos-ciclo').innerText()).trim(), / · entregue \d+\/\d+, \d+h\d\d$/);
+  assert.match((await fichaDe(p, 'CHEF_FUTURO SP').locator('.passos-ciclo').innerText()).trim(), /\nentregue \d+\/\d+, \d+h(\d\d)?$/);
   console.log('ok: a lista se atualiza sozinha quando o estado muda (Produzindo → Entregue)');
   await semRolagemDeLado(p, 'ciclo no computador');
   assert.deepEqual(erros, [], 'ciclo: erros na página');
@@ -296,6 +296,11 @@ async function tresExibicoes(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'sem escolha, a lista é por dia');
+  const vaoDoFio = () => p.evaluate(() => Math.round(document.querySelector('.dias, .quadro-rolar, .faixa-ciclo').getBoundingClientRect().top - document.querySelector('.lista-meus-topo').getBoundingClientRect().bottom));
+  const vaos = { dia: await vaoDoFio() };
+  // os passos pulados não encurtam a trilha
+  const trilhas = await p.locator('.ficha .trilha-ciclo').evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().width)));
+  assert.equal(new Set(trilhas).size, 1, `as trilhas na mesma largura (${trilhas})`);
   // a regra do ícone (#231): a não escolhida só com o ícone, o nome no title e no aria-label
   assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', '', '']);
   assert.deepEqual(await p.locator('.exibir button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-dica')])), [['por dia', 'por dia'], ['quadro', 'quadro'], ['por estado', 'por estado']]);
@@ -313,13 +318,19 @@ async function tresExibicoes(navegador, url) {
   assert.deepEqual(await cartoesDa(p, 'Em revisão'), ['NOVELA7_CAP SP']);
   assert.deepEqual(await cartoesDa(p, 'Entregue'), ['CHEF_FUTURO SP']);
   assert.deepEqual(await cartoesDa(p, 'Produzindo'), []);
-  assert.match(await coluna(p, 'Entregue').locator('.cartao-meu').innerText(), /2 artes · edição: Bruno Regis/);
+  assert.match(await coluna(p, 'Entregue').locator('.cartao-meu').innerText(), /2 artes\s+edição: Bruno Regis/);
   assert.match(await coluna(p, 'Entregue').locator('.com-quem').innerText(), /com Tânia Arruda/);
   assert.deepEqual(await cartoesDa(p, 'Escrevendo'), []);
   assert.deepEqual(await cartoesDa(p, 'Em aprovação'), []);
   await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
+  vaos.quadro = await vaoDoFio();
+  const bordas = await p.evaluate(() => [
+    document.querySelector('.barra-topo .bib-marca').getBoundingClientRect().left - document.querySelector('.coluna-meus').getBoundingClientRect().left,
+    document.querySelector('.barra-topo .perfil').getBoundingClientRect().right - document.querySelector('.lista-meus-topo').getBoundingClientRect().right,
+  ]);
+  assert.ok(bordas.every((d) => Math.abs(d) <= 0.5), `o quadro na coluna da barra do topo (${bordas})`);
   await capturar(p, '10-exibir-em-quadro-claro');
   console.log('ok: o quadro tem uma coluna por estado do ciclo, e a escolha fica guardada');
 
@@ -329,10 +340,14 @@ async function tresExibicoes(navegador, url) {
   assert.deepEqual(await faixa(), { escrevendo: '0', aprovacao: '0', corrigir: '0', aprovado: '0', revisao: '1', produzindo: '0', entregue: '1', exibido: '0' });
   assert.deepEqual(await p.locator('.grupo-estado').evaluateAll((g) => g.map((x) => x.dataset.estado)), ['revisao', 'entregue']);
   assert.deepEqual((await p.locator('.grupo-estado[data-estado="entregue"] .linha-meu b').allInnerTexts()).map((t) => t.trim()), ['CHEF_FUTURO SP']);
-  assert.match(await p.locator('.grupo-estado[data-estado="revisao"] .linha-meu-dia').innerText(), /^\p{L}{3}, \d+\/\d+$/u);
+  assert.match(await p.locator('.grupo-estado[data-estado="revisao"] .linha-meu-dia').innerText(), /^\p{L}{3}, \d\d\/\d\d$/u);
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.deepEqual(await p.locator('.grupo-estado').evaluateAll((g) => g.map((x) => x.dataset.estado)), ['entregue']);
+  const comecos = await p.evaluate(() => ['.fila-titulo', '.grupo-estado .dia-topo h3', '.linha-meu b'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
+  assert.equal(new Set(comecos).size, 1, `o título, o grupo e a linha começam juntos (${comecos})`);
   await capturar(p, '11-exibir-por-estado-claro');
+  vaos.estado = await vaoDoFio();
+  assert.equal(new Set(Object.values(vaos)).size, 1, `o mesmo vão entre o fio e a lista nas três exibições (${JSON.stringify(vaos)})`);
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.equal(await p.locator('.grupo-estado').count(), 2, 'o segundo toque mostra todos de novo');
   console.log('ok: por estado, a faixa conta cada estado, a lista vem agrupada e um toque mostra só um estado');
@@ -667,15 +682,13 @@ async function comFilmes(navegador, url, opcoes, estado) {
 
 /* ---------- a faixa dos estados e o topo das áreas (#238) ---------- */
 
-/** A faixa dos estados (por estado) sem nada por cima de nada: os estados entre si e dentro da faixa, a frase de ajuda
-    embaixo dela, os rótulos inteiros. */
+/** A faixa dos estados (por estado) sem nada por cima de nada: os estados entre si e dentro da faixa, os rótulos inteiros. */
 const naFaixa = (p) =>
   sobreposicoes(p, [
-    { onde: 'faixa e frase', filhos: '.faixa-do-ciclo' },
     { onde: 'faixa e lista', filhos: '.meus-roteiros' },
     { onde: 'estados', bloco: '.faixa-ciclo', itens: ':scope > .seg-ciclo' },
     { onde: 'número e rótulo', bloco: '.seg-ciclo', itens: ':scope > *' },
-    { onde: 'rótulos', inteiros: '.seg-ciclo > span, .seg-ciclo > b, .faixa-nota' },
+    { onde: 'rótulos', inteiros: '.seg-ciclo > span, .seg-ciclo > b' },
   ]);
 
 /** No Redator e no Editor, em todos os tamanhos e nos dois temas: a faixa sem sobreposição e sem corte; os caminhos
