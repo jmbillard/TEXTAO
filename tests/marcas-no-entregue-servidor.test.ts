@@ -178,6 +178,21 @@ describe('a complexidade e o uso de IA na Produção Entregue', () => {
     expect(((await (await como('ana@empresa.com')('/api/inicio')).json()) as { mudou: string[] }).mudou).toEqual([jogo]);
   });
 
+  it('o Produtor da edição é recusado na Entregue, pelo card aberto, e nada muda nem vai ao acervo', async () => {
+    const { marcar, db, como, aberta, colunas, levado, estado, pedidosAoTrello } = await preparado();
+    darPapel(db, 'pia@empresa.com', 'produtor-edicao', 'Pia Produtora');
+    const antes = { colunas: colunas(), artes: (await aberta()).artesDoCard };
+    for (const [marca, nivel] of [['fogo', 3], ['ia', 2]] as const) {
+      const r = await marcar(marca, 'PLACAR', nivel, como('pia@empresa.com'));
+      expect([marca, r.status, r.corpo.erro]).toEqual([marca, 403, expect.stringMatching(/atribuir arte/)]);
+    }
+    await levado();
+    expect(colunas()).toEqual(antes.colunas);
+    expect((await aberta()).artesDoCard).toEqual(antes.artes);
+    expect(estado.patches).toEqual([]);
+    expect(pedidosAoTrello).toEqual([]);
+  });
+
   /* quem, com que papel, e o que a rota responde; igual na Entrada, em produção e na Entregue */
   const QUEM: [quem: string, email: string, papel: string | null, pracas: string | null, status: number, assina?: string][] = [
     ['o designer do card', 'ana@empresa.com', null, null, 200, 'Ana Souza'],

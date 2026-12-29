@@ -203,9 +203,13 @@ export function trocarComTransicao(trocar: () => void, depois?: () => void) {
     flushSync(trocar);
     depois?.();
   };
-  const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (f: () => void) => unknown });
-  if (doc?.startViewTransition && !semMovimento()) doc.startViewTransition(feito);
-  else feito();
+  const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<unknown>; finished: Promise<unknown> } });
+  if (!doc?.startViewTransition || semMovimento()) return feito();
+  const { ready, finished } = doc.startViewTransition(feito);
+  // a troca seguinte pula esta (#653): as duas promessas rejeitam e não podem virar erro solto. O erro de dentro da
+  // troca segue aparecendo, pelo `updateCallbackDone`, que fica sem tratar de propósito
+  ready.catch(() => {});
+  finished.catch(() => {});
 }
 
 /** A versão de celular: até 600px de largura (o mesmo corte das regras de tela em estilos.css). */
