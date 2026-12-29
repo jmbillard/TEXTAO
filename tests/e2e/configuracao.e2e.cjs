@@ -1228,7 +1228,7 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, 'o Tema sem título');
     assert.equal(await painel.locator('.perfil-link small').count(), 0, 'os caminhos sem descrição');
     assert.equal(await painel.getByText(/conta da empresa|fora das áreas|correção de grafia/i).count(), 0, 'sem a frase da conta, o "Fora das áreas" e a Correção de grafia');
-    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
+    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => !/^(Tour desta tela|Atalhos)/.test(t)), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
     // com novidade nas Pessoas, a "Configuração" do menu abre nelas (02e14816), e as Preferências ficam a um clique

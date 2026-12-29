@@ -1293,9 +1293,9 @@ async function semTelaSemFuncao(navegador, url) {
     await p.waitForSelector('.perfil-painel');
     const itens = await p.locator('.perfil-painel .perfil-link').allInnerTexts();
     for (const t of itens) assert.doesNotMatch(t, /Duplicadas|Correção de grafia/, `${quem}: o menu do perfil`);
-    const seguem = itens.filter((t) => !/Tour desta tela/.test(t));
+    const seguem = itens.filter((t) => !/Tour desta tela|Atalhos/.test(t));
     for (let i = 0; i < seguem.length; i++) {
-      await p.locator('.perfil-painel .perfil-link:not([data-tour="desta-tela"])').nth(i).click();
+      await p.locator('.perfil-painel .perfil-link:not([data-tour])').nth(i).click();
       await p.waitForLoadState('networkidle').catch(() => {});
       await p.waitForTimeout(600);
       assert.equal(await p.locator(vazia).count(), 0, `${quem}: o link "${seguem[i].split('\n')[0]}" do menu leva a uma tela vazia`);
