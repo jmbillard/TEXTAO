@@ -99,6 +99,53 @@ const unhas = (p) =>
 /** Os textos das claquetes do bloco de um editor no dia aberto. */
 const doEditor = (p, nome) => textos(p.locator(`.pauta-dia-aberto .pauta-turno-editor[data-editor="${nome}"] .pauta-texto`));
 
+/** Perto da borda da janela, a claquete que a pessoa não levou não rola a página nem vai para ninguém, no mouse e no dedo. */
+async function soltaSemLevar(navegador, url) {
+  const falhas = [];
+  for (const [tipo, opcoes] of [
+    ['mouse', { viewport: { width: 1440, height: 700 } }],
+    ['dedo', { viewport: { width: 834, height: 1112 }, hasTouch: true, isMobile: true }],
+  ]) {
+    const { ctx, p, erros } = await abrir(navegador, url, opcoes);
+    const lista = p.locator('.pauta-para-escalar .coluna-claquete');
+    await lista.first().waitFor();
+    // folga em volta, para a alça chegar às duas bordas
+    await p.addStyleTag({ content: 'body { padding-block: 1300px !important; }' });
+    await p.waitForTimeout(900);
+    const antes = await textos(lista.locator('.mono'));
+    const gravou = [];
+    p.on('request', (r) => r.method() !== 'GET' && /pauta/.test(r.url()) && gravou.push(r.url()));
+    const cdp = await ctx.newCDPSession(p);
+    const alca = lista.filter({ hasText: SHOW }).locator('.arrasto-alca').first();
+    const meio = async () => { const b = await alca.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    for (const [borda, y] of [['cima', 50], ['baixo', opcoes.viewport.height - 40]])
+      for (const ms of [100, 600]) {
+        await p.evaluate((dy) => scrollBy({ top: dy, behavior: 'instant' }), (await meio()).y - y);
+        await p.waitForTimeout(300);
+        const a = await meio();
+        if (!(await p.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.arrasto-alca'), a))) continue;
+        const mandar = (acao, x) =>
+          tipo === 'dedo'
+            ? cdp.send('Input.dispatchTouchEvent', { type: { desce: 'touchStart', anda: 'touchMove', sobe: 'touchEnd' }[acao], touchPoints: acao === 'sobe' ? [] : [{ x, y: a.y }] })
+            : cdp.send('Input.dispatchMouseEvent', { type: { desce: 'mousePressed', anda: 'mouseMoved', sobe: 'mouseReleased' }[acao], x, y: a.y, button: 'left', buttons: acao === 'sobe' ? 0 : 1, clickCount: 1 });
+        const parada = await p.evaluate(() => scrollY);
+        await mandar('desce', a.x);
+        await mandar('anda', a.x + 3);
+        await p.waitForTimeout(ms);
+        const rolou = (await p.evaluate(() => scrollY)) - parada;
+        await mandar('sobe', a.x + 3);
+        await p.waitForTimeout(400);
+        const avisos = await p.locator('.avisos .aviso').allInnerTexts();
+        if (rolou || gravou.length || avisos.length || (await textos(lista.locator('.mono'))).join() !== antes.join()) falhas.push(`${tipo}, borda de ${borda}, ${ms} ms: rolou ${rolou}, gravou ${gravou.length}, aviso "${avisos}"`);
+        gravou.length = 0;
+      }
+    assert.deepEqual(erros, [], 'sem erro na página');
+    await ctx.close();
+  }
+  assert.deepEqual(falhas, [], 'solta sem levar, a claquete do "para escalar" fica onde está');
+  console.log('ok: no "para escalar", a claquete solta sem levar fica onde está, no mouse e no dedo');
+}
+
 async function noComputador(navegador, url, api) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
   const lista = p.locator('.pauta-para-escalar');
@@ -747,6 +794,7 @@ async function principal() {
   try {
     await quemNaoMonta(navegador, s.url);
     await noCelular(navegador, s.url);
+    await soltaSemLevar(navegador, s.url);
     await noComputador(navegador, s.url, s.api);
     await codigoDasVersoes(navegador, s.url, s.db);
     await comOServidorLento(navegador, s.url, s.api, s.db);

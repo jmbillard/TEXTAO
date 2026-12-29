@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SUAVE } from './cena';
+import { criarLevada } from './levarOCard';
 import { DURACAO_VAGA } from './vagas';
 import { semMovimento } from './util';
 
@@ -7,8 +8,9 @@ import { semMovimento } from './util';
    do navegador não funciona no tablet). No mouse, o item inteiro arrasta (depois de andar uns pixels, para o clique
    continuar clique); no dedo, só a alça (⠿), que não rola a página, e o resto do item rola como sempre.
    Cada item arrastável chama `iniciar(item)` no onPointerDown; cada lugar que recebe tem `data-solta="tipo:id"` (a
-   demanda, "demanda:posicao:id"). Perto da borda da janela, a página rola sozinha, e vale o lugar que ficou embaixo do
-   ponteiro parado; Esc cancela. Solto onde não pode, o item volta deslizando para o lugar dele, e `recusa` diz por quê.
+   demanda, "demanda:posicao:id"). Levado na direção da borda da janela, a página rola sozinha, e vale o lugar que ficou
+   embaixo do ponteiro parado; solto onde subiu, ou sobre o que a tela pôs embaixo dele, nada muda (`levarOCard.ts`). Esc
+   cancela. Solto onde não pode, o item volta deslizando para o lugar dele, e `recusa` diz por quê.
    No item com `data-arrasta`, o mouse arrasta também por um botão (a pílula da pessoa: o clique abre o balão). */
 
 /** O item arrastado; 'producao' é uma claquete da lista das Produções (#199), pela chave. */
@@ -86,6 +88,8 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
       let lugar: { valor: string; lugar: LugarDeSoltar } | null = null;
       let ultimo = { x: e.clientX, y: e.clientY };
       let quadro = 0;
+      const sob = (p: { x: number; y: number }) => document.elementFromPoint(p.x, p.y)?.closest<HTMLElement>('[data-solta]')?.dataset.solta ?? '';
+      const levada = criarLevada({ subiuEm: inicio, lugar: sob(inicio), area: { cima: 0, baixo: innerHeight, esquerda: 0, direita: innerWidth }, sob });
       if (naAlca) e.preventDefault();
 
       const comecar = () => {
@@ -99,17 +103,28 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         document.body.classList.add('arrastando');
         setArrastado(item);
         setRecusado('');
-        window.addEventListener('scroll', olhar, { passive: true });
+        window.addEventListener('scroll', rolou, { capture: true, passive: true });
+        window.addEventListener('wheel', levada.girouARoda, { capture: true, passive: true });
         const rolar = () => {
-          const passo = ultimo.y < BORDA ? -14 : ultimo.y > innerHeight - BORDA ? 14 : 0;
+          const passo = ultimo.y < BORDA && levada.rumoA('cima') ? -14 : ultimo.y > innerHeight - BORDA && levada.rumoA('baixo') ? 14 : 0;
+          const antes = scrollY;
           if (passo) window.scrollBy(0, passo);
+          if (scrollY !== antes) {
+            levada.rolouPelaBorda();
+            olhar();
+          }
           quadro = requestAnimationFrame(rolar);
         };
         quadro = requestAnimationFrame(rolar);
       };
-      /** o lugar embaixo do ponteiro: quando ele anda e quando a página rola com ele parado */
+      const rolou = () => {
+        if (levada.rolou()) olhar();
+      };
+      /** o lugar até onde a pessoa levou o item: quando o ponteiro anda e quando a página rola com ele parado */
       const olhar = () => {
-        const valor = document.elementFromPoint(ultimo.x, ultimo.y)?.closest<HTMLElement>('[data-solta]')?.dataset.solta ?? '';
+        const noMesmoPonto = levada.noMesmoPonto(ultimo);
+        if (!levada.foi(ultimo) && !noMesmoPonto) return;
+        const valor = noMesmoPonto ? '' : sob(ultimo);
         const l = valor ? lerLugar(valor) : null;
         lugar = l && regras.current.aceita(item, l) ? { valor, lugar: l } : null;
         setSobre(lugar?.valor ?? '');
@@ -127,13 +142,15 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         olhar();
       };
       const fim = (soltou: boolean) => {
-        // solto no meio da rolagem, vale quem está embaixo do ponteiro agora
         if (soltou && comecou) olhar();
+        // o lugar que saiu da tela no meio do arrasto não recebe
+        if (lugar && !document.querySelector(`[data-solta="${CSS.escape(lugar.valor)}"]`)) lugar = null;
         window.removeEventListener('pointermove', mover);
         window.removeEventListener('pointerup', solto);
         window.removeEventListener('pointercancel', cancelado);
         window.removeEventListener('keydown', esc, true);
-        window.removeEventListener('scroll', olhar);
+        window.removeEventListener('scroll', rolou, { capture: true });
+        window.removeEventListener('wheel', levada.girouARoda, { capture: true });
         cancelAnimationFrame(quadro);
         const naMao = fantasma?.getBoundingClientRect();
         fantasma?.remove();
@@ -151,7 +168,7 @@ export function useArrastar(aceita: (item: ItemArrastado, lugar: LugarDeSoltar) 
         // antes de o cartão começar a voltar: daí em diante, é ele que está embaixo do ponteiro
         const embaixo = document.elementFromPoint(ultimo.x, ultimo.y);
         voltarAoLugar(origem, naMao);
-        if (soltou) setRecusado(regras.current.recusa(item, embaixo));
+        if (soltou && !levada.noMesmoPonto(ultimo)) setRecusado(regras.current.recusa(item, embaixo));
       };
       const solto = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(true);
       const cancelado = (ev: PointerEvent) => ev.pointerId === e.pointerId && fim(false);

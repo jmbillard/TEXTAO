@@ -1,6 +1,6 @@
 /* Quem levou o item no ar: a pessoa ou a tela. Só muda de lugar o que a pessoa levou, pelo ponteiro ou pela rolagem que
    ela pediu (o item encostado na borda, a roda do mouse). O lugar que chega sozinho embaixo do ponteiro parado (o Tempo
-   real, a vaga abrindo) não conta. Vale no dedo, na caneta e no mouse. */
+   real, a vaga abrindo) não conta. Vale no dedo, na caneta e no mouse, no quadro das Produções e no `useArrastar`. */
 import type { Ponto } from './miraDoArrasto';
 
 /** Quanto o ponteiro anda para ser a pessoa levando o item: na direção da borda, ou depois que a tela mudou embaixo (px). */

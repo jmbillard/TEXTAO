@@ -82,6 +82,7 @@ A checklist vai inteira no briefing de cada ticket que mexer no Montar a pauta. 
 - [x] O horário fica sozinho à direita, com o relógio, e termina na borda direita do card da claquete.
 - [x] A ilha fica embaixo do nome; a ocupada diz "ocupada: Nome" na mesma linha.
 - [x] A claquete é um card com a alça e o "Mover para…"; as infos ficam dentro dele.
+- [ ] Só muda de editor ou de ordem a claquete que a pessoa levou, com o dedo e com o mouse. Solta a até 10 px de onde subiu, nada muda, e a página só rola quando ela foi levada na direção da borda (a mesma regra do arrasto das Produções, 29/12/2026).
 - [x] Embaixo da claquete não se repete a atração nem a data; "sem data" continua à vista.
 - [x] A info e o aviso compridos aparecem inteiros, e cada um tem o "×" na ponta.
 - [x] Apagar uma info, um aviso ou uma posição mostra o "Desfazer".
