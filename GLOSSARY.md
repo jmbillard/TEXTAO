@@ -601,7 +601,7 @@ no item inteiro; o card de quem está ausente hoje diz isso. O número "sem desi
 designer" ligado (#573). **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o turno com as horas, a
 troca e o plantão valendo; a folga, as férias), com o **trabalho** de cada uma (#573, no lugar do "em andamento" do
 #274: os cards **na Entrada** à parte dos **produzindo**, as atrasadas, a conta das artes, "2 de 5 artes", e a barrinha
-das Produções); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
+da carga, na mesma escala para todos: a mais comprida é a de quem tem mais cards, #645); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
 **total da equipe**, com cada card uma vez (o dividido também), que fecha com o "produzindo" do Panorama. Quem está
 ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
 sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão do "+" dos designers do card aberto,

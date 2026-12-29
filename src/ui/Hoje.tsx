@@ -305,8 +305,8 @@ function comQuem(t: PessoaDaEquipe['trabalho']): string {
 
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
     (de folga, na cor do atraso) com quem ela divide cards, e a carga, a mesma peça da cabeça dos grupos das
-    Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). */
-export function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
+    Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). A barrinha dela vai na `escala` da equipe. */
+export function PessoaNaEquipe({ p, escala }: { p: PessoaDaEquipe; escala: number }) {
   const fora = foraHoje(p.hoje);
   const com = comQuem(p.trabalho);
   return (
@@ -322,7 +322,7 @@ export function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
           {com && <span className="hoje-pessoa-com">· {com}</span>}
         </small>
       </span>
-      <CargaNaBarra carga={p.carga} trabalho={p.trabalho} />
+      <CargaNaBarra carga={p.carga} escala={escala} trabalho={p.trabalho} />
     </div>
   );
 }
@@ -891,6 +891,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   // os do Produtor do design (#274)
   const equipe = lido?.equipe ?? [];
+  // a escala das barrinhas é a da equipe inteira, a mesma com a busca ligada
+  const maiorCarga = Math.max(0, ...equipe.map((p) => p.carga.andamento));
   const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
   const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
   /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está de folga. */
@@ -1354,7 +1356,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           )}
           <ul className="hoje-lista">
             <Vagas itens={daEquipe} chave={(p) => p.email} como="li" vazio={!lido ? null : !contouAEquipe ? naoContou : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>ninguém na escala da arte</Vazio>}>
-              {(p) => <PessoaNaEquipe p={p} />}
+              {(p) => <PessoaNaEquipe p={p} escala={maiorCarga} />}
             </Vagas>
           </ul>
         </GrupoDoHoje>

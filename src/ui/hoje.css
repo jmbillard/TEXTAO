@@ -165,6 +165,8 @@
 .hoje-pessoa[data-ausente] .hoje-pessoa-dia { color: var(--falta); }
 .hoje-pessoa[data-ausente] .hoje-pessoa-com { color: var(--tinta3); }
 .hoje-pessoa .prod-carga { grid-column: 2; margin-left: 0; flex-wrap: wrap; white-space: normal; }
+/* a barrinha encostada à direita: as de todas as pessoas começam no mesmo ponto */
+.hoje-pessoa .prod-barra { margin-left: auto; }
 .prod-card.item > .prod-acoes .hoje-atribuir { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 700px) {
   .hoje-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
