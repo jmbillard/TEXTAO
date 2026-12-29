@@ -47,6 +47,18 @@ describe('quem levou o item', () => {
     expect(levada.foi({ x: 52, y: 182 })).toBe(true);
   });
 
+  it('a coluna que as vagas do arrasto tiraram e devolveram vale quando elas assentam', () => {
+    const { tela, levada } = naTela();
+    expect(levada.foi({ x: 50, y: 204 })).toBe(true);
+    // a vaga de origem fecha, a coluna sai de baixo do ponteiro, ele anda, e ela volta
+    tela.corte = 260;
+    expect(levada.foi({ x: 50, y: 230 })).toBe(true);
+    tela.corte = 200;
+    expect(levada.foi({ x: 50, y: 230 })).toBe(false);
+    levada.assentou();
+    expect(levada.foi({ x: 50, y: 230 })).toBe(true);
+  });
+
   it('o mesmo ponto é até 10 px de onde o item subiu', () => {
     const { levada } = naTela();
     expect(levada.noMesmoPonto({ x: 56, y: 186 })).toBe(true);

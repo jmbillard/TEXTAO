@@ -39,6 +39,8 @@ import './quadroDasProducoes.css';
 const TOQUE_LONGO = 400;
 /** Quanto o card no ar fica sobre a coluna recolhida antes de ela abrir (ms). */
 const ABRE_NO_ARRASTO = 350;
+/** O maior vão entre os cards da coluna (o `--vaga-gap` do Kanban, px). */
+const VAO_DOS_CARDS = 12;
 const NO_CELULAR_EM_PE = '(max-width: 600px) and (orientation: portrait)';
 
 export interface PropsDoQuadro {
@@ -591,6 +593,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     let subiu = false;
     let voando: NoAr | null = null;
     let ultimo = { x: x0, y: y0 };
+    let assentar: ReturnType<typeof setTimeout> | undefined;
     const travaToque = (ev: TouchEvent) => ev.preventDefault();
     const pegou = { x: x0 - r.left, y: y0 - r.top };
     const daCasa = embaixo(x0, r.top + r.height / 2, c);
@@ -623,6 +626,26 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             },
           })
         : null;
+    /* Com as colunas empilhadas, a que o card deixou fica da altura que tinha até ele ser solto: se ela encolhesse com a
+       vaga que fecha, a de baixo sairia de baixo do ponteiro. */
+    const alturas = new Map<string, number>();
+    const seguras = new Set<HTMLElement>();
+    const segurarAColuna = (k: string) => {
+      const col = quadro.current?.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(k)}"]`);
+      if (!col || eixo === 'x') return;
+      const parada = alturas.get(k);
+      // a altura de agora só serve à coluna que apareceu com o card no ar: nas outras, as vagas ainda abrem e fecham
+      const chegada = k === de ? null : col.querySelector('.quadro-lugar[data-chegada]');
+      col.style.minHeight = `${parada === undefined ? col.offsetHeight : parada + (chegada ? chegada.scrollHeight + VAO_DOS_CARDS : 0)}px`;
+      seguras.add(col);
+    };
+    const largarAsColunas = () => {
+      for (const col of seguras) {
+        const segura = col.offsetHeight;
+        col.style.minHeight = '';
+        if (!semMovimento()) col.animate([{ minHeight: `${segura}px` }, { minHeight: `${col.offsetHeight}px` }], { duration: DURACAO_VAGA, easing: SUAVE });
+      }
+    };
     const aRoda = () => subiu && levada.girouARoda();
     const aoRolar = () => {
       if (!subiu) return;
@@ -632,6 +655,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     };
     const subir = () => {
       subiu = true;
+      for (const col of quadro.current?.querySelectorAll<HTMLElement>('.quadro-coluna[data-alvo]') ?? []) alturas.set(col.dataset.alvo!, col.offsetHeight);
       document.documentElement.classList.add(toque ? 'quadro-arrastando-toque' : 'quadro-arrastando');
       getSelection()?.removeAllRanges();
     };
@@ -647,8 +671,17 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         Object.assign(fantasmaNoAr.current.style, { left: `${novo.x - novo.dx}px`, top: `${novo.y - novo.dy}px` });
         return;
       }
+      if (voando?.sobre && voando.sobre.k !== novo.sobre?.k) segurarAColuna(voando.sobre.k);
       voando = novo;
       setNoAr(novo);
+      // fora das colunas, a que as vagas deste arrasto tiraram de baixo do ponteiro volta a valer quando elas assentam
+      clearTimeout(assentar);
+      assentar = setTimeout(() => {
+        if (vaga) return;
+        levada.assentou();
+        if (mira) mira.rolou();
+        else atualizar();
+      }, DURACAO_VAGA + 40);
     };
     const segurou = toque
       ? setTimeout(() => {
@@ -692,6 +725,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const largar = () => {
       clearTimeout(segurou);
       clearInterval(rolar);
+      clearTimeout(assentar);
       travado.current = false;
       alvo.removeEventListener('touchmove', travaToque);
       removeEventListener('pointermove', mover);
@@ -701,6 +735,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       removeEventListener('scroll', aoRolar, true);
       removeEventListener('wheel', aRoda, true);
       mira?.fim();
+      largarAsColunas();
       subiu = false;
       document.documentElement.classList.remove('quadro-arrastando', 'quadro-arrastando-toque');
       setNoAr(null);

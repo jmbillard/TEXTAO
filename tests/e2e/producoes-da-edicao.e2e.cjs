@@ -851,6 +851,61 @@ async function oEscorregao(navegador, url, api) {
   console.log('ok: um escorregão perto da borda não rola a tela nem muda o card, no pé, no topo e dos lados');
 }
 
+/** A Entregue recolhida, na Lista e no Kanban: o card levado até ela vai para ela, rápido ou parado ali. A coluna acesa no
+    instante de soltar é sempre onde o card cai. */
+async function aEntregueRecolhida(navegador, url, api) {
+  await emCadaFila(navegador, url, api, async ({ p, tipo, original, fila, ponto, escritas, caso, outraPessoa }) => {
+    const entregue = COLUNA('entregue');
+    const recolher = async () => {
+      if ((await coluna(p, 'entregue').getAttribute('data-recolhida')) === null) await coluna(p, 'entregue').locator('.quadro-coluna-nome').click();
+      await p.waitForTimeout(500);
+    };
+    const acesa = () => p.evaluate(() => document.querySelector('.quadro-coluna[data-sobre]')?.dataset.alvo?.split('/').pop() ?? '');
+    const alvoEm = (altura) => p.evaluate(([c, altura]) => { const b = document.querySelector(c).getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height * altura; return { x, y, aVista: !!document.elementFromPoint(x, y)?.closest(c) }; }, [entregue, altura]);
+    const levar = async (nome, de, [passos, parado], altura) => {
+      await recolher();
+      await coluna(p, 'produzindo').evaluate((c) => c.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(400);
+      const a = await ponto(nome);
+      const alvo = await alvoEm(altura);
+      const comoFoi = `${nome}, da ${de} à Entregue recolhida (${altura} da altura), ${passos} passos e ${parado} ms parado`;
+      assert.ok(alvo.aVista, `${comoFoi}: a Entregue fora da tela`);
+      escritas.length = 0;
+      const d = await ponteiroPeloCdp(p, tipo);
+      await d.levantar(a.x, a.y);
+      await d.andar(alvo.x, alvo.y, passos);
+      if (de === 'entrada') {
+        // a vaga que abre na Produzindo desce a Entregue: a mão corrige para onde ela foi
+        await p.waitForTimeout(400);
+        const { x, y } = await alvoEm(altura);
+        await d.andar(x, y, 4);
+      }
+      if (parado) await p.waitForTimeout(parado);
+      const aoSoltar = await acesa();
+      await d.soltar();
+      const foi = escritas.some((c) => /editada|etapa/.test(c));
+      if (parado) caso(await naColuna(p, aoSoltar || de).then((l) => l.includes(nome) || (aoSoltar === 'entregue' && foi)), `${comoFoi}: acesa "${aoSoltar}", e o card não caiu nela`);
+      await abrirAEntregue(p);
+      const chegou = (await naColuna(p, 'entregue')).includes(nome);
+      caso(foi && chegou, `${comoFoi}: não foi (acesa ao soltar: "${aoSoltar}")`);
+      if (!foi) return;
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click({ timeout: 5000 });
+      await p.waitForFunction(([c, n]) => ![...document.querySelectorAll(`${c} .prod-claquete-texto`)].some((e) => !e.closest('.saindo') && e.textContent.trim() === n), [entregue, nome], { timeout: 10000 });
+    };
+    // alta, para a Entrada, a Produzindo e a Entregue caberem juntas
+    await p.setViewportSize({ width: original.width, height: 1700 });
+    const antes = await fila();
+    for (const ritmo of [[4, 0], [15, 0], [15, 600]]) for (const altura of [0.5, 0.85]) await levar(antes.at(-1), 'produzindo', ritmo, altura);
+    await levar(antes[0], 'produzindo', [15, 600], 0.5);
+    // da Entrada, passando por cima da Produzindo
+    const daEntrada = antes.find((nome) => nome.startsWith('Prosa A'));
+    await outraPessoa([daEntrada], 'entrada');
+    for (const ritmo of [[6, 0], [20, 600]]) await levar(daEntrada, 'entrada', ritmo, 0.5);
+    await outraPessoa([daEntrada], 'produzindo');
+  }, { recolhida: true });
+  console.log('ok: na Entregue recolhida, o card levado até ela cai nela, rápido ou parado, e a coluna acesa é onde ele cai');
+}
+
 /** O card da pessoa se destaca do comum e do prioritário (#171), igual na edição e nas Produções da arte. */
 async function oSeuCard(navegador, url) {
   const visto = {};
@@ -1094,7 +1149,7 @@ async function principal() {
   const s = await servidor();
   const navegador = await chromium.launch();
   let falhou = false;
-  const COM_FILA = { lugar: oLugarQueAPessoaLevou, escorregao: oEscorregao };
+  const COM_FILA = { lugar: oLugarQueAPessoaLevou, escorregao: oEscorregao, recolhida: aEntregueRecolhida };
   const comFila = async (quais) => {
     const outro = await servidor(PROSAS);
     try {
@@ -1104,7 +1159,7 @@ async function principal() {
     }
   };
   try {
-    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar; SO=lugar ou escorregao, só esse
+    // SO=fotos302 tira só as capturas do #302, em FOTOS_302; SO=dedo, só o toque; SO=levar, só o soltar sem levar; SO=lugar, escorregao ou recolhida, só esse
     if (process.env.SO === 'fotos302') await asFotosDo302(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'dedo') await oDedo(navegador, s.url, s.api);
     else if (process.env.SO === 'levar') await soQuemLevaMuda(navegador, s.url, s.api);

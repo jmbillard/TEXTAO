@@ -54,6 +54,8 @@ export function criarLevada({ subiuEm, lugar, area, sob }: { subiuEm: Ponto; lug
       return true;
     },
     rolouPelaBorda,
+    /** As vagas que o próprio arrasto abriu e fechou assentaram: vale o que ficou embaixo do ponteiro parado. */
+    assentou: rolouPelaBorda,
     girouARoda() {
       rodaEm = performance.now();
     },
