@@ -143,8 +143,9 @@ async function principal() {
       for (const largura of [390, 820, 1440, 2200]) {
         await p.setViewportSize({ width: largura, height: 900 });
         await quieta(p);
-        const [volta, titulo] = await p.evaluate(() => ['.comparar .voltar-cad svg', '.comparar-cabeca h1'].map((s) => document.querySelector(s).getBoundingClientRect().left));
-        conferir(Math.abs(volta - titulo) <= 4, `${largura}, Comparar: o voltar começa com o corpo (${volta}, ${titulo})`);
+        // o desenho da seta, que começa para dentro da caixa do ícone
+        const [volta, titulo] = await p.evaluate(() => ['.comparar .voltar-cad svg path', '.comparar-cabeca h1'].map((s) => document.querySelector(s).getBoundingClientRect().left));
+        conferir(Math.abs(volta - titulo) <= 1.5, `${largura}, Comparar: o voltar começa com o corpo (${volta}, ${titulo})`);
       }
       await p.getByRole('button', { name: /^Substituir/ }).click();
       await p.locator('.comparar-pergunta').waitFor();

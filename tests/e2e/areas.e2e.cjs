@@ -781,7 +781,7 @@ async function caminhosDoTopo(navegador, url) {
       } else {
         assert.equal(await nav.locator('.topo-producoes .caminho-nome').isVisible(), false, `${onde}: só o ícone`);
         assert.equal(await nav.locator('.topo-agenda .caminho-nome').isVisible(), false, 'no celular, só o ícone, mesmo no aberto');
-        assert.deepEqual(await nav.locator('.topo-agenda').evaluate((e) => [e.offsetWidth, e.offsetHeight]), [44, 44], 'no celular, 44 por 44 (#266)');
+        assert.deepEqual(await nav.locator('.topo-agenda').evaluate((e) => [e.offsetWidth, e.offsetHeight]), [36, 44], 'no celular, 36 por 44 (#266): os ícones juntos, sem uma área de toque cobrir a do vizinho');
       }
       const bolinha = nav.locator('.topo-filmes .caminho-icone .caminho-aviso');
       const cor = () => bolinha.evaluate((e) => getComputedStyle(e).backgroundColor);

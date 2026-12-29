@@ -29,7 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
-const { abrirTela, abrirCard, claqueteParada } = require('./chegar.cjs');
+const { abrirTela, abrirCard, abrirOQueEstaRecolhido, claqueteParada } = require('./chegar.cjs');
 const { temasDaRodada, variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -670,6 +670,8 @@ async function aVolta(navegador, s, email = LIA) {
     assert.deepEqual(await caminhos(), antes, 'na revisão, o topo continua o da área de quem abriu');
     await p.locator('.barra-topo .caminhos-do-topo a[aria-label="Produções"]').first().click();
     await p.waitForFunction(() => location.hash === '#/designer/producoes', null, { timeout: 10000 }).catch(async () => assert.fail(`o "Produções" do topo levou a ${await p.evaluate(() => location.hash)}`));
+    await p.locator('.quadro-coluna').first().waitFor({ timeout: 20000 });
+    await abrirOQueEstaRecolhido(p, p.locator('.prod-card'));
     await p.locator('.prod-card').first().waitFor({ timeout: 20000 });
     assert.deepEqual(await caminhos(), antes, 'nas Produções, o topo do Administrador, com a Fila e as Campanhas');
     await capturar(p, '09-producoes-depois-da-revisao');

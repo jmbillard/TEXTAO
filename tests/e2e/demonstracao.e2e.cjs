@@ -45,7 +45,7 @@ const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
-const { abrirTela } = require('./chegar.cjs');
+const { abrirTela, abrirOQueEstaRecolhido } = require('./chegar.cjs');
 const { hoje, aoMeioDia } = require('./dia.cjs');
 const { novoRoteiroNaEscrita, pracaDaClaquete } = require('./escrita/comum.cjs');
 const { andarPeloTour, catalogo, passoNaTela, abrirOsAtalhos, reabrirPelosAtalhos, semTour } = require('./tours-das-telas.cjs');
@@ -461,6 +461,8 @@ async function oTopoEstreito(navegador, url) {
 async function oAlvoDaCampanha(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/editor/producoes', 'rui.bastos@exemplo.com', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const abrirCampanha = p.locator('.prod-card:not(.item) .campanhas.compacta .campanha-abrir').first();
+  await p.locator('.quadro-coluna').first().waitFor({ timeout: 30000 });
+  await abrirOQueEstaRecolhido(p, abrirCampanha);
   await abrirCampanha.waitFor({ timeout: 30000 });
   await abrirCampanha.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await p.waitForTimeout(900);
