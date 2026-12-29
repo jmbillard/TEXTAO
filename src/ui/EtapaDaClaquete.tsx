@@ -25,6 +25,7 @@ import { diaQueExiste } from './claqueteDaEtapa';
 import { Claquete } from './Claquete';
 import { CampoQueQuebra } from './pecas';
 import { msDoToken } from './msDoToken';
+import { Vagas } from './vagas';
 import './etapaDaClaquete.css';
 
 /* ---------- a cápsula que voa ---------- */
@@ -88,18 +89,21 @@ export interface PropsDaEtapa {
   mudouALinha?: (linha: string) => void;
   /** quem entrou: o redator do roteiro novo */
   redator?: string;
-  seguir: (c: ClaqueteDaEtapa) => void;
+  /** @param peloTeclado a tecla que seguiu ainda pode estar apertada */
+  seguir: (c: ClaqueteDaEtapa, peloTeclado: boolean) => void;
   /** o texto do botão de seguir (diz para onde vai) */
   rotuloDoSeguir: string;
-  /** o roteiro está sendo criado ou gravado */
-  seguindo?: boolean;
   /** os nomes (o cadastro do app, sem este) */
   vocabulario?: VocabularioDaLinha;
   /** o que vai à esquerda do botão de seguir */
   acoes?: ReactNode;
+  /** a folha está a caminho: a claquete para, e o botão diz que está abrindo */
+  abrindo?: boolean;
+  /** onde se escreve enquanto a folha não chega, embaixo da claquete */
+  espera?: ReactNode;
 }
 
-export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, seguindo = false, vocabulario, acoes }: PropsDaEtapa) {
+export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, vocabulario, acoes, abrindo = false, espera }: PropsDaEtapa) {
   const v = useMemo(() => vocabulario ?? vocabularioDoApp(), [vocabulario]);
   const [linha, setLinha] = useState(() => rascunho ?? (inicial ? linhaDaClaquete(inicial, v) : ''));
   // o que se escolheu na claquete sem palavra na linha: o redator começa como quem entrou; do roteiro que já existe, o
@@ -160,10 +164,10 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     setLinha(aceitarNaLinha(linha, s));
     requestAnimationFrame(() => campo.current?.focus());
   };
-  const pedirSeguir = () => {
-    if (!seguindo) seguir(claquete);
-  };
+  const pedirSeguir = (peloTeclado: boolean) => seguir(claquete, peloTeclado);
   const tecla = (e: TeclaNoCampo<HTMLTextAreaElement>) => {
+    // o Enter segurado no "Novo roteiro" chega aqui repetindo: só o Enter novo segue
+    if (e.key === 'Enter' && e.repeat) return;
     if (sugestoes.length && comFoco) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -179,7 +183,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     }
     // P15 (teste de uso, 19/12/2026): o Enter na linha faz o mesmo que o Seguir (antes, só o Ctrl+Enter)
     if (e.key === 'Enter') {
-      if (!e.shiftKey) pedirSeguir();
+      if (!e.shiftKey) pedirSeguir(true);
     }
   };
   // a claquete ajusta a palavra da linha: troca o pedaço reconhecido pelo valor novo, ou guarda a escolha à parte
@@ -252,7 +256,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const abertas = sugestoes.length > 0 && comFoco;
   return (
     <div className="etapa-da-claquete" ref={raiz}>
-      <div className="etapa-linha" title={linha || comFoco ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
+      <div className="etapa-linha" inert={abrindo} title={linha || comFoco ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
         <CampoQueQuebra
           ref={campo}
           className="etapa-linha-campo"
@@ -284,7 +288,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
           </ul>
         )}
       </div>
-      <div className="etapa-claquete">
+      <div className="etapa-claquete" inert={abrindo}>
         <Claquete
           dados={dados}
           escrita={{
@@ -301,10 +305,13 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
           }}
         />
       </div>
+      <Vagas itens={espera ? [espera] : []} chave={() => 'espera'}>
+        {(e) => e}
+      </Vagas>
       <div className="etapa-acoes">
         {acoes}
-        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Enter na linha)`} disabled={seguindo} aria-busy={seguindo || undefined} onClick={pedirSeguir}>
-          {rotuloDoSeguir}
+        <button type="button" className="botao primario" title={abrindo ? undefined : `${rotuloDoSeguir} (Enter na linha)`} aria-busy={abrindo || undefined} onClick={(e) => pedirSeguir(e.detail === 0)}>
+          {abrindo ? 'Abrindo…' : rotuloDoSeguir}
         </button>
       </div>
     </div>

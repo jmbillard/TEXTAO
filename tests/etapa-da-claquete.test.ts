@@ -58,7 +58,16 @@ describe('a etapa da claquete', () => {
     montar({ redator: 'Caio Teste' });
     escrever('45s avenida2 (prologo) RJ');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith({ titulo: 'AVENIDA2(PROLOGO)', programa: 'Avenida Brasil 2', redator: 'Caio Teste', praca: 'RJ', selo: '', duracaoAlvoSeg: 45, dataExibicao: '' });
+    expect(seguir).toHaveBeenCalledWith({ titulo: 'AVENIDA2(PROLOGO)', programa: 'Avenida Brasil 2', redator: 'Caio Teste', praca: 'RJ', selo: '', duracaoAlvoSeg: 45, dataExibicao: '' }, expect.any(Boolean));
+  });
+
+  it('o Enter que continua apertado do botão "Novo roteiro" não segue', () => {
+    montar();
+    escrever('45s');
+    tecla('Enter', { repeat: true });
+    expect(seguir).not.toHaveBeenCalled();
+    tecla('Enter');
+    expect(seguir).toHaveBeenCalledOnce();
   });
 
   it('do roteiro que já existe, a linha volta escrita e o Seguir devolve a mesma claquete', () => {
@@ -66,13 +75,13 @@ describe('a etapa da claquete', () => {
     montar({ inicial: c });
     expect(linha().value).toBe('45s FANT(INTERPOL) A12 RJ Caio Teste');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith(c);
+    expect(seguir).toHaveBeenCalledWith(c, expect.any(Boolean));
   });
 
   it('o redator fora do cadastro continua na claquete do roteiro que volta', () => {
     montar({ inicial: { titulo: 'FANT', programa: 'Fantástico', redator: 'Alguém de Fora', praca: '', selo: '', duracaoAlvoSeg: 30 } });
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'FANT', programa: 'Fantástico', redator: 'Alguém de Fora', duracaoAlvoSeg: 30 }));
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'FANT', programa: 'Fantástico', redator: 'Alguém de Fora', duracaoAlvoSeg: 30 }), expect.any(Boolean));
   });
 });
 
@@ -91,7 +100,7 @@ describe('#610: o que se escolhe à mão na claquete da etapa', () => {
     escrever('fant 45s RJ');
     expect(claqueteNoCampo().value).toBe('FANT(ESPECIAL)');
     tecla('Enter');
-    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ titulo: 'FANT(ESPECIAL)', programa: 'Fantástico', praca: 'RJ' }));
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ titulo: 'FANT(ESPECIAL)', programa: 'Fantástico', praca: 'RJ' }), expect.any(Boolean));
     escrever('avenida 45s RJ');
     expect(claqueteNoCampo().value).toBe('AVENIDA');
   });
@@ -141,7 +150,7 @@ describe('a claquete do roteiro que volta', () => {
     act(() => r.render(createElement(EtapaDaClaquete, { vocabulario: V, seguir: s, rotuloDoSeguir: 'Seguir', inicial: { titulo: 'Fant(Interpol)21/12', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null } })));
     const campo = r && document.querySelectorAll<HTMLTextAreaElement>('.etapa-linha-campo');
     act(() => void campo[campo.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
-    expect(s).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Fant(Interpol)21/12', programa: 'Fantástico' }));
+    expect(s).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Fant(Interpol)21/12', programa: 'Fantástico' }), expect.any(Boolean));
     act(() => r.unmount());
   });
 });
@@ -157,40 +166,40 @@ describe('#615: a exibição da linha chega à claquete que a etapa entrega', ()
     montar();
     escrever('30s fant 30/12 RJ');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'FANT 30/12', dataExibicao: '2026-12-30' }));
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'FANT 30/12', dataExibicao: '2026-12-30' }), expect.any(Boolean));
   });
 
   it('a data no fim da claquete inteira também', () => {
     montar();
     escrever('FANT(INTERPOL) 2/1');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '2027-01-02' }));
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '2027-01-02' }), expect.any(Boolean));
   });
 
   it('sem data na linha, vai vazia; no roteiro que volta, fica a que ele já tinha', () => {
     montar();
     escrever('30s fant RJ');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }));
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }), expect.any(Boolean));
     act(() => raiz.unmount());
     raiz = createRoot(document.body.appendChild(document.createElement('div')));
     montar({ inicial: { titulo: 'FANT', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '2026-12-28' } });
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '2026-12-28' }));
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '2026-12-28' }), expect.any(Boolean));
   });
 
   it('a data apagada da linha do roteiro que volta fica apagada', () => {
     montar({ inicial: { titulo: 'FANT 30/12', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '2026-12-30' } });
     escrever('FANT');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }));
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }), expect.any(Boolean));
   });
 
   it('o dia que não existe no calendário não vai para a meta', () => {
     montar();
     escrever('30s fant 31/2 RJ');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '' }));
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '' }), expect.any(Boolean));
   });
 
   it('a meta do roteiro novo leva a data, e só ela quando existe', () => {

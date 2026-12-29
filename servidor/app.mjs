@@ -3062,10 +3062,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #425: o texto do aprovado que mudou volta para aprovação
       if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta, linha.doc);
     }
+    for (const ws of sala.conexoes.keys()) dizerOGravado(ws, sala.doc);
+  }
+  /** Diz à aba até onde a sala está gravada. */
+  function dizerOGravado(ws, doc) {
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
-    cod.writeVarUint8Array(e, Y.encodeStateVector(sala.doc));
-    for (const ws of sala.conexoes.keys()) enviar(ws, e);
+    cod.writeVarUint8Array(e, Y.encodeStateVector(doc));
+    enviar(ws, e);
   }
   /**
    * O documento compartilhado do roteiro já foi preenchido: o da sala aberta ou o guardado. O guardado sem nada (a sala
@@ -3705,6 +3709,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     cod.writeVarUint(e, MSG_SINC);
     sinc.writeSyncStep1(e, sala.doc);
     enviar(ws, e);
+    // o texto desta aba que já está gravado (o Novo roteiro nasce com ele; a conexão caiu antes do aviso) não muda a
+    // sala, e nenhuma gravação nova o diria
+    if (!sala.prazo && q.um.get(id)?.escrito && salaPreenchida(sala.doc)) dizerOGravado(ws, sala.doc);
     const estados = [...sala.presenca.getStates().keys()];
     if (estados.length) {
       const p = cod.createEncoder();
@@ -7381,6 +7388,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!comecar) return json(res, 403, { erro: 'Quem começa um roteiro é quem tem a permissão de escrever roteiros.' });
       const corpo = (await lerCorpo(req)) ?? {};
+      // a folha aberta antes de o roteiro nascer é de quem a começou: com outra pessoa na sessão, espera a dona voltar
+      if (typeof corpo.de === 'string' && corpo.de.toLowerCase() !== eu.email.toLowerCase()) return json(res, 403, { erro: `Quem começou este roteiro foi ${corpo.de}. Entre de novo com esse e-mail para salvar.` });
       const id = typeof corpo.id === 'string' && corpo.id ? corpo.id : randomUUID();
       if (!ID_VALIDO.test(id) || id.startsWith(PREFIXO_DO_TOUR)) return json(res, 400, { erro: 'Identificador inválido.' });
       if (q.um.get(id) || q.lapide.get(id)) return json(res, 409, { erro: 'Esse roteiro já existe.' });
@@ -7396,6 +7405,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.inserirEscrito.run(id, eu.email, eu.nome, JSON.stringify(meta), JSON.stringify(doc), nArtes, origem, agora, agora);
       versionar(id, eu, JSON.stringify(meta), JSON.stringify(doc), deFora ? (origem ? 'começou do arquivo' : 'começou do colado') : 'começou', agora);
       console.log(`[roteiros] ${eu.email} começou o roteiro ${id}${deFora ? (origem ? ' de um arquivo' : ' de um texto colado') : ''}`);
+      // a folha da etapa da claquete já está aberta com a sala dela: quem abre o roteiro agora entra no mesmo documento
+      if (!deFora && typeof corpo.sala === 'string') preencherComAEntrega(id, eu, '', Buffer.from(corpo.sala, 'base64'));
       return json(res, 201, { ...paraFora(q.um.get(id), eu), podeEditar: true });
     }
     if (caminho === '/api/meus-roteiros') {

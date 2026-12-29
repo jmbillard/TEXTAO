@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Atalhos } from './ui/Atalhos';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
 import { ehAbaDasPendencias, veAsPendencias, type IdDaLista } from './modelo/pendencias';
@@ -40,7 +41,8 @@ import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores
 import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
-import { TelaDaEtapa, VeuDaTroca } from './ui/TelaDaEtapa';
+import { TelaDaEtapa } from './ui/TelaDaEtapa';
+import { VeuDaTroca, copiaDaEtapa } from './ui/VeuDaTroca';
 import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
@@ -59,7 +61,7 @@ const ENVIO_AUTOMATICO = false;
     o Portainer (#330: dentro da Configuração, com o topo do app) e o Andamento. */
 const ehPaginaDoAdmin = (p: string | undefined): p is 'historico' | 'portainer' | 'andamento' => p === 'historico' || p === 'portainer' || p === 'andamento';
 
-type Tela = { t: 'hoje' } | { t: 'biblioteca'; /** abre o Banco de atrações na Agenda (com a atração nova pedida pelo "+ Nova atração" do balão da fila) */ banco?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'etapa'; /** a etapa da claquete (Jean, 19/12): sem id, a do Novo roteiro; com id, a do roteiro que veio dela */ id?: string } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
+type Tela = { t: 'hoje' } | { t: 'biblioteca'; /** abre o Banco de atrações na Agenda (com a atração nova pedida pelo "+ Nova atração" do balão da fila) */ banco?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'etapa'; /** a etapa da claquete (Jean, 19/12): sem id, a do Novo roteiro; com id, a do roteiro que veio dela */ id?: string; /** no Novo, o texto guardado que ela abre */ texto?: string; /** a vez em que a pessoa pediu um Novo: o roteiro que ficou no meio se completa por trás */ outro?: number } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -518,24 +520,29 @@ export function App() {
   const abrirNaRevisao = useCallback((id: string) => ir({ t: 'editor', id }, { substituir: true }), [ir]);
   const abrirEscrito = useCallback((id: string) => ir({ t: 'roteiros', id }), [ir]);
   // os caminhos do Redator a partir do Hoje (#273): a folha de escrita e o roteiro aberto para ler
-  const comecarNovo = useCallback(() => ir({ t: 'etapa' }), [ir]);
+  const pedidosDeNovo = useRef(0);
+  const comecarNovo = useCallback(() => ir({ t: 'etapa', outro: ++pedidosDeNovo.current }), [ir]);
   const roteirosDoHoje = useMemo(() => ({ abrirEscrito, comecarNovo, abrirRoteiro: (id: string) => ir({ t: 'area', area: 'redator', roteiro: id }) }), [abrirEscrito, comecarNovo, ir]);
   const levarAEscrita = useCallback((id: string) => ir({ t: 'roteiros', id }, { substituir: true }), [ir]);
-  // a etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela; o Seguir abre a folha por baixo do véu, com a etapa
+  // a etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela; o Seguir abre a folha por baixo do véu, na mesma
+  // vez da tecla (o que se digita em seguida já cai nela, e o teclado do celular continua aberto), com a etapa
   // do roteiro no histórico logo antes (o voltar do navegador volta para ela, preenchida), e o voltar da folha também
   const etapaDaFolha = useRef<string | null>(null);
   // fora da etapa e da folha daquele roteiro, a folha volta a voltar para a lista
   if (!(tela.t === 'roteiros' && tela.id && tela.id === etapaDaFolha.current)) etapaDaFolha.current = null;
-  const [veu, setVeu] = useState<(() => void) | null>(null);
+  const [veu, setVeu] = useState<{ etapa: HTMLElement | null } | null>(null);
   const seguirDaEtapa = useCallback(
     (id: string) =>
-      setVeu(() => () => {
+      flushSync(() => {
+        setVeu({ etapa: copiaDaEtapa() });
         etapaDaFolha.current = id;
         ir({ t: 'etapa', id }, { substituir: true });
         ir({ t: 'roteiros', id });
       }),
     [ir],
   );
+  /** O endereço do roteiro que ficou no meio dá lugar ao Novo, que o retoma. */
+  const abrirOTexto = useCallback((texto: string) => ir({ t: 'etapa', texto }, { substituir: true }), [ir]);
   const voltarDaEtapa = useCallback(() => {
     etapaDaFolha.current = null;
     voltarAosRoteiros();
@@ -933,7 +940,7 @@ export function App() {
         />
       )}
       {tela.t === 'etapa' && (
-        <TelaDaEtapa key={tela.id ?? 'novo'} id={tela.id} topo={topoDosRoteiros(tela)} pessoa={pessoa} voltar={voltarDaEtapa} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : 'Roteiros'} seguiu={seguirDaEtapa} avisar={avisar} />
+        <TelaDaEtapa key={tela.id ?? `novo-${tela.outro ?? ''}`} id={tela.id} outro={!!tela.outro} textoDe={tela.texto} abrirOTexto={abrirOTexto} topo={topoDosRoteiros(tela)} pessoa={pessoa} voltar={voltarDaEtapa} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : 'Roteiros'} seguiu={seguirDaEtapa} avisar={avisar} />
       )}
       {tela.t === 'roteiros' && !tela.id && (
         <MeusRoteiros
@@ -950,7 +957,7 @@ export function App() {
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={etapaDaFolha.current === tela.id ? () => ir({ t: 'etapa', id: tela.id }) : voltarAosRoteiros} rotuloDoVoltar={etapaDaFolha.current === tela.id ? 'Claquete' : folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
+        <TelaDeEscrita key={tela.id} id={tela.id} abrirOTexto={abrirOTexto} voltar={etapaDaFolha.current === tela.id ? () => ir({ t: 'etapa', id: tela.id }) : voltarAosRoteiros} rotuloDoVoltar={etapaDaFolha.current === tela.id ? 'Claquete' : folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'producoes' && (
         <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} filtros={tela.filtros} topo={topoDasProducoes(!!tela.edicao)} />
@@ -991,8 +998,8 @@ export function App() {
       <DesenhosDeCursor />
       {recomecou !== null && <AvisoDeQueRecomecou por={recomecou} />}
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
-      {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
-      {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
+      {/* a passagem da etapa da claquete para a folha (rodada 8): a folha já está aberta por baixo */}
+      {veu && <VeuDaTroca key="veu" etapa={veu.etapa} fim={() => setVeu(null)} />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}

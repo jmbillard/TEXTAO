@@ -1623,8 +1623,20 @@ export const comecarRoteiro = (titulo = '', deFora?: { doc: NoJSON; meta: Partia
   pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: novoId(), titulo, ...deFora }) });
 
 /** O roteiro em branco que a etapa da claquete começa (Jean, 19/12): o título e os campos de fora da meta (a atração, a
-    praça, a duração e a classificação); o redator é quem começa, como no Novo roteiro. */
-export const comecarPelaClaquete = (titulo: string, meta: Partial<Meta>) => pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: novoId(), titulo, meta }) });
+    praça, a duração e a classificação); o redator é quem começa, como no Novo roteiro. Repetir o pedido com o
+    mesmo `id` não cria outro.
+    @param comeco `de`: o e-mail de quem começou (com outra pessoa na sessão, o servidor recusa); `sala`: o documento da
+      folha que já está aberta, em base64 */
+export async function comecarPelaClaquete(id: string, titulo: string, meta: Partial<Meta>, comeco: { de?: string; sala: string }): Promise<Roteiro> {
+  try {
+    return await pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo, meta, ...comeco }) });
+  } catch (e) {
+    // o roteiro já existe: o pedido de antes chegou, e só a resposta se perdeu
+    const lido = (e as { status?: number }).status === 409 ? await lerDoServidor(id, true) : undefined;
+    if (lido?.estado === 'ok' && lido.roteiro.meu) return lido.roteiro;
+    throw e;
+  }
+}
 
 /** Com `de` (só administradores, #105), os roteiros de todos ("todos") ou os de uma pessoa, pelo nome. */
 export async function lerMeusRoteiros(area: AreaDosRoteiros, de?: string): Promise<MeusRoteiros> {
