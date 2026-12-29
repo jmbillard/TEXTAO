@@ -395,7 +395,8 @@ async function oCelularIgualAoDoDesign(navegador, url) {
 async function levantaComODedo(p, card, onde) {
   // no meio da tela: perto da borda, a página rola sozinha com o card no ar e ele cai em outra etapa
   await card.evaluate((c) => c.scrollIntoView({ block: 'center' }));
-  const b = await card.locator(onde === 'barra' ? '.barra-das-artes-trilho' : '.prod-claquete-texto').boundingBox();
+  // o título em duas linhas: o dedo na primeira (o meio da caixa cai no vão entre elas, que não é o título)
+  const b = await card.locator(onde === 'barra' ? '.barra-das-artes-trilho' : '.prod-claquete-texto').evaluate((e) => e.getClientRects()[0].toJSON());
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
   const cdp = await p.context().newCDPSession(p);
   const toque = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });

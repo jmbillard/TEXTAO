@@ -840,7 +840,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   assert.equal(await p.locator('.tour-balao').count(), 0, 'pulado, o tour do Hoje não volta sozinho');
   // as outras telas não começam sozinhas: o "Tour desta tela" abre, e o "pular tour" pula
   await p.click('.caminhos-do-topo .topo-roteiros');
-  await p.waitForFunction(() => location.hash.includes('roteiros'));
+  await p.waitForFunction(() => location.hash.startsWith('#/redator'));
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'nos Roteiros, o tour não começa sozinho');
   assert.equal(await reabrirPelosAtalhos(p), 'lista', 'o cartão dos atalhos dos Roteiros abre o tour deles');
