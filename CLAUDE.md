@@ -10,6 +10,11 @@ muda código ou dados vai para um **subagente** novo, um ticket por vez na ordem
 completo; o gestor confere o que voltou antes de seguir e continua livre para a conversa. Consultas rápidas e
 respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.md`.
 
+**Quando precisar do usuário, abra a caixa de perguntas (`AskUserQuestion`), com opções prontas.** Ele não acompanha o
+texto na velocidade em que os agentes trabalham: pergunta, escolha ou autorização escrita só no meio da mensagem não
+vale como feita. A recomendada vem primeiro, e a pergunta se explica sozinha. O que não depende dele, o gestor decide e
+segue. O texto só informa.
+
 ## n8n e Teable
 
 Os agentes sempre têm acesso ao n8n e ao Teable de verdade, pelos segredos de rede do ambiente. Ler pode sempre, sem
