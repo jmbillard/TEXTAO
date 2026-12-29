@@ -62,10 +62,10 @@ async function mandarPeloResumo(p) {
   await p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
 }
 /** #645: quem abriu pelo Hoje volta para ele depois de aprovar ou reprovar; o teste abre a folha de novo. */
-async function deVoltaAFolha(p, id = ID) {
+async function deVoltaAFolha(p) {
   await p.waitForFunction(() => /^#?\/?$/.test(location.hash), null, { timeout: 15000 });
   await p.waitForSelector('.hoje-grupo');
-  await p.evaluate((h) => (location.hash = h), `#/roteiros/${id}`);
+  await p.evaluate((h) => (location.hash = h), `#/roteiros/${ID}`);
   await liberada(p);
 }
 const caixinha = (p) => p.locator('.desfazer-pilha .desfazer');
@@ -381,8 +381,8 @@ async function principal() {
     await escolherNoBalao(await praca(lia.p), 'SP');
     assert.equal(await valorDoBalao(await praca(lia.p)), 'SP');
     await capturar(lia.p, '06b-aprovador-troca-a-praca-computador-escuro');
+    // #645: recarregada, a folha não tem de onde veio, como no link direto: depois de aprovar, fica nela
     await lia.p.click('.escrita-aprovar');
-    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await esperarFaixa(marina.p, 'aprovado');
     const blocos = (await (await como(LIA)('/producoes/por-praca')).json()).blocos;
@@ -425,7 +425,6 @@ async function principal() {
     // não foi liberada: é a V2
     await lia.p.click('.escrita-aprovar');
     await faixa(lia.p).locator('.pergunta-liberacao .botao', { hasText: 'Não' }).click();
-    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await marina.p.waitForFunction(() => /V2/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
     // muda de novo; agora já foi liberada: é a letra B
@@ -436,7 +435,6 @@ async function principal() {
     await esperarFaixa(lia.p, 'em-aprovacao');
     await lia.p.click('.escrita-aprovar');
     await faixa(lia.p).locator('.pergunta-liberacao .botao', { hasText: 'Sim' }).click();
-    await deVoltaAFolha(lia.p);
     await esperarFaixa(lia.p, 'aprovado');
     await marina.p.waitForFunction(() => /\bB\b/.test(document.querySelector('.folha-escrita-claquete')?.textContent ?? ''), null, { timeout: 10000 });
     assert.doesNotMatch(await marina.p.locator('.folha-escrita-claquete').innerText(), /V2/);

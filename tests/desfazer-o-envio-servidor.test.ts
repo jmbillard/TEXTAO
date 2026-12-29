@@ -173,7 +173,7 @@ describe('o Enviar com desfazer (#645)', () => {
     const s = await subir(db, trello);
     await s.gravar('rot-um');
     await s.enviar(s.ana, 'rot-um');
-    expect((await s.ana('/api/roteiros/um', undefined, 'DELETE')).status).toBeLessThan(300);
+    expect((await s.ana('/api/roteiros/rot-um', undefined, 'DELETE')).status).toBeLessThan(300);
     await s.app.enviarOSeguradoAgora('rot-um');
     expect(trello.enviados).toHaveLength(0);
     expect(segurados(db)).toBe(0);

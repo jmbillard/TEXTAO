@@ -143,7 +143,8 @@ async function principal() {
     // #645: o Desfazer continua à vista no próximo; nada saiu ainda, e ele leva de volta ao roteiro certo
     const caixinhas = bia.p.locator('.desfazer-pilha .desfazer');
     await caixinhas.waitFor();
-    assert.match(await caixinhas.innerText(), /PROXIMO_1[\s\S]*vai para o Trello\.[\s\S]*Desfazer/);
+    // (o ambiente do teste não diz ao navegador que há Trello; com ele, a frase é "vai para o Trello")
+    assert.match(await caixinhas.innerText(), /PROXIMO_1[\s\S]*vai para a Produção\.[\s\S]*Desfazer/);
     assert.equal(cards(), 0, 'no prazo do desfazer, nada foi para o Trello');
     await capturar(bia.p, 'desfazer-no-proximo-1440-claro');
     await caixinhas.locator('.desfazer-botao').click();
@@ -155,20 +156,15 @@ async function principal() {
     assert.equal(cards(), 0, 'desfeito, nenhum card nasce depois do prazo');
     console.log('ok: a Ana no 2; a Bia envia o 1 e vai para o 3; o Desfazer leva de volta ao 1, e nada foi para o Trello');
 
-    // de novo, agora sem desfazer: o card nasce depois do prazo, um só, com a Bia já no 3
+    // de novo, agora sem desfazer: aberto, o 3 já não pede revisão, e o 2 está com a Ana. Sem próximo, volta para a Fila,
+    // e o card nasce depois do prazo, um só
     await mandar(bia.p);
-    await bia.p.waitForFunction(() => location.hash === '#/r/proximo3', null, { timeout: 30000 });
+    await bia.p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 30000 });
+    assert.equal(cards(), 0);
     for (let t = Date.now(); !cards() && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
     await bia.p.waitForTimeout(1500);
     assert.equal(cards(), 1, 'um card só');
-    assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo3', 'e ela continua no 3');
-    // sem próximo (o 2 está com a Ana), o Enviar volta para a Fila
-    await esperarTexto(bia.p, 'proximo3');
-    await mandar(bia.p);
-    await bia.p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 30000 });
-    for (let t = Date.now(); cards() < 2 && Date.now() - t < 30000; ) await bia.p.waitForTimeout(250);
-    assert.equal(cards(), 2);
-    console.log('ok: sem desfazer, um card só nasce depois do prazo; sem próximo, o Enviar volta para a Fila');
+    console.log('ok: sem próximo, o Enviar volta para a Fila; sem desfazer, um card só nasce depois do prazo');
 
     // abrir à mão o roteiro da Ana continua livre, com o aviso discreto
     await bia.p.goto(`${s.url}#/r/proximo2`);
