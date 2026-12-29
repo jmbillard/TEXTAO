@@ -129,6 +129,8 @@
 @media (max-width: 700px) { .pauta-item { --pilula: 26px; --linha: 26px; } }
 /* no toque, a área de 44 px das versões passa da linha, por cima do vazio da claquete */
 @media (pointer: coarse) { .pauta-item:has(button.versao-da-claquete) { --linha: 26px; } .pauta-item .pauta-item-direita { position: relative; z-index: 2; } }
+/* o nome comprido fica por cima da área das bolinhas, que sobe até a linha dele */
+@media (pointer: coarse) { .pauta-item .pauta-claquete-botao > * { width: fit-content; max-width: 100%; z-index: 3; } }
 .pauta-item .pa-bolinhas-que-abrem { min-height: var(--linha); }
 .pauta-item .versao-da-claquete { margin-block: calc((var(--linha) - var(--pilula)) / 2); }
 /* o "editando" fica numa linha dele, embaixo das versões; na coluna larga, ao lado */
