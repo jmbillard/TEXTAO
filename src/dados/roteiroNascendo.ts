@@ -6,14 +6,15 @@
    com o mesmo id: nunca nascem dois. Se ele recusa, espera a pessoa. O que se escreveu fica nesta página até a primeira
    gravação, mesmo com a folha fechada (`nascimentos.ts`). */
 import { fromBase64, toBase64 } from 'lib0/buffer';
+import { simpleDiffArray, simpleDiffString } from 'lib0/diff';
 import * as Y from 'yjs';
-import { metaDoNovo, tituloLimpo } from '../modelo/escrito';
+import { metaDoNovo, temTexto, tituloLimpo } from '../modelo/escrito';
 import { docVazio, novoId, type Meta, type Pessoa, type Roteiro } from '../modelo/tipos';
 import { palpiteDoTipo } from '../modelo/trecho';
-import { comecarPelaClaquete, descartarRoteiro } from './armazenamento';
+import { armazenamento, comecarPelaClaquete, descartarRoteiro, type Leitura } from './armazenamento';
 import { abrirSala, type Nascimento } from './colaboracao';
-import { guardarNascimento, tirarNascimento, type RoteiroNascendo } from './nascimentos';
-import { guardarTextoDaEtapa, marcarNascendo, tirarTextoDaEtapa, type TextoDaEtapa } from './textoDaEtapa';
+import { guardarNascimento, roteiroNascendo, tirarNascimento, type RoteiroNascendo } from './nascimentos';
+import { guardarTextoDaEtapa, pegarTexto, recomecarTexto, soltarTexto, textosDaEtapa, tirarTextoDaEtapa, type TextoDaEtapa } from './textoDaEtapa';
 
 const TENTAR_DEPOIS_MS = 5000;
 const TENTAR_NO_MAXIMO_MS = 30_000;
@@ -27,46 +28,84 @@ const respondeu = (e: unknown) => {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 };
 
-const textoDaFolha = (folha: Y.XmlFragment) => folha.toArray().map((t) => (t as Y.XmlElement).toArray().join('')).join('\n');
+const letrasDo = (trecho: Y.XmlElement) => trecho.toArray().join('');
+function novoTrecho(linha: string) {
+  // o trecho já com o tipo que a folha daria a ele: mudar o tipo na primeira letra redesenharia o trecho, e o Chromium
+  // largaria a composição do acento ("´á")
+  const trecho = new Y.XmlElement('paragraph');
+  trecho.setAttribute('tipo', palpiteDoTipo(linha));
+  // o y-prosemirror guarda o atributo como ele é; o tipo do Yjs só fala de texto
+  trecho.setAttribute('confirmado', false as unknown as string);
+  if (linha) trecho.insert(0, [new Y.XmlText(linha)]);
+  return trecho;
+}
+/**
+ * Leva a folha ao texto só pela diferença, letra a letra dentro do trecho: o que um colega já escreveu nela fica.
+ * @param soMinha ninguém mais tem esta folha: o trecho que sobra sai; senão só perde as letras que eram daqui
+ */
+function porOTexto(folha: Y.XmlFragment, texto: string, soMinha: boolean) {
+  const { index, remove, insert } = simpleDiffArray((folha.toArray() as Y.XmlElement[]).map(letrasDo), texto.split('\n'));
+  for (let i = 0; i < remove; i++) {
+    const trecho = folha.get(index + i) as Y.XmlElement;
+    const linha = insert[i] ?? '';
+    const letras = simpleDiffString(letrasDo(trecho), linha);
+    if (trecho.length) {
+      const dentro = trecho.get(0) as Y.XmlText;
+      dentro.delete(letras.index, letras.remove);
+      dentro.insert(letras.index, letras.insert);
+    } else if (linha) trecho.insert(0, [new Y.XmlText(linha)]);
+    if (soMinha) trecho.setAttribute('tipo', palpiteDoTipo(linha));
+  }
+  if (insert.length > remove) folha.insert(index + remove, insert.slice(remove).map(novoTrecho));
+  else if (soMinha) folha.delete(index + insert.length, remove - insert.length);
+}
+
+/** A claquete da etapa, como o roteiro novo a leva. */
+interface ClaqueteDoNovo {
+  titulo: string;
+  redator: string;
+  deFora: Partial<Meta>;
+}
+const metaDa = ({ titulo, redator, deFora }: ClaqueteDoNovo) => metaDoNovo(tituloLimpo(titulo), redator, deFora);
+interface Quem {
+  pessoa?: Pessoa;
+  aoNascer: () => void;
+  aoFalhar: (e: Error) => void;
+}
 
 /**
  * Começa um roteiro pela claquete da etapa e devolve o id dele; quem abre a folha o acha em `roteiroNascendo`.
  * @param comeco o que já se escreveu enquanto a folha não chegava, onde o cursor ficou nele, e como está guardado
  * @param aoFalhar a primeira falha, e a de cada tentativa que a pessoa pediu
  */
-export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { titulo: string; redator: string; deFora: Partial<Meta>; comeco?: { texto: string; cursor: number; guardado?: TextoDaEtapa | null } }, { pessoa, aoNascer, aoFalhar }: { pessoa?: Pessoa; aoNascer: () => void; aoFalhar: (e: Error) => void }): string {
+export const comecarRoteiroNascendo = ({ comeco, ...claquete }: ClaqueteDoNovo & { comeco?: { texto: string; cursor: number; guardado?: TextoDaEtapa | null } }, quem: Quem) => nascer(claquete, comeco, quem);
+
+/**
+ * @param seguida ao retomar: a claquete com que a pessoa tinha seguido (dela para a de agora, só o que mudou entra) e o
+ * roteiro, se ele já existe no servidor
+ */
+function nascer(claquete: ClaqueteDoNovo | undefined, comeco: { texto: string; cursor: number; guardado?: TextoDaEtapa | null } | undefined, { pessoa, aoNascer, aoFalhar }: Quem, seguida?: { claquete?: ClaqueteDoNovo; existente?: Roteiro }): string {
   const guardado = comeco?.guardado;
   const id = guardado?.id ?? novoId();
   const agora = new Date().toISOString();
-  const meta = metaDoNovo(tituloLimpo(titulo), redator, deFora);
-  let roteiro: Roteiro = { id, meta, doc: docVazio(meta.layout), revisao: 1, criadoEm: agora, atualizadoEm: agora, criadoPor: pessoa, publico: true, meu: true, podeEditar: true, compartilhadoCom: [], escrito: 'sendo-escrito', aprovacao: null, troca: 0 };
-  const sala = abrirSala(id, roteiro.troca);
+  const daClaquete = claquete && metaDa(claquete);
+  const deAntes = seguida?.claquete && metaDa(seguida.claquete);
+  const sala = abrirSala(id, 0);
   const texto = comeco?.texto ?? '';
-  // quem seguiu com este texto antes de recarregar: o servidor pode já ter a sala, e o que ela tem não entra de novo
   if (guardado?.sala) Y.applyUpdate(sala.doc, fromBase64(guardado.sala));
   sala.doc.transact(() => {
-    const folha = sala.doc.getXmlFragment('doc');
-    const trechos = texto.split('\n').map((linha) => {
-      // o trecho já com o tipo que a folha daria a ele: mudar o tipo na primeira letra redesenharia o trecho, e o Chromium
-      // largaria a composição do acento ("´á")
-      const trecho = new Y.XmlElement('paragraph');
-      trecho.setAttribute('tipo', palpiteDoTipo(linha));
-      // o y-prosemirror guarda o atributo como ele é; o tipo do Yjs só fala de texto
-      trecho.setAttribute('confirmado', false as unknown as string);
-      if (linha) trecho.insert(0, [new Y.XmlText(linha)]);
-      return trecho;
-    });
-    if (!folha.length || textoDaFolha(folha) !== texto) {
-      folha.delete(0, folha.length);
-      folha.insert(0, trechos);
-    }
-    for (const [k, v] of Object.entries(meta)) sala.meta.set(k, v);
+    porOTexto(sala.doc.getXmlFragment('doc'), texto, !seguida?.existente);
+    if (!daClaquete || (seguida && !deAntes)) return;
+    for (const k of new Set([...Object.keys(daClaquete), ...Object.keys(deAntes ?? {})]) as Set<keyof Meta>)
+      if (!deAntes || JSON.stringify(daClaquete[k]) !== JSON.stringify(deAntes[k])) sala.meta.set(k, daClaquete[k] ?? '');
   });
 
+  const meta = { ...metaDoNovo('', ''), ...(sala.meta.toJSON() as Partial<Meta>) };
+  let roteiro: Roteiro = seguida?.existente ?? { id, meta, doc: docVazio(meta.layout), revisao: 1, criadoEm: agora, atualizadoEm: agora, criadoPor: pessoa, publico: true, meu: true, podeEditar: true, compartilhadoCom: [], escrito: 'sendo-escrito', aprovacao: null, troca: 0 };
   const salaDoComeco = Y.encodeStateAsUpdate(sala.doc);
   const email = pessoa?.email ?? '';
-  if (guardado) guardarTextoDaEtapa(email, { ...guardado, texto, sala: toBase64(salaDoComeco) });
-  const largar = guardado && marcarNascendo(id);
+  const ateOComeco = Y.decodeStateVector(Y.encodeStateVector(sala.doc));
+  if (guardado) guardarTextoDaEtapa(email, { ...guardado, texto, sala: toBase64(salaDoComeco), falta: guardado.falta && 'juntar' });
 
   let estado: ReturnType<Nascimento['ler']> = 'criando';
   let recusa = '';
@@ -90,11 +129,13 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
     sala.provedor.destroy();
     sala.doc.destroy();
   };
+  // a sala retomada traz o que outra página escreveu: também tem de estar gravado
+  const gravouTudo = () => !sala.pendente() && sala.gravou(ateOComeco);
   const entregou = () => {
     if (sala.nascimento !== este) return;
     sala.nascimento = undefined;
-    if (!sala.pendente()) tirarTextoDaEtapa(email, id);
-    largar?.();
+    if (gravouTudo()) tirarTextoDaEtapa(email, id);
+    else soltarTexto(id);
     tirarNascimento(id);
     fechar?.();
   };
@@ -112,7 +153,7 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
       if (desistiu) return descartar();
       roteiro = { ...criado, troca: roteiro.troca };
       sala.provedor.params = { ...sala.provedor.params, lido: criado.atualizadoEm };
-      sala.aoGravar(() => sala.pendente() || entregou());
+      sala.aoGravar(() => gravouTudo() && entregou());
       sala.provedor.on('closed', entregou);
       sala.provedor.connect();
       aoNascer();
@@ -159,7 +200,6 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
       desistiu = true;
       clearTimeout(prazo);
       tirarTextoDaEtapa(email, id);
-      largar?.();
       tirarNascimento(id);
       destruir();
       if (semResposta && !tentando) descartar();
@@ -169,4 +209,59 @@ export function comecarRoteiroNascendo({ titulo, redator, deFora, comeco }: { ti
   guardarNascimento(id, este);
   void criar();
   return id;
+}
+
+/** A sala guardada ainda abre: o navegador pode ter guardado pela metade. */
+function salaAbre(sala: string) {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, fromBase64(sala));
+    return doc.getXmlFragment('doc').length > 0;
+  } catch {
+    return false;
+  } finally {
+    doc.destroy();
+  }
+}
+
+/** `abrir`: o roteiro existe ou está nascendo. `texto`: a pessoa decide se segue de novo com ele, e o `aviso` diz por quê. */
+export type Retomada = { abrir: string } | { texto: TextoDaEtapa | null; aviso?: string } | { erro: string };
+/**
+ * Retoma o Seguir que ficou no meio, com o mesmo id e a mesma sala.
+ * @param l o que o servidor disse do roteiro agora
+ * @param claquete a de agora e a de quando a pessoa seguiu, se ela mexeu na etapa
+ */
+export function retomarRoteiro(t: TextoDaEtapa, l: Leitura, claquete: { agora: ClaqueteDoNovo; antes?: ClaqueteDoNovo } | undefined, quem: Quem): Retomada {
+  const email = quem.pessoa?.email ?? '';
+  if (l.estado === 'erro') return { erro: l.mensagem };
+  if (l.estado === 'sem-permissao') return { erro: 'Você não tem acesso a este roteiro.' };
+  if (l.estado === 'apagado') return { texto: recomecarTexto(email, t), aviso: 'O roteiro deste texto foi apagado.' };
+  const existente = l.estado === 'ok' ? l.roteiro : undefined;
+  const mudou = !!t.falta || JSON.stringify(claquete?.agora) !== JSON.stringify(claquete?.antes);
+  if (existente && !mudou && (existente.troca || temTexto(existente.doc))) {
+    tirarTextoDaEtapa(email, t.id);
+    return { abrir: t.id };
+  }
+  if (existente?.troca) return { texto: recomecarTexto(email, t), aviso: 'O texto deste roteiro foi trocado. O que você escreveu está aqui.' };
+  if ((!existente && !t.texto.trim()) || !salaAbre(t.sala!)) return { texto: recomecarTexto(email, t) };
+  const guardado = mudou ? { ...t, falta: 'juntar' as const } : t;
+  return { abrir: nascer(claquete?.agora, { texto: t.texto, cursor: t.texto.length, guardado }, quem, { claquete: claquete?.antes, existente }) };
+}
+
+/** Completa por trás, sem abrir a folha, os roteiros que ficaram no meio e que nenhuma página segura; sem o servidor, eles
+    continuam guardados. */
+export async function completarRoteiros(pessoa: Pessoa | undefined, aoNascer: (t: TextoDaEtapa) => void) {
+  const email = pessoa?.email ?? '';
+  for (const { id, sala } of textosDaEtapa(email)) {
+    if (!sala || roteiroNascendo(id) || !(await pegarTexto(email, id))) continue;
+    const l = await armazenamento.ler(id);
+    const t = textosDaEtapa(email).find((x) => x.id === id);
+    const r = t && retomarRoteiro(t, l, undefined, { pessoa, aoNascer: () => aoNascer(t), aoFalhar: () => {} });
+    const nascendo = roteiroNascendo(id);
+    nascendo?.aoEntregar(() => {
+      nascendo.sala.provedor.destroy();
+      nascendo.sala.doc.destroy();
+    });
+    if (!nascendo) soltarTexto(r && 'texto' in r && r.texto ? r.texto.id : id);
+  }
 }

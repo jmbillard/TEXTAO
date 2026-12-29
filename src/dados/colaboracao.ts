@@ -28,6 +28,8 @@ export interface Sala {
   segurada: () => boolean;
   /** Há o que esta aba mudou e a sala ainda não gravou. */
   pendente: () => boolean;
+  /** A sala já gravou tudo até este vetor de estado, de quem quer que seja. */
+  gravou: (ate: Map<number, number>) => boolean;
   /** O roteiro desta sala ainda não nasceu no servidor, ou nasceu e a sala ainda não gravou (`roteiroNascendo.ts`):
       quem a conecta é ele, e a tela que sai não a fecha. */
   nascimento?: Nascimento;
@@ -115,6 +117,7 @@ export function abrirSala(id: string, troca?: number, lido?: string): Sala {
     entregar,
     segurada: () => seguradas.length > 0,
     pendente: () => meu() > (gravado.get(doc.clientID) ?? 0),
+    gravou: (ate) => [...ate].every(([quem, n]) => (gravado.get(quem) ?? 0) >= n),
   };
 }
 

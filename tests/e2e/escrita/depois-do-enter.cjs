@@ -7,7 +7,9 @@
 // composição, o colar, o desfazer, o colega que abre o roteiro logo que ele nasce, a volta à claquete com o servidor fora
 // do ar, o Enter segurado (no botão, na linha e no Título), o Enter duplo, a letra logo depois do Enter no Título, o clique
 // e o toque durante o véu, a sala que não conecta, o Enter antes de o módulo da folha baixar, a resposta que se perde, a
-// recusa, a outra pessoa na sessão, e o texto do campo da etapa ao recarregar e ao fechar a aba.
+// recusa, a outra pessoa na sessão, e o texto do campo da etapa ao recarregar e ao
+// fechar a aba. O Seguir que ficou no meio se retoma sozinho, no Novo e no endereço do roteiro, sem criar outro nem
+// apagar o que a colega escreveu; também com duas abas, com lixo no armazenamento e com um Novo pedido por cima.
 //
 // `SO=trecho` roda só os casos com o trecho no nome. Nomes e e-mails fictícios. Precisa do Playwright com o Chromium,
 // instalado globalmente: NODE_PATH=$(npm root -g) PARTE=depois-do-enter npm run e2e:escrita
@@ -470,9 +472,11 @@ caso('o módulo da folha não baixa: a etapa diz, o texto fica, e dá para tenta
 
 /** Recarrega a página, dizendo que sim se o navegador perguntar, e abre o Novo. */
 async function recarregarNoNovo(p, s) {
-  p.once('dialog', (d) => d.accept());
+  const sim = (d) => d.accept();
+  p.on('dialog', sim);
   await p.goto(`${s.url}?de-novo#/roteiros/novo`);
-  await p.waitForSelector('.etapa-linha-campo');
+  p.off('dialog', sim);
+  await p.waitForSelector('.etapa-linha-campo, .folha-escrita');
 }
 
 caso('a folha não baixa: o texto do campo e a linha voltam ao recarregar, e nasce um roteiro só', async (navegador, s) => {
@@ -484,6 +488,7 @@ caso('a folha não baixa: o texto do campo e a linha voltam ao recarregar, e nas
   folha.falhar();
   await p.locator('.etapa-falha').waitFor();
   await recarregarNoNovo(p, s);
+  await p.waitForSelector('.etapa-texto');
   assert.equal(await noCampo(p), 'HOJE\namanhã');
   assert.equal(await p.locator('.etapa-linha-campo').inputValue(), linha);
   // fechar a aba depois de ir para Roteiros também não o perde
@@ -503,36 +508,276 @@ caso('a folha não baixa: o texto do campo e a linha voltam ao recarregar, e nas
   await ctx.close();
 });
 
+/** O pedido de criar chega ao servidor (ou não), e a resposta se perde. */
+const perderAResposta = (p, chega = true) =>
+  p.route(PEDIDO_DE_CRIAR, async (r) => {
+    if (r.request().method() !== 'POST') return r.continue();
+    if (chega) await r.fetch();
+    await r.abort('connectionreset').catch(() => {});
+  });
+/** A pessoa escreve no campo da etapa, segue, e a folha abre sem saber se o roteiro nasceu; devolve o id dele. */
+async function seguirSemResposta(p, cdp, s, linha, texto, chega = true) {
+  const folha = await segurarAFolha(p);
+  await naEtapa(p, s, linha, { comAFolha: false });
+  await perderAResposta(p, chega);
+  await semEsperar(cdp, [TECLA.enter, ...letras(texto)], 30);
+  folha.soltar();
+  await p.waitForSelector('.escrita-salvo[data-salvamento="erro"]');
+  return idAberto(p);
+}
+async function recarregar(p) {
+  const sim = (d) => d.accept();
+  p.on('dialog', sim);
+  await p.reload();
+  p.off('dialog', sim);
+}
+const semLer = (id) => `**/api/roteiros/${id}`;
+const status = async (s, id) => (await fetch(`${s.api}/roteiros/${id}`, { headers: cabecalhos(MARINA) })).status;
+const guardados = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('promeiro.etapa.textos')));
+const naLinha = (p) => p.locator('.etapa-linha-campo').inputValue();
+
 for (const chegou of [true, false])
-  caso(`recarregar depois do Seguir, com o texto do campo, ${chegou ? 'e o pedido chegou ao servidor' : 'e o pedido não chegou'}`, async (navegador, s) => {
-    const { ctx, p, cdp } = await pagina(navegador, s);
+  for (const onde of ['no Novo', 'no endereço do roteiro'])
+    caso(`recarregar ${onde} depois do Seguir, ${chegou ? 'e o pedido chegou' : 'e o pedido não chegou'}: a folha abre sozinha`, async (navegador, s) => {
+      const { ctx, p, cdp, erros } = await pagina(navegador, s);
+      const linha = claqueteNova();
+      const id = await seguirSemResposta(p, cdp, s, linha, 'HOJE', chegou);
+      await p.unroute(PEDIDO_DE_CRIAR);
+      if (onde === 'no Novo') await recarregarNoNovo(p, s);
+      else await recarregar(p);
+      await p.waitForSelector('.folha-escrita:not(.chegando)');
+      await conferir(p, s, linha, ['HOJE']);
+      assert.equal(await idAberto(p), id);
+      await p.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith('promeiro.etapa.textos')));
+      // o Novo seguinte começa em branco
+      await p.goto(`${s.url}?outra#/roteiros/novo`);
+      await p.waitForSelector('.etapa-linha-campo');
+      await p.waitForTimeout(800);
+      assert.equal(await naLinha(p), '');
+      assert.equal(await p.locator('.etapa-texto').count(), 0);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    });
+
+for (const aparelho of Object.keys(APARELHOS))
+  caso(`a folha não baixa, a pessoa recarrega e segue, no ${aparelho}: o texto à vista o caminho todo, e um roteiro só`, async (navegador, s) => {
+    const { ctx, p, cdp, erros } = await pagina(navegador, s, aparelho);
     const folha = await segurarAFolha(p);
     const linha = claqueteNova();
     await naEtapa(p, s, linha, { comAFolha: false });
-    await p.route(PEDIDO_DE_CRIAR, async (r) => {
-      if (r.request().method() !== 'POST') return r.continue();
-      if (chegou) await r.fetch();
-      await r.abort('connectionreset');
-    });
     await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
-    folha.soltar();
+    folha.falhar();
+    await p.locator('.etapa-falha').waitFor();
+    await recarregar(p);
+    await p.waitForSelector('.etapa-texto');
+    assert.deepEqual([await noCampo(p), await naLinha(p)], ['HOJE', linha]);
+    folha.voltar();
+    // o servidor cai no Seguir, e a pessoa recarrega no endereço do roteiro que não nasceu
+    await perderAResposta(p, false);
+    await p.locator('.etapa-linha-campo').press('Enter');
     await p.waitForSelector('.escrita-salvo[data-salvamento="erro"]');
     const id = await idAberto(p);
-    await recarregarNoNovo(p, s);
+    await p.route(semLer(id), (r) => r.abort('connectionrefused'));
+    await recarregar(p);
+    await p.locator('.etapa-falha').waitFor();
+    assert.deepEqual([await noCampo(p), await naLinha(p)], ['HOJE', linha]);
+    assert.equal(await p.evaluate(() => location.hash), '#/roteiros/novo');
+    // o voltar não prende num vaivém
+    await p.goBack();
+    await p.locator('.etapa-falha').waitFor();
+    assert.equal(await noCampo(p), 'HOJE');
+    await p.unroute(semLer(id));
     await p.unroute(PEDIDO_DE_CRIAR);
-    if (chegou) {
-      await p.waitForFunction(() => document.querySelector('.etapa-linha-campo').value === '');
-      assert.equal(await p.locator('.etapa-texto').count(), 0);
-      await p.evaluate((i) => void (location.hash = `#/roteiros/${i}`), id);
-      await p.waitForSelector('.folha-escrita:not(.chegando)');
-    } else {
-      await p.waitForSelector('.etapa-texto');
-      assert.equal(await noCampo(p), 'HOJE');
-      await p.locator('.etapa-linha-campo').press('Enter');
-      await p.waitForSelector('.texto-escrita');
-    }
+    await p.getByRole('button', { name: 'Tentar de novo' }).click();
     await conferir(p, s, linha, ['HOJE']);
     assert.equal(await idAberto(p), id);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  });
+
+caso('enquanto retoma, o texto fica à vista e parado; se demora, o aviso devolve o campo', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  const id = await seguirSemResposta(p, cdp, s, linha, 'HOJE');
+  await p.unroute(PEDIDO_DE_CRIAR);
+  await p.route(semLer(id), () => {});
+  await recarregar(p);
+  const campo = p.locator('.etapa-texto');
+  await campo.waitFor();
+  assert.equal(await campo.evaluate((c) => c.readOnly), true);
+  assert.equal(await p.getByRole('button', { name: 'Abrindo…' }).count(), 1);
+  await p.getByText('O servidor está demorando a responder.').waitFor({ timeout: 20_000 });
+  assert.equal(await campo.evaluate((c) => c.readOnly), false);
+  await p.unroute(semLer(id));
+  await p.getByRole('button', { name: 'Tentar de novo' }).click();
+  await conferir(p, s, linha, ['HOJE']);
+  await ctx.close();
+});
+
+caso('a colega já escreveu no roteiro, e a Marina muda o campo antes de seguir de novo: o das duas fica', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const lia = await pagina(navegador, s, 'computador', LIA);
+  const linha = claqueteNova();
+  const id = await seguirSemResposta(p, cdp, s, linha, 'HOJE TEM');
+  await p.unroute(PEDIDO_DE_CRIAR);
+  await p.route(semLer(id), (r) => r.abort('connectionrefused'));
+  await recarregar(p);
+  await p.locator('.etapa-falha').waitFor();
+  await lia.p.goto(`${s.url}#/roteiros/${id}`);
+  await lia.p.waitForSelector('.folha-escrita:not(.chegando)');
+  await lia.p.evaluate(() => document.querySelector('.texto-escrita').editor.commands.focus('end'));
+  await semEsperar(lia.cdp, [...letras(' DA LIA'), TECLA.enter, ...letras('OUTRO DA LIA')], 60);
+  await salvo(lia.p);
+  await p.locator('.etapa-texto').fill('HOJE NÃO TEM');
+  await p.unroute(semLer(id));
+  await p.locator('.etapa-linha-campo').press('Enter');
+  const juntos = ['HOJE NÃO TEM DA LIA', 'OUTRO DA LIA'];
+  await p.waitForFunction((t) => document.querySelector('.texto-escrita')?.editor?.getText().includes(t), juntos[1]);
+  await conferir(p, s, linha, juntos);
+  assert.equal(await idAberto(p), id);
+  assert.deepEqual(await trechos(lia.p), juntos);
+  await lia.ctx.close();
+  await ctx.close();
+});
+
+caso('recarregar entre 0 e 2 s, com o Enter logo em seguida: um roteiro só, com o texto', async (navegador, s) => {
+  for (const chegou of [true, false])
+    for (const espera of [0, 200, 1000, 2000])
+      for (const atraso of [0, 300]) {
+        const { ctx, p, cdp } = await pagina(navegador, s);
+        const linha = claqueteNova();
+        await seguirSemResposta(p, cdp, s, linha, 'HOJE', chegou);
+        await p.waitForTimeout(espera);
+        await p.unroute(PEDIDO_DE_CRIAR);
+        await p.route((u) => u.pathname.startsWith('/api/roteiros'), async (r) => {
+          await new Promise((ok) => setTimeout(ok, atraso));
+          await r.continue().catch(() => {});
+        });
+        const sim = (d) => d.accept();
+        p.on('dialog', sim);
+        await p.goto(`${s.url}?de-novo#/roteiros/novo`, { waitUntil: 'commit' });
+        await p.waitForSelector('.etapa-linha-campo, .folha-escrita');
+        await semEsperar(cdp, [TECLA.enter], 0);
+        await p.waitForSelector('.folha-escrita:not(.chegando)');
+        await conferir(p, s, linha, ['HOJE']);
+        await ctx.close();
+      }
+});
+
+caso('recarregar no endereço do roteiro que nasceu e foi apagado: a etapa abre com o texto, e só o Seguir cria outro', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  const id = await seguirSemResposta(p, cdp, s, linha, 'HOJE');
+  assert.equal((await fetch(`${s.api}/roteiros/${id}`, { method: 'DELETE', headers: cabecalhos(MARINA) })).ok, true);
+  await p.unroute(PEDIDO_DE_CRIAR);
+  await recarregar(p);
+  await p.getByText('O roteiro deste texto foi apagado.').waitFor();
+  assert.deepEqual([await noCampo(p), await naLinha(p)], ['HOJE', linha]);
+  await p.waitForTimeout(1500);
+  assert.equal(await p.evaluate(() => location.hash), '#/roteiros/novo');
+  assert.equal(await status(s, id), 410);
+  await p.locator('.etapa-linha-campo').press('Enter');
+  await conferir(p, s, linha, ['HOJE']);
+  assert.notEqual(await idAberto(p), id);
+  await ctx.close();
+});
+
+caso('o Novo pedido com outro no meio: abre em branco, e o que ficou se completa por trás', async (navegador, s) => {
+  const { ctx, p, cdp } = await pagina(navegador, s);
+  const linha = claqueteNova();
+  const id = await seguirSemResposta(p, cdp, s, linha, 'HOJE', false);
+  await p.route(semLer(id), (r) => r.abort('connectionrefused'));
+  await recarregar(p);
+  await p.locator('.etapa-falha').waitFor();
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  const pedirNovo = async () => {
+    await p.locator('.novo-roteiro').click();
+    await p.waitForSelector('.etapa-linha-campo');
+    await p.waitForTimeout(800);
+    assert.equal(await naLinha(p), '');
+    assert.equal(await p.locator('.etapa-texto').count(), 0);
+  };
+  // sem o servidor, o de antes continua guardado
+  await pedirNovo();
+  assert.equal((await guardados(p)).length, 1);
+  await p.evaluate(() => void (location.hash = '#/roteiros'));
+  await p.unroute(semLer(id));
+  await p.unroute(PEDIDO_DE_CRIAR);
+  await pedirNovo();
+  await p.getByText('Ele está em Roteiros.').waitFor();
+  await p.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith('promeiro.etapa.textos')));
+  const outra = claqueteNova();
+  await p.locator('.etapa-linha-campo').focus();
+  await p.keyboard.type(outra);
+  await semEsperar(cdp, [TECLA.enter, ...letras('AMANHÃ')], 60);
+  await conferir(p, s, outra, ['AMANHÃ']);
+  await p.evaluate((i) => void (location.hash = `#/roteiros/${i}`), id);
+  await p.waitForFunction(() => document.querySelector('.texto-escrita')?.editor?.getText() === 'HOJE');
+  await conferir(p, s, linha, ['HOJE']);
+  await ctx.close();
+});
+
+for (const comATrava of [true, false])
+  caso(`duas abas, ${comATrava ? 'com' : 'sem'} a trava do navegador: a nova não pega nem apaga o texto da outra`, async (navegador, s) => {
+    const { ctx, p, cdp } = await pagina(navegador, s);
+    if (!comATrava) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { value: undefined }));
+    const folha = await segurarAFolha(p);
+    const linha = claqueteNova();
+    await naEtapa(p, s, linha, { comAFolha: false });
+    await semEsperar(cdp, [TECLA.enter, ...letras('HOJE')], 30);
+    folha.falhar();
+    await p.locator('.etapa-falha').waitFor();
+    const outra = await ctx.newPage();
+    const daOutra = await segurarAFolha(outra);
+    await outra.goto(`${s.url}#/roteiros/novo`);
+    await outra.waitForSelector('.etapa-linha-campo');
+    await outra.waitForTimeout(800);
+    assert.equal(await outra.locator('.etapa-texto').count(), 0);
+    await outra.locator('.etapa-linha-campo').press('Enter');
+    await outra.waitForSelector('.etapa-texto');
+    daOutra.falhar();
+    await outra.locator('.etapa-texto').fill('OUTRO');
+    await outra.locator('.etapa-texto').fill('');
+    await outra.close();
+    // a aba que recarrega continua com o texto dela
+    await recarregar(p);
+    await p.waitForSelector('.etapa-texto');
+    assert.equal(await noCampo(p), 'HOJE');
+    folha.voltar();
+    await p.locator('.etapa-linha-campo').fill(linha);
+    await p.locator('.etapa-linha-campo').press('Enter');
+    await conferir(p, s, linha, ['HOJE']);
+    await ctx.close();
+  });
+
+caso('o lixo no armazenamento do navegador não derruba a etapa', async (navegador, s) => {
+  const { ctx, p, cdp, erros } = await pagina(navegador, s);
+  await p.goto(`${s.url}#/roteiros`);
+  await p.waitForSelector('.novo-roteiro');
+  for (const lixo of ['não é json', 'null', '5', '{"a":1}', '[null]', '[{"id":1}]', '[{"id":"abcdef-1","linha":"","texto":"T","sala":"lixo%%"}]', '[{"id":"abcdef-2","linha":"","texto":"T","sala":"bGl4byBxdWFscXVlcg=="}]']) {
+    const linha = claqueteNova();
+    await p.evaluate(([chave, v]) => (localStorage.removeItem('promeiro.etapa.rascunho'), localStorage.setItem(chave, v)), [`promeiro.etapa.textos.${MARINA}`, lixo]);
+    await p.goto(`${s.url}?lixo=${conta}#/roteiros/novo`);
+    await p.waitForSelector('.etapa-linha-campo');
+    const comTexto = lixo.includes('sala');
+    if (comTexto) await p.waitForFunction(() => document.querySelector('.etapa-texto') && !document.querySelector('[aria-busy]'));
+    await p.locator('.etapa-linha-campo').fill(linha);
+    await semEsperar(cdp, [TECLA.enter, ...(comTexto ? [] : letras('T'))], 60);
+    await conferir(p, s, linha, ['T']);
+  }
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+for (const ms of [300, 450])
+  caso(`o segundo Enter aos ${ms} ms é do toque duplo`, async (navegador, s) => {
+    const { ctx, p, cdp } = await pagina(navegador, s);
+    const linha = claqueteNova();
+    await naEtapa(p, s, linha);
+    // sem esperar a página responder ao primeiro: montar a folha a segura
+    await semEsperar(cdp, [TECLA.enter, TECLA.enter], ms);
+    await semEsperar(cdp, letras('HOJE'), 30);
+    await conferir(p, s, linha, ['HOJE']);
     await ctx.close();
   });
 

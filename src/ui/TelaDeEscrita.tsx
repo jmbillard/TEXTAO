@@ -58,6 +58,7 @@ import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folh
 import { TextSelection } from '@tiptap/pm/state';
 import { TextoDaBolinha } from './TextoDaBolinha';
 import { roteiroNascendo, type RoteiroNascendo } from '../dados/nascimentos';
+import { porRetomar } from '../dados/textoDaEtapa';
 import { focarJa } from '../editor/focarJa';
 import { largarOEnterSegurado } from './enterSegurado';
 import './escrita.css';
@@ -108,6 +109,8 @@ interface Props {
   voltar: () => void;
   /** o rótulo do voltar: o destino ("Pauta", "Roteiros"…, #228); sem ele, "Roteiros" */
   rotuloDoVoltar?: string;
+  /** a pessoa seguiu com o texto deste roteiro e saiu no meio: a etapa do Novo retoma */
+  abrirOTexto?: (id: string) => void;
   /** o roteiro não é um escrito no PROMeiro (chegou de fora): abre na revisão */
   abrirNaRevisao: (id: string) => void;
   avisar: (texto: string) => void;
@@ -146,7 +149,7 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
+export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirOTexto, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   // o Novo roteiro que o servidor ainda está criando: a folha abre com o que a etapa montou, sem esperar a leitura
   const [nascendo] = useState(() => (envio ? null : roteiroNascendo(id)));
   useNasceu(nascendo);
@@ -162,7 +165,13 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         setUltimo(l.envio);
         setLeitura(l.leitura);
       });
-    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura((antes) => releitura(antes, l)));
+    else
+      void porRetomar(pessoa?.email ?? '', id).then(async (retomar) => {
+        // com a folha aberta, o texto dela é o que vale
+        if (retomar && leitura?.estado !== 'ok') return void (vivo && abrirOTexto?.(id));
+        const l = await armazenamento.ler(id, true);
+        if (vivo) setLeitura((antes) => releitura(antes, l));
+      });
     return () => {
       vivo = false;
     };

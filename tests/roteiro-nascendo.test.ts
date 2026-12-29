@@ -4,22 +4,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromBase64 } from 'lib0/buffer';
 import * as Y from 'yjs';
 
-const s = vi.hoisted(() => ({ salas: [] as { gravar: () => void; provedor: { connect: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn>; params: Record<string, string> } }[], criar: vi.fn(), descartar: vi.fn(async () => {}) }));
+const s = vi.hoisted(() => ({ ler: vi.fn(), salas: [] as { gravar: () => void; gravarEmParte: (oDaqui: boolean) => void; avisar: () => void; provedor: { on: ReturnType<typeof vi.fn>; connect: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn>; params: Record<string, string> } }[], criar: vi.fn(), descartar: vi.fn(async () => {}) }));
 vi.mock('../src/dados/colaboracao', () => ({
   abrirSala: () => {
     const doc = new Y.Doc();
     const ouvintes = new Set<() => void>();
     let pendente = true;
+    let gravouTudo = false;
     const provedor = { params: {}, connect: vi.fn(), destroy: vi.fn(), on: vi.fn() };
-    s.salas.push({ gravar: () => ((pendente = false), ouvintes.forEach((f) => f())), provedor });
-    return { doc, provedor, meta: doc.getMap('meta'), pendente: () => pendente, aoGravar: (f: () => void) => (ouvintes.add(f), () => ouvintes.delete(f)) };
+    const avisar = () => ouvintes.forEach((f) => f());
+    s.salas.push({ gravar: () => ((pendente = false), (gravouTudo = true), avisar()), gravarEmParte: (oDaqui) => ((pendente = !oDaqui), (gravouTudo = !oDaqui), avisar()), avisar, provedor });
+    return { doc, provedor, meta: doc.getMap('meta'), pendente: () => pendente, gravou: () => gravouTudo, aoGravar: (f: () => void) => (ouvintes.add(f), () => ouvintes.delete(f)) };
   },
 }));
-vi.mock('../src/dados/armazenamento', () => ({ comecarPelaClaquete: s.criar, descartarRoteiro: s.descartar }));
+vi.mock('../src/dados/armazenamento', () => ({ armazenamento: { ler: s.ler }, comecarPelaClaquete: s.criar, descartarRoteiro: s.descartar }));
 
 import { haRoteiroPorNascer, roteiroNascendo } from '../src/dados/nascimentos';
-import { comecarRoteiroNascendo } from '../src/dados/roteiroNascendo';
-import { atualizarTextoDaEtapa, textosDaEtapa, type TextoDaEtapa } from '../src/dados/textoDaEtapa';
+import { comecarRoteiroNascendo, completarRoteiros, retomarRoteiro, type Retomada } from '../src/dados/roteiroNascendo';
+import { atualizarTextoDaEtapa, guardarTextoDaEtapa, soltarTexto, textosDaEtapa, type TextoDaEtapa } from '../src/dados/textoDaEtapa';
 
 const criado = (id: string, titulo: string) => ({ id, meta: { titulo }, atualizadoEm: '2027-01-02T10:00:00.000Z' });
 const semRede = () => new Error('Sem conexão.');
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   s.salas.length = 0;
+  localStorage.clear();
   s.criar.mockImplementation(async (id: string, titulo: string) => criado(id, titulo));
 });
 afterEach(async () => {
@@ -143,7 +146,6 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
     const ANA = { nome: 'Ana Prado', email: 'ana.prado@exemplo.com' };
     const seguir = (texto: string, antes: TextoDaEtapa | null = null) =>
       roteiroNascendo(comecarRoteiroNascendo({ titulo: 'FLOR DE SAL 7/1', redator: 'Ana Prado', deFora: {}, comeco: { texto, cursor: 0, guardado: atualizarTextoDaEtapa(ANA.email, antes, texto, 'FLOR DE SAL 7/1') } }, { pessoa: ANA, aoNascer, aoFalhar }))!;
-    const folhaDe = (doc: Y.Doc) => doc.getXmlFragment('doc').toArray().map((t) => t.toString().replace(/<[^>]*>/g, ''));
 
     it('fica até a sala gravar, e não só até o roteiro nascer', async () => {
       const n = seguir('HOJE');
@@ -155,20 +157,148 @@ describe('o Novo roteiro que nasce por trás da folha', () => {
       expect(textosDaEtapa(ANA.email)).toEqual([]);
     });
 
-    it('quem recarregou e segue de novo usa o mesmo id, e o que o servidor já tem não se repete', async () => {
-      const antes = seguir('HOJE\nTEM');
-      const noServidor = new Y.Doc();
-      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(antes.sala.doc));
+    it('a gravação que ainda não traz tudo daqui não o tira', async () => {
+      const n = seguir('HOJE');
       const [guardado] = textosDaEtapa(ANA.email);
-      const igual = seguir('HOJE\nTEM', guardado);
-      expect(igual.roteiro().id).toBe(antes.roteiro().id);
-      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(igual.sala.doc));
-      expect(folhaDe(noServidor)).toEqual(['HOJE', 'TEM']);
-      // mudou o texto no campo antes de seguir: vale o de agora
-      const mudado = seguir('AMANHÃ', textosDaEtapa(ANA.email)[0]);
-      Y.applyUpdate(noServidor, Y.encodeStateAsUpdate(mudado.sala.doc));
-      expect(folhaDe(noServidor)).toEqual(['AMANHÃ']);
       await passar();
+      s.salas[0].avisar();
+      expect(textosDaEtapa(ANA.email)).toEqual([guardado]);
+      // nem a que traz só o que se escreveu nesta página, ou só o que veio na sala retomada
+      for (const oDaqui of [true, false]) {
+        s.salas[0].gravarEmParte(oDaqui);
+        expect(textosDaEtapa(ANA.email)).toEqual([guardado]);
+      }
+      // a sala que fecha sem gravar também não
+      const fechou = s.salas[0].provedor.on.mock.calls.find(([nome]) => nome === 'closed')![1] as () => void;
+      fechou();
+      expect(roteiroNascendo(n.roteiro().id)).toBeNull();
+      expect(textosDaEtapa(ANA.email)).toMatchObject([{ id: guardado.id, texto: 'HOJE' }]);
+    });
+  });
+
+  describe('retomar o Seguir que ficou no meio', () => {
+    const ANA = { nome: 'Ana Prado', email: 'ana.prado@exemplo.com' };
+    const quem = { pessoa: ANA, aoNascer, aoFalhar };
+    const claquete = (praca = 'RJ', redator = 'Ana Prado') => ({ titulo: 'FLOR DE SAL 7/1', redator, deFora: { praca } });
+    const folhaDe = (doc: Y.Doc) => doc.getXmlFragment('doc').toArray().map((t) => t.toString().replace(/<[^>]*>/g, ''));
+    /** A pessoa seguiu com o texto e a página fechou; `doc`: a sala como o servidor a recebeu. */
+    const seguiuESaiu = (texto: string) => {
+      const n = roteiroNascendo(comecarRoteiroNascendo({ ...claquete(), comeco: { texto, cursor: 0, guardado: atualizarTextoDaEtapa(ANA.email, null, texto, 'FLOR DE SAL 7/1') } }, quem))!;
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(n.sala.doc));
+      const [guardado] = textosDaEtapa(ANA.email);
+      n.desistir();
+      s.criar.mockClear();
+      guardarTextoDaEtapa(ANA.email, guardado);
+      return { doc, guardado };
+    };
+    const conteudo = (texto: string) => ({ type: 'doc', content: [{ type: 'paragraph', ...(texto ? { content: [{ type: 'text', text: texto }] } : {}) }] });
+    const existe = (texto = 'HOJE', troca = 0) => ({ estado: 'ok', roteiro: { ...criado('x', 'FLOR DE SAL 7/1'), doc: conteudo(texto), troca } }) as never;
+    const naoExiste = { estado: 'nao-existe' } as never;
+    const nascido = (r: Retomada) => roteiroNascendo((r as { abrir: string }).abrir)!;
+    const juntar = (doc: Y.Doc, n: { sala: { doc: Y.Doc } }) => Y.applyUpdate(doc, Y.encodeStateAsUpdate(n.sala.doc));
+    afterEach(() => textosDaEtapa(ANA.email).forEach((t) => soltarTexto(t.id)));
+
+    it('o que não existe nasce com o mesmo id e a mesma sala', () => {
+      const { doc, guardado } = seguiuESaiu('HOJE\nTEM');
+      const antes = Y.encodeStateVector(doc);
+      const n = nascido(retomarRoteiro(guardado, naoExiste, undefined, quem));
+      expect(n.roteiro()).toMatchObject({ id: guardado.id, meta: { titulo: 'FLOR DE SAL 7/1', praca: 'RJ' } });
+      expect(s.criar.mock.calls[0].slice(0, 3)).toMatchObject([guardado.id, 'FLOR DE SAL 7/1', { praca: 'RJ', redator: 'Ana Prado' }]);
+      // o pedido de antes chegou atrasado: juntar não repete nem acrescenta nada
+      juntar(doc, n);
+      expect(folhaDe(doc)).toEqual(['HOJE', 'TEM']);
+      expect(Y.encodeStateVector(doc)).toEqual(antes);
+    });
+
+    it('o que existe só abre, e o texto sai do navegador', () => {
+      const { guardado } = seguiuESaiu('HOJE');
+      expect(retomarRoteiro(guardado, existe(), undefined, quem)).toEqual({ abrir: guardado.id });
+      expect(roteiroNascendo(guardado.id)).toBeNull();
+      expect(textosDaEtapa(ANA.email)).toEqual([]);
+      expect(s.criar).not.toHaveBeenCalled();
+    });
+
+    it('a mudança entra letra a letra: o que a colega escreveu no mesmo trecho e nos outros fica', async () => {
+      const { doc, guardado } = seguiuESaiu('HOJE TEM\nFIM');
+      const folha = doc.getXmlFragment('doc');
+      const [um, dois] = folha.toArray() as Y.XmlElement[];
+      (um.get(0) as Y.XmlText).insert(8, ' DA LIA');
+      (dois.get(0) as Y.XmlText).insert(3, ' DA LIA');
+      (um.get(0) as Y.XmlText).insert(5, 'JÁ ');
+      const mudado = atualizarTextoDaEtapa(ANA.email, guardado, 'HOJE! TEM', 'FLOR DE SAL 7/1')!;
+      const n = nascido(retomarRoteiro(mudado, existe(), undefined, quem));
+      juntar(doc, n);
+      expect(folhaDe(doc)).toEqual(['HOJE! JÁ TEM DA LIA', ' DA LIA']);
+      // saiu de novo antes de gravar: a mudança está na sala, e juntar outra vez não repete
+      const [deNovo] = textosDaEtapa(ANA.email);
+      expect(deNovo.falta).toBe('juntar');
+      n.desistir();
+      juntar(doc, nascido(retomarRoteiro(deNovo, existe(), undefined, quem)));
+      expect(folhaDe(doc)).toEqual(['HOJE! JÁ TEM DA LIA', ' DA LIA']);
+    });
+
+    it('sem ninguém no roteiro, a linha tirada some, e a nova entra', () => {
+      const { guardado } = seguiuESaiu('UM\nDOIS\nTRÊS');
+      const mudado = atualizarTextoDaEtapa(ANA.email, guardado, 'UM\nTRÊS', '')!;
+      const n = nascido(retomarRoteiro(mudado, naoExiste, undefined, quem));
+      expect(folhaDe(n.sala.doc)).toEqual(['UM', 'TRÊS']);
+      n.desistir();
+      const { guardado: outro } = seguiuESaiu('UM');
+      const maior = atualizarTextoDaEtapa(ANA.email, outro, 'UM\nDOIS', '')!;
+      expect(folhaDe(nascido(retomarRoteiro(maior, naoExiste, undefined, quem)).sala.doc)).toEqual(['UM', 'DOIS']);
+    });
+
+    it('da claquete, só o que a pessoa mudou entra', () => {
+      const { doc, guardado } = seguiuESaiu('HOJE');
+      doc.getMap('meta').set('redator', 'Lia Moraes');
+      juntar(doc, nascido(retomarRoteiro(guardado, existe(), { antes: claquete(), agora: claquete('SP') }, quem)));
+      expect(doc.getMap('meta').toJSON()).toMatchObject({ redator: 'Lia Moraes', praca: 'SP' });
+    });
+
+    it.each([
+      ['foi apagado', { estado: 'apagado' }, /apagado/],
+      ['ganhou outro texto, com mudança daqui', existe('OUTRO', 1), /trocado/],
+    ])('o roteiro que %s devolve o texto, com outro id, e não nasce sozinho', (_nome, leitura, aviso) => {
+      const { guardado } = seguiuESaiu('HOJE');
+      const mudado = atualizarTextoDaEtapa(ANA.email, guardado, 'HOJE TEM', '')!;
+      const r = retomarRoteiro(mudado, leitura as never, undefined, quem) as { texto: TextoDaEtapa; aviso: string };
+      expect(r.aviso).toMatch(aviso);
+      expect(r.texto.id).not.toBe(guardado.id);
+      expect(r.texto.sala).toBeUndefined();
+      expect(textosDaEtapa(ANA.email)).toMatchObject([{ id: r.texto.id, texto: 'HOJE TEM' }]);
+      expect(s.criar).not.toHaveBeenCalled();
+    });
+
+    it.each(['lixo%%', 'bGl4byBxdWFscXVlcg==', ''])('a sala que não abre (%j) fica de fora', (sala) => {
+      const { guardado } = seguiuESaiu('HOJE');
+      const r = retomarRoteiro({ ...guardado, sala }, naoExiste, undefined, quem) as { texto: TextoDaEtapa };
+      expect(r.texto).toMatchObject({ texto: 'HOJE' });
+      expect(r.texto.sala).toBeUndefined();
+    });
+
+    it('sem resposta do servidor, nada muda', () => {
+      const { guardado } = seguiuESaiu('HOJE');
+      expect(retomarRoteiro(guardado, { estado: 'erro', mensagem: 'Sem conexão.' } as never, undefined, quem)).toEqual({ erro: 'Sem conexão.' });
+      expect(textosDaEtapa(ANA.email)).toMatchObject([{ id: guardado.id, sala: guardado.sala }]);
+    });
+
+    it('por trás do Novo, completa o que ficou, e sem o servidor o guarda', async () => {
+      const { guardado } = seguiuESaiu('HOJE');
+      soltarTexto(guardado.id);
+      const nasceu = vi.fn();
+      s.ler.mockResolvedValueOnce({ estado: 'erro', mensagem: 'Sem conexão.' }).mockResolvedValueOnce(naoExiste);
+      await completarRoteiros(ANA, nasceu);
+      expect(textosDaEtapa(ANA.email)).toHaveLength(1);
+      expect(s.criar).not.toHaveBeenCalled();
+      await completarRoteiros(ANA, nasceu);
+      await passar();
+      expect(nasceu).toHaveBeenCalledOnce();
+      const sala = s.salas.at(-1)!;
+      expect(sala.provedor.destroy).not.toHaveBeenCalled();
+      sala.gravar();
+      expect(sala.provedor.destroy).toHaveBeenCalledOnce();
+      expect(textosDaEtapa(ANA.email)).toEqual([]);
     });
   });
 
