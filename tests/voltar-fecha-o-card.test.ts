@@ -11,12 +11,24 @@ let celular = true;
 let raiz: Root;
 const trocouDeTela = vi.fn();
 const visivel = Element.prototype.getClientRects;
-const espera = (ms = 60) => act(() => new Promise((r) => setTimeout(r, ms)));
+const marcas = () => Number((history.state as { marcaDoCard?: number } | null)?.marcaDoCard ?? 0);
+const passo = () => act(() => new Promise((r) => setTimeout(r, 0)));
+/** O histórico assentou: com card aberto, a tela está numa marca; sem card, em nenhuma. Duas voltas do relógio seguidas,
+    para o acerto que vem depois do gesto. */
+const espera = async () => {
+  for (let certas = 0, n = 0; certas < 3 && n < 500; n++) {
+    await passo();
+    certas = !!card() === marcas() > 0 || (!celular && !marcas()) ? certas + 1 : 0;
+  }
+};
 /** o gesto de voltar (ou o de avançar): o histórico anda e as telas ouvem */
-const voltar = async () => {
-  history.back();
+const andar = async (gesto: () => void) => {
+  const antes = `${location.href} ${marcas()}`;
+  gesto();
+  await vi.waitFor(() => expect(`${location.href} ${marcas()}`).not.toBe(antes));
   await espera();
 };
+const voltar = () => andar(() => history.back());
 
 const fechou = vi.fn();
 function Card({ nome, dentro }: { nome: string; dentro?: React.ReactNode }) {
@@ -109,11 +121,35 @@ describe('o voltar no celular', () => {
     expect(card()).toBeNull();
   });
 
+  it('o que se fechou com o gesto e a pessoa reabriu fecha de novo com o gesto, e o card fica', async () => {
+    const Linha = () => createElement('div', { role: 'dialog', id: 'linha', onKeyDown: (e: React.KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), document.getElementById('linha')!.setAttribute('role', 'none')) });
+    await abrir('um', createElement(Linha, { key: 'l' }));
+    const linha = document.getElementById('linha')!;
+    for (let vez = 0; vez < 3; vez++) {
+      act(() => linha.click());
+      linha.setAttribute('role', 'dialog');
+      await voltar();
+      expect(linha.getAttribute('role')).toBe('none');
+      expect(card()).not.toBeNull();
+    }
+    await voltar();
+    expect(card()).toBeNull();
+  });
+
+  it('a marca nasce dentro do toque que abriu o card', () => {
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } });
+    try {
+      pintar(createElement(Card, { nome: 'um' }));
+      expect(marcas()).toBeGreaterThan(0);
+    } finally {
+      Object.defineProperty(navigator, 'userActivation', { configurable: true, value: undefined });
+    }
+  });
+
   it('o avançar depois de fechar não abre nada nem deixa sobra', async () => {
     await abrir('um');
     await voltar();
-    history.forward();
-    await espera();
+    await andar(() => history.forward()).catch(() => {});
     expect(card()).toBeNull();
     expect(location.hash).toBe('#/designer/producoes');
     await voltar();

@@ -54,6 +54,8 @@ function acertar() {
 }
 
 const acertarLogo = () => void setTimeout(acertar, 0);
+/** A marca nasce dentro do toque que abriu o card, sempre que houver um: sem ele, o navegador a pula no voltar. */
+const acertarNoGesto = () => (navigator.userActivation?.isActive ? acertar() : acertarLogo());
 
 function oQueEstaPorCima(camada: HTMLElement | null): Element | null {
   if (!camada) return null;
@@ -88,7 +90,15 @@ if (typeof window !== 'undefined') {
     // o avançar (ou o voltar de outra tela) que cai numa marca sem card: sai dela
     acertarLogo();
   });
-  window.addEventListener('click', () => pilha.length > 0 && voltando === null && location.href === endereco && porMarcas(), true);
+  window.addEventListener(
+    'click',
+    () => {
+      // o que a pessoa abriu de novo com o toque ganha outra vez a chance de fechar sozinho
+      tentado = null;
+      if (pilha.length > 0 && voltando === null && location.href === endereco) porMarcas();
+    },
+    true,
+  );
   // recarregado com o card aberto: a página abre sem ele, na marca
   if (marcasAgora()) acertarLogo();
 }
@@ -105,7 +115,7 @@ export function voltarFecha(camada: () => HTMLElement | null, fechar: () => void
   pilha.push(card);
   endereco = location.href;
   tentado = null;
-  acertarLogo();
+  acertarNoGesto();
   return () => {
     const i = pilha.indexOf(card);
     if (i < 0) return;

@@ -6,13 +6,14 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, assentou, LIA } = require('../producoes/comum.cjs');
+const { montar, abrir, assentou, comLinhaDoTempo, LIA } = require('../producoes/comum.cjs');
 const { abrirCard } = require('../chegar.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 async function principal() {
   const c = await montar();
+  comLinhaDoTempo(c.db);
   let falhou = false;
   try {
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])

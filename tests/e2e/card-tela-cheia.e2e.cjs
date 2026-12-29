@@ -11,7 +11,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, comLinhaDoTempo, LIA } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
@@ -49,6 +49,16 @@ async function voltarNoCelular(p) {
   await conversa.locator('textarea').last().fill('');
   await voltar();
   await conversa.waitFor({ state: 'detached' });
+  // a linha do tempo aberta de novo, depois de fechada com o gesto, fecha outra vez sem levar o card
+  for (const vez of ['a primeira', 'a segunda', 'a terceira']) {
+    await p.locator('#cu-rotulo-tempo').click();
+    await p.locator('.caixa-que-sobe.aberta, .cu-gaveta.aberta').first().waitFor();
+    await assentou(p);
+    await voltar();
+    await p.waitForFunction(() => !document.querySelector('.caixa-que-sobe.aberta, .cu-gaveta.aberta'));
+    await p.waitForTimeout(300);
+    assert.ok(await card.isVisible(), `${vez} vez: o gesto fecha só a linha do tempo`);
+  }
   await voltar();
   await card.waitFor({ state: 'detached' });
   assert.equal(await aqui(), tela, 'o gesto seguinte fecha o card e fica na tela');
@@ -100,6 +110,7 @@ async function voltarNoComputador(p) {
 
 (async () => {
   const c = await montar();
+  comLinhaDoTempo(c.db);
   let falhou = false;
   try {
     // o computador: o botão, o clique, a volta, o reabrir e a conversa
