@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro';
-import { claqueteDaLetraAnterior, nomeSemALetra } from '../src/modelo/claquete';
+import { atracaoAlemDoNome, claqueteDaLetraAnterior, nomeSemALetra } from '../src/modelo/claquete';
 import { cruzarComAProducao, linhaDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
 import { apelidoDaLinhaDaPauta } from '../src/modelo/transformacoes';
 
@@ -89,5 +89,17 @@ describe('a Pauta casa pelo nome e mostra o apelido da Claquete da Produção ca
   it('o apelido de uma praça não vale na outra: a linha de SP fica com a Produção de SP', () => {
     const [sp] = cruzarComAProducao([linha('Show Fictício 27/11 SP')], [producao('p-show-rj', 'Show Fictício 27/11 RJ', 'RJ'), producao('p-show-sp', 'Show Fictício 27/11 SP', 'SP')], (c) => c.replace(/ (SP|RJ)$/, ''));
     expect(apelidoDaLinhaDaPauta(sp, daProducao).apelido).toBe('');
+  });
+});
+
+describe('a atração que o nome do card já diz não se repete', () => {
+  it('sem a data, a praça, a letra, a versão e o código, o nome é a atração', () => {
+    for (const nome of ['Cozinha de Vó 28/12 SP', 'COZINHA DE VO 28/12', 'Cozinha de Vó 28/12 (MA) SP', 'Cozinha de Vó 28/12 B V2', 'Cozinha de Vó B', 'Cozinha de Vó'])
+      expect(atracaoAlemDoNome('Cozinha de Vó', nome), nome).toBe('');
+  });
+  it('o que o nome não diz fica', () => {
+    expect(atracaoAlemDoNome('Cozinha de Vó', 'Receita da Semana 28/12 SP')).toBe('Cozinha de Vó');
+    expect(atracaoAlemDoNome('Cozinha de Vó', 'Cozinha 28/12')).toBe('Cozinha de Vó');
+    expect(atracaoAlemDoNome('Domingo Show', '')).toBe('Domingo Show');
   });
 });

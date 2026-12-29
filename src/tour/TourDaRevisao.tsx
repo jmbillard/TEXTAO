@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CONVITE, FIM, aceita, comecar, PASSOS, passoAtual, pular, segura, seguir, terminar, type Acao, type IdDoPasso, type Tour } from './passos';
 import { ARTE_COMPLEXA, ARTE_QUE_JA_EXISTE, ID_DO_EXEMPLO } from './exemplo';
 import { NOME_DA_COMPLEXIDADE } from '../modelo/exportar';
@@ -222,8 +222,16 @@ export function TourDaRevisao({ tour, mudar, trazerExemplo, abrirExemplo, levarA
     if (!desenho) return;
     const clique = (e: MouseEvent) => {
       const el = e.target as Element | null;
-      // o balão e o cartão de atalhos ("?", com o Fazer o tour) não são cliques fora do lugar
-      if (!el || el.closest('.tour-balao, .botao-atalhos, .atalhos-fundo')) return;
+      // o balão, o cartão dos atalhos (com o "Tour desta tela") e o menu do perfil não são cliques fora do lugar
+      if (!el || el.closest('.tour-balao, .atalhos-fundo, .perfil-botao')) return;
+      if (el.closest('.perfil-painel')) {
+        // o Sair encerra na hora, para a marca de visto partir antes do fim da sessão; a tela só se redesenha depois (a
+        // transição): refeita agora, o botão sairia dela antes de receber o clique
+        if (el.closest('.perfil-sair')) startTransition(() => mudar(pular(tourRef.current)));
+        // o que leva a outro lugar encerra o tour, depois que o clique chega ao menu; os atalhos, o tour e o Tema ficam nele
+        else if (el.closest('a, button') && !el.closest('[data-tour], .escolha-tema')) setTimeout(() => tourRef.current.fase !== 'fora' && mudar(pular(tourRef.current)));
+        return;
+      }
       // no editor, o clique no alvo vai para o app, que faz a ação de verdade
       if (geo && !passando && desenho.deixa?.(el)) return;
       e.preventDefault();
@@ -266,7 +274,7 @@ export function TourDaRevisao({ tour, mudar, trazerExemplo, abrirExemplo, levarA
       window.removeEventListener(PEDIDO_DE_ENVIO, enviar);
       window.removeEventListener(ENVIO_FEITO, enviado);
     };
-  }, [desenho, geo, passando]);
+  }, [desenho, geo, passando, mudar]);
 
   if (!desenho || tour.fase === 'fora') return null;
   const textos = tour.fase === 'convite' ? CONVITE : tour.fase === 'fim' ? FIM : { etapa: passo!.etapa, texto: meio ? passo!.meio! : passo!.texto };

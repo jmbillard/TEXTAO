@@ -33,6 +33,7 @@ const { modoFolha } = require('./escrita/comum.cjs');
 const { rolagemNosCantos, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const { assentou } = require('./chegar.cjs');
+const { abrirOsAtalhos } = require('./tours-das-telas.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -240,16 +241,16 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   // B-S6 (auditoria de 22/12/2026): nem "só lendo" nem "salvo": o aviso de leitura já diz o que o envio é
   assert.equal(await p.locator('.escrita-barra :is(.escrita-so-lendo-curto, .marca-de-salvo)').count(), 0, 'o envio sem "só lendo" e sem "salvo"');
   assert.equal(await p.locator('.escrita-voltar').innerText(), 'Pauta');
-  // #460: o rodapé leva o tempo, as artes e o "?"; os atalhos ficam no cartão do "?", só com o que vale em leitura
+  // #460: o rodapé leva o tempo, as artes e a tecla dos atalhos; eles ficam no cartão, só com o que vale em leitura
   // (#610: no rodapé, só o comentar, que vale para quem lê o envio)
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
   assert.match(rodape, /^\?\s+atalhos\s+Ctrl\+Alt\+M\s+comentar$/);
-  await p.click('.botao-atalhos');
+  await abrirOsAtalhos(p);
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
   const cartao = await p.locator('.atalhos-cartao').textContent();
   assert.match(cartao, /Ler o roteiro/i);
   assert.match(cartao, /Ctrl\+Alt\+M/);
-  assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o "?" em leitura, sem os atalhos de escrever');
+  assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o cartão em leitura, sem os atalhos de escrever');
   await p.keyboard.press('Escape');
   await semUnha(p, `o envio no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await coerente(p, `o envio no ${nome}`);

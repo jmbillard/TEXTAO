@@ -29,6 +29,15 @@ describe('os caminhos do menu do perfil', () => {
     expect(caminhosDoMenu({ tour: () => {}, configuracao: () => {}, paginas: paginasDe('admin'), novidade: 0, vitrine: false })[0].tour).toBe('desta-tela');
   });
 
+  it('#645: os Atalhos vêm depois do tour, com a tecla na ponta; a tela sem atalhos não tem a linha', () => {
+    const atalhos = vi.fn();
+    expect(nomes('redator', { tour: () => {}, atalhos, filmes: () => {} })).toEqual(['Tour desta tela', 'Atalhos', 'Filmes', 'Configuração']);
+    const linha = caminhosDoMenu({ atalhos, configuracao: () => {}, paginas: paginasDe('admin'), novidade: 0, vitrine: false })[0];
+    expect(linha.tecla).toBe('?');
+    linha.ir?.();
+    expect(atalhos).toHaveBeenCalledOnce();
+  });
+
   it('as Preferências abrem a página delas', () => {
     const configuracao = vi.fn();
     caminhosDoMenu({ configuracao, paginas: paginasDe('convidado'), novidade: 0, vitrine: false })[0].ir?.();

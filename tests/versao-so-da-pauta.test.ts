@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lerVersoesConhecidas } from '../src/modelo/pauta';
 import { nomeNaTela, sufixoDasVersoes, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
-import { entradasDaEdicao, trechosDosDias } from '../src/modelo/entradasDaEdicao';
+import { entradasDaEdicao, trechosDosDias, turnoEscrito } from '../src/modelo/entradasDaEdicao';
 
 /* #439: o código da versão vem da Pauta; no máximo, o texto do roteiro preenche quando a pauta não traz (a
    chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. O que está entre parênteses e o PROMeiro não
@@ -68,8 +68,8 @@ describe('#439: a seção Edição junta as entradas seguidas do mesmo editor', 
       linha('2026-12-04', 'Bruno Teixeira', 'Gala 6/12 (H)', { inicio: '14:00', fim: '22:53' }),
     ]);
     expect(entradas.map((e) => [e.editor, e.dias, e.versao, e.turnos])).toEqual([
-      ['Ana Ribeiro', ['2026-12-01', '2026-12-02', '2026-12-03'], '(MA)', ['06:00–15:00']],
-      ['Bruno Teixeira', ['2026-12-04'], '(H)', ['14:00–22:53']],
+      ['Ana Ribeiro', ['2026-12-01', '2026-12-02', '2026-12-03'], '(MA)', ['6h–15h']],
+      ['Bruno Teixeira', ['2026-12-04'], '(H)', ['14h–22h53']],
     ]);
     expect(entradas[0].linhas).toHaveLength(3);
   });
@@ -85,7 +85,7 @@ describe('#439: a seção Edição junta as entradas seguidas do mesmo editor', 
 
   it('o mesmo dia duas vezes conta uma; os turnos diferentes aparecem, sem repetir', () => {
     const [e] = entradasDaEdicao([linha('2026-12-02', 'Ana Ribeiro', 'Gala 6/12 (A)'), linha('2026-12-02', 'Ana Ribeiro', 'Gala 6/12 (H)', { inicio: '08:00', fim: '17:00' }), linha('2026-12-03', 'Ana Ribeiro', 'Gala 6/12 (H)')]);
-    expect([e.dias, e.versao, e.turnos]).toEqual([['2026-12-02', '2026-12-03'], '(AH)', ['06:00–15:00', '08:00–17:00']]);
+    expect([e.dias, e.versao, e.turnos]).toEqual([['2026-12-02', '2026-12-03'], '(AH)', ['6h–15h', '8h–17h']]);
   });
 
   it('sem editor também junta; sem versão em nenhuma pauta, a versão fica vazia', () => {
@@ -98,5 +98,14 @@ describe('#439: a seção Edição junta as entradas seguidas do mesmo editor', 
     expect(trechosDosDias(['2026-12-01', '2026-12-02', '2026-12-03'])).toEqual([{ de: '2026-12-01', ate: '2026-12-03' }]);
     expect(trechosDosDias(['2026-12-01', '2026-12-03', '2026-12-04'])).toEqual([{ de: '2026-12-01', ate: '2026-12-01' }, { de: '2026-12-03', ate: '2026-12-04' }]);
     expect(trechosDosDias(['2026-11-30', '2026-12-01'])).toEqual([{ de: '2026-11-30', ate: '2026-12-01' }]);
+  });
+});
+
+describe('o turno escrito na tela', () => {
+  it('a hora curta, "14h–22h", como na data e na Sua semana; sem o fim, só o começo', () => {
+    expect(turnoEscrito({ inicio: '14:00', fim: '22:00' })).toBe('14h–22h');
+    expect(turnoEscrito({ inicio: '08:00', fim: '09:40' })).toBe('8h–9h40');
+    expect(turnoEscrito({ inicio: '06:00' })).toBe('6h');
+    expect(turnoEscrito(null)).toBe('');
   });
 });

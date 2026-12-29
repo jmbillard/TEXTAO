@@ -14,11 +14,13 @@
 //     a largura da peça some): texto de 8 letras ou mais em 4 linhas ou mais e com mais de uma linha a cada 3 letras;
 // (g) nenhuma palavra curta (3 a 8 letras) quebra no meio dentro de uma peça: "QUI" e "hoje" uma letra por linha é o
 //     cabeçalho do dia sem largura, não texto que quebra;
+// (h) os botões lado a lado escrevem na mesma linha de base (#645);
 // (e) a caixinha do desfazer fica dentro da caixa da variação, à vista (não metade fora da tela).
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:vitrine-fiel
 const assert = require('node:assert/strict');
 const { montar, abrir, CHEFE } = require('./temas.cjs');
+const { linhasDeBaseTortas } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -167,6 +169,7 @@ const medir = (p) =>
         assert.equal(m.novoLetra, m.papel, `a letra da etiqueta dos novos (${onde})`);
         assert.equal(m.mudouFundo, m.novoFundo, `a "mudou" é a mesma etiqueta (${onde})`);
         assert.ok(m.caixaDentro, `a caixinha do desfazer dentro da caixa da variação (${onde})`);
+        assert.deepEqual(await linhasDeBaseTortas(p), [], `os botões lado a lado na mesma linha de base (${onde})`);
         assert.deepEqual(m.colapsos, [], `nenhum texto colapsado numa coluna fina (${onde})`);
         assert.deepEqual(m.quebradas, [], `nenhuma palavra curta quebrada no meio (${onde})`);
         assert.deepEqual(m.vazam, [], `nada passa da caixa do cartão (${onde})`);

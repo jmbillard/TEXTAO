@@ -271,3 +271,35 @@ describe('o contraste dos tipos na margem, da aba escolhida e da visibilidade (#
       }
   });
 });
+
+/** A mistura do `color-mix(in srgb, a p%, b)`. */
+const mistura = (a: string, b: string, p: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+
+describe('o contraste da cor do estado escrito (o ciclo do roteiro e a etapa da arte)', () => {
+  /** o seletor do estado → o token da cor, como as regras de estilos.css e areas.css dizem */
+  const areas = ler('ui/areas.css') + css;
+  const corDoEstado = (estado: string) => [...areas.matchAll(new RegExp(`\\.estado-nome(?::is\\([^)]*\\.e-${estado}\\b[^)]*\\)|\\.e-${estado}\\b)[^{}]*\\{[^}]*?color: var\\(--([\\w-]+)\\)`, 'g'))].at(-1)?.[1] ?? '';
+  const apelidos = (bloco: string) => Object.fromEntries([...bloco.matchAll(/--([\w-]+):\s*var\(--([\w-]+)\)\s*;/g)].map((m) => [m[1], m[2]]));
+  const DO_CLASSICO = apelidos(/^:root \{([\s\S]*?)\n\}/m.exec(css)![1]);
+
+  it('cada estado passa de 4,5:1 no cartão, no item sob o mouse e no item seu, nas 10 combinações', () => {
+    const combinacoes: [string, Record<string, string>, Record<string, string>][] = [['classico claro', CLARO, DO_CLASSICO], ['classico escuro', ESCURO, DO_CLASSICO]];
+    for (const e of ['gradientes', 'careta', 'retro', 'cyber']) {
+      const claro = new RegExp(`^:root\\[data-estilo='${e}'\\] \\{([\\s\\S]*?)\\n\\}`, 'm');
+      const escuro = new RegExp(`^:root\\[data-estilo='${e}'\\]\\[data-theme='dark'\\] \\{([\\s\\S]*?)\\n\\}`, 'm');
+      const nomes = { ...DO_CLASSICO, ...apelidos(claro.exec(temas)![1]) };
+      combinacoes.push([`${e} claro`, { ...CLARO, ...tokens(claro, temas) }, nomes]);
+      combinacoes.push([`${e} escuro`, { ...ESCURO, ...tokens(escuro, temas) }, nomes]);
+    }
+    for (const estado of ['revisao', 'produzindo', 'entregue', 'exibido', 'aprovacao', 'corrigir', 'aprovado', 'escrevendo']) {
+      const token = corDoEstado(estado);
+      expect(token, estado).not.toBe('');
+      for (const [nome, t, nomes] of combinacoes) {
+        const cor = t[nomes[token] ?? token] ?? t[token];
+        for (const [onde, fundo] of [['cartão', t.cartao], ['mouse', mistura(t.neutro, t.cartao, 0.55)], ['seu', mistura(t['ultra-suave'], t.cartao, 0.65)]])
+          expect(contraste(cor, fundo), `${estado} (--${token}) no ${nome}, ${onde}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});

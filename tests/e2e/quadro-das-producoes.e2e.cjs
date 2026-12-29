@@ -28,6 +28,10 @@
 //   desligado e some ao ligar, com a coluna de volta ao subgrupo padrão; a 390 px, sem rolar de lado; ao abrir o menu, a
 //   seta do crescente já nasce virada para cima;
 // - o subgrupo da atração (`oSubgrupoDaAtracao`): os grupos de A a Z, o "Sem atração" no fim, guardado.
+// - o card largado que cai atrás da caixinha do desfazer vem à vista (`oLargadoVemAVista`, #645);
+// - a Produzindo pela data (`aProduzindoPelaData`, #645): os vencidos na frente, os de mais de uma semana recolhidos nos
+//   "dias anteriores", no Kanban e na Lista; no menu, a ordem de início é a crescente.
+//   A busca abre os que a pessoa fechou e, limpa, devolve; o card largado neles os deixa abertos.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
 //   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
@@ -399,6 +403,52 @@ async function noDedo(m) {
   ok('no dedo: segurar 400 ms levanta o card, que muda de coluna');
   assert.deepEqual(erros, []);
   await ctx.close();
+}
+
+/** #645: no celular, o card largado na Produzindo que cai embaixo, atrás da caixinha do desfazer ou fora da janela, vem à
+    vista: a tela rola até ele aparecer inteiro, livre da caixinha; com o movimento reduzido, direto. */
+async function oLargadoVemAVista(m) {
+  const VO = "claquete LIKE 'Cozinha de Vó%'";
+  const antes = m.db.prepare(`SELECT id, praca, etapa, prazo_em FROM producoes WHERE ${VO}`).all();
+  const prazo = (n) => `${new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}T18:00:00-03:00`;
+  const agoraIso = new Date().toISOString();
+  // os mais antigos ficam na frente dele nos dias anteriores: a vaga abre lá embaixo
+  for (const n of [1, 2, 3]) m.db.prepare("INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, 'produzindo', '[]', '[]', ?, ?, ?)").run(`f645-antigo-${n}`, `Antigo Fictício ${n} 20/12`, antes[0].praca, prazo(-30 + n), agoraIso, agoraIso);
+  try {
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      m.db.prepare(`UPDATE producoes SET etapa = 'entrada', prazo_em = ? WHERE ${VO}`).run(prazo(-9));
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light', reducedMotion });
+      await pronto(p);
+      const { entrada, produzindo, nome, card } = await umaEntradaComCard(p);
+      await card.scrollIntoViewIfNeeded();
+      await assentou(p);
+      const caixa = await naColuna(entrada, nome).boundingBox();
+      const alvo = await produzindo.boundingBox();
+      await p.evaluate(() => {
+        window.__rolagens = [];
+        addEventListener('scroll', () => window.__rolagens.push(Math.round(scrollY)), true);
+      });
+      await dedo(p, { x: caixa.x + caixa.width - 24, y: caixa.y + caixa.height - 8 }, { segurar: 550, ate: { x: alvo.x + alvo.width / 2, y: alvo.y + 40 }, antes: () => p.evaluate(() => void (window.__rolagens.length = 0)) });
+      await naColuna(produzindo, nome).waitFor();
+      await p.locator('.desfazer').waitFor();
+      // a descida, a vaga e a rolagem assentam
+      await p.waitForTimeout(1500);
+      const onde = await naColuna(produzindo, nome).evaluate((e) => {
+        const c = e.getBoundingClientRect();
+        return { topo: c.top, pe: c.bottom, barra: Math.max(0, ...[...document.querySelectorAll('.barra-topo, .dock-faixa-caixa')].map((b) => b.getBoundingClientRect().bottom)), caixinha: document.querySelector('.desfazer').getBoundingClientRect().top, rolagens: new Set(window.__rolagens).size };
+      });
+      assert.ok(onde.topo >= onde.barra && onde.pe <= onde.caixinha, `${reducedMotion}: o card largado inteiro à vista, entre o topo preso e a caixinha do desfazer (${JSON.stringify(onde)})`);
+      if (reducedMotion === 'reduce') assert.equal(onde.rolagens, 1, `com o movimento reduzido, a tela vai direto (${onde.rolagens} passos)`);
+      else assert.ok(onde.rolagens > 2, `a tela rola aos poucos (${onde.rolagens} passos)`);
+      await capturar(p, `celular-largado-a-vista-${reducedMotion}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  } finally {
+    m.db.prepare("DELETE FROM producoes WHERE id LIKE 'f645-antigo-%'").run();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, prazo_em = ? WHERE id = ?').run(a.etapa, a.prazo_em, a.id);
+  }
+  ok('no celular, o card largado que cai atrás da caixinha do desfazer vem à vista; direto com o movimento reduzido');
 }
 
 async function naListaEntreGrupos(m) {
@@ -1002,6 +1052,81 @@ async function oSubgrupoDaAtracao(m) {
   ok('o subgrupo da atração: de A a Z, o "Sem atração" no fim, guardado');
 }
 
+/** #645: a Produzindo vai da data mais antiga para a mais nova; os dias de mais de uma semana, nos "dias anteriores". */
+async function aProduzindoPelaData(m) {
+  const NOMES = { 'Show da Noite%': -12, 'Festa na Praça%': -9, 'Cozinha de Vó%': -1, 'Novela Sinfonia%': 2 };
+  const doBanco = (nome) => m.db.prepare('SELECT id, etapa, prazo_em FROM producoes WHERE claquete LIKE ?').all(nome);
+  const antes = Object.keys(NOMES).flatMap(doBanco);
+  const diaEm = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  for (const [nome, n] of Object.entries(NOMES)) for (const { id } of doBanco(nome)) m.db.prepare("UPDATE producoes SET etapa = 'produzindo', prazo_em = ? WHERE id = ?").run(`${diaEm(n)}T18:00:00-03:00`, id);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  try {
+    await pronto(p);
+    const produzindo = coluna(p, 'promeiro:pracas/produzindo');
+    const grupos = () => produzindo.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo') && !s.parentElement.closest('.quadro-subgrupo')).map((s) => s.dataset.sub));
+    const anteriores = produzindo.locator('.quadro-subgrupo[data-sub="anteriores"]');
+    const conferir = async (onde) => {
+      const dias = await grupos();
+      const comData = dias.filter((d) => d !== 'anteriores' && d !== 'sem-data');
+      assert.equal(dias[0], 'anteriores', `${onde}: os dias anteriores na frente (${dias})`);
+      assert.deepEqual(comData, [...comData].sort(), `${onde}: da data mais antiga para a mais nova`);
+      assert.ok(comData.includes(diaEm(-1)) && comData[0] >= diaEm(-7), `${onde}: ontem fora dos anteriores (${comData})`);
+      assert.ok((await anteriores.locator(':scope > .prod-dia[data-recolhido]').count()) === 1, `${onde}: os anteriores começam recolhidos`);
+    };
+    await conferir('Kanban');
+    await capturar(p, 'produzindo-pela-data-1440-light');
+    await anteriores.locator(':scope > .prod-dia button').first().click();
+    await assentou(p);
+    assert.deepEqual(await anteriores.locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((s) => s.dataset.sub)), [diaEm(-12), diaEm(-9)], 'os dias dentro dos anteriores');
+    assert.ok(await anteriores.locator('.prod-card', { hasText: 'Show da Noite' }).first().isVisible(), 'aberta, os cards à vista');
+    await capturar(p, 'produzindo-pela-data-aberta-1440-light');
+    await abrirOMenu(p, produzindo, 'Produzindo');
+    const escolhida = menuAberto(p).locator('.quadro-ordenar [aria-checked="true"]');
+    assert.match(`${await escolhida.getAttribute('title')} ${await escolhida.getAttribute('aria-label')} ${await escolhida.innerText()}`, /Crescente/, 'a ordem de início é a crescente');
+    await fecharOMenu(p);
+    // na Lista, o mesmo; os anteriores que a pessoa abriu voltam recolhidos na próxima visita
+    await p.getByRole('radio', { name: 'Lista' }).click();
+    await assentou(p);
+    await p.reload();
+    await pronto(p);
+    await conferir('Lista');
+    await p.getByRole('radio', { name: 'Kanban' }).click();
+    await assentou(p);
+    // a busca mostra o que achou, também no que a pessoa fechou à mão; limpa, volta fechado
+    const fechado = async () => (await anteriores.locator(':scope > .prod-dia[data-recolhido]').count()) === 1;
+    const cabeca = anteriores.locator(':scope > .prod-dia button').first();
+    await cabeca.click();
+    await cabeca.click();
+    await assentou(p);
+    assert.ok(await fechado(), 'os dias anteriores fechados à mão');
+    await p.locator('.lupa-do-topo .busca.lupa').click();
+    await p.locator('.lupa-do-topo .busca input').fill('Show da Noite');
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-coluna .prod-card.leve').length === 1);
+    await assentou(p);
+    assert.ok(await cardEm(anteriores, 'Show da Noite').first().isVisible(), 'na busca, o achado à vista');
+    await capturar(p, 'produzindo-na-busca-1440-light');
+    await p.locator('.lupa-do-topo .busca input').fill('');
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-coluna .prod-card.leve').length > 1);
+    await assentou(p);
+    assert.ok(await fechado(), 'limpa a busca, os dias anteriores como a pessoa deixou');
+    // o card largado na Produzindo com o prazo antigo cai nos dias anteriores: eles abrem para a vaga e ficam abertos
+    m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE claquete LIKE 'Festa na Praça%'").run();
+    await p.reload();
+    await pronto(p);
+    assert.ok(await fechado(), 'antes do arrasto, os dias anteriores recolhidos');
+    await arrastar(p, cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça').first(), meioDe(produzindo));
+    await p.waitForTimeout(600);
+    const caiu = cardEm(anteriores, 'Festa na Praça').first();
+    assert.ok(!(await fechado()) && (await caiu.isVisible()), 'largado, os dias anteriores ficam abertos, com o card à vista');
+    await capturar(p, 'produzindo-largado-nos-anteriores-1440-light');
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, prazo_em = ? WHERE id = ?').run(a.etapa, a.prazo_em, a.id);
+  }
+  ok('a Produzindo da data mais antiga para a mais nova, com os "dias anteriores" recolhidos, no Kanban e na Lista; abertos na busca e depois de receber o card largado');
+}
+
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
 async function oCardDoFilme(m) {
   const agoraIso = new Date().toISOString();
@@ -1255,7 +1380,7 @@ async function aAuditoria(m) {
 
   // S2 e S5: sem a linha "sem atração"; o "sem card" em ícone, o pé numa linha
   assert.equal(await cardEm(entrada, 'Show da Noite').locator('.prod-leve-atracao').count(), 0, 'sem atração, sem a linha');
-  assert.equal(await festa.locator('.prod-leve-atracao').count(), 1, 'com atração, a linha');
+  assert.equal(await festa.locator('.prod-leve-atracao').count(), 0, 'a atração que a claquete já diz não se repete');
   assert.doesNotMatch(await p.locator('.quadro-grade').innerText(), /sem atração/);
   const cozinha = p.locator('.quadro-grade .prod-card.leve:has(.prod-leve-sem-card)').first();
   assert.equal(await cozinha.locator('.prod-leve-sem-card[aria-label="sem card no Trello"] svg').count(), 1, 'o "sem card" em ícone');
@@ -2194,7 +2319,7 @@ async function osAcertosDaRevisao() {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada, osAcertosDaRevisao]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, aProduzindoPelaData, noCelular, noDedo, oLargadoVemAVista, naListaEntreGrupos, asSetasEOSubgrupo, oLargadoNaRecolhida, aPassada, osAcertosDaRevisao]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

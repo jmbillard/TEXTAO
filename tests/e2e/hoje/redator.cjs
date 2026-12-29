@@ -32,7 +32,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
-const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { conferirOArranjo, conferirOBotaoAoLado, pilhasDoArranjo } = require('./arranjo.cjs');
 const { novoRoteiroNaEscrita } = require('../escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
@@ -347,6 +347,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const largura of [1440, 1024, 390]) {
         const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do redator a ${largura} px`);
+        if (largura === 390) assert.ok(await conferirOBotaoAoLado(p, 'o Hoje do redator'), 'há item com o botão');
         await coerente(p, `o Hoje do redator a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();

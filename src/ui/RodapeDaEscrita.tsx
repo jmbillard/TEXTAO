@@ -10,7 +10,7 @@ import { useFolhaAberta } from './folha/folhaAberta';
 import { AtalhosDoRodape } from './folha/AtalhosDoRodape';
 
 /* O rodapé da folha de escrita (saiu da `EscritaNaFolha`, #460): o relógio com o tempo num número só (D1a, o mesmo do
-   cartão Tempo e da régua), as artes e, na ponta, o "?" dos atalhos (os atalhos saíram do rodapé e moram no "?"). */
+   cartão Tempo e da régua), as artes e, na ponta, os atalhos mais usados e a tecla do cartão com todos ("? atalhos"). */
 
 /** A altura do rodapé da escrita agora (a `--altura-do-rodape`, que ele mesmo mede): quem fica acima dele (a Dock, a
     barra da seleção) mede por ela. Sem o rodapé, zero. */

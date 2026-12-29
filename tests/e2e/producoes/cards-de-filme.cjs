@@ -171,9 +171,10 @@ async function osCaminhosDoFilme(navegador, s) {
           const { ctx, p, erros } = await abrir(navegador, s.url, { ...opcoes, colorScheme: tema }, funcao === 'designer' ? LIA : EDU);
           const tocar = (l) => (celular ? l.tap() : l.click());
           await p.locator('.prod-card').first().waitFor();
-          // o card ligado a um filme mostra o título do filme (#522): o do filme, no conjunto dos Filmes; o da sessão, pela atração
-          const doCard = praca === 'FILMES' ? cardDoFilme(p, pedaco.replace(/ \(\d+\)$/, '')) : p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"] .prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-leve-atracao', { hasText: daAtracao }) });
-          const alvo = doCard.locator('.prod-leve-atracao').first();
+          // o card ligado a um filme mostra o título do filme (#522): o do filme, no conjunto dos Filmes; o da sessão, pela
+          // claquete, que já diz a atração (ela não se repete embaixo)
+          const doCard = praca === 'FILMES' ? cardDoFilme(p, pedaco.replace(/ \(\d+\)$/, '')) : p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"] .prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: new RegExp(daAtracao.replace('ã', '[aã]'), 'i') }) });
+          const alvo = doCard.locator('.prod-claquete').first();
           await alvo.scrollIntoViewIfNeeded();
           await tocar(alvo);
           const painel = p.getByRole('dialog');
@@ -246,7 +247,7 @@ async function osCaminhosDoFilme(navegador, s) {
     await p.waitForTimeout(800);
     const saidas = [];
     for (let i = 0; i < (await cards.count()); i++) {
-      await cards.nth(i).locator('.prod-leve-atracao').click();
+      await cards.nth(i).locator('.prod-claquete').click();
       const dialogo = p.locator('[role="dialog"]');
       await dialogo.locator('[data-caminho="saida"]').first().waitFor();
       saidas.push((await caminhoNoCard(dialogo, 'saida'))?.texto ?? '');
@@ -304,8 +305,9 @@ async function principal() {
       await cardDoFilme(p, 'FILME ESPACIAL').waitFor();
       // o card de filme com designer em produção: nos Filmes, em Produzindo, uma vez só (não na praça do campo)
       assert.deepEqual((await claquetes(p, 'FILMES', 'produzindo')).map((t) => t.toUpperCase()), [TELA_ESPACIAL]);
-      // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme: as atrações das sessões
-      assert.deepEqual((await atracoes(p, 'SP', 'produzindo')).sort(), ['Cinema Especial', 'Sessão da Tarde'].sort());
+      // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme; a claquete já diz a atração
+      assert.deepEqual((await claquetes(p, 'SP', 'produzindo')).map((t) => t.toUpperCase().replace(/ \d.*/, '').replace('Ã', 'A')).sort(), ['CINEMA ESPECIAL', 'SESSAO DA TARDE']);
+      assert.deepEqual(await atracoes(p, 'SP', 'produzindo'), []);
       assert.equal(await cardDoFilme(p, 'FILME ESPACIAL').count(), 1);
       // #402: o designer na bolinha (o nome inteiro na dica)
       assert.equal(await cardDoFilme(p, 'FILME ESPACIAL').locator('.prod-bolinhas .cu-bolinha').getAttribute('aria-label'), 'Caio Prates');

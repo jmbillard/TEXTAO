@@ -456,6 +456,42 @@ async function botoesDescentrados(p, raiz = null) {
 }
 
 /**
+ * Os botões lado a lado escrevem na mesma linha de base (#645). Compara cada par de botões de uma fileira (o pai comum a
+ * no máximo dois níveis, os centros à mesma altura) pela linha de base do texto, e não pela caixa: o topo da letra (o
+ * `Range`) mais a subida da fonte. Só o texto de uma linha, e só a mesma
+ * fonte (o principal do Retrô é uma letra pixel menor, no meio do botão). Devolve os pares com mais de 0,3 px de diferença; a lista
+ * vazia é o certo.
+ */
+async function linhasDeBaseTortas(p) {
+  return p.evaluate(() => {
+    const tela = document.createElement('canvas').getContext('2d');
+    const botoes = [...document.querySelectorAll('.botao, .botao-texto')].flatMap((b) => {
+      const caixa = b.getBoundingClientRect();
+      if (caixa.width < 1 || caixa.height < 1 || b.closest('.saindo, [inert]') || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+      const andar = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+        if (!n.nodeValue.trim()) continue;
+        const faixa = document.createRange();
+        faixa.selectNodeContents(n);
+        const [letra, outra] = faixa.getClientRects();
+        if (!letra || outra || letra.width < 2) continue;
+        const c = getComputedStyle(n.parentElement);
+        tela.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+        return [{ b, nome: n.nodeValue.trim(), fonte: c.fontFamily, meio: caixa.top + caixa.height / 2, base: letra.top + Math.round(tela.measureText('H').fontBoundingBoxAscent) }];
+      }
+      return [];
+    });
+    const perto = (a, b) => [a.parentElement, a.parentElement?.parentElement].some((pai) => pai && [b.parentElement, b.parentElement?.parentElement].includes(pai));
+    return botoes.flatMap((a, i) =>
+      botoes
+        .slice(i + 1)
+        .filter((b) => a.fonte === b.fonte && perto(a.b, b.b) && !a.b.contains(b.b) && Math.abs(a.meio - b.meio) <= 4 && Math.abs(a.base - b.base) > 0.3)
+        .map((b) => `"${a.nome}" em ${a.base.toFixed(2)} e "${b.nome}" em ${b.base.toFixed(2)} (${a.b.className} | ${b.b.className})`),
+    );
+  });
+}
+
+/**
  * #348: o texto dos botões inteiro, sem a descida das letras (g, j, p, q, y) nem o topo cortados. Para cada botão à vista
  * (`button`, `.botao`, `[role="button"]` e os links que se expandem), mede a caixa de cada texto (o `Range`: a altura da
  * letra, da subida à descida da fonte) contra a caixa visível: a de todo pai do texto que corta na altura (o
@@ -588,7 +624,7 @@ async function sublinhadosParados(p) {
   }, EXCECOES_DO_SUBLINHADO);
 }
 
-module.exports = { semCheckVerde, semUnha, semRolagemDeLado, sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { semCheckVerde, semUnha, semRolagemDeLado, linhasDeBaseTortas, sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
 
 /**
  * #441: os itens do menu "…" do card aberto (Abrir no Trello, Apagar): abre, lê e fecha no Esc (o card fica aberto).

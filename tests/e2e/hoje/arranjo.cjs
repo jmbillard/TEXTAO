@@ -2,6 +2,7 @@
 // designer, levado às outras): cada parte do `e2e:hoje` abre o Hoje do papel a 1440, 1024 e 390 px e chama o
 // `conferirOArranjo`.
 const assert = require('node:assert/strict');
+const { linhasDeBaseTortas } = require('../coerencia.cjs');
 
 /** Os grupos de cada coluna, na ordem da tela: o `data-bloco` de cada grupo e "recado" para o Recado do dia. */
 const pilhasDoArranjo = (p) =>
@@ -80,6 +81,96 @@ async function conferirOArranjo(p, onde) {
     assert.ok(g.alinhado, `${onde}: o título de ${g.id} e o primeiro item na mesma linha vertical`);
   }
   assert.ok(m.rola <= 0, `${onde}: nada rola para o lado (${m.rola} px)`);
+  await conferirOsAlinhos(p, onde);
 }
 
-module.exports = { pilhasDoArranjo, conferirOArranjo };
+/** Os alinhamentos finos dos grupos: o título numa linha, o recado e a linha curta na linha vertical dos vizinhos, o
+    Panorama sem fio dobrado, o item com o texto no meio e o × dos Avisos embaixo da seta da cabeça. */
+async function conferirOsAlinhos(p, onde) {
+  const tortos = await p.evaluate(() => {
+    const ruins = [];
+    const caixa = (e) => e.getBoundingClientRect();
+    const vivos = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.saindo, [data-recolhido] .artes-dobra, [inert]') && caixa(e).height);
+    /* o x da primeira letra de um elemento */
+    const tinta = (e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return r.getClientRects()[0]?.left;
+    };
+    for (const h of vivos('.hoje-grupo:not([data-vazio]) h2.titulo-da-agenda')) if (caixa(h).height > 1.6 * parseFloat(getComputedStyle(h).fontSize)) ruins.push(`o título "${h.textContent}" em duas linhas`);
+    const titulo = vivos('.hoje-pilha-demandas .hoje-grupo h2.titulo-da-agenda')[0];
+    for (const r of vivos('.hoje-pilha-demandas .pauta-recado .cartao-aviso-rotulo'))
+      if (titulo && Math.abs(tinta(r) - caixa(titulo).left) > 0.5) ruins.push(`o recado em ${tinta(r)}, o título em ${caixa(titulo).left}`);
+    // a primeira letra da claquete na linha curta, na mesma coluna da dos itens inteiros
+    for (const c of vivos('.hoje-curta .prod-claquete')) {
+      const coluna = c.closest('.hoje-pilha') ?? document;
+      for (const vizinho of vivos('.hoje-grupo-corpo.em-linhas .prod-card.item > .prod-identidade .prod-claquete').filter((i) => coluna.contains(i)))
+        if (Math.abs(tinta(c) - tinta(vizinho)) > 0.5) ruins.push(`a claquete da linha curta em ${tinta(c)}, a do item em ${tinta(vizinho)}`);
+    }
+    for (const n of vivos('.hoje-numero'))
+      if (parseFloat(getComputedStyle(n).borderTopWidth) && getComputedStyle(n).boxShadow.includes(' 0px -1px 0px')) ruins.push(`o fio dobrado em ${n.dataset.numero}`);
+    // no computador e no tablet, com o botão ao lado, o que o item escreve fica no meio dele (no celular o botão desce)
+    if (innerWidth > 700)
+      for (const item of vivos('.hoje-grupo-corpo.em-linhas .prod-card.item')) {
+        const partes = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado, [hidden]') && caixa(x).height);
+        const sobraEmCima = Math.min(...partes.map((x) => caixa(x).top)) - caixa(item).top;
+        const sobraEmbaixo = caixa(item).bottom - Math.max(...partes.map((x) => caixa(x).bottom));
+        if (Math.abs(sobraEmCima - sobraEmbaixo) > 2.5) ruins.push(`o item "${item.innerText.slice(0, 30)}" com ${sobraEmCima} em cima e ${sobraEmbaixo} embaixo`);
+      }
+    for (const x of vivos('.aviso-curto > .hoje-aviso-tirar, .prod-card.item > .prod-acoes > .copiar-caminho-icone:only-child')) {
+      const seta = x.closest('.hoje-grupo').querySelector('.hoje-bloco-cabeca > .prod-grupo-chev svg');
+      const meio = (e) => caixa(e).left + caixa(e).width / 2;
+      if (seta && Math.abs(meio(x.querySelector('svg') ?? x) - meio(seta)) > 1) ruins.push(`o botão "${x.getAttribute('aria-label')}" em ${meio(x)}, a seta em ${meio(seta)}`);
+    }
+    return [...new Set(ruins)];
+  });
+  assert.deepEqual(tortos, [], `${onde}: os alinhamentos`);
+  assert.deepEqual(await linhasDeBaseTortas(p), [], `${onde}: os botões lado a lado na mesma linha de base`);
+}
+
+/** #645: no celular, o botão sozinho no item fica à direita, no tamanho do dedo, ao lado do texto. No resumo, sempre na coluna
+    da direita e no meio da altura do item; no roteiro, com o nome sem ganhar linha por isso (`data-ao-lado` só quando ele cabe
+    ao lado) e um vão de 4 px entre os dois. Confere nas larguras de celular e devolve quantos itens têm o botão. */
+async function conferirOBotaoAoLado(p, onde) {
+  const deAntes = p.viewportSize();
+  let quantos = 0;
+  for (const largura of [360, 375, 390, 412]) {
+    await p.setViewportSize({ width: largura, height: deAntes.height });
+    // o ResizeObserver mede de novo o item na largura nova
+    await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const lido = await p.evaluate(() => {
+      const itens = [...document.querySelectorAll('.hoje-arranjo .prod-card.item')].filter((i) => !i.closest('.saindo, [data-recolhido]') && i.querySelector(':scope > .prod-acoes > :is(.hoje-ir-montar, .hoje-continuar, .hoje-atribuir):only-child'));
+      const tortos = [];
+      for (const item of itens) {
+        const nome = item.querySelector(':scope > .prod-identidade');
+        const botao = item.querySelector(':scope > .prod-acoes > *').getBoundingClientRect();
+        const caixa = item.getBoundingClientRect();
+        const resumo = item.matches('.hoje-resumo-item');
+        const ao = resumo || item.hasAttribute('data-ao-lado');
+        const quem = item.innerText.slice(0, 40);
+        const doLado = [...item.children].filter((x) => !x.matches('.prod-acoes, .bolinha-estado') && (ao || x !== nome) && x.getBoundingClientRect().height && x.innerText.trim());
+        if (doLado.some((x) => x.getBoundingClientRect().right > botao.left - 4)) tortos.push(`${quem}: o texto encostado no botão ou por baixo dele`);
+        if (doLado.length && Math.min(...doLado.map((x) => x.getBoundingClientRect().top)) > botao.bottom - 8) tortos.push(`${quem}: o botão noutra linha`);
+        if (Math.abs(botao.height - 44) > 0.5) tortos.push(`${quem}: o botão com ${botao.height} px`);
+        if (Math.abs(caixa.right - parseFloat(getComputedStyle(item).paddingRight) - botao.right) > 1) tortos.push(`${quem}: o botão fora da margem direita`);
+        if (resumo) {
+          const fora = (botao.top + botao.bottom - caixa.top - caixa.bottom) / 2;
+          if (Math.abs(fora) > 1) tortos.push(`${quem}: o botão a ${fora} px do meio do item`);
+          continue;
+        }
+        if (!ao && botao.top - nome.getBoundingClientRect().bottom < 3.9) tortos.push(`${quem}: o botão a ${botao.top - nome.getBoundingClientRect().bottom} px do nome`);
+        const comBotao = nome.offsetHeight;
+        item.removeAttribute('data-ao-lado');
+        if (comBotao > nome.offsetHeight) tortos.push(`${quem}: o nome ganhou linha`);
+        if (ao) item.setAttribute('data-ao-lado', '');
+      }
+      return { quantos: itens.length, tortos };
+    });
+    assert.deepEqual(lido.tortos, [], `${onde} a ${largura} px: o botão ao lado do texto`);
+    quantos = lido.quantos;
+  }
+  await p.setViewportSize(deAntes);
+  return quantos;
+}
+
+module.exports = { conferirOBotaoAoLado, pilhasDoArranjo, conferirOArranjo, conferirOsAlinhos };

@@ -289,9 +289,9 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
     />
   );
 }
-function OrdenarNaVitrine() {
+function OrdenarNaVitrine({ vencidosNaFrente }: { vencidosNaFrente?: boolean }) {
   const [s, setS] = useState<Sentido>('decresc');
-  return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} ordenar={setS} />;
+  return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} vencidosNaFrente={vencidosNaFrente} ordenar={setS} />;
 }
 function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
   const [escolha, setEscolha] = useState(() => mudarOSeparar(QUADRO_DE_FABRICA, 'promeiro:pracas', separado));
@@ -569,7 +569,7 @@ const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): 
 const naoGravarCor = async () => {};
 /** Os caminhos do menu pela mesma regra do menu de verdade (`caminhosDoMenu`), com as páginas do papel de fábrica. */
 const caminhosDoPapel = (papel: string, extra: { novidade: number; vitrine: boolean }): CaminhoDoMenu[] =>
-  caminhosDoMenu({ tour: nada, configuracao: nada, paginas: paginasQueVe(permissoesDoPapel(papel, PAPEIS_INICIAIS)), ...extra });
+  caminhosDoMenu({ tour: nada, atalhos: nada, configuracao: nada, paginas: paginasQueVe(permissoesDoPapel(papel, PAPEIS_INICIAIS)), ...extra });
 function PainelDoPerfil({ areas, papel, caminhos }: { areas?: string[]; papel: string; caminhos: CaminhoDoMenu[] }) {
   return (
     <div className="perfil-painel" style={{ position: 'static' }}>
@@ -1912,7 +1912,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('aberta', () => <DockComumNaVitrine comeca="aberta" />), v('recolhida', () => <DockComumNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockComumNaVitrine comeca="faixa" />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
-  OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
+  OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />), v('na Produzindo, da mais antiga para a mais nova', () => <OrdenarNaVitrine vencidosNaFrente />)] },
   MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
   PessoaNoCard: {
     grupo: 'card',
@@ -2557,7 +2557,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
   Atalhos: {
     grupo: 'topo',
-    nota: 'O "?" fica preso no canto da tela; aqui, o cartão que ele abre.',
+    nota: 'O cartão que a tecla "?" e a linha Atalhos do menu do perfil abrem.',
     variacoes: [
       v('o Hoje, com o tour', () => (
         <TourDestaTela.Provider value={nada}>

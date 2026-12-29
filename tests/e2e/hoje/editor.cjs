@@ -30,7 +30,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { itensDoMenuDoCard, letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
-const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { conferirOArranjo, conferirOsAlinhos, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -159,6 +159,7 @@ async function coerente(p, onde) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
   await semRolagemDeLado(p, onde);
   await semUnha(p, onde, '.hoje-pagina *');
+  await conferirOsAlinhos(p, onde);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-arranjo' },
     { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido])' },
@@ -223,6 +224,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await claquetes(p, 'proximos'), [RIO]);
       assert.match(await item(p, 'pauta', 'Cozinha').innerText(), /Arte OK/);
       assert.match(await item(p, 'pauta', 'Show').innerText(), /Produzindo/);
+      assert.equal(await item(p, 'pauta', 'Cozinha').locator('.prod-atracao').count(), 0, 'a atração que a claquete já diz não se repete');
       assert.match(await item(p, 'proximos', 'Rio').innerText(), /Entrada.*na pauta amanhã/s);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (hoje-colunas)');
       ok('o Recado do dia, a Minha pauta (o turno, o AVID, "Arte OK" e "Produzindo") e os Próximos dias, sem o resumo');

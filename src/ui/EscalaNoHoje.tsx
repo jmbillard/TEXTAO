@@ -9,7 +9,7 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
-import { RetratoDaPauta } from './pecasDaPauta';
+import { Bolinha } from './pecasDoCard';
 import { Icone } from './icones';
 import { NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { Vagas } from './vagas';
@@ -145,7 +145,7 @@ export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mu
         atributos: { 'data-pessoa': l.nome },
         quem: (
           <>
-            <RetratoDaPauta nome={l.nome} />
+            <Bolinha p={{ nome: l.nome, email: '', papel: '' }} dica={l.nome} />
             <span className="cfg-arte-quem-nome">
               {l.nome}
               {l.voce && <span className="espaco-do-voce"> </span>}

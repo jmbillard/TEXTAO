@@ -83,7 +83,7 @@
 /* ---------- pegar, entregar, sair do card e reabrir (#110, #111, #567) ---------- */
 /* no card estreito, um botão embaixo do outro */
 .prod-acoes { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }
-.prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
+.prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; text-align: center; white-space: normal; }
 /* #630 (A-S4): o preto é só da ação do card aberto (o `primario`); no card e na linha, o Produzir é o botão de contorno */
 .prod-mudar.primario { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
 .prod-mudar.primario:hover { opacity: 0.9; }
@@ -381,8 +381,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-carga b { font-weight: 600; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .prod-carga .tarde b { color: var(--falta); }
 /* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada */
-.prod-barra { display: flex; width: 80px; height: 4px; border-radius: 3px; overflow: hidden; background: var(--neutro); }
-.prod-barra i { display: block; height: 100%; transition: width var(--medio) var(--suave); }
+.prod-carga > .prod-barra { display: flex; gap: 0; height: 4px; border-radius: 3px; overflow: hidden; background: var(--neutro); }
+.prod-barra i { display: block; height: 100%; transition: width var(--medio) var(--suave), margin-left var(--medio) var(--suave); }
 .prod-barra .atrasadas { background: var(--falta); }
 .prod-barra .produzindo { background: var(--ultra); }
 .prod-barra .entrada { background: var(--tinta3); opacity: 0.55; }

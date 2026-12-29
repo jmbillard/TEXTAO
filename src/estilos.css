@@ -55,6 +55,8 @@
   --falta-fundo: #fbefe2;
   --ok: #2f6b47;
   --ok-fundo: #e4efe7;
+  /* o --ok escrito em texto pequeno (o estado Entregue): no Careta, em que o --ok é claro demais, o cinza do apoio */
+  --ok-tinta: var(--ok);
   /* o azul do Trello (#240): o botão do Trello, em todo o app */
   --trello: #0c66e4;
   /* a marca do PROMeiro em tamanho de ícone (#520, a `Marca` com `icone`): as cores do favicon, as mesmas nos dois temas */
@@ -310,9 +312,10 @@ kbd {
 
 /* Botões */
 /* #296: o que o botão tem dentro fica no centro; quando estica (o pé do Pedido avulso no celular, o Enviar da escrita),
-   o texto fica no meio, como o principal do card aberto */
+   o texto fica no meio, como o principal do card aberto. #645: a altura da linha é uma só e em pixels pares (o meio cai num pixel inteiro),
+   para os botões lado a lado escreverem na mesma linha de base, também o que quebra o texto e o botão de texto vizinho */
 .botao {
-  height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--regua-forte);
+  height: 38px; line-height: round(1.25em, 2px); padding: 0 14px; border-radius: 10px; border: 1px solid var(--regua-forte);
   background: var(--cartao); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
   transition: background var(--rapido) var(--suave), border-color var(--rapido) var(--suave), transform 0.08s var(--suave);
 }
@@ -322,7 +325,7 @@ kbd {
 .botao.primario:hover { opacity: 0.9; }
 .botao:disabled { opacity: 0.5; cursor: default; }
 /* o botão que quebra o texto em vez de cortar (a frase longa, a coluna estreita): cresce para baixo; no toque, 44 px */
-.botao.quebra { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; }
+.botao.quebra { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; }
 @media (max-width: 600px), (pointer: coarse) { .botao.quebra { min-height: 44px; } }
 /* o primário desabilitado é o desabilitado de todos (#264): o contorno esmaecido, e não um bloco cinza chapado */
 .botao.primario:disabled { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); font-weight: 600; }
@@ -333,6 +336,7 @@ kbd {
 .botao-icone:hover { background: var(--neutro); color: var(--tinta); }
 .botao-icone.pequeno { width: 26px; height: 26px; border-radius: 7px; }
 .botao-texto { border: 0; background: none; padding: 2px 0; font-weight: 500; font-size: 13px; color: var(--tinta2); text-underline-offset: 3px; }
+.botao ~ .botao-texto, .botao-texto:has(~ .botao) { line-height: round(1.25em, 2px); padding-block: 4px; }
 .botao-texto:hover { color: var(--tinta); }
 .botao-texto.perigo { color: var(--perigo); }
 /* #469 (a regra do "+ …" do #300, no app todo): botão e link de texto sem sublinhado parado; ele aparece no hover e no
@@ -914,7 +918,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   /* o que só existe no papel começa a animação de entrada na hora de imprimir e saía transparente. Desligar a animação
      faria a tela piscar ao fechar a impressão */
   .so-impressao, .so-impressao *, p.titulo-no-papel { opacity: 1 !important; transform: none !important; }
-  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .botao-atalhos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
+  .barra-topo, .topo, .margem, .dicas, .barra-flutuante, .menu, .popover, .avisos, .folha-do-texto, .nav-folha, .dica-balao { display: none !important; }
   .mesa { padding: 0; display: block; }
   .area, .area.larga { display: block; }
   .folha { border: 0; box-shadow: none; }
@@ -2282,6 +2286,10 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* "erro": o que deu errado e pede a pessoa (a página da prévia que a leitura não leu) */
 .bolinha-estado.erro { background: var(--perigo); }
 .bolinha-estado.tam-ficha { width: 8px; height: 8px; }
+/* a cor do estado escrito, num lugar só: o ciclo do roteiro (`.estado-nome`) e a etapa da arte como a Pauta escreve
+   (`.pauta-etapa`, na Pauta e no Hoje) */
+.estado-nome.e-produzindo, .pauta-producao[data-etapa='produzindo'] > .pauta-etapa { color: var(--ultra-tinta); }
+.estado-nome:is(.e-entregue, .e-aprovado), .pauta-producao[data-etapa='entregue'] > .pauta-etapa { color: var(--ok-tinta); }
 .bolinha-estado.tam-ficha.card, .bolinha-estado.tam-ficha.sem-card { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
 /* #460: o palpite (o "?" que ainda pede confirmação) é a bolinha vazada */
 .bolinha-estado.palpite { display: inline-block; background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
@@ -2414,6 +2422,9 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 /* =========================================================
    Comparar: o roteiro que chegou ao lado do que já está no Trello
    ========================================================= */
+/* o voltar na linha do título e dos dois lados: o desenho da seta começa 7 px para dentro do botão */
+.comparar > .cad-topo { max-width: var(--largura-quadro); }
+.comparar > .cad-topo > .voltar-cad { margin-left: -7px; }
 .comparar-corpo { max-width: var(--largura-quadro); margin: 0 auto; padding: 30px max(20px, env(safe-area-inset-right, 0px)) 80px max(20px, env(safe-area-inset-left, 0px)); }
 .comparar .cad-topo { max-width: var(--largura-quadro); }
 .comparar-corpo h1 { font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); margin: 0 0 8px; text-wrap: balance; }
@@ -3031,13 +3042,7 @@ html.com-cursor-meu { min-height: 100%; }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
-/* ---- atalhos: "?" no canto e o cartão ---- */
-.botao-atalhos {
-  position: fixed; right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--recuo-da-barra, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
-  font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
-}
-.botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
+/* ---- o cartão dos atalhos ---- */
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
 @keyframes aparecer-fundo { from { opacity: 0; } }
 .atalhos-cartao { width: min(440px, 100%); background: var(--cartao); border-radius: 14px; box-shadow: var(--sombra-menu); padding: 18px 20px 14px; animation: abrir-escolha 0.18s var(--suave); }
@@ -3075,8 +3080,6 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .cx-lote button:hover kbd { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }
-/* sem `body:has()`: com o "?" na tela, ele refaz o estilo da página inteira a cada elemento que entra ou sai */
-.estatisticas ~ .botao-atalhos, .pagina.editor:has(.estatisticas) ~ .botao-atalhos { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 /* dentro da claquete escura, o balão não herda as cores dela */
 .balao-ligar, .balao-ligar .balao-topo > span { color: var(--tinta2); }
 .balao-ligar input.key {
@@ -3357,7 +3360,7 @@ html.com-cursor-meu { min-height: 100%; }
 /* com roteiros para revisar, a semana encolhe (a prioridade é a revisão): as colunas perdem a altura mínima e o card
    fechado mostra só a claquete numa linha, com o pontinho da etapa à direita. O card aberto continua completo. */
 .card-semana-sinal { display: none; }
-.secao-trello.encolhida .secao-trello-topo h2, .sua-semana > .secao-trello-topo h2 { font-size: 24px; }
+.secao-trello.encolhida .secao-trello-topo h2, .sua-semana .secao-trello-topo h2 { font-size: 24px; }
 .secao-trello.encolhida .nada { font-size: 16px; padding: 4px 6px; }
 .secao-trello.encolhida .card-semana { border-radius: 8px; }
 .secao-trello.encolhida .card-semana .card-semana-abrir { position: relative; padding: 6px 10px; }
@@ -3388,6 +3391,8 @@ html.com-cursor-meu { min-height: 100%; }
 .atalhos-pe { display: flex; justify-content: flex-end; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--regua); }
 
 .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+/* o menu do perfil aberto por cima do balão do tour, que cobriria a linha dos Atalhos (#645) */
+.barra-topo:has(.perfil-botao[aria-haspopup][aria-expanded='true']) { z-index: 1001; }
 .tour.esperando { visibility: hidden; }
 .tour-buraco { position: fixed; border-radius: 12px; box-shadow: 0 0 0 200vmax var(--tour-veu); transition: left 0.35s var(--suave), top 0.35s var(--suave), width 0.35s var(--suave), height 0.35s var(--suave); }
 .tour-buraco.sem-alvo { left: 50%; top: 50%; width: 0; height: 0; }
@@ -3503,7 +3508,7 @@ html.com-cursor-meu { min-height: 100%; }
   .abas-criterio button { min-height: 40px; padding: 4px 10px; font-size: 14.5px; }
   .secao-trello-topo h2 { grid-area: titulo; }
   h2.titulo-da-agenda { font-size: 26px; }
-  .secao-trello.encolhida .secao-trello-topo h2, .sua-semana > .secao-trello-topo h2 { font-size: 22px; }
+  .secao-trello.encolhida .secao-trello-topo h2, .sua-semana .secao-trello-topo h2 { font-size: 22px; }
   .semana-nav { grid-area: nav; justify-self: end; margin: 0 -10px 0 0; gap: 0; }
   .semana-nav .botao-icone { width: 44px; height: 44px; border-radius: 12px; }
   .semana-nav .botao-icone:disabled { opacity: 0.35; cursor: default; }
@@ -3553,9 +3558,6 @@ html.com-cursor-meu { min-height: 100%; }
   /* o topo que conta (#41; as regras comuns com o computador ficam com a agenda, fora daqui): o dia da esquerda
      alinhado à direita, 1 e 30 ocupando o mesmo espaço */
   .semana-nav b .p-d1 { display: inline-block; min-width: 2ch; text-align: right; }
-
-  /* o "?" no canto só mostra atalhos de teclado e cobria as fichas; o "Tour desta tela" fica no menu do perfil (#436) */
-  .botao-atalhos { display: none; }
 }
 
 /* =========================================================
@@ -4066,7 +4068,6 @@ html.com-cursor-meu { min-height: 100%; }
   .menu-de-contexto.folha-de-baixo .menu-grade .menu-item { min-height: 44px; }
   .cfg-ajuda > button { position: relative; }
   .cfg-ajuda > button::after { content: ''; position: absolute; inset: -12px; }
-  .botao-atalhos::after { content: ''; position: absolute; inset: -8px; }
   /* o seletor Texto · Colunas · Folha guarda a cara e ganha a área de toque em cima e embaixo */
   .escrita-ver .segmento button { position: relative; }
   .escrita-ver .segmento button::after { content: ''; position: absolute; inset: -8px 0; }

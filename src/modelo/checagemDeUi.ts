@@ -325,7 +325,7 @@ export const ARQUIVO_DO_TEXTO_DA_BOLINHA = 'src/ui/TextoDaBolinha.tsx';
 export const BOLINHAS_COM_TEXTO = [
   'cu-bolinha', 'prod-bolinha-resto', 'pa-bolinha-resto', 'pauta-avatar', 'comentario-avatar', 'perfil-avatar', 'cfg-pessoa-av',
   'presente', 'cu-foto', 'cfg-ajuda', 'cfg-dia-do-padrao', 'cfg-teams-dia', 'prod-conta', 'coluna-n', 'decup-n', 'lt-n', 'comentario-numero', 'pino-na-folha', 'regua-pino',
-  'campanha-mais', 'escrita-comentar-conta', 'botao-atalhos', 'b',
+  'campanha-mais', 'escrita-comentar-conta', 'b',
 ] as const;
 const DA_BOLINHA = new RegExp(`\\.(?:${BOLINHAS_COM_TEXTO.join('|')})(?![\\w-])`);
 

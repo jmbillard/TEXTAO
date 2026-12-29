@@ -20,6 +20,7 @@ const { subir } = require('./tour.e2e.cjs');
 const { areaDeToque, letraAMao, textosInclinados, ehPedidoAoTrello, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const { assentou } = require('./chegar.cjs');
+const { abrirOsAtalhos } = require('./tours-das-telas.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -146,9 +147,9 @@ async function auditoriaDeUi(navegador, url, ids) {
       // C-S1: um `h1` só, a 42 px (34 no celular), na margem do logo
       const titulo = await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, Math.round(h.getBoundingClientRect().left), getComputedStyle(h).fontSize]));
       assert.deepEqual(titulo, [['Campanhas', celular ? 16 : 32, celular ? '34px' : '42px']], `${onde}: o título da página`);
-      // C-S3: o "?" com os atalhos
+      // C-S3: os atalhos, no menu do perfil
       if (!celular) {
-        await p.getByRole('button', { name: 'Atalhos do teclado' }).click();
+        await abrirOsAtalhos(p);
         await p.getByRole('dialog', { name: 'Atalhos: Campanhas' }).waitFor();
         await p.keyboard.press('Escape');
         await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });

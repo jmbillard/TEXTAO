@@ -21,12 +21,12 @@ import './configuracao.css';
 
 /* As páginas Edição e Design da Configuração (#368, eram a Pauta e escala do #218; a Arte virou Design, pedido do
    usuário em 12/12/2026): na Edição, os turnos da edição, as ilhas, as etiquetas, o cartão do Teams e os códigos de
-   versão (#442); no Design, os turnos do design e a escala do design. */
+   versão (#442); no Design, a escala do design e os turnos dela. */
 
 const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
     'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
-  arte: 'Os turnos do design, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala do design, logo abaixo.',
+  arte: 'Os turnos do design, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala do design.',
   plantao:
     'Os horários do plantão do design: no plantão, cada pessoa tem o seu no dia, escolhido daqui (ou escrito à mão, enquanto o padrão não fecha). Ainda estão em teste: quando o padrão fechar, basta ajustar a lista. Tirar um não muda os plantões já marcados.',
 };
@@ -256,7 +256,8 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
 
 /** A página Design (#368, era parte da Pauta e escala; chamava Arte até 12/12/2026): os turnos do design (de quem tem a
     escala do design, #373) e a escala do design (#224: todos veem, quem tem a escala do design muda), com a folga, as
-    férias, a troca e o plantão. A busca da lupa acha o turno, o horário ou a pessoa do design. */
+    férias, a troca e o plantão. A busca da lupa acha o turno, o horário ou a pessoa do design. A escala vem antes dos
+    turnos; na equipe sem nenhum turno, eles vêm primeiro (#645). */
 export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar?: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
@@ -266,6 +267,10 @@ export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: E
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos do design');
   // os turnos de plantão (#384): da escala da arte, como os turnos da arte
   const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
+  // decide ao abrir a página: o primeiro turno que entra não muda nada de lugar
+  const [semTurnosAoAbrir, setSemTurnosAoAbrir] = useState<boolean>();
+  if (turnos && p && semTurnosAoAbrir === undefined) setSemTurnosAoAbrir(!p.turnosDaArte.salvo.length);
+  const escala = <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />;
   return (
     <>
       <CabecaDaPagina titulo="Design" quem="quem tem pauta ou escala" resumo={resumo} />
@@ -274,9 +279,10 @@ export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: E
         <p className="cfg-lendo">Lendo…</p>
       ) : (
         <div className="cfg-grade">
+          {!semTurnosAoAbrir && escala}
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarSecao.turnosDaArte} mudar={e.setRascunhoDaArte} />}
           {vePlantao && p && e.rascunhoDePlantao && <SecaoDosTurnos qual="plantao" secao={p.turnosDePlantao} rascunho={e.rascunhoDePlantao} podeMudar={e.podeMudarSecao.turnosDePlantao} mudar={e.setRascunhoDePlantao} />}
-          <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />
+          {semTurnosAoAbrir && escala}
           {busca && !achouNaArte && !veArte && !vePlantao && <NadaNaBusca termo={busca} onde="no Design" />}
         </div>
       )}

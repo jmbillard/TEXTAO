@@ -591,7 +591,7 @@ async function administradora(navegador, url) {
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
   assert.equal(await p.locator('.perfil-painel', { hasText: /fora das áreas/i }).count(), 0, 'sem o "Fora das áreas"');
   const links = (await p.locator('.perfil-painel .perfil-link').allInnerTexts()).map((t) => t.trim());
-  assert.deepEqual(links.filter((l) => l !== 'Tour desta tela'), ['Configuração', 'Vitrine'], `os caminhos: ${links.join(' | ')}`);
+  assert.deepEqual(links.filter((l) => !/^(Tour desta tela|Atalhos)/.test(l)), ['Configuração', 'Vitrine'], `os caminhos: ${links.join(' | ')}`);
   // nem na navegação
   assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
@@ -614,7 +614,7 @@ async function soOsSeus(navegador, url) {
   assert.equal(await p.locator('.de-quem').count(), 0, 'sem o filtro "de quem"');
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible());
   await p.locator('.perfil-botao').click();
-  assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Redator']);
+  assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator']);
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
   // a rota recusa "de todos" para quem não é administrador
   const r = await p.evaluate(async () => (await fetch('/api/meus-roteiros?area=redator&de=todos')).status);

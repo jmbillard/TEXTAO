@@ -14,10 +14,13 @@ import { Icone } from './icones';
 import { EscolhaDoTema } from './EscolhaDoTema';
 import { RecomecarADemo } from './RecomecarADemo';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { useAbrirOsAtalhos } from './Atalhos';
+import { useMedia } from './useMedia';
+import { TELA_DE_CELULAR } from './util';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
-   Tema e os caminhos (`caminhosDoMenu`: o Tour desta tela, os Filmes, a Configuração ou as Preferências e a Vitrine). As
+   Tema e os caminhos (`caminhosDoMenu`: o Tour desta tela, os Atalhos, os Filmes, a Configuração ou as Preferências e a Vitrine). As
    outras escolhas de cada pessoa moram na Configuração › Preferências (`PaginaDasPreferencias`). */
 
 /** O miolo do menu: sem `pessoa`, o `children` (o formulário de quem ainda não se identificou) no lugar dela. Na
@@ -42,7 +45,8 @@ export function MenuDoPerfil({ pessoa, sair, areas = [], papel, caminhos, aoIr, 
       )}
       {(areas.length > 0 || papel) && (
         <span className="perfil-areas" aria-label="Suas áreas e o seu papel">
-          {areas.map((a) => (
+          {/* a área com o nome do papel (Editor, Redator) não se repete ao lado dele */}
+          {areas.filter((a) => a !== papel).map((a) => (
             <span key={a}>{a}</span>
           ))}
           {papel && <span className="adm">{papel}</span>}
@@ -55,6 +59,7 @@ export function MenuDoPerfil({ pessoa, sair, areas = [], papel, caminhos, aoIr, 
             <>
               <Icone nome={c.icone} tam={16} />
               {c.nome}
+              {c.tecla && <kbd className="menu-atalho perfil-tecla">{c.tecla}</kbd>}
               {c.ponto && <i className="ponto tem perfil-ponto" role="img" aria-label={c.ponto} />}
             </>
           );
@@ -97,6 +102,9 @@ function areasEPapel(): { areas: string[]; papel?: string } {
 export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { identidade: Identidade | null; definirPerfil: (p: Pessoa) => void; filmes?: () => void; configuracao: (pagina?: IdDaPagina) => void }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
+  const abrirOsAtalhos = useAbrirOsAtalhos();
+  // no celular não há teclado: a linha não aparece
+  const noCelular = useMedia(TELA_DE_CELULAR);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -116,6 +124,14 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
   const sairDoPerfil = logada ? () => void sair(logada.origem) : undefined;
   const caminhos = caminhosDoMenu({
     tour: tourDestaTela ?? undefined,
+    atalhos:
+      abrirOsAtalhos && !noCelular
+        ? () => {
+            // o menu fecha com a linha: o cartão devolve o foco ao botão do perfil
+            caixa.current?.querySelector<HTMLElement>('.perfil-botao')?.focus({ preventScroll: true });
+            abrirOsAtalhos();
+          }
+        : undefined,
     filmes,
     configuracao,
     paginas: minhasPaginasDaConfiguracao(),

@@ -515,7 +515,8 @@ na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o 
 **blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel), no **Hoje em colunas**
 (hoje-colunas, depois da linha de cabeças do #561, em todas as vistas): o trabalho da pessoa | o que chega | os
 **Avisos** (#270) no computador, o trabalho e, ao lado, os Avisos em cima do que chega no tablet, e uma coluna só no
-celular, cada bloco num cartão de grupo. O topo do celular mostra só os caminhos que o papel usa (os outros ficam no
+celular, cada bloco num cartão de grupo. No computador e no tablet, **A equipe hoje** e as **Ausências** ficam embaixo
+do trabalho da pessoa, na primeira coluna; no celular, entre os blocos do que chega (#645). O topo do celular mostra só os caminhos que o papel usa (os outros ficam no
 computador). Os do Designer (de quem atribui arte): **Demandas** e **Chegou**. A lupa do topo busca nos blocos. A
 **Fila** não mora no corpo do Hoje: é o número na aba "Fila" do topo (ver **Fila**). A data do título abre a **Sua
 semana**.
@@ -588,7 +589,7 @@ O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, c
 O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes dele na pauta do dia (na ordem da pauta)
 com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligado), sem repetir o card. A Produção só com o
 nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
-Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
+Na cabeça, o turno e a ilha de hoje ("14h–22h · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
 ("Arte OK", "Produzindo") e, na arte pronta, o copiar do **output** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
 Não confundir com a "Minha pauta" da Pauta (a mesma ideia, só com a pauta, dia a dia).
 
@@ -605,7 +606,7 @@ no item inteiro; o card de quem está ausente hoje diz isso. O número "sem desi
 designer" ligado (#573). **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o turno com as horas, a
 troca e o plantão valendo; a folga, as férias), com o **trabalho** de cada uma (#573, no lugar do "em andamento" do
 #274: os cards **na Entrada** à parte dos **produzindo**, as atrasadas, a conta das artes, "2 de 5 artes", e a barrinha
-das Produções); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
+da carga, na mesma escala para todos: a mais comprida é a de quem tem mais cards, #645); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
 **total da equipe**, com cada card uma vez (o dividido também), que fecha com o "produzindo" do Panorama. Quem está
 ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
 sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão do "+" dos designers do card aberto,
@@ -618,7 +619,8 @@ vê como qualquer editor). **Hoje na edição**: a **arte atrasada** do que a ed
 hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido), com quem edita ("com Téo Barreto" ou
 "sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
 "seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Distribuir** (o Montar a pauta de hoje; pôr a claquete num editor é
-pauta, não escala, #370).
+pauta, não escala, #370). A atrasada que já diz "sem editor" na linha dela entra na conta do que sobrou, sem o nome de
+novo, e o número do bloco conta claquetes, cada uma uma vez (#645).
 **Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão
 ausentes),
 com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
@@ -835,8 +837,8 @@ O passeio curto de uma tela (#434), de 3 a 6 passos: cada passo aponta para um e
 frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da revisão**, que só segue com a ação e tem o
 roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
 o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
-que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no "?" da tela e no menu do perfil (que vale
-também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
+que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no menu do perfil e no cartão dos **atalhos**
+(a tecla "?" ou a linha Atalhos do mesmo menu, #645); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
 **demonstração**, nenhum começa sozinho, e o visto fica guardado no servidor, por pessoa e por tela. Na demonstração
 (#579), só o do Hoje começa sozinho, uma vez por visitante: o visto é do visitante, guardado no navegador dele, e vale
 para todas as pessoas fictícias que ele escolher; o recomeçar zera o do navegador de quem recomeçou.
@@ -1189,7 +1191,7 @@ _Evitar_: tabela designers (como fonte), cadastro do Teable
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
-Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "?".
+Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "Tour desta tela".
 _Evitar_: demo, ambiente de teste, sandbox, conector falso
 
 **Administrador**:
@@ -1718,8 +1720,8 @@ quadro, a Dock e o card), com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
 um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
-editando é Produzindo, editada é Entregue (os últimos 7 dias). As três ficam sempre à vista, e na Produzindo os vencidos
-vêm na frente. No card, a bolinha é a do editor, e "Produzir", "← Entrada" e "Entregar →" mudam o estado
+editando é Produzindo, editada é Entregue (os últimos 7 dias). As três ficam sempre à vista, e na Produzindo, como nas
+Produções do design, os vencidos vêm na frente, com os de mais de uma semana nos **dias anteriores**. No card, a bolinha é a do editor, e "Produzir", "← Entrada" e "Entregar →" mudam o estado
 (o "Entregar →" é o "Entregar" do card aberto); "meus cards" são as claquetes do próprio editor; as escolhas (o
 layout, os filtros, as praças) ficam guardadas à parte das do design; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).

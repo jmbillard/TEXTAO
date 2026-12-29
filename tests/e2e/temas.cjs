@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, linhasDeBaseTortas, textoCortadoNosBotoes, textosInclinados, valorDoBalao, irAsPreferencias } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const { orquestrar } = require('./orquestrador.cjs');
@@ -259,11 +259,10 @@ async function contrasteDoTopo(p, mostrar = false) {
 }
 
 /** As peças de texto pequeno das Produções e o mínimo de cada uma (F11): a conta do subgrupo e da coluna, o número da
-    bolinha da arte que já existe no card aberto e o "?" dos atalhos, todos 4,5:1. */
+    bolinha da arte que já existe no card aberto, as duas 4,5:1. */
 const PECAS_DAS_PRODUCOES_E_CONTRASTE = [
   ['.prod-conta', 'a conta do subgrupo e da coluna', 4.5],
   ['.pa-artes .b .num', 'o número da arte no card aberto', 4.5],
-  ['.botao-atalhos', 'o "?" dos atalhos', 4.5],
 ];
 
 /** O contraste de `lista` ([seletor, nome, mínimo]) contra o fundo de verdade atrás de cada peça. `raiz` é o que a foto
@@ -355,6 +354,8 @@ const colunasTingidas = (p, estilo) =>
       return getComputedStyle(sonda).boxShadow;
     };
     const sombraLeve = sombraDe('var(--sombra-leve)');
+    // #171: o card da própria pessoa leva só este fio a mais, por fora, e a mesma sombra leve
+    const sombraDoSeu = sombraDe('0 0 0 1px color-mix(in srgb, var(--ultra) 38%, var(--regua)), var(--sombra-leve)');
     const colunas = [...document.querySelectorAll('.quadro-coluna')];
     if (!colunas.length) erros.push('nenhuma coluna no quadro');
     const fundos = new Map();
@@ -377,8 +378,9 @@ const colunasTingidas = (p, estilo) =>
       for (const card of c.querySelectorAll('.prod-card')) {
         const nome = card.querySelector('.prod-claquete')?.textContent ?? '?';
         const sombra = getComputedStyle(card).boxShadow;
+        const esperada = card.classList.contains('seu') ? sombraDoSeu : sombraLeve;
         // sem sombra no tema (o Retrô desenha a borda em pixels, no lugar dela), vale o que o tema pôs no card
-        if (sombraLeve !== 'none' && sombra !== sombraLeve) erros.push(`${onde} · ${nome}: a sombra ${sombra}, e não a leve (${sombraLeve})`);
+        if (sombraLeve !== 'none' && sombra !== esperada) erros.push(`${onde} · ${nome}: a sombra ${sombra}, e não a dele (${esperada})`);
         if (card.classList.contains('seu') && getComputedStyle(card).backgroundColor === fundo) erros.push(`${onde} · ${nome}: o seu card sem o fundo dele`);
       }
     }
@@ -401,6 +403,7 @@ async function coerente(p, onde, estilo) {
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra de rolagem sobre canto arredondado`);
   assert.deepEqual(await textoCortadoNosBotoes(p), [], `${onde}: nenhum texto de botão cortado (#348)`);
+  assert.deepEqual(await linhasDeBaseTortas(p), [], `${onde}: os botões lado a lado na mesma linha de base (#645)`);
   // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
   // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
   if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);

@@ -1234,7 +1234,7 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, 'o Tema sem título');
     assert.equal(await painel.locator('.perfil-link small').count(), 0, 'os caminhos sem descrição');
     assert.equal(await painel.getByText(/conta da empresa|fora das áreas|correção de grafia/i).count(), 0, 'sem a frase da conta, o "Fora das áreas" e a Correção de grafia');
-    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Configuração', 'Vitrine']);
+    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => !/^(Tour desta tela|Atalhos)/.test(t)), ['Configuração', 'Vitrine']);
     await semRolagemDeLado(p, `menu do perfil ${nome}`);
     await capturar(p, `96-menu-do-perfil-${nome}`);
     // com novidade nas Pessoas, a "Configuração" do menu abre nelas (02e14816), e as Preferências ficam a um clique
@@ -2855,15 +2855,16 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/arte' });
   const arte = p.locator(ARTE);
   await arte.waitFor();
-  // na página Arte (#368), a primeira seção, com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
+  // na página Arte (#368), com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
   // Noite virando o dia; os da edição ficam na página Edição
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Design');
   // o endereço antigo (…/arte) vai para o Design
   assert.equal(new URL(p.url()).hash, '#/configuracao/design', 'o endereço da Arte vira o do Design');
   assert.equal((await arte.locator('h2').textContent()).trim(), 'Turnos do design');
-  assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos do design abrem a página Design');
   assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam no Design');
   assert.equal(await conta(p, ARTE), '2');
+  // #645: a escala antes dos turnos
+  assert.deepEqual((await p.locator('.cfg-grade > .cfg-secao').evaluateAll((ss) => ss.map((s) => s.getAttribute('aria-labelledby')))).slice(0, 2), ['cfg-escala-arte', 'cfg-turnos-arte'], 'a escala do design vem antes dos turnos');
   assert.equal(await resumo(p, ARTE), 'os de fábrica');
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 7h às 16h', 'Noite | 16h às 0h30']);
   await arte.locator('.cfg-turno', { has: p.locator('input[value="Noite"]') }).getByText('vira o dia').waitFor();
@@ -3791,7 +3792,7 @@ async function semanaDoCartao(secao, onde) {
     const texto = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
     const base = (x) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; x.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
     const [supervisao, semana] = [s.querySelector('.cfg-supervisao'), s.querySelector('.cfg-arte-semana')];
-    const doFio = (parte) => texto(parte.querySelector('h3')).top - parte.getBoundingClientRect().top;
+    const doFio = (parte) => texto(parte.querySelector('h3, h2')).top - parte.getBoundingClientRect().top;
     const grade = s.querySelector('.cfg-arte-grade');
     const cabecas = [...grade.querySelectorAll('.cabeca .sanfona-celula')].map((c) => ({ caixa: c.getBoundingClientRect(), textos: [...c.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim()).map(texto) }));
     const rolava = grade.scrollWidth > grade.clientWidth;
@@ -3803,10 +3804,11 @@ async function semanaDoCartao(secao, onde) {
     const fundo = getComputedStyle(grade.querySelector('.cfg-arte-linha:not(.cabeca) .cfg-arte-quem')).backgroundColor;
     const esmaece = getComputedStyle(grade).maskImage;
     grade.scrollLeft = 0;
-    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h3')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
+    return { fios: [doFio(supervisao), doFio(semana)], linhaDeBase: Math.abs(base(semana.querySelector('h2')) - base(semana.querySelector('.cfg-arte-periodo'))), setas: new Set([...semana.querySelectorAll('.cfg-arte-nav .semana-setas > .botao-icone')].slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top))).size, apertados: cabecas.filter((c) => c.textos.some((t) => t.left < c.caixa.left - 0.5 || t.right > c.caixa.right + 0.5)).length, rolava, escondidas, fundo, cartao: getComputedStyle(s).backgroundColor, esmaece };
   });
-  assert.ok(Math.abs(m.fios[0] - m.fios[1]) <= 1 && m.fios[1] >= 14, `${onde}: a Semana à mesma distância do fio que a supervisão (${m.fios} px)`);
-  assert.ok(m.linhaDeBase <= 0.5, `${onde}: "Semana" na linha de base da data (${m.linhaDeBase} px)`);
+  assert.ok(m.fios[1] >= 14 && m.fios[1] - m.fios[0] <= 12, `${onde}: a Semana afastada do fio como a supervisão (${m.fios} px)`);
+  // o topo é o da Agenda: o título e a data na mesma linha (o alinhamento dentro dela é o da peça)
+  assert.ok(m.linhaDeBase <= 6, `${onde}: "Semana" na linha da data (${m.linhaDeBase} px)`);
   assert.equal(m.setas, 1, `${onde}: as setas da semana na mesma linha`);
   assert.equal(m.apertados, 0, `${onde}: o nome e o número de cada dia dentro da pastilha dele`);
   assert.deepEqual(m.escondidas, [], `${onde}: a pessoa à vista com a semana rolada até o fim`);

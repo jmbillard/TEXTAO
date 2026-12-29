@@ -1,8 +1,7 @@
-import { Fragment, useContext, useEffect, useState, useRef, type Ref } from 'react';
+import { Fragment, useContext, useEffect, useState, useRef, useSyncExternalStore, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
-import { TextoDaBolinha } from './TextoDaBolinha';
 import { prenderOTab } from './prenderOTab';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 
@@ -163,11 +162,30 @@ const DA_DECUPAGEM: Linha[] = [
 ];
 const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
 
-/** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
-    `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
-    do perfil, que vale também no celular. */
+/* Quem abre o cartão da tela de fora dela (o menu do perfil): o `Atalhos` que está na tela, o último que entrou. */
+let abridores: (() => void)[] = [];
+const ouvintes = new Set<() => void>();
+const mudarOsAbridores = (novos: (() => void)[]) => {
+  abridores = novos;
+  ouvintes.forEach((f) => f());
+};
+const ouvirOsAbridores = (f: () => void) => {
+  ouvintes.add(f);
+  return () => void ouvintes.delete(f);
+};
+/** Abre os atalhos da tela em que a pessoa está; sem atalhos nela, nada. */
+export const useAbrirOsAtalhos = () => useSyncExternalStore(ouvirOsAbridores, () => abridores.at(-1));
+
+/** Os atalhos da tela onde a pessoa está, num cartão: a tecla "?" ou o Mod-/ mostra e esconde, e a linha "Atalhos" do
+    menu do perfil abre (#645). Embaixo, o "Tour desta tela": um botão só (#436), pelo contexto `TourDestaTela` (o tour
+    da tela, #434; na Fila e na revisão, o tour da revisão de sempre), o mesmo do menu do perfil. */
 export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean; /** o workspace da folha de escrita: o dele vem primeiro */ workspace?: string }) {
   const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    mudarOsAbridores([...abridores, abrir]);
+    return () => mudarOsAbridores(abridores.filter((x) => x !== abrir));
+  }, []);
   // #628: o cartão leva o foco e, ao fechar, devolve a onde estava
   const cartao = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -212,21 +230,15 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
-  return (
-    <>
-      <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
-        <TextoDaBolinha texto="?" />
-      </button>
-      {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
-      {aberto &&
-        createPortal(
-          <div className="atalhos-fundo" onClick={() => setAberto(false)}>
-            <CartaoDosAtalhos ref={cartao} tela={tela} comenta={comenta} workspace={workspace} fechar={() => setAberto(false)} />
-          </div>,
-          document.body,
-        )}
-    </>
-  );
+  // no body: na Folha o rodapé da escrita, onde os atalhos moram, sai, e o cartão continua à vista
+  return aberto
+    ? createPortal(
+        <div className="atalhos-fundo" onClick={() => setAberto(false)}>
+          <CartaoDosAtalhos ref={cartao} tela={tela} comenta={comenta} workspace={workspace} fechar={() => setAberto(false)} />
+        </div>,
+        document.body,
+      )
+    : null;
 }
 
 /** O cartão que o "?" abre: os atalhos da tela e, quando ela tem tour, o "Tour desta tela" (que fecha o cartão). */

@@ -47,6 +47,7 @@ import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
+import { atracaoAlemDoNome } from '../modelo/claquete';
 import { atracaoAVista, ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { NOMES_NO_MAXIMO, bolinhasDosDesigners, destinoPelaSeta, maisDoCard } from '../modelo/cardDasProducoes';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
@@ -407,6 +408,7 @@ function IdentidadeDoCard({ c, forma: { itensDoMenu, comoNome, mudou } }: { c: C
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   const nome = apelido || c.claquete;
+  const atracao = atracaoAlemDoNome(atracaoAVista(c), nome);
   return (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
@@ -428,7 +430,7 @@ function IdentidadeDoCard({ c, forma: { itensDoMenu, comoNome, mudou } }: { c: C
         </Vagas>
       )}
       {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
-      {atracaoAVista(c) && <span {...DO_CARD} className="prod-atracao">{atracaoAVista(c)}</span>}
+      {atracao && <span {...DO_CARD} className="prod-atracao">{atracao}</span>}
     </>
   );
 }
@@ -610,7 +612,6 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const seu = !!voce && escolhida === undefined && daBolinha.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome));
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
-  const atracao = atracaoAVista(c);
   const total = c.artes.aProduzir ?? 0;
   const feitas = c.artes.entregues;
   // #569: a conta de toda tela ("2 de 3"); no card entregue, nenhuma (#382)
@@ -629,6 +630,7 @@ function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { den
   const tituloComOFilme = doFilme && naColunaDosFilmes(c);
   const ano = useAnoDoFilme(tituloComOFilme ? c.filmeId : undefined);
   const tituloDoFilme = tituloComOFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
+  const atracao = atracaoAlemDoNome(atracaoAVista(c), tituloDoFilme || nome);
   // o selo da letra e da versão fica fora do grifo da prioridade
   const selo = !tituloDoFilme && nome ? nomeESeloNaTela(nome, c.letraEVersao).selo : '';
   const texto = (
@@ -1599,7 +1601,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   juntar={edicao ? undefined : { pode: podeJuntar, abrir: (sai, fica) => setJuntando({ sai, fica }) }}
                   pedir={pedir}
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde={edicao ? 'nas claquetes da pauta destes dias' : 'nem nas entregues há mais tempo'} className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
-                  buscando={buscando}
+                  busca={naBusca.termo}
                   revelar={revelar}
                   cardAberto={aberta?.card.id ?? naPauta?.linha.id ?? daConversa}
                   aoRevelar={() => setRevelar(undefined)}

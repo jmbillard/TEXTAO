@@ -170,6 +170,7 @@
   /* a cor da etapa é a da bolinha de lá (#309): produzindo cheia na tinta, a entregue no cinza */
   --etapa-produzindo: var(--tinta);
   --etapa-entregue: var(--tinta3);
+  --ok-tinta: var(--tinta2);
   --mesa: #f4f4f3;
   --papel: #ffffff;
   --cartao: #ffffff;
@@ -896,6 +897,8 @@
 :root[data-estilo='retro'] .barra-topo .rabisco-reto path { stroke: var(--px-destaque); }
 /* as caixas: sem raio, com a borda em degrau e a sombra dura */
 :root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
+/* o item do Hoje é linha dentro do cartão: sem o contorno, que engrossaria o fio entre duas linhas */
+:root[data-estilo='retro'] .prod-card.item { box-shadow: none; }
 /* o card leve no hover (auditoria do card, F8): o contorno fica e a sombra dura aparece */
 @media (hover: hover) { :root[data-estilo='retro'] .prod-card.leve:hover { box-shadow: var(--px-contorno), 3px 3px 0 0 var(--px-sombra); } }
 :root[data-estilo='retro'] :is(.botao, .cfg-filtro, .segmento, .cadeado-do-texto, .ficha, .cda-caminho, .perfil-painel, .menu-de-contexto) { border-color: transparent; box-shadow: var(--px-contorno); }

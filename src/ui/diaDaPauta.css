@@ -141,7 +141,6 @@
 /* a última só com texto: a folga de baixo do bloco conta do texto, não da altura das pílulas */
 .pauta-lista > li:last-child .pauta-item-baixo:not(:has(.pauta-item-direita > *)) .pauta-producao, .pauta-achado .pauta-item-baixo:not(:has(.pauta-item-direita > *)) .pauta-producao { padding-bottom: 0; }
 .pauta-producao .pauta-etapa { font-weight: 600; color: var(--tinta2); }
-.pauta-producao[data-etapa='produzindo'] .pauta-etapa { color: var(--ultra-tinta); }
 .pauta-item .balao-info-botao { position: absolute; top: 2px; right: 4px; width: 22px; height: 20px; z-index: 1; }
 .pauta-item .balao-info-texto { padding: 0 0 4px 12px; }
 .pauta-item .campanhas { position: relative; z-index: 1; padding-left: 12px; }

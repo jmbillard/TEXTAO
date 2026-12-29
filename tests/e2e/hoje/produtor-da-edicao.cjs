@@ -34,7 +34,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada, variantes } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
-const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { conferirOArranjo, conferirOBotaoAoLado, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -233,7 +233,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. os blocos e Hoje na edição ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['recado', 'pauta'], chegou: ['edicao', 'amanha', 'ausencias', 'proximos'], lado: [] });
+      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['recado', 'pauta', 'ausencias'], chegou: ['edicao', 'amanha', 'proximos'], lado: [] });
       assert.match(await p.locator('.pauta-recado').innerText(), /Reunião de pauta/);
       assert.deepEqual(await claquetes(p, 'pauta'), [SHOW]);
       assert.deepEqual(await claquetes(p, 'edicao'), [COZINHA, VIAGEM]);
@@ -242,13 +242,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(await item(p, 'edicao', 'Viagem').innerText(), /sem editor/);
       assert.equal(await item(p, 'edicao', 'Cozinha').locator('.prod-mudar').count(), 0, 'o card da edição sem os botões da etapa');
       const sobrou = vivos(p, 'edicao', '[data-resumo="sobrou"]');
-      assert.match((await sobrou.innerText()).replace(/\s+/g, ' '), /Sobrou · sem editor 1 hoje Viagem Sonora/);
+      // #645: a Viagem, atrasada, já diz "sem editor" na linha dela: entra na conta, sem o nome de novo
+      assert.match((await sobrou.innerText()).replace(/\s+/g, ' '), /^Sobrou · sem editor 1 hoje Distribuir →$/);
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="edicao"] .prod-conta').innerText(), '3', 'o número conta as claquetes');
       assert.equal(await sobrou.getByRole('button', { name: /Distribuir/ }).count(), 1);
       // nenhum card inteiro duas vezes
       const todos = await p.locator('.hoje-arranjo .vaga-y:not(.saindo) .prod-card[data-producao]').evaluateAll((cs) => cs.map((c) => c.dataset.producao));
       assert.equal(new Set(todos).size, todos.length, 'nenhum card repetido');
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
-      ok('o Recado e a Minha pauta na primeira coluna; Hoje na edição, Amanhã, as Ausências e os Próximos dias na segunda; sem o resumo na cabeça');
+      ok('o Recado, a Minha pauta e as Ausências na primeira coluna; Hoje na edição, Amanhã e os Próximos dias na segunda; sem o resumo na cabeça');
       ok('Hoje na edição: as artes atrasadas com o editor e o "no ar hoje", o Show como a linha curta "sua pauta", o que sobrou com o Distribuir');
       await coerente(p, 'o Hoje do Produtor da edição');
       await capturar(p, 'hoje-produtor-da-edicao-computador-claro-inteira');
@@ -327,9 +329,10 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 7. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtor-da-edicao');
     else
-      for (const largura of [1440, 1024, 390]) {
+      for (const largura of [1440, 1024, 820, 390]) {
         const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
         await conferirOArranjo(p, `o Hoje do Produtor da edição a ${largura} px`);
+        if (largura === 390) assert.ok(await conferirOBotaoAoLado(p, 'o Hoje do Produtor da edição'), 'há item com o botão');
         await coerente(p, `o Hoje do Produtor da edição a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();

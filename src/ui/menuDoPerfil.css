@@ -4,6 +4,8 @@
 .menu-perfil-quem-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .menu-perfil-email { font-size: 13px; color: var(--tinta2); }
 .menu-perfil .perfil-sair { flex: none; font-size: 13px; }
+/* no toque o botão de texto tem 44 px: o que sobra vai para fora, e o "Sair" fica na linha do nome */
+@media (pointer: coarse) { .menu-perfil-quem > .perfil-sair { margin-block: -12px; } }
 .menu-perfil-caminhos { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid var(--regua); display: flex; flex-direction: column; gap: 2px; }
 .perfil-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--tinta); font: 500 14px var(--sans); text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .perfil-link svg { flex: none; color: var(--tinta2); }
@@ -11,6 +13,10 @@
 .perfil-link:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 /* a novidade nas Pessoas: a bolinha de estado padrão (.ponto.tem, a laranja do "tem algo esperando", #176) */
 .perfil-link .perfil-ponto { flex: none; }
+/* a tecla que faz o mesmo (#645), na ponta da linha; no toque não há tecla a mostrar */
+.perfil-link .perfil-tecla { margin-left: auto; padding: 0 6px; border-radius: 5px; background: var(--neutro); font: 500 12px/1.5 var(--teclas); transition: background-color var(--rapido) var(--suave); }
+.perfil-link:is(:hover, :focus-visible) .perfil-tecla { background: var(--cartao); }
+@media (pointer: coarse) { .perfil-link .perfil-tecla { display: none; } }
 /* na demonstração (#577), o Recomeçar, a confirmação dele e o Sair no fim do menu, na coluna do texto das linhas com ícone */
 .menu-perfil-pe { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 10px 0 0 34px; border-top: 1px solid var(--regua); }
 .menu-perfil-pe .botao-texto { text-align: start; }

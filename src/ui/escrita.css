@@ -546,9 +546,9 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina-escrita.modo-folha { --folha-papel: #1d1c1a; --folha-tinta: #ece8df; --folha-borda: #d9d4c9; } }
 :root[data-theme='dark'] .pagina-escrita.modo-folha { --folha-papel: #1d1c1a; --folha-tinta: #ece8df; --folha-borda: #d9d4c9; }
 
-/* tudo sai, menos a folha (o topo, a barra, as artes, o rodapé e o "?"); o caminho de volta é o expandir no canto */
+/* tudo sai, menos a folha (o topo, a barra, as artes e o rodapé); o caminho de volta é o expandir no canto */
 .pagina-escrita.modo-folha > :not(.escrita) { display: none; }
-.pagina-escrita.modo-folha :is(.botao-atalhos, .rodape-da-escrita) { display: none; }
+.pagina-escrita.modo-folha .rodape-da-escrita { display: none; }
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
 /* a página da Folha (19/12/2026: um modo focado, não espremido): na largura de uma folha A4 na tela (794 px, a 96 dpi),
    com as margens do .docx, no meio da página; antes, 532 px no começo da coluna, e o texto quebrava apertado */
@@ -626,7 +626,7 @@ button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progres
 @media print {
   .pagina-escrita .escrita { display: block; max-width: none; padding: 0; }
   .escrita-barra, .escrita .dock, .escrita .dock-ao-lado, .escrita-lado, .escrita .minimapa-roteiro, .comecar-na-folha, .comentarios-da-folha,
-  .progresso-da-claquete, .expandir-a-folha, .pagina-escrita .botao-atalhos, .barra-selecao, .pagina-escrita .decup-faixa,
+  .progresso-da-claquete, .expandir-a-folha, .barra-selecao, .pagina-escrita .decup-faixa,
   .pagina-escrita .decup[data-faixa]:not(:has(> :not(.decup-faixa))) { display: none !important; }
   /* a margem da visão Folha, igual dos dois lados em todas as visões; a última coluna encosta nela */
   .pagina-escrita .escrita .folha-escrita { --margem-dos-tipos: 0px; margin: 0; padding-inline: 88px; border: 0; box-shadow: none; min-height: 0; }
