@@ -156,7 +156,6 @@
    de Produzindo e as artes). Em cima, o total da equipe, cada card uma vez */
 .hoje-equipe-total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 10px 18px 12px; border-bottom: 1px solid var(--regua); }
 .hoje-equipe-total-rotulo { font: 500 12px/1.35 var(--sans); color: var(--tinta2); }
-.hoje-equipe-total .prod-carga { margin-left: 0; flex-wrap: wrap; white-space: normal; }
 .hoje-equipe-total-nota { flex-basis: 100%; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
 .hoje-pessoa { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 10px 18px; }
 .hoje-pessoa .cu-bolinha { --bolinha: 30px; --letra: 11px; }
@@ -166,7 +165,7 @@
 .hoje-pessoa-dia > span { min-width: 0; overflow-wrap: anywhere; }
 .hoje-pessoa[data-ausente] .hoje-pessoa-dia { color: var(--falta); }
 .hoje-pessoa[data-ausente] .hoje-pessoa-com { color: var(--tinta3); }
-.hoje-pessoa .prod-carga { grid-column: 2; margin-left: 0; flex-wrap: wrap; white-space: normal; }
+.hoje-pessoa .prod-carga { grid-column: 2; }
 /* a barrinha encostada à direita: as de todas as pessoas começam no mesmo ponto */
 .hoje-pessoa .prod-barra { margin-left: auto; }
 .prod-card.item > .prod-acoes .hoje-atribuir { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
@@ -452,6 +451,8 @@
 /* no celular: a célula do seletor da Agenda (empilhada) e 2 px entre as colunas, nas três escalas */
 @media (max-width: 767px) {
   .sua-semana { --sua-semana-pessoas: 56px; --sua-semana-vao: 2px; }
+  /* o nome do dia ("DOM") ocupa a célula inteira, sem quebrar */
+  .sua-semana .cfg-arte-dia .sanfona-celula { padding-inline: 0; }
   .sua-semana .cfg-arte-quem { padding: 5px 4px; font-size: 11px; }
   .sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; }
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -468,6 +469,7 @@
 @media (max-width: 380px) {
   .sua-semana .cfg-arte-conteudo b { font-size: 8px; letter-spacing: -0.04em; }
 }
+@media (max-width: 340px) { .sua-semana .cfg-arte-dia .sanfona-sem { font-size: 8.5px; letter-spacing: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg,
   .hoje-pagina > .sua-semana-dobra, .hoje-pagina > .sua-semana-dobra[data-dobrada] { transition: none; }

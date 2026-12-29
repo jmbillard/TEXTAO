@@ -376,7 +376,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
 .prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
 /* a nota (a dos VTs) cede o lugar ao nome: ela é que se corta */
-.prod-carga { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font: 400 12px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.prod-carga { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 400 12px var(--sans); color: var(--tinta3); }
 .prod-carga > span { display: inline-flex; align-items: center; gap: 5px; }
 .prod-carga b { font-weight: 600; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .prod-carga .tarde b { color: var(--falta); }
