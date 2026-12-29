@@ -82,6 +82,7 @@ import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { trocarAFolha } from './trocaDaFolha';
 import { TextoDaBolinha } from './TextoDaBolinha';
+import { horaEmSaoPaulo } from '../modelo/saoPaulo';
 import { horaCurta } from '../modelo/prazo';
 
 
@@ -2115,10 +2116,9 @@ const contarPalavras = (s: string) => (s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{
 const numero = (n: number) => n.toLocaleString('pt-BR');
 export const tamanhoLegivel = (b: number) => (b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
 const quandoSubiu = (iso: string) => {
-  const d = new Date(iso);
-  const hoje = new Date();
-  const hora = horaCurta(d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-  return d.toDateString() === hoje.toDateString() ? `hoje às ${hora}` : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hora}`;
+  const dia = diaEmSaoPaulo(iso);
+  const hora = horaCurta(horaEmSaoPaulo(new Date(iso)));
+  return dia === diaEmSaoPaulo() ? `hoje às ${hora}` : `${dia.slice(8)}/${dia.slice(5, 7)} às ${hora}`;
 };
 /** Palavras por página de roteiro, para estimar quando o arquivo não diz. */
 const PALAVRAS_POR_PAGINA = 250;

@@ -122,7 +122,7 @@ const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', 
  * Os passos que aconteceram, em frases curtas com a data, na hora de São Paulo: "chegou 26/11, 9h40", "no Trello 26/11,
  * 11h02", "entregue 27/11, 16h20", "foi ao ar 3/12" (a claquete tem só o dia). O passo sem data conhecida fica de fora.
  * Sem o Trello nesta instância (#436, ADR 0013), o passo Produzindo diz "na produção". Saem na ordem do tempo (o que
- * voltou e foi mandado de novo mostra a correção antes); o dia da exibição fica no fim.
+ * voltou e foi mandado de novo mostra a correção antes); o dia da exibição, sem hora, vale pelo fim dele.
  */
 export function frasesDoCiclo(passos: readonly PassoDoCiclo[], { trello = true }: { trello?: boolean } = {}): string[] {
   const frases = passos.flatMap((p): { em: number; frase: string }[] => {
@@ -130,7 +130,8 @@ export function frasesDoCiclo(passos: readonly PassoDoCiclo[], { trello = true }
     if (!verbo || !p.quando) return [];
     if (ehData(p.quando)) {
       const [, mes, dia] = p.quando.split('-').map(Number);
-      return [{ em: Number.MAX_SAFE_INTEGER, frase: `${verbo} ${dia}/${mes}` }];
+      // sem hora, vale o fim do dia: a claquete foi ao ar depois do que se fez nele
+      return [{ em: Date.parse(`${p.quando}T23:59:59-03:00`), frase: `${verbo} ${dia}/${mes}` }];
     }
     const d = instante(p.quando);
     return d ? [{ em: d.getTime(), frase: `${verbo} ${diaEHora(d)}` }] : [];

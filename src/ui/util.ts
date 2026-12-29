@@ -3,6 +3,7 @@ import type { Sistema } from '../modelo/caminhosDoCard';
 import type { Meta } from '../modelo/tipos';
 import { periodoDaClaquete, semAcento } from '../modelo/vocabularios';
 import { horaCurta } from '../modelo/prazo';
+import { diaEmSaoPaulo, horaEmSaoPaulo } from '../modelo/saoPaulo';
 
 /** A troca de um caminho para o sistema de quem vê (Windows ou Mac), para as peças que mostram ou sugerem caminho. */
 export { caminhoNoSistema, servidoresDosCaminhos } from '../modelo/caminhosDaArte';
@@ -41,12 +42,11 @@ export const diaDaAgenda = (iso: string) => {
   if (!m) return iso;
   return `${SEMANA_CURTA[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]} ${m[3]}/${m[2]}`;
 };
-/** Um instante no padrão da agenda, no fuso de quem vê (#171): "sex 27/11 23h35". */
+/** Um instante no padrão da agenda (#171), na hora de São Paulo: "sex 27/11 23h35". */
 export const instanteDaAgenda = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const p2 = (n: number) => String(n).padStart(2, '0');
-  return `${SEMANA_CURTA[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${horaCurta(`${d.getHours()}:${p2(d.getMinutes())}`)}`;
+  return `${diaDaAgenda(diaEmSaoPaulo(d))} ${horaCurta(horaEmSaoPaulo(d))}`;
 };
 
 export const dataCurtaComDia = (iso: string) => {

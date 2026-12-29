@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import { temConector } from '../dados/armazenamento';
 import { nomeCurto, nomeNoDia } from '../modelo/cardResumido';
 import { conferirODia, type AlvoDaPendencia, type Pendencia } from '../modelo/conferenciaDaEscala';
-import { horarioNoPadrao, lerDemanda, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
+import { horarioNaTela, lerDemanda, quantasClaquetes, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { rotuloDaIlha } from '../modelo/ilhas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaVizinho, horaEmSaoPaulo } from '../modelo/pauta';
@@ -15,8 +15,8 @@ import { partes } from './pecasDaPauta';
 import { PessoaNoCard } from './pecasDoCard';
 import { TituloDaPagina } from './TituloDaPagina';
 import { dataPorExtenso, plural } from './util';
-import './conferirPauta.css';
 import { horaCurta } from '../modelo/prazo';
+import './conferirPauta.css';
 
 /* Montar a pauta, conferir e publicar (#127): a conferência antes de publicar e o dia publicado, com o voltar e o título
    no lugar das outras telas. A conferência é a regra pura de src/modelo/conferenciaDaEscala.ts, sobre o que está na tela;
@@ -227,7 +227,7 @@ export function DiaPublicado({ dados, posicoes, xaras, recado, voltar, desfazer,
               {doTurno.map((p) => {
                 const quem = p.editor.trim();
                 return (
-                  <BlocoDoEditor key={p.id} nome={quem} xara={xaras.has(nomeCurto(quem))} ilha={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>
+                  <BlocoDoEditor key={p.id} nome={quem} xara={xaras.has(nomeCurto(quem))} ilha={ilhaDe(p.ilha)} horario={horarioNaTela(p.horario)}>
                     <ul className="pub-itens">
                       {p.demandas.map((d) => {
                         const l = lerDemanda(d.texto, dados.dia);

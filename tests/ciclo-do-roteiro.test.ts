@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cicloDoRoteiro, frasesDoCiclo, type FatosDoCiclo } from '../src/modelo/cicloDoRoteiro';
 
-/* O ciclo do roteiro (#102): o estado e os passos com data, do que o PROMeiro já sabe (a chegada à fila, o envio, a
-   Produção e a data da claquete). As horas são as de São Paulo, seja qual for o
-   fuso da máquina. */
+/* O ciclo do roteiro (#102): o estado e os passos com data, do que o PROMeiro já sabe (a chegada à fila, o envio,
+   a Produção e a data da claquete). As horas são as de São Paulo, seja qual for o fuso da máquina. */
 
 // São Paulo é UTC-3 o ano todo
 const em = (dia: number, h: number, m = 0, mes = 11) => new Date(Date.UTC(2026, mes - 1, dia, h + 3, m)).toISOString();
@@ -60,7 +59,7 @@ describe('o ciclo do roteiro', () => {
   it('a data que passou com o roteiro ainda na revisão também é Exibido: a claquete foi ao ar', () => {
     const c = cicloDoRoteiro(fatos({ dataExibicao: '2026-11-20' }), HOJE);
     expect(c.estado).toBe('exibido');
-    expect(frasesDoCiclo(c.passos)).toEqual(['chegou 26/11, 9h40', 'foi ao ar 20/11']);
+    expect(frasesDoCiclo(c.passos)).toEqual(['foi ao ar 20/11', 'chegou 26/11, 9h40']);
   });
 
   it('o roteiro sem data fica no último estado conhecido', () => {
@@ -109,6 +108,13 @@ describe('o ciclo com a aprovação do roteiro (#425)', () => {
       { id: 'aprovacao', nome: '', situacao: 'feito', quando: '2026-12-23T14:30:00-03:00' },
       { id: 'corrigir', nome: '', situacao: 'feito', quando: '2026-12-23T09:50:00-03:00' },
     ])).toEqual(['para corrigir 23/12, 9h50', 'mandou para aprovar 23/12, 14h30']);
+  });
+
+  it('a entrega depois do dia da exibição vem depois do "foi ao ar"', () => {
+    expect(frasesDoCiclo([
+      { id: 'entregue', nome: '', situacao: 'feito', quando: '2027-01-02T10:00:00-03:00' },
+      { id: 'exibido', nome: '', situacao: 'agora', quando: '2026-12-30' },
+    ])).toEqual(['foi ao ar 30/12', 'entregue 2/1, 10h']);
   });
 
   it('reprovado, está Para corrigir; aprovado de primeira pula o Para corrigir', () => {

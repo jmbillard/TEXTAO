@@ -131,6 +131,8 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .seg-ciclo[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ultra); background: color-mix(in srgb, var(--ultra) 5%, var(--papel)); }
 .seg-ciclo[aria-pressed='true'] b { color: var(--ultra); }
 .grupo-estado .dia-topo { margin-bottom: 0; }
+/* por dia: o primeiro dia à mesma distância do fio que as outras exibições (o respiro já é o do topo da lista) */
+.meus-roteiros .dias { margin-top: 0; }
 /* cada estado é uma lista própria: os 22px entre um dia e outro na Fila (`.dias`), e sem fio embaixo da última linha */
 .grupo-estado + .grupo-estado { margin-top: 22px; }
 .grupo-estado .linha-meu:last-child { border-bottom: 0; }

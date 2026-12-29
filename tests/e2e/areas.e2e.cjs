@@ -296,6 +296,8 @@ async function tresExibicoes(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'sem escolha, a lista é por dia');
+  const vaoDoFio = () => p.evaluate(() => Math.round(document.querySelector('.dias, .quadro-rolar, .faixa-ciclo').getBoundingClientRect().top - document.querySelector('.lista-meus-topo').getBoundingClientRect().bottom));
+  const vaos = { dia: await vaoDoFio() };
   // os passos pulados não encurtam a trilha
   const trilhas = await p.locator('.ficha .trilha-ciclo').evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().width)));
   assert.equal(new Set(trilhas).size, 1, `as trilhas na mesma largura (${trilhas})`);
@@ -323,6 +325,7 @@ async function tresExibicoes(navegador, url) {
   await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
+  vaos.quadro = await vaoDoFio();
   const bordas = await p.evaluate(() => [
     document.querySelector('.barra-topo .bib-marca').getBoundingClientRect().left - document.querySelector('.coluna-meus').getBoundingClientRect().left,
     document.querySelector('.barra-topo .perfil').getBoundingClientRect().right - document.querySelector('.lista-meus-topo').getBoundingClientRect().right,
@@ -343,6 +346,8 @@ async function tresExibicoes(navegador, url) {
   const comecos = await p.evaluate(() => ['.fila-titulo', '.grupo-estado .dia-topo h3', '.linha-meu b'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
   assert.equal(new Set(comecos).size, 1, `o título, o grupo e a linha começam juntos (${comecos})`);
   await capturar(p, '11-exibir-por-estado-claro');
+  vaos.estado = await vaoDoFio();
+  assert.equal(new Set(Object.values(vaos)).size, 1, `o mesmo vão entre o fio e a lista nas três exibições (${JSON.stringify(vaos)})`);
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.equal(await p.locator('.grupo-estado').count(), 2, 'o segundo toque mostra todos de novo');
   console.log('ok: por estado, a faixa conta cada estado, a lista vem agrupada e um toque mostra só um estado');

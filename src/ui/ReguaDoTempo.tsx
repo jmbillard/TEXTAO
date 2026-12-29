@@ -62,10 +62,10 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
     <div className="regua-do-tempo" data-passou={passou || undefined} data-pino-no-limite={pinoNoLimite || undefined}>
       <Pinos>
         {artes.map((p, i) => (
-            <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
-              <TextoDaBolinha texto={p.n ?? ''} />
-            </span>
-          ))}
+          <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
+            <TextoDaBolinha texto={p.n ?? ''} />
+          </span>
+        ))}
       </Pinos>
       <div className="regua-trilho">
         {tempo.falas.map((f) => (

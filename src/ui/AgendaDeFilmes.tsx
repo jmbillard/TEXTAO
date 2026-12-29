@@ -26,8 +26,8 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { CaminhosDoFilme } from './CaminhosDaArte';
 import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import { Vagas } from './vagas';
-import './agendaDeFilmes.css';
 import { horaCurta } from '../modelo/prazo';
+import './agendaDeFilmes.css';
 
 /* A agenda de filmes da aba Filmes (#169), embaixo das prévias, no padrão da Agenda (as colunas dos dias, o
    card de borda fina e o mesmo hover). Duas formas de ver, lembradas por pessoa: por data de exibição e por sessão ou

@@ -84,7 +84,7 @@ const quando = diaDaAgenda;
 const plural = (n: number, um: string, varios: string) =>
   `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 
-/** "sex 27/11 14h05", no fuso de quem vê, no padrão da agenda (#171) */
+/** "sex 27/11 14h05", na hora de São Paulo, no padrão da agenda (#171) */
 const quandoFoi = instanteDaAgenda;
 
 /** A etiqueta curta do motivo de uma falha (o texto inteiro vai na dica). */
