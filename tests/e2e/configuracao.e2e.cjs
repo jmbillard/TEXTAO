@@ -2828,13 +2828,12 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/arte' });
   const arte = p.locator(ARTE);
   await arte.waitFor();
-  // na página Arte (#368), a primeira seção, com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
+  // na página Arte (#368), com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
   // Noite virando o dia; os da edição ficam na página Edição
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Design');
   // o endereço antigo (…/arte) vai para o Design
   assert.equal(new URL(p.url()).hash, '#/configuracao/design', 'o endereço da Arte vira o do Design');
   assert.equal((await arte.locator('h2').textContent()).trim(), 'Turnos do design');
-  assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos do design abrem a página Design');
   assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam no Design');
   assert.equal(await conta(p, ARTE), '2');
   // #645: a escala antes dos turnos
