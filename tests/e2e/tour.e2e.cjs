@@ -296,6 +296,22 @@ async function principal() {
     await fazerOTour(p);
     conferir(true, 'recomeçado, o tour vai de novo até o fim');
 
+    // o menu do perfil no meio do tour: o Tema troca sem encerrar; a Configuração encerra o tour e abre
+    await abrirOsAtalhos(p);
+    await p.click('.atalhos-pe [data-tour="desta-tela"]');
+    await noPasso(p, 1);
+    await p.click('.perfil-botao');
+    await p.click('.perfil-painel [data-tema="escuro"]');
+    conferir((await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await p.locator('.tour-balao').count()) === 1, 'o Tema troca no meio do tour, que continua');
+    await p.click('.perfil-painel [data-tema="sistema"]');
+    await p.locator('.perfil-painel .perfil-link', { hasText: /^(Configuração|Preferências)/ }).click();
+    await p.waitForFunction(() => location.hash.startsWith('#/configuracao'));
+    await p.waitForSelector('.tour', { state: 'detached' });
+    await p.goto(`${amb.url}#/designer`);
+    await p.waitForSelector('.convite-compacto, .fila-vazia');
+    await p.waitForTimeout(800);
+    conferir(!(await p.$('.tour')), 'a Configuração, pelo menu, encerra o tour e abre');
+
     // recarregado, o convite não volta (o servidor guardou)
     await p.reload();
     await p.waitForSelector('.convite-compacto, .fila-vazia');

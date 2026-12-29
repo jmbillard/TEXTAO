@@ -8,7 +8,7 @@ export interface CaminhoDoMenu {
   icone: NomeIcone;
   ir?: () => void;
   href?: string;
-  /** o `data-tour` da linha (o "Tour desta tela", #436, e os Atalhos): o tour da revisão deixa passar o clique nela */
+  /** o `data-tour` da linha (o "Tour desta tela", #436, e os Atalhos): o clique nela não encerra o tour da revisão, como nas outras linhas */
   tour?: string;
   /** a tecla que faz o mesmo, na ponta da linha */
   tecla?: string;
