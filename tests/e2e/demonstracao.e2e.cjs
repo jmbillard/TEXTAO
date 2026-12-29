@@ -724,7 +724,7 @@ async function oParaEscalarNoHojeDaPaula(navegador, url) {
   // ao lado de cada nome, o turno dele (como no Montar), e não a data
   for (const t of await p.locator('[role="dialog"] li button .nota').allInnerTexts()) assert.match(t, /Manhã|Tarde|Noite|Madrugada/, `o turno ao lado do nome: ${t}`);
   assert.ok(await p.locator('[role="dialog"] li button .nota').count(), 'cada editor com o turno');
-  assert.match(await p.locator('[role="dialog"] .cfg-escolher-titulo').innerText(), /\d+\/\d+/, 'o dia no título do balão');
+  assert.match(await p.locator('[role="dialog"] .cfg-escolher-titulo').innerText(), /(seg|ter|qua|qui|sex|sáb|dom) \d+\/\d+$/i, 'o dia no título do balão');
   await p.locator('[role="dialog"] button', { hasText: 'Rui Bastos' }).first().tap();
   assert.match(await p.locator('.desfazer').innerText(), /No rascunho/);
   const rascunho = bloco.locator(`.hoje-resumo-item[data-resumo="rascunho-${hoje}"]`);
