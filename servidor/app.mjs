@@ -3983,7 +3983,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * #645: anota o envio que começa (ou o card que acabou de nascer), com o que falta saber para completá-lo depois.
    * @param noMeio { oque: 'envio' | 'aprovacao' (o card é novo) | 'atualizando' (o card já existia), itens: as artes do
-   *   texto que vai, card: { id, url, nome, lista }, praca, por: quem aprovou }
+   *   texto que vai, card: { id, url, nome, lista }, praca, por: quem aprovou, desde: a hora do
+   *   primeiro reenvio ao card }
    */
   function anotarNoMeio(id, eu, estado, card, noMeio, em) {
     q.marcarEnvio.run(id, estado, card?.id ?? null, card?.url ?? null, null, '[]', em, eu.email, eu.nome);
@@ -4368,9 +4369,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (enviando.has(id)) return { status: 409, corpo: { erro: 'Este roteiro já está sendo enviado.' } };
     enviando.add(id);
     const parou = !!e.no_meio;
+    const desde = noMeioDe(e)?.desde ?? new Date().toISOString();
     const guardados = parou ? '[]' : (e.avisos ?? '[]');
     try {
-      await comOBanco(() => anotarNoMeio(id, eu, 'enviado', { id: e.card_id, url: e.url }, { oque: 'atualizando' }, new Date().toISOString()));
+      await comOBanco(() => anotarNoMeio(id, eu, 'enviado', { id: e.card_id, url: e.url }, { oque: 'atualizando', desde }, new Date().toISOString()));
+      const jaTem = e.card_id && trello.jaNoCard ? await trello.jaNoCard(e.card_id, parou ? desde : null) : null;
       // a Produção do card que ainda não estava ligada a esta cópia (o card visto depois do reenvio) passa a estar
       if (!producoes.idsDoRoteiro(id).length && e.card_id) producoes.ligarORoteiroDoCard(e.card_id);
       const quem = { email: eu.email, nome: eu.nome || eu.email };
@@ -4379,14 +4382,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const pid of producoes.idsDoRoteiro(id)) {
         await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
         // #645: o reenvio que parou no meio mudou as artes daqui, e nem todas chegaram ao card
-        if (parou) await mudancaDeArte.completarOChecklist(pid);
+        if (parou && jaTem?.fora !== 'apagado') await mudancaDeArte.completarOChecklist(pid);
+        if (jaTem?.fora) producoes.marcarForaDoTrello(pid, jaTem.fora);
       }
       avisarAsTelas();
       // #340: como o fluxo antigo (o atualizarCard), o card ganha o PDF da versão nova e o comentário de quem enviou
-      const avisos = e.card_id ? await versaoNovaNoCard(e.card_id, id, atual, corpo, quem) : [];
+      const avisos = [];
+      const semOCard = jaTem?.fora === 'apagado';
+      if (semOCard) avisos.push('o card foi apagado no Trello, e a versão nova ficou só no PROMeiro');
+      else if (e.card_id) avisos.push(...(await versaoNovaNoCard(e.card_id, id, atual, corpo, quem, parou ? jaTem : null)));
+      if (jaTem?.fora === 'arquivado') avisos.push('o card está arquivado no Trello');
       await comOBanco(() => q.marcarEnvio.run(id, 'enviado', e.card_id, e.url, null, guardados, new Date().toISOString(), eu.email, eu.nome));
       console.log(`[roteiros] ${eu.email} enviou a revisão de ${id} ${e.card_id ? 'ao card que já existia' : 'à Produção (sem card)'}`);
-      return { status: 200, corpo: { estado: 'enviado', url: e.url ?? undefined, avisos } };
+      return { status: 200, corpo: { estado: 'enviado', url: semOCard ? undefined : (e.url ?? undefined), avisos, ...(semOCard ? { semOCard } : {}) } };
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);
       console.error(`[trello] ${id}: ${motivo}`);
@@ -4400,9 +4408,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * A versão nova no card que já existe (#340): o PDF dela anexado e o comentário "V2 enviada por Fulano", o que o envio
    * antigo de uma versão nova fazia (o atualizarCard do servidor/trello.mjs). Nada novo no fluxo do Trello. Nunca
-   * lança: o que o Trello recusa vira aviso. @returns os avisos
+   * lança: o que o Trello recusa vira aviso.
+   * @param jaTem no reenvio que parou no meio, o que o card já recebeu dele (trello.jaNoCard), que não vai de novo
+   * @returns os avisos
    */
-  async function versaoNovaNoCard(card, id, linha, corpo, quem) {
+  async function versaoNovaNoCard(card, id, linha, corpo, quem, jaTem = null) {
     if (!trello.ligado || !trello.pdfDoRoteiro || !linha) return [];
     const avisos = [];
     const meta = JSON.parse(linha.meta);
@@ -4415,12 +4425,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         { meta, doc: JSON.parse(linha.doc), ...(v1 ? { docOriginal: JSON.parse(v1.doc), metaOriginal: JSON.parse(v1.meta) } : {}), ...(o?.texto ? { textoOriginal: JSON.parse(o.texto) } : {}), original: o ? { nome: o.nome, tipo: o.tipo, dados: Buffer.from(o.dados) } : null },
         artes,
       );
-      if (pdf) await trello.anexarNoCard(card, { nome: pdf.nome.replace(/(\.pdf)$/i, ` ${marca}$1`), mime: 'application/pdf', dados: pdf.dados });
+      const nome = pdf?.nome.replace(/(\.pdf)$/i, ` ${marca}$1`);
+      if (pdf && !jaTem?.anexos.includes(nome)) await trello.anexarNoCard(card, { nome, mime: 'application/pdf', dados: pdf.dados });
     } catch (e) {
       avisos.push(`anexar o roteiro novo: ${e instanceof Error ? e.message : e}`);
     }
     try {
-      await trello.comentar(card, `${marca} enviada por ${quem.nome}`);
+      if (!jaTem?.comentarios.some((c) => c.startsWith(`${marca} enviada por `))) await trello.comentar(card, `${marca} enviada por ${quem.nome}`);
     } catch (e) {
       avisos.push(`comentar no card: ${e instanceof Error ? e.message : e}`);
     }

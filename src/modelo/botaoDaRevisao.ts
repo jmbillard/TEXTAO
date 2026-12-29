@@ -178,6 +178,8 @@ export interface VoltaDoEnvio {
   url?: string;
   avisos?: string[];
   nasceu?: boolean;
+  /** #645: o card foi apagado no Trello, e a versão nova ficou só no PROMeiro */
+  semOCard?: boolean;
   /** o motivo, quando não foi */
   erro?: string;
 }
@@ -186,6 +188,7 @@ export interface VoltaDoEnvio {
 export function avisoDoEnvio(volta: VoltaDoEnvio | { erro: string }, trelloConectado: boolean): string {
   if (!('estado' in volta)) return `${trelloConectado ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${volta.erro}`;
   if (volta.estado === 'duplicado') return 'Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.';
+  if (volta.semOCard) return 'O card foi apagado no Trello: a versão nova ficou só no PROMeiro.';
   if (volta.avisos?.length) return `Foi para o Trello, mas: ${volta.avisos[0]}${volta.avisos.length > 1 ? ` (e mais ${volta.avisos.length - 1})` : ''}.`;
   if (volta.url) return 'Foi para o Trello.';
   return volta.nasceu ? 'A Produção nasceu na Entrada da arte.' : 'As artes foram para a Produção.';

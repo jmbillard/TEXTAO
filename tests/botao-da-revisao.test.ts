@@ -309,6 +309,7 @@ describe('o aviso depois do envio (avisoDoEnvio)', () => {
   });
 
   it('foi, mas com avisos: o primeiro e quantos mais', () => {
+    expect(avisoDoEnvio({ estado: 'enviado', avisos: ['o card foi apagado'], semOCard: true }, true)).toBe('O card foi apagado no Trello: a versão nova ficou só no PROMeiro.');
     expect(avisoDoEnvio({ estado: 'enviado', url: 'u', avisos: ['sem PDF'] }, true)).toBe('Foi para o Trello, mas: sem PDF.');
     expect(avisoDoEnvio({ estado: 'enviado', url: 'u', avisos: ['sem PDF', 'sem data', 'sem editor'] }, true)).toBe('Foi para o Trello, mas: sem PDF (e mais 2).');
   });

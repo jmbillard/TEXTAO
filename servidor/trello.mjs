@@ -829,8 +829,12 @@ export function criarTrello(env, deps = {}) {
 
     // versão nova de um roteiro que já está na produção: o card antigo recebe as artes novas e o roteiro novo
     // #645: o envio que parou no meio: o card dele, com o que já tem (o que saiu do Trello, ou foi arquivado, dá lugar a um novo)
-    const pelaMetade = r.completar ? await lerSeExistir(`/cards/${encodeURIComponent(r.completar.id)}`, { fields: 'closed,idMembers', attachments: 'true', attachment_fields: 'name,url' }) : null;
+    const pelaMetade = r.completar ? await lerSeExistir(`/cards/${encodeURIComponent(r.completar.id)}`, { fields: 'closed,idMembers', attachments: 'true', attachment_fields: 'name,url', customFieldItems: 'true' }) : null;
     const jaTem = pelaMetade && !pelaMetade.closed ? pelaMetade : null;
+    if (r.completar && !jaTem) avisos.push(`o card que tinha nascido foi ${pelaMetade ? 'arquivado' : 'apagado'} no Trello, e outro nasceu no lugar`);
+    // completar só preenche o campo vazio: o que o design já mudou no card fica
+    const preenchidos = new Set((jaTem?.customFieldItems ?? []).filter((i) => i.idValue || (i.value && Object.keys(i.value).length)).map((i) => i.idCustomField));
+    const campoVazio = (card, idCampo, corpo) => (preenchidos.has(idCampo) ? null : campo(card, idCampo, corpo));
 
     r.v2De ??= m.v2De;
     if (!r.completar && r.v2De?.card) return atualizarCard(r, claquete, listaDeArtes, avisos, tentar);
@@ -871,16 +875,16 @@ export function criarTrello(env, deps = {}) {
     const output = filme?.output || atracao?.output || '';
     const opcaoDaComplexidade = c.campos.complexidade ? c.complexidades[complexidade - 1] : '';
     const preenchido = Promise.all([
-      tentar('marcar o BOT', () => campo(card.id, c.campos.bot, { value: { checked: 'true' } })),
-      daPraca.opcao && tentar('preencher a praça', () => campo(card.id, c.campos.praca, { idValue: daPraca.opcao })),
-      redator && tentar('preencher o redator', () => campo(card.id, redator.campo, { idValue: redator.idValue })),
-      editor && tentar('preencher o editor', () => campo(card.id, editor.campo, { idValue: editor.idValue })),
-      alta && tentar('preencher a prioridade', () => campo(card.id, c.campos.prioridade, { idValue: c.prioridadeAlta })),
-      atracao?.projeto && tentar('preencher o projeto', () => campo(card.id, c.campos.projeto, { value: { text: atracao.projeto } })),
-      output && tentar('preencher o output', () => campo(card.id, c.campos.output, { value: { text: output } })),
+      tentar('marcar o BOT', () => campoVazio(card.id, c.campos.bot, { value: { checked: 'true' } })),
+      daPraca.opcao && tentar('preencher a praça', () => campoVazio(card.id, c.campos.praca, { idValue: daPraca.opcao })),
+      redator && tentar('preencher o redator', () => campoVazio(card.id, redator.campo, { idValue: redator.idValue })),
+      editor && tentar('preencher o editor', () => campoVazio(card.id, editor.campo, { idValue: editor.idValue })),
+      alta && tentar('preencher a prioridade', () => campoVazio(card.id, c.campos.prioridade, { idValue: c.prioridadeAlta })),
+      atracao?.projeto && tentar('preencher o projeto', () => campoVazio(card.id, c.campos.projeto, { value: { text: atracao.projeto } })),
+      output && tentar('preencher o output', () => campoVazio(card.id, c.campos.output, { value: { text: output } })),
       // sem o campo ou sem a opção do nível, o card sai sem ele (a produção da arte grava o número do mesmo jeito)
-      opcaoDaComplexidade && tentar('preencher a complexidade', () => campo(card.id, c.campos.complexidade, { idValue: opcaoDaComplexidade })),
-      opcaoDoUsoDeIa(usoDeIa) && tentar('preencher o uso de IA', () => campo(card.id, c.campos.usoDeIa, { idValue: opcaoDoUsoDeIa(usoDeIa) })),
+      opcaoDaComplexidade && tentar('preencher a complexidade', () => campoVazio(card.id, c.campos.complexidade, { idValue: opcaoDaComplexidade })),
+      opcaoDoUsoDeIa(usoDeIa) && tentar('preencher o uso de IA', () => campoVazio(card.id, c.campos.usoDeIa, { idValue: opcaoDoUsoDeIa(usoDeIa) })),
     ]);
 
     // o link do card do filme vai antes do PDF, para os anexos ficarem na mesma ordem
@@ -900,7 +904,7 @@ export function criarTrello(env, deps = {}) {
           if (opcaoDaComplexidade && item.idCustomField === c.campos.complexidade) continue;
           if (opcaoDoUsoDeIa(usoDeIa) && item.idCustomField === c.campos.usoDeIa) continue;
           const corpo = item.idValue ? { idValue: item.idValue } : item.value && Object.keys(item.value).length ? { value: item.value } : null;
-          if (corpo) await campo(card.id, item.idCustomField, corpo);
+          if (corpo) await campoVazio(card.id, item.idCustomField, corpo);
         }
       });
     };
@@ -922,7 +926,7 @@ export function criarTrello(env, deps = {}) {
 
     // o card já está completo: a data de entrada e a linha da produção da arte fecham o envio
     const entrada = r.completar?.em ?? agora.toISOString();
-    const entrou = tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
+    const entrou = tentar('marcar a data de entrada', () => campoVazio(card.id, c.campos.entrada, { value: { date: entrada } }));
     const jaNaProducao = !!jaTem && !!(await tentar('conferir a produção da arte', () => producaoDosCards([card.id])))?.length;
     await tentar('registrar na produção da arte', async () =>
       jaNaProducao ? null : teableCriar(c.teable.producao, {
@@ -1483,8 +1487,23 @@ export function criarTrello(env, deps = {}) {
   }
   /** Os comentários recentes do card: [{ id, texto }]. Só para tirar o do PROMeiro cuja resposta se perdeu (juntar cards, #608). */
   async function comentariosDoCard(card) {
-    const acoes = await trello('GET', `/cards/${encodeURIComponent(card)}/actions`, { consulta: { filter: 'commentCard', fields: 'data', limit: '50' } });
-    return (Array.isArray(acoes) ? acoes : []).map((a) => ({ id: String(a.id), texto: String(a.data?.text ?? '') }));
+    const acoes = await trello('GET', `/cards/${encodeURIComponent(card)}/actions`, { consulta: { filter: 'commentCard', fields: 'data,date', limit: '50' } });
+    return (Array.isArray(acoes) ? acoes : []).map((a) => ({ id: String(a.id), texto: String(a.data?.text ?? ''), em: a.date }));
+  }
+  /**
+   * O que o card já recebeu (#645: o reenvio que parou no meio não repete o PDF nem o comentário).
+   * @param desde só o que chegou depois desta hora, com folga para o relógio do Trello
+   * @returns { fora: null | 'apagado' | 'arquivado', anexos: string[] (os nomes), comentarios: string[] }
+   */
+  async function jaNoCard(card, desde = null) {
+    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'closed', attachments: 'true', attachment_fields: 'name,date' });
+    if (!lido) return { fora: 'apagado', anexos: [], comentarios: [] };
+    const vale = (em) => !desde || !em || new Date(em).getTime() > new Date(desde).getTime() - 60_000;
+    return {
+      fora: lido.closed ? 'arquivado' : null,
+      anexos: (lido.attachments ?? []).filter((a) => vale(a.date)).map((a) => String(a.name)),
+      comentarios: desde ? (await comentariosDoCard(card)).filter((c) => vale(c.em)).map((c) => c.texto) : [],
+    };
   }
   const apagarComentario = (acao) => trello('DELETE', `/actions/${encodeURIComponent(acao)}`);
   /** O card ainda existe no Trello? Só o 404 diz que não (#604); qualquer outro erro lança. */
@@ -1624,10 +1643,11 @@ export function criarTrello(env, deps = {}) {
   const apagarItemDoCard = (lista, item) => trello('DELETE', `/checklists/${encodeURIComponent(lista)}/checkItems/${encodeURIComponent(item)}`);
   /**
    * Põe o item no checklist das artes do card (no fim), marcado ou não; sem checklist, cria o das artes.
-   * @param lista o checklist onde entra (null: o primeiro do card, ou um novo)
+   * @param lista o checklist onde entra (null: o primeiro do card, mesmo vazio, ou um novo)
    * @returns { lista, id, listaCriada? } do item (`listaCriada`: o checklist foi criado agora)
    */
   async function incluirItemNoCard(card, lista, nome, feito = false) {
+    lista ??= (await checklistsDoCard(card))[0]?.id;
     const destino = lista ?? (await trello('POST', '/checklists', { consulta: { idCard: card, name: CHECKLIST_DAS_ARTES } }))?.id;
     const item = await trello('POST', `/checklists/${encodeURIComponent(destino)}/checkItems`, { consulta: { name: nome, pos: 'bottom', ...(feito ? { checked: 'true' } : {}) } });
     return { lista: String(destino), id: String(item?.id ?? ''), ...(lista ? {} : { listaCriada: true }) };
@@ -2104,5 +2124,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, comentariosDoCard, apagarComentario, cardNoTrello, apagarCard, arquivarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, renomearCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, checklistsDoCard, membrosDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, apagarChecklist, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, comentariosDoCard, jaNoCard, apagarComentario, cardNoTrello, apagarCard, arquivarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, renomearCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, checklistsDoCard, membrosDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, apagarChecklist, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

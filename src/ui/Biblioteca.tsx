@@ -245,7 +245,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const palpite = redator ? estadoDoRedator(r.meta) : null;
   // a pergunta da v2 e a da versão nova também pedem atenção
   const np = producao ? r.meta.naProducao : undefined;
-  const alerta = revisar.length > 0 || !!np || !!versao;
+  const alerta = revisar.length > 0 || !!np || !!versao || !!r.trello?.incompleto;
   // o que o Revisar (e a claquete) abre: a comparação com a versão anterior ou com a produção, ou a revisão
   const entrar = () => (versao && !ehCelular() ? versao.comparar() : np && producao ? producao.comparar() : abrir());
   const semEditor = !editor;

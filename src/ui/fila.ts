@@ -51,8 +51,8 @@ const maiuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Já tem card no Trello (mandado pelo PROMeiro ou pelo upload antigo). */
 export const noTrello = (r: Resumo) => r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado';
 
-/** Pede alguém olhar: tem pendência, ou falta responder se é uma v2 do que já está na produção. */
-export const pedeRevisao = (r: Resumo) => !!pendenciasGuardadas(r.meta.revisar).length || !!r.meta.naProducao;
+/** Pede alguém olhar: tem pendência, falta responder se é uma v2 do que já está na produção, ou o envio parou no meio. */
+export const pedeRevisao = (r: Resumo) => !!pendenciasGuardadas(r.meta.revisar).length || !!r.meta.naProducao || !!r.trello?.incompleto;
 
 // dentro do dia: o que pede revisão, depois os prontos, e por último o que já está no Trello
 const ordemNoDia = (a: Resumo, b: Resumo) =>

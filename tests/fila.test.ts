@@ -1128,4 +1128,10 @@ describe('o editor da Fila (#564): lido de onde a revisão e o card leem', () =>
     registrarVocabulario(null);
     expect(pedeRevisao(r)).toBe(false);
   });
+
+  it('#645: o roteiro cujo envio parou no meio pede ação, e não conta como pronto', () => {
+    const r = resumo('a', '2026-11-20', []);
+    expect(pedeRevisao(r)).toBe(false);
+    expect(pedeRevisao({ ...r, trello: { estado: 'herdado', incompleto: true, em: '2026-11-20T12:00:00.000Z' } })).toBe(true);
+  });
 });

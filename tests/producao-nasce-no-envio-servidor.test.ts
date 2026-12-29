@@ -43,6 +43,8 @@ const ENV = {
   TRELLO_LISTA_ENTREGUES: 'lEntregues',
   TRELLO_PRACAS: 'SP=opSP,RJ=opRJ',
   TRELLO_SEGREDO: SEGREDO,
+  TRELLO_CAMPO_COMPLEXIDADE: 'cx',
+  TRELLO_COMPLEXIDADE_OPCOES: 'opBaixa,opMedia,opAlta',
   PROMEIRO_URL: `${PROMEIRO}/`,
   ...TEABLE_FALSO,
   TEABLE_PG_URL: 'postgres://falso',
@@ -54,6 +56,10 @@ type CardFalso = {
   name?: string;
   idList?: string;
   members?: Membro[];
+  closed?: boolean;
+  campos?: Record<string, { idValue?: string; value?: object }>;
+  anexos?: { name: string; date: string }[];
+  comentarios?: { text: string; date: string }[];
   checklists?: { id: string; name: string; checkItems: { id: string; name: string; state: 'complete' | 'incomplete' }[] }[];
 };
 type Acao = { id: string; type: string; date: string; [k: string]: unknown };
@@ -105,17 +111,31 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
       lista.checkItems.push(item);
       return ok(item);
     }
-    if (metodo === 'POST' && /^\/cards\/\w+\/attachments$/.test(rota)) return ok({ id: 'anexoPdf' });
+    const c = cards[/^\/cards\/(\w+)\//.exec(rota)?.[1] ?? ''];
+    if (metodo === 'POST' && /^\/cards\/\w+\/(attachments|actions\/comments)$/.test(rota) && !c) return nada;
+    if (metodo === 'POST' && /^\/cards\/\w+\/attachments$/.test(rota)) {
+      (c.anexos ??= []).push({ name: String((init.body as FormData)?.get?.('name') ?? url.searchParams.get('url')), date: new Date().toISOString() });
+      await falso.depois(`${metodo} ${rota}`);
+      return ok({ id: 'anexoPdf' });
+    }
+    if (metodo === 'POST' && /^\/cards\/\w+\/actions\/comments$/.test(rota)) {
+      (c.comentarios ??= []).push({ text: String(url.searchParams.get('text')), date: new Date().toISOString() });
+      await falso.depois(`${metodo} ${rota}`);
+      return ok({});
+    }
     if (metodo === 'POST' && /^\/cards\/\w+\/idMembers$/.test(rota)) return ok({});
-    if (metodo === 'PUT' && /\/customField\//.test(rota)) return ok({});
+    if (metodo === 'PUT' && /\/customField\//.test(rota)) {
+      if (c) (c.campos ??= {})[rota.split('/')[4]] = JSON.parse(String(init.body));
+      return ok({});
+    }
     const doCard = /^\/cards\/([A-Za-z0-9]+)$/.exec(rota);
     if (metodo === 'GET' && doCard) {
       const c = cards[doCard[1]];
       if (!c) return nada;
       const members = c.members ?? [];
-      return ok({ id: doCard[1], name: c.name, idBoard: QUADRO, idList: c.idList, closed: false, labels: [], idMembers: members.map((m) => m.id), members, customFieldItems: [], checklists: c.checklists ?? [], attachments: [] });
+      return ok({ id: doCard[1], name: c.name, idBoard: QUADRO, idList: c.idList, closed: !!c.closed, labels: [], idMembers: members.map((m) => m.id), members, customFieldItems: Object.entries(c.campos ?? {}).map(([idCustomField, v]) => ({ idCustomField, ...v })), checklists: c.checklists ?? [], attachments: c.anexos ?? [] });
     }
-    if (metodo === 'GET' && /^\/cards\/\w+\/actions$/.test(rota)) return ok([]);
+    if (metodo === 'GET' && /^\/cards\/\w+\/actions$/.test(rota)) return ok(url.searchParams.get('filter') === 'commentCard' ? (c?.comentarios ?? []).map((x, i) => ({ id: `com${i}`, date: x.date, data: { text: x.text } })) : []);
     const listas = /^\/cards\/(\w+)\/checklists$/.exec(rota);
     if (metodo === 'GET' && listas) return ok(cards[listas[1]]?.checklists ?? []);
     const umItem = /^\/cards\/(\w+)\/checkItem\/(\w+)$/.exec(rota);
@@ -131,7 +151,7 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
     }
     return nada;
   };
-  const falso = { buscar, pedidos, cards, aoPedir: (_pedido: string): void | Promise<void> => {} };
+  const falso = { buscar, pedidos, cards, aoPedir: (_pedido: string): void | Promise<void> => {}, depois: (_pedido: string): void | Promise<void> => {} };
   return falso;
 }
 
@@ -211,14 +231,14 @@ const comRoteiro = async (...artes: string[]) => {
 };
 
 /** O servidor cai quando o Trello recebe este pedido (na vez dita): outro servidor sobe com o banco e o Trello daquela hora. */
-const cairEm = async (s: Awaited<ReturnType<typeof comRoteiro>>, pedido: RegExp, vez: number, mandar: () => Promise<unknown>) => {
+const cairEm = async (s: Awaited<ReturnType<typeof comRoteiro>>, pedido: RegExp, vez: number, mandar: () => Promise<unknown>, quando: 'aoPedir' | 'depois' = 'aoPedir') => {
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-teste-'));
   parar.push(async () => rmSync(pasta, { recursive: true }));
   let n = 0;
   let soltar = () => {};
   let cards = {};
   const caiu = new Promise<void>((ok) => {
-    s.falso.aoPedir = (p) => {
+    s.falso[quando] = (p) => {
       if (!pedido.test(p) || ++n !== vez) return;
       s.db.prepare('VACUUM INTO ?').run(join(pasta, 'banco.db'));
       cards = structuredClone(s.falso.cards);
@@ -351,11 +371,82 @@ describe('o envio cria a Produção na hora (#354)', () => {
       expect(d.checklist()).toEqual(['SELO UM NOVO', DOIS, TRES]);
     });
 
+    it('completar preenche só o campo vazio do card: o que o design mudou fica', async () => {
+      const s = await comRoteiro(UM);
+      const d = await cairEm(s, /POST .*attachments$/, 1, () => s.enviar('rotPrimeiro', [UM]));
+      const card = d.falso.cards.cardEnviado1;
+      card.campos = { cx: { idValue: 'opAlta' } };
+      await d.pedir('rotPrimeiro', { artes: [UM] });
+      expect(card.campos).toEqual({ cx: { idValue: 'opAlta' } });
+      expect(card.anexos).toHaveLength(1);
+
+      const outro = await comRoteiro(UM);
+      const e = await cairEm(outro, /PUT .*customField/, 1, () => outro.enviar('rotPrimeiro', [UM]));
+      await e.pedir('rotPrimeiro', { artes: [UM] });
+      expect(e.falso.cards.cardEnviado1.campos).toEqual({ cx: { idValue: 'opBaixa' } });
+    });
+
+    it('completar usa a lista vazia que já existe, e uma só para todos os itens', async () => {
+      const s = await comRoteiro(UM, DOIS);
+      const vazia = await cairEm(s, /POST .*checkItems$/, 1, () => s.enviar('rotPrimeiro', [UM, DOIS]));
+      await vazia.pedir('rotPrimeiro', { artes: [UM, DOIS] });
+      expect(vazia.falso.cards.cardEnviado1.checklists).toHaveLength(1);
+      expect(vazia.checklist()).toEqual([UM, DOIS]);
+      const outro = await comRoteiro(UM, DOIS);
+      const sem = await cairEm(outro, /POST \/checklists$/, 1, () => outro.enviar('rotPrimeiro', [UM, DOIS]));
+      await sem.pedir('rotPrimeiro', { artes: [UM, DOIS] });
+      expect(sem.falso.cards.cardEnviado1.checklists).toHaveLength(1);
+      expect(sem.checklist()).toEqual([UM, DOIS]);
+    });
+
+    /** O reenvio ao card que já existia, que para no meio. */
+    const reenvioQueCai = async (pedido: RegExp, quando: 'aoPedir' | 'depois') => {
+      const s = await comRoteiro(UM, DOIS);
+      await s.enviar('rotPrimeiro', [UM, DOIS]);
+      s.roteiro('rotSegunda', META);
+      s.mexer('rotSegunda', 'SELO UM NOVO', DOIS, TRES);
+      await s.pedir('rotSegunda', { herdarDe: 'rotPrimeiro' });
+      return cairEm(s, pedido, 1, () => s.enviar('rotSegunda', ['SELO UM NOVO', DOIS, TRES]), quando);
+    };
+    const completarOReenvio = (d: { pedir: (id: string, c: Record<string, unknown>) => Promise<unknown> }) => d.pedir('rotSegunda', { artes: ['SELO UM NOVO', DOIS, TRES] });
+
+    it.each([
+      ['antes de o PDF chegar', /POST .*attachments$/, 'aoPedir'],
+      ['depois de o PDF chegar', /POST .*attachments$/, 'depois'],
+      ['antes de o comentário chegar', /POST .*comments$/, 'aoPedir'],
+      ['depois de o comentário chegar', /POST .*comments$/, 'depois'],
+    ] as const)('o reenvio que para %s não repete nada ao completar', async (_, pedido, quando) => {
+      const d = await reenvioQueCai(pedido, quando);
+      expect(await completarOReenvio(d)).toEqual({ estado: 'enviado', url: expect.any(String), avisos: [] });
+      const card = d.falso.cards.cardEnviado1;
+      expect(card.anexos).toHaveLength(2);
+      expect(card.comentarios).toHaveLength(1);
+      expect(d.checklist()).toEqual(['SELO UM NOVO', DOIS, TRES]);
+    });
+
+    it('o card apagado antes de completar o reenvio: a tela diz, e o aviso sai da Fila', async () => {
+      const d = await reenvioQueCai(/POST .*attachments$/, 'aoPedir');
+      delete d.falso.cards.cardEnviado1;
+      expect(await completarOReenvio(d)).toMatchObject({ estado: 'enviado', avisos: ['o card foi apagado no Trello, e a versão nova ficou só no PROMeiro'], semOCard: true });
+      expect(d.cards()).toBe(0);
+      expect(await aFila(d, 'rotSegunda')).toMatchObject({ estado: 'enviado' });
+      expect((await aFila(d, 'rotSegunda'))?.incompleto).toBeUndefined();
+      expect(await d.doCard('cardEnviado1')).toMatchObject([{ artes: ['SELO UM NOVO', DOIS, TRES] }]);
+    });
+
+    it('o card arquivado antes de completar o reenvio recebe a versão, e a tela diz', async () => {
+      const d = await reenvioQueCai(/POST .*attachments$/, 'aoPedir');
+      d.falso.cards.cardEnviado1.closed = true;
+      expect(await completarOReenvio(d)).toMatchObject({ estado: 'enviado', avisos: ['o card está arquivado no Trello'] });
+      expect(d.falso.cards.cardEnviado1.anexos).toHaveLength(2);
+      expect((await aFila(d, 'rotSegunda'))?.incompleto).toBeUndefined();
+    });
+
     it('o card que saiu do Trello antes de completar dá lugar a um novo', async () => {
       const s = await comRoteiro(UM);
       const d = await cairEm(s, /POST .*checkItems$/, 1, () => s.enviar('rotPrimeiro', [UM]));
       delete d.falso.cards.cardEnviado1;
-      expect(await d.pedir('rotPrimeiro', { artes: [UM] })).toMatchObject({ estado: 'enviado' });
+      expect(await d.pedir('rotPrimeiro', { artes: [UM] })).toMatchObject({ estado: 'enviado', avisos: expect.arrayContaining(['o card que tinha nascido foi apagado no Trello, e outro nasceu no lugar']) });
       expect(Object.values(d.falso.cards).map((c) => c.checklists?.[0].checkItems.map((i) => i.name))).toEqual([[UM]]);
     });
 

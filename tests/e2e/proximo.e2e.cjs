@@ -128,6 +128,9 @@ async function linhaDoTempo(navegador) {
     await aviso.waitFor({ timeout: 20000 });
     assert.equal(await aviso.getByRole('link', { name: 'Abrir o card' }).getAttribute('href'), 'https://trello.com/c/FALSO1');
     await aviso.getByRole('button', { name: 'Completar' }).waitFor();
+    assert.equal(await ana.p.locator('.conta-filtro', { hasText: /pronto/ }).count(), 0, 'o roteiro parado não conta como pronto');
+    await ana.p.locator('.conta-filtro', { hasText: '1 para revisar' }).waitFor();
+    assert.equal(await ana.p.locator('.ficha-marca.ok').count(), 0, 'a bolinha da ficha parada é a de quem pede ação');
     for (const largura of [1440, 820, 390])
       for (const tema of ['light', 'dark']) {
         await ana.p.setViewportSize({ width: largura, height: 900 });

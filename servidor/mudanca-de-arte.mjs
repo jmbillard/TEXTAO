@@ -87,9 +87,11 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, no
         const v = visto?.itens.find((i) => i.id === item.id);
         if (v) v.nome = r.depois;
       }
+      let lista = itens[0]?.lista ?? null;
       for (const a of incluir) {
         if (itens.some((i) => k(i.nome) === k(a)) || !t.incluirItemNoCard) continue;
-        const posto = await t.incluirItemNoCard(p.cardId, itens[0]?.lista ?? null, a);
+        const posto = await t.incluirItemNoCard(p.cardId, lista, a);
+        lista ??= posto?.lista ?? null;
         if (visto && posto?.id) visto.itens.push({ id: String(posto.id), nome: a, feito: false });
       }
       // #487: a arte não feita que saiu do roteiro sai do checklist
