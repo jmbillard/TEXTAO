@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { esperarADemo, recomecarADemo } from '../dados/demonstracao';
 import { Dobra } from './ArtesQueRecolhem';
-import { useFocoNoDialogo } from './porCima';
+import { dialogoDeCima, useFocoNoDialogo } from './porCima';
 
 /** Volta ao começo depois de um recomeço: o Hoje, com tudo lido de novo. */
 const voltarAoComeco = () => {
@@ -72,6 +72,12 @@ export function AvisoDeQueRecomecou({ por }: { por: string }) {
   useEffect(() => botao.current?.focus(), []);
   const janela = useRef<HTMLDivElement>(null);
   useFocoNoDialogo(janela);
+  // por cima de tudo e sem o que cancelar: o Esc não fecha o que está atrás dele
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && dialogoDeCima() === janela.current && e.stopImmediatePropagation();
+    addEventListener('keydown', esc, true);
+    return () => removeEventListener('keydown', esc, true);
+  }, []);
   const ver = async () => {
     setEsperando(true);
     setFalha('');

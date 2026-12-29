@@ -102,6 +102,19 @@ export function useFocoDeQuemAbriu(aberto: boolean, { de, volta, caixa }: { de?:
   return quem;
 }
 
+/** O diálogo (`aria-modal`) que está por cima dos outros: o que aparece no meio dele mesmo, qualquer que seja a ordem na
+    página. */
+export function dialogoDeCima(): Element | undefined {
+  const abertos = [...document.querySelectorAll('[aria-modal="true"]')].filter((x) => !x.closest('[inert]'));
+  if (abertos.length < 2 || typeof document.elementFromPoint !== 'function') return abertos.at(-1);
+  const aVista = abertos.filter((x) => {
+    const c = x.getBoundingClientRect();
+    const meio = (de: number, ate: number, tela: number) => (Math.max(de, 0) + Math.min(ate, tela)) / 2;
+    return x.contains(document.elementFromPoint(meio(c.left, c.right, innerWidth), meio(c.top, c.bottom, innerHeight)));
+  });
+  return (aVista.length ? aVista : abertos).at(-1);
+}
+
 /**
  * O teclado do diálogo (`aria-modal`): ao abrir, o foco vem para a caixa (com `tabIndex={-1}`), menos quando um campo ou
  * botão dela já o tomou; o Tab anda só dentro dela, mesmo com o foco perdido no corpo da página; ao fechar, o foco volta
@@ -112,8 +125,7 @@ export function useFocoNoDialogo(caixa: RefObject<HTMLElement | null>, volta?: (
   useEffect(() => {
     if (!caixa.current?.contains(document.activeElement)) caixa.current?.focus({ preventScroll: true });
     const tecla = (e: KeyboardEvent) => {
-      const deCima = [...document.querySelectorAll('[aria-modal="true"]')].filter((x) => !x.closest('[inert]')).at(-1);
-      if (e.key === 'Tab' && !e.defaultPrevented && caixa.current && deCima === caixa.current) prenderOTab(e, caixa.current, { trazer: true });
+      if (e.key === 'Tab' && !e.defaultPrevented && caixa.current && dialogoDeCima() === caixa.current) prenderOTab(e, caixa.current, { trazer: true });
     };
     addEventListener('keydown', tecla);
     return () => removeEventListener('keydown', tecla);

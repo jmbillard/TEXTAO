@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
-import { BALAO_DE_ESCOLHER } from './porCima';
+import { BALAO_DE_ESCOLHER, dialogoDeCima } from './porCima';
 import { prenderOTab } from './prenderOTab';
 import { useComBalaoNoToque } from './BalaoDeEscolha';
 import { semMovimento } from './util';
@@ -135,6 +135,9 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      // com um diálogo por cima (o aviso de que a demonstração recomeçou), o teclado é dele
+      const deCima = dialogoDeCima();
+      if (deCima && deCima !== painel.current) return;
       // o Tab fica preso no card aberto (#266, o aria-modal): nem a página de trás, nem fora dele
       if (e.key === 'Tab' && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey) return tabNoCard(e);
       // um menu ou um campo aberto dentro do painel trata o Esc antes; com um balão aberto (no corpo da página), o Esc é

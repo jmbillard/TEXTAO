@@ -750,6 +750,10 @@ async function recomecar(navegador, url, partida) {
   // #586: a Marina está dentro, em outra janela, e lê o aviso antes de a tela dela mudar
   const marina = await abrir(navegador, url, '', MARINA);
   await marina.p.locator('.hoje, .hoje-grupo').first().waitFor({ timeout: 30000 });
+  // o Téo, com um card aberto: o aviso fica por cima dele
+  const teo = await abrir(navegador, url, '#/designer/producoes', TEO);
+  await teo.p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+  await teo.p.locator('.card-aberto .cu-cabeca').waitFor();
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', RECOMECA);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
@@ -769,12 +773,21 @@ async function recomecar(navegador, url, partida) {
   assert.match(await aviso.innerText(), /Bento Aguiar recomeçou a demonstração/);
   await regrasDeUI(marina.p, 'o aviso de que a demonstração recomeçou', '.demo-recomecou, .demo-recomecou *');
   await capturar(marina.p, '10b-recomecou-aviso-escuro');
-  // o Tab fica no aviso, também com o foco perdido na página
-  for (const tecla of ['Tab', 'Shift+Tab', 'perder', 'Tab']) {
-    if (tecla === 'perder') await marina.p.evaluate(() => document.activeElement.blur());
-    else await marina.p.keyboard.press(tecla);
-    if (tecla !== 'perder') assert.ok(await aviso.evaluate((e) => e.contains(document.activeElement)), `o ${tecla} fica no aviso de que recomeçou`);
-  }
+  // o Tab fica no aviso, também com o foco perdido na página, e o Esc não fecha o que está atrás
+  await teo.p.locator('.demo-recomecou').waitFor({ timeout: 30000 });
+  for (const [quem, q] of [['na tela', marina.p], ['com um card aberto', teo.p]])
+    for (const tecla of ['Tab', 'Shift+Tab', 'perder', 'Tab', 'Escape', 'perder', 'Escape', 'Tab']) {
+      if (tecla === 'perder') {
+        await q.evaluate(() => document.activeElement.blur());
+        continue;
+      }
+      await q.keyboard.press(tecla);
+      if (tecla === 'Tab' || tecla === 'Shift+Tab') assert.ok(await q.locator('.demo-recomecou').evaluate((e) => e.contains(document.activeElement)), `${quem}, o ${tecla} fica no aviso de que recomeçou`);
+    }
+  await teo.p.waitForTimeout(800);
+  assert.equal(await teo.p.locator('.card-aberto').count(), 1, 'o Esc no aviso não fecha o card atrás dele');
+  await capturar(teo.p, '10c-recomecou-aviso-com-card');
+  await teo.ctx.close();
   await marina.p.locator('[data-demo="ver-do-comeco"]').click();
   await marina.p.waitForFunction(() => !document.querySelector('.demo-recomecou') && (location.hash === '#/' || location.hash === ''), null, { timeout: 60000 });
   assert.deepEqual(marina.erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);

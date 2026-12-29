@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, typ
 import { temBalaoPorCima } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DentroDaJanela } from './JanelaDoDialogo';
+import { dialogoDeCima } from './porCima';
 import './confirmarApagar.css';
 
 /**
@@ -36,12 +37,12 @@ function useShiftEnter(raiz: RefObject<HTMLElement | null>, confirmar: () => voi
     const esta = Symbol('confirmação');
     abertas.push(esta);
     const tecla = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Enter' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.key !== 'Enter' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const area = raiz.current?.closest('.janela-dialogo') ?? raiz.current;
       const foco = document.activeElement;
       const semFoco = !foco || foco === document.body;
       if (!area || !(semFoco ? abertas.at(-1) === esta : area.contains(foco))) return;
-      const janelaDeCima = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
+      const janelaDeCima = dialogoDeCima();
       if (semFoco && janelaDeCima && !janelaDeCima.contains(area)) return;
       if (foco instanceof HTMLTextAreaElement || (foco instanceof HTMLElement && foco.isContentEditable)) return;
       e.preventDefault();
