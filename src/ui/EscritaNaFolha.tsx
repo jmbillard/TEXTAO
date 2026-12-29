@@ -14,6 +14,7 @@ import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { itensDoMenuDaFolha } from './folha/menuDaFolha';
 import { SugestoesEmBotoes } from './pecas';
+import { useFecharNoTab, useQueSai } from './porCima';
 import { PopoverMarca } from './TelaEditor';
 import { copiarTexto, ehMac, semMovimento } from './util';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
@@ -208,17 +209,20 @@ function MenuDoTipo({ editor, pos, ancora, fechar }: { editor: Editor; pos: numb
       } else if (e.key === 'Escape') {
         e.preventDefault();
         fechar();
-        editor.commands.focus();
+        // aberto pela etiqueta com o teclado, o foco continua nela
+        if (!document.activeElement?.closest('.tipo-na-margem')) editor.commands.focus();
       }
     };
     // antes do editor: as teclas são do menu enquanto ele está aberto
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);
   }, [ativo, escolher, fechar, editor]);
+  const queSai = useQueSai(eu);
+  useFecharNoTab(true, (alvo) => !!eu.current?.contains(alvo), fechar);
   if (!atual) return null;
   return (
     createPortal(
-    <div ref={eu} className="menu menu-do-tipo menu-do-tipo-solto" role="menu" aria-label="Tipo do trecho" style={{ left: Math.max(8, Math.min(ancora.left, innerWidth - 260)), top: lugar?.top ?? ancora.bottom + 6, maxHeight: lugar?.maxHeight, visibility: lugar ? undefined : 'hidden' }} onMouseDown={(e) => e.preventDefault()}>
+    <div ref={queSai} className="menu menu-do-tipo menu-do-tipo-solto" role="menu" aria-label="Tipo do trecho" style={{ left: Math.max(8, Math.min(ancora.left, innerWidth - 260)), top: lugar?.top ?? ancora.bottom + 6, maxHeight: lugar?.maxHeight, visibility: lugar ? undefined : 'hidden' }} onMouseDown={(e) => e.preventDefault()}>
       <div className="menu-cab-escrita">
         <span>Tipo do trecho</span>
         <span>{atual.confirmado ? 'escolhido' : 'adivinhado'}</span>

@@ -23,7 +23,9 @@ import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
 import { armazenamento, releitura, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Lapide, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, FaixaDoApagado, LinkQuebrado } from './LinkQuebrado';
+import { useFecharFora } from './BalaoDeEscolha';
 import { Compartilhar, type Convite } from './Compartilhar';
+import { useQueSai } from './porCima';
 import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, prepararColagem, Reconhecimento, SoMarcas, Teclado, tirarAPontaQueSobra, type MarcaNoDoc,
@@ -1148,21 +1150,16 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
 
   // fechar com Esc ou clicando fora
   useEffect(() => {
-    if (!menu && !popover && !exportando && !compartilhando) return;
+    if (!menu && !popover) return;
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setMenu(null);
       setPopover(null);
-      setExportando(false);
-      setCompartilhando(false);
     };
     const fora = (e: PointerEvent) => {
       const alvo = e.target as HTMLElement;
-      // o balão de escolher (a EscolhaNoBalao do acesso, #264) mora no corpo da página, fora do painel
       if (alvo.closest('.menu, .popover, .exportar, .compartilhar, .cfg-escolher')) return;
       setMenu(null);
-      setExportando(false);
-      setCompartilhando(false);
       if (!alvo.closest('.texto')) setPopover(null);
     };
     window.addEventListener('keydown', tecla);
@@ -1171,7 +1168,13 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
       window.removeEventListener('keydown', tecla);
       window.removeEventListener('pointerdown', fora, true);
     };
-  }, [menu, popover, exportando, compartilhando]);
+  }, [menu, popover]);
+  // o "···" e o painel de quem vê (o balão de escolher do acesso, #264, mora no corpo da página e conta como dentro)
+  const caixaDoExportar = useRef<HTMLDivElement>(null);
+  const exportarQueSai = useQueSai<HTMLDivElement>();
+  useFecharFora(caixaDoExportar, exportando, () => setExportando(false));
+  const caixaDoPainel = useRef<HTMLDivElement>(null);
+  useFecharFora(caixaDoPainel, compartilhando, () => setCompartilhando(false));
 
   const aoMenuDeContexto = (e: React.MouseEvent) => {
     if (!editor || leitura || celular) return;
@@ -1737,12 +1740,12 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
     setTimeout(() => irAoTrecho(editor, onde), semMovimento() ? 0 : 320);
   };
   const menuMais = (
-    <div className="exportar">
+    <div className="exportar" ref={caixaDoExportar}>
       <button id="roteiro-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={exportando} title="Exportar" aria-label="Exportar" onClick={() => setExportando((v) => !v)}>
         <span aria-hidden="true">···</span>
       </button>
       {exportando && (
-        <div className="menu menu-exportar" role="menu">
+        <div ref={exportarQueSai} className="menu menu-exportar" role="menu">
           {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
           {!larga && editor && (
             <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}>
@@ -1856,7 +1859,7 @@ function Folha({ topo, inicial, apagado, lerDeNovo, voltar, rotuloDoVoltar, abri
               {comServidor && (sou || inicial.aberto) && (
                 <>
                   {!inicial.aberto && (
-                  <div className="compartilhar">
+                  <div className="compartilhar" ref={caixaDoPainel}>
                     <button className={`visibilidade ${publico || pessoas.length ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} onClick={() => setCompartilhando((v) => !v)}>
                       <Icone nome={publico ? 'olho' : pessoas.length ? 'pessoas' : 'cadeado'} tam={14} traco={2} />
                       {publico ? 'Todos veem' : pessoas.length ? plural(pessoas.length, 'pessoa', 'pessoas') : 'Só eu'}

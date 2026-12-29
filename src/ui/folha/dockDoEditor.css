@@ -12,7 +12,7 @@ main[data-grade-da-folha='larga'] { transition: grid-template-columns var(--medi
 main[data-grade-da-folha='larga'] > .dock-do-editor { grid-column: 1; grid-row: 1 / span 2; }
 /* o minimapa e a folha na mesma coluna: o mapa no começo dela, a folha 104 px depois (80 do mapa e o vão de 24) */
 main[data-grade-da-folha='larga'] > .minimapa-trilho { position: relative; right: auto; grid-column: 2; grid-row: 1 / span 2; justify-self: start; }
-main[data-grade-da-folha='larga'] > .folha-escrita { grid-column: 2; grid-row: 1 / span 2; margin-left: var(--recuo-do-mapa, 0px); }
+main[data-grade-da-folha='larga'] > .folha-escrita { grid-column: 2; grid-row: 1 / span 2; margin-left: var(--recuo-do-mapa, 0px); transition: margin-left var(--medio) var(--suave); }
 main[data-grade-da-folha='larga'] > .escrita-lado { grid-column: 3; grid-row: 1; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
 /* sem as listas, a coluna delas fecha deslizando; a folha fica com a mesma largura e a página se centra de novo */
 main[data-grade-da-folha='larga'][data-sem-lado] > .escrita-lado { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
@@ -57,5 +57,5 @@ main[data-grade-da-folha='folha'] > .minimapa-trilho { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  main[data-grade-da-folha], main[data-grade-da-folha] > .escrita-lado { transition: none; }
+  main[data-grade-da-folha], main[data-grade-da-folha] > :is(.escrita-lado, .folha-escrita) { transition: none; }
 }

@@ -1,6 +1,6 @@
 import { ehDemonstracao } from '../dados/demonstracao';
 import { RecomecarADemo } from './RecomecarADemo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { conectoresLidos } from '../modelo/conectores';
@@ -14,7 +14,8 @@ import { Icone, LogoDoTrello } from './icones';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { useFocoNoDialogo } from './porCima';
+import { CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi, tituloParaOFoco } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -146,6 +147,10 @@ export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' |
   const [digitado, setDigitado] = useState('');
   const [trocandoAgora, setTrocandoAgora] = useState(false);
   const atual = o === 'quadro' ? conexoes.quadro?.id : conexoes.base?.id;
+  const janela = useRef<HTMLDivElement>(null);
+  // o "Trocar…" desliga quando o serviço cai na troca: o foco vai ao título da página
+  const [origem] = useState(() => document.activeElement);
+  useFocoNoDialogo(janela, () => (origem?.isConnected && !origem.matches(':disabled') ? null : tituloParaOFoco()));
   useEffect(() => {
     (o === 'quadro' ? lerQuadrosDoTrello() : lerBasesDoTeable()).then(setOpcoes, (e) => setFalha(e instanceof Error ? e.message : String(e)));
   }, [o]);
@@ -170,7 +175,7 @@ export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' |
   const qual = o === 'quadro' ? 'o quadro' : 'a base';
   return (
     <div className="cfg-veu">
-      <div className="cfg-modal cfg-trocar" role="dialog" aria-modal="true" aria-labelledby="cfg-trocar-titulo">
+      <div ref={janela} tabIndex={-1} className="cfg-modal cfg-trocar" role="dialog" aria-modal="true" aria-labelledby="cfg-trocar-titulo">
         <div className="cfg-modal-corpo">
           <span className="cfg-modal-rotulo">Trocar {qual}</span>
           <h2 id="cfg-trocar-titulo">{escolhido ? <>Para <em>{escolhido.nome}</em>?</> : o === 'quadro' ? 'Qual quadro?' : 'Qual base?'}</h2>

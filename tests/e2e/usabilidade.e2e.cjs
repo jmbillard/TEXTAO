@@ -14,13 +14,18 @@
 // 7. a conversa abre com o foco no campo; o motivo do "Criar card novo" cinza fica junto dele; o aviso de pegar card e
 //    o convite do tour não aparecem para a Produtora da edição; o "Novo roteiro" em branco não entra na lista;
 // 8. a proteção de erro por tela: a tela que cai deixa a barra do topo;
-// 9. o "?" abre o painel de atalhos nas Produções.
+// 9. o "?" abre o painel de atalhos nas Produções;
+// 10. na demonstração, as telas com dados (`naDemonstracao`): no toque, a 390 e a 820, os alvos miúdos do card aberto, da
+//    Pauta, do menu do perfil, da Configuração e da revisão com 44 px, sem cobrir o vizinho; ligar um filtro e esconder o minimapa deslizam;
+//    e, nos outros estilos, a claquete do Novo roteiro inteira e legível.
 // (O 5, o contraste, é conferido nos tokens: tests/contraste-dos-tokens.test.ts.)
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:usabilidade
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { areaDeToque, contrasteNoPixel } = require('./coerencia.cjs');
+const { abrirACabeca } = require('./producoes/comum.cjs');
 const { novoRoteiroNaEscrita } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -118,6 +123,328 @@ const ok = (t) => console.log(`  ✓ ${t}`);
 const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
 const meusCards = (p) => p.locator(FILTROS, { hasText: 'meus cards' }).or(p.locator(`${FILTROS}[aria-label="meus cards"]`));
 const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
+
+/** Onde o texto de cada elemento começa. */
+const textosNaEsquerda = (l) =>
+  l.map((e) => {
+    const texto = document.createRange();
+    texto.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3 && n.data.trim()));
+    return texto.getBoundingClientRect().x;
+  });
+
+/** A altura do meio da linha do texto de cada elemento. */
+const linhaDoTexto = (l) =>
+  l.map((e) => {
+    const texto = document.createRange();
+    texto.selectNodeContents(e);
+    const c = texto.getBoundingClientRect();
+    return { y: c.y + c.height / 2 };
+  });
+
+/** Cada alvo de `lista` tem 44 px de área e, com `vizinhos`, a borda inteira de cada botão de `raiz` responde por ele, não
+    pela área de outro. */
+async function alvosDeToque(p, onde, raiz, lista, vizinhos = true) {
+  for (const [seletor, nome] of lista) {
+    const alvos = await p.locator(`${raiz} ${seletor}`).all();
+    let vistos = 0;
+    for (const [i, alvo] of alvos.entries()) {
+      if (!(await alvo.isVisible())) continue;
+      vistos++;
+      const a = await areaDeToque(alvo);
+      assert.ok(a.w >= 43.5 && a.h >= 43.5, `${onde}: ${nome} (${i + 1}º) tem ${a.w} x ${a.h}`);
+    }
+    assert.ok(vistos, `${onde}: ${nome} na tela`);
+  }
+  if (!vizinhos) return;
+  const cobertos = await p.locator(raiz).first().evaluate((r) => {
+    const fora = [];
+    for (const b of r.querySelectorAll('button, a[href], input')) {
+      // o texto da arte no toque só repete a bolinha dela
+      if (b.matches('[aria-hidden="true"]') || !b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || b.closest('[inert]')) continue;
+      b.scrollIntoView({ block: 'center', inline: 'nearest' });
+      // na Pauta, a claquete é o cartão inteiro: as bolinhas e as versões ficam no vazio dela, fora do texto
+      const letras = [];
+      const nos = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      while (b.matches('.pauta-claquete-botao') && nos.nextNode()) {
+        const texto = document.createRange();
+        texto.selectNodeContents(nos.currentNode);
+        letras.push(...texto.getClientRects());
+      }
+      const borda = [];
+      for (const c of letras.length ? letras : [b.getBoundingClientRect()]) {
+        for (let x = c.left + 1; x < c.right; x += 2) borda.push([x, c.top + 1], [x, c.bottom - 1]);
+        for (let y = c.top + 1; y < c.bottom; y += 2) borda.push([c.left + 1, y], [c.right - 1, y]);
+      }
+      for (const ponto of borda) {
+        const e = document.elementFromPoint(...ponto)?.closest('button, a[href], label, input');
+        if (e && e !== b && !e.contains(b) && !b.contains(e)) fora.push(`"${b.getAttribute('aria-label') ?? b.textContent}" sob "${e.getAttribute('aria-label') ?? e.textContent}"`);
+      }
+    }
+    return [...new Set(fora)];
+  });
+  assert.deepEqual(cobertos, [], `${onde}: nenhuma área por cima do vizinho`);
+}
+
+/** O x de `medir` antes do clique em `botao`, assim que ele muda e no fim. Com os tokens de duração em 3 s, a máquina lenta
+    não perde o meio do movimento. */
+const deslize = (p, botao, medir) =>
+  p.evaluate(async ([botao, medir]) => {
+    const quadro = () => new Promise((ok) => requestAnimationFrame(ok));
+    const x = () => document.querySelector(medir).getBoundingClientRect().left;
+    for (const t of ['--rapido', '--medio']) document.documentElement.style.setProperty(t, '3s');
+    await quadro();
+    const antes = x();
+    document.querySelector(botao).click();
+    for (let i = 0; i < 60 && Math.abs(x() - antes) < 1; i++) await quadro();
+    const meio = x();
+    for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+    await new Promise((ok) => setTimeout(ok, 400));
+    const fim = x();
+    for (const t of ['--rapido', '--medio']) document.documentElement.style.removeProperty(t);
+    await quadro();
+    return { antes, meio, fim };
+  }, [botao, medir]);
+
+/** No meio do movimento, `medir` está entre o lugar de antes e o do fim. */
+async function desliza(p, onde, botao, medir) {
+  const { antes, meio, fim } = await deslize(p, botao, medir);
+  assert.ok(Math.abs(fim - antes) > 5, `${onde}: muda de lugar (${antes} para ${fim})`);
+  assert.ok(Math.min(Math.abs(meio - antes), Math.abs(meio - fim)) > 0.3 && (meio - antes) * (meio - fim) < 0, `${onde}: desliza, não salta (${antes}, ${meio}, ${fim})`);
+}
+
+/** Os campos de texto do card: o nome, o que abre e o campo. */
+const CAMPOS_DO_CARD = [
+  ['a descrição', '.cu-mais-descricao button', '.cu-descricao-texto[contenteditable="true"]'],
+  ['o título', 'button.cu-titulo', '.cu-titulo-campo'],
+  ['o texto da arte', '.pa-arte button.txt', '.pa-arte-campo'],
+  ['a arte nova', '.pa-nova-arte:not(.cu-nova-alteracao)', '.pa-nova-arte-campo input'],
+  ['a alteração nova', '.cu-nova-alteracao', '.pa-nova-arte-campo input'],
+  ['a nota', '.cu-nota', '.nota-da-alteracao textarea'],
+  ['o caminho', '.cu-secao[data-secao="caminhos"] .cdc-acao[aria-label^="Editar"]', '.cdc-editando [role="combobox"]'],
+];
+
+async function naDemonstracao(b) {
+  const demo = require('./demonstracao.e2e.cjs');
+  const servidor = await demo.subirADemonstracao();
+  const vite = await demo.subirOVite(servidor.porta);
+  const na = async (quem, hash, espera, opcoes, fazer) => {
+    const { ctx, p } = await demo.abrir(b, vite.url, hash, `${quem}@exemplo.com`, opcoes);
+    await p.locator(espera).first().waitFor();
+    await p.waitForTimeout(600);
+    await fazer(p);
+    await ctx.close();
+  };
+  const estilo = (p, nome) => p.evaluate((e) => (e ? document.documentElement.setAttribute('data-estilo', e) : document.documentElement.removeAttribute('data-estilo')), nome).then(() => p.waitForTimeout(350));
+  try {
+    for (const [width, height] of [[390, 844], [820, 1180]]) {
+      const toque = { viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
+      await na('teo.arantes', '#/designer/producoes', '.prod-claquete', toque, async (p) => {
+        await p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+        await abrirACabeca(p, p.locator('.card-aberto'));
+        await p.locator('.card-aberto .campanha-tirar').waitFor();
+        await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto .cu-cabeca', [
+          ['.campanha-abrir', 'o nome da campanha'], ['.campanha-tirar', 'o × da campanha'], ['.falta-revisar', 'o "falta revisar"'], ['.cu-mais', 'o "+"'], ['.cu-pessoa', 'a pessoa'], ['.cu-cab-botoes > button', 'o botão do topo'],
+        ]);
+        // no celular, a linha do Status tem 33 px entre o alto do card e o "falta revisar"
+        const etapa = await areaDeToque(p.locator('.card-aberto .cu-status'));
+        assert.ok(etapa.w >= 43.5 && etapa.h >= (width === 390 ? 32.5 : 43.5), `card aberto, ${width}: a etapa tem ${etapa.w} x ${etapa.h}`);
+        const [status, falta] = await p.locator('.card-aberto :is(.cu-status, .falta-revisar)').evaluateAll(linhaDoTexto);
+        if (width === 390) assert.ok(falta.y - status.y < 24, `card aberto, 390: o "falta revisar" ${falta.y - status.y} px abaixo do Status`);
+        else {
+          assert.ok(Math.abs(falta.y - status.y) < 1.5, `card aberto, ${width}: o Status e o "falta revisar" na mesma linha (${status.y}, ${falta.y})`);
+          const [redator, revisao] = await p.locator('.card-aberto .cu-texto-pe :is(.cu-texto-quem, .cu-texto-revisao)').evaluateAll(linhaDoTexto);
+          assert.ok(Math.abs(redator.y - revisao.y) < 1.5, `card aberto, ${width}: o redator e o "abrir a revisão" na mesma linha (${redator.y}, ${revisao.y})`);
+        }
+        await alvosDeToque(p, `card aberto, ${width}`, '.card-aberto', [['.pa-arte button.b', 'a bolinha da arte']], false);
+        await alvosDeToque(p, `caminhos do card, ${width}`, '.card-aberto .cu-secao[data-secao="caminhos"]', [['.cdc-acoes .cdc-acao', 'o botão do caminho']]);
+        await alvosDeToque(p, `artes do card, ${width}`, '.card-aberto .pa-artes', [['.lapis-da-arte', 'o lápis da arte'], ['.cx.com-nivel', 'a complexidade'], ['.cu-nota', 'a nota']]);
+      });
+      await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
+        // entre a pessoa e a claquete cabem 28 px: a área do aviso ocupa esse vão, sem cobrir nenhuma das duas
+        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(.pauta-aviso-botao)', []);
+        for (const aviso of await p.locator('.pauta-aviso-botao').all()) {
+          const a = await areaDeToque(aviso);
+          assert.ok(a.w >= 43.5 && a.h >= 27.5, `Pauta, ${width}: o aviso tem ${a.w} x ${a.h}`);
+        }
+        const linhas = await p.locator('.versoes-da-claquete:has(> button), .pauta-turno-editor-meta:has(.pauta-aviso-botao)').evaluateAll((l) => l.map((e) => e.offsetHeight));
+        assert.ok(linhas.every((h) => h <= 26), `Pauta, ${width}: a área do toque não abre vão nas linhas (${linhas})`);
+        await alvosDeToque(p, `Pauta, ${width}`, '.pauta-turno-editor:has(button.versao-da-claquete)', [['button.versao-da-claquete', 'a versão']]);
+      });
+      if (width === 820)
+        await na('paula.viana', '#/pauta', '.pauta-turno-editor', toque, async (p) => {
+          const porCima = await p.locator('.pauta-claquete-botao').first().evaluate(async (b) => {
+            scrollBy(0, b.getBoundingClientRect().top - 10);
+            await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+            const c = b.firstElementChild.getBoundingClientRect();
+            return { y: c.y, claquete: !!document.elementFromPoint(c.x + 20, c.y + c.height / 2)?.closest('.pauta-item') };
+          });
+          assert.ok(porCima.y < 40 && !porCima.claquete, `Pauta, 820: a claquete rola por baixo do cabeçalho do dia (${JSON.stringify(porCima)})`);
+        });
+      await na('teo.arantes', '#/designer', '.ficha', toque, async (p) => {
+        await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+        await p.locator('.artes-da-revisao button.b').first().waitFor();
+        await p.waitForTimeout(600);
+        await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.pa-arte button.b', 'a bolinha da arte']], false);
+        await alvosDeToque(p, `revisão, ${width}`, '.artes-da-revisao', [['.cu-nota', 'a nota'], ['.prod-grupo-chev', 'a seta de recolher']]);
+        const incluir = await p.locator('.artes-da-revisao .botao-de-incluir').evaluateAll(textosNaEsquerda);
+        assert.ok(incluir.every((x) => Math.abs(x - incluir[0]) < 0.5), `revisão, ${width}: o "+ arte" e o "+ alteração" na mesma coluna (${incluir})`);
+        // o cartão da revisão acaba 10 px à direita do lápis: no tablet, 42 px de largura
+        for (const lapis of await p.locator('.artes-da-revisao .lapis-da-arte').all()) {
+          const a = await areaDeToque(lapis);
+          assert.ok(a.w >= 41.5 && a.h >= 43.5, `revisão, ${width}: o lápis da arte tem ${a.w} x ${a.h}`);
+        }
+      });
+      await na('teo.arantes', '#/designer/producoes', '.perfil-botao', toque, async (p) => {
+        await p.locator('.perfil-botao').click();
+        await alvosDeToque(p, `Tema, ${width}`, '.perfil-painel', [['.segmento button', 'a opção do Tema']]);
+      });
+    }
+    // no celular, a Configuração só se lê
+    const tablet = { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
+    await na('bento.aguiar', '#/configuracao/edicao', '.cfg-etiqueta-tom', tablet, async (p) => {
+      await alvosDeToque(p, 'Etiquetas, 820', '.cfg-etiquetas', [['.cfg-etiqueta-tom', 'o tom']]);
+      await alvosDeToque(p, 'Configuração, 820', '.cfg-casca', [['.cfg-ajuda > button', 'o "?"'], ['.prod-grupo-chev', 'a seta de recolher'], ['.cfg-coluna-recolher', 'o recolher da coluna']]);
+      await p.locator('.perfil-botao').click();
+      await p.locator('.perfil-link').first().waitFor();
+      await alvosDeToque(p, 'menu do perfil, 820', '.perfil-painel', [['.perfil-link', 'a linha']]);
+    });
+    await na('bento.aguiar', '#/configuracao/design', '.cfg-dia-do-padrao', tablet, (p) => alvosDeToque(p, 'Escala do design, 820', '.cfg-tabela-padrao', [['.cfg-dia-do-padrao', 'o dia']]).then(async () => {
+      // a linha de um turno só não abre para 44 px de altura: o dia responde na linha inteira, de 30
+      for (const dia of await p.locator('.cfg-arte-celula > button').all()) {
+        const a = await areaDeToque(dia);
+        assert.ok(a.w >= 43.5 && a.h >= 29.5, `o dia da escala tem ${a.w} x ${a.h}`);
+      }
+    }));
+    await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-marca', tablet, (p) => alvosDeToque(p, 'Pessoas, 820', '.cfg-tabela-acesso', [['.cfg-marca-area', 'a caixinha']]));
+    ok('10. no toque, os alvos miúdos têm 44 px e nenhum cobre o vizinho');
+
+    const filtro = '.cfg-filtros .cfg-filtro:nth-of-type(2)';
+    await na('bento.aguiar', '#/configuracao/pessoas', '.cfg-filtro', {}, async (p) => {
+      for (const vez of ['ligar', 'desligar']) await desliza(p, `ao ${vez} um filtro, o vizinho`, filtro, filtro);
+    });
+    const mapa = ['button[aria-label$="o minimapa"]', '.folha-escrita'];
+    await na('caio.tavares', '#/roteiros/demo-casa-do-lago', '.minimapa-trilho', {}, async (p) => {
+      for (const vez of ['esconder', 'mostrar']) await desliza(p, `ao ${vez} o minimapa, a folha`, ...mapa);
+    });
+    await na('caio.tavares', '#/roteiros/demo-casa-do-lago', '.minimapa-trilho', { reducedMotion: 'reduce' }, async (p) => {
+      const { meio, fim } = await deslize(p, ...mapa);
+      assert.equal(meio, fim, 'com o movimento reduzido, a folha troca direto');
+    });
+    ok('10. o filtro e o minimapa deslizam; com o movimento reduzido, trocam direto');
+
+    const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'light' };
+    await na('caio.tavares', '#/roteiros/novo', '.claquete', celular, async (p) => {
+      for (const e of [null, 'gradientes', 'careta', 'retro', 'cyber']) {
+        await estilo(p, e);
+        for (const rotulo of await p.locator('.claquete .campo-c > small').all()) {
+          await rotulo.evaluate((x) => x.scrollIntoView({ block: 'center' }));
+          const { contraste: c } = await contrasteNoPixel(p, rotulo);
+          assert.ok(c >= 4.5, `${e ?? 'classico'}: o rótulo "${await rotulo.textContent()}" da claquete tem ${c}`);
+        }
+        const cortados = await p.locator('.claquete .claquete-campos *').evaluateAll((els) => els.filter((x) => getComputedStyle(x).textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
+        assert.deepEqual(cortados, [], `${e ?? 'classico'}: nenhum valor da claquete cortado`);
+      }
+    });
+    ok('10. nos outros estilos, a claquete do Novo roteiro inteira e legível');
+    for (const tela of [{ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, tablet, { viewport: { width: 1440, height: 900 } }])
+      await na('bento.aguiar', '#/configuracao/edicao', '.perfil-botao', tela, async (p) => {
+        await p.locator('.perfil-botao').click();
+        await p.waitForTimeout(500);
+        const [linha, ...pe] = await p.locator('.perfil-link:not(li:not(:first-child) *), .menu-perfil-pe .demo-recomecar > button, .menu-perfil-pe .perfil-sair').evaluateAll(textosNaEsquerda);
+        assert.ok(pe.length === 2 && pe.every((x) => Math.abs(x - linha) < 0.5), `menu do perfil, ${tela.viewport.width}: o Recomeçar e o Sair na coluna do texto das linhas (${linha}, ${pe})`);
+        await p.locator('.menu-perfil-pe [data-demo="recomecar"]').click();
+        const confirmar = p.locator('.menu-perfil-pe [data-demo="confirmar"]');
+        await confirmar.waitFor();
+        await p.waitForTimeout(500);
+        const colunas = await p.locator('.menu-perfil-pe .demo-recomecar-confirmar :is(.demo-recomecar-estado, .botao)').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((c) => ({ x: c.x, fim: c.right })));
+        assert.ok(colunas.length === 3 && Math.abs(colunas[0].x - linha) < 0.5 && Math.abs(colunas[1].x - linha) < 0.5, `menu do perfil, ${tela.viewport.width}: a confirmação do Recomeçar na coluna do texto (${linha}, ${colunas.map((c) => c.x)})`);
+        const direita = await p.locator('.perfil-painel').evaluate((e) => e.getBoundingClientRect().right);
+        assert.ok(colunas.every((c) => c.fim < direita), `menu do perfil, ${tela.viewport.width}: a confirmação não vaza (${direita}, ${colunas.map((c) => c.fim)})`);
+      });
+    ok('10. o pé do menu do perfil na coluna do texto das linhas com ícone');
+    await na('teo.arantes', '#/designer/producoes', '.prod-claquete', { viewport: { width: 1440, height: 900 } }, async (p) => {
+      await p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+      const mais = p.locator('.card-aberto .cu-mais-acoes');
+      for (const aberto of [1, 0, 1, 0]) {
+        await mais.click();
+        await p.waitForTimeout(300);
+        assert.equal(await p.locator('[role="menu"]').count(), aberto, `o clique no "···" ${aberto ? 'abre' : 'fecha'} o menu`);
+      }
+      // o Esc que só cancela o acento em composição não fecha a busca nem o balão
+      const compondo = (key = 'Escape') => p.evaluate((key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, isComposing: true })), key);
+      for (const [abre, aberto] of [['.campanhas-do-card > .cu-mais', '.pa-menu-campanha input'], ['.cu-pessoas > .cu-mais', '.cfg-escolher:not([inert])']]) {
+        await p.locator(`.card-aberto ${abre}`).first().click();
+        await p.locator(aberto).waitFor();
+        await compondo();
+        await p.waitForTimeout(300);
+        assert.equal(await p.locator(aberto).count(), 1, `o Esc de um acento não fecha ${aberto}`);
+        await p.keyboard.press('Escape');
+        await p.locator(aberto).waitFor({ state: 'detached' });
+      }
+      // nem fecha o campo de texto do card, que perderia o que foi escrito
+      const card = p.locator('.card-aberto');
+      for (const [nome, abre, campo] of CAMPOS_DO_CARD) {
+        await card.locator(abre).first().click();
+        const escrito = card.locator(campo).first();
+        await escrito.waitFor();
+        await escrito.click();
+        await p.keyboard.press('ControlOrMeta+a');
+        await p.keyboard.type('TEXTO FICTICIO');
+        const texto = () => escrito.evaluate((e) => e.value ?? e.textContent);
+        const antes = await texto();
+        assert.match(antes, /texto ficticio/i, `${nome}: o texto escrito`);
+        await compondo();
+        await p.waitForTimeout(300);
+        assert.equal(await escrito.count(), 1, `${nome}: o Esc de um acento não fecha o campo`);
+        assert.equal(await texto(), antes, `${nome}: o Esc de um acento deixa o texto`);
+        await compondo('Enter');
+        await p.waitForTimeout(300);
+        assert.equal(await escrito.evaluate((e) => e === document.activeElement).catch(() => false), true, `${nome}: o Enter de um acento não sai do campo`);
+        assert.equal(await texto(), antes, `${nome}: o Enter de um acento deixa o texto`);
+        if (nome === 'a descrição') {
+          await p.keyboard.press('ControlOrMeta+a');
+          await p.keyboard.press('Delete');
+          await escrito.evaluate((e) => e.blur());
+        } else await p.keyboard.press('Escape');
+        await p.waitForTimeout(400);
+        assert.equal(await card.count(), 1, `${nome}: o card continua aberto`);
+      }
+      // no teclado do Android, o Enter chega com a palavra ainda em composição e o código 13: guarda, com ela junto
+      const teclado = await p.context().newCDPSession(p);
+      for (const [nome, abre, campo, guardado, escrito] of [
+        ['o título', 'button.cu-titulo', '.cu-titulo-campo', 'button.cu-titulo', 'ARENA TOTAL FICTICIA'],
+        ['a nota', '.cu-nota', '.nota-da-alteracao textarea', '.cu-secao', 'NOTA FICTICIA'],
+        ['a conversa', '.cu-conversa:not(.aberta)', '.conversa-pe textarea', '.conversa-lista', 'MENSAGEM FICTICIA'],
+        ['o caminho', '.cu-secao[data-secao="caminhos"] .cdc-acao[aria-label^="Editar"]', '.cdc-editando [role="combobox"]', '.cu-secao[data-secao="caminhos"]', 'PASTA\\FICTICIA'],
+      ]) {
+        await card.locator(abre).first().click();
+        await p.locator(campo).first().click();
+        await p.keyboard.press('ControlOrMeta+a');
+        await p.keyboard.type(escrito.slice(0, -5));
+        const fim = escrito.slice(-5);
+        await teclado.send('Input.imeSetComposition', { text: fim, selectionStart: fim.length, selectionEnd: fim.length });
+        await p.keyboard.press('Enter');
+        const guardou = await p.locator(guardado).filter({ hasText: escrito }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+        assert.ok(guardou, `${nome}: o Enter do Android guarda, com a palavra em composição`);
+      }
+    });
+    ok('10. no card, o "···" fecha o menu dele e o Esc de um acento não fecha nada');
+    await na('teo.arantes', '#/designer', '.ficha', { viewport: { width: 1440, height: 900 } }, async (p) => {
+      await p.locator('.ficha-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+      await p.locator('.lado .claquete').waitFor();
+      await estilo(p, 'retro');
+      const { folga, contorno } = await p.locator('.lado .claquete').evaluate((c) => {
+        const [a, l] = [c.getBoundingClientRect(), c.closest('.lado').getBoundingClientRect()];
+        return { folga: Math.min(a.left - l.left, a.top - l.top), contorno: Math.max(...[...getComputedStyle(c).boxShadow.matchAll(/(-?\d+)px (-?\d+)px 0px 0px/g)].map((m) => Math.max(-m[1], -m[2]))) };
+      });
+      assert.ok(contorno > 0 && folga >= contorno, `no Retrô, o contorno da claquete tem ${contorno} px e a coluna deixa ${folga}`);
+    });
+    ok('10. no Retrô, o contorno da claquete da revisão aparece inteiro');
+  } finally {
+    await vite.descer();
+    await servidor.descer();
+  }
+}
 
 /**
  * #267: a régua de uma seção que rola não aparece logo acima da linha do pé (a menos de 24 px), em nenhum ponto da
@@ -402,6 +729,7 @@ async function umaLinhaAcimaDoPe(p, modal, onde) {
       ok('8. a tela que cai deixa a barra do topo, e as outras telas seguem');
       await ctx.close();
     }
+    await naDemonstracao(b);
     console.log('ok');
   } finally {
     await b.close();

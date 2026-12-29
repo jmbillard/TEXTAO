@@ -178,7 +178,7 @@ async function segurarOEnter(p) {
   await p.evaluate(() => {
     const vistos = (window.__enter = { aberturas: 0, escolhas: 0 });
     const balao = '.escolha-no-balao-lista';
-    const olho = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.matches?.(balao) && vistos.aberturas++)));
+    const olho = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.matches?.(balao) && !n.inert && vistos.aberturas++)));
     olho.observe(document.body, { childList: true });
     const clique = (e) => e.target.closest?.(`${balao} li button`) && vistos.escolhas++;
     window.addEventListener('click', clique, true);

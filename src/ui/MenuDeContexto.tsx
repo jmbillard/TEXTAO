@@ -9,6 +9,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Icone, type NomeIcone } from "./icones";
+import { engolirOClique, useFecharNoTab, useFocoDeQuemAbriu, useQueSai } from "./porCima";
+import { focaveis } from "./prenderOTab";
 import { usePeDaTela } from "./tecladoNaTela";
 
 /** Um item do menu de contexto: o nome, o ícone e o que ele faz. */
@@ -131,6 +133,9 @@ export function MenuDeContexto({
   const [lugar, setLugar] = useState<CSSProperties>({ left: x, top: y });
   const [sobre, setSobre] = useState<number | null>(null);
   const peDaJanela = usePeDaTela();
+  const abriuEm = useFocoDeQuemAbriu(solto && !!fechar);
+  const queSai = useQueSai(caixa);
+  useFecharNoTab(solto && !!fechar, (alvo) => !!caixa.current?.contains(alvo) || alvo === abriuEm.current, () => fechar?.());
   useLayoutEffect(() => {
     const e = caixa.current;
     if (!e) return;
@@ -155,14 +160,29 @@ export function MenuDeContexto({
   }, [x, y, yEmbaixo, alinhar, solto, paraCima, folhaDeBaixo, peDaJanela]);
   useEffect(() => {
     if (lista || !fechar) return;
-    const fora = (e: PointerEvent) =>
-      !caixa.current?.contains(e.target as Node) && fechar();
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as Element;
+      if (caixa.current?.contains(alvo)) return;
+      if (alvo.closest('[aria-haspopup="menu"][aria-expanded="true"]')) engolirOClique();
+      fechar();
+    };
+    // o Tab sai do menu pela ponta e segue a partir de quem abriu, como se o menu não estivesse no caminho; o Shift+Tab volta
+    // a quem abriu
+    const sairNoTab = (e: KeyboardEvent) => {
+      const foco = document.activeElement;
+      const lista = caixa.current?.contains(foco) ? focaveis(caixa.current!) : [];
+      if (!lista.length || foco !== (e.shiftKey ? lista[0] : lista.at(-1))) return;
+      if (e.shiftKey) e.preventDefault();
+      if (abriuEm.current instanceof HTMLElement) abriuEm.current.focus({ preventScroll: true });
+      fechar();
+    };
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         e.preventDefault();
         return fechar();
       }
+      if (e.key === "Tab") return sairNoTab(e);
       // na grade, os lados também andam
       if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
       const itens = [
@@ -186,7 +206,7 @@ export function MenuDeContexto({
       window.removeEventListener("keydown", tecla, true);
       window.removeEventListener("resize", mudou);
     };
-  }, [fechar, lista]);
+  }, [fechar, lista, abriuEm]);
   useEffect(() => {
     const r = rola.current;
     const el = lista ? r?.querySelector<HTMLElement>(".menu-item.ativo") : null;
@@ -315,7 +335,7 @@ export function MenuDeContexto({
 
   const menu = (
     <div
-      ref={caixa}
+      ref={queSai}
       className={`menu menu-de-contexto${ladrilho ? " com-ladrilho" : ""}${noLugar || lista ? " no-lugar" : ""}${folhaDeBaixo ? " folha-de-baixo" : ""}${classe ? ` ${classe}` : ""}`}
       role={lista ? "listbox" : "menu"}
       aria-label={rotulo}

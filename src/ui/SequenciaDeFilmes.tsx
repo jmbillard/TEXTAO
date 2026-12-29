@@ -31,6 +31,7 @@ import { CapaDoBanco } from './GradeDoBanco';
 import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BotaoDeIncluir } from './pecas';
+import { useFocoNoDialogo } from './porCima';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
@@ -427,8 +428,10 @@ function PaginaInteira({
 }) {
   const p = paginaInteira(seq, k);
   const t = transformar(PAGINA_INTEIRA, tamanho, JANELA);
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoNoDialogo(janela);
   return (
-    <div className="pagina-inteira" role="dialog" aria-modal="true" aria-label="A página inteira" onClick={() => fechar()}>
+    <div ref={janela} tabIndex={-1} className="pagina-inteira" role="dialog" aria-modal="true" aria-label="A página inteira" onClick={() => fechar()}>
       <div className="pi-janela">
         <div className="pi-folha" style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${t.largura * 100}%`, height: `${t.altura * 100}%` }}>
           <img src={imagemDaPagina(previaId, seq[k].numero)} alt="" draggable={false} />

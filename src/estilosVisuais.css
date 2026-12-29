@@ -997,7 +997,9 @@
 :root[data-estilo='cyber'] .claquete { background: #0c0f18; color: #e8f4ff; box-shadow: inset 0 0 0 1px #00e5ff, inset 0 0 26px -8px rgb(0 229 255 / 35%); }
 :root[data-estilo='cyber'] .claquete .ripa { height: 18px; background: repeating-linear-gradient(115deg, #00e5ff 0 9px, #0c0f18 9px 15px, #ff3fd8 15px 24px, #0c0f18 24px 30px); border-bottom: 1px solid #00e5ff; box-shadow: none; }
 :root[data-estilo='cyber'] .claquete .campo-c { border-color: rgb(0 229 255 / 22%); }
-:root[data-estilo='cyber'] .claquete .campo-c small { color: #7fdfff; letter-spacing: 0.18em; }
+:root[data-estilo='cyber'] .claquete .campo-c small { color: #7fdfff; }
+/* no celular, o rótulo e o valor dividem a linha: o espaço entre as letras tomava o lugar do valor */
+@media (min-width: 601px) { :root[data-estilo='cyber'] .claquete .campo-c small { letter-spacing: 0.18em; } }
 :root[data-estilo='cyber'] .claquete :is(.campo-c.nome div, .campo-c.nome input, .campo-c.nome textarea) { color: #00e5ff; }
 
 /* ---------- o movimento reduzido: o grifo, o rabisco e o traço dos temas também param ---------- */

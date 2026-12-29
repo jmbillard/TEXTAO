@@ -29,6 +29,20 @@ const forma = () => document.querySelector('aside')?.getAttribute('data-forma') 
 const clicar = (rotulo: string) => act(() => document.querySelector<HTMLButtonElement>(`button[aria-label="${rotulo}"]`)!.click());
 
 describe('a Dock comum', () => {
+  it('recolher e abrir pelo teclado deixam o foco no botão da forma nova; sem o foco na Dock, ele não se mexe', () => {
+    const focado = () => document.activeElement?.getAttribute('aria-label');
+    const botao = (rotulo: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${rotulo}"]`)!;
+    montar({ chave: 'tela.foco', faixa: false });
+    botao('Recolher a Dock').focus();
+    clicar('Recolher a Dock');
+    expect(focado()).toBe('Abrir a Dock');
+    clicar('Abrir a Dock');
+    expect(focado()).toBe('Recolher a Dock');
+    botao('Recolher a Dock').blur();
+    clicar('Recolher a Dock');
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('lembra a recolhida e a aberta, cada tela na chave dela', () => {
     montar({ chave: 'tela.um', faixa: false });
     expect(forma()).toBe('aberta');

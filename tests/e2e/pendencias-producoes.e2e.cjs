@@ -351,6 +351,35 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", o balão dos designers com as bolinhas, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
 }
 
+/** Nos outros estilos: a borda dos filtros é uma sombra de 3 px (Retrô) e cabe na fila que rola; a barra solta deixa ver o
+    fundo da página (o degradê do Gradientes) e, presa no alto, tem o fundo cheio, também com o movimento reduzido. */
+async function barraNosEstilos(p, nome) {
+  const estilo = (e) => p.evaluate((e) => document.documentElement.setAttribute('data-estilo', e), e).then(() => p.waitForTimeout(300));
+  await estilo('retro');
+  const folga = await p.locator('.pd-pilulas').evaluate((e) => {
+    const [fila, filtro] = [e, e.querySelector('.cfg-filtro')].map((x) => x.getBoundingClientRect());
+    return Math.min(filtro.top - fila.top, fila.bottom - filtro.bottom);
+  });
+  assert.ok(folga >= 3, `${nome}: a borda do filtro inteira no Retrô (${folga})`);
+  await capturar(p, `${nome}-0-retro`);
+  await estilo('gradientes');
+  const barra = () => p.locator('.pd-barra').evaluate((e) => ({ topo: Math.round(e.getBoundingClientRect().top), fundo: getComputedStyle(e).backgroundColor }));
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await p.emulateMedia({ reducedMotion });
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.waitForTimeout(150);
+    assert.equal((await barra()).fundo, 'rgba(0, 0, 0, 0)', `${nome}: solta, a barra deixa ver o degradê (${reducedMotion})`);
+    await p.evaluate(() => scrollTo(0, 400));
+    await p.waitForTimeout(150);
+    const presa = await barra();
+    assert.equal(presa.topo, 0, `${nome}: a barra presa no alto`);
+    assert.match(presa.fundo, /^rgb\(/, `${nome}: presa, a barra tem o fundo cheio (${reducedMotion})`);
+  }
+  await p.emulateMedia({ reducedMotion: null });
+  await p.evaluate(() => (scrollTo(0, 0), document.documentElement.removeAttribute('data-estilo')));
+  await p.waitForTimeout(300);
+}
+
 /** As camadas (#599): o menu do perfil e o seletor de área se abrem por cima da barra das abas (o clique cai neles, não
     nela); a vaga com o seletor aberto fica por cima dos cartões vizinhos e, ao rolar, por baixo da barra das abas. */
 async function camadasNaTela(p, nome, celular) {
@@ -377,6 +406,7 @@ async function camadasNaTela(p, nome, celular) {
     await p.keyboard.press('Escape');
     await p.locator('.areas-menu').waitFor({ state: 'detached' });
   }
+  if (celular) await barraNosEstilos(p, nome);
   // o seletor aberto na primeira Produção: por cima da segunda (no celular, a folha no pé por cima dos cartões)
   const primeira = p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao').first();
   await primeira.locator('.pd-seletor[data-campo="atracao"] > button').click();

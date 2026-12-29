@@ -49,6 +49,7 @@ import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio, Interruptor } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { useFocoDeQuemAbriu } from './porCima';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
@@ -927,6 +928,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [abrir]);
+  // atrás do Comparar a Fila fica inerte e perde o foco: de volta, ele vai a quem o abriu
+  useFocoDeQuemAbriu(aoFundo);
   // Ctrl/⌘+V fora dos campos: o mesmo que o botão "Colar do Word" (a folha começa pela claquete)
   useEffect(() => {
     if (aoFundo) return;

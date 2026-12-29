@@ -750,6 +750,14 @@ async function recomecar(navegador, url, partida) {
   // #586: a Marina está dentro, em outra janela, e lê o aviso antes de a tela dela mudar
   const marina = await abrir(navegador, url, '', MARINA);
   await marina.p.locator('.hoje, .hoje-grupo').first().waitFor({ timeout: 30000 });
+  // o Téo, com um card aberto: o aviso fica por cima dele
+  const teo = await abrir(navegador, url, '#/designer/producoes', TEO);
+  await teo.p.locator('.prod-claquete', { hasText: 'ARENA TOTAL' }).first().click();
+  await teo.p.locator('.card-aberto .cu-cabeca').waitFor();
+  // o Caio, com a folha aberta e escrevendo quando a demonstração recomeça: a sala fecha antes do banco
+  const caio = await abrir(navegador, url, '#/roteiros/demo-flor-de-sal', CAIO);
+  await caio.p.locator('.folha-escrita:not(.chegando)').waitFor({ timeout: 40000 });
+  await caio.p.locator('.ProseMirror[contenteditable="true"]').first().click();
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', RECOMECA);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
@@ -763,12 +771,33 @@ async function recomecar(navegador, url, partida) {
   assert.match(await secao.innerText(), /Não tem desfazer/);
   await regrasDeUI(p, 'a seção da demonstração', '.cfg-secao[data-secao="demonstracao"], .cfg-secao[data-secao="demonstracao"] *');
   await capturar(p, '10-recomecar-confirmar-escuro');
+  // escreve até o aviso chegar, sem espaço: ele acionaria o botão do aviso
+  const escrita = (async () => {
+    while (!(await caio.p.locator('.demo-recomecou').count())) await caio.p.keyboard.type('FICTICIO', { delay: 20 });
+  })();
   await secao.locator('[data-demo="confirmar"]').click();
   const aviso = marina.p.locator('.demo-recomecou');
   await aviso.waitFor({ timeout: 30000 });
   assert.match(await aviso.innerText(), /Bento Aguiar recomeçou a demonstração/);
   await regrasDeUI(marina.p, 'o aviso de que a demonstração recomeçou', '.demo-recomecou, .demo-recomecou *');
   await capturar(marina.p, '10b-recomecou-aviso-escuro');
+  await escrita;
+  await caio.ctx.close();
+  // o Tab fica no aviso, também com o foco perdido na página, e o Esc não fecha o que está atrás
+  await teo.p.locator('.demo-recomecou').waitFor({ timeout: 30000 });
+  for (const [quem, q] of [['na tela', marina.p], ['com um card aberto', teo.p]])
+    for (const tecla of ['Tab', 'Shift+Tab', 'perder', 'Tab', 'Escape', 'perder', 'Escape', 'Tab']) {
+      if (tecla === 'perder') {
+        await q.evaluate(() => document.activeElement.blur());
+        continue;
+      }
+      await q.keyboard.press(tecla);
+      if (tecla === 'Tab' || tecla === 'Shift+Tab') assert.ok(await q.locator('.demo-recomecou').evaluate((e) => e.contains(document.activeElement)), `${quem}, o ${tecla} fica no aviso de que recomeçou`);
+    }
+  await teo.p.waitForTimeout(800);
+  assert.equal(await teo.p.locator('.card-aberto').count(), 1, 'o Esc no aviso não fecha o card atrás dele');
+  await capturar(teo.p, '10c-recomecou-aviso-com-card');
+  await teo.ctx.close();
   await marina.p.locator('[data-demo="ver-do-comeco"]').click();
   await marina.p.waitForFunction(() => !document.querySelector('.demo-recomecou') && (location.hash === '#/' || location.hash === ''), null, { timeout: 60000 });
   assert.deepEqual(marina.erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);
@@ -1194,7 +1223,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
   await pc.p.click('.perfil-botao');
   await pc.p.locator('.perfil-painel [data-tour="desta-tela"]').click();
   assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
-  assert.equal(await pc.p.locator('.perfil-painel').count(), 0, 'o menu do perfil fecha ao abrir o tour');
+  assert.equal(await pc.p.locator('.perfil-painel:not([inert])').count(), 0, 'o menu do perfil fecha ao abrir o tour');
   await pc.ctx.close();
   // no celular: o "?" não aparece, e o menu do perfil reabre o tour da tela (o Hoje, as Produções e a Fila)
   for (const [tela, hash, primeiro] of [['o Hoje', '', 'dia'], ['as Produções', '#/designer/producoes', 'visoes'], ['a Fila', '#/designer', null]]) {

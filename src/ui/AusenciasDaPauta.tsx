@@ -6,6 +6,8 @@ import type { TurnoDaEscala } from '../modelo/escala';
 import { EscolhaNoBalao, useComBalaoNoToque } from './BalaoDeEscolha';
 import { Icone, type NomeIcone } from './icones';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { BALAO_DE_ESCOLHER, useFocoDeQuemAbriu } from './porCima';
+import { prenderOTab } from './prenderOTab';
 import './ausenciasDaPauta.css';
 import { BotaoDeIncluir } from './pecas';
 import { nomeCurto } from '../modelo/cardResumido';
@@ -218,9 +220,11 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   }, [form.editor, form.de, ate, valido]);
   // o clique no véu fecha; com o balão do tipo aberto, só o balão
   const comBalao = useComBalaoNoToque();
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoDeQuemAbriu(true);
   // Esc fecha; com o balão do tipo aberto, o Esc é só dele (na captura, esta escuta olha antes de ele sumir)
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.cfg-escolher') && fechar();
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector(BALAO_DE_ESCOLHER) && fechar();
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);
   }, [fechar]);
@@ -231,8 +235,8 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
   const quem = primeiroNome(form.editor) || 'A pessoa';
   const tipo = (t: TipoDeAusencia) => mudar({ ...form, tipo: t, ate: temPeriodo(t) ? (form.ate < form.de ? form.de : form.ate) : form.de });
   return (
-    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && !comBalao.current && fechar()}>
-      <div className="aus-dlg" role="dialog" aria-modal="true" aria-label="Marcar ausência">
+    <div className="aus-veu" onMouseDown={(e) => e.target === e.currentTarget && !comBalao.current && fechar()} onKeyDown={(e) => e.key === 'Tab' && janela.current && prenderOTab(e, janela.current)}>
+      <div ref={janela} tabIndex={-1} className="aus-dlg" role="dialog" aria-modal="true" aria-label="Marcar ausência">
         <div className="aus-dlg-topo">
           <h2>Marcar ausência</h2>
           <button type="button" className="botao-icone" aria-label="Fechar" onClick={fechar}>

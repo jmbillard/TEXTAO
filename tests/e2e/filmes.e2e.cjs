@@ -1230,6 +1230,21 @@ async function osCaminhosDoFilme(navegador, s) {
   await capturar(q, 'filmes-35-celular-depois-de-apagar');
   assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme no celular)');
   await cel.close();
+
+  // na janela estreita, com o toque e com o mouse: o copiar e o editar do caminho lado a lado
+  for (const hasTouch of [true, false]) {
+    const estreita = await navegador.newContext({ viewport: { width: 390, height: 844 }, hasTouch, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const e = await estreita.newPage();
+    await e.goto(`${s.url}#/filmes`);
+    const poster = e.locator('.filmes-dias .poster-filme', { hasText: 'Corrida no Gelo' }).first();
+    await poster.waitFor({ timeout: 15000 });
+    await poster.locator('.poster-filme-capa').click();
+    await e.locator('.card-aberto .caminhos-do-filme [data-caminho="projeto"] .cdc-acao').first().waitFor();
+    await e.waitForTimeout(600);
+    const caixas = await e.locator('.card-aberto .caminhos-do-filme [data-caminho="projeto"] .cdc-acao').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).map((c) => [c.left, c.right]));
+    assert.ok(caixas.length === 2 && caixas[0][1] <= caixas[1][0] + 0.5, `390 px, ${hasTouch ? 'toque' : 'mouse'}: o copiar e o editar do caminho se sobrepõem (${JSON.stringify(caixas)})`);
+    await estreita.close();
+  }
   console.log('ok   os caminhos do filme seguem o título, com o à mão na ficha (#518)');
 }
 

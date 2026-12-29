@@ -132,6 +132,19 @@ const dentroDaJanela = (d, onde) => {
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'o card aberto sem title nativo');
+      // o foco que o Esc devolve a quem abriu não abre a Dica; o que chega pelo Tab abre
+      const mais = p.locator('.card-aberto .cu-mais-acoes');
+      await mais.focus();
+      await p.keyboard.press('Enter');
+      await p.locator('[role="menu"]').waitFor();
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(500);
+      assert.ok(await mais.evaluate((e) => e === document.activeElement), 'o Esc do menu devolve o foco ao "Mais ações"');
+      assert.equal(await balao(p), null, 'o foco devolvido não abre a Dica');
+      await p.keyboard.press('Shift+Tab');
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(80);
+      assert.equal((await balao(p))?.texto, 'Mais ações', 'o foco pelo Tab abre a Dica');
       const x = p.locator('.card-aberto .card-aberto-fechar');
       assert.equal(await x.getAttribute('data-dica'), 'Fechar a Produção (Esc)');
       await p.keyboard.press('Shift');

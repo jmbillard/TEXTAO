@@ -71,6 +71,17 @@ describe('o contraste nos temas visuais (#265)', () => {
         }
     });
 
+  // o --titulo-de-secao é o --ultra-tinta no claro e o --ultra no escuro; a coluna de hoje tinge a mesa com 5% de --ultra
+  const regraDe = (seletor: string) => css.slice(css.indexOf(`${seletor} {`)).split('}')[0];
+  for (const [nome, t] of combinacoes)
+    it(`${nome}: o "ALTA" do rodapé da revisão e o "seg" e o "hoje" da coluna de hoje passam de 4,5:1`, () => {
+      for (const seletor of ['.estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b', '.coluna.hoje :is(.dia-rel, .dia-sem)']) expect(regraDe(seletor)).toContain('color: var(--titulo-de-secao)');
+      const letra = nome.endsWith('claro') ? t['ultra-tinta'] : t.ultra;
+      const canais = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const hoje = `#${canais(t.mesa).map((v, i) => Math.round(v * 0.95 + canais(t.ultra)[i] * 0.05).toString(16).padStart(2, '0')).join('')}`;
+      for (const fundo of [t.mesa, hoje]) expect(contraste(letra, fundo), `sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    });
+
   it('o escuro de cada tema que segue o sistema é o mesmo do escolhido no perfil', () => {
     for (const e of ESTILOS) {
       const sistema = tokens(new RegExp(`:root\\[data-estilo='${e}'\\]:not\\(\\[data-theme='light'\\]\\) \\{([\\s\\S]*?)\\n {2}\\}`), temas);

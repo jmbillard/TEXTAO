@@ -142,4 +142,21 @@ describe('o lápis do filme na prévia', () => {
     await vi.waitFor(() => expect(lapis()).not.toBeNull());
   });
   reabre(lapis, balao, comEsc(lapis, balao));
+
+  it('com o foco no título, o Esc desfaz o que se escreveu e, sem nada a desfazer, fecha a ficha', () => {
+    agora += 1000;
+    clicar(lapis(), 0);
+    const titulo = balao()!.querySelector('input')!;
+    const escNoCampo = () => act(() => void titulo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    act(() => {
+      titulo.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(titulo, 'O FAROL NOVO');
+      titulo.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    escNoCampo();
+    expect(balao()).not.toBeNull();
+    expect(titulo.value).toBe('O Farol');
+    escNoCampo();
+    expect(balao()).toBeNull();
+  });
 });

@@ -6,7 +6,7 @@
    - faixa: no celular em pé, presa no topo, só com os ícones.
    Sem espaço para ela aberta (o `cabe`), o abrir põe a Dock por cima do que está ao lado, e o Esc, o clique fora ou o
    recolher a fecham. Abrir e fechar anima a largura; com o movimento reduzido, troca direto. */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject } from 'react';
 import { Icone, type NomeIcone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { PilulaDeFiltro } from './pecas';
@@ -134,6 +134,19 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   const eu = euDeFora ?? euAqui;
   // a aberta por cima fecha com o Esc ou o clique fora dela (os menus e as listas que ela abre contam como dentro)
   useFecharPorCima(sobreposta, { dentro: (alvo) => !!eu.current?.contains(alvo), fechar: fecharPorCima, cima: 'nenhum' });
+
+  // abrir e recolher troca o que está dentro: o foco que estava lá passa ao botão que desfaz a troca
+  const formaAntes = useRef(forma);
+  const comFoco = useRef(false);
+  if (formaAntes.current !== forma) {
+    formaAntes.current = forma;
+    comFoco.current = !!eu.current?.contains(document.activeElement);
+  }
+  useLayoutEffect(() => {
+    if (!comFoco.current) return;
+    comFoco.current = false;
+    if (document.activeElement === document.body) eu.current?.querySelector<HTMLElement>('.dock-abrir, .dock-recolher')?.focus({ preventScroll: true });
+  }, [forma, eu]);
 
   const larga = forma === 'aberta';
   // na aberta, a seção `sub` entra na de cima, com o rótulo menor

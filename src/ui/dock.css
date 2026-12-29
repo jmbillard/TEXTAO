@@ -8,7 +8,7 @@
 .dock { position: sticky; top: 12px; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: var(--dock-recolhida); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 8px 6px; border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; transition: width var(--medio) var(--suave), padding var(--medio) var(--suave), border-radius var(--medio) var(--suave); }
 .dock[data-forma='aberta'] { width: var(--dock-aberta); padding: 12px 12px 14px; border-radius: 18px; }
 /* cada forma tem a largura dela (nada se rearruma enquanto a Dock cresce) e surge esmaecendo */
-.dock-conteudo { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: dock-surge var(--medio) var(--suave) both; }
+.dock-conteudo { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; scrollbar-width: none; animation: dock-surge var(--medio) var(--suave) both; }
 .dock-conteudo::-webkit-scrollbar { display: none; }
 @keyframes dock-surge { from { opacity: 0; } }
 /* a folga de 4 px em volta: o anel de foco do recolher (e de quem está na borda) aparece inteiro, sem o corte da rolagem */
@@ -16,7 +16,7 @@
 .dock[data-forma='aberta'] .dock-conteudo::-webkit-scrollbar { display: initial; }
 /* a barra de rolagem do resto do app: fina, na régua, e só à vista com o mouse em cima ou o foco dentro */
 @media (hover: hover) { .dock[data-forma='aberta'] .dock-conteudo:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; } }
-.dock[data-forma='recolhida'] .dock-conteudo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: calc(var(--dock-recolhida) - 12px); }
+.dock[data-forma='recolhida'] .dock-conteudo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: calc(var(--dock-recolhida) - 4px); padding: 4px; margin: -4px; }
 @media (prefers-reduced-motion: reduce) {
   .dock { transition: none; }
   .dock-conteudo { animation: none; }
@@ -35,7 +35,7 @@
 .dock[data-forma='aberta'] .segmento button[aria-checked='true'] { flex: 1 1 auto; min-width: 0; }
 .dock[data-forma='aberta'] .seletor-com-icones-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dock-pilulas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.dock-pilulas .cfg-filtro { gap: 6px; padding-left: 10px; }
+.dock-pilulas .cfg-filtro { --vao: 6px; padding-left: 10px; }
 .dock-pilulas .cfg-filtro > svg { flex: none; color: var(--tinta3); }
 .dock-pilulas .cfg-filtro[aria-pressed='true'] > svg { color: inherit; }
 

@@ -3,6 +3,7 @@ import { Riscado } from './Riscado';
 import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
+import { useFocoNoDialogo, useQueSai } from './porCima';
 import { Icone, type NomeIcone } from './icones';
 import { CabecaQueRecolhe } from './ArtesQueRecolhem';
 import { useTelaDeCelular } from './faixa';
@@ -171,13 +172,14 @@ export function Ajuda({ nome, texto }: { /** o nome da seção, no nome do botã
   const caixa = useRef<HTMLSpanElement>(null);
   const fechar = useCallback(() => setAberta(false), []);
   useFecharFora(caixa, aberta, fechar);
+  const queSai = useQueSai<HTMLSpanElement>();
   return (
     <span className="cfg-ajuda" ref={caixa}>
       <button type="button" aria-label={`O que é ${nome}?`} aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
         <TextoDaBolinha texto="?" />
       </button>
       {aberta && (
-        <span className="cfg-ajuda-texto" role="note">
+        <span ref={queSai} className="cfg-ajuda-texto" role="note">
           {texto}
         </span>
       )}
@@ -191,17 +193,29 @@ export const COR_DA_OPCAO: Record<string, string> = { green: 'verde', yellow: 'a
 
 /* ---------- conferir e salvar ---------- */
 
+/** O título da página da Configuração, pronto para receber o foco quando não há mais aonde voltar. */
+export function tituloParaOFoco() {
+  const titulo = document.querySelector<HTMLElement>('main.cfg .titulo-da-pagina');
+  titulo?.setAttribute('tabindex', '-1');
+  return titulo;
+}
+
 export function DialogoDeConferir({
   conferencia,
   novas,
   voltar,
   salvar,
+  volta,
 }: {
   conferencia: { estado: 'conferindo' } | { estado: 'pronta'; r: ConferenciaDasPracas; salvando?: boolean };
   novas: string[];
   voltar: () => void;
   salvar: () => void;
+  /** acha quem recebe o foco ao fechar: a barra do "Conferir e salvar" sai com o diálogo aberto e volta outra */
+  volta?: () => HTMLElement | null;
 }) {
+  const janela = useRef<HTMLDivElement>(null);
+  useFocoNoDialogo(janela, volta);
   useEffect(() => {
     const salvando = conferencia.estado === 'pronta' && conferencia.salvando;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !salvando && voltar();
@@ -211,7 +225,7 @@ export function DialogoDeConferir({
   const r = conferencia.estado === 'pronta' ? conferencia.r : null;
   return (
     <div className="cfg-veu">
-      <div className="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-conferir-titulo">
+      <div ref={janela} tabIndex={-1} className="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-conferir-titulo">
         <div className="cfg-modal-corpo">
           <span className="cfg-modal-rotulo">Conferir</span>
           <h2 id="cfg-conferir-titulo">{!r ? 'Conferindo…' : r.ok ? 'Tudo confere' : 'Não dá para salvar'}</h2>

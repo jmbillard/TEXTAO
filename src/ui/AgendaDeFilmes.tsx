@@ -585,7 +585,8 @@ export function CampoDoCadastro({
         onKeyDown={(e) => {
           // o Enter segurado no botão que abriu a ficha chega aqui repetido: não conta
           if (e.key === 'Enter') (e.preventDefault(), e.repeat || (e.target as HTMLInputElement).blur());
-          if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setTexto(valor));
+          // sem nada a desfazer, o Esc é da ficha
+          if (e.key === 'Escape' && texto !== valor) (e.preventDefault(), e.stopPropagation(), setTexto(valor));
         }}
       />
       {erro && (

@@ -810,6 +810,12 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   animation: abrir 0.14s var(--suave); transform-origin: top left;
 }
 @keyframes abrir { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+/* o balão ou o menu que fechou (`useQueSai`): a cópia parada esmaece na volta de onde veio */
+.que-sai { pointer-events: none !important; animation: fechar var(--rapido) var(--suave) both !important; }
+.que-sai * { animation: none !important; transition: none !important; }
+.que-sai.para-cima { --sai-para: 4px; }
+.que-sai:is(.folha-que-sobe, .folha-de-baixo) { --sai-para: 24px; }
+@keyframes fechar { to { opacity: 0; transform: translateY(var(--sai-para, -4px)); } }
 .menu-grupo { position: relative; }
 .menu-item {
   width: 100%; min-height: 36px; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; gap: 10px;
@@ -1135,9 +1141,9 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* a coluna rola só quando há o que rolar (#343), e a barra corre numa faixa só dela, à direita dos cartões: nunca passa
    por cima de um canto arredondado (a de sobrepor, a do Mac, também); a faixa fica fora do alinhamento dos cartões e tem
    10 px ou a largura da barra que ocupa lugar (a `--coluna-barra` do `useColunaQueCabe`), para os cartões não estreitarem.
-   #414: o recuo de 2 px em cima e à esquerda (devolvido na margem) guarda o contorno da claquete (o anel de 1 px fora da
-   caixa, `--claquete-borda`), que a coluna que rola cortava */
-.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding: 2px max(0px, calc(10px - var(--coluna-barra, 0px))) 4px 2px; margin: -2px calc(-1 * max(10px, var(--coluna-barra, 0px))) 0 -2px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+   #414: o recuo de 3 px em cima e à esquerda (devolvido na margem) guarda o contorno da claquete (o anel fora da caixa: a
+   `--claquete-borda`, de 1 px, e o `--px-contorno-3` do Retrô), que a coluna que rola cortava */
+.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding: 3px max(0px, calc(10px - var(--coluna-barra, 0px))) 4px 3px; margin: -3px calc(-1 * max(10px, var(--coluna-barra, 0px))) 0 -3px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 /* #414: a barra não fica sempre à vista: transparente até o mouse passar por cima (quando se rola) ou o foco entrar */
 .lado:hover, .lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
 /* #331: a altura que cabe de onde a lateral começa até o pé (o `useColunaQueCabe`, a peça do Montar a pauta); a reserva
@@ -1750,7 +1756,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .estatisticas .cx-card { align-items: center; }
 .estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; padding: 0; border: 0; }
 .estatisticas .cx-pe > span { display: block; padding: 0; border: 0; }
-.estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--ultra); }
+.estatisticas .cx-card.n2 b, .estatisticas .cx-card.n3 b { color: var(--titulo-de-secao); }
 .estatisticas .dir { margin-left: auto; border-left: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
 .pagina.editor .mesa { padding-bottom: 60px; }
 @media (max-width: 900px) { .estatisticas .dir { display: none; } }
@@ -2167,7 +2173,8 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .dia-sem { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .dia-num { position: relative; font: 400 28px/1 var(--serifa); font-variant-numeric: tabular-nums; }
 .dia-rel { font: 500 16px/1 var(--sans); color: var(--tinta3); display: inline-block; }
-.coluna.hoje .dia-rel, .coluna.hoje .dia-sem, .coluna.hoje .dia-num { color: var(--ultra); }
+.coluna.hoje .dia-num { color: var(--ultra); }
+.coluna.hoje :is(.dia-rel, .dia-sem) { color: var(--titulo-de-secao); }
 .coluna-corpo { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); min-height: 520px; }
 .coluna.hoje .coluna-corpo { background: color-mix(in srgb, var(--ultra) 5%, var(--mesa)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 28%, transparent); }
 .coluna.fim-de-semana .coluna-corpo { background: color-mix(in srgb, var(--tinta) 2%, var(--mesa)); }
@@ -4034,6 +4041,8 @@ html.com-cursor-meu { min-height: 100%; }
 @media (pointer: coarse) {
   .botao-icone.pequeno { width: 44px; height: 44px; }
   .botao-texto { min-width: 44px; min-height: 44px; }
+  /* o texto mais curto que a área fica na coluna em que começa */
+  .botao-de-incluir { text-align: start; }
   .botao { min-height: 44px; }
   .menu-de-contexto.folha-de-baixo .menu-grade .menu-item { min-height: 44px; }
   .cfg-ajuda > button { position: relative; }

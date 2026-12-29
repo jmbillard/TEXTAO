@@ -346,6 +346,20 @@ describe('recomeçar a demonstração (#428)', () => {
     deNovo.ws.close();
   }, 60_000);
 
+  it('com um roteiro aberto em outra janela, a sala fecha antes do banco, e o servidor segue de pé', async () => {
+    const caiu: Error[] = [];
+    const ouvir = (e: Error) => void caiu.push(e);
+    process.on('uncaughtException', ouvir);
+    onTestFinished(() => void process.off('uncaughtException', ouvir));
+    const cookie = `promeiro_sessao=${inst.sessoes.abrir(HELENA, MARCA_DA_DEMO)}`;
+    const folha = new WebSocket(`${base.replace('http', 'ws')}/api/colab/demo-casa-do-lago`, { headers: { cookie, origin: base } });
+    await new Promise((ok, falha) => (folha.on('message', ok), folha.on('error', falha)));
+    await inst.recomecar();
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(caiu).toEqual([]);
+    expect((await fetch(`${base}/api/eu`, { headers: { cookie } })).status).toBe(200);
+  }, 60_000);
+
   it('reiniciar não recomeça: o banco que já existe segue de onde parou', async () => {
     expect((await como(inst, MARINA)('/api/roteiros-escritos', 'POST', { id: 'fica-depois-de-reiniciar', titulo: 'Fica' })).status).toBe(201);
     await new Promise<void>((ok) => servidor.close(() => ok()));

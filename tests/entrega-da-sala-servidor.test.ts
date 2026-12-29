@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { WebSocket as WS } from 'ws';
 import * as Y from 'yjs';
 // @ts-expect-error módulo .mjs do servidor, sem tipos
@@ -655,6 +655,31 @@ describe('a aba aberta antes de a troca ter número', () => {
     antiga.provedor.disconnectBc();
     expect(await noServidor('antiga-na-sala')).toBe('A VERSÃO NOVA');
   });
+});
+
+describe('o desligar do servidor com a folha aberta', () => {
+  it('a sala grava o que falta e fecha antes do banco', async () => {
+    const caiu: Error[] = [];
+    const ouvir = (e: Error) => void caiu.push(e);
+    process.on('uncaughtException', ouvir);
+    onTestFinished(() => void process.off('uncaughtException', ouvir));
+    const banco = join(pasta, 'desligar.db');
+    await subirOServidor(banco);
+    await salvar('aberta-no-desligar', 'DA PRIMEIRA');
+    const s = await entrar('aberta-no-desligar');
+    escrever(s, 'DA PRIMEIRA');
+    await espera(1800);
+    escrever(s, 'O QUE FALTAVA');
+    await espera(100);
+    await app.fechar();
+    rede = false;
+    db.close();
+    await sair(s);
+    expect(caiu).toEqual([]);
+    await subirOServidor(banco);
+    rede = true;
+    expect(await noServidor('aberta-no-desligar')).toBe('DA PRIMEIRA|O QUE FALTAVA');
+  }, 30_000);
 });
 
 describe('sem o documento guardado, mas sem troca: o texto de quem saiu sem rede não some', () => {

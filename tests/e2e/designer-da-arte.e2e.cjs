@@ -107,7 +107,7 @@ async function esperarNoCard(p, painel, nome, esta, onde) {
 
 /** O balão da arte: abre e marca (ou desmarca) a pessoa. O balão aberto de outra arte fecha antes. */
 async function alternarNaArte(p, painel, arte, nome) {
-  const balao = p.locator('.pa-balao-da-arte');
+  const balao = p.locator('.pa-balao-da-arte:not([inert])');
   const botao = linha(painel, arte).locator('button.pa-bolinhas-da-arte');
   if ((await balao.count()) && (await botao.getAttribute('aria-expanded')) !== 'true') {
     await p.keyboard.press('Escape');

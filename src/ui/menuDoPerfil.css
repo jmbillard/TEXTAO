@@ -11,6 +11,12 @@
 .perfil-link:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 /* a novidade nas Pessoas: a bolinha de estado padrão (.ponto.tem, a laranja do "tem algo esperando", #176) */
 .perfil-link .perfil-ponto { flex: none; }
-/* na demonstração (#577), o Recomeçar e o Sair no fim do menu */
-.menu-perfil-pe { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
-@media (max-width: 600px) { .perfil-link { min-height: 44px; } }
+/* na demonstração (#577), o Recomeçar, a confirmação dele e o Sair no fim do menu, na coluna do texto das linhas com ícone */
+.menu-perfil-pe { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 10px 0 0 34px; border-top: 1px solid var(--regua); }
+.menu-perfil-pe .botao-texto { text-align: start; }
+@media (max-width: 600px), (pointer: coarse) { .perfil-link { min-height: 44px; } }
+/* o Tema no toque: 44 px por opção, com o vão entre elas e o de cima e de baixo; a pastilha escolhida continua de 30 */
+@media (pointer: coarse) {
+  .perfil-painel .segmento button { position: relative; min-width: 42px; justify-content: center; }
+  .perfil-painel .segmento button::after { content: ''; position: absolute; inset: -7px -1px; }
+}
