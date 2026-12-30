@@ -11,6 +11,8 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoes } from '../servidor/producoes.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarFilmeDoAnexo } from '../servidor/filme-do-anexo.mjs';
 
 /* #283: o card de atração da sessão (o do IBMS) com o card do filme anexado no Trello mostra o pôster desse filme. O
    PROMeiro lê o anexo na leitura do card que o card aberto já faz (o id ou o shortLink do card do filme), acha o filme
@@ -149,5 +151,34 @@ describe('o card de filme com vários filmes (#283)', () => {
     expect(producoes.uma('p-semana').filmeId).toBe('recFlores01');
     producoes.dosCardsDeFilme([{ producao: { ...doCard, variosFilmes: true }, criar: false }], agora);
     expect(producoes.uma('p-semana')).toMatchObject({ filmeId: null, filmeTitulo: null });
+  });
+});
+
+describe('o filme pela grade segue a ordem da atração (#648)', () => {
+  const DIA_NO_AR = '2026-12-26';
+  const grade = ['Sessão Escolhida', 'Sessão do Roteiro', 'Sessão da Claquete'].map((sessao) => ({ sessao, dia: DIA_NO_AR, filme: { id: `rec ${sessao}`, titulo: `Filme da ${sessao}` } }));
+
+  /** O título do filme ligado pela grade à Produção com esta escolhida e este Roteiro, ou null. */
+  async function ligado(escolhida: string | null, programa: string) {
+    let titulo: string | null = null;
+    const producoes = {
+      uma: () => ({ atracao: escolhida, claquete: 'SESSÃO INVENTADA 26/12', exibicaoEm: null }),
+      roteiroDe: () => ({ meta: { programa, dataExibicao: DIA_NO_AR } }),
+      ligarOFilme: (_id: string, filme: { titulo: string }) => !!(titulo = filme.titulo),
+      desligarOFilme: () => false,
+    };
+    const trello = () => ({ exibicoesDoDia: async () => grade, atracaoDaClaquete: async () => 'Sessão da Claquete' });
+    await criarFilmeDoAnexo({ producoes, trello }).pelaGrade('p', new Date('2026-12-20T12:00:00Z'));
+    return titulo;
+  }
+
+  it('a escolhida no card, depois a do Roteiro, depois a da claquete', async () => {
+    expect(await ligado('Sessão Escolhida', 'Sessão do Roteiro')).toBe('Filme da Sessão Escolhida');
+    expect(await ligado(null, 'Sessão do Roteiro')).toBe('Filme da Sessão do Roteiro');
+    expect(await ligado(null, '')).toBe('Filme da Sessão da Claquete');
+  });
+
+  it('a atração desligada vale: não liga o filme pelo Roteiro nem pela claquete', async () => {
+    expect(await ligado('', 'Sessão do Roteiro')).toBeNull();
   });
 });

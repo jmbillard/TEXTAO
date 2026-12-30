@@ -91,7 +91,7 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
   }
 
   /**
-   * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete; sem
+   * O filme pela grade (#324): a atração do card (a escolhida, a do Roteiro, a da claquete; #648) e o dia (o da claquete; sem
    * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O ano da claquete é o da exibição gravada
    * no mesmo dia e mês; sem ela, conta de hoje. O filme do anexo e o escolhido à mão no card (#441) mandam; o da grade
    * que deixou de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
@@ -106,7 +106,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
       const meta = producoes.roteiroDe?.(id)?.meta ?? {};
       const gravada = diaNoAr(p.exibicaoEm) ?? '';
       const dia = exibicaoPelaClaquete(String(p.claquete ?? ''), gravada, hoje) || String(meta.dataExibicao ?? '').slice(0, 10) || gravada;
-      const atracao = String(meta.programa ?? '').trim() || String(p.atracao ?? '').trim() || (await t.atracaoDaClaquete?.(String(p.claquete ?? ''))) || '';
+      // a escolhida vazia é a atração desligada, e vale
+      const atracao = String(p.atracao ?? (String(meta.programa ?? '').trim() || (await t.atracaoDaClaquete?.(String(p.claquete ?? ''))) || '')).trim();
       if (!dia || !atracao) return false;
       const exibicoes = await t.exibicoesDoDia(dia);
       if (!exibicoes) return false;
