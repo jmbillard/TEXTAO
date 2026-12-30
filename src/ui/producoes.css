@@ -295,6 +295,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes-grade .pa-titulos-linha { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: end; }
 .pa-artes-grade .pa-titulo-cx { grid-column: 3; width: auto; min-width: 26px; margin: 0; justify-content: center; }
 .pa-artes-grade .pa-titulo-ia { grid-column: 4; width: auto; min-width: 28px; justify-content: center; }
+/* a CPX e a I.A. separadas: o mesmo recuo no título e no valor, que continuam centrados um sobre o outro */
+.pa-artes-grade :is(.pa-titulo-ia, li.pa-arte > .pa-ia) { margin-left: 14px; }
 .pa-artes-grade .pa-titulo-vaga { grid-column: 5; width: 28px; }
 .pa-artes-grade .pa-titulo-texto { display: inline; }
 .pa-artes-grade .pa-titulo-icone { display: none !important; }

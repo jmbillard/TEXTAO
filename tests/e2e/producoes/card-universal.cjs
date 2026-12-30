@@ -127,7 +127,7 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
   const campo = painel.locator('.cu-descricao-texto[contenteditable="true"]');
   if (funcao === 'designer') {
     assert.equal(await painel.locator('[data-secao="descricao"]').count(), 0, `${nome}: vazia, sem o bloco`);
-    const mais = painel.getByRole('button', { name: '+ descrição' });
+    const mais = painel.getByRole('button', { name: 'Adicionar descrição' });
     await mais.scrollIntoViewIfNeeded();
     await capturar('descricao-vazia');
     // 19/12/2026: abrir a descrição e sair sem escrever (só espaços também) não deixa o bloco vazio no card
@@ -191,7 +191,7 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     await p.mouse.click(cabecaDoCard.x + 4, cabecaDoCard.y + cabecaDoCard.height - 4);
     await painel.locator('[data-secao="descricao"]').waitFor({ state: 'detached', timeout: 5000 });
     // de volta, para o editor achar a descrição
-    await painel.getByRole('button', { name: '+ descrição' }).click();
+    await painel.getByRole('button', { name: 'Adicionar descrição' }).click();
     await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
     await p.keyboard.type('Atenção ao **logo novo** ');
     await p.keyboard.press('Enter');
@@ -474,15 +474,15 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
           const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
           const maisArte = painel.getByRole('button', { name: '+ arte' });
-          for (const rotulo of ['+ descrição', '+ arte', '+ alteração']) assert.equal(await sublinhado(painel.getByRole('button', { name: rotulo })), 'none', `${rotulo} sem sublinhado`);
+          for (const rotulo of ['Adicionar descrição', '+ arte', '+ alteração']) assert.equal(await sublinhado(painel.getByRole('button', { name: rotulo })), 'none', `${rotulo} sem sublinhado`);
           await maisArte.hover();
           assert.equal(await sublinhado(maisArte), 'underline', 'o sublinhado no hover');
           await p.mouse.move(2, 2);
           assert.equal(await sublinhado(maisArte), 'none');
-          await painel.getByRole('button', { name: '+ descrição' }).focus();
+          await painel.getByRole('button', { name: 'Adicionar descrição' }).focus();
           await p.keyboard.press('Tab');
           await p.keyboard.press('Shift+Tab');
-          const foco = await painel.getByRole('button', { name: '+ descrição' }).evaluate((e) => ({ foco: e.matches(':focus-visible'), contorno: getComputedStyle(e).outlineStyle, linha: getComputedStyle(e).textDecorationLine }));
+          const foco = await painel.getByRole('button', { name: 'Adicionar descrição' }).evaluate((e) => ({ foco: e.matches(':focus-visible'), contorno: getComputedStyle(e).outlineStyle, linha: getComputedStyle(e).textDecorationLine }));
           assert.deepEqual(foco, { foco: true, contorno: 'solid', linha: 'underline' }, 'o foco do teclado à vista, com o sublinhado');
           await painel.locator('.cu-convite').getByRole('button', { name: 'Ligar a atração' }).click();
           await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('festa');

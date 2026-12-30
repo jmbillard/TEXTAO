@@ -72,7 +72,7 @@ import { ValorDoSeletor } from './ValorDoSeletor';
 import { SeloDaPraca } from './SeloDaPraca';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
@@ -1188,12 +1188,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
        logo acima do texto do roteiro (#471, o `blocoDaDescricao`) */
     descricao: () =>
       !temDescricao && podeAlteracao ? (
-        // #260: o "+ descrição" na coluna do conteúdo, como o "+ arte" e o "+ alteração"
+        // o convite com a cara do título de uma seção (o ícone, o nome e o "+" no lugar da seta)
         <div className="cu-mais-descricao">
-          <span aria-hidden="true" />
-          <BotaoDeIncluir onClick={comecarDescricao}>
-            + descrição
-          </BotaoDeIncluir>
+          <button type="button" className="cu-descricao-titulo" onClick={comecarDescricao} aria-label="Adicionar descrição" title="Adicionar descrição">
+            <Icone nome="texto" tam={16} traco={1.8} />
+            Descrição
+            <Icone nome="mais" tam={14} traco={2} />
+          </button>
         </div>
       ) : null,
   };
@@ -1602,11 +1603,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </div>
             )}
           </div>
-          {/* a ficha na cabeça: as Campanhas (some ao rolar), os Designers e o PRAZO (ficam) */}
+          {/* a ficha na cabeça: as Campanhas (some ao rolar), os Designers e o PRAZO (ficam). Com a ficha ao lado do título, a linha das Campanhas fica na altura do Status */}
           <dl className="cu-ficha cu-cab-ficha">
             {/* #260: o vazio é só o "+" para quem liga; para quem só lê, a linha vazia some */}
             {(podeCampanhas || campanhasDoCard.length > 0) && (
-              <div className="cu-some">
+              <div className="cu-some cu-par-campanhas">
                 <div>
                   <div className="cu-par">
                     <RotuloDaFicha id="pa-rotulo-campanhas" icone="megafone">Campanhas</RotuloDaFicha>
@@ -1785,10 +1786,10 @@ const diasEscritos = (dias: readonly string[]) => trechosDosDias(dias).map((t) =
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
-/** #459 e #501: o rótulo da ficha da cabeça: o nome; no celular, só o ícone (o nome fica para o leitor de tela). */
+/** #459 e #501: o rótulo da ficha da cabeça: só o ícone (o nome fica no title e para o leitor de tela). */
 function RotuloDaFicha({ id, icone, children }: { id?: string; icone: NomeIcone; children: string }) {
   return (
-    <dt id={id}>
+    <dt id={id} title={children}>
       <Icone nome={icone} tam={16} traco={1.8} />
       <span className="cu-dt-nome">{children}</span>
     </dt>

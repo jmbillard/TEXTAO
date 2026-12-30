@@ -262,7 +262,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await semRolagemDeLado(cel.p, `celular ${nome} com o card aberto`);
     // F8: no toque, os alvos do card aberto têm 44 px (a margem negativa guarda a altura das linhas)
     const alturaAntes = await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0);
-    for (const [seletor, o] of [['.cdc-acao', 'o copiar, o lápis e o "+" dos caminhos'], ['.cu-rotulo h3 button', 'o título da seção'], ['.botao-de-incluir', 'o "+ descrição", o "+ arte" e o "+ alteração"']]) {
+    for (const [seletor, o] of [['.cdc-acao', 'o copiar, o lápis e o "+" dos caminhos'], ['.cu-rotulo h3 button', 'o título da seção'], ['.botao-de-incluir', 'o "+ arte" e o "+ alteração"'], ['button.cu-descricao-titulo', 'o "Descrição +"']]) {
       const caixas = await painel.locator(seletor).evaluateAll((es) => es.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }));
       assert.ok(caixas.length > 0 && caixas.every(([w, h]) => w >= DEDO && h >= DEDO), `celular ${nome}: ${o} com 44px (${JSON.stringify(caixas)})`);
     }
@@ -997,7 +997,7 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   const valores = xs.filter((x) => x !== null);
   assert.ok(Math.max(...valores) - Math.min(...valores) <= 3.5, `${nome}: os valores da ficha no mesmo x (${xs})`);
   // a Descrição alinhada com o conteúdo das outras seções
-  const desc = painel.locator('.cu-secao[data-secao="descricao"] .cu-descricao-texto, .cu-mais-descricao .botao-texto').first();
+  const desc = painel.locator('.cu-secao[data-secao="descricao"] .cu-descricao-texto, .cu-mais-descricao button').first();
   if (await desc.count()) {
     const x = (await desc.boundingBox()).x;
     const corpo = (await painel.locator(':is(.cu-lado-rola, .cu-rola) > .cu-secao:not([data-secao="descricao"]):not([data-secao="texto"]):not(.fechada) > .cu-corpo').first().boundingBox()).x;

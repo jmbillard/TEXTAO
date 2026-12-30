@@ -356,7 +356,7 @@ async function principal() {
     // 2. a arte marcada no checklist do Trello (o Trello de mentira também a guarda: a leitura do card concorda)
     itens[0].state = 'complete';
     // a Lia escreve na Descrição do card aberto enquanto o aviso chega
-    await dialogo.getByRole('button', { name: '+ descrição' }).click();
+    await dialogo.getByRole('button', { name: 'Adicionar descrição' }).click();
     const descricao = dialogo.getByRole('textbox', { name: 'Descrição' });
     await descricao.waitFor();
     await descricao.pressSequentially('Rascunho da Lia', { delay: 20 });

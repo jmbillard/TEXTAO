@@ -411,8 +411,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* a Descrição (#253): o micro editor, em markdown; vazia, só o "+ descrição" discreto */
 /* #260: o "+ descrição" na coluna do conteúdo (a grade das seções), como o "+ arte" e o "+ alteração" */
 .cu-mais-descricao { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 0 2px; }
-.cu-mais-descricao > span { display: none; }
-.cu-mais-descricao .botao-texto { justify-self: start; }
 .cu-descricao-texto { font: 400 14.5px/1.55 var(--sans); color: var(--tinta); outline: none; overflow-wrap: anywhere; }
 /* a caixa fica na coluna, alinhada com as outras seções (nada vaza): o recuo é por dentro */
 .cu-descricao { min-width: 0; max-width: 100%; }
@@ -552,7 +550,12 @@ button.cu-titulo:hover { background: var(--neutro); }
 :root[data-theme='dark'] .cu-descricao-destaque { --tinge: 12%; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-descricao-destaque { --tinge: 12%; } }
 .cu-descricao-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+/* o convite da Descrição vazia, com a cara do título das seções (o do Design) */
+.cu-descricao-titulo { display: inline-flex; align-items: center; justify-self: start; gap: 4px; margin: 0; padding: 4px 0; border: 0; background: none; font: 600 14.5px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--titulo-de-secao); }
 .cu-descricao-cabeca h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta2); }
+button.cu-descricao-titulo { cursor: pointer; border-radius: 6px; }
+button.cu-descricao-titulo:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+button.cu-descricao-titulo:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cu-descricao-editar { margin: -4px -8px -4px 0; color: var(--tinta2); }
 .cu-descricao-destaque .cu-descricao-texto { font: 450 16.5px/1.55 var(--sans); }
 .cu-descricao-destaque .cu-descricao-texto b, .cu-descricao-destaque .cu-descricao-texto strong { font-weight: 650; }
@@ -577,7 +580,6 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-colunas.com-texto .cu-lado > .cu-secao-ficha { border-top: 0; padding-top: 10px; }
   .cu-colunas.com-texto .cu-ficha { grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; }
   .cu-colunas.com-texto .cu-mais-descricao { grid-template-columns: minmax(0, 1fr); }
-  .cu-colunas.com-texto .cu-mais-descricao > span { display: none; }
   /* o texto cabe na janela: a rolagem é dele (dentro do raio), e a linha do tempo vem embaixo */
   .cu-colunas.com-texto .cu-texto-caixa { max-height: max(320px, calc(100vh - 360px)); }
   .cu-colunas.com-texto .cu-texto > .cu-tempo { margin-top: 0; }
@@ -643,11 +645,20 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-filme .pa-menu-filme { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
 /* a ficha da cabeça: Campanhas (some), Designers e PRAZO (ficam) */
 .cu-cab-ficha.cu-ficha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
-.cu-par { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; align-items: start; min-width: 0; }
+.cu-par { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 12px; align-items: start; min-width: 0; }
 .cu-cab-ficha .cu-par dt { display: flex; align-items: center; min-height: 30px; margin: 0; padding: 0; }
 .cu-cab-ficha .cu-par dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 30px; }
-/* #459 e #501: o ícone do rótulo da ficha só aparece no celular (no lugar do nome) */
-.cu-cab-ficha .cu-par dt > svg { display: none; }
+/* #459 e #501: o rótulo da ficha é só o ícone; o nome fica para o leitor de tela */
+.cu-cab-ficha .cu-par dt > svg { display: block; color: var(--tinta3); }
+.cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* com a ficha ao lado do título, a linha das Campanhas fica na altura do Status, e os Designers continuam na do título */
+@media (min-width: 1200px) {
+  .cu-area > .cu-cabeca { grid-template-rows: auto 1fr; }
+  .cu-area > .cu-cabeca > .cu-cab-sobre { grid-column: 1; }
+  .cu-cab-sobre .cu-sobre { padding-block: 4px; }
+  .cu-area > .cu-cabeca > .cu-cab-ficha:has(.cu-par-campanhas) { grid-row: 1 / span 2; }
+  .cu-par-campanhas { margin-bottom: -2px; }
+}
 /* praça e prazo: uma linha (o .cu-linha, sem a margem de cima); o prazo com o calendário colado na data */
 .cu-cab-ficha .cu-linha-prazo { margin: 0 0 0 -16px; min-height: 30px; }
 .prod-prazo.na-ficha { display: inline-flex; align-items: center; }
@@ -745,12 +756,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-area.encolhida > .cu-cabeca > .cu-cab-id { grid-column: 1; }
   .cu-cab-botoes { gap: 4px; }
   .cu-cab-botoes .card-aberto-fechar { margin: 0 -10px 0 0; }
-  .cu-par { grid-template-columns: 104px minmax(0, 1fr); }
   .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 36px; }
-  /* #459 e #501: no celular, a ficha com o ícone no lugar do nome do rótulo */
-  .cu-cab-ficha .cu-par { grid-template-columns: 18px minmax(0, 1fr); column-gap: 12px; }
-  .cu-cab-ficha .cu-par dt > svg { display: block; color: var(--tinta3); }
-  .cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cu-corpo-do-card { display: block; padding: 0; }
   .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 30px; scroll-padding-block: 6px 30px; transition: padding-top var(--dura) var(--suave); }
   .cu-rola > section.cu-secao[data-secao='texto'], .cu-rola > section.cu-secao:first-child { border-top: 0; padding-top: 0; }
@@ -779,10 +785,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   /* encolhida, sem a linha do Status, os botões descem para a linha do título */
   .cu-area.encolhida > .cu-cabeca > .cu-cab-botoes { grid-row: 1 / span 2; }
   .cu-area > .cu-cabeca > .cu-cab-ficha { grid-column: 2 / -1; grid-row: 2; padding-top: 0; }
-  .cu-cab-ficha .cu-par { grid-template-columns: 18px minmax(0, 1fr); column-gap: 12px; }
   .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 26px; }
-  .cu-cab-ficha .cu-par dt > svg { display: block; color: var(--tinta3); }
-  .cu-cab-ficha .cu-par dt > .cu-dt-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cu-corpo-do-card { padding-left: 20px; }
   .cu-corpo-do-card.uma > .cu-lado-rola { padding-left: 20px; }
   .card-aberto .cu:has(> .cu-area) > .cu-pe { padding-block: 8px; }
@@ -809,6 +812,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .card-aberto .cu-rotulo h3 :is(button, .lt-sem-abrir) { min-height: 44px; margin-block: -9px; }
   /* o texto encostado na borda: centrado nos 44 px, o "+ arte" (o mais curto) saía da linha do "+ alteração" */
   .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; text-align: left; }
+  .card-aberto button.cu-descricao-titulo { min-height: 44px; margin-block: -8px; }
   /* z-index: o riscado da feita, por cima do texto, não come a borda da área */
   :is(.card-aberto, .artes-da-revisao) .pa-arte button.b { position: relative; z-index: 1; }
   :is(.card-aberto, .artes-da-revisao) .pa-arte button.b::after { content: ''; position: absolute; inset: -13px; }
@@ -836,6 +840,8 @@ button.cu-titulo:hover { background: var(--neutro); }
   /* a pessoa, o "+" e o × de tirar da campanha: as linhas da ficha de 40 em 40 px, com a área de 44 no vão entre elas. A
      da campanha cresce para cima, onde só há o vão da atração, e a da pessoa, para os dois lados */
   .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 36px; }
+  /* o "+" à mesma distância da campanha e do último designer */
+  .cu-ficha .campanhas.todas:not(:empty) + .cu-mais { margin-left: -12px; }
   .card-aberto .cu-ficha :is(.cu-pessoas, .campanhas-do-card) > .cu-mais, .card-aberto .cu-pessoa { position: relative; }
   .card-aberto .cu-pessoa::after, .card-aberto .cu-ficha .cu-mais::after, .card-aberto .campanha-tirar::after { content: ''; position: absolute; top: 50%; right: 0; left: 0; height: 44px; margin-top: -22px; }
   .card-aberto .cu-ficha .cu-mais::after { right: auto; left: -4px; width: 44px; }
