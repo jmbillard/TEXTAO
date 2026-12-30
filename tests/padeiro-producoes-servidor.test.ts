@@ -115,7 +115,7 @@ async function preparado() {
   return { db, app, registros, teable, trello: t, padeiro, chefe, cadastrar, ligar, revogar, daAna, daClaquete };
 }
 
-type DoPadeiro = { claq: string; red: string; ed: string; card: string; at: string | null; fim: boolean; atr: string; fil: boolean; praca: string; producao: string; etapa: string; artes: { feitas: string[]; aFazer: string[] }; designers: string[]; comVoce: boolean };
+type DoPadeiro = { claq: string; red: string; ed: string; card: string; at: string | null; fim: boolean; atr: string; filmeTitulo: string; fil: boolean; praca: string; producao: string; etapa: string; artes: { feitas: string[]; aFazer: string[] }; designers: string[]; comVoce: boolean };
 
 describe('o Padeiro: a lista das Produções para o grupo NO TRELLO', () => {
   const ler = async (padeiro: (c: string, i?: RequestInit & { chave?: string }) => Promise<Response>, chave?: string) => {
@@ -145,7 +145,19 @@ describe('o Padeiro: a lista das Produções para o grupo NO TRELLO', () => {
     const { padeiro, daAna } = await preparado();
     const { chave } = await daAna();
     const filme = (await ler(padeiro, chave)).corpo.trello!.find((c) => c.claq.startsWith('Filme da Tarde'))!;
-    expect(filme).toMatchObject({ fil: true, atr: 'Filme da Tarde', card: '', fim: false });
+    expect(filme).toMatchObject({ fil: true, atr: 'Filme da Tarde', filmeTitulo: 'Filme da Tarde', card: '', fim: false });
+  });
+
+  it('o título do filme vai em `filmeTitulo`, na lista e na Produção, mesmo quando `atr` é outra coisa; vazio sem filme (#648)', async () => {
+    const { padeiro, daAna, db, daClaquete } = await preparado();
+    const { chave } = await daAna();
+    const { id } = await daClaquete('Filme da Tarde');
+    db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('Sessão Inventada', id);
+    const lista = (await ler(padeiro, chave)).corpo.trello!;
+    expect(lista.find((c) => c.producao === id)).toMatchObject({ atr: 'Sessão Inventada', filmeTitulo: 'Filme da Tarde' });
+    expect(lista[0]).toMatchObject({ fil: false, filmeTitulo: '' });
+    const ler1 = async (p: string) => ((await (await padeiro(`/api/padeiro/producoes/${p}`, { chave })).json()) as { producao: { filmeTitulo: string } }).producao.filmeTitulo;
+    expect([await ler1(id), await ler1(lista[0].producao)]).toEqual(['Filme da Tarde', '']);
   });
 
   it('as artes de cada Produção (o checklist: feitas e a fazer) vão num campo a mais, que o Padeiro de antes ignora', async () => {

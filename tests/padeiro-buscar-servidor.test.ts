@@ -177,7 +177,8 @@ describe('o Padeiro: o índice do buscar vindo do PROMeiro', () => {
     expect(show).not.toHaveProperty('fim');
     expect(show).not.toHaveProperty('fil');
     expect(Math.abs(Date.parse(String(show.at)) - Date.now() + DIA)).toBeLessThan(60_000);
-    expect(filme).toMatchObject({ claq: 'Filme da Tarde 21/12', atr: 'Filme da Tarde', fil: true });
+    expect(filme).toMatchObject({ claq: 'Filme da Tarde 21/12', atr: 'Filme da Tarde', filmeTitulo: 'Filme da Tarde', fil: true });
+    expect(show).not.toHaveProperty('filmeTitulo');
     expect(filme).not.toHaveProperty('card');
     expect(festa).toMatchObject({ card: card(2), des: 'Caio Prates' });
     expect(festa).not.toHaveProperty('red');

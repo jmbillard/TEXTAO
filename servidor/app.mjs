@@ -10366,7 +10366,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * A Produção como a janela do After mostra (#146): a praça e a etapa, a claquete, a versão da chamada só como o código
+   * A Produção como a janela do After mostra (#146): a praça e a etapa, a claquete, o título do filme, a versão da chamada só como o código
    * (a do card da tela de produções), o "pronto para abrir", os designers (e se o da chave está entre eles) e as artes
    * (`producoes.naJanela`), cada uma com o fogo da complexidade (fogoDasArtes: o do Roteiro ligado ou, sem ele, o da
    * Produção; BAIXA sem marca), se está feita e quem marcou, e a contagem. null sem a Produção (ou arquivada).
@@ -10388,6 +10388,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       praca: p.praca,
       etapa: p.etapa,
       claquete: p.claquete,
+      filmeTitulo: p.filmeTitulo ?? '',
       versao: codigoDasVersoes(card?.versoesDaChamada?.lista ?? []),
       ...prontoParaAbrir(
         { atracao: card?.atracao ?? '', filme: p.filmeId, ehFilme, daPrevia: !!card?.daPrevia },

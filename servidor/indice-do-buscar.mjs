@@ -159,6 +159,7 @@ export function doTrello(lista, cadastro = []) {
         des: (c.designers ?? []).map(texto).filter(Boolean).join(', '),
         fim: !!c.fim,
         fil: !!c.fil,
+        filmeTitulo: texto(c.filmeTitulo),
         producao: texto(c.producao),
       }),
     );
