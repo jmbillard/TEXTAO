@@ -1582,3 +1582,29 @@ describe('a atração do card é achada pela ficha do cadastro, não pelo nome q
     expect(c.noTeable()).toMatchObject({ atracao: 'Marina', redator: 'Lia Prado', card_ID: 'cardNovo' });
   });
 });
+
+describe('o envio que se completa e a linha da produção da arte (#648)', () => {
+  const CARD = 'cardPelaMetade';
+  /** Completa o card que nasceu num envio que parou, com a resposta dada à pergunta "este card já tem linha?". */
+  async function completar(jaTemLinha: () => unknown[]) {
+    const { buscar, pedidos } = falsos();
+    const { consultar } = banco();
+    const t = criarTrello(ENV, { buscar, consultar: async (sql: string, params: unknown[]) => (sql.includes('AS "inteira"') ? jaTemLinha() : consultar(sql, params)) });
+    const r = await t.enviar({ meta, doc: DOC, artes: ['SÁBADO'], texto: 'x', original: null, completar: { id: CARD, url: `https://trello.com/c/${CARD}`, em: '2026-11-19T12:00:00.000Z' } });
+    return { r, criadas: pedidos.filter((p) => p.metodo === 'POST' && p.url.host === 'teable:3000').length };
+  }
+
+  it('sem saber se o card já tem linha, não cria outra e avisa sem o erro cru', async () => {
+    const { r, criadas } = await completar(() => {
+      throw new Error('connect ECONNREFUSED 10.0.0.9:5432');
+    });
+    expect(criadas).toBe(0);
+    expect(r.card.id).toBe(CARD);
+    expect(r.avisos).toEqual(['registrar na produção da arte: o banco de dados não respondeu, fale com o administrador']);
+  });
+
+  it('com a leitura feita, cria a linha que falta e não repete a que existe', async () => {
+    expect(await completar(() => [])).toMatchObject({ criadas: 1, r: { avisos: [] } });
+    expect(await completar(() => [{ __id: 'recLinha', claquete: meta.claquete, card_ID: CARD }])).toMatchObject({ criadas: 0, r: { avisos: [] } });
+  });
+});

@@ -934,9 +934,8 @@ export function criarTrello(env, deps = {}) {
     // o card já está completo: a data de entrada e a linha da produção da arte fecham o envio
     const entrada = r.completar?.em ?? agora.toISOString();
     const entrou = tentar('marcar a data de entrada', () => campoVazio(card.id, c.campos.entrada, { value: { date: entrada } }));
-    const jaNaProducao = !!jaTem && !!(await tentar('conferir a produção da arte', () => producaoDosCards([card.id])))?.length;
     await tentar('registrar na produção da arte', async () =>
-      jaNaProducao ? null : teableCriar(c.teable.producao, {
+      jaTem && (await jaNaProducao(card.id)) ? null : teableCriar(c.teable.producao, {
         claquete,
         artes_quantidade: artes.length,
         artes: artes.join(' | '),
@@ -1484,6 +1483,16 @@ export function criarTrello(env, deps = {}) {
         const lida = linhaDaCarga(l);
         return { ...lida, filme: !!lida.filme, inteira: l.inteira && typeof l.inteira === 'object' ? l.inteira : null };
       });
+  }
+
+  /** O card já tem linha na produção da arte? Sem a resposta, lança (#648): quem ia criar a linha poderia repeti-la. */
+  async function jaNaProducao(card) {
+    try {
+      return !!(await producaoDosCards([card]))?.length;
+    } catch (e) {
+      console.warn(`[trello] não li a linha do card ${card} na produção da arte: ${e instanceof Error ? e.message : e}`);
+      throw new Error('o banco de dados não respondeu, fale com o administrador');
+    }
   }
 
   /* ---------- apagar uma duplicada (#67): escritas no Trello, sem ler nada dele ---------- */
