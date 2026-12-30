@@ -1043,10 +1043,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const busca = new URL(req.url, 'http://x').searchParams;
     const pagina = /^\d{1,5}$/.test(busca.get('pagina') ?? '') ? Math.max(1, Number(busca.get('pagina'))) : 1;
-    // as Produções pela atração do Roteiro ou pela key da claquete, com as keys destas fichas
-    const programas = lido.atracoes.map((a) => ({ nome: a.nome, chaves: a.keys.map((k) => k.key) }));
     const artes = acervo.ligado ? await acervo.totaisPorFicha().catch((e) => (console.warn(`[correcoes] não li o acervo: ${e instanceof Error ? e.message : e}`), null)) : null;
-    const contas = { artes, producoes: producoes.porAtracao(criarAtracaoDaProducao({ programas: () => programas, pracas: () => pracas }).comoAgora()), regras: regrasDaAtracao.porAtracao() };
+    const contas = { artes, producoes: producoes.porAtracao(atracaoDaProducao.comoAgora()), regras: regrasDaAtracao.porAtracao() };
     // ?busca= (#277): só os grupos com uma ficha que casa
     return json(res, 200, atracoesParecidas.grupos(fichas, contas, pagina, termoDaBusca(busca.get('busca'))));
   }

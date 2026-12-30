@@ -115,6 +115,18 @@ describe('as atrações parecidas', () => {
     expect(fichas.find((f) => f.id === 'recAtr4')).toMatchObject({ artes: 0, producoes: 0, regras: 0 });
   });
 
+  it('a Produção conta na atração escolhida no card, mesmo arquivada; a desligada, a apagada e o filme não contam (#648)', async () => {
+    const { chefe, db } = await comServidor();
+    const producao = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, atracao, filme_titulo, arquivada, apagada, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entrada', ?, ?, ?, ?, '2026-11-20', '2026-11-20')");
+    producao.run('p-escolhida', 'A Clinica 22/11', 'Clinica', null, 0, null);
+    producao.run('p-arquivada', 'Coisa Nenhuma 22/11', 'Clinica', null, 1, null);
+    producao.run('p-desligada', 'A Clinica 23/11', '', null, 0, null);
+    producao.run('p-apagada', 'A Clinica 24/11', null, null, 0, '{"em":"2026-11-24T12:00:00.000Z"}');
+    producao.run('p-filme', 'Filme da Tarde 24/11', null, 'Antartica', 0, null);
+    const fichas = (await ler(await chefe('/api/correcoes/atracoes'))).grupos.flatMap((g) => g.fichas);
+    expect(Object.fromEntries(fichas.map((f) => [f.nome, f.producoes]))).toEqual({ 'A Clínica': 2, Clinica: 2, Antartica: 0, 'Antártida': 1 });
+  });
+
   it('só lê: nada vai ao Teable para gravar', async () => {
     const { chefe, teable } = await comServidor();
     await ler(await chefe('/api/correcoes/atracoes'));

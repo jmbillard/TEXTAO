@@ -753,8 +753,6 @@ export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = 
       `SELECT id FROM producoes WHERE arquivada = 0 AND apagada IS NULL AND etapa <> 'arquivada' AND COALESCE(entrada_em, criada_em) < ?
        AND (etapa <> 'entregue' OR entrega_em IS NULL OR entrega_em >= ?)`,
     ),
-    // a correção de grafia (#116): todas as Produções, para contar as de cada atração
-    paraContar: db.prepare('SELECT p.claquete, r.meta AS roteiro_meta FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id'),
     /* ---------- os eventos (#87) ---------- */
     eventosDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? ORDER BY quando, anotado_em'),
     // as artes incluídas desde um instante, nas Produções não arquivadas (#270: as alterações pedidas viram aviso)
@@ -2257,17 +2255,16 @@ export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = 
   }
 
   /**
-   * Quantas Produções cada atração tem (a correção de grafia, #116), todas (as arquivadas também): a atração vem do
-   * Roteiro ligado ou, sem ele, da claquete. Fica de fora a escolhida no card, que é mais nova que esta conta
-   * (#160): a Produção com outra escolhida, ou com ela desligada, ainda conta na ficha errada (#648).
-   * @param leitura a da atração com as fichas que a tela conta
+   * Quantas Produções cada atração tem (a correção de grafia, #116), as arquivadas também e as apagadas não: a atração é
+   * a da tela, menos a que só vem do título do filme (#648).
+   * @param leitura a da atração (`comoAgora()`)
    * @returns { [nome da atração]: n }
    */
   function porAtracao(leitura) {
     const saida = {};
-    for (const l of q.paraContar.all()) {
-      const nome = programaDaMeta(l.roteiro_meta) || leitura.daClaquete(l.claquete);
-      if (nome) saida[nome] = (saida[nome] ?? 0) + 1;
+    for (const l of q.comAAtracao.all()) {
+      const { nome, vemDe } = leitura.da(l);
+      if (nome && vemDe !== 'filme') saida[nome] = (saida[nome] ?? 0) + 1;
     }
     return saida;
   }

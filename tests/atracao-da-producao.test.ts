@@ -54,7 +54,7 @@ function programaDe(l: Linha) {
 const naTelaAntiga = (l: Linha) => l.escolhida ?? (programaDe(l) || pelaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(l.claquete) ? '' : (l.filme ?? '').trim()));
 const doFilmeAntiga = (l: Linha) => l.escolhida === null && !programaDe(l) && !pelaClaquete(l.claquete) && !!naTelaAntiga(l);
 const doPadeiroAntiga = (l: Linha) => l.escolhida ?? (programaDe(l) || (l.filme ?? '').trim() || pelaClaquete(l.claquete));
-const contadaAntiga = (l: Linha) => programaDe(l) || pelaClaquete(l.claquete);
+const contada = (l: Linha) => l.escolhida ?? (programaDe(l) || pelaClaquete(l.claquete));
 const vemDeAntiga = (l: Linha, ehDela: (n: unknown) => boolean) => (l.escolhida !== null ? 'escolhida' : programaDe(l) ? 'roteiro' : ehDela(l.filme) ? 'filme' : 'claquete');
 
 /* ---------- as Produções inventadas ---------- */
@@ -168,7 +168,7 @@ describe('a atração da Produção é a da regra antiga em todas as saídas', (
 
   it('a contagem da Correção de grafia', () => {
     const conta: Record<string, number> = {};
-    for (const nome of linhas.map(contadaAntiga).filter(Boolean)) conta[nome] = (conta[nome] ?? 0) + 1;
+    for (const nome of linhas.map(contada).filter(Boolean) as string[]) conta[nome] = (conta[nome] ?? 0) + 1;
     expect(producoes.porAtracao(atracao.comoAgora())).toEqual(conta);
   });
 });
