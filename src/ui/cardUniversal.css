@@ -840,8 +840,6 @@ button.cu-descricao-titulo:focus-visible { outline: 2px solid var(--ultra); outl
   /* a pessoa, o "+" e o × de tirar da campanha: as linhas da ficha de 40 em 40 px, com a área de 44 no vão entre elas. A
      da campanha cresce para cima, onde só há o vão da atração, e a da pessoa, para os dois lados */
   .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 36px; }
-  /* o "+" à mesma distância da campanha e do último designer */
-  .cu-ficha .campanhas.todas:not(:empty) + .cu-mais { margin-left: -12px; }
   .card-aberto .cu-ficha :is(.cu-pessoas, .campanhas-do-card) > .cu-mais, .card-aberto .cu-pessoa { position: relative; }
   .card-aberto .cu-pessoa::after, .card-aberto .cu-ficha .cu-mais::after, .card-aberto .campanha-tirar::after { content: ''; position: absolute; top: 50%; right: 0; left: 0; height: 44px; margin-top: -22px; }
   .card-aberto .cu-ficha .cu-mais::after { right: auto; left: -4px; width: 44px; }
