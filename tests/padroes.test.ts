@@ -88,7 +88,7 @@ describe('cabeçalho e corpo: variações', () => {
         [['ILUSTRAÇÃO'], ['ÁUDIO']],
         [[[u('CARTELA DO PROGRAMA VIVER SERTANEJO')]], ['BL1 XY CUT09 00:03:30//00:03:38 – JOCA CANTA: Lá vem a banda tocando', 'LOC: No dia da festa, a tradição encontra gente nova...', 'LOC: VIVER SERTANEJO!']],
       ),
-    ]);
+    ], 'Viver_20_9.docx');
     expect(saida.roteiro).toMatchObject({ programa: 'Viver Sertanejo', dataExibicao: '2026-09-20', locutor: 'SICRANO', selo: 'Com selo', layout: 'ilustracao_audio' });
     expect(saida.texto.locucao.split('\n')).toEqual(['No dia da festa, a tradição encontra gente nova...', 'VIVER SERTANEJO!']);
     expect(saida.sonoras).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('cabeçalho e corpo: variações', () => {
         [['ILUSTRAÇÃO'], ['ÁUDIO']],
         [[], ['CAMINHO: PROMOCOES\\ENTRETENIMENTO\\CABEÇA', '00:03:40:01', 'MARIA LUZ: É HOJE. NÃO VAI FALTAR, NÉ?', [{ t: 'LETTERING: ' }, u('DEPOIS DA NOVELA')], 'Fecha com logo do programa']],
       ),
-    ]);
+    ], 'Baile_12_9.docx');
     expect(saida.roteiro).toMatchObject({ programa: 'Baile do Bairro', titulo: 'Pílula de Verão', dataExibicao: '2026-09-12', locutor: 'MCK', duracaoAlvoSeg: 80 });
     expect(saida.sonoras.map((s) => [s.timecodeEntrada, s.personagem])).toEqual([['00:03:40', 'MARIA LUZ']]);
     expect(saida.artes.map((a) => [a.texto, a.subtipo])).toEqual([['DEPOIS DA NOVELA', '']]);

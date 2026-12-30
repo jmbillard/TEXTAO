@@ -16,7 +16,7 @@ const daLinha = (linha: string, arquivo = 'Domingao 13-12.docx') => {
   return { data: imp.meta.dataExibicao, titulo: imp.meta.titulo, texto: imp.corrido.map((p) => p.map((r) => r.t).join('')).join('\n') };
 };
 
-describe('o nome de arquivo citado no roteiro não é data nem título', () => {
+describe('a data do roteiro importado', () => {
   for (const linha of ['DOMINGAO 06 12 26 LIMPO PT03.1.new.01.mxf', 'DOMINGAO 06 12 26 LIMPO PT03.1.new.01', 'DOMINGAO LIMPO PT03.1', 'DOMINGAO 3-1 LIMPO.mp4'])
     it(linha, () => {
       const r = daLinha(linha);
@@ -27,9 +27,15 @@ describe('o nome de arquivo citado no roteiro não é data nem título', () => {
 
   it('a linha de título com a data continua valendo', () => {
     for (const linha of ['DOMINGAO 20/12', 'DOMINGAO 20.12', 'DOMINGAO 20-12']) {
-      const r = daLinha(linha);
+      const r = daLinha(linha, 'Domingao.docx');
       expect(r.data, linha).toBe('2026-12-20');
       expect(r.texto, linha).not.toContain(linha);
     }
+  });
+
+  it('com as duas datas, vale a do nome do arquivo: a do texto sobra do roteiro copiado', () => {
+    const r = daLinha('DOMINGAO 13/10 (CAP 19)');
+    expect(r.data).toBe('2026-12-13');
+    expect(r.titulo).toBe('Cap. 19');
   });
 });
