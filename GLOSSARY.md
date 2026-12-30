@@ -1176,7 +1176,9 @@ lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falh
 sozinha quando o Teable volta, e a presa acende o Sistema (#432). A mudança **recusada** (o Teable respondeu, mas não
 aceitou o dado, como uma key que lá já é de outra atração) fica na fila com o motivo e não segura as outras: só espera
 por ela o que depende dela (o mesmo cadastro, ou a key da atração recusada). O PROMeiro a tenta de novo a cada ciclo, e
-o Sistema diz qual é e por quê. O que muda no Teable por fora não volta. Remover um
+o Sistema diz qual é e por quê. O cadastro novo que foi ao Teable e ficou **sem resposta** pode ter gravado lá: antes de
+repetir, o PROMeiro procura pelo nome (nas keys, com o dono) e liga ao registro que achar. Se achar mais de um, não cria
+outro, e o Sistema pede para conferir (#648). O que muda no Teable por fora não volta. Remover um
 designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
 Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
 (e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das

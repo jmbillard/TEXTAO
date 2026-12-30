@@ -291,6 +291,7 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
   const c = s.conexoes;
   // #436 (ADR 0013): sem o conector configurado, nada avisa por falta dele
   const tem = conectoresLidos(c.conectores);
+  const { recusados, aConferir } = contarRecusados(s.copiaDosCadastros?.recusados ?? []);
   return [
     tem.trello && c.trelloForaDoAr && 'o Trello não responde',
     tem.teable && (c.teableForaDoAr || c.foraDoAr) && 'o Teable não responde',
@@ -302,7 +303,8 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     s.plantao?.aviso,
     // #432: a cópia dos cadastros que não chega ao Teable depois de algumas tentativas
     s.copiaDosCadastros?.presa && 'a cópia dos cadastros para o Teable está presa',
-    s.copiaDosCadastros?.recusados.length && `o Teable recusou ${s.copiaDosCadastros.recusados.length === 1 ? '1 cadastro' : `${s.copiaDosCadastros.recusados.length} cadastros`}`,
+    recusados && `o Teable recusou ${recusados === 1 ? '1 cadastro' : `${recusados} cadastros`}`,
+    aConferir && `${aConferir === 1 ? '1 cadastro' : `${aConferir} cadastros`} para conferir na cópia`,
   ].filter((x): x is string => typeof x === 'string' && !!x);
 }
 
@@ -316,18 +318,26 @@ export function secoesDoSistema(s: SecoesDaConfiguracao, { demonstracao = false 
   return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable, andamento: tem.github || !demonstracao };
 }
 
+/** Os que o Teable recusou e os que alguém precisa conferir lá, por haver mais de um registro igual (#648). */
+function contarRecusados(lista: CopiaDosCadastros['recusados']) {
+  const aConferir = lista.filter((r) => r.conferir).length;
+  return { recusados: lista.length - aConferir, aConferir };
+}
+
 /** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, presa, ou com mudanças que o Teable recusou. */
 export function resumoDaCopia(c: CopiaDosCadastros): { cor: 'ok' | 'tem' | 'falta'; texto: string } {
   if (!c.pendentes) return { cor: 'ok', texto: 'em dia' };
-  const recusadas = c.recusados.length;
-  const esperando = c.pendentes - recusadas - c.esperandoRecusados;
+  const { recusados: recusadas, aConferir } = contarRecusados(c.recusados);
+  const paradas = recusadas + aConferir;
+  const esperando = c.pendentes - paradas - c.esperandoRecusados;
   const quantas = esperando === 1 ? '1 mudança' : `${esperando} mudanças`;
   const partes = [
     esperando && (c.presa ? `presa · ${quantas} sem ir ao Teable` : `${quantas} esperando o Teable`),
     recusadas && (recusadas === 1 ? '1 recusada pelo Teable' : `${recusadas} recusadas pelo Teable`),
-    c.esperandoRecusados && `${c.esperandoRecusados} esperando ${recusadas === 1 ? 'a recusada' : 'as recusadas'}`,
+    aConferir && `${aConferir} para conferir`,
+    c.esperandoRecusados && `${c.esperandoRecusados} esperando ${aConferir ? (paradas === 1 ? 'por ela' : 'por elas') : recusadas === 1 ? 'a recusada' : 'as recusadas'}`,
   ].filter(Boolean);
-  return { cor: c.presa || recusadas ? 'falta' : 'tem', texto: partes.join(' · ') };
+  return { cor: c.presa || paradas ? 'falta' : 'tem', texto: partes.join(' · ') };
 }
 
 /** Quantas recusadas a seção escreve por extenso (as outras entram na conta do fim). */
@@ -340,7 +350,7 @@ function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
   return (
     <SecaoDaConfiguracao id="cfg-copia-dos-cadastros" icone="duplicar"
       titulo="Cópia dos cadastros"
-      ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas). A que o Teable recusa (uma key que lá já é de outra atração, por exemplo) não segura as outras: acerte o dado no PROMeiro ou no Teable, e ela vai em alguns minutos."
+      ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas). A que o Teable recusa (uma key que lá já é de outra atração, por exemplo) não segura as outras: acerte o dado no PROMeiro ou no Teable, e ela vai em alguns minutos. Quando o Teable tem mais de um registro igual, a cópia espera alguém deixar só um lá."
       cor={r.cor}
       resumo={r.texto}
     >
@@ -352,7 +362,7 @@ function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
       )}
       {copia.recusados.slice(0, RECUSADAS_A_VISTA).map((r, i) => (
         <p key={i} className="cfg-nota" data-copia-recusada="">
-          O Teable recusou {r.item}: {r.motivo} · entrou na fila {lidoHa(r.desde)}
+          {r.conferir ? 'Falta copiar' : 'O Teable recusou'} {r.item}: {r.motivo} · entrou na fila {lidoHa(r.desde)}
         </p>
       ))}
       {copia.recusados.length > RECUSADAS_A_VISTA && <p className="cfg-nota">e mais {copia.recusados.length - RECUSADAS_A_VISTA}</p>}

@@ -26,4 +26,15 @@ describe('a cópia dos cadastros no Sistema (#432)', () => {
     const base = { conexoes: { quadro: 'q', avisos: [] } } as never as Parameters<typeof errosDoSistema>[0];
     expect(errosDoSistema({ ...base, copiaDosCadastros: c })).toEqual(['o Teable recusou 1 cadastro']);
   });
+
+  it('a que tem mais de um registro igual no Teable é para conferir, não recusada (#648)', async () => {
+    const { errosDoSistema, resumoDaCopia } = await import('../src/ui/SistemaDaConfiguracao');
+    const recusado = { item: 'o editor Edu Teixeira', motivo: 'já existe', desde: '2026-12-02T12:00:00.000Z' };
+    const aConferir = { ...recusado, motivo: 'a tabela da cópia tem 2 registros iguais a este', conferir: true };
+    const c = { pendentes: 2, presa: false, desde: null, erro: '', recusados: [aConferir], esperandoRecusados: 1 };
+    expect(resumoDaCopia(c)).toEqual({ cor: 'falta', texto: '1 para conferir · 1 esperando por ela' });
+    const base = { conexoes: { quadro: 'q', avisos: [] } } as never as Parameters<typeof errosDoSistema>[0];
+    expect(errosDoSistema({ ...base, copiaDosCadastros: c })).toEqual(['1 cadastro para conferir na cópia']);
+    expect(errosDoSistema({ ...base, copiaDosCadastros: { ...c, recusados: [recusado, aConferir] } })).toEqual(['o Teable recusou 1 cadastro', '1 cadastro para conferir na cópia']);
+  });
 });

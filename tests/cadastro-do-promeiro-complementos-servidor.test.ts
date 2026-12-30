@@ -544,6 +544,109 @@ describe('o item que o Teable recusa não segura a fila', () => {
   });
 });
 
+describe('o criar que pode ter gravado no Teable sem a resposta chegar (#648)', () => {
+  type Falso = { estado: { fora: boolean; pedidos: string[]; falhar: null | ((m: string, c: string) => boolean | number); perderResposta: null | ((m: string, c: string) => boolean) } };
+  async function comResposta({ db = abrirBanco(':memory:') } = {}) {
+    const linhas = vazias();
+    const teable = teableFalso(NOMES, { registros: linhas, campos: CAMPOS }) as unknown as Falso;
+    const s = await subir({ db, teable: teable as never, env: ENV });
+    await s.lista();
+    const sistema = async () => (await (await s.chefe('/api/configuracao')).json()).copiaDosCadastros;
+    const editor = async (nome: string) => expect((await s.chefe('/api/cadastros/editores', { nome })).status).toBe(200);
+    return { ...s, linhas, teable, sistema, editor };
+  }
+  const editores = (linhas: { editores: Linha[] }) => linhas.editores.map((l) => l.fields.editor);
+  /** Perde a resposta do primeiro criar nesta tabela. */
+  const perderUma = (teable: Falso, tabela: string) => {
+    teable.estado.perderResposta = (m, c) => {
+      const perde = m === 'POST' && c.includes(tabela);
+      if (perde) teable.estado.perderResposta = null;
+      return perde;
+    };
+  };
+
+  it('o ciclo seguinte liga ao registro que ficou lá, e a mudança feita no meio chega a ele', async () => {
+    const { app, chefe, lista, linhas, teable } = await comResposta();
+    perderUma(teable, '_atracoes');
+    const { id } = await (await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW'], categoria: 'SHOWS' })).json();
+    expect((await chefe(`/api/cadastros/atracoes/${id}`, { nome: 'Show Renomeado', categoria: 'SÉRIES' }, 'PATCH')).status).toBe(200);
+    await app.reenviarOsCadastros();
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+    expect(linhas.atracoes.map((l) => l.fields)).toEqual([expect.objectContaining({ atracao: 'Show Renomeado', categoria: 'SÉRIES' })]);
+    expect(linhas.KEY_atracoes.map((l) => l.fields.atracoes)).toEqual([[{ id: linhas.atracoes[0].id }]]);
+    expect((await lista()).atracoes).toEqual([expect.objectContaining({ id, nome: 'Show Renomeado' })]);
+  });
+
+  it('a key se compara com o dono: liga à da atração dela, mesmo com o vínculo de lá fora de uma lista', async () => {
+    const { app, chefe, linhas, teable } = await comResposta();
+    linhas.KEY_atracoes.push({ id: 'recKOutra', fields: { key: 'SHOW', atracoes: [{ id: 'recOutra' }] } });
+    perderUma(teable, '_KEY_atracoes');
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW'], categoria: 'SHOWS' });
+    const daAtracao = linhas.KEY_atracoes[1];
+    daAtracao.fields.atracoes = (daAtracao.fields.atracoes as { id: string }[])[0];
+    await app.reenviarOsCadastros();
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+    expect(linhas.KEY_atracoes.map((l) => l.id)).toEqual(['recKOutra', daAtracao.id]);
+  });
+
+  it('o 408 e o 5xx também procuram antes de repetir; sem achar, criam', async () => {
+    const { app, linhas, teable, editor } = await comResposta();
+    for (const [status, nome] of [[408, 'Edu Teixeira'], [503, 'Bia Prado']] as const) {
+      teable.estado.falhar = (m) => (m === 'POST' ? status : false);
+      await editor(nome);
+      teable.estado.falhar = null;
+      teable.estado.pedidos.length = 0;
+      expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+      const daTabela = teable.estado.pedidos.filter((p) => p.endsWith('_editores/record'));
+      expect(daTabela).toEqual([expect.stringMatching(/^GET/), expect.stringMatching(/^POST/)]);
+    }
+    expect(editores(linhas)).toEqual(['Edu Teixeira', 'Bia Prado']);
+  });
+
+  it('a marca sobrevive ao reinício, também na fila de um banco de antes dela', async () => {
+    for (const antigo of [false, true]) {
+      const db = abrirBanco(':memory:');
+      const { linhas, teable, editor } = await comResposta({ db });
+      perderUma(teable, '_editores');
+      await editor('Edu Teixeira');
+      await descer();
+      if (antigo) db.exec("ALTER TABLE cadastro_fila DROP COLUMN talvez_gravou; UPDATE cadastro_fila SET campos = '{}'");
+      const segundo = await subir({ db, teable: teable as never, env: ENV });
+      await segundo.app.reenviarOsCadastros();
+      expect(await segundo.app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+      expect(editores(linhas)).toEqual(['Edu Teixeira']);
+      await descer();
+    }
+  });
+
+  it('com mais de um igual lá, não cria, mostra na Configuração, e liga quando fica um só', async () => {
+    const { app, linhas, teable, sistema, editor } = await comResposta();
+    perderUma(teable, '_editores');
+    await editor('Edu Teixeira');
+    linhas.editores.push({ id: 'recEduDeLa', fields: { editor: 'EDU  TEIXEIRA' } });
+    await app.reenviarOsCadastros();
+    await editor('Bia Prado');
+    expect(editores(linhas)).toEqual(['Edu Teixeira', 'EDU  TEIXEIRA', 'Bia Prado']);
+    expect(await sistema()).toMatchObject({ pendentes: 1, presa: false, recusados: [{ item: 'o editor Edu Teixeira', motivo: 'a tabela da cópia tem 2 registros iguais a este. Deixe só um lá, e a cópia vai em alguns minutos', conferir: true }] });
+    linhas.editores.splice(0, 1);
+    await app.reenviarOsCadastros();
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0, recusados: [] });
+    expect(editores(linhas)).toEqual(['Edu Teixeira', 'Bia Prado']);
+  });
+
+  it('o registro de lá que já é de outro cadastro daqui não conta', async () => {
+    const { app, chefe, linhas, teable } = await comResposta();
+    const nova = async (nome: string, key: string) => expect((await chefe('/api/cadastros/atracoes', { nome, keys: [key], categoria: 'SHOWS', outra: true })).status).toBe(200);
+    await nova('Show da Avó', 'AVO UM');
+    teable.estado.fora = true;
+    // o mesmo nome para a comparação, que não olha o acento
+    await nova('Show da Avô', 'AVO DOIS');
+    teable.estado.fora = false;
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+    expect(linhas.atracoes.map((l) => l.fields.atracao)).toEqual(['Show da Avó', 'Show da Avô']);
+  });
+});
+
 describe('a varredura dos cadastros que nunca chegaram ao Teable', () => {
   it('na subida com o Teable conectado, os de antes da fila entram nela, uma vez só', async () => {
     const db = abrirBanco(':memory:');
