@@ -115,6 +115,25 @@ describe('acervo de artes', () => {
     expect(pedidos.at(-1)!.corpo!.records.map((r) => [r.fields.arte, r.fields.atracao])).toEqual([['SÁBADO', [{ id: 'recEnc' }]]]);
   });
 
+  it('o criar que gravou e perdeu a resposta: registrar de novo lê o acervo outra vez e não repete a arte (#648)', async () => {
+    const { consultar, buscar } = falsos();
+    const gravadas: Record<string, unknown>[] = [];
+    let perder = true;
+    const a = criarAcervo(ENV, {
+      consultar: async (sql: string, params: unknown[]) => [...(await consultar(sql, params)), ...(sql.includes('"bseBase"."acervo"') ? gravadas : [])],
+      buscar: async (url: string, init: RequestInit) => {
+        for (const { fields } of JSON.parse(String(init.body)).records) gravadas.push({ id: `recNova${gravadas.length}`, key: null, tipo: null, claquete: [], filme: null, ...fields, atracao: [{ id: 'recEnc', title: 'Encontro' }] });
+        if (perder) throw new Error('fetch failed');
+        return buscar(url, init);
+      },
+    });
+    const registrar = () => a.registrar({ atracao: 'Encontro', card: 'card9', artes: ['DOMINGO'] });
+    await expect(registrar()).rejects.toThrow('não respondeu');
+    perder = false;
+    expect(await registrar()).toBe(0);
+    expect(gravadas.map((l) => l.arte)).toEqual(['DOMINGO']);
+  });
+
   it('registra só as artes novas, ligadas à atração e ao card; key (fórmula) e tipo ficam com o Teable', async () => {
     const { consultar, buscar, pedidos } = falsos();
     const a = criarAcervo(ENV, { consultar, buscar });

@@ -350,14 +350,18 @@ export function criarAcervo(env, deps = {}) {
       }
     }
     if (!novas.length && !tipar.length) return 0;
-    if (novas.length)
-      await teable('POST', '', {
-        fieldKeyType: 'name',
-        typecast: true,
-        records: novas.map((x) => ({ fields: { arte: x.arte, ...(x.tipo ? { tipo: x.tipo } : {}), ...(x.complexidade ? { complexidade: x.complexidade } : {}), ...(x.usoDeIa ? { uso_IA: x.usoDeIa } : {}), atracao: [{ id: a.id }], ...(p?.id ? { claquete: [{ id: p.id }] } : {}), ...(filme ? { filme: { id: filme.id } } : {}) } })),
-      });
-    if (tipar.length) await teable('PATCH', '', { fieldKeyType: 'name', typecast: true, records: tipar });
-    esquecer();
+    try {
+      if (novas.length)
+        await teable('POST', '', {
+          fieldKeyType: 'name',
+          typecast: true,
+          records: novas.map((x) => ({ fields: { arte: x.arte, ...(x.tipo ? { tipo: x.tipo } : {}), ...(x.complexidade ? { complexidade: x.complexidade } : {}), ...(x.usoDeIa ? { uso_IA: x.usoDeIa } : {}), atracao: [{ id: a.id }], ...(p?.id ? { claquete: [{ id: p.id }] } : {}), ...(filme ? { filme: { id: filme.id } } : {}) } })),
+        });
+      if (tipar.length) await teable('PATCH', '', { fieldKeyType: 'name', typecast: true, records: tipar });
+    } finally {
+      // também na falha: o Teable pode ter gravado sem a resposta chegar, e a volta precisa ver essas linhas (#648)
+      esquecer();
+    }
     return novas.length + tipar.length;
   }
 
