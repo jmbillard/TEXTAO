@@ -66,6 +66,8 @@ type Linha = { id: string; dia: string; editor: string; texto: string; tipo: str
 describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
   let servidor: Server;
   let base = '';
+  /** O Postgres do Teable fora, com a API de pé. */
+  let semPg = false;
   let teable: ReturnType<typeof teableFalso>;
   let app: { fechar: () => Promise<void>; tabelasProntas: Promise<void> };
   /** A tabela da pauta no Teable falso: o mesmo array que o Postgres de mentira lê. */
@@ -96,8 +98,10 @@ describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
       doN8n('recN4', 'CALHAUS', 'Gil Moura', SEXTA, ['06:00', '15:00']),
     );
     teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: pautaNoTeable } });
+    const pg = await teable.abrirPg();
+    const abrirPg = async () => ({ ...pg, query: (sql: string, params: unknown[]) => (semPg ? Promise.reject(new Error('connect ECONNREFUSED 10.0.0.9:5432')) : pg.query(sql, params)) });
     const db = abrirBanco(':memory:');
-    app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: criarCadastros(ENV_CADASTROS, { buscar: buscarOsCadastros }) });
+    app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg, cadastros: criarCadastros(ENV_CADASTROS, { buscar: buscarOsCadastros }) });
     await app.tabelasProntas;
     porProducoes(db, ['Noite de Gala 27/11', 'Corujão 28/11', 'Corujão 29/11', 'Mundo Animal 30/11'], { perto: SEXTA });
     servidor = createServer(app as never);
@@ -259,6 +263,34 @@ describe('montar a pauta: gravar no Teable e a chave da virada (#134)', () => {
     teable.estado.fora = false;
     // e o dia volta a ser o de antes, gravado
     expect(await publicarComRecado('')).toBeNull();
+  });
+
+  it('o criar que gravou e perdeu a resposta: publicar o dia de novo não deixa nenhuma linha em dobro (#648)', async () => {
+    const SEGUNDA = '2026-11-30';
+    const daSegunda = RASCUNHO.map((p) => ({ ...p, id: `${p.id}-seg`, demandas: p.demandas.map((d) => ({ ...d, id: `${d.id}-seg` })), avisos: (p.avisos ?? []).map((a) => ({ ...a, id: `${a.id}-seg` })) }));
+    expect((await gravar(daSegunda, SEGUNDA, 'Reunião geral às 9h')).status).toBe(200);
+    teable.estado.perderResposta = (metodo: string) => metodo === 'POST';
+    expect((await publicar(SEGUNDA)).noTeable.erro).toMatch(/o banco de dados não respondeu/);
+    teable.estado.perderResposta = null;
+    expect(noTeable(SEGUNDA)).toHaveLength(5);
+    // sem ler o que ficou lá, não cria nada
+    semPg = true;
+    expect((await publicar(SEGUNDA)).noTeable.erro).toMatch(/o banco de dados não respondeu/);
+    semPg = false;
+    expect(noTeable(SEGUNDA)).toHaveLength(5);
+    expect((await publicar(SEGUNDA)).noTeable.erro).toBeNull();
+    expect(noTeable(SEGUNDA)).toEqual(['recE1: COMUNICAÇÃO', 'recE1: Noite de Gala 27/11 (DP)', 'recE1: VEM PRONTA (aviso)', 'recE2: Corujão 28/11 (A)', '—: Reunião geral às 9h (aviso)']);
+  });
+
+  it('desfazer a publicação que perdeu a resposta tira do Teable as linhas que ela deixou (#648)', async () => {
+    const TERCA = '2026-12-01';
+    expect((await gravar([{ id: 'pos-ter', turno: 'tarde', editor: 'Elis Furtado', horario: '14h às 22h53', demandas: [], avisos: [{ id: 'a-ter', texto: 'VEM PRONTA' }] }], TERCA)).status).toBe(200);
+    teable.estado.perderResposta = (metodo: string) => metodo === 'POST';
+    await publicar(TERCA);
+    teable.estado.perderResposta = null;
+    expect(noTeable(TERCA)).toEqual(['recE2: VEM PRONTA (aviso)']);
+    await desfazer(TERCA);
+    expect(noTeable(TERCA)).toEqual([]);
   });
 
   it('desligar a chave volta a antes da virada: publicar não grava, e o Teable fica como estava', async () => {

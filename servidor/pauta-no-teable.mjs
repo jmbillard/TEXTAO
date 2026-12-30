@@ -15,6 +15,9 @@
    - pauta_no_teable_dias: o dia gravado (quando, e o erro, se não deu). O dia que está aqui é o que vale pelo PROMeiro
      na Pauta (juntarAPublicada, `vale`). Com o Teable fora do ar, a publicação fica no PROMeiro e o erro é guardado:
      publicar de novo termina o que faltou, sem duplicar (cada registro criado entra no vínculo na hora).
+   - pauta_no_teable_sem_resposta: a publicação cujo criar não teve resposta (#648). O Teable pode ter gravado as linhas
+     sem o PROMeiro saber os ids. Elas têm no alterado_em a hora dessa publicação, e a gravação seguinte do dia as acha
+     por ela e as apaga. Se não consegue ler o dia, não cria nada.
    - Um dia por vez: duas publicações do mesmo dia esperam uma pela outra. */
 import { erroDoBanco, pedirAoBanco } from './banco-de-dados.mjs';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -36,8 +39,10 @@ const POR_POST = 100;
  * @param o.idsDoDia async (dia, publicada, { nossos, jaGravado, mostradas }) => os ids dos registros que o dia tem no Teable e a publicação
  *   substitui, ou que estão entre as `mostradas` (do Postgres), menos os que o PROMeiro já gravou (`nossos`), ou null sem ele;
  *   `jaGravado`, o dia já foi gravado inteiro antes
+ * @param o.criadasEm async (dia, horas) => os ids das linhas do dia no Teable com uma destas horas no alterado_em (null sem
+ *   ter de onde ler; lança se a leitura falhar)
  */
-export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, idsDoDia = async () => null }) {
+export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, idsDoDia = async () => null, criadasEm = async () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS pauta_no_teable (
       dia TEXT NOT NULL,
@@ -57,6 +62,11 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       registro TEXT NOT NULL,
       PRIMARY KEY (dia, registro)
     );
+    CREATE TABLE IF NOT EXISTS pauta_no_teable_sem_resposta (
+      dia TEXT NOT NULL,
+      publicada_em TEXT NOT NULL,
+      PRIMARY KEY (dia, publicada_em)
+    );
   `);
   const q = {
     vinculos: db.prepare('SELECT item, registro, campos FROM pauta_no_teable WHERE dia = ?'),
@@ -68,6 +78,9 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     mostrar: db.prepare('INSERT INTO pauta_no_teable_mostradas (dia, registro) VALUES (?, ?) ON CONFLICT (dia, registro) DO NOTHING'),
     mostradas: db.prepare('SELECT registro FROM pauta_no_teable_mostradas WHERE dia = ?'),
     esquecerMostradas: db.prepare('DELETE FROM pauta_no_teable_mostradas WHERE dia = ?'),
+    semResposta: db.prepare('SELECT publicada_em FROM pauta_no_teable_sem_resposta WHERE dia = ?'),
+    marcarSemResposta: db.prepare('INSERT INTO pauta_no_teable_sem_resposta (dia, publicada_em) VALUES (?, ?) ON CONFLICT (dia, publicada_em) DO NOTHING'),
+    tirarSemResposta: db.prepare('DELETE FROM pauta_no_teable_sem_resposta WHERE dia = ? AND publicada_em = ?'),
     esquecer: db.prepare('DELETE FROM pauta_no_teable_dias WHERE dia = ?'),
   };
 
@@ -100,6 +113,32 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     });
   }
 
+  /** As linhas que um criar sem resposta deixou no dia, fora as que têm vínculo: { horas, ids }. */
+  async function linhasSemResposta(dia, vinculadas) {
+    const horas = q.semResposta.all(dia).map((l) => l.publicada_em);
+    if (!horas.length) return { horas, ids: [] };
+    const ids = await criadasEm(dia, horas).catch((e) => {
+      console.warn(`[pauta-no-teable] ${dia}: não li as linhas de um criar sem resposta: ${e instanceof Error ? e.message : e}`);
+      throw erroDoBanco(0);
+    });
+    return { horas, ids: (ids ?? []).filter((id) => !vinculadas.has(id)) };
+  }
+
+  /** Cria as linhas e guarda os vínculos. A publicação fica marcada antes do pedido (vale também se o PROMeiro cair no
+      meio), e a marca sai quando o Teable responde. */
+  async function criar(caminho, dia, publicada, lote) {
+    const marcouAgora = q.marcarSemResposta.run(dia, publicada.em).changes > 0;
+    const r = await pedir('POST', caminho, { fieldKeyType: 'name', typecast: true, records: lote.map((n) => ({ fields: n.fields })) }).catch((e) => {
+      if (e?.recusa && marcouAgora) q.tirarSemResposta.run(dia, publicada.em);
+      throw e;
+    });
+    const criados = r?.records ?? [];
+    if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o banco de dados não devolveu as linhas criadas na pauta');
+    const agora = new Date().toISOString();
+    lote.forEach((n, j) => q.ligar.run(dia, n.item, criados[j].id, JSON.stringify(n.campos), agora));
+    if (marcouAgora) q.tirarSemResposta.run(dia, publicada.em);
+  }
+
   /** Deixa o dia no Teable igual à publicação (null: sem publicação, o dia sai). Lança no primeiro erro do Teable. */
   async function espelhar(dia, publicada) {
     const { tabela } = doTeable();
@@ -111,7 +150,9 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
     // o que o dia tem e a publicação substitui, lido antes de gravar: depois, as linhas novas ficariam com os cards das
     // antigas, e as antigas pareceriam sem Produção
     const antes = q.dia.get(dia);
-    const saem = publicada ? await idsDoDia(dia, publicada, { nossos: new Set([...vinculos.values()].map((v) => v.registro)), jaGravado: !!antes?.em && !antes.erro, mostradas: new Set(q.mostradas.all(dia).map((m) => m.registro)) }).catch(() => null) : null;
+    const vinculadas = new Set([...vinculos.values()].map((v) => v.registro));
+    const perdidas = await linhasSemResposta(dia, vinculadas);
+    const saem = publicada ? await idsDoDia(dia, publicada, { nossos: new Set([...vinculadas, ...perdidas.ids]), jaGravado: !!antes?.em && !antes.erro, mostradas: new Set(q.mostradas.all(dia).map((m) => m.registro)) }).catch(() => null) : null;
     const novos = [];
     for (const { item, campos } of desejados) {
       const v = vinculos.get(item);
@@ -128,13 +169,7 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       // o item novo, ou o registro que alguém apagou no Teable
       novos.push({ item, campos, fields });
     }
-    for (let i = 0; i < novos.length; i += POR_POST) {
-      const lote = novos.slice(i, i + POR_POST);
-      const r = await pedir('POST', caminho, { fieldKeyType: 'name', typecast: true, records: lote.map((n) => ({ fields: n.fields })) });
-      const criados = r?.records ?? [];
-      if (criados.length !== lote.length || criados.some((c) => !c?.id)) throw new Error('o banco de dados não devolveu as linhas criadas na pauta');
-      lote.forEach((n, j) => q.ligar.run(dia, n.item, criados[j].id, JSON.stringify(n.campos), agora));
-    }
+    for (let i = 0; i < novos.length; i += POR_POST) await criar(caminho, dia, publicada, novos.slice(i, i + POR_POST));
     // o que saiu da publicação
     const ficam = new Set(desejados.map((d) => d.item));
     for (const v of vinculos.values()) {
@@ -142,6 +177,8 @@ export function criarPautaNoTeable(db, { escala, env, buscar = fetch, editores, 
       await pedir('DELETE', `${caminho}/${encodeURIComponent(v.registro)}`);
       q.desligar.run(dia, v.item);
     }
+    for (const id of perdidas.ids) await pedir('DELETE', `${caminho}/${encodeURIComponent(id)}`);
+    for (const hora of perdidas.horas) q.tirarSemResposta.run(dia, hora);
     // o dia publicado é do PROMeiro: o que o n8n tinha gravado da planilha e a publicação substitui
     // sai; sem publicação, o dia deixa de ser dele, e só as linhas que ele gravou saem
     if (!publicada) return null;

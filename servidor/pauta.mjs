@@ -250,6 +250,16 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return { dia: qual, editores: colunasDoDia(linhas).map((c) => c.editor), linhas, ...resto };
   }
 
+  /** Os ids das linhas do dia no Teable com uma destas horas (ISO) no alterado_em, lidos na hora, nunca da cópia; null sem
+      o Postgres configurado (#648). */
+  async function idsAlteradosEm(qual, horas) {
+    if (!comBanco) return null;
+    banco ??= await abrir(env.TEABLE_PG_URL);
+    const { rows } = await banco.query(sqlDoPeriodo, periodoDosDias(qual, 1));
+    const instantes = new Set(horas.map((h) => Date.parse(h)));
+    return rows.filter((l) => l.alterado_em && instantes.has(new Date(l.alterado_em).getTime())).map((l) => l.id);
+  }
+
   /** A carga inicial (#424): com o Postgres do Teable, a pauta recente vem para o PROMeiro, uma vez só. Devolve quantas
       linhas vieram, ou null quando não roda (sem o Postgres, sem a carga ou já feita). */
   async function carregar() {
@@ -275,6 +285,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     carregar,
     semana,
     dia,
+    idsAlteradosEm,
     /** As linhas da pauta de alguns dias, seguidos ou não (o histórico da continuidade do distribuir, #151; o Repetir do dia vazio, #630). */
     dias: (dias) => lerDias(dias),
     parar: () => {

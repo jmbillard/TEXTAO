@@ -29,17 +29,18 @@ const resposta = (status, dados) => ({ ok: status < 400, status, json: async () 
  *   campo calculado); opcoes.formulas { [tabela]: { [coluna]: expressão com os campos pelo nome } } as colunas que são
  *   fórmulas (#432: a cópia não grava nelas); opcoes.unicos { [tabela]: [campos únicos] }
  * @returns fetch, com `.estado` (`fora = true` derruba o Teable; `pedidos` guarda o que foi pedido; `falhar`, quando
- *   dado, responde 500 ao pedido em que devolve true, ou o status que devolver), `.consultar` e
+ *   dado, responde 500 ao pedido em que devolve true, ou o status que devolver; `perderResposta(metodo, caminho)`, quando
+ *   dado e devolve true, faz o pedido valer e a resposta não chegar), `.consultar` e
  *   `.abrirPg` (o Postgres do Teable: o SELECT de uma tabela da base devolve as linhas dela, com o "__id", sem olhar o
  *   WHERE, a não ser o "alterado desde" da releitura nas linhas com `lastModifiedTime`; `estado.consultas` guarda o SQL e `estado.parametros`, os parâmetros de cada uma)
  */
 export function teableFalso(nomes, opcoes = {}) {
   const bases = { [opcoes.base ?? 'bseFalso']: { nome: opcoes.nomeDaBase ?? 'Base falsa', nomes, faltando: opcoes.faltando ?? {}, ids: opcoes.ids ?? {} }, ...(opcoes.bases ?? {}) };
-  const estado = { fora: false, pedidos: [], consultas: [], parametros: [], falhar: null };
+  const estado = { fora: false, pedidos: [], consultas: [], parametros: [], falhar: null, perderResposta: null };
   // os ids dos registros criados, sem repetir (mesmo com vários no mesmo POST, ou depois de apagar)
   let criados = 0;
   const idDe = (b, nome) => bases[b].ids?.[nome] ?? `tblFalso_${b}_${nome}`;
-  const buscar = async (endereco, init = {}) => {
+  const responder = async (endereco, init = {}) => {
     const url = new URL(endereco);
     if (url.origin !== new URL(opcoes.url ?? TEABLE_FALSO.TEABLE_URL).origin) {
       if (opcoes.outro) return opcoes.outro(endereco, init);
@@ -148,6 +149,11 @@ export function teableFalso(nomes, opcoes = {}) {
     }
     if (opcoes.outro) return opcoes.outro(endereco, init);
     return resposta(404, { message: `rota falsa sem resposta: ${url.pathname}` });
+  };
+  const buscar = async (endereco, init = {}) => {
+    const r = await responder(endereco, init);
+    if (estado.perderResposta?.(init.method ?? 'GET', new URL(endereco).pathname)) throw new Error('fetch failed (a resposta se perdeu)');
+    return r;
   };
   buscar.estado = estado;
   buscar.consultar = async (sql, params = []) => {

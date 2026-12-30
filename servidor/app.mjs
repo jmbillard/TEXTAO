@@ -1501,6 +1501,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const substituidas = new Set(asSubstituidas(deFora, publicada, chaveDe, separar, { soIguais: jaGravado }));
       return deFora.filter((l) => substituidas.has(l) || mostradas.has(l.id)).map((l) => l.id);
     },
+    criadasEm: (dia, horas) => pauta.idsAlteradosEm(dia, horas),
   });
   /**
    * "Para escalar" (#424, src/modelo/pauta.ts paraEscalar): as Produções que entraram nos últimos dias e ainda não têm
