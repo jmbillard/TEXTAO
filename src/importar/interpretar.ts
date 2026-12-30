@@ -474,17 +474,16 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
     }
   }
   let aConfirmar = false;
-  if (!dataExib) {
-    // a claquete montada do nome do arquivo já traz a data com a barra ("Chef_25_12-2" → "CHEF 25/12-2"), no ano mais
-    // perto de hoje; no período ("26_12 a 10_1"), o começo
-    if (doArquivo.de) {
-      const [ano, mes, dia] = doArquivo.de.split('-').map(Number);
-      dataExib = { dia, mes, ano };
-      anotar('Data de exibição tirada do nome do arquivo');
-    } else if (doArquivo.aConfirmar) {
-      aConfirmar = true;
-      anotar('A data do nome do arquivo não cai perto de hoje: fica para quem revisa confirmar');
-    }
+  // a claquete montada do nome do arquivo já traz a data com a barra ("Chef_25_12-2" → "CHEF 25/12-2"), no ano mais
+  // perto de hoje; no período ("26_12 a 10_1"), o começo. Ela vale mais que a data escrita no texto, que às vezes sobra
+  // do roteiro antigo de onde este foi copiado.
+  if (doArquivo.de) {
+    const [ano, mes, dia] = doArquivo.de.split('-').map(Number);
+    dataExib = { dia, mes, ano };
+    anotar('Data de exibição tirada do nome do arquivo');
+  } else if (!dataExib && doArquivo.aConfirmar) {
+    aConfirmar = true;
+    anotar('A data do nome do arquivo não cai perto de hoje: fica para quem revisa confirmar');
   }
   if (!meta.praca) {
     const p = comoAsPracasAparecem(pracasRegistradas()).find((x) => new RegExp(`(^|[ _])${escaparRegex(x)}($|[ _.])`, 'i').test(bruto.arquivo.replace(/\.[^.]+$/, '')));
