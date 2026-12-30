@@ -7382,6 +7382,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!pode(eu, 'ver')) return json(res, 403, RECUSA_DO_CONVIDADO);
 
     if (caminho === '/api/conferencia') {
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem a conferência do ambiente.' });
       // ponta a ponta no ambiente de verdade, depois de cada deploy: só lê, nada é criado nem alterado
       const itens = [];
       itens.push({ item: 'Login (Cloudflare Access)', ok: eu.origem === 'acesso', detalhe: `${eu.email} (${eu.origem})` });
