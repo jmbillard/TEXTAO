@@ -2516,7 +2516,7 @@ export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = 
    * do n8n, docs/webhook-trello.md do repositório do Padeiro): a claquete (`claq`), o redator e o editor do Roteiro ligado
    * (`red`, `ed`; '' sem ele), o card (`card`; '' sem card), a entrada (`at`, ISO; null sem data), `fim` (sempre false:
    * só as abertas), a atração (`atr`: a do Roteiro, o título do filme ou a da claquete; '' sem nenhuma) e se é filme
-   * (`fil`). A mais, que o Padeiro de antes ignora: o filme do cadastro (`filme`, o id; '' sem ele), a praça, a Produção
+   * (`fil`). A mais, que o Padeiro de antes ignora: o título do filme (`filmeTitulo`, #648; '' sem filme), o filme do cadastro (`filme`, o id; '' sem ele), a praça, a Produção
    * (o id, para o aviso do Padeiro, #139), a etapa e as artes do checklist (`artes`: as feitas e as a fazer, na ordem
    * do checklist) e os designers (`designers`, os nomes da coluna, #153). Nada do Trello.
    */
@@ -2553,6 +2553,7 @@ export function criarProducoes(db, { atracao = SEM_A_ATRACAO, marcarNoRoteiro = 
       at: l.entrada_em ?? null,
       fim: false,
       atr: atrDoPadeiro(l, leitura),
+      filmeTitulo: String(l.filme_titulo ?? '').trim(),
       fil: !!(l.filme_id || l.filme_titulo),
       filme: l.filme_id ?? '',
       praca: l.praca ?? '',
