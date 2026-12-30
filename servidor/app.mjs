@@ -618,6 +618,10 @@ const MARCA_DA_RELEITURA = 'releitura-da-producao';
 /** Os dias de claquetes recentes que a conferência das praças conta (os mesmos da aba Sem cadastro). */
 const DIAS_DA_CONTAGEM = 90;
 
+/** As rotas que não leem atração e por isso não esperam a primeira leitura do cadastro; o /api/eu é o HEALTHCHECK do
+    Docker, com 3 s de limite. */
+const ROTAS_SEM_ATRACAO = /^\/api\/(eu|entrar|sair|demo|publico)(\/|$)/;
+
 /**
  * @param env as variáveis do Portainer; o que foi salvo na configuração do PROMeiro vale por cima delas
  * @param abrirPg abre o Postgres do Teable (os módulos abrem cada um a sua conexão, na primeira consulta)
@@ -10731,6 +10735,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return montarIndice({ teams: doTeable.teams, trello: doTrello(lista, lido.atracoes), atracoes: dasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)), filmes: doTeable.filmes });
   }
 
+  /** A atração dos cards vem da lista guardada, sem espera (#648): só sem lista nenhuma o pedido espera a leitura. Com
+      o cadastro ilegível, ele segue: a lista vale vazia. */
+  async function esperarAsAtracoes() {
+    try {
+      if (!vocabulario.temAtracoes()) await vocabulario.ler();
+    } catch (e) {
+      console.warn(`[atração] não li o cadastro das atrações, o pedido segue sem ele: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
   const app = async (req, res) => {
     // `//` e afins não são endereço: sem a recusa aqui, o erro solto derrubaria o servidor
     if (!URL.canParse(req.url, 'http://x')) return json(res, 400, { erro: 'Endereço inválido.' });
@@ -10740,8 +10754,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = geracao;
     g.emCurso += 1;
     try {
-      // a atração dos cards vem da lista guardada, sem espera (#648): só o primeiro pedido, sem lista nenhuma, espera a leitura
-      if (caminho.startsWith('/api/') && caminho !== ROTA_DO_AVISO && !vocabulario.temAtracoes()) await vocabulario.ler();
+      if (caminho.startsWith('/api/') && caminho !== ROTA_DO_AVISO && !ROTAS_SEM_ATRACAO.test(caminho)) await esperarAsAtracoes();
       // o aviso do Trello (#87) é a única rota fora do login (o Cloudflare Access): confere a assinatura dele
       if (caminho === ROTA_DO_AVISO) await rotaDoAviso(req, res);
       // o que está embaixo dela também pode ter passado pelo Bypass do Access (o caminho cobre os de baixo): não é nada,
