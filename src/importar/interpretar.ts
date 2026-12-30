@@ -111,7 +111,10 @@ const RE_REDATOR = /^(?:REDATOR[A]?|REDA[CÇ][AÃ]O(?:\s*\/\s*TEXTO)?|TEXTO\s*\/
 /** "Texto: Fulana Prado": só com um nome depois (o "TEXTO:" também abre orientação para a locução). */
 const RE_TEXTO_DE = /^TEXTO\s*:\s*(.+)$/i;
 const RE_DATA_SO = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/;
-const RE_DATA = /(?<![\d:.])(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?![\d:.]*\d)/;
+/** O "03.1" de um nome de arquivo não é data: o número com ponto grudado na letra de antes ou de depois ("PT03.1.new"). */
+const RE_DATA = /(?<![\d:.])(?!(?<=\p{L})\d{1,2}\.|\d{1,2}\.\d{1,2}\.\p{L})(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?![\d:.]*\d)/u;
+/** A linha é o nome de um arquivo da edição, citado no texto: não é linha de título. */
+const RE_ARQUIVO_DE_MIDIA = /\.(?:mxf|mov|mp4|m4a|m4v|wav|mp3|aif{1,2}|avi)\s*$/i;
 const RE_CAP = /\bCAP(?:[IÍ]TULO)?\.?\s*(\d+)/i;
 const RE_LEGENDA_VERMELHO = /em vermelho.*cort/i;
 
@@ -400,7 +403,7 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
   let naZonaDoCabecalho = false;
   const ehMeta = (par: Par): boolean => {
     const texto = textoDoPar(par).replace(/\s+/g, ' ').trim();
-    if (!texto || texto.length > 120) return false;
+    if (!texto || texto.length > 120 || RE_ARQUIVO_DE_MIDIA.test(texto)) return false;
     const segs = texto.split('//').map((x) => x.trim()).filter(Boolean);
     if (!segs.length) return false;
     // só consome se a linha inteira for cabeçalho
